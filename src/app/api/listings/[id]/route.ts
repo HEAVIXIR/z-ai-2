@@ -7,6 +7,7 @@ import { isAuthenticated, getCurrentUserId } from "@/lib/auth";
 import { isAdmin as rbacIsAdmin } from "@/lib/authorization";
 import { parseBig, parseNumber, slugify } from "@/lib/api-helpers";
 import { mutateListingImages } from "@/lib/listing-image-mutations";
+import { listAssets } from "@/lib/media-service";
 import { validateListingAttributeBatch } from "@/lib/listing-attribute-validation";
 
 export const runtime = "nodejs";
@@ -140,6 +141,23 @@ export async function PATCH(req: Request, { params }: Args) {
 
     const existing = await db.listing.findUnique({ where: { id } });
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+    // Sellers may only attach image URLs from their own authenticated upload assets.
+    // Admins retain the existing paste-URL workflow. This closes the PATCH path that
+    // previously bypassed the verified upload checks used by listing creation.
+    if (!isAdmin && Array.isArray(body.addImages) && body.addImages.length > 0) {
+      if (!userId) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      const sellerAssets = await listAssets({ entityType: "Generic", entityId: userId, limit: 1000 });
+      const ownedUrls = new Set(sellerAssets.map((asset) => asset.url));
+      const requestedUrls = body.addImages.map((image: any) => String(image?.url ?? image).trim());
+      const invalidUrls = requestedUrls.filter((url: string) => !url || !ownedUrls.has(url));
+      if (invalidUrls.length > 0) {
+        return NextResponse.json({ error: "Seller image URLs must reference the seller’s own uploaded assets" }, { status: 403 });
+      }
+    }
+
 
     // Validate image mutation IDs before any listing mutation to prevent partial updates.
     const requestedImageIds = [
