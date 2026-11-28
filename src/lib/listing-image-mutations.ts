@@ -47,6 +47,10 @@ export async function mutateListingImages(db: any, listingId: string, body: any)
 
     if (hasAdd) {
       const existingCount = await tx.listingImage.count({ where: { listingId } });
+      const finalCount = existingCount - removeIds.length + body.addImages.length;
+      if (finalCount > 10) {
+        throw Object.assign(new Error("A listing may have at most 10 images"), { status: 400 });
+      }
       await tx.listingImage.createMany({
         data: body.addImages.map((img: any, idx: number) => ({
           listingId,
