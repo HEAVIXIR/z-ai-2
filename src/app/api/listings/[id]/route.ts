@@ -6,6 +6,9 @@ import { db } from "@/lib/db";
 import { isAuthenticated, getCurrentUserId } from "@/lib/auth";
 import { isAdmin as rbacIsAdmin } from "@/lib/authorization";
 import { parseBig, parseNumber, slugify } from "@/lib/api-helpers";
+import { mutateListingImages } from "@/lib/listing-image-mutations";
+import { listAssets } from "@/lib/media-service";
+import { validateListingAttributeBatch } from "@/lib/listing-attribute-validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -130,7 +133,7 @@ export async function PATCH(req: Request, { params }: Args) {
     if (!auth.ok) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
-    const { isAdmin, listing } = auth;
+    const { isAdmin, userId, listing } = auth;
 
     const body = await req.json().catch(() => ({}));
     const url = new URL(req.url);
@@ -138,6 +141,57 @@ export async function PATCH(req: Request, { params }: Args) {
 
     const existing = await db.listing.findUnique({ where: { id } });
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+    // Sellers may only attach image URLs from their own authenticated upload assets.
+    // Admins retain the existing paste-URL workflow. This closes the PATCH path that
+    // previously bypassed the verified upload checks used by listing creation.
+    if (!isAdmin && Array.isArray(body.addImages) && body.addImages.length > 0) {
+      if (!userId) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      const sellerAssets = await listAssets({ entityType: "Generic", entityId: userId, limit: 1000 });
+      const ownedUrls = new Set(sellerAssets.map((asset) => asset.url));
+      const requestedUrls = body.addImages.map((image: any) => String(image?.url ?? image).trim());
+      const invalidUrls = requestedUrls.filter((url: string) => !url || !ownedUrls.has(url));
+      if (invalidUrls.length > 0) {
+        return NextResponse.json({ error: "Seller image URLs must reference the seller’s own uploaded assets" }, { status: 403 });
+      }
+    }
+
+
+    // Validate image mutation IDs before any listing mutation to prevent partial updates.
+    const requestedImageIds = [
+      ...(Array.isArray(body.removeImages) ? body.removeImages.map(String) : []),
+      ...(body.setPrimaryImage ? [String(body.setPrimaryImage)] : []),
+      ...(Array.isArray(body.reorderImages) ? body.reorderImages.map(String) : []),
+    ];
+    const uniqueRequestedImageIds = [...new Set(requestedImageIds)];
+    if (body.reorderImages && Array.isArray(body.reorderImages) &&
+        new Set(body.reorderImages.map(String)).size !== body.reorderImages.length) {
+      return NextResponse.json({ error: "Duplicate image IDs in reorderImages" }, { status: 400 });
+    }
+    if (uniqueRequestedImageIds.length) {
+      const ownedImages = await db.listingImage.findMany({
+        where: { listingId: id, id: { in: uniqueRequestedImageIds } },
+        select: { id: true },
+      });
+      const ownedIds = new Set(ownedImages.map((img: any) => String(img.id)));
+      const invalidImageIds = uniqueRequestedImageIds.filter((imageId) => !ownedIds.has(imageId));
+      if (invalidImageIds.length) {
+        return NextResponse.json({ error: "One or more images do not belong to this listing", invalidImageIds }, { status: 400 });
+      }
+    }
+
+    // Enforce the listing image cap before the listing record is updated.
+    if (Array.isArray(body.addImages) && body.addImages.length > 0) {
+      const existingImageCount = await db.listingImage.count({ where: { listingId: id } });
+      const removeCount = Array.isArray(body.removeImages)
+        ? new Set(body.removeImages.map(String)).size
+        : 0;
+      if (existingImageCount - removeCount + body.addImages.length > 10) {
+        return NextResponse.json({ error: "A listing may have at most 10 images" }, { status: 400 });
+      }
+    }
 
     const data: any = {};
     const allowedFields = [
@@ -208,6 +262,24 @@ export async function PATCH(req: Request, { params }: Args) {
       // Seller extend: keep current status (PUBLISHED stays PUBLISHED).
     }
 
+    const categoryChanged = data.categoryId !== undefined && data.categoryId !== existing.categoryId;
+    const hasAttributeValues = Object.prototype.hasOwnProperty.call(body, "attributeValues");
+    if (hasAttributeValues || categoryChanged) {
+      const validation = await validateListingAttributeBatch(
+        db,
+        data.categoryId !== undefined ? data.categoryId : existing.categoryId,
+        body.attributeValues === undefined ? [] : body.attributeValues,
+        { enforceRequired: categoryChanged },
+      );
+      if (!validation.ok) {
+        return NextResponse.json(
+          { error: validation.error, ...(validation.details ?? {}) },
+          { status: 400 },
+        );
+      }
+    }
+
+
     await db.listing.update({ where: { id }, data }).catch(async (updateErr: any) => {
       // Stale PrismaClient may reject the new P1-5/6 scalar fields. Strip them and retry.
       const msg = String(updateErr?.message ?? "");
@@ -224,41 +296,21 @@ export async function PATCH(req: Request, { params }: Args) {
       }
     });
 
-    // Image management (seller can add/remove/reorder/primary)
-    if (body.addImages && Array.isArray(body.addImages)) {
-      const existingCount = await db.listingImage.count({ where: { listingId: id } });
-      await db.listingImage.createMany({
-        data: body.addImages.map((img: any, idx: number) => ({
+    // All image changes are committed together; ownership was validated above.
+    await mutateListingImages(db, id, body);
+
+    // Remove category-specific values that no longer belong to the selected category.
+    // Scope deletion to this listing; the caller has already passed authorize(id).
+    if (Array.isArray(body.removeAttributeIds) && body.removeAttributeIds.length > 0) {
+      await db.listingAttributeValue.deleteMany({
+        where: {
           listingId: id,
-          url: String(img.url ?? img),
-          alt: img.alt ?? null,
-          isPrimary: img.isPrimary ?? (existingCount === 0 && idx === 0),
-          sortOrder: img.sortOrder ?? existingCount + idx,
-        })),
+          attributeId: { in: body.removeAttributeIds.map(String) },
+        },
       });
     }
-    if (body.removeImages && Array.isArray(body.removeImages)) {
-      await db.listingImage.deleteMany({
-        where: { id: { in: body.removeImages.map(String) } },
-      });
-    }
-    if (body.setPrimaryImage) {
-      await db.listingImage.updateMany({
-        where: { listingId: id },
-        data: { isPrimary: false },
-      });
-      await db.listingImage.update({
-        where: { id: String(body.setPrimaryImage) },
-        data: { isPrimary: true },
-      });
-    }
-    if (body.reorderImages && Array.isArray(body.reorderImages)) {
-      await Promise.all(
-        body.reorderImages.map((imgId: string, idx: number) =>
-          db.listingImage.update({ where: { id: String(imgId) }, data: { sortOrder: idx } }),
-        ),
-      );
-    }
+
+
 
     // Attribute values upsert
     if (Array.isArray(body.attributeValues)) {
@@ -319,7 +371,7 @@ export async function PATCH(req: Request, { params }: Args) {
         : null,
     });
   } catch (err: any) {
-    return NextResponse.json({ error: err?.message ?? "Server error" }, { status: 500 });
+    return NextResponse.json({ error: err?.message ?? "Server error" }, { status: err?.status ?? 500 });
   }
 }
 
