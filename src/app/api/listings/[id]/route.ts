@@ -133,7 +133,7 @@ export async function PATCH(req: Request, { params }: Args) {
     if (!auth.ok) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
-    const { isAdmin, listing } = auth;
+    const { isAdmin, userId, listing } = auth;
 
     const body = await req.json().catch(() => ({}));
     const url = new URL(req.url);
