@@ -182,6 +182,17 @@ export async function PATCH(req: Request, { params }: Args) {
       }
     }
 
+    // Enforce the listing image cap before the listing record is updated.
+    if (Array.isArray(body.addImages) && body.addImages.length > 0) {
+      const existingImageCount = await db.listingImage.count({ where: { listingId: id } });
+      const removeCount = Array.isArray(body.removeImages)
+        ? new Set(body.removeImages.map(String)).size
+        : 0;
+      if (existingImageCount - removeCount + body.addImages.length > 10) {
+        return NextResponse.json({ error: "A listing may have at most 10 images" }, { status: 400 });
+      }
+    }
+
     const data: any = {};
     const allowedFields = [
       "title", "description", "shortDesc", "priceType", "listingType",
