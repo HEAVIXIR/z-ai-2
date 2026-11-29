@@ -146,7 +146,7 @@ export default function PlansAdminClient() {
       priorityLeads: false,
       companyPage: false,
       maxListings: 0,
-      maxImages: 8,
+      maxImages: 4,
       verifiedBadge: false,
       supportLevel: "BASIC",
       sortOrder: plans.length,
