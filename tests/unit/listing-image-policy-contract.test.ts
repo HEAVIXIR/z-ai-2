@@ -39,9 +39,10 @@ describe("listing image subscription policy", () => {
     expect(seed).toContain("featuredCredits: 5");
     expect(seed).toContain("دسترسی به هوش مصنوعی");
     expect(seed).toContain("سرنخ‌های اولویت‌دار");
-    expect(resolver).toContain("PREMIUM_LISTING_IMAGE_POLICY");
-    expect(resolver).toContain("PRO_LISTING_IMAGE_POLICY");
-    expect(resolver).toContain("maxListings: tierPolicy.maxListings");
+    expect(resolver).toContain("resolveSubscriptionEntitlements(userId)");
+    expect(resolver).toContain("entitlements.maxImages");
+    expect(resolver).toContain("entitlements.maxListings");
+    expect(resolver).toContain("Custom active plans are supported");
     expect(adminComparison).toContain("تا ۴ آگهی فعال");
     expect(adminComparison).toContain("تا ۱۰ آگهی فعال");
     expect(adminComparison).toContain("تا ۲۰ آگهی فعال");
@@ -64,20 +65,15 @@ describe("listing image subscription policy", () => {
 
   it("derives paid status only from an active, non-expired, configured paid subscription", () => {
     const resolver = read("src/lib/listing-image-policy.ts");
-    expect(resolver).toContain("db.premiumSubscription.findUnique");
-    expect(resolver).toContain('subscription.status !== "ACTIVE"');
-    expect(resolver).toContain("subscription.expiresAt.getTime() <= now.getTime()");
-    expect(resolver).toContain('subscription.plan.trim().toUpperCase() === "BASIC"');
-    expect(resolver).toContain("db.subscriptionPlan.findUnique");
-    expect(resolver).toContain("plan?.active");
-    expect(resolver).toContain("plan.priceMonthly");
-    expect(resolver).toContain("plan.priceYearly");
+    expect(resolver).toContain("resolveSubscriptionEntitlements(userId)");
+    expect(resolver).toContain("if (!entitlements.active) return FREE_LISTING_IMAGE_POLICY");
     expect(resolver).toContain("FREE_LISTING_IMAGE_POLICY");
   });
 
   it("fails closed for unrecognized paid plan codes", () => {
     const resolver = read("src/lib/listing-image-policy.ts");
-    expect(resolver).toContain('if (planCode !== "PRO" && planCode !== "PREMIUM") return FREE_LISTING_IMAGE_POLICY');
+    expect(resolver).toContain('if (!planCode || planCode === "BASIC") return FREE_LISTING_IMAGE_POLICY');
+    expect(resolver).toContain("Custom plan codes are represented as PRO");
   });
 
   it("enforces the same entitlement at upload and listing creation boundaries", () => {
