@@ -126,7 +126,7 @@ export async function PATCH(req: Request, { params }: Params) {
       data.priorityLeads = Boolean(body.priorityLeads);
     if ("companyPage" in body) data.companyPage = Boolean(body.companyPage);
     if ("maxListings" in body) data.maxListings = num(body.maxListings, 0);
-    if ("maxImages" in body) data.maxImages = num(body.maxImages, 8);
+    if ("maxImages" in body) data.maxImages = num(body.maxImages, 4);
     if ("verifiedBadge" in body)
       data.verifiedBadge = Boolean(body.verifiedBadge);
     if ("supportLevel" in body)
