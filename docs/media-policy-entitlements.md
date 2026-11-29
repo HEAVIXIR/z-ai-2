@@ -21,13 +21,13 @@ This document defines the contract. **It does not invent subscription tier names
 
 ## Recovered subscription tiers (source-backed snapshot)
 
-The current Main schema and monetization seed define three plan codes, matching the product tiers: **BASIC (ordinary user), PRO, PREMIUM**. The seed is the source for the following defaults; plan rows remain admin-editable, so runtime policy must resolve the active persisted plan rather than assume seed values never change.
+The current Main schema and monetization seed define three plan codes, matching the product tiers: **BASIC (ordinary user), PRO, PREMIUM**. Existing seed values are superseded for image-count entitlement by this owner-approved correction; plan rows remain admin-editable, so runtime policy must resolve the active persisted plan rather than assume seed values never change.
 
 | Tier / seed code | Active listings | Images per listing | Featured credits | Analytics | AI assistant | Priority leads | Company page | Verified badge | Support |
 |---|---:|---:|---:|---|---|---|---|---|
-| Ordinary / BASIC | 5 | 8 | 0 | Off | Off | Off | Off | BASIC |
-| Pro / PRO | 50 | 16 | 10 | On | On | Off | On | PRIORITY |
-| Premium / PREMIUM | Unlimited (seed uses 0) | 32 | 50 | On | On | On | On | DEDICATED |
+| Ordinary / BASIC | 5 | 4 | 0 | Off | Off | Off | Off | BASIC |
+| Pro / PRO | 50 | 8 | 10 | On | On | Off | On | PRIORITY |
+| Premium / PREMIUM | Unlimited (seed uses 0) | 10 | 50 | On | On | On | On | DEDICATED |
 
 **Important source caveats**
 - BASIC's analytics/AI/priority/company-page/verified flags are omitted from its seed row and therefore rely on schema defaults (false).
@@ -48,7 +48,7 @@ Source references:
 
 | Media dimension | Ordinary / BASIC | Pro / PRO | Premium / PREMIUM | Status |
 |---|---:|---:|---:|---|
-| Images per listing | 8 | 16 | 32 | Seeded plan count; server enforcement needs end-to-end proof |
+| Images per listing | 4 | 8 | 10 | Owner-approved plan count; server enforcement needs end-to-end proof |
 | Max source/upload bytes per image | 4 MiB shared upload cap | 4 MiB shared upload cap | 4 MiB shared upload cap | Current route cap; not subscription-specific |
 | Browser compression | Shared bounded compressor | Shared bounded compressor | Shared bounded compressor | Existing implementation; not entitlement-aware |
 | Server re-encode/sanitization | Shared bounded pipeline | Shared bounded pipeline | Shared bounded pipeline | Existing implementation |
@@ -125,7 +125,7 @@ Metrics should include quota usage, accepted/rejected uploads by reason, source 
 
 ## Remaining media policy decisions
 
-The image-count tiers (8/16/32 per listing) above are source-backed. Still pending owner/product decision and implementation are: per-account total media count, total storage bytes, per-image source byte limits by tier (current upload cap is shared), dimensions/pixel ceilings by tier, original retention, variant permissions/retention, video/document access and quotas, and server-side atomic quota enforcement.
+The image-count tiers (4/8/10 per listing) above are owner-approved and supersede prior seeded counts. Still pending owner/product decision and implementation are: per-account total media count, total storage bytes, per-image source byte limits by tier (current upload cap is shared), dimensions/pixel ceilings by tier, original retention, variant permissions/retention, video/document access and quotas, and server-side atomic quota enforcement.
 
 ## PR traceability checklist
 
@@ -139,7 +139,7 @@ Any PR that changes media upload, media serving, storage, image processing, list
 
 ## Implementation sequence
 
-1. Reconcile authoritative subscription tier definitions and numeric allowances.
+1. Apply the owner-approved image counts (BASIC 4, PRO 8, PREMIUM 10) across seed/config, runtime enforcement, UI and tests; audit drift.
 2. Inventory every upload/serve/storage route and identify entity ownership and public/private behavior.
 3. Implement shared entitlement resolver and policy types, with baseline fallback and tests.
 4. Implement quota accounting/reservation and preflight rejection before I/O.
