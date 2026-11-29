@@ -349,6 +349,21 @@ export async function POST(req: Request) {
       );
     }
 
+    // Resolve the effective plan on the server. Missing, inactive, expired or unknown
+    // subscriptions fall back to BASIC; request-body plan values are never trusted.
+    const subscription = await db.premiumSubscription.findUnique({ where: { userId: user.id } });
+    const subscriptionActive =
+      !!subscription &&
+      subscription.status === "ACTIVE" &&
+      (!subscription.expiresAt || subscription.expiresAt.getTime() > Date.now());
+    const planCode = subscriptionActive
+      ? String(subscription.plan || "BASIC").toUpperCase()
+      : "BASIC";
+    const plan = await db.subscriptionPlan.findUnique({ where: { code: planCode } });
+    const tierLimit = plan?.active
+      ? Math.max(1, Math.floor(plan.maxListings))
+      : ({ BASIC: 2, PRO: 4, PREMIUM: 8 } as const)[planCode as "BASIC" | "PRO" | "PREMIUM"] ?? 2;
+
     const body = await req.json().catch(() => ({}));
 
     const title = String(body.title ?? "").trim();
@@ -418,7 +433,24 @@ export async function POST(req: Request) {
       }
     }
 
-    const listing = await db.listing.create({ data });
+    // Count all non-terminal seller listings (including pending review) and create
+    // within one serializable transaction so concurrent requests cannot overshoot.
+    const listing = await db.$transaction(async (tx) => {
+      const activeListingCount = await tx.listing.count({
+        where: {
+          sellerId: user.id,
+          status: { notIn: ["SOLD", "REJECTED", "EXPIRED", "DELETED"] },
+        },
+      });
+      if (activeListingCount >= tierLimit) {
+        throw new Error("LISTING_TIER_LIMIT:" + JSON.stringify({
+          plan: planCode,
+          limit: tierLimit,
+          current: activeListingCount,
+        }));
+      }
+      return tx.listing.create({ data });
+    }, { isolationLevel: "Serializable" });
 
     if (Array.isArray(body.images)) {
       await db.listingImage.createMany({
@@ -452,6 +484,17 @@ export async function POST(req: Request) {
       status: listing.status,
     });
   } catch (err: any) {
+    if (typeof err?.message === "string" && err.message.startsWith("LISTING_TIER_LIMIT:")) {
+      const details = JSON.parse(err.message.slice("LISTING_TIER_LIMIT:".length));
+      return NextResponse.json({
+        ok: false,
+        code: "LISTING_TIER_LIMIT",
+        error: `سهمیه آگهی اشتراک ${details.plan} تکمیل شده است.`,
+        limit: details.limit,
+        current: details.current,
+        remaining: 0,
+      }, { status: 403 });
+    }
     trackError(err, { endpoint: "POST /api/listings" });
     return NextResponse.json(
       { error: err?.message ?? "Server error" },
