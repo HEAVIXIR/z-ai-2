@@ -19,6 +19,47 @@ This document defines the contract. **It does not invent subscription tier names
 - Validate quota and file constraints before buffering large payloads, decoding, processing, or storage writes; re-check atomic usage/reservations to prevent concurrent-upload quota races.
 - Keep the existing UX and layout unless a documented product change is approved; responsive regressions must be reviewed.
 
+## Recovered subscription tiers (source-backed snapshot)
+
+The current Main schema and monetization seed define three plan codes, matching the product tiers: **BASIC (ordinary user), PRO, PREMIUM**. The seed is the source for the following defaults; plan rows remain admin-editable, so runtime policy must resolve the active persisted plan rather than assume seed values never change.
+
+| Tier / seed code | Active listings | Images per listing | Featured credits | Analytics | AI assistant | Priority leads | Company page | Verified badge | Support |
+|---|---:|---:|---:|---|---|---|---|---|
+| Ordinary / BASIC | 5 | 8 | 0 | Off | Off | Off | Off | BASIC |
+| Pro / PRO | 50 | 16 | 10 | On | On | Off | On | PRIORITY |
+| Premium / PREMIUM | Unlimited (seed uses 0) | 32 | 50 | On | On | On | On | DEDICATED |
+
+**Important source caveats**
+- BASIC's analytics/AI/priority/company-page/verified flags are omitted from its seed row and therefore rely on schema defaults (false).
+- maxListings=0 is used by the seed to represent unlimited, but consuming enforcement code must be inspected and tested before relying on that interpretation.
+- The seed advertises Premium support as dedicated 24/7 and a gold verification badge; the structured schema only records supportLevel=DEDICATED and verifiedBadge=true, not a separate gold-badge field or 24/7 schedule.
+- maxImages 8/16/32 are **count limits only**. They do not establish per-plan byte/storage caps, dimensions, original retention, variants, or video/document quotas.
+- Existing image processing is a shared bounded pipeline (browser compression plus server re-encode/sanitization), not a plan-specific policy.
+- Seed prices are described in Tomans, while schema/admin payment currency defaults to IRR; Issue #271 documents this unresolved billing-unit inconsistency. Do not implement subscription billing/entitlement activation from those seed prices until that gate is resolved.
+
+Source references:
+- prisma/seed-phase6-7-automation-monetization.ts (plan seed)
+- prisma/schema.prisma (SubscriptionPlan and PremiumSubscription)
+- docs/product/STORE-CENTER-DETAILED-DESIGN.md §9
+- docs/product/PRODUCT-ADMIN-STORE-CENTER-SPEC.md §9
+- [Issue #271 — billing and entitlement activation gate](https://github.com/HEAVIXIR/z-ai-2/issues/271)
+
+## Media entitlement matrix — confirmed counts, unresolved byte/storage policy
+
+| Media dimension | Ordinary / BASIC | Pro / PRO | Premium / PREMIUM | Status |
+|---|---:|---:|---:|---|
+| Images per listing | 8 | 16 | 32 | Seeded plan count; server enforcement needs end-to-end proof |
+| Max source/upload bytes per image | 4 MiB shared upload cap | 4 MiB shared upload cap | 4 MiB shared upload cap | Current route cap; not subscription-specific |
+| Browser compression | Shared bounded compressor | Shared bounded compressor | Shared bounded compressor | Existing implementation; not entitlement-aware |
+| Server re-encode/sanitization | Shared bounded pipeline | Shared bounded pipeline | Shared bounded pipeline | Existing implementation |
+| Stored original | Not tier-configured | Not tier-configured | Not tier-configured | Pending decision |
+| Total storage per account | Not configured | Not configured | Not configured | Pending |
+| Variants (thumbnail/preview/display) | Not tier-configured | Not tier-configured | Not tier-configured | Pending |
+| Dimensions/pixel ceiling | Shared processing ceilings | Shared processing ceilings | Shared processing ceilings | Existing processing bounds, not plan-specific |
+| Video/document quota | Not defined | Not defined | Not defined | Pending |
+
+Do not misrepresent image-count entitlements as compression/storage entitlements. The policy needs a separately reviewed matrix for bytes, dimensions, variants, retention and media classes.
+
 ## Entitlement dimensions
 
 | Dimension | Server-enforced meaning |
@@ -82,14 +123,9 @@ Metrics should include quota usage, accepted/rejected uploads by reason, source 
 - Admin RBAC, confirmation, audit trail, policy bounds, and processing failure visibility.
 - Exact-head CI and independent non-author review before merge.
 
-## Plan matrix — intentionally pending source reconciliation
+## Remaining media policy decisions
 
-| Plan | Media count | Storage bytes | Per-file image cap | Dimensions/pixels | Original retention | Variant access | Video/docs |
-|---|---:|---:|---:|---|---|---|
-| Baseline/free | **derive from approved product config** | **derive** | **derive** | **derive** | **derive** | disabled or bounded by approved config |
-| Paid tiers (each) | **derive per tier** | **derive per tier** | **derive per tier** | **derive per tier** | **derive per tier** | **derive per tier** |
-
-No values in this matrix should be shipped until the existing subscription definitions are inspected and the owner approves any missing product values.
+The image-count tiers (8/16/32 per listing) above are source-backed. Still pending owner/product decision and implementation are: per-account total media count, total storage bytes, per-image source byte limits by tier (current upload cap is shared), dimensions/pixel ceilings by tier, original retention, variant permissions/retention, video/document access and quotas, and server-side atomic quota enforcement.
 
 ## PR traceability checklist
 
