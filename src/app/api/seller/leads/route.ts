@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
     stats,
     priorityLeadsEnabled,
     data: leads.map((l) => {
-      const { score, scoreVersion, scoreBreakdown, scoredAt, ...safeLead } = l;
+      const { score, scoreVersion, scoreBreakdown, scoredAt, scoreOverrideById, scoreOverrideReason, scoreOverrideNote, scoreOverrideAt, ...safeLead } = l;
       return {
         ...safeLead,
         ...(priorityLeadsEnabled ? {
