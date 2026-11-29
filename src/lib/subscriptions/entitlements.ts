@@ -64,12 +64,12 @@ function parseFeatures(raw: string | null | undefined): DynamicFeature[] {
  */
 export async function resolveSubscriptionEntitlements(
   userId: string,
-  now: Date = Date.now(),
+  now: Date = new Date(),
 ): Promise<SubscriptionEntitlements> {
   if (!userId) return EMPTY;
   const subscription = await db.premiumSubscription.findUnique({ where: { userId } });
   if (!subscription || subscription.status !== "ACTIVE" ||
-      (subscription.expiresAt && subscription.expiresAt.getTime() <= now)) {
+      (subscription.expiresAt && subscription.expiresAt.getTime() <= now.getTime())) {
     return EMPTY;
   }
 
