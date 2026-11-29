@@ -29,9 +29,17 @@ const mockListingFindMany = vi.fn(async () => []);
 const mockLeadFindMany = vi.fn(async () => []);
 const mockLeadFindUnique = vi.fn(async () => null);
 const mockLeadUpdate = vi.fn(async (args: any) => ({ id: args.where.id, ...args.data, createdAt: new Date() }));
+const mockPremiumSubscriptionFindUnique = vi.fn(async () => ({
+  plan: "BASIC", status: "ACTIVE", startedAt: new Date(0), expiresAt: null,
+  featuredCredits: 0, analyticsAccess: false, aiAssistantAccess: false,
+  priorityLeads: false, companyPage: false,
+}));
+const mockSubscriptionPlanFindUnique = vi.fn(async () => null);
 
 vi.mock("@/lib/db", () => ({
   db: {
+    premiumSubscription: { findUnique: mockPremiumSubscriptionFindUnique },
+    subscriptionPlan: { findUnique: mockSubscriptionPlanFindUnique },
     listing: { findMany: mockListingFindMany },
     lead: {
       findMany: mockLeadFindMany,
@@ -50,6 +58,14 @@ beforeEach(() => {
   mockLeadFindMany.mockReset();
   mockLeadFindUnique.mockReset();
   mockLeadUpdate.mockReset();
+  mockPremiumSubscriptionFindUnique.mockReset();
+  mockPremiumSubscriptionFindUnique.mockResolvedValue({
+    plan: "BASIC", status: "ACTIVE", startedAt: new Date(0), expiresAt: null,
+    featuredCredits: 0, analyticsAccess: false, aiAssistantAccess: false,
+    priorityLeads: false, companyPage: false,
+  });
+  mockSubscriptionPlanFindUnique.mockReset();
+  mockSubscriptionPlanFindUnique.mockResolvedValue(null);
 });
 
 function makeReq(url: string, init?: RequestInit): NextRequest {
