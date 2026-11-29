@@ -22,6 +22,12 @@ const RETIRED_MACHINE_TEMPLATE_SLUGS = new Set([
   "other-conveying", "other-recycling", "other-industrial-equipment",
   "other-special-machinery", "welding-equipment", "other-machinery",
   "mining-excavator-machine", "mining-loader-machine", "mining-dump-truck", "heavy-haulage",
+  // Generator subtypes: taxonomy tree defines "generator" as L2 without L3 subtypes.
+  "diesel-generator", "gas-generator", "natural-gas-generator", "bi-fuel-generator",
+  "hybrid-generator", "mobile-generator", "silent-generator", "containerized-generator",
+  "trailer-generator",
+  // Slug aliases: taxonomy uses different canonical names.
+  "drilling-machine", "cubic-crusher", "conveyor-belt", "sizing-conveyor", "belt-conveyor",
 ]);
 
 
