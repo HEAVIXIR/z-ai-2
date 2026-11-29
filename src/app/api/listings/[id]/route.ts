@@ -308,12 +308,12 @@ export async function PATCH(req: Request, { params }: Args) {
       if (additions.filter((image: any) => image?.isPrimary === true).length > 1) {
         return NextResponse.json({ error: "فقط یک تصویر می‌تواند تصویر اصلی باشد." }, { status: 400 });
       }
-      if (additions.length > 10) {
-        return NextResponse.json({ error: "حداکثر ۱۰ تصویر برای هر آگهی مجاز است." }, { status: 400 });
+      if (additions.length > (imagePolicy?.maxImages ?? 10)) {
+        return NextResponse.json({ error: "فهرست تصاویر از سقف مجاز پلن شما بیشتر است." }, { status: 400 });
       }
       const existingCount = await db.listingImage.count({ where: { listingId: id } });
-      if (existingCount + additions.length > 10) {
-        return NextResponse.json({ error: "حداکثر ۱۰ تصویر برای هر آگهی مجاز است." }, { status: 400 });
+      if (existingCount + additions.length > (imagePolicy?.maxImages ?? 10)) {
+        return NextResponse.json({ error: "تعداد تصاویر از سقف مجاز پلن شما بیشتر است." }, { status: 400 });
       }
       const hasRequestedPrimary = additions.some((image: any) => image?.isPrimary === true);
       const staged: Array<{ id: string; url: string; alt: string | null; isPrimary: boolean; sortOrder: number }> = [];
