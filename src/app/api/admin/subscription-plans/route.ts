@@ -93,7 +93,7 @@ export async function POST(req: Request) {
       priorityLeads: Boolean(body.priorityLeads),
       companyPage: Boolean(body.companyPage),
       maxListings: num(body.maxListings, 0),
-      maxImages: num(body.maxImages, 8),
+      maxImages: num(body.maxImages, 4),
       verifiedBadge: Boolean(body.verifiedBadge),
       supportLevel: body.supportLevel ? String(body.supportLevel) : null,
       sortOrder: num(body.sortOrder, 0),
