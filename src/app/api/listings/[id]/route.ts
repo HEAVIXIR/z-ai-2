@@ -235,7 +235,7 @@ export async function PATCH(req: Request, { params }: Args) {
       }
       const existingCount = await db.listingImage.count({ where: { listingId: id } });
       if (existingCount + additions.length > (imagePolicy?.maxImages ?? 10)) {
-        return NextResponse.json({ error: "حداکثر ${imagePolicy?.maxImages ?? 10} تصویر برای هر آگهی مجاز است." }, { status: 400 });
+        return NextResponse.json({ error: "تعداد تصاویر از سقف مجاز پلن شما بیشتر است." }, { status: 400 });
       }
       const assetIds: string[] = [];
       for (const image of additions) {
