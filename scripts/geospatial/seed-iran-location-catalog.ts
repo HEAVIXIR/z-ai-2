@@ -160,124 +160,127 @@ export async function applyIranLocationSeed(
   db: PrismaClient,
   dataset: LocationDataset,
 ): Promise<{ countriesCreated: number; countriesUpdated: number; provincesCreated: number; provincesUpdated: number; citiesCreated: number; citiesUpdated: number }> {
-  return db.$transaction(async (tx) => {
-    const countryMatches = await tx.country.findMany({
-      where: { OR: [{ code: "IR" }, { name: "ایران" }] },
-      select: { id: true, code: true, name: true },
-    });
-    if (countryMatches.length > 1) {
-      throw new Error("More than one existing country matches Iran by code/name; refusing ambiguous reconciliation.");
+  // Neon serverless postgres closes long-running interactive transactions before
+  // the Prisma timeout fires (~1,400 city upserts exceed the safe transaction lifetime).
+  // The seed is idempotent (findMany → update/create), so we use direct db calls
+  // instead of a single wrapping transaction. Re-running resumes from where it stopped.
+  const countryMatches = await db.country.findMany({
+    where: { OR: [{ code: "IR" }, { name: "ایران" }] },
+    select: { id: true, code: true, name: true },
+  });
+  if (countryMatches.length > 1) {
+    throw new Error("More than one existing country matches Iran by code/name; refusing ambiguous reconciliation.");
+  }
+  const countryData = dataset.countries[0];
+  const country = countryMatches[0]
+    ? await db.country.update({
+        where: { id: countryMatches[0].id },
+        data: {
+          name: countryData.name,
+          nameEn: countryData.nameEn ?? undefined,
+          code: "IR",
+          phoneCode: countryData.phoneCode ?? undefined,
+          sortOrder: countryData.sortOrder,
+        },
+      })
+    : await db.country.create({
+        data: {
+          name: countryData.name,
+          nameEn: countryData.nameEn,
+          code: "IR",
+          phoneCode: countryData.phoneCode,
+          sortOrder: countryData.sortOrder,
+        },
+      });
+
+  const provinceCodes = dataset.provinces.map((row) => row.sourceCode);
+  const existingProvinces = await db.province.findMany({
+    where: { OR: [{ countryId: country.id }, { sourceCode: { in: provinceCodes } }] },
+    select: { id: true, countryId: true, name: true, sourceCode: true },
+  });
+  const provinceByCode = new Map(existingProvinces.filter((row) => row.sourceCode).map((row) => [row.sourceCode as string, row]));
+  const provinceByName = new Map(existingProvinces.filter((row) => row.countryId === country.id).map((row) => [row.name, row]));
+  const provinceIdByCode = new Map<string, string>();
+  let provincesCreated = 0;
+  let provincesUpdated = 0;
+
+  for (const row of dataset.provinces) {
+    const byCode = provinceByCode.get(row.sourceCode);
+    const byName = provinceByName.get(row.name);
+    if (byCode && byCode.countryId !== country.id) {
+      throw new Error(`Province sourceCode ${row.sourceCode} is already attached to a different country.`);
     }
-    const countryData = dataset.countries[0];
-    const country = countryMatches[0]
-      ? await tx.country.update({
-          where: { id: countryMatches[0].id },
-          data: {
-            name: countryData.name,
-            nameEn: countryData.nameEn ?? undefined,
-            code: "IR",
-            phoneCode: countryData.phoneCode ?? undefined,
-            sortOrder: countryData.sortOrder,
-          },
-        })
-      : await tx.country.create({
-          data: {
-            name: countryData.name,
-            nameEn: countryData.nameEn,
-            code: "IR",
-            phoneCode: countryData.phoneCode,
-            sortOrder: countryData.sortOrder,
-          },
-        });
-
-    const provinceCodes = dataset.provinces.map((row) => row.sourceCode);
-    const existingProvinces = await tx.province.findMany({
-      where: { OR: [{ countryId: country.id }, { sourceCode: { in: provinceCodes } }] },
-      select: { id: true, countryId: true, name: true, sourceCode: true },
-    });
-    const provinceByCode = new Map(existingProvinces.filter((row) => row.sourceCode).map((row) => [row.sourceCode as string, row]));
-    const provinceByName = new Map(existingProvinces.filter((row) => row.countryId === country.id).map((row) => [row.name, row]));
-    const provinceIdByCode = new Map<string, string>();
-    let provincesCreated = 0;
-    let provincesUpdated = 0;
-
-    for (const row of dataset.provinces) {
-      const byCode = provinceByCode.get(row.sourceCode);
-      const byName = provinceByName.get(row.name);
-      if (byCode && byCode.countryId !== country.id) {
-        throw new Error(`Province sourceCode ${row.sourceCode} is already attached to a different country.`);
-      }
-      if (byCode && byName && byCode.id !== byName.id) {
-        throw new Error(`Province ${row.name} has conflicting sourceCode and name matches.`);
-      }
-      const existing = byCode ?? byName;
-      const data = {
-        countryId: country.id,
-        name: row.name,
-        ...(row.nameEn ? { nameEn: row.nameEn } : {}),
-        sourceCode: row.sourceCode,
-        sortOrder: row.sortOrder,
-      };
-      const province = existing
-        ? await tx.province.update({ where: { id: existing.id }, data })
-        : await tx.province.create({ data });
-      if (existing) provincesUpdated += 1;
-      else provincesCreated += 1;
-      provinceIdByCode.set(row.sourceCode, province.id);
-      provinceByCode.set(row.sourceCode, province);
-      provinceByName.set(row.name, province);
+    if (byCode && byName && byCode.id !== byName.id) {
+      throw new Error(`Province ${row.name} has conflicting sourceCode and name matches.`);
     }
-
-    const targetProvinceIds = [...provinceIdByCode.values()];
-    const cityCodes = dataset.cities.map((row) => row.sourceCode);
-    const existingCities = await tx.city.findMany({
-      where: { OR: [{ provinceId: { in: targetProvinceIds } }, { sourceCode: { in: cityCodes } }] },
-      select: { id: true, provinceId: true, name: true, sourceCode: true },
-    });
-    const cityByCode = new Map(existingCities.filter((row) => row.sourceCode).map((row) => [row.sourceCode as string, row]));
-    const cityByProvinceAndName = new Map(
-      existingCities.map((row) => [`${row.provinceId}\u0000${row.name}`, row]),
-    );
-    let citiesCreated = 0;
-    let citiesUpdated = 0;
-
-    for (const row of dataset.cities) {
-      const provinceId = provinceIdByCode.get(row.provinceCode);
-      if (!provinceId) throw new Error(`Missing resolved province id for ${row.provinceCode}`);
-      const byCode = cityByCode.get(row.sourceCode);
-      const byName = cityByProvinceAndName.get(`${provinceId}\u0000${row.name}`);
-      if (byCode && byCode.provinceId !== provinceId) {
-        throw new Error(`City sourceCode ${row.sourceCode} is already attached to a different province.`);
-      }
-      if (byCode && byName && byCode.id !== byName.id) {
-        throw new Error(`City ${row.name} has conflicting sourceCode and province/name matches.`);
-      }
-      const existing = byCode ?? byName;
-      const data = {
-        provinceId,
-        name: row.name,
-        ...(row.nameEn ? { nameEn: row.nameEn } : {}),
-        sourceCode: row.sourceCode,
-        sortOrder: row.sortOrder,
-      };
-      const city = existing
-        ? await tx.city.update({ where: { id: existing.id }, data })
-        : await tx.city.create({ data: { ...data, latitude: null, longitude: null } });
-      if (existing) citiesUpdated += 1;
-      else citiesCreated += 1;
-      cityByCode.set(row.sourceCode, city);
-      cityByProvinceAndName.set(`${provinceId}\u0000${row.name}`, city);
-    }
-
-    return {
-      countriesCreated: countryMatches.length ? 0 : 1,
-      countriesUpdated: countryMatches.length ? 1 : 0,
-      provincesCreated,
-      provincesUpdated,
-      citiesCreated,
-      citiesUpdated,
+    const existing = byCode ?? byName;
+    const data = {
+      countryId: country.id,
+      name: row.name,
+      ...(row.nameEn ? { nameEn: row.nameEn } : {}),
+      sourceCode: row.sourceCode,
+      sortOrder: row.sortOrder,
     };
-  }, { maxWait: 10_000, timeout: 120_000 });
+    const province = existing
+      ? await db.province.update({ where: { id: existing.id }, data })
+      : await db.province.create({ data });
+    if (existing) provincesUpdated += 1;
+    else provincesCreated += 1;
+    provinceIdByCode.set(row.sourceCode, province.id);
+    provinceByCode.set(row.sourceCode, province);
+    provinceByName.set(row.name, province);
+  }
+
+  const targetProvinceIds = [...provinceIdByCode.values()];
+  const cityCodes = dataset.cities.map((row) => row.sourceCode);
+  const existingCities = await db.city.findMany({
+    where: { OR: [{ provinceId: { in: targetProvinceIds } }, { sourceCode: { in: cityCodes } }] },
+    select: { id: true, provinceId: true, name: true, sourceCode: true },
+  });
+  const cityByCode = new Map(existingCities.filter((row) => row.sourceCode).map((row) => [row.sourceCode as string, row]));
+  const cityByProvinceAndName = new Map(
+    existingCities.map((row) => [`${row.provinceId}\u0000${row.name}`, row]),
+  );
+  let citiesCreated = 0;
+  let citiesUpdated = 0;
+
+  for (const row of dataset.cities) {
+    const provinceId = provinceIdByCode.get(row.provinceCode);
+    if (!provinceId) throw new Error(`Missing resolved province id for ${row.provinceCode}`);
+    const byCode = cityByCode.get(row.sourceCode);
+    const byName = cityByProvinceAndName.get(`${provinceId}\u0000${row.name}`);
+    if (byCode && byCode.provinceId !== provinceId) {
+      throw new Error(`City sourceCode ${row.sourceCode} is already attached to a different province.`);
+    }
+    if (byCode && byName && byCode.id !== byName.id) {
+      throw new Error(`City ${row.name} has conflicting sourceCode and province/name matches.`);
+    }
+    const existing = byCode ?? byName;
+    const data = {
+      provinceId,
+      name: row.name,
+      ...(row.nameEn ? { nameEn: row.nameEn } : {}),
+      sourceCode: row.sourceCode,
+      sortOrder: row.sortOrder,
+    };
+    const city = existing
+      ? await db.city.update({ where: { id: existing.id }, data })
+      : await db.city.create({ data: { ...data, latitude: null, longitude: null } });
+    if (existing) citiesUpdated += 1;
+    else citiesCreated += 1;
+    cityByCode.set(row.sourceCode, city);
+    cityByProvinceAndName.set(`${provinceId}\u0000${row.name}`, city);
+  }
+
+  return {
+    countriesCreated: countryMatches.length ? 0 : 1,
+    countriesUpdated: countryMatches.length ? 1 : 0,
+    provincesCreated,
+    provincesUpdated,
+    citiesCreated,
+    citiesUpdated,
+  };
+
 }
 
 export async function assertPreviewLocationDatabaseIdentity(
