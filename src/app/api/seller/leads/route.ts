@@ -97,15 +97,20 @@ export async function GET(req: NextRequest) {
     stats,
     priorityLeadsEnabled,
     data: leads.map((l) => {
-      const { score, scoreVersion, scoreBreakdown, scoredAt, scoreOverrideById, scoreOverrideReason, scoreOverrideNote, scoreOverrideAt, ...safeLead } = l;
+      const safeLead: Record<string, unknown> = { ...l };
+      if (!priorityLeadsEnabled) {
+        for (const field of ["score", "scoreVersion", "scoreBreakdown", "scoredAt", "scoreOverrideById", "scoreOverrideReason", "scoreOverrideNote", "scoreOverrideAt"]) {
+          delete safeLead[field];
+        }
+      }
       return {
         ...safeLead,
         ...(priorityLeadsEnabled ? {
-          score,
-          scoreVersion,
-          scoreBreakdown,
-          scoredAt: scoredAt?.toISOString() ?? null,
-          priority: typeof score === "number" && score >= 70,
+          score: l.score,
+          scoreVersion: l.scoreVersion,
+          scoreBreakdown: l.scoreBreakdown,
+          scoredAt: l.scoredAt?.toISOString() ?? null,
+          priority: typeof l.score === "number" && l.score >= 70,
         } : {}),
         listing: listingMap[l.listingId] || null,
         createdAt: l.createdAt.toISOString(),
