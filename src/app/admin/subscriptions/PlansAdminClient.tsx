@@ -667,16 +667,16 @@ function PlanModal({
           </div>
 
           <div>
-            <label className={labelCls}>امکانات (JSON آرایه‌ای از رشته‌ها)</label>
+            <label className={labelCls}>امکانات و مقادیر اختصاصی پلن (JSON)</label>
             <textarea
               value={form.featuresJson || ""}
               onChange={(e) => set("featuresJson", e.target.value)}
-              placeholder={`[\n  "تا ۱۰ آگهی فعال",\n  "نمایش استاندارد در نتایج",\n  "پشتیبانی ایمیلی"\n]`}
+              placeholder={`[\n  { "key": "market.analytics", "labelFa": "تحلیل بازار", "type": "BOOLEAN", "value": true },\n  { "key": "listing.max_active", "labelFa": "حداکثر آگهی فعال", "type": "INTEGER", "value": 10, "unit": "آگهی" },\n  { "key": "support.channel", "labelFa": "نوع پشتیبانی", "type": "TEXT", "value": "تلفنی" }\n]` }
               className={`${taCls} h-32 font-mono text-xs`}
               dir="ltr"
             />
             <p className="mt-1 text-[11px] leading-5 text-zinc-400">
-              هر آیتم یک رشته که به‌عنوان بولت در کارت طرح نمایش داده می‌شود.
+              برای قابلیت‌های ساخت‌یافته از key یکتا و type برابر BOOLEAN، INTEGER یا TEXT استفاده کنید. مقدار هر قابلیت به همین پلن تعلق دارد. رشته‌های سادهٔ قدیمی نیز برای سازگاری پذیرفته می‌شوند. توجه: این مقادیر فعلاً در کاتالوگ پلن ذخیره و اعتبارسنجی می‌شوند؛ تا زمان اتصال هر کلید به کنترل سمت سرور، به‌تنهایی مجوز اجرایی ایجاد نمی‌کنند.
             </p>
           </div>
         </div>
