@@ -61,11 +61,15 @@ export async function GET(req: NextRequest) {
 
   const leads = await db.lead.findMany({
     where,
-    orderBy: priorityLeadsEnabled
-      ? [{ score: "desc" }, { createdAt: "desc" }]
-      : { createdAt: "desc" },
+    orderBy: { createdAt: "desc" },
     take: 100,
   });
+
+  // Premium priority leads use only persisted, versioned scores. Recalculation
+  // belongs to the dedicated background job; never score on every page view.
+  if (priorityLeadsEnabled) {
+    leads.sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.createdAt.getTime() - a.createdAt.getTime());
+  }
 
   // 5. Stats — by status AND by type
   const stats = {
