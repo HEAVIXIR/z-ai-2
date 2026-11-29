@@ -437,7 +437,7 @@ function PlanModal({
           priorityLeads: Boolean(form.priorityLeads),
           companyPage: Boolean(form.companyPage),
           maxListings: Number(form.maxListings) || 0,
-          maxImages: Number(form.maxImages) || 8,
+          maxImages: Number(form.maxImages) || 4,
           verifiedBadge: Boolean(form.verifiedBadge),
           supportLevel: form.supportLevel || null,
           sortOrder: Number(form.sortOrder) || 0,
