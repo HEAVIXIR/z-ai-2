@@ -1143,7 +1143,7 @@ model SubscriptionPlan {
   priorityLeads   Boolean  @default(false)
   companyPage     Boolean  @default(false)
   maxListings     Int      @default(0)
-  maxImages       Int      @default(8)
+  maxImages       Int      @default(4)
   verifiedBadge   Boolean  @default(false)
   supportLevel    String?  // BASIC | PRIORITY | DEDICATED
   sortOrder       Int      @default(0)
