@@ -169,7 +169,7 @@ export function parseSubscriptionPlanInput(
         if (typeof feature.key !== "string" || !/^[a-z][a-z0-9_.-]{1,63}$/.test(feature.key)) {
           return { ok: false, error: "کلید امکان باید انگلیسی و یکتا باشد (۲ تا ۶۴ نویسه)" };
         }
-        if (keys.has(feature.key)) return { ok: false, error: `کلید امکان تکراری است: ${feature.key}`;
+        if (keys.has(feature.key)) return { ok: false, error: `کلید امکان تکراری است: ${feature.key}` };
         keys.add(feature.key);
         if (typeof feature.labelFa !== "string" || !feature.labelFa.trim() || feature.labelFa.length > 120) {
           return { ok: false, error: "عنوان فارسی هر امکان الزامی و حداکثر ۱۲۰ نویسه است" };
