@@ -119,3 +119,12 @@ export function hasSubscriptionFeature(
 ): boolean | number | string | undefined {
   return entitlements.features.find((feature) => feature.key === key)?.value;
 }
+
+/** Server-side check for a boolean capability on the currently active plan. */
+export async function hasActiveSubscriptionEntitlement(
+  userId: string,
+  key: "analyticsAccess" | "aiAssistantAccess" | "priorityLeads" | "companyPage" | "verifiedBadge",
+): Promise<boolean> {
+  const entitlements = await resolveSubscriptionEntitlements(userId);
+  return entitlements.active && entitlements[key] === true;
+}
