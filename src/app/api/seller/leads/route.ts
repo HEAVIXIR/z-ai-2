@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/authorization";
 import { validateTransition, isLeadStatus, LEAD_STATUSES } from "@/lib/crm/lead-status";
+import { hasActiveSubscriptionEntitlement } from "@/lib/subscriptions/entitlements";
 
 /* ============================================================
    /api/seller/leads — CRM for sellers
@@ -38,6 +39,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const priorityLeadsEnabled = await hasActiveSubscriptionEntitlement(user.id, "priorityLeads");
   const url = new URL(req.url);
   const statusFilter = url.searchParams.get("status") || "";
 
@@ -59,7 +61,9 @@ export async function GET(req: NextRequest) {
 
   const leads = await db.lead.findMany({
     where,
-    orderBy: { createdAt: "desc" },
+    orderBy: priorityLeadsEnabled
+      ? [{ score: "desc" }, { createdAt: "desc" }]
+      : { createdAt: "desc" },
     take: 100,
   });
 
@@ -87,11 +91,22 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     success: true,
     stats,
-    data: leads.map((l) => ({
-      ...l,
-      listing: listingMap[l.listingId] || null,
-      createdAt: l.createdAt.toISOString(),
-    })),
+    priorityLeadsEnabled,
+    data: leads.map((l) => {
+      const { score, scoreVersion, scoreBreakdown, scoredAt, ...safeLead } = l;
+      return {
+        ...safeLead,
+        ...(priorityLeadsEnabled ? {
+          score,
+          scoreVersion,
+          scoreBreakdown,
+          scoredAt: scoredAt?.toISOString() ?? null,
+          priority: typeof score === "number" && score >= 70,
+        } : {}),
+        listing: listingMap[l.listingId] || null,
+        createdAt: l.createdAt.toISOString(),
+      };
+    }),
   });
 }
 
