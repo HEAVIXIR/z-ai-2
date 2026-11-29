@@ -61,7 +61,7 @@ jobs:
     if: github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15' && inputs.confirm_preview_only == true
     runs-on: ubuntu-latest
     environment: preview-backup
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
       DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
       HEAVIX_ENV: preview
