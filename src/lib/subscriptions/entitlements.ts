@@ -45,13 +45,24 @@ function parseFeatures(raw: string | null | undefined): DynamicFeature[] {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((entry): entry is DynamicFeature =>
-      !!entry && typeof entry === "object" &&
-      typeof (entry as any).key === "string" &&
-      typeof (entry as any).labelFa === "string" &&
-      ["BOOLEAN", "INTEGER", "TEXT"].includes((entry as any).type) &&
-      ["boolean", "number", "string"].includes(typeof (entry as any).value),
-    );
+    const seen = new Set<string>();
+    const valid: DynamicFeature[] = [];
+    for (const entry of parsed) {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+      const feature = entry as Record<string, unknown>;
+      if (typeof feature.key !== "string" || !/^[a-z][a-z0-9_.-]{1,63}$/.test(feature.key) || seen.has(feature.key)) continue;
+      if (typeof feature.labelFa !== "string" || !feature.labelFa.trim() || feature.labelFa.length > 120) continue;
+      if (feature.type === "BOOLEAN" && typeof feature.value === "boolean") {
+      } else if (feature.type === "INTEGER" && Number.isSafeInteger(feature.value) && (feature.value as number) >= 0) {
+      } else if (feature.type === "TEXT" && typeof feature.value === "string" && feature.value.length <= 500) {
+      } else continue;
+      if (feature.labelEn !== undefined && feature.labelEn !== null && (typeof feature.labelEn !== "string" || feature.labelEn.length > 120)) continue;
+      if (feature.description !== undefined && feature.description !== null && (typeof feature.description !== "string" || feature.description.length > 500)) continue;
+      if (feature.unit !== undefined && feature.unit !== null && (typeof feature.unit !== "string" || feature.unit.length > 24)) continue;
+      seen.add(feature.key);
+      valid.push(feature as unknown as DynamicFeature);
+    }
+    return valid;
   } catch {
     return [];
   }
@@ -69,6 +80,7 @@ export async function resolveSubscriptionEntitlements(
   if (!userId) return EMPTY;
   const subscription = await db.premiumSubscription.findUnique({ where: { userId } });
   if (!subscription || subscription.status !== "ACTIVE" ||
+      subscription.startedAt.getTime() > now.getTime() ||
       (subscription.expiresAt && subscription.expiresAt.getTime() <= now.getTime())) {
     return EMPTY;
   }
@@ -78,12 +90,18 @@ export async function resolveSubscriptionEntitlements(
   });
   const plan = catalogPlan;
   const legacy = subscription;
+  const legacyQuota: Record<string, { maxListings: number; maxImages: number }> = {
+    BASIC: { maxListings: 4, maxImages: 4 },
+    PRO: { maxListings: 10, maxImages: 8 },
+    PREMIUM: { maxListings: 20, maxImages: 8 },
+  };
+  const fallbackQuota = legacyQuota[subscription.plan] ?? { maxListings: 0, maxImages: 0 };
 
   return {
     active: true,
     planCode: subscription.plan,
-    maxListings: plan?.maxListings ?? 0,
-    maxImages: plan?.maxImages ?? 0,
+    maxListings: plan?.maxListings ?? fallbackQuota.maxListings,
+    maxImages: plan?.maxImages ?? fallbackQuota.maxImages,
     featuredCredits: plan?.featuredCredits ?? legacy.featuredCredits,
     analyticsAccess: plan?.analyticsAccess ?? legacy.analyticsAccess,
     aiAssistantAccess: plan?.aiAssistantAccess ?? legacy.aiAssistantAccess,
