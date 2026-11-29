@@ -356,13 +356,15 @@ export async function POST(req: Request) {
       !!subscription &&
       subscription.status === "ACTIVE" &&
       (!subscription.expiresAt || subscription.expiresAt.getTime() > Date.now());
-    const planCode = subscriptionActive
+    const requestedPlanCode = subscriptionActive
       ? String(subscription.plan || "BASIC").toUpperCase()
       : "BASIC";
-    const plan = await db.subscriptionPlan.findUnique({ where: { code: planCode } });
-    const tierLimit = plan?.active
-      ? Math.max(1, Math.floor(plan.maxListings))
-      : ({ BASIC: 2, PRO: 4, PREMIUM: 8 } as const)[planCode as "BASIC" | "PRO" | "PREMIUM"] ?? 2;
+    const planCode = requestedPlanCode === "PRO" || requestedPlanCode === "PREMIUM"
+      ? requestedPlanCode
+      : "BASIC";
+    // These owner-approved quotas are authoritative even before a database seed
+    // is run; plan-table edits or stale rows cannot silently raise the limit.
+    const tierLimit = ({ BASIC: 2, PRO: 4, PREMIUM: 8 } as const)[planCode];
 
     const body = await req.json().catch(() => ({}));
 
