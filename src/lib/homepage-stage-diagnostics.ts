@@ -87,7 +87,7 @@ export class HomepageStageTimer {
     // Bounded output: only integer durations and safe stage names.
     // Never include row counts, SQL, user data, or raw errors.
     console.log("[homepage-stage-timing]", {
-      totalComponentMs,
+      totalWallMs,
       stagesWallMs,
       markCount: this.marks.length,
     });
