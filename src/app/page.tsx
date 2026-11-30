@@ -104,10 +104,8 @@ export default async function HomePage() {
   };
   const verifiedOnlyFlag = siteSettings?.verifiedSectionVerifiedOnly ?? true;
   // Select the deterministic verified-section listings based on the admin
-  // setting. Both candidate sets were already fetched in parallel (batch 1)
-  // and constrained to take:8 at the DB level — no JS filtering or slicing
-  // is needed. This guarantees 8 cards (or fewer only when the DB genuinely
-  // has fewer qualifying rows).
+  // setting. The single Listing bundle query returns both DB-limited candidate
+  // sets, preserving the strict/inclusive behavior without extra round-trips.
   const verifiedRowsTrimmed = selectVerifiedListings(
     verifiedStrictRows,
     verifiedInclusiveRows,
@@ -115,9 +113,6 @@ export default async function HomePage() {
   );
   const resolvedHomeSections = mergeHomepageSections(homeSections);
 
-  /* Run all independent post-configuration reads concurrently.
-     This includes category cards, trusted brands, configured statistics,
-     and optional hero listing cards. */
   /* Category and brand display data are cache-backed. The configured hero
      listing rows were included in the single live Listing bundle above. */
   const [machineCategoryCards, trustedBrandRows, activeStats] = await Promise.all([
