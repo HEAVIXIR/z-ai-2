@@ -2,6 +2,7 @@ import { PrismaClient as AppPrismaClient } from "./generated/worker-client/clien
 import { PrismaClient as StorePrismaClient } from "./generated/store-worker-client/client";
 import { PrismaPostgresAdapter } from "@prisma/adapter-ppg";
 import { createRequestScopedClientResolver } from "./prisma-worker-proxy";
+import { getCachedWorkerIdentityCheck } from "./worker-identity-check-cache";
 
 export type WorkerDatabaseEnv = {
   DATABASE_URL?: string;
@@ -17,9 +18,11 @@ export type WorkerDatabaseEnv = {
 // configuration. Missing or malformed expected OIDs fail before a Prisma
 // client is created. The first database statement then checks both values.
 //
-// Each real OpenNext Prisma client is wrapped in a Proxy. The identity result
-// (including a failure) is cached per client; all raw-query, model-delegate,
-// transaction, and extension paths must pass the guard before execution.
+// Each real OpenNext Prisma client is wrapped in a Proxy. Successful root
+// identity checks are shared for 30 seconds within one Worker isolate; failed
+// checks remain rejected per client and are never retained in the shared cache.
+// Prisma clients themselves remain request-scoped. Interactive transaction
+// clients and extended clients still perform their own identity check.
 // This prevents a connection accidentally aimed at a sibling database on
 // the same PostgreSQL cluster from passing the Preview allowlist.
 
@@ -59,23 +62,26 @@ export class PreviewIdentityMismatchError extends Error {
 
 /**
  * Wraps a PrismaClient in a Proxy that verifies database identity before
- * the FIRST query. If the identity check fails, all subsequent queries
- * also throw (the check result is cached as a failed promise).
+ * the FIRST query. A successful root check may be reused briefly by other
+ * request-scoped clients in the same Worker isolate; failures are not shared.
+ * If this client’s check fails, all subsequent operations on this client throw.
  */
 export function withIdentityGuard<TClient extends object>(
   client: TClient,
   expectedSystemIdentifier: string,
   expectedDatabaseOid: string,
   label: string,
+  cacheAcrossClients = true,
 ): TClient {
   let identityCheckPromise: Promise<void> | null = null;
+  const identityCacheKey = `${label}:${expectedSystemIdentifier}:${expectedDatabaseOid}`;
   const delegateProxyCache = new WeakMap<object, object>();
   const identitySql =
     "SELECT (SELECT system_identifier::text FROM pg_control_system()) AS system_identifier, (SELECT oid::text FROM pg_database WHERE datname = current_database()) AS database_oid";
 
   const ensureIdentity = (): Promise<void> => {
     if (!identityCheckPromise) {
-      identityCheckPromise = (async () => {
+      const runIdentityCheck = async () => {
         const rawMethod = Reflect.get(client, "$queryRaw", client) as
           | ((strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>)
           | undefined;
@@ -125,7 +131,10 @@ export function withIdentityGuard<TClient extends object>(
             actual, expectedSystemIdentifier, actualOid, expectedDatabaseOid, label,
           );
         }
-      })();
+      };
+      identityCheckPromise = cacheAcrossClients
+        ? getCachedWorkerIdentityCheck(identityCacheKey, runIdentityCheck)
+        : runIdentityCheck();
     }
     return identityCheckPromise;
   };
@@ -227,6 +236,7 @@ export function withIdentityGuard<TClient extends object>(
                   expectedSystemIdentifier,
                   expectedDatabaseOid,
                   label,
+                  false,
                 )],
               );
             return Reflect.apply(value, target, [guardedCallback, ...args.slice(1)]);
@@ -257,6 +267,7 @@ export function withIdentityGuard<TClient extends object>(
             expectedSystemIdentifier,
             expectedDatabaseOid,
             label,
+            false,
           );
       }
 
