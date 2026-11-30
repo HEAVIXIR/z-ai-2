@@ -1,6 +1,4 @@
-import { db } from "@/lib/db";
-import { SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
-import type { Prisma } from "@prisma/client";
+import { getHomepageListingBundle, type HomeListingRow } from "@/lib/homepage-listing-bundle";
 import { toFa } from "@/lib/format";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -59,85 +57,18 @@ type TickerBrand = {
 
 export const dynamic = "force-dynamic";
 
-const listingInclude = {
-  brand: { select: { name: true } },
-  category: { select: { icon: true } },
-  images: {
-    orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
-    take: 1,
-  },
-} satisfies Prisma.ListingInclude;
-
-type HomeListingRow = Prisma.ListingGetPayload<{
-  include: typeof listingInclude;
-}>;
-
 export default async function HomePage() {
-  // PERFORMANCE: Merge batch 1 and batch 2 into a single Promise.all.
-  // Previously these were 2 separate await calls (2 sequential PPG
-  // round-trips). On Cloudflare Workers, each Promise.all batch takes
-  // ~3s due to the Prisma Postgres Gateway adapter. Merging reduces
-  // the sequential round-trips from 3 to 2 (batch 3 depends on
-  // results from batch 1+2, so it must remain separate).
-  //
-  // DETERMINISTIC VERIFIED SECTION: The verified section uses TWO
-  // parallel queries inside this Promise.all — one strict (verified:true,
-  // take:8) and one inclusive (no verified filter, take:8). The admin
-  // setting siteSettings.verifiedSectionVerifiedOnly selects which set
-  // is rendered AFTER the Promise.all resolves. This preserves the
-  // admin-configured behavior WITHOUT adding a sequential round-trip,
-  // AND eliminates the prior pool-of-20 limitation where fewer than 8
-  // verified listings could appear when the newest 20 published listings
-  // were mostly unverified. Each query already constrains take:8 at the
-  // DB level, so the result is deterministic.
-  const [allBrands, allCategories, homeCategoryConfigRow, siteSettings,
-    featuredRows, verifiedStrictRows, verifiedInclusiveRows, latestRows,
-    listingStatsRows, brandCount,
-    requestRows, articleRows, hotSearchRows, homeSections, heroConfig,
+  // The T1/T2 reads use the persistent Cloudflare KV/D1 cache. All
+  // uncached, freshness-sensitive Listing sections are fetched below in one
+  // PostgreSQL statement to avoid serialized PPG round-trips.
+  const [
+    allBrands, allCategories, homeCategoryConfigRow, siteSettings,
+    brandCount, requestRows, articleRows, hotSearchRows, homeSections, heroConfig,
   ] = await Promise.all([
     withHomepageQueryDiagnostics("brand.top", getCachedTopBrands),
     withHomepageQueryDiagnostics("category.catalog", getCachedCatalogCategories),
     withHomepageQueryDiagnostics("config.home-category", getCachedHomeCategoryConfig),
     withHomepageQueryDiagnostics("config.site-settings", getCachedSiteSettings),
-    withHomepageQueryDiagnostics("listing.featured", () => db.listing.findMany({
-      where: { status: "PUBLISHED", featured: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
-      take: 8,
-      include: listingInclude,
-    })),
-    // DETERMINISTIC verified section — two parallel queries replace the
-    // fixed 20-row pool. The strict query filters verified:true at the DB
-    // level (take:8); the inclusive query has no verified filter (take:8).
-    // The admin setting selects which set is used after siteSettings
-    // resolves (see selectVerifiedListings below) — no sequential
-    // round-trip added. This eliminates the pool-of-20 limitation where
-    // fewer than 8 verified listings appeared when the newest 20 were
-    // mostly unverified.
-    withHomepageQueryDiagnostics("listing.verified-strict", () => db.listing.findMany({
-      where: { status: "PUBLISHED", verified: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
-      take: 8,
-      include: listingInclude as any,
-    })),
-    withHomepageQueryDiagnostics("listing.verified-inclusive", () => db.listing.findMany({
-      where: { status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
-      take: 8,
-      include: listingInclude as any,
-    })),
-    withHomepageQueryDiagnostics("listing.latest", () => db.listing.findMany({
-      where: { status: "PUBLISHED", showInLatest: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
-      take: 10,
-      include: listingInclude as any,
-    })),
-    // One grouped read replaces the independent published + featured counts.
-    // The category count is derived from the already-fetched active catalog rows.
-    withHomepageQueryDiagnostics("listing.stats", () => db.listing.groupBy({
-      by: ["featured"],
-      where: { status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-      _count: { _all: true },
-    })),
     withHomepageQueryDiagnostics("brand.active-count", getCachedBrandCount),
     withHomepageQueryDiagnostics("request.active", getCachedActiveRequests),
     withHomepageQueryDiagnostics("article.published", getCachedArticles),
@@ -145,6 +76,21 @@ export default async function HomePage() {
     withHomepageQueryDiagnostics("homepage.sections", getCachedHomePageSections),
     withHomepageQueryDiagnostics("homepage.hero-config", getCachedHeroConfig),
   ]);
+
+  const heroCardListingIds = [
+    heroConfig?.cardServicesListingId,
+    heroConfig?.cardFeaturedListingId,
+    heroConfig?.cardExclusiveListingId,
+  ].filter((id): id is string => typeof id === "string" && id.length > 0);
+
+  const {
+    featuredRows,
+    verifiedStrictRows,
+    verifiedInclusiveRows,
+    latestRows,
+    listingStatsRows,
+    heroCardListingRows,
+  } = await getHomepageListingBundle(heroCardListingIds);
   // Derive homepage statistics from the grouped listing query and the
   // already-loaded active catalog. This avoids two extra PPG round trips.
   const activeListings = listingStatsRows.reduce((sum, row) => sum + row._count._all, 0);
@@ -172,13 +118,9 @@ export default async function HomePage() {
   /* Run all independent post-configuration reads concurrently.
      This includes category cards, trusted brands, configured statistics,
      and optional hero listing cards. */
-  const heroCardListingIds = [
-    heroConfig?.cardServicesListingId,
-    heroConfig?.cardFeaturedListingId,
-    heroConfig?.cardExclusiveListingId,
-  ].filter((id): id is string => typeof id === "string" && id.length > 0);
-
-  const [machineCategoryCards, trustedBrandRows, activeStats, heroCardListingRows] = await Promise.all([
+  /* Category and brand display data are cache-backed. The configured hero
+     listing rows were included in the single live Listing bundle above. */
+  const [machineCategoryCards, trustedBrandRows, activeStats] = await Promise.all([
     withHomepageQueryDiagnostics("category.machine-cards", async (): Promise<MachineCategoryCard[]> => {
       const machinery = await withHomepageQueryDiagnostics("category.machinery-root", getCachedMachineryRoot);
       if (!machinery) return [];
@@ -213,15 +155,6 @@ export default async function HomePage() {
       return ids.length ? withHomepageQueryDiagnostics("brand.trusted-by-ids", () => getCachedTrustedBrands(ids)) : [];
     }),
     getActiveStats({ listings: activeListings, brands: brandCount }),
-    heroCardListingIds.length > 0
-      ? withHomepageQueryDiagnostics("listing.hero-cards", () => db.listing.findMany({
-          where: { id: { in: heroCardListingIds }, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-          include: {
-            brand: { select: { name: true } },
-            images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] as const, take: 1 },
-          },
-        }))
-      : Promise.resolve([]),
   ]);
   const trustedBrands: TrustedBrand[] = trustedBrandRows.map((b) => ({
     id: b.id,
@@ -269,11 +202,9 @@ export default async function HomePage() {
     publishedAt: l.publishedAt?.toISOString() ?? null,
   });
 
-  // The shared listingInclude is validated against Prisma above. Narrow the
-  // three Promise.all result arrays to that exact relation payload at this boundary.
-  const featuredListings: FeaturedListing[] = (featuredRows as unknown as HomeListingRow[]).map(mapListing);
-  const verifiedListings: FeaturedListing[] = (verifiedRowsTrimmed as unknown as HomeListingRow[]).map(mapListing);
-  const latestAds: LatestAd[] = (latestRows as unknown as HomeListingRow[]).map(mapListing);
+  const featuredListings: FeaturedListing[] = featuredRows.map(mapListing);
+  const verifiedListings: FeaturedListing[] = verifiedRowsTrimmed.map(mapListing);
+  const latestAds: LatestAd[] = latestRows.map(mapListing);
 
   const activeRequests: ActiveRequest[] = requestRows.map((r) => ({
     id: r.id,
