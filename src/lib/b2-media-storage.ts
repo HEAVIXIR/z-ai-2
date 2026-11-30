@@ -244,7 +244,7 @@ async function signedRequest(
     // Read only the provider's short error code for diagnostics. Never log or
     // surface response bodies, request headers, credentials, or signed URLs.
     const errorBody = await response.text();
-    const rawCode = errorBody.match(/<Code>\\s*([A-Za-z0-9._-]{1,64})\\s*<\\/Code>/i)?.[1];
+    const rawCode = errorBody.match(/<Code>\s*([A-Za-z0-9._-]{1,64})\s*<\/Code>/i)?.[1];
     const safeCode = rawCode && /^[A-Za-z0-9._-]{1,64}$/.test(rawCode)
       ? rawCode
       : "unknown";
