@@ -229,7 +229,7 @@ describe("Prisma Worker database identity guard", () => {
         return Promise.all(queries.map((query) => query.requestTransaction({ kind: "batch" })));
       }),
     };
-    const guarded = withIdentityGuard(client, "preview-app-id", "101", "App");
+    const guarded = withIdentityGuard(client, "preview-app-id", "101", "App", false);
     const query = guarded.user.findMany();
 
     expect(events).toEqual([]);
@@ -254,7 +254,7 @@ describe("Prisma Worker database identity guard", () => {
       },
     };
 
-    const guarded = withIdentityGuard(client, "preview-app-id", "101", "App");
+    const guarded = withIdentityGuard(client, "preview-app-id", "101", "App", false);
     const query = ["SELECT 1 AS result"] as unknown as TemplateStringsArray;
     const rows = await guarded.$queryRaw(query);
 
@@ -285,7 +285,7 @@ describe("Prisma Worker database identity guard", () => {
         callback(transactionClient)),
     };
 
-    const guarded = withIdentityGuard(client, "preview-app-id", "101", "App");
+    const guarded = withIdentityGuard(client, "preview-app-id", "101", "App", false);
     await expect(guarded.$transaction(async (tx) => tx.user.findMany())).resolves.toEqual([
       { id: "inside-transaction" },
     ]);
@@ -316,7 +316,7 @@ describe("Prisma Worker database identity guard", () => {
         callback(transactionClient)),
     };
 
-    const guarded = withIdentityGuard(client, "preview-app-id", "101", "App");
+    const guarded = withIdentityGuard(client, "preview-app-id", "101", "App", false);
     await expect(
       guarded.$transaction(async (tx) => tx.user.findMany()),
     ).rejects.toMatchObject({
