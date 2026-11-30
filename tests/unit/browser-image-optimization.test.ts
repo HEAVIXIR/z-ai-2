@@ -21,7 +21,7 @@ function pngFile(size: number, width: number, height: number, animated = false):
 
 describe("prepareImageForUpload", () => {
   it("returns files already below the cap without decoding or changing them", async () => {
-    const file = new File([new Uint8Array(1024)], "small.png", { type: "image/png" });
+    const file = pngFile(1024, 32, 32);
     const decode = vi.fn();
     vi.stubGlobal("createImageBitmap", decode);
 
@@ -31,6 +31,32 @@ describe("prepareImageForUpload", () => {
     expect(result.compressed).toBe(false);
     expect(result.uploadBytes).toBe(file.size);
     expect(decode).not.toHaveBeenCalled();
+  });
+
+  it("downscales high-resolution photos even when their byte size is already below the plan cap", async () => {
+    const file = pngFile(93_647, 4000, 3000);
+    const bitmap = { width: 4000, height: 3000, close: vi.fn() } as unknown as ImageBitmap;
+    vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(bitmap));
+
+    const context = { drawImage: vi.fn(), clearRect: vi.fn(), fillRect: vi.fn(), fillStyle: "" };
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: vi.fn(() => context),
+      toBlob: vi.fn((callback: BlobCallback) =>
+        callback(new Blob([new Uint8Array(1024)], { type: "image/webp" })),
+      ),
+    } as unknown as HTMLCanvasElement;
+    vi.stubGlobal("document", { createElement: vi.fn(() => canvas) });
+
+    const result = await prepareImageForUpload(file);
+
+    expect(result.compressed).toBe(true);
+    expect(result.file.type).toBe("image/webp");
+    expect(result.uploadBytes).toBeLessThanOrEqual(MAX_IMAGE_UPLOAD_BYTES);
+    expect(canvas.width).toBe(2560);
+    expect(canvas.height).toBe(1920);
+    expect(bitmap.close).toHaveBeenCalledTimes(1);
   });
 
   it("compresses an oversized static PNG to bounded WebP before upload", async () => {
