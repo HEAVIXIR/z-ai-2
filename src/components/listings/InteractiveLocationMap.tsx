@@ -57,6 +57,7 @@ export default function InteractiveLocationMap({ latitude, longitude, onChange, 
   const dragRef = useRef<DragState | null>(null);
   const [size, setSize] = useState({ width: 760, height: 320 });
   const [zoom, setZoom] = useState(5);
+  const [failedTiles, setFailedTiles] = useState<string[]>([]);
   const [center, setCenter] = useState<Point>(DEFAULT_CENTER);
 
   const parsedLatitude = latitude?.trim() ? Number(latitude) : NaN;
@@ -202,6 +203,8 @@ export default function InteractiveLocationMap({ latitude, longitude, onChange, 
             src={tile.url}
             alt=""
             draggable={false}
+            onError={() => setFailedTiles((current) => current.includes(tile.key) ? current : [...current, tile.key])}
+            onLoad={() => setFailedTiles((current) => current.filter((key) => key !== tile.key))}
             className="pointer-events-none absolute max-w-none"
             style={{ width: TILE_SIZE, height: TILE_SIZE, left: tile.left, top: tile.top }}
           />
@@ -237,6 +240,12 @@ export default function InteractiveLocationMap({ latitude, longitude, onChange, 
           <div className="h-px bg-slate-200" />
           <button type="button" aria-label="کوچک‌نمایی نقشه" onPointerDown={(e) => e.stopPropagation()} onClick={() => setZoom((z) => Math.max(3, z - 1))} className="h-9 w-9 text-xl font-bold text-slate-800 hover:bg-slate-100">−</button>
         </div>
+
+        {failedTiles.length > 0 && (
+          <div role="status" className="pointer-events-none absolute left-3 bottom-12 z-20 max-w-[85%] rounded-lg bg-amber-950/90 px-3 py-2 text-xs font-semibold text-amber-100 shadow">
+            بارگذاری بخشی از نقشه ناموفق است. اتصال اینترنت یا محدودیت نمایش tileها را بررسی کنید؛ انتخاب مختصات همچنان فعال است.
+          </div>
+        )}
 
         {!hasPoint && (
           <div className="pointer-events-none absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-lg bg-slate-900/85 px-3 py-2 text-center text-[11px] font-bold text-white shadow">
