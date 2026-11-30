@@ -238,7 +238,7 @@ async function signedRequest(
     method,
     headers,
     body: method === "PUT" ? arrayBufferOf(payload) : undefined,
-    redirect: "error",
+    redirect: "manual",
   });
   if (!response.ok) {
     // Read only the provider's short error code for diagnostics. Never log or
