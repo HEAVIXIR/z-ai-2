@@ -27,23 +27,23 @@ describe("HomepageStageTimer", () => {
     const [label, payload] = logSpy.mock.calls[0];
     expect(label).toBe("[homepage-stage-timing]");
     expect(payload).toMatchObject({
-      totalComponentMs: expect.any(Number),
+      totalWallMs: expect.any(Number),
       markCount: 4,
-      stages: {
+      stagesWallMs: {
         batch1: expect.any(Number),
         transform1: expect.any(Number),
         batch2: expect.any(Number),
         transform2: expect.any(Number),
       },
     });
-    // totalComponentMs should be >= the sum of stage durations (it includes
+    // totalWallMs should be >= the sum of stage durations (it includes
     // the time from the last mark to emit()).
     const stageSum =
-      payload.stages.batch1 +
-      payload.stages.transform1 +
-      payload.stages.batch2 +
-      payload.stages.transform2;
-    expect(payload.totalComponentMs).toBeGreaterThanOrEqual(stageSum);
+      payload.stagesWallMs.batch1 +
+      payload.stagesWallMs.transform1 +
+      payload.stagesWallMs.batch2 +
+      payload.stagesWallMs.transform2;
+    expect(payload.totalWallMs).toBeGreaterThanOrEqual(stageSum);
   });
 
   it("emits nothing when no marks were recorded", () => {
@@ -65,8 +65,8 @@ describe("HomepageStageTimer", () => {
     expect(logSpy).toHaveBeenCalledTimes(1);
     const payload = logSpy.mock.calls[0][1];
     expect(payload.markCount).toBe(1);
-    expect(payload.stages).toHaveProperty("batch1");
-    expect(payload.stages).not.toHaveProperty("Batch1");
+    expect(payload.stagesWallMs).toHaveProperty("batch1");
+    expect(payload.stagesWallMs).not.toHaveProperty("Batch1");
   });
 
   it("does not emit user data, SQL, or row counts", () => {
@@ -76,7 +76,7 @@ describe("HomepageStageTimer", () => {
 
     const payload = JSON.stringify(logSpy.mock.calls[0][1]);
     // Only timing data and safe labels should appear.
-    expect(payload).toMatch(/totalComponentMs|stages|markCount|batch1/);
+    expect(payload).toMatch(/totalWallMs|stages|markCount|batch1/);
     // No sensitive patterns.
     expect(payload).not.toMatch(/password|secret|token|sql|query.*param|url|connection/i);
   });
@@ -94,7 +94,7 @@ describe("createHomepageStageTimer", () => {
     vi.unstubAllEnvs();
   });
 
-  it("returns an active timer when enabled", () => {
+  it("returns an active timer only when explicitly enabled", () => {
     vi.stubEnv("HEAVIX_HOMEPAGE_STAGE_DIAGNOSTICS", "on");
     const timer = createHomepageStageTimer();
     timer.mark("batch1");
