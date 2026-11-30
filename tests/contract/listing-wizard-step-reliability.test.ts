@@ -95,6 +95,7 @@ describe("city-aware map and model catalog fallback", () => {
     expect(location).toContain("setMapCenter(");
     expect(location).toContain("centerLatitude={mapCenter?.latitude}");
     expect(location).toContain("centerLongitude={mapCenter?.longitude}");
+    expect(location).toContain("مختصات مرکز این شهر هنوز در کاتالوگ جغرافیایی ثبت نشده است");
     const map = read("src/components/listings/InteractiveLocationMap.tsx");
     expect(map).toContain("centerLatitude?: number | null");
     expect(map).toContain("setCenter({ latitude: Number(centerLatitude), longitude: Number(centerLongitude) })");
