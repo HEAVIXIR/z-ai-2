@@ -59,6 +59,28 @@ describe("optimizeImageBuffer", () => {
     expect(output.mime).toBe(output.type === "jpeg" ? "image/jpeg" : "image/webp");
   });
 
+  it("strips JPEG metadata without invoking the WASM re-encoder when orientation is normal", async () => {
+    const input = await sharp({
+      create: {
+        width: 32,
+        height: 24,
+        channels: 3,
+        background: { r: 90, g: 120, b: 180 },
+      },
+    })
+      .jpeg()
+      .withMetadata({ orientation: 1, density: 144 })
+      .toBuffer();
+
+    const output = await optimizeImageBuffer(input, "jpeg");
+    const metadata = await sharp(output.buffer).metadata();
+
+    expect(output.reencoded).toBe(false);
+    expect(output.type).toBe("jpeg");
+    expect(metadata.orientation).toBeUndefined();
+    expect(metadata.density).not.toBe(144);
+  });
+
   it("keeps PNG lossless and strips metadata while selecting a safe output format", async () => {
     const input = await sharp({
       create: {
@@ -75,8 +97,8 @@ describe("optimizeImageBuffer", () => {
     const output = await optimizeImageBuffer(input, "png");
     const metadata = await sharp(output.buffer).metadata();
 
-    expect(output.reencoded).toBe(true);
-    expect(["png", "webp"]).toContain(output.type);
+    expect(output.reencoded).toBe(false);
+    expect(output.type).toBe("png");
     expect(metadata.density).not.toBe(144);
     expect(output.mime).toBe(output.type === "png" ? "image/png" : "image/webp");
   });
@@ -98,7 +120,7 @@ describe("optimizeImageBuffer", () => {
     const after = await sharp(output.buffer).raw().toBuffer();
 
     expect(output.type).toBe("webp");
-    expect(output.reencoded).toBe(true);
+    expect(output.reencoded).toBe(false);
     expect(after.equals(before)).toBe(true);
   });
 
