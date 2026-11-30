@@ -348,12 +348,7 @@ function stripWebpMetadata(buffer: Buffer): Buffer | null {
       changed = true;
     } else {
       const chunk = Buffer.from(buffer.subarray(offset, chunkEnd));
-      if (chunkType === "VP8X") {
-        if (chunkSize < 10) return null;
-        if (removedExif || removedXmp) {
-          chunk[8] &= ~(0x08 | 0x04);
-        }
-      }
+      if (chunkType === "VP8X" && chunkSize < 10) return null;
       chunks.push(chunk);
     }
     offset = chunkEnd;
@@ -362,8 +357,8 @@ function stripWebpMetadata(buffer: Buffer): Buffer | null {
   if (offset !== buffer.length) return null;
   if (!changed) return buffer;
 
-  // VP8X is the first chunk by specification, so metadata flags are updated
-  // when its bytes are copied above. Revisit it in case EXIF/XMP followed it.
+  // VP8X is the first chunk by specification. Update its flags after the
+  // complete scan so EXIF and XMP bits are cleared independently.
   for (const chunk of chunks) {
     if (chunk.toString("ascii", 0, 4) === "VP8X" && chunk.length >= 18) {
       if (removedExif) chunk[8] &= ~0x08;
