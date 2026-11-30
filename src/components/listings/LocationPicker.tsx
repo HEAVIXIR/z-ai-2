@@ -33,7 +33,14 @@ export type LocationValue = {
 
 type Country = { id: string; name: string; nameEn: string | null; code: string | null };
 type Province = { id: string; name: string; nameEn: string | null; code: string | null; countryId: string };
-type City = { id: string; name: string; nameEn: string | null; provinceId: string };
+type City = {
+  id: string;
+  name: string;
+  nameEn: string | null;
+  provinceId: string;
+  latitude: number | null;
+  longitude: number | null;
+};
 
 const selectCls =
   "h-11 w-full rounded-xl border border-white/10 bg-black/50 px-3 text-sm text-white outline-none transition focus:border-[#F58220] focus:shadow-[0_0_0_3px_rgba(245,130,32,.12)]";
@@ -51,6 +58,7 @@ export default function LocationPicker({
   const [countries, setCountries] = useState<Country[]>([]);
   const [provinces, setProvinces] = useState<Province[]>([]);
   const [cities, setCities] = useState<City[]>([]);
+  const [mapCenter, setMapCenter] = useState<{ latitude: number; longitude: number; cityId: string } | null>(null);
   const [loadingCountries, setLoadingCountries] = useState(true);
   const [loadingProvinces, setLoadingProvinces] = useState(false);
   const [loadingCities, setLoadingCities] = useState(false);
@@ -172,9 +180,18 @@ export default function LocationPicker({
         if (!res.ok) throw new Error("fetch failed");
         const data = (await res.json()) as { cities: City[] };
         if (!alive) return;
-        setCities(data.cities ?? []);
-        if ((data.cities ?? []).length === 0) setCityError(true);
-        if (value.cityId && !(data.cities ?? []).some((c) => c.id === value.cityId)) {
+        const cityRows = data.cities ?? [];
+        setCities(cityRows);
+        if (cityRows.length === 0) setCityError(true);
+        const selectedCity = cityRows.find((city) => city.id === value.cityId);
+        setMapCenter(
+          selectedCity &&
+          Number.isFinite(selectedCity.latitude) &&
+          Number.isFinite(selectedCity.longitude)
+            ? { latitude: Number(selectedCity.latitude), longitude: Number(selectedCity.longitude), cityId: selectedCity.id }
+            : null,
+        );
+        if (value.cityId && !selectedCity) {
           onChange({ ...value, cityId: "", cityLabel: undefined });
         }
       } catch {
@@ -204,6 +221,7 @@ export default function LocationPicker({
             value={value.countryId}
             onChange={(e) => {
               const selected = countries.find((c) => c.id === e.target.value);
+              setMapCenter(null);
               onChange({ ...value, countryId: e.target.value, provinceId: "", cityId: "", countryLabel: selected?.name, provinceLabel: undefined, cityLabel: undefined, latitude: "", longitude: "" });
             }}
             className={selectCls}
@@ -238,6 +256,7 @@ export default function LocationPicker({
             value={value.provinceId}
             onChange={(e) => {
               const selected = provinces.find((p) => p.id === e.target.value);
+              setMapCenter(null);
               onChange({
                 countryId: value.countryId,
                 countryLabel: value.countryLabel,
@@ -285,6 +304,13 @@ export default function LocationPicker({
             value={value.cityId}
             onChange={(e) => {
               const selected = cities.find((c) => c.id === e.target.value);
+              setMapCenter(
+                selected &&
+                Number.isFinite(selected.latitude) &&
+                Number.isFinite(selected.longitude)
+                  ? { latitude: Number(selected.latitude), longitude: Number(selected.longitude), cityId: selected.id }
+                  : null,
+              );
               onChange({
                 countryId: value.countryId,
                 countryLabel: value.countryLabel,
@@ -326,9 +352,13 @@ export default function LocationPicker({
       {showExactPoint && (
       <div className="sm:col-span-3 rounded-2xl border border-white/10 bg-black/20 p-4">
         <div className="mb-2 text-xs font-bold text-white/75">نقطهٔ دقیق محل دستگاه (اختیاری)</div>
+        {value.cityId && !mapCenter && (
+          <p role="status" className="mb-3 rounded-lg border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-[11px] leading-5 text-amber-200/90">
+            مختصات مرکز این شهر هنوز در کاتالوگ جغرافیایی ثبت نشده است؛ فعلاً می‌توانید نقشه را دستی جابه‌جا کنید. با تکمیل دادهٔ مختصات شهرها، انتقال خودکار برای این شهر نیز فعال می‌شود.
+          </p>
+        )}
         <p className="mb-3 text-[11px] leading-6 text-white/45">
-          این مختصات باید محل واقعی دستگاه باشد؛ مختصات مرکز شهر به‌صورت خودکار جایگزین نمی‌شود.
-          تا زمان راه‌اندازی نقشهٔ اختصاصی HEAVIX، می‌توانید مختصات را دستی وارد کنید.
+          اگر مختصات مرکز شهر در کاتالوگ نقشه موجود باشد، نقشه روی همان شهر قرار می‌گیرد. سپس محل دقیق دستگاه را روی نقشه انتخاب کنید؛ مرکز شهر به‌عنوان نقطهٔ دقیق ثبت نمی‌شود.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={labelCls}>
@@ -372,6 +402,9 @@ export default function LocationPicker({
           <InteractiveLocationMap
             latitude={value.latitude}
             longitude={value.longitude}
+            centerLatitude={mapCenter?.latitude}
+            centerLongitude={mapCenter?.longitude}
+            centerKey={mapCenter?.cityId}
             onChange={(point) => onChange({
               ...value,
               latitude: point.latitude.toFixed(6),

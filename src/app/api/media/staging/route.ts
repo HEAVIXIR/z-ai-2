@@ -56,8 +56,10 @@ export async function POST(request: Request) {
     }
   }
 
+  let uploadStage = "listing-image-policy";
   try {
     const policy = await getListingImagePolicy(user.id);
+    uploadStage = "multipart-form-data";
     const formData = await request.formData();
     const file = formData.get("file");
     if (!(file instanceof File)) {
@@ -72,8 +74,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "نوع موجودیت رسانه نامعتبر است." }, { status: 400 });
     }
 
+    uploadStage = "read-upload-bytes";
+    const uploadBuffer = Buffer.from(await file.arrayBuffer());
+    uploadStage = "b2-media-upload";
     const result = await uploadAsset({
-      file: Buffer.from(await file.arrayBuffer()),
+      file: uploadBuffer,
       uploadedBy: user.id,
       actorType: "USER",
       originalFilename: file.name,
@@ -97,7 +102,15 @@ export async function POST(request: Request) {
       size: result.asset.size,
       policy,
     });
-  } catch {
+  } catch (error) {
+    // Keep the client response generic, but retain a safe server-side
+    // breadcrumb so intermittent multipart, entitlement, and B2 failures
+    // can be distinguished without logging filenames, bytes, or credentials.
+    console.error("[media-staging] upload request failed", {
+      stage: uploadStage,
+      errorName: error instanceof Error ? error.name.slice(0, 80) : "UnknownError",
+      errorMessage: error instanceof Error ? error.message.slice(0, 240) : "unknown",
+    });
     return NextResponse.json(
       { error: "خطای داخلی هنگام بارگذاری تصویر." },
       { status: 500 },

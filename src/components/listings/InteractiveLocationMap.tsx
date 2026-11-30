@@ -6,6 +6,10 @@ type Point = { latitude: number; longitude: number };
 type Props = {
   latitude?: string;
   longitude?: string;
+  /** City centroid used only as the initial map viewport, never as a selected device point. */
+  centerLatitude?: number | null;
+  centerLongitude?: number | null;
+  centerKey?: string;
   onChange: (point: Point) => void;
   onClear: () => void;
 };
@@ -52,7 +56,15 @@ function fromWorld(x: number, y: number, zoom: number): Point {
   };
 }
 
-export default function InteractiveLocationMap({ latitude, longitude, onChange, onClear }: Props) {
+export default function InteractiveLocationMap({
+  latitude,
+  longitude,
+  centerLatitude,
+  centerLongitude,
+  centerKey,
+  onChange,
+  onClear,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
   const [size, setSize] = useState({ width: 760, height: 320 });
@@ -87,6 +99,23 @@ export default function InteractiveLocationMap({ latitude, longitude, onChange, 
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+
+  // A city selection recenters the viewport but does not create an exact
+  // device pin. The user must still place that pin on the map.
+  useEffect(() => {
+    if (
+      selectedPoint ||
+      dragRef.current ||
+      !Number.isFinite(centerLatitude) ||
+      !Number.isFinite(centerLongitude) ||
+      Number(centerLatitude) < -90 ||
+      Number(centerLatitude) > 90 ||
+      Number(centerLongitude) < -180 ||
+      Number(centerLongitude) > 180
+    ) return;
+    setCenter({ latitude: Number(centerLatitude), longitude: Number(centerLongitude) });
+    setZoom(12);
+  }, [centerKey, centerLatitude, centerLongitude, selectedPoint]);
 
   useEffect(() => {
     if (!selectedPoint || dragRef.current) return;

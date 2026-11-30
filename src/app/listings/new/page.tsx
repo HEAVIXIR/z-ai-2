@@ -1191,7 +1191,7 @@ export default function NewListingPage() {
                       </div>
 
                       <div className="space-y-2">
-                        <label className={labelCls}>مدل دستگاه (اختیاری)</label>
+                        <label className={labelCls}>مدل دستگاه (اختیاری؛ انتخاب از فهرست یا ورود دستی)</label>
                         <select
                           value={modelId}
                           onChange={(event) => {
@@ -1211,6 +1211,11 @@ export default function NewListingPage() {
                             <option key={item.id} value={item.id}>{item.name}{item.nameEn ? ` — ${item.nameEn}` : ""}</option>
                           ))}
                         </select>
+                        {brandId && categoryId && !modelsLoading && !modelsError && modelOptions.length === 0 && (
+                          <p className="text-[10px] leading-5 text-amber-200/80">
+                            هنوز مدل ثبت‌شده‌ای برای این برند و دسته‌بندی در کاتالوگ هویکس موجود نیست؛ می‌توانید نام مدل را در کادر زیر دستی وارد کنید.
+                          </p>
+                        )}
                         {modelsError && (
                           <div role="alert" className="flex items-center justify-between gap-3 text-[10px] text-red-300">
                             <span>{modelsError}</span>
@@ -1233,7 +1238,7 @@ export default function NewListingPage() {
                           }}
                           disabled={!brandId}
                           maxLength={120}
-                          placeholder={brandId ? "یا مدل را آزاد وارد کنید؛ مثلاً PC220 یا 320D" : "ابتدا برند را انتخاب کنید"}
+                          placeholder={brandId ? "نام مدل را وارد کنید؛ مثلاً PC220 یا 320D" : "ابتدا برند را انتخاب کنید"}
                           className={inputCls}
                         />
                         <p className="text-[10px] text-white/35">

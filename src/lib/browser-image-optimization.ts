@@ -199,13 +199,13 @@ export async function prepareImageForUpload(
 ): Promise<PreparedImageUpload> {
   const requestedLimit = Number.isFinite(maxBytes) ? Math.floor(maxBytes) : FREE_MAX_IMAGE_UPLOAD_BYTES;
   const limit = Math.max(1, Math.min(requestedLimit, MAX_IMAGE_UPLOAD_BYTES));
-  if (file.size <= limit) {
-    return { file, originalBytes: file.size, uploadBytes: file.size, compressed: false };
-  }
   if (file.size > MAX_SOURCE_IMAGE_BYTES) {
     throw new Error("حجم تصویر اصلی بیش از ۲۰ مگابایت است؛ تصویر کوچک‌تری انتخاب کنید.");
   }
 
+  // Inspect dimensions even when the compressed byte size is already below
+  // the plan cap. High-resolution phone photos can be tiny on disk but still
+  // expensive for the Workerd-side sanitizer to decode and re-encode.
   const header = new Uint8Array(await file.slice(0, Math.min(file.size, HEADER_SCAN_BYTES)).arrayBuffer());
   const dimensions = parseDimensions(header);
   if (!dimensions) {
@@ -222,6 +222,15 @@ export async function prepareImageForUpload(
     dimensions.width * dimensions.height > MAX_DECODED_PIXELS
   ) {
     throw new Error("ابعاد تصویر بیش از حد مجاز است.");
+  }
+
+  const requiresResize =
+    file.size > limit ||
+    dimensions.width > MAX_OUTPUT_DIMENSION ||
+    dimensions.height > MAX_OUTPUT_DIMENSION ||
+    dimensions.width * dimensions.height > MAX_OUTPUT_PIXELS;
+  if (!requiresResize) {
+    return { file, originalBytes: file.size, uploadBytes: file.size, compressed: false };
   }
 
   const decoded = await decodeImage(file);
