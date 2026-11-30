@@ -352,8 +352,13 @@ export default function LocationPicker({
       {showExactPoint && (
       <div className="sm:col-span-3 rounded-2xl border border-white/10 bg-black/20 p-4">
         <div className="mb-2 text-xs font-bold text-white/75">نقطهٔ دقیق محل دستگاه (اختیاری)</div>
+        {value.cityId && !mapCenter && (
+          <p role="status" className="mb-3 rounded-lg border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-[11px] leading-5 text-amber-200/90">
+            مختصات مرکز این شهر هنوز در کاتالوگ جغرافیایی ثبت نشده است؛ فعلاً می‌توانید نقشه را دستی جابه‌جا کنید. با تکمیل دادهٔ مختصات شهرها، انتقال خودکار برای این شهر نیز فعال می‌شود.
+          </p>
+        )}
         <p className="mb-3 text-[11px] leading-6 text-white/45">
-          پس از انتخاب شهر، نقشه به‌صورت خودکار روی محدودهٔ همان شهر قرار می‌گیرد. سپس محل دقیق دستگاه را روی نقشه انتخاب کنید؛ مرکز شهر به‌عنوان نقطهٔ دقیق ثبت نمی‌شود.
+          اگر مختصات مرکز شهر در کاتالوگ نقشه موجود باشد، نقشه روی همان شهر قرار می‌گیرد. سپس محل دقیق دستگاه را روی نقشه انتخاب کنید؛ مرکز شهر به‌عنوان نقطهٔ دقیق ثبت نمی‌شود.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={labelCls}>
