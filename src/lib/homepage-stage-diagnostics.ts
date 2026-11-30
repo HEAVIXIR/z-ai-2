@@ -16,9 +16,9 @@
  * user data, connection strings, or raw errors are logged.
  *
  * ## Gating
- * Emission defaults to ON so Preview telemetry captures every request.
- * Set `HEAVIX_HOMEPAGE_STAGE_DIAGNOSTICS=off` to suppress (e.g. in
- * production or during local development).
+ * Emission defaults to OFF in every environment. Explicitly set
+ * `HEAVIX_HOMEPAGE_STAGE_DIAGNOSTICS=on` to opt in (Preview only).
+ * All values are wall-clock elapsed time, not CPU time.
  *
  * ## Additive
  * This module performs no I/O, no DB access, and no behavior change.
@@ -33,7 +33,7 @@ const SAFE_STAGE_NAME = /^[a-z][a-z0-9-]{0,31}$/;
  * called on mark/emit, so the overhead is negligible.
  */
 function isEnabled(): boolean {
-  return process.env.HEAVIX_HOMEPAGE_STAGE_DIAGNOSTICS !== "off";
+  return process.env.HEAVIX_HOMEPAGE_STAGE_DIAGNOSTICS === "on";
 }
 
 type StageMark = { stage: string; at: number };
@@ -48,10 +48,9 @@ type StageMark = { stage: string; at: number };
  *   transform1 → mark("batch2") = batch-2 duration
  *   batch2 → mark("transform2") = transform-2 duration
  *
- * `totalComponentMs` is measured from construction to `emit()`. The
- * React render/serialization stage (which happens after the component
- * returns) is NOT included — it can be derived as
- * `cloudflareRequestDurationMs - totalComponentMs` from Observability.
+ * `totalWallMs` is measured from construction to `emit()`. These are
+ * wall-clock values only and must not be interpreted as CPU attribution.
+ * React render/serialization after return is not measured by this timer.
  */
 export class HomepageStageTimer {
   private readonly startedAt: number;
@@ -74,14 +73,14 @@ export class HomepageStageTimer {
    */
   emit(): void {
     if (!isEnabled() || this.marks.length === 0) return;
-    const totalComponentMs = Date.now() - this.startedAt;
+    const totalWallMs = Date.now() - this.startedAt;
 
     // Compute the duration of each stage as the gap from the previous mark
     // (or from construction for the first mark).
-    const stages: Record<string, number> = {};
+    const stagesWallMs: Record<string, number> = {};
     let prev = this.startedAt;
     for (const { stage, at } of this.marks) {
-      stages[stage] = at - prev;
+      stagesWallMs[stage] = at - prev;
       prev = at;
     }
 
@@ -89,7 +88,7 @@ export class HomepageStageTimer {
     // Never include row counts, SQL, user data, or raw errors.
     console.log("[homepage-stage-timing]", {
       totalComponentMs,
-      stages,
+      stagesWallMs,
       markCount: this.marks.length,
     });
   }
