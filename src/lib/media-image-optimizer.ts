@@ -238,8 +238,10 @@ export async function optimizeImageBuffer(
     // alpha, so PNG transparency is retained while quality and dimensions are
     // reduced only as much as needed to satisfy the persisted entitlement.
     let candidate = normalized;
-    for (let resizeAttempt = 0; resizeAttempt < 7; resizeAttempt++) {
-      for (const quality of [84, 78, 72, 66, 60, 54, 48]) {
+    // Keep Workerd CPU bounded: the former 7x7 encode matrix could execute
+    // up to 49 full WebP encodes for one upload and exceed the Preview CPU cap.
+    for (let resizeAttempt = 0; resizeAttempt < 4; resizeAttempt++) {
+      for (const quality of [76, 64, 52]) {
         const encoded = await encodeWebp(candidate, { quality, method: 4 });
         const output = Buffer.from(encoded);
         if (output.length <= maxOutputBytes) {
@@ -253,7 +255,7 @@ export async function optimizeImageBuffer(
         }
       }
 
-      if (resizeAttempt < 6) {
+      if (resizeAttempt < 3) {
         const width = Math.max(1, Math.floor(candidate.width * 0.82));
         const height = Math.max(1, Math.floor(candidate.height * 0.82));
         if (width === candidate.width && height === candidate.height) break;
