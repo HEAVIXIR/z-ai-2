@@ -84,7 +84,28 @@ describe("HEAVIX scoped Backblaze B2 media adapter", () => {
     expect(headers.get("x-amz-content-sha256")).toMatch(/^[a-f0-9]{64}$/);
     expect(headers.get("x-amz-date")).toMatch(/^\d{8}T\d{6}Z$/);
     expect(headers.get("content-type")).toBe("image/webp");
+    expect(init.redirect).toBe("manual");
     expect(String(headers.get("authorization"))).not.toContain(process.env.B2_APPLICATION_KEY);
+  });
+
+  it("does not follow B2 redirects in Workerd and reports the redirect response", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, {
+      status: 307,
+      headers: { location: "https://unexpected.example/redirected-object" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      putB2MediaObject(
+        "heavix-media/staging/user-1/redirected.webp",
+        new Uint8Array([1, 2, 3]),
+        "image/webp",
+      ),
+    ).rejects.toThrow(/HTTP 307/);
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.redirect).toBe("manual");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("rejects arbitrary object keys before making a network request", async () => {
