@@ -59,27 +59,27 @@ const TREE: L1[] = [
             "slug": "mini-excavator"
           },
           {
-            "name": "Long Reach",
+            "name": "بیل مکانیکی شعاع بلند",
             "slug": "excavator-long-reach"
           },
           {
-            "name": "Mining",
+            "name": "بیل مکانیکی معدنی",
             "slug": "excavator-mining"
           },
           {
-            "name": "Demolition",
+            "name": "بیل مکانیکی تخریب",
             "slug": "excavator-demolition"
           },
           {
-            "name": "Material Handling",
+            "name": "بیل مکانیکی جابه‌جایی مواد",
             "slug": "excavator-material-handling"
           },
           {
-            "name": "Spider",
+            "name": "بیل مکانیکی عنکبوتی",
             "slug": "excavator-spider"
           },
           {
-            "name": "Zero Tail Swing",
+            "name": "بیل مکانیکی زیرو تیل",
             "slug": "excavator-zero-tail-swing"
           },
           {
@@ -163,7 +163,7 @@ const TREE: L1[] = [
             "slug": "heavy-dozer"
           },
           {
-            "name": "Mining",
+            "name": "بلدوزر معدنی",
             "slug": "mining-dozer"
           },
           {
@@ -265,7 +265,7 @@ const TREE: L1[] = [
             "slug": "twin-engine-scraper"
           },
           {
-            "name": "Mining",
+            "name": "اسکریپر معدنی",
             "slug": "mining-scraper"
           }
         ]
@@ -387,7 +387,7 @@ const TREE: L1[] = [
             "slug": "electric-rope-shovel"
           },
           {
-            "name": "Mining",
+            "name": "شاول معدنی",
             "slug": "mining-shovel"
           },
           {
