@@ -158,7 +158,7 @@ function readImageDimensions(buffer: Buffer, type: ImageType): { width: number; 
   return readWebpDimensions(buffer);
 }
 
-function assertHeaderDimensions(buffer: Buffer, type: ImageType): void {
+function assertHeaderDimensions(buffer: Buffer, type: ImageType): { width: number; height: number } {
   const dimensions = readImageDimensions(buffer, type);
   if (!dimensions) throw new Error("Image could not be decoded");
   const { width, height } = dimensions;
@@ -168,6 +168,219 @@ function assertHeaderDimensions(buffer: Buffer, type: ImageType): void {
       width * height > MAX_INPUT_PIXELS) {
     throw new Error("Image dimensions exceed the supported limit");
   }
+  return dimensions;
+}
+
+const PNG_METADATA_CHUNKS = new Set(["eXIf", "tEXt", "zTXt", "iTXt", "tIME", "pHYs"]);
+
+function readExifOrientation(buffer: Buffer, start: number, end: number): number | null {
+  let tiff = start;
+  if (buffer.toString("ascii", tiff, tiff + 6) === "Exif\u0000\u0000") tiff += 6;
+  if (tiff + 8 > end) return null;
+
+  const byteOrder = buffer.toString("ascii", tiff, tiff + 2);
+  if (byteOrder !== "II" && byteOrder !== "MM") return null;
+  const littleEndian = byteOrder === "II";
+  const read16 = (offset: number) => littleEndian
+    ? buffer.readUInt16LE(offset)
+    : buffer.readUInt16BE(offset);
+  const read32 = (offset: number) => littleEndian
+    ? buffer.readUInt32LE(offset)
+    : buffer.readUInt32BE(offset);
+
+  if (read16(tiff + 2) !== 42) return null;
+  const ifd = tiff + read32(tiff + 4);
+  if (ifd + 2 > end) return null;
+  const entries = read16(ifd);
+  if (ifd + 2 + entries * 12 > end) return null;
+
+  for (let index = 0; index < entries; index++) {
+    const entry = ifd + 2 + index * 12;
+    if (read16(entry) !== 0x0112) continue;
+    if (read16(entry + 2) !== 3 || read32(entry + 4) !== 1) return null;
+    return read16(entry + 8);
+  }
+  return 1;
+}
+
+function jpegOrientation(buffer: Buffer): number | null {
+  let offset = 2;
+  while (offset + 4 <= buffer.length) {
+    if (buffer[offset] !== 0xff) return null;
+    while (offset < buffer.length && buffer[offset] === 0xff) offset++;
+    if (offset >= buffer.length) return null;
+    const marker = buffer[offset++];
+    if (marker === 0xda) return 1;
+    if (marker === 0xd9) return 1;
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (offset + 2 > buffer.length) return null;
+    const segmentLength = buffer.readUInt16BE(offset);
+    if (segmentLength < 2 || offset + segmentLength > buffer.length) return null;
+    const dataStart = offset + 2;
+    const dataEnd = offset + segmentLength;
+    if (marker === 0xe1 && buffer.toString("ascii", dataStart, dataStart + 6) === "Exif\u0000\u0000") {
+      return readExifOrientation(buffer, dataStart, dataEnd);
+    }
+    offset += segmentLength;
+  }
+  return null;
+}
+
+function stripJpegMetadata(buffer: Buffer): Buffer | null {
+  const orientation = jpegOrientation(buffer);
+  if (orientation === null || orientation !== 1) return null;
+
+  const parts: Buffer[] = [buffer.subarray(0, 2)];
+  let offset = 2;
+  let changed = false;
+  let sawScan = false;
+
+  while (offset + 2 <= buffer.length) {
+    const markerStart = offset;
+    if (buffer[offset] !== 0xff) return null;
+    while (offset < buffer.length && buffer[offset] === 0xff) offset++;
+    if (offset >= buffer.length) return null;
+    const marker = buffer[offset++];
+
+    if (marker === 0xda) {
+      if (offset + 2 > buffer.length) return null;
+      const segmentLength = buffer.readUInt16BE(offset);
+      if (segmentLength < 2 || offset + segmentLength > buffer.length) return null;
+      parts.push(buffer.subarray(markerStart));
+      sawScan = true;
+      break;
+    }
+    if (marker === 0xd9) {
+      parts.push(buffer.subarray(markerStart, offset));
+      return sawScan && changed ? Buffer.concat(parts) : sawScan ? buffer : null;
+    }
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      parts.push(buffer.subarray(markerStart, offset));
+      continue;
+    }
+
+    if (offset + 2 > buffer.length) return null;
+    const segmentLength = buffer.readUInt16BE(offset);
+    if (segmentLength < 2 || offset + segmentLength > buffer.length) return null;
+    const segmentEnd = offset + segmentLength;
+    if (marker === 0xe1 || marker === 0xed || marker === 0xfe) {
+      changed = true;
+    } else {
+      parts.push(buffer.subarray(markerStart, segmentEnd));
+    }
+    offset = segmentEnd;
+  }
+
+  return sawScan ? (changed ? Buffer.concat(parts) : buffer) : null;
+}
+
+function stripPngMetadata(buffer: Buffer): Buffer | null {
+  if (buffer.length < 33 || buffer.toString("hex", 0, 8) !== "89504e470d0a1a0a") return null;
+  const parts: Buffer[] = [buffer.subarray(0, 8)];
+  let offset = 8;
+  let changed = false;
+  let sawHeader = false;
+  let sawData = false;
+  let sawEnd = false;
+
+  while (offset + 12 <= buffer.length) {
+    const chunkLength = buffer.readUInt32BE(offset);
+    const chunkType = buffer.toString("ascii", offset + 4, offset + 8);
+    const chunkEnd = offset + 12 + chunkLength;
+    if (chunkEnd > buffer.length) return null;
+
+    if (chunkType === "IHDR") {
+      if (sawHeader || chunkLength !== 13 || offset !== 8) return null;
+      sawHeader = true;
+    }
+    if (chunkType === "IDAT") sawData = true;
+    if (chunkType === "eXIf") {
+      const orientation = readExifOrientation(buffer, offset + 8, offset + 8 + chunkLength);
+      if (orientation === null || orientation !== 1) return null;
+    }
+
+    if (PNG_METADATA_CHUNKS.has(chunkType)) {
+      changed = true;
+    } else {
+      parts.push(buffer.subarray(offset, chunkEnd));
+    }
+    offset = chunkEnd;
+
+    if (chunkType === "IEND") {
+      if (chunkLength !== 0 || offset !== buffer.length) return null;
+      sawEnd = true;
+      break;
+    }
+  }
+
+  if (!sawHeader || !sawData || !sawEnd) return null;
+  return changed ? Buffer.concat(parts) : buffer;
+}
+
+function stripWebpMetadata(buffer: Buffer): Buffer | null {
+  if (
+    buffer.length < 20 ||
+    buffer.toString("ascii", 0, 4) !== "RIFF" ||
+    buffer.toString("ascii", 8, 12) !== "WEBP" ||
+    buffer.readUInt32LE(4) !== buffer.length - 8
+  ) return null;
+
+  const chunks: Buffer[] = [];
+  let offset = 12;
+  let changed = false;
+  let removedExif = false;
+  let removedXmp = false;
+
+  while (offset + 8 <= buffer.length) {
+    const chunkType = buffer.toString("ascii", offset, offset + 4);
+    const chunkSize = buffer.readUInt32LE(offset + 4);
+    const dataStart = offset + 8;
+    const chunkEnd = dataStart + chunkSize + (chunkSize & 1);
+    if (chunkEnd > buffer.length) return null;
+
+    if (chunkType === "EXIF") {
+      const orientation = readExifOrientation(buffer, dataStart, dataStart + chunkSize);
+      if (orientation === null || orientation !== 1) return null;
+      removedExif = true;
+      changed = true;
+    } else if (chunkType === "XMP ") {
+      removedXmp = true;
+      changed = true;
+    } else {
+      const chunk = Buffer.from(buffer.subarray(offset, chunkEnd));
+      if (chunkType === "VP8X") {
+        if (chunkSize < 10) return null;
+        if (removedExif || removedXmp) {
+          chunk[8] &= ~(0x08 | 0x04);
+        }
+      }
+      chunks.push(chunk);
+    }
+    offset = chunkEnd;
+  }
+
+  if (offset !== buffer.length) return null;
+  if (!changed) return buffer;
+
+  // VP8X is the first chunk by specification, so metadata flags are updated
+  // when its bytes are copied above. Revisit it in case EXIF/XMP followed it.
+  for (const chunk of chunks) {
+    if (chunk.toString("ascii", 0, 4) === "VP8X" && chunk.length >= 18) {
+      if (removedExif) chunk[8] &= ~0x08;
+      if (removedXmp) chunk[8] &= ~0x04;
+      break;
+    }
+  }
+
+  const output = Buffer.concat([buffer.subarray(0, 12), ...chunks]);
+  output.writeUInt32LE(output.length - 8, 4);
+  return output;
+}
+
+function stripMetadataWithoutReencoding(buffer: Buffer, type: ImageType): Buffer | null {
+  if (type === "jpeg") return stripJpegMetadata(buffer);
+  if (type === "png") return stripPngMetadata(buffer);
+  return stripWebpMetadata(buffer);
 }
 
 async function resizeIfNeeded(image: ImageData): Promise<ImageData> {
@@ -211,8 +424,38 @@ export async function optimizeImageBuffer(
     throw new Error("Unsupported image format");
   }
 
-  // Reject oversized headers before decoding to avoid decompression-bomb allocations.
-  assertHeaderDimensions(buffer, detectedType);
+  // Validate the configured cap before any expensive codec initialization.
+  if (maxOutputBytes !== undefined && (
+    !Number.isSafeInteger(maxOutputBytes) ||
+    maxOutputBytes < 1 ||
+    maxOutputBytes > 2 * 1024 * 1024
+  )) {
+    throw new Error("Invalid image output byte limit");
+  }
+
+  // Browser-prepared images already satisfy these bounds. Strip container
+  // metadata without decoding/re-encoding so ordinary uploads stay below
+  // the Free Worker CPU budget. Non-default EXIF orientation deliberately
+  // falls through to the codec path so pixels are rotated before EXIF removal.
+  const dimensions = assertHeaderDimensions(buffer, detectedType);
+  const withinOutputDimensions =
+    dimensions.width <= MAX_OUTPUT_DIMENSION &&
+    dimensions.height <= MAX_OUTPUT_DIMENSION &&
+    dimensions.width * dimensions.height <= 8_000_000;
+  const withinOutputBytes = maxOutputBytes === undefined || buffer.length <= maxOutputBytes;
+  if (withinOutputDimensions && withinOutputBytes) {
+    const sanitized = stripMetadataWithoutReencoding(buffer, detectedType);
+    if (sanitized) {
+      return {
+        buffer: sanitized,
+        type: detectedType,
+        ext: OUTPUT_FORMATS[detectedType].ext,
+        mime: OUTPUT_FORMATS[detectedType].mime,
+        reencoded: false,
+      };
+    }
+  }
+
   await initializeCodecs();
 
   const input = toArrayBuffer(buffer);
@@ -230,10 +473,6 @@ export async function optimizeImageBuffer(
   assertDimensions(normalized);
 
   if (maxOutputBytes !== undefined) {
-    if (!Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 1 || maxOutputBytes > 2 * 1024 * 1024) {
-      throw new Error("Invalid image output byte limit");
-    }
-
     // Apply the tier cap to the final server-generated object. WebP supports
     // alpha, so PNG transparency is retained while quality and dimensions are
     // reduced only as much as needed to satisfy the persisted entitlement.
