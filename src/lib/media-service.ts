@@ -248,8 +248,10 @@ export async function uploadAsset(input: UploadAssetInput): Promise<UploadAssetR
     status: visibility === "PRIVATE" ? "STAGED" : "ACTIVE",
   };
 
+  let failedOperation: "object-put" | "sidecar-put" = "object-put";
   try {
     await putB2MediaObject(key, new Uint8Array(optimized.buffer), optimized.mime);
+    failedOperation = "sidecar-put";
     await writeSidecar(sidecar);
   } catch (error) {
     // Compensate both writes because a timed-out PUT may have succeeded even
@@ -263,6 +265,7 @@ export async function uploadAsset(input: UploadAssetInput): Promise<UploadAssetR
     }
     console.error("[media] B2 upload/sidecar write failed", {
       assetId,
+      operation: failedOperation,
       error: error instanceof Error ? error.message : "unknown",
     });
     return { ok: false, error: "ذخیره‌سازی رسانه در فضای پایدار ناموفق بود." };
