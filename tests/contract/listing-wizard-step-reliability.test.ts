@@ -86,3 +86,35 @@ describe("Listing wizard seven-step source contract", () => {
     expect(createListingApi).toContain('status: "PENDING"');
   });
 });
+
+
+describe("city-aware map and model catalog fallback", () => {
+  it("recenters the map on the selected city's centroid without treating it as the exact device pin", () => {
+    expect(location).toContain("latitude: number | null");
+    expect(location).toContain("longitude: number | null");
+    expect(location).toContain("setMapCenter(");
+    expect(location).toContain("centerLatitude={mapCenter?.latitude}");
+    expect(location).toContain("centerLongitude={mapCenter?.longitude}");
+    const map = read("src/components/listings/InteractiveLocationMap.tsx");
+    expect(map).toContain("centerLatitude?: number | null");
+    expect(map).toContain("setCenter({ latitude: Number(centerLatitude), longitude: Number(centerLongitude) })");
+    expect(map).toContain("The user must still place that pin on the map.");
+  });
+
+  it("keeps model selection optional and makes the free-text fallback explicit when no catalog rows exist", () => {
+    expect(wizard).toContain("هنوز مدل ثبت‌شده‌ای برای این برند و دسته‌بندی در کاتالوگ هویکس موجود نیست");
+    expect(wizard).toContain("value={modelName}");
+    expect(wizard).toContain("نام مدل را وارد کنید؛ مثلاً PC220 یا 320D");
+    expect(wizard).toContain("modelName.trim() || undefined");
+  });
+
+  it("records safe upload-stage diagnostics while keeping the client error generic", () => {
+    const uploadRoute = read("src/app/api/media/staging/route.ts");
+    expect(uploadRoute).toContain('let uploadStage = "listing-image-policy"');
+    expect(uploadRoute).toContain('uploadStage = "multipart-form-data"');
+    expect(uploadRoute).toContain('uploadStage = "b2-media-upload"');
+    expect(uploadRoute).toContain('[media-staging] upload request failed');
+    expect(uploadRoute).toContain('errorMessage: error instanceof Error ? error.message.slice(0, 240)');
+    expect(uploadRoute).toContain("خطای داخلی هنگام بارگذاری تصویر.");
+  });
+});
