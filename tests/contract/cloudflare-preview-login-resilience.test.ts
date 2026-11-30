@@ -5,9 +5,11 @@ import path from "node:path";
 const read = (file: string) => readFileSync(path.join(process.cwd(), file), "utf8");
 
 describe("Cloudflare Integration Preview login resilience", () => {
-  it("sets a bounded CPU budget for the preview Worker", () => {
+  it("keeps the Preview Worker compatible with Cloudflare Free CPU limits", () => {
     const config = read("wrangler.jsonc");
-    expect(config).toContain('"limits": { "cpu_ms": 500 }');
+    // Cloudflare Free rejects explicit CPU limits in Preview (API error 100328).
+    expect(config).toContain("Cloudflare Free does not allow explicitly configured CPU limits in preview");
+    expect(config).not.toContain('"cpu_ms"');
     expect(config).toContain('"HEAVIX_PREVIEW_ORIGIN": "https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavixir.workers.dev"');
   });
 
