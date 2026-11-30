@@ -48,11 +48,9 @@ describe("first-party country → province → city picker", () => {
     expect(picker).toContain("setLoadingCountries(true);");
     expect(picker).toContain("if (countryList.length === 0)");
     expect(picker).toContain("if ((data.provinces ?? []).length === 0) setProvinceError(true)");
-    // City catalog is bound to a `cityRows` local so the same array also powers
-    // the city-centroid map recenter and the selectedCity lookup. The contract
-    // therefore asserts both the binding and the empty-catalog error path.
+    // City catalog is bound to a local used by recenter and selectedCity.
     expect(picker).toContain("const cityRows = data.cities ?? [];");
-    expect(picker).toContain("if (cityRows.length === 0) setCityError(true)");
+    expect(picker).toContain("if (cityRows.length === 0) setCityError(true);");
     expect(picker).toContain("فهرست کشورها دریافت نشد یا هنوز داده‌ای در آن ثبت نشده است.");
     expect(picker).toContain("فهرست استان‌های این کشور دریافت نشد یا خالی است.");
     expect(picker).toContain("فهرست شهرهای این استان دریافت نشد یا خالی است.");
