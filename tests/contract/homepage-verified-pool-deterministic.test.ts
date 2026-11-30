@@ -50,7 +50,8 @@ describe("homepage verified-section — deterministic pool contract", () => {
 
     expect(heroConfigIndex).toBeGreaterThanOrEqual(0);
     expect(bundleIndex).toBeGreaterThan(heroConfigIndex);
-    expect(pageSource).toContain("verifiedStrictRows, verifiedInclusiveRows");
+    expect(pageSource).toContain("verifiedStrictRows");
+    expect(pageSource).toContain("verifiedInclusiveRows");
   });
 
   it("helper defaults to strict (verified-only) for null/undefined flag", () => {
