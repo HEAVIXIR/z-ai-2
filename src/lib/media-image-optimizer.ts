@@ -227,6 +227,9 @@ function jpegOrientation(buffer: Buffer): number | null {
 }
 
 function stripJpegMetadata(buffer: Buffer): Buffer | null {
+  if (buffer.length < 4 || buffer[buffer.length - 2] !== 0xff || buffer[buffer.length - 1] !== 0xd9) {
+    return null;
+  }
   const orientation = jpegOrientation(buffer);
   if (orientation === null || orientation !== 1) return null;
 
