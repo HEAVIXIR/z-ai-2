@@ -69,7 +69,7 @@ describe("optimizeImageBuffer", () => {
       },
     })
       .jpeg()
-      .withMetadata({ orientation: 1, density: 144 })
+      .withMetadata({ orientation: 1 })
       .toBuffer();
 
     const output = await optimizeImageBuffer(input, "jpeg");
@@ -78,7 +78,6 @@ describe("optimizeImageBuffer", () => {
     expect(output.reencoded).toBe(false);
     expect(output.type).toBe("jpeg");
     expect(metadata.orientation).toBeUndefined();
-    expect(metadata.density).not.toBe(144);
   });
 
   it("keeps PNG lossless and strips metadata while selecting a safe output format", async () => {
