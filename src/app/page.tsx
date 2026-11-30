@@ -30,6 +30,7 @@ import HomepageSectionFrame from "@/components/home/HomepageSectionFrame";
 import { mergeHomepageSections } from "@/lib/homepage/sections";
 import { selectVerifiedListings } from "@/lib/homepage/verified-selection";
 import { withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
+import { createHomepageStageTimer } from "@/lib/homepage-stage-diagnostics";
 import {
   getCachedTopBrands,
   getCachedHomePageSections,
@@ -73,6 +74,7 @@ type HomeListingRow = Prisma.ListingGetPayload<{
 }>;
 
 export default async function HomePage() {
+  const stageTimer = createHomepageStageTimer();
   // PERFORMANCE: Merge batch 1 and batch 2 into a single Promise.all.
   // Previously these were 2 separate await calls (2 sequential PPG
   // round-trips). On Cloudflare Workers, each Promise.all batch takes
@@ -145,6 +147,7 @@ export default async function HomePage() {
     withHomepageQueryDiagnostics("homepage.sections", getCachedHomePageSections),
     withHomepageQueryDiagnostics("homepage.hero-config", getCachedHeroConfig),
   ]);
+  stageTimer.mark("batch1");
   // Derive homepage statistics from the grouped listing query and the
   // already-loaded active catalog. This avoids two extra PPG round trips.
   const activeListings = listingStatsRows.reduce((sum, row) => sum + row._count._all, 0);
@@ -168,6 +171,7 @@ export default async function HomePage() {
     verifiedOnlyFlag,
   );
   const resolvedHomeSections = mergeHomepageSections(homeSections);
+  stageTimer.mark("transform1");
 
   /* Run all independent post-configuration reads concurrently.
      This includes category cards, trusted brands, configured statistics,
@@ -223,6 +227,7 @@ export default async function HomePage() {
         }))
       : Promise.resolve([]),
   ]);
+  stageTimer.mark("batch2");
   const trustedBrands: TrustedBrand[] = trustedBrandRows.map((b) => ({
     id: b.id,
     name: b.name,
@@ -397,6 +402,8 @@ export default async function HomePage() {
     slideIntervalCustom: heroConfig.slideIntervalCustom,
     overlayColorCustom: heroConfig.overlayColorCustom,
   } : null;
+  stageTimer.mark("transform2");
+  stageTimer.emit();
 
   return (
     <div className="site-theme flex min-h-screen flex-col bg-[#0b0b0b]">
