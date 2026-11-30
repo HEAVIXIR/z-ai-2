@@ -199,7 +199,7 @@ export async function getHomepageListingBundle(
         SELECT 'stats'::text, NULL::bigint, NULL::text, NULL::text, NULL::text,
           NULL::text, NULL::text, NULL::bigint, NULL::text, NULL::integer, NULL::text,
           NULL::text, NULL::integer, NULL::text, NULL::boolean, NULL::boolean,
-          NULL::integer, NULL::timestamptz, NULL::text, NULL::text,
+          NULL::integer, NULL::timestamp, NULL::text, NULL::text,
           s."featured", s."count"
         FROM stats s
       )
