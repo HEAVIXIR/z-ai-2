@@ -241,9 +241,14 @@ async function signedRequest(
     redirect: "error",
   });
   if (!response.ok) {
-    // Do not include response bodies or request headers; they can contain
-    // provider diagnostics or sensitive request context.
-    throw new Error("B2 object operation failed (HTTP " + response.status + ").");
+    // Read only the provider's short error code for diagnostics. Never log or
+    // surface response bodies, request headers, credentials, or signed URLs.
+    const errorBody = await response.text();
+    const rawCode = errorBody.match(/<Code>\s*([A-Za-z0-9._-]{1,64})\s*<\/Code>/i)?.[1];
+    const safeCode = rawCode && /^[A-Za-z0-9._-]{1,64}$/.test(rawCode)
+      ? rawCode
+      : "unknown";
+    throw new Error("B2 object operation failed (HTTP " + response.status + "; code " + safeCode + ").");
   }
   return response;
 }
