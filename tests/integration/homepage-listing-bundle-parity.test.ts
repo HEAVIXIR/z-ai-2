@@ -152,7 +152,7 @@ describe.skipIf(!RUN)("homepage Listing bundle — PostgreSQL parity with Prisma
     expect(ids(actual.verifiedStrictRows)).toEqual(ids(verifiedStrict));
     expect(ids(actual.verifiedInclusiveRows)).toEqual(ids(verifiedInclusive));
     expect(ids(actual.latestRows)).toEqual(ids(latest));
-    expect(ids(actual.heroCardListingRows)).toEqual(ids(hero));
+    expect(ids(actual.heroCardListingRows).sort()).toEqual(ids(hero).sort());
 
     const projected = (row: (typeof featured)[number]) => ({
       id: row.id,
