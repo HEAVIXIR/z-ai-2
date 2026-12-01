@@ -54,7 +54,7 @@ describe.skipIf(!RUN)("homepage Listing bundle — PostgreSQL parity with Prisma
           featured: index % 2 === 0,
           verified: index % 3 === 0,
           showInLatest: index !== 8,
-          publishedAt: new Date(Date.UTC(2025, 0, 1 + index)),
+          publishedAt: new Date(Date.UTC(2099, 0, 1 + index)),
           price: BigInt(1000 + index),
           city: "Parity City",
           province: "Parity Province",
