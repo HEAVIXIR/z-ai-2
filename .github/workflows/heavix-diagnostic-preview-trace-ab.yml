@@ -140,9 +140,9 @@ jobs:
           set -euo pipefail
           test -n "${PREVIEW_URL}"
           for i in 1 2 3 4 5; do
-            result="$(curl -sS --max-time 25 -o /dev/null -w '%{http_code} %{time_total}' "${PREVIEW_URL}/)"
+            result="$(curl -sS --max-time 25 -o /dev/null -w '%{http_code} %{time_total}' "${PREVIEW_URL}/")"
             code="${result%% *}"
-            echo "sample=${i} status=${code} result=${result}" | tee -a "\$GITHUB_STEP_SUMMARY"
+            echo "sample=${i} status=${code} result=${result}" | tee -a "$GITHUB_STEP_SUMMARY"
             test "${code}" = "200"
             sleep 2
           done
