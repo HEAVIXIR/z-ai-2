@@ -131,3 +131,18 @@ jobs:
           code="$(curl -sS --max-time 25 -o /dev/null -w '%{http_code}' "$PREVIEW_URL/" || true)"
           echo "Root HTTP: $code" >> "$GITHUB_STEP_SUMMARY"
           test "$code" = "200"
+
+      - name: Collect five sequential diagnostic samples
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.preview_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${PREVIEW_URL}"
+          for i in 1 2 3 4 5; do
+            result="$(curl -sS --max-time 25 -o /dev/null -w '%{http_code} %{time_total}' "${PREVIEW_URL}/)"
+            code="${result%% *}"
+            echo "sample=${i} status=${code} result=${result}" | tee -a "\$GITHUB_STEP_SUMMARY"
+            test "${code}" = "200"
+            sleep 2
+          done
