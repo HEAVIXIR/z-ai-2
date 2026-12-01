@@ -50,7 +50,9 @@ type HomepageListingBundleSqlRow = {
   viewCount: number | null;
   publishedAt: Date | null;
   brandName: string | null;
+  brandExists: boolean;
   categoryIcon: string | null;
+  categoryExists: boolean;
   imageUrl: string | null;
   statFeatured: boolean | null;
   statCount: bigint | null;
@@ -223,7 +225,9 @@ export async function getHomepageListingBundle(
         s."viewCount" AS "viewCount",
         s."publishedAt" AS "publishedAt",
         b."name" AS "brandName",
+        (b."id" IS NOT NULL) AS "brandExists",
         c."icon" AS "categoryIcon",
+        (c."id" IS NOT NULL) AS "categoryExists",
         image."url" AS "imageUrl",
         s."statFeatured" AS "statFeatured",
         s."statCount" AS "statCount"
@@ -247,11 +251,11 @@ export async function getHomepageListingBundle(
     title: row.title!,
     shortDesc: row.shortDesc,
     description: row.description,
-    brand: row.brandName ? { name: row.brandName } : null,
+    brand: row.brandExists ? { name: row.brandName! } : null,
     price: row.price,
     priceType: row.priceType ?? "NEGOTIABLE",
     images: row.imageUrl ? [{ url: row.imageUrl }] : [],
-    category: { icon: row.categoryIcon },
+    category: row.categoryExists ? { icon: row.categoryIcon } : null,
     year: row.year,
     city: row.city,
     province: row.province,
