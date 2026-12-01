@@ -163,7 +163,7 @@ describe.skipIf(!RUN)("homepage Listing bundle — PostgreSQL parity with Prisma
       brand: row.brand,
       price: row.price,
       priceType: row.priceType,
-      images: row.images,
+      images: row.images.map(({ url }) => ({ url })),
       category: row.category,
       year: row.year,
       city: row.city,
