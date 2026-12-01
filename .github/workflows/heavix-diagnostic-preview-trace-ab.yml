@@ -1,15 +1,9 @@
 name: HEAVIX Diagnostic Preview — Trace Sampling A/B
 
 on:
-  workflow_dispatch:
-    inputs:
-      trace_sampling:
-        description: "Trace sampling rate for this isolated diagnostic Preview"
-        required: true
-        type: choice
-        options:
-          - "1"
-          - "0.1"
+  push:
+    branches:
+      - diagnostic/trace-sampling-ab-2026-12-01
 
 permissions:
   contents: read
@@ -21,12 +15,25 @@ concurrency:
 jobs:
   build-and-preview:
     if: github.ref == 'refs/heads/diagnostic/trace-sampling-ab-2026-12-01'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - trace_sampling: "1"
+            variant: full
+            preview_name: diag-trace-full-2026-12-01
+          - trace_sampling: "0.1"
+            variant: ten-percent
+            preview_name: diag-trace-ten-percent-2026-12-01
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    concurrency:
+      group: heavix-diagnostic-trace-${{ matrix.variant }}
+      cancel-in-progress: false
     env:
       HEAVIX_BUILD_TARGET: cloudflare
       HEAVIX_ENV: preview
-      NEXT_PUBLIC_SITE_URL: https://diag-trace-${{ inputs.trace_sampling == '1' && 'full' || 'ten-percent' }}-heavix-preview.heavixir.workers.dev
+      NEXT_PUBLIC_SITE_URL: https://${{ matrix.preview_name }}-heavix-preview.heavixir.workers.dev
       NODE_ENV: production
       HEAVIX_NEXT_BUNDLER: webpack
       UV_THREADPOOL_SIZE: "4"
@@ -61,7 +68,7 @@ jobs:
       - name: Build identical application with selected trace sampling
         shell: bash
         env:
-          TRACE_SAMPLING: ${{ inputs.trace_sampling }}
+          TRACE_SAMPLING: ${{ matrix.trace_sampling }}
         run: |
           set -euo pipefail
           if [ "${TRACE_SAMPLING}" = "0.1" ]; then
@@ -80,15 +87,12 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "3fe0437a0aab4bafb2e728e458f67ea0"
-          TRACE_SAMPLING: ${{ inputs.trace_sampling }}
+          TRACE_SAMPLING: ${{ matrix.trace_sampling }}
+          PREVIEW_NAME: ${{ matrix.preview_name }}
+          VARIANT: ${{ matrix.variant }}
         run: |
           set -euo pipefail
-          if [ "${TRACE_SAMPLING}" = "1" ]; then
-            preview_name="diag-trace-full-2026-12-01"
-          else
-            preview_name="diag-trace-ten-percent-2026-12-01"
-          fi
-          output="$(bunx wrangler preview --name "${preview_name}" --worker-name "heavix-preview" --json)"
+          output="$(bunx wrangler preview --name "${PREVIEW_NAME}" --worker-name "heavix-preview" --json)"
           printf '%s\\n' "$output"
           preview_url="$(printf '%s' "$output" | node -e '
             let input = "";
@@ -114,6 +118,7 @@ jobs:
           echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
           echo "Diagnostic Preview URL: $preview_url" >> "$GITHUB_STEP_SUMMARY"
           echo "Trace sampling: $TRACE_SAMPLING" >> "$GITHUB_STEP_SUMMARY"
+          echo "Variant: $VARIANT" >> "$GITHUB_STEP_SUMMARY"
           echo "Production deployment: not invoked" >> "$GITHUB_STEP_SUMMARY"
           echo "Database migrations/seeds: not invoked" >> "$GITHUB_STEP_SUMMARY"
 
