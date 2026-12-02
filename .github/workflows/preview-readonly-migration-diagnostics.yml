@@ -232,17 +232,17 @@ jobs:
             echo "::error::Seed dry-run exited with code $SEED_EXIT (expected 0). This indicates a seed-side failure (possibly disconnect) that must be diagnosed before Apply can proceed."
             GATE=1
           fi
+          # Historical taxonomy counts are intentionally informational: an approved
+          # Preview taxonomy Apply changes these counts. Only seed execution, the
+          # explicit dry-run marker, and read-only SQL completion are hard gates.
           if [ "$GREP_MISSING" != "0" ]; then
-            echo "::error::Baseline grep 'Missing target categories to create: 201' failed — taxonomy baseline has drifted."
-            GATE=1
+            echo "::notice::Historical missing-category baseline (201) differs; review the captured dry-run report."
           fi
           if [ "$GREP_DIFF" != "0" ]; then
-            echo "::error::Baseline grep 'Existing target categories with field differences: 87' failed — taxonomy baseline has drifted."
-            GATE=1
+            echo "::notice::Historical field-difference baseline (87) differs; review the captured dry-run report."
           fi
           if [ "$GREP_REPARENT" != "0" ]; then
-            echo "::error::Baseline grep 'Existing target categories requiring re-parenting: 26' failed — taxonomy baseline has drifted."
-            GATE=1
+            echo "::notice::Historical re-parenting baseline (26) differs; review the captured dry-run report."
           fi
           if [ "$GREP_DRYRUN" != "0" ]; then
             echo "::error::Baseline grep 'DRY RUN ONLY' failed — seed did not reach dry-run return."
@@ -263,7 +263,7 @@ jobs:
             echo "- SQL diagnostics conclusion: $SQL_CONCLUSION"
             echo ""
             if [ "$GATE" = "0" ]; then
-              echo "Gate: **PASS** — App Preview matches the exact pre-Apply taxonomy baseline; no partial taxonomy changes remain."
+              echo "Gate: **PASS** — seed dry-run executed and read-only SQL diagnostics completed. Historical taxonomy deltas remain informational and require review before any Apply."
             else
               echo "Gate: **FAIL** — one or more checks failed. See errors above."
             fi
