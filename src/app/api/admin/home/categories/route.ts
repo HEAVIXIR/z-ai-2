@@ -98,6 +98,8 @@ export async function PUT(req: Request) {
         homeCategoryParentId: generation === 2 ? parentId : null,
       },
     });
+    // Invalidate immediately after the successful write so an audit-log failure cannot leave stale homepage data.
+    try { revalidateTag(HOMEPAGE_CACHE_TAGS.catConfig, 'default'); } catch (e) { console.error('[home/categories] revalidateTag failed:', e); }
     await logAudit({
       actorId: user.id,
       actorType: "ADMIN",
@@ -108,8 +110,7 @@ export async function PUT(req: Request) {
       reason: "via admin API",
     });
 
-    // Invalidate only after the mutation and audit record succeed.
-    try { revalidateTag(HOMEPAGE_CACHE_TAGS.catConfig, 'default'); } catch (e) { console.error('[home/categories] revalidateTag failed:', e); }
+
 
     return NextResponse.json({
       ok: true,
