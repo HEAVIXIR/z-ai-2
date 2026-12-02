@@ -24,17 +24,17 @@ vi.mock("@/lib/homepage-cache-tags", () => ({
     resourceKey === "listings" ? ["home:listings"] :
     resourceKey === "brands" ? ["home:brands"] : [],
 }));
-vi.mock("./action-engine", () => ({ executeAction: mocks.executeAction }));
-vi.mock("./resource-registry", () => ({
+vi.mock("@/lib/admin/action-engine", () => ({ executeAction: mocks.executeAction }));
+vi.mock("@/lib/admin/resource-registry", () => ({
   registry: { get: mocks.registryGet },
 }));
-vi.mock("./data-adapter", () => ({ getPrismaModel: mocks.getPrismaModel }));
+vi.mock("@/lib/admin/data-adapter", () => ({ getPrismaModel: mocks.getPrismaModel }));
 vi.mock("@/lib/audit", () => ({ logAudit: mocks.logAudit }));
-vi.mock("./field-policy", () => ({
+vi.mock("@/lib/admin/field-policy", () => ({
   filterExportableFieldsAsync: mocks.filterExportableFieldsAsync,
   buildExportPermissionMap: mocks.buildExportPermissionMap,
 }));
-vi.mock("./tenant-scope", () => ({
+vi.mock("@/lib/admin/tenant-scope", () => ({
   buildTenantWhere: mocks.buildTenantWhere,
   mergeTenantWhere: mocks.mergeTenantWhere,
 }));
