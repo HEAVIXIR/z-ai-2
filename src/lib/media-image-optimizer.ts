@@ -16,6 +16,19 @@ export interface OptimizedImage {
   ext: string;
   mime: string;
   reencoded: boolean;
+  /** Narrowly-scoped test instrumentation for the capped-output path.
+   *  Undefined when maxOutputBytes is not set. Does not affect production
+   *  behavior — callers use buffer/type/ext/mime/reencoded, not this field. */
+  diagnostic?: {
+    /** Which encode path produced the output. */
+    path: "fast" | "fallback";
+    /** Byte length of the initial fast encode (quality 80, method 1). */
+    fastEncodeBytes: number;
+    /** Byte length of the fallback encode that fit the cap (fallback path only). */
+    fallbackEncodeBytes?: number;
+    /** Zero-based resize attempt index that produced the fitting encode (fallback path only). */
+    resizeAttempt?: number;
+  };
 }
 
 const OUTPUT_FORMATS: Record<ImageType, { ext: string; mime: string }> = {
@@ -237,11 +250,32 @@ export async function optimizeImageBuffer(
     // Apply the tier cap to the final server-generated object. WebP supports
     // alpha, so PNG transparency is retained while quality and dimensions are
     // reduced only as much as needed to satisfy the persisted entitlement.
+
+    // Early-exit: a single fast encode (method: 1 = fastest compression)
+    // handles the common case — a compliant JPEG that already fits the byte
+    // cap — without entering the multi-encode loop. This avoids up to 11
+    // unnecessary WASM encodes on Workerd Free where each encode can cost
+    // 50-200 ms of CPU.
+    const fastEncoded = await encodeWebp(normalized, { quality: 80, method: 1 });
+    const fastOutput = Buffer.from(fastEncoded);
+    if (fastOutput.length <= maxOutputBytes) {
+      return {
+        buffer: fastOutput,
+        type: "webp",
+        ext: OUTPUT_FORMATS.webp.ext,
+        mime: OUTPUT_FORMATS.webp.mime,
+        reencoded: true,
+        diagnostic: { path: "fast", fastEncodeBytes: fastOutput.length },
+      };
+    }
+
+    // Fallback: bounded encode matrix. Reduced from the former 4×3=12
+    // encodes to 2×2=4 to stay within the Workerd Free CPU budget. The
+    // decode step above already validated the image is decodable; this
+    // loop only reduces byte size via quality and dimension reduction.
     let candidate = normalized;
-    // Keep Workerd CPU bounded: the former 7x7 encode matrix could execute
-    // up to 49 full WebP encodes for one upload and exceed the Preview CPU cap.
-    for (let resizeAttempt = 0; resizeAttempt < 4; resizeAttempt++) {
-      for (const quality of [76, 64, 52]) {
+    for (let resizeAttempt = 0; resizeAttempt < 2; resizeAttempt++) {
+      for (const quality of [72, 56]) {
         const encoded = await encodeWebp(candidate, { quality, method: 4 });
         const output = Buffer.from(encoded);
         if (output.length <= maxOutputBytes) {
@@ -251,13 +285,19 @@ export async function optimizeImageBuffer(
             ext: OUTPUT_FORMATS.webp.ext,
             mime: OUTPUT_FORMATS.webp.mime,
             reencoded: true,
+            diagnostic: {
+              path: "fallback",
+              fastEncodeBytes: fastOutput.length,
+              fallbackEncodeBytes: output.length,
+              resizeAttempt,
+            },
           };
         }
       }
 
-      if (resizeAttempt < 3) {
-        const width = Math.max(1, Math.floor(candidate.width * 0.82));
-        const height = Math.max(1, Math.floor(candidate.height * 0.82));
+      if (resizeAttempt < 1) {
+        const width = Math.max(1, Math.floor(candidate.width * 0.75));
+        const height = Math.max(1, Math.floor(candidate.height * 0.75));
         if (width === candidate.width && height === candidate.height) break;
         candidate = await resizeImage(candidate, {
           width,
