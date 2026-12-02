@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
    - GET /api/locations                       → list countries
    - GET /api/locations?country=<code|id>     → list provinces of that country
    - GET /api/locations?province=<id>         → list cities of that province
-   - GET /api/locations?country=IR&provinces=1 → countries + provinces for IR (optional convenience)
+   - GET /api/locations?includeDefaultProvinces=1 → countries + default-country provinces
 
    Returns:
    - countries: [{ id, name, nameEn, code }]
