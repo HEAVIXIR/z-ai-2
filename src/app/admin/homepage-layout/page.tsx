@@ -39,6 +39,7 @@ const SECTION_LABELS: Record<string, string> = {
   sell7: "فروش در ۷ روز",
   "why-us": "چرا هویکس",
   "trusted-brands": "برندهای مورد اعتماد",
+  "brands": "فهرست برندها",
   knowledge: "هویکس دانش",
   cta: "دعوت به اقدام",
 };
