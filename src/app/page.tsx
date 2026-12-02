@@ -568,7 +568,7 @@ export default async function HomePage() {
               case "brands":
                 return tickerBrands.length > 0 ? (
                   <ScrollReveal key={section.id} id="brands">
-                    <BrandsSection brands={tickerBrands} totalBrands={brandCount} />
+                    <BrandsSection brands={tickerBrands} totalBrands={brandCount} cmsConfig={cms} />
                   </ScrollReveal>
                 ) : null;
               case "trusted-brands":
