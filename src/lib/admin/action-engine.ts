@@ -45,6 +45,8 @@ export interface ActionContext {
    * (fail-closed, no existence leak).
    */
   tenantCtx?: import('./tenant-scope').TenantAccessContext;
+  /** Internal bulk-operation switch: defer tag invalidation to the batch boundary. */
+  deferCacheInvalidation?: boolean;
 }
 
 // ── Action handlers ────────────────────────────────────────
@@ -489,12 +491,14 @@ export async function executeAction(
     // feature, unfeature, verify, suspend, activate, delete) for ALL resources.
     // Only fires for resources with Homepage impact (listings, brands, buy-requests).
     // Other resources → getHomepageCacheTags returns [] → no revalidation.
-    const cacheTags = getHomepageCacheTags(resourceKey);
-    for (const tag of cacheTags) {
-      try { revalidateTag(tag, 'default'); } catch (e) {
-        // Per Cache Contract §11: invalidation failure must not block the mutation.
-        // The mutation already succeeded — log and continue.
-        console.error(`[action-engine] revalidateTag('${tag}') failed for ${resourceKey}.${actionKey}:`, e);
+    if (!ctx.deferCacheInvalidation) {
+      const cacheTags = getHomepageCacheTags(resourceKey);
+      for (const tag of cacheTags) {
+        try { revalidateTag(tag, 'default'); } catch (e) {
+          // Per Cache Contract §11: invalidation failure must not block the mutation.
+          // The mutation already succeeded — log and continue.
+          console.error(`[action-engine] revalidateTag('${tag}') failed for ${resourceKey}.${actionKey}:`, e);
+        }
       }
     }
 
