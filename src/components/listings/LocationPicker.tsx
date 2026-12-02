@@ -113,7 +113,7 @@ export default function LocationPicker({
             ? data.provinces ?? []
             : [];
           setProvinces(initialProvinces);
-          setProvincesCountryId(initialProvinces.length > 0 ? defaultCountry.id : "");
+          setProvincesCountryId(data.country?.id === defaultCountry.id ? defaultCountry.id : "");
           onChange({
             ...value,
             countryId: defaultCountry.id,
