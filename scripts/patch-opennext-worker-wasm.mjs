@@ -37,12 +37,6 @@ const wasmFiles = {
   RESIZE_WASM: "../node_modules/@jsquash/resize/lib/resize/pkg/squoosh_resize_bg.wasm",
 };
 
-const prismaImports = wasmClients
-  .map((client) =>
-    "import " + client.name + " from " +
-    JSON.stringify("../src/lib/generated/" + client.key + "/internal/query_compiler_bg.wasm") + ";",
-  );
-
 const imageRegistry = [
   "globalThis.__HEAVIX_WASM_MODULES__ = Object.freeze({",
   "  JPEG_DEC_WASM,",
@@ -73,7 +67,7 @@ for (const [name, relativePath] of Object.entries(wasmFiles)) {
   ) + ";";
   if (!source.includes(importLine)) additions.push(importLine);
 }
-for (const [index, client] of wasmClients.entries()) {
+for (const client of wasmClients) {
   const importLine = "import " + client.name + " from " +
     JSON.stringify("../src/lib/generated/" + client.key + "/internal/query_compiler_bg.wasm") + ";";
   if (!source.includes(importLine)) additions.push(importLine);
