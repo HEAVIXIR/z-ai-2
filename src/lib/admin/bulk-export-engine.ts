@@ -15,7 +15,9 @@
  * includes success count, failure count, and per-item failure reasons.
  */
 
+import { revalidateTag } from 'next/cache';
 import { can, canBulkAction } from '@/lib/authorization';
+import { getHomepageCacheTags } from '@/lib/homepage-cache-tags';
 import { executeAction, type ActionContext } from './action-engine';
 import { registry } from './resource-registry';
 import { getPrismaModel } from './data-adapter';
@@ -115,7 +117,7 @@ export async function executeBulkAction(
     // Process each item in the batch
     const batchResults = await Promise.allSettled(
       batch.map(async (id) => {
-        const result = await executeAction(resourceKey, id, actionKey, ctx);
+        const result = await executeAction(resourceKey, id, actionKey, { ...ctx, deferCacheInvalidation: true });
         return {
           id,
           success: result.success,
@@ -137,6 +139,17 @@ export async function executeBulkAction(
           error: r.reason?.message || 'Unexpected error',
         });
         failed++;
+      }
+    }
+  }
+
+  // Invalidate each affected homepage tag once per successful bulk operation,
+  // not once per item. Partial failures still invalidate when at least one
+  // item committed; total failure leaves the cache untouched.
+  if (succeeded > 0) {
+    for (const tag of getHomepageCacheTags(resourceKey)) {
+      try { revalidateTag(tag, 'default'); } catch (error) {
+        console.error(`[bulk-action-engine] revalidateTag('${tag}') failed for ${resourceKey}.${actionKey}:`, error);
       }
     }
   }
