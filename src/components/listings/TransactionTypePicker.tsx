@@ -25,6 +25,8 @@ const ICON_FALLBACK: Record<string, string> = {
   SERVICE_OFFER: "🧰",
 };
 
+const REQUEST_TIMEOUT_MS = 15_000;
+
 export default function TransactionTypePicker({
   value,
   onChange,
@@ -44,16 +46,23 @@ export default function TransactionTypePicker({
 
   useEffect(() => {
     let alive = true;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
     setError(false);
     setLoading(true);
     setTypes([]);
+
     (async () => {
       try {
-        const res = await fetch("/api/transaction-types", { cache: "no-store" });
+        const res = await fetch("/api/transaction-types", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
         if (!res.ok) throw new Error("transaction types unavailable");
-        const data = (await res.json()) as { types: TransactionTypeOption[] };
+        const data = (await res.json()) as { types?: TransactionTypeOption[] };
         if (!alive) return;
-        const received = data.types ?? [];
+        const received = Array.isArray(data.types) ? data.types : [];
         // Keep WANTED selectable even if a seed/admin toggle accidentally hides it.
         const wanted = received.find((item) => item.key === "WANTED") ?? {
           id: "local-wanted-fallback", key: "WANTED", nameFa: "درخواست خرید", nameEn: "Wanted",
@@ -69,17 +78,21 @@ export default function TransactionTypePicker({
       } catch {
         if (alive) setError(true);
       } finally {
+        window.clearTimeout(timeoutId);
         if (alive) setLoading(false);
       }
     })();
+
     return () => {
       alive = false;
+      window.clearTimeout(timeoutId);
+      controller.abort();
     };
   }, [retryKey]);
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center gap-2 py-10 text-sm text-white/45">
+      <div className="flex items-center justify-center gap-2 py-10 text-sm text-white/45" role="status" aria-live="polite">
         <Loader2 className="h-4 w-4 animate-spin text-[#F58220]" />
         در حال بارگذاری انواع معامله…
       </div>
@@ -92,8 +105,8 @@ export default function TransactionTypePicker({
         role="alert"
         className="rounded-xl border border-amber-500/30 bg-amber-500/[0.06] px-4 py-3 text-xs leading-6 text-amber-200"
       >
-        دریافت فهرست نوع معامله در حال حاضر ممکن نیست. این یک خطای اتصال سرویس است؛
-        لطفاً دوباره تلاش کنید. عبارت فنی خطا برای کاربر نمایش داده نمی‌شود.
+        دریافت فهرست نوع معامله بیش از زمان مجاز طول کشید یا ارتباط با سرویس برقرار نشد.
+        لطفاً دوباره تلاش کنید.
         <button
           type="button"
           onClick={() => setRetryKey((current) => current + 1)}
