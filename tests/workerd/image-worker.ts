@@ -1,4 +1,5 @@
 import { optimizeImageBuffer } from "../../src/lib/media-image-optimizer";
+import decodeWebp, { init as initWebpDecode } from "@jsquash/webp/decode";
 
 // Match the production OpenNext bootstrap: pass compiled WebAssembly.Module
 // objects to jSquash before the first image request.
@@ -8,13 +9,15 @@ import WEBP_DEC_WASM from "../../node_modules/@jsquash/webp/codec/dec/webp_dec.w
 import WEBP_ENC_WASM from "../../node_modules/@jsquash/webp/codec/enc/webp_enc.wasm";
 import RESIZE_WASM from "../../node_modules/@jsquash/resize/lib/resize/pkg/squoosh_resize_bg.wasm";
 
-(globalThis as typeof globalThis & { __HEAVIX_WASM_MODULES__?: unknown }).__HEAVIX_WASM_MODULES__ = Object.freeze({
+const WASM_MODULES = Object.freeze({
   JPEG_DEC_WASM,
   PNG_WASM,
   WEBP_DEC_WASM,
   WEBP_ENC_WASM,
   RESIZE_WASM,
 });
+
+(globalThis as typeof globalThis & { __HEAVIX_WASM_MODULES__?: unknown }).__HEAVIX_WASM_MODULES__ = WASM_MODULES;
 
 const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -41,6 +44,30 @@ export default {
     try {
       const bytes = Buffer.from(await request.arrayBuffer());
       const result = await optimizeImageBuffer(bytes, type, maxOutputBytes);
+
+      // Re-decode the final output to prove it is a valid, decodable image.
+      // The capped path always outputs WebP; the non-capped path may output
+      // PNG or WebP. Only attempt re-decode for WebP output (PNG re-decode
+      // would require a separate codec init).
+      let redecoded = null;
+      if (result.type === "webp") {
+        try {
+          await initWebpDecode(WASM_MODULES.WEBP_DEC_WASM);
+          const image = await decodeWebp(result.buffer as unknown as ArrayBuffer);
+          redecoded = {
+            ok: true,
+            width: image.width,
+            height: image.height,
+            dataLength: image.data.length,
+          };
+        } catch (decodeErr) {
+          redecoded = {
+            ok: false,
+            error: decodeErr instanceof Error ? decodeErr.message.slice(0, 120) : "unknown",
+          };
+        }
+      }
+
       return json({
         ok: true,
         inputType: type,
@@ -51,6 +78,8 @@ export default {
         outputBytes: result.buffer.byteLength,
         reencoded: result.reencoded,
         withinCap: maxOutputBytes !== undefined ? result.buffer.byteLength <= maxOutputBytes : null,
+        diagnostic: result.diagnostic ?? null,
+        redecoded,
       });
     } catch (error) {
       return json({

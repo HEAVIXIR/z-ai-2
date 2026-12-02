@@ -16,6 +16,19 @@ export interface OptimizedImage {
   ext: string;
   mime: string;
   reencoded: boolean;
+  /** Narrowly-scoped test instrumentation for the capped-output path.
+   *  Undefined when maxOutputBytes is not set. Does not affect production
+   *  behavior — callers use buffer/type/ext/mime/reencoded, not this field. */
+  diagnostic?: {
+    /** Which encode path produced the output. */
+    path: "fast" | "fallback";
+    /** Byte length of the initial fast encode (quality 80, method 1). */
+    fastEncodeBytes: number;
+    /** Byte length of the fallback encode that fit the cap (fallback path only). */
+    fallbackEncodeBytes?: number;
+    /** Zero-based resize attempt index that produced the fitting encode (fallback path only). */
+    resizeAttempt?: number;
+  };
 }
 
 const OUTPUT_FORMATS: Record<ImageType, { ext: string; mime: string }> = {
@@ -252,6 +265,7 @@ export async function optimizeImageBuffer(
         ext: OUTPUT_FORMATS.webp.ext,
         mime: OUTPUT_FORMATS.webp.mime,
         reencoded: true,
+        diagnostic: { path: "fast", fastEncodeBytes: fastOutput.length },
       };
     }
 
@@ -271,6 +285,12 @@ export async function optimizeImageBuffer(
             ext: OUTPUT_FORMATS.webp.ext,
             mime: OUTPUT_FORMATS.webp.mime,
             reencoded: true,
+            diagnostic: {
+              path: "fallback",
+              fastEncodeBytes: fastOutput.length,
+              fallbackEncodeBytes: output.length,
+              resizeAttempt,
+            },
           };
         }
       }
