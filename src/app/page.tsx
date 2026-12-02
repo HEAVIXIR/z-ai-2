@@ -9,6 +9,7 @@ import HeroSearch from "@/components/home/HeroSearch";
 import CinematicIndustrialHero, { parseCinematicHeroConfig } from "@/components/home/CinematicIndustrialHero";
 import type { CategoryWithCount } from "@/components/home/CategoriesSection";
 import MachineCategoriesSection, { type MachineCategoryCard } from "@/components/home/MachineCategoriesSection";
+import BrandsSection from "@/components/home/BrandsSection";
 import StatsSection, { type StatItem } from "@/components/home/StatsSection";
 import FeaturedMachinesSection from "@/components/home/FeaturedMachinesSection";
 import type { FeaturedListing } from "@/components/home/FeaturedMachineCard";
@@ -153,6 +154,14 @@ export default async function HomePage() {
   const activeListings = listingStatsRows.reduce((sum, row) => sum + row._count._all, 0);
   const featuredCount = listingStatsRows.find((row) => row.featured)?._count._all ?? 0;
   const categoryCount = allCategories.filter((category) => category.parentId === null).length;
+  const tickerBrands: TickerBrand[] = allBrands.map((brand) => ({
+    id: brand.id,
+    name: brand.name,
+    slug: brand.slug,
+    logoUrl: brand.logoUrl,
+    nameEn: brand.nameEn,
+    listingCount: brand._count.listings,
+  }));
 
   // Falls back to generation 1 when no admin configuration exists.
   const homeCategoryConfig = {
@@ -557,8 +566,11 @@ export default async function HomePage() {
                   </ScrollReveal>
                 );
               case "brands":
-                // Legacy duplicate brands section is intentionally suppressed; the trusted-brands section is the single canonical homepage brands display.
-                return null;
+                return tickerBrands.length > 0 ? (
+                  <ScrollReveal key={section.id} id="brands">
+                    <BrandsSection brands={tickerBrands} totalBrands={brandCount} />
+                  </ScrollReveal>
+                ) : null;
               case "trusted-brands":
                 return trustedBrands.length > 0 ? (
                   <TrustedBrandsSection
