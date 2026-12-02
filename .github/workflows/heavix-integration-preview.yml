@@ -87,6 +87,25 @@ jobs:
           bun run build:cloudflare
           test -s .open-next/worker.js
           test -d .open-next/assets
+          node <<'NODE'
+          const fs = require("node:fs");
+          const worker = fs.readFileSync(".open-next/worker.js", "utf8");
+          const required = [
+            "HEAVIX_PRECOMPILED_WASM_MODULES_V3",
+            "__HEAVIX_WASM_MODULES__",
+            "JPEG_DEC_WASM",
+            "PNG_WASM",
+            "WEBP_DEC_WASM",
+            "WEBP_ENC_WASM",
+            "RESIZE_WASM",
+          ];
+          const missing = required.filter((token) => !worker.includes(token));
+          console.log(JSON.stringify({ imageWasmBootstrap: missing.length === 0, missing }, null, 2));
+          if (missing.length) {
+            console.error("OpenNext Worker is missing the required HEAVIX image WASM bootstrap.");
+            process.exit(1);
+          }
+          NODE
 
       - name: Deploy only the Integration Worker Preview
         id: preview
