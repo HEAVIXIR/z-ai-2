@@ -89,6 +89,46 @@ export async function GET(req: Request) {
       return NextResponse.json({ province: p, cities });
     }
 
+    // Initial listing-picker request: return the country options and the
+    // default country's provinces in one HTTP round-trip. This keeps the
+    // existing country/province contract while avoiding a serial browser fetch.
+    if (url.searchParams.get("includeDefaultProvinces") === "1") {
+      const countries = await db.country.findMany({
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        select: {
+          id: true,
+          name: true,
+          nameEn: true,
+          code: true,
+          phoneCode: true,
+          sortOrder: true,
+        },
+      });
+      const defaultCountry =
+        countries.find((item) => item.code === "IR" || item.name === "ایران") ??
+        countries[0] ??
+        null;
+      const provinces = defaultCountry
+        ? await db.province.findMany({
+            where: { countryId: defaultCountry.id },
+            orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+            select: {
+              id: true,
+              name: true,
+              nameEn: true,
+              code: true,
+              countryId: true,
+              sortOrder: true,
+            },
+          })
+        : [];
+      return NextResponse.json({
+        countries,
+        country: defaultCountry ? { id: defaultCountry.id } : null,
+        provinces,
+      });
+    }
+
     // Default: list all countries
     const countries = await db.country.findMany({
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
