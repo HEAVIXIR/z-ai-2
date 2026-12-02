@@ -59,7 +59,7 @@ describe("canonical HEAVIX homepage composition", () => {
     });
     expect(result.find((section) => section.key === "brands")).toMatchObject({
       key: "brands",
-      title: "فهرست برندها",
+      title: "برندهای معتبر",
       order: 15,
       active: true,
     });
