@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
+import { HOMEPAGE_CACHE_TAGS } from "@/lib/homepage-cache-tags";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/lib/authorization";
@@ -91,6 +93,7 @@ export async function PUT(req: Request) {
         verifiedSectionVerifiedOnly: verifiedOnly,
       },
     });
+    try { revalidateTag(HOMEPAGE_CACHE_TAGS.settings, "default"); } catch (e) { console.error("[verified-machines] revalidateTag failed:", e); }
     await logAudit({
       actorId: user.id,
       actorType: "ADMIN",
