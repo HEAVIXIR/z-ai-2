@@ -72,7 +72,8 @@ describe("Listing wizard seven-step source contract", () => {
   });
 
   it("uses canonical location APIs and authenticated staged media upload", () => {
-    expect(location).toContain('fetch("/api/locations"');
+    // Initial load uses the combined endpoint (countries + default provinces).
+    expect(location).toContain('fetch("/api/locations?includeDefaultProvinces=1"');
     expect(location).toContain("تلاش مجدد");
     expect(media).toContain('fetch("/api/media/staging"');
   });
