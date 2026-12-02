@@ -9,9 +9,13 @@ describe("first-party country → province → city picker", () => {
   const api = read("src/app/api/locations/route.ts");
 
   it("loads each hierarchy level only from the HEAVIX locations endpoint", () => {
-    expect(picker).toContain('fetch("/api/locations", { cache: "no-store" })');
+    // Initial load uses the combined endpoint to get countries + default-country
+    // provinces in one round-trip (eliminates the serial province fetch).
+    expect(picker).toContain('fetch("/api/locations?includeDefaultProvinces=1", { cache: "no-store" })');
     expect(picker).toContain("`/api/locations?country=${encodeURIComponent(code)}`");
     expect(picker).toContain("`/api/locations?province=${encodeURIComponent(value.provinceId)}`");
+    // The API must serve the combined initial response.
+    expect(api).toContain('includeDefaultProvinces');
     // Location data remains first-party; map tiles are images, not API fetches.
     expect(picker).not.toMatch(/fetch\(\s*["']https?:\/\//);
     expect(picker).toContain("InteractiveLocationMap");
