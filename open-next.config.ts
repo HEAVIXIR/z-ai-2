@@ -13,11 +13,12 @@ import d1NextTagCache from "@opennextjs/cloudflare/overrides/tag-cache/d1-next-t
  * Use Preview-only Cloudflare Free-compatible bindings:
  * - Workers KV for the Incremental/Data Cache.
  * - D1 for strongly consistent Next.js tag invalidation metadata.
- * - The direct revalidation queue for this low-traffic Preview only. It
- *   revalidates against the Preview hostname without a service binding
- *   (Cloudflare Preview service bindings target Production deployments).
- *   Before any Production rollout, replace this with the Durable Object
- *   queue and provision separate Production cache bindings.
+ * - The direct revalidation queue is configured only as a Preview
+ *   experiment. Its deployed-Worker runtime contract is not yet proven;
+ *   adapter warnings describe direct mode as unsuitable for production.
+ *   Do not treat successful builds or cache object writes as proof that
+ *   revalidateTag round-trips correctly. Before enabling shared Integration
+ *   or Production, prove the queue contract and provision isolated bindings.
  *
  * Cloudflare release builds explicitly use Webpack + async WebAssembly for
  * the generated Prisma Worker clients. Turbopack remains an opt-in diagnostic;
