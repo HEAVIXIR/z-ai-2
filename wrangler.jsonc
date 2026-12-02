@@ -42,8 +42,10 @@
       "B2_REGION": "us-east-005",
       "B2_S3_ENDPOINT": "https://s3.us-east-005.backblazeb2.com"
     },
-    // Preview-only cache resources. These IDs are isolated from top-level
-    // Worker settings; Production receives no KV or D1 cache binding.
+    // Preview deployments currently point to shared KV/D1 resources, not
+    // per-PR isolated namespaces. Never run cache warming, invalidation, or
+    // live cache verification against these bindings until isolation exists.
+    // Production receives no KV or D1 cache binding.
     "kv_namespaces": [
       {
         "binding": "NEXT_INC_CACHE_KV",
