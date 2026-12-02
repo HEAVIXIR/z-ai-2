@@ -22,8 +22,9 @@ export async function GET() {
     );
   }
   try {
-    let hero = await db.heroConfig.findUnique({ where: { id: "main" } });
-    if (!hero) hero = await db.heroConfig.create({ data: { id: "main" } });
+    // GET must remain read-only: the admin UI supplies complete defaults,
+    // while PUT creates the singleton on the first explicit save.
+    const hero = await db.heroConfig.findUnique({ where: { id: "main" } });
     return NextResponse.json({ hero });
   } catch (err: any) {
     return NextResponse.json(
