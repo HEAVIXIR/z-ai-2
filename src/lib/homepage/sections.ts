@@ -20,7 +20,7 @@ export const DEFAULT_HOME_SECTIONS = [
   { key: "sell7", title: "فروش در ۷ روز", order: 12, active: true },
   { key: "why-us", title: "چرا هویکس؟", order: 13, active: true },
   { key: "trusted-brands", title: "برندهای مورد اعتماد", order: 14, active: true },
-  { key: "brands", title: "فهرست برندها", order: 15, active: true },
+  { key: "brands", title: "برندهای معتبر", order: 15, active: true },
   { key: "knowledge", title: "هویکس دانش", order: 16, active: true },
   { key: "cta", title: "دعوت به اقدام", order: 17, active: true },
 ] as const;
