@@ -133,9 +133,6 @@ export async function GET(_req: Request, { params }: Params) {
       }
     }
     if (!l) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    // STEP 15-B.5.4-C.2-P3: Invalidate Homepage cache
-    try { revalidateTag(HOMEPAGE_CACHE_TAGS.listings, 'default'); } catch (e) { console.error('[admin/listings/id] revalidateTag failed:', e); }
-
     return NextResponse.json({ listing: serialize(l) });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message ?? "Server error" }, { status: 500 });
