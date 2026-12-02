@@ -57,6 +57,7 @@ export default function LocationPicker({
 }) {
   const [countries, setCountries] = useState<Country[]>([]);
   const [provinces, setProvinces] = useState<Province[]>([]);
+  const [provincesCountryId, setProvincesCountryId] = useState("");
   const [cities, setCities] = useState<City[]>([]);
   const [mapCenter, setMapCenter] = useState<{ latitude: number; longitude: number; cityId: string } | null>(null);
   const [loadingCountries, setLoadingCountries] = useState(true);
@@ -89,9 +90,13 @@ export default function LocationPicker({
     setCountryError(false);
     (async () => {
       try {
-        const res = await fetch("/api/locations", { cache: "no-store" });
+        const res = await fetch("/api/locations?includeDefaultProvinces=1", { cache: "no-store" });
         if (!res.ok) throw new Error("fetch failed");
-        const data = (await res.json()) as { countries: Country[] };
+        const data = (await res.json()) as {
+          countries: Country[];
+          country: { id: string } | null;
+          provinces: Province[];
+        };
         if (!alive) return;
         const countryList = data.countries ?? [];
         setCountries(countryList);
@@ -99,11 +104,27 @@ export default function LocationPicker({
           setCountryError(true);
           return;
         }
-        if (!value.countryId && countryList.length > 0) {
-          const iran =
+        if (!value.countryId) {
+          const defaultCountry =
+            countryList.find((c) => c.id === data.country?.id) ??
             countryList.find((c) => c.code === "IR" || c.name === "ایران") ??
             countryList[0];
-          onChange({ ...value, countryId: iran.id, provinceId: "", cityId: "", countryLabel: iran.name, provinceLabel: undefined, cityLabel: undefined, latitude: "", longitude: "" });
+          const initialProvinces = data.country?.id === defaultCountry.id
+            ? data.provinces ?? []
+            : [];
+          setProvinces(initialProvinces);
+          setProvincesCountryId(data.country?.id === defaultCountry.id ? defaultCountry.id : "");
+          onChange({
+            ...value,
+            countryId: defaultCountry.id,
+            provinceId: "",
+            cityId: "",
+            countryLabel: defaultCountry.name,
+            provinceLabel: undefined,
+            cityLabel: undefined,
+            latitude: "",
+            longitude: "",
+          });
         }
       } catch {
         if (alive) setCountryError(true);
@@ -120,11 +141,16 @@ export default function LocationPicker({
   useEffect(() => {
     if (!value.countryId) {
       setProvinces([]);
+      setProvincesCountryId("");
       setCities([]);
       setLoadingProvinces(false);
       setLoadingCities(false);
       setProvinceError(false);
       setCityError(false);
+      return;
+    }
+    if (provincesCountryId === value.countryId) {
+      setLoadingProvinces(false);
       return;
     }
     let alive = true;
@@ -141,6 +167,7 @@ export default function LocationPicker({
         const data = (await res.json()) as { provinces: Province[] };
         if (!alive) return;
         setProvinces(data.provinces ?? []);
+        setProvincesCountryId(value.countryId);
         if ((data.provinces ?? []).length === 0) setProvinceError(true);
         // If the current provinceId is no longer valid, clear it
         if (value.provinceId && !(data.provinces ?? []).some((p) => p.id === value.provinceId)) {
@@ -158,7 +185,7 @@ export default function LocationPicker({
     return () => {
       alive = false;
     };
-  }, [value.countryId, countryRetry, provinceRetry]);
+  }, [value.countryId, countryRetry, provinceRetry, provincesCountryId]);
 
   // 3) Load cities when province changes
   useEffect(() => {

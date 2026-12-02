@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
    - GET /api/locations                       → list countries
    - GET /api/locations?country=<code|id>     → list provinces of that country
    - GET /api/locations?province=<id>         → list cities of that province
-   - GET /api/locations?country=IR&provinces=1 → countries + provinces for IR (optional convenience)
+   - GET /api/locations?includeDefaultProvinces=1 → countries + default-country provinces
 
    Returns:
    - countries: [{ id, name, nameEn, code }]
@@ -87,6 +87,46 @@ export async function GET(req: Request) {
         },
       });
       return NextResponse.json({ province: p, cities });
+    }
+
+    // Initial listing-picker request: return the country options and the
+    // default country's provinces in one HTTP round-trip. This keeps the
+    // existing country/province contract while avoiding a serial browser fetch.
+    if (url.searchParams.get("includeDefaultProvinces") === "1") {
+      const countries = await db.country.findMany({
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        select: {
+          id: true,
+          name: true,
+          nameEn: true,
+          code: true,
+          phoneCode: true,
+          sortOrder: true,
+        },
+      });
+      const defaultCountry =
+        countries.find((item) => item.code === "IR" || item.name === "ایران") ??
+        countries[0] ??
+        null;
+      const provinces = defaultCountry
+        ? await db.province.findMany({
+            where: { countryId: defaultCountry.id },
+            orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+            select: {
+              id: true,
+              name: true,
+              nameEn: true,
+              code: true,
+              countryId: true,
+              sortOrder: true,
+            },
+          })
+        : [];
+      return NextResponse.json({
+        countries,
+        country: defaultCountry ? { id: defaultCountry.id } : null,
+        provinces,
+      });
     }
 
     // Default: list all countries
