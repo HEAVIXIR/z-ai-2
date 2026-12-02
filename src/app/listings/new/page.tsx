@@ -238,7 +238,7 @@ export default function NewListingPage() {
     setTaxonomyError(null);
     (async () => {
       try {
-        const res = await fetch("/api/taxonomy", { cache: "no-store" });
+        const res = await fetch("/api/taxonomy?scope=listing", { cache: "no-store" });
         if (!res.ok) throw new Error("taxonomy unavailable");
         const data = (await res.json()) as {
           catalogRoots?: TaxRoot[];
