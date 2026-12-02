@@ -9,6 +9,12 @@ import { ArrowLeft } from "lucide-react";
    No more 3D cylinder (was messy); pure elegant grid.
    ============================================================ */
 
+export type CmsConfig = {
+  title?: string;
+  subtitle?: string;
+  description?: string;
+};
+
 export type TickerBrand = {
   id: string;
   name: string;
@@ -21,10 +27,15 @@ export type TickerBrand = {
 export default function BrandsSection({
   brands,
   totalBrands,
+  cmsConfig,
 }: {
   brands: TickerBrand[];
   totalBrands: number;
+  cmsConfig?: CmsConfig;
 }) {
+  const title = cmsConfig?.title || "برندهای معتبر";
+  const subtitle = cmsConfig?.subtitle || "TOP BRANDS";
+  const description = cmsConfig?.description || `بزرگ‌ترین برندهای سازندهٔ ماشین‌آلات سنگین جهان — ${toFa(totalBrands)} برند در پلتفرم هویکس`;
   if (brands.length === 0) return null;
 
   // Sort: featured first, then by name
@@ -41,14 +52,13 @@ export default function BrandsSection({
         {/* Header */}
         <div className="mb-12 flex flex-col items-center text-center">
           <span className="text-xs font-bold uppercase tracking-[0.3em] text-[#F58220]">
-            TOP BRANDS
+            {subtitle}
           </span>
           <h2 className="mt-3 text-3xl font-black text-white lg:text-5xl">
-            برندهای معتبر
+            {title}
           </h2>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-white/45">
-            بزرگ‌ترین برندهای سازندهٔ ماشین‌آلات سنگین جهان —{" "}
-            {toFa(totalBrands)} برند در پلتفرم هویکس
+            {description}
           </p>
         </div>
 
