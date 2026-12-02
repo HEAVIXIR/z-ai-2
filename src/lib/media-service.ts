@@ -217,7 +217,16 @@ export async function uploadAsset(input: UploadAssetInput): Promise<UploadAssetR
     if (input.maxOutputBytes !== undefined && optimized.buffer.length > input.maxOutputBytes) {
       return { ok: false, error: "تصویر پس از بهینه‌سازی با سقف حجم پلن حساب مطابقت ندارد." };
     }
-  } catch {
+  } catch (error) {
+    // Keep the seller-facing response stable, but do not erase the actual
+    // optimizer failure. This distinguishes bad image data from Worker/WASM
+    // initialization and codec failures without logging file bytes or names.
+    console.error("[media] image optimization failed", {
+      detectedType: validation.type,
+      inputBytes: buffer.length,
+      errorName: error instanceof Error ? error.name.slice(0, 80) : "UnknownError",
+      errorMessage: error instanceof Error ? error.message.slice(0, 240) : "unknown",
+    });
     return { ok: false, error: "تصویر نامعتبر است یا ابعاد آن بیش از حد مجاز است." };
   }
 

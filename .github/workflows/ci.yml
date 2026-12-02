@@ -803,6 +803,9 @@ jobs:
       - name: Execute no-database Workerd smoke proof
         run: bun run test:workerd
 
+      - name: Execute no-database JPEG/PNG image optimizer Workerd proof
+        run: bun scripts/run-image-workerd-proof.mjs
+
   preview-readonly-migration-diagnostics:
     name: Preview read-only paired migration diagnostics
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'

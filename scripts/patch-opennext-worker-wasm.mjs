@@ -37,19 +37,15 @@ const wasmFiles = {
   RESIZE_WASM: "../node_modules/@jsquash/resize/lib/resize/pkg/squoosh_resize_bg.wasm",
 };
 
-const imports = Object.entries(wasmFiles)
-  .map(([name, relativePath]) => {
-    const specifier = "../" + relativePath.replaceAll("\\", "/").replace(/^\.\.\//, "");
-    return "import " + name + " from " + JSON.stringify(specifier) + ";";
-  })
-  .join("\n");
-
-const prismaImports = wasmClients
-  .map((client) =>
-    "import " + client.name + " from " +
-    JSON.stringify("../src/lib/generated/" + client.key + "/internal/query_compiler_bg.wasm") + ";",
-  )
-  .join("\n");
+const imageRegistry = [
+  "globalThis.__HEAVIX_WASM_MODULES__ = Object.freeze({",
+  "  JPEG_DEC_WASM,",
+  "  PNG_WASM,",
+  "  WEBP_DEC_WASM,",
+  "  WEBP_ENC_WASM,",
+  "  RESIZE_WASM,",
+  "});",
+].join("\n");
 
 const prismaRegistry = [
   "globalThis.__HEAVIX_PRISMA_QUERY_COMPILER_WASM_MODULES__ = Object.freeze({",
@@ -58,25 +54,39 @@ const prismaRegistry = [
 ].join("\n");
 
 const source = await readFile(workerPath, "utf8");
-if (source.includes(marker)) {
-  if (!source.includes("__HEAVIX_PRISMA_QUERY_COMPILER_WASM_MODULES__")) {
-    throw new Error("WASM marker exists without Prisma module registry.");
-  }
-  console.log("HEAVIX direct Prisma and jSquash WASM modules already attached");
+const additions = [];
+if (!source.includes(marker)) additions.push(marker);
+
+// Treat each registry independently. A previous build may already contain the
+// shared marker and Prisma registry while lacking the image codec registry.
+// In that case the old marker-only guard silently skipped the five jSquash
+// imports, leaving every valid JPEG/PNG upload to fail in the Worker.
+for (const [name, relativePath] of Object.entries(wasmFiles)) {
+  const importLine = "import " + name + " from " + JSON.stringify(
+    "../" + relativePath.replaceAll("\\", "/").replace(/^\.\.\//, ""),
+  ) + ";";
+  if (!source.includes(importLine)) additions.push(importLine);
+}
+for (const client of wasmClients) {
+  const importLine = "import " + client.name + " from " +
+    JSON.stringify("../src/lib/generated/" + client.key + "/internal/query_compiler_bg.wasm") + ";";
+  if (!source.includes(importLine)) additions.push(importLine);
+}
+if (!source.includes("globalThis.__HEAVIX_WASM_MODULES__ = Object.freeze({")) {
+  additions.push(imageRegistry);
+}
+if (!source.includes("globalThis.__HEAVIX_PRISMA_QUERY_COMPILER_WASM_MODULES__ = Object.freeze({")) {
+  additions.push(prismaRegistry);
+}
+
+if (additions.length > 0) {
+  await writeFile(workerPath, additions.join("\n") + "\n" + source, "utf8");
+  console.log("HEAVIX Worker WASM bootstrap repaired:", JSON.stringify({
+    markerAdded: !source.includes(marker),
+    imageRegistryAdded: !source.includes("globalThis.__HEAVIX_WASM_MODULES__ = Object.freeze({"),
+    prismaRegistryAdded: !source.includes("globalThis.__HEAVIX_PRISMA_QUERY_COMPILER_WASM_MODULES__ = Object.freeze({"),
+    importsAdded: additions.filter((item) => item.startsWith("import ")).length,
+  }));
 } else {
-  const bootstrap = [
-    marker,
-    imports,
-    prismaImports,
-    "globalThis.__HEAVIX_WASM_MODULES__ = Object.freeze({",
-    "  JPEG_DEC_WASM,",
-    "  PNG_WASM,",
-    "  WEBP_DEC_WASM,",
-    "  WEBP_ENC_WASM,",
-    "  RESIZE_WASM,",
-    "});",
-    prismaRegistry,
-  ].join("\n");
-  await writeFile(workerPath, bootstrap + "\n" + source, "utf8");
-  console.log("Attached jSquash and direct Prisma WebAssembly.Module imports to OpenNext Worker");
+  console.log("HEAVIX image and Prisma WASM registries already attached");
 }
