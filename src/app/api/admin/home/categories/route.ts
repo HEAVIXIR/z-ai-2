@@ -14,6 +14,9 @@ export const dynamic = "force-dynamic";
    row. Auth required. Returns { config: { generation, parentId } }
    and the list of L1 children of the machinery root (so the
    admin can pick a parent when generation=2).
+
+   This handler is read-only: an absent singleton is represented
+   by the schema defaults and is not created as a side effect.
    ============================================================ */
 export async function GET() {
   const user = await getCurrentUser();
@@ -21,10 +24,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
-    let cfg = await db.homeCategoryConfig.findUnique({ where: { id: "main" } });
-    if (!cfg) {
-      cfg = await db.homeCategoryConfig.create({ data: { id: "main" } });
-    }
+    const cfg = await db.homeCategoryConfig.findUnique({ where: { id: "main" } });
 
     // L1 children of the machinery root — used to populate the
     // "select L1 parent" dropdown when generation=2.
@@ -40,13 +40,10 @@ export async function GET() {
         })
       : [];
 
-    // STEP 15-B.5.4-C.2-P3-Fix: Invalidate Homepage cache
-    try { revalidateTag(HOMEPAGE_CACHE_TAGS.catConfig, 'default'); } catch (e) { console.error('[home/categories] revalidateTag failed:', e); }
-
     return NextResponse.json({
       config: {
-        generation: cfg.homeCategoryGeneration,
-        parentId: cfg.homeCategoryParentId,
+        generation: cfg?.homeCategoryGeneration ?? 1,
+        parentId: cfg?.homeCategoryParentId ?? null,
       },
       l1Children,
     });
@@ -111,7 +108,7 @@ export async function PUT(req: Request) {
       reason: "via admin API",
     });
 
-    // STEP 15-B.5.4-C.2-P3-Fix: Invalidate Homepage cache
+    // Invalidate only after the mutation and audit record succeed.
     try { revalidateTag(HOMEPAGE_CACHE_TAGS.catConfig, 'default'); } catch (e) { console.error('[home/categories] revalidateTag failed:', e); }
 
     return NextResponse.json({
