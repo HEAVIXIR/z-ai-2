@@ -33,6 +33,8 @@ type Lead = {
   viewerName: string | null;
   viewerPhone: string | null;
   note: string | null;
+  score?: number | null;
+  priority?: boolean;
   createdAt: string;
   listing: { id: string; title: string; slug: string } | null;
 };
@@ -46,6 +48,7 @@ type CRMResponse = {
     listingCount: number;
   };
   data: Lead[];
+  priorityLeadsEnabled?: boolean;
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -265,6 +268,11 @@ export default function SellerLeadsClient() {
                               <p className="mt-1 text-xs text-white/30">
                                 {lead.listing?.title ?? "آگهی حذف شده"} • {lead.leadType}
                               </p>
+                              {data.priorityLeadsEnabled && lead.priority && (
+                                <span className="mt-2 inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-[10px] font-bold text-amber-300">
+                                  <Flame className="h-3 w-3" /> سرنخ داغ · {toFa(lead.score ?? 0)}/۱۰۰
+                                </span>
+                              )}
                               {lead.note && (
                                 <p className="mt-2 rounded-lg border border-white/10 bg-white/5 p-2 text-xs text-white/60">{lead.note}</p>
                               )}

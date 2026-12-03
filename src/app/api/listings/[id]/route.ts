@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { checkCsrf } from "@/lib/csrf";
 import { getAsset, attachAsset } from "@/lib/media-service";
+import { getListingImagePolicy } from "@/lib/listing-image-policy";
 import { isAuthenticated, getCurrentUserId } from "@/lib/auth";
 import { isAdmin as rbacIsAdmin } from "@/lib/authorization";
 import { parseBig, parseNumber, slugify } from "@/lib/api-helpers";
@@ -136,6 +137,8 @@ export async function PATCH(req: Request, { params }: Args) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
     const { isAdmin, listing } = auth;
+    const imagePolicy = isAdmin ? null : await getListingImagePolicy(auth.userId);
+
 
     const body = await req.json().catch(() => ({}));
     const url = new URL(req.url);
@@ -227,12 +230,12 @@ export async function PATCH(req: Request, { params }: Args) {
     // This keeps malformed/foreign media requests from producing partial updates.
     if (Array.isArray(body.addImages)) {
       const additions = body.addImages;
-      if (additions.length > 10 || additions.filter((image: any) => image?.isPrimary === true).length > 1) {
+      if (additions.length > (imagePolicy?.maxImages ?? 10) || additions.filter((image: any) => image?.isPrimary === true).length > 1) {
         return NextResponse.json({ error: "فهرست تصاویر یا تصویر اصلی نامعتبر است." }, { status: 400 });
       }
       const existingCount = await db.listingImage.count({ where: { listingId: id } });
-      if (existingCount + additions.length > 10) {
-        return NextResponse.json({ error: "حداکثر ۱۰ تصویر برای هر آگهی مجاز است." }, { status: 400 });
+      if (existingCount + additions.length > (imagePolicy?.maxImages ?? 10)) {
+        return NextResponse.json({ error: "تعداد تصاویر از سقف مجاز پلن شما بیشتر است." }, { status: 400 });
       }
       const assetIds: string[] = [];
       for (const image of additions) {
@@ -305,12 +308,12 @@ export async function PATCH(req: Request, { params }: Args) {
       if (additions.filter((image: any) => image?.isPrimary === true).length > 1) {
         return NextResponse.json({ error: "فقط یک تصویر می‌تواند تصویر اصلی باشد." }, { status: 400 });
       }
-      if (additions.length > 10) {
-        return NextResponse.json({ error: "حداکثر ۱۰ تصویر برای هر آگهی مجاز است." }, { status: 400 });
+      if (additions.length > (imagePolicy?.maxImages ?? 10)) {
+        return NextResponse.json({ error: "فهرست تصاویر از سقف مجاز پلن شما بیشتر است." }, { status: 400 });
       }
       const existingCount = await db.listingImage.count({ where: { listingId: id } });
-      if (existingCount + additions.length > 10) {
-        return NextResponse.json({ error: "حداکثر ۱۰ تصویر برای هر آگهی مجاز است." }, { status: 400 });
+      if (existingCount + additions.length > (imagePolicy?.maxImages ?? 10)) {
+        return NextResponse.json({ error: "تعداد تصاویر از سقف مجاز پلن شما بیشتر است." }, { status: 400 });
       }
       const hasRequestedPrimary = additions.some((image: any) => image?.isPrimary === true);
       const staged: Array<{ id: string; url: string; alt: string | null; isPrimary: boolean; sortOrder: number }> = [];

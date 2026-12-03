@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/authorization";
 import { validateTransition, isLeadStatus, LEAD_STATUSES } from "@/lib/crm/lead-status";
+import { hasActiveSubscriptionEntitlement } from "@/lib/subscriptions/entitlements";
 
 /* ============================================================
    /api/seller/leads — CRM for sellers
@@ -38,6 +39,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const priorityLeadsEnabled = await hasActiveSubscriptionEntitlement(user.id, "priorityLeads");
   const url = new URL(req.url);
   const statusFilter = url.searchParams.get("status") || "";
 
@@ -63,6 +65,12 @@ export async function GET(req: NextRequest) {
     take: 100,
   });
 
+  // Premium priority leads use only persisted, versioned scores. Recalculation
+  // belongs to the dedicated background job; never score on every page view.
+  if (priorityLeadsEnabled) {
+    leads.sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
   // 5. Stats — by status AND by type
   const stats = {
     total: leads.length,
@@ -87,11 +95,27 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     success: true,
     stats,
-    data: leads.map((l) => ({
-      ...l,
-      listing: listingMap[l.listingId] || null,
-      createdAt: l.createdAt.toISOString(),
-    })),
+    priorityLeadsEnabled,
+    data: leads.map((l) => {
+      const safeLead: Record<string, unknown> = { ...l };
+      if (!priorityLeadsEnabled) {
+        for (const field of ["score", "scoreVersion", "scoreBreakdown", "scoredAt", "scoreOverrideById", "scoreOverrideReason", "scoreOverrideNote", "scoreOverrideAt"]) {
+          delete safeLead[field];
+        }
+      }
+      return {
+        ...safeLead,
+        ...(priorityLeadsEnabled ? {
+          score: l.score,
+          scoreVersion: l.scoreVersion,
+          scoreBreakdown: l.scoreBreakdown,
+          scoredAt: l.scoredAt?.toISOString() ?? null,
+          priority: typeof l.score === "number" && l.score >= 70,
+        } : {}),
+        listing: listingMap[l.listingId] || null,
+        createdAt: l.createdAt.toISOString(),
+      };
+    }),
   });
 }
 

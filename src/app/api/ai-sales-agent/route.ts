@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { hasActiveSubscriptionEntitlement } from "@/lib/subscriptions/entitlements";
+import { isAdmin } from "@/lib/authorization";
 import { preflightAIRequest, recordAICost } from "@/lib/ai-policy";
 import { getAIProvider, AIProviderError } from "@/lib/ai-provider-router";
 /* ============================================================
@@ -26,6 +28,12 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await isAdmin(user.id)) && !(await hasActiveSubscriptionEntitlement(user.id, "aiAssistantAccess"))) {
+    return NextResponse.json(
+      { error: "این قابلیت فقط برای اشتراک دارای دسترسی دستیار هوشمند فعال است." },
+      { status: 403 },
+    );
+  }
 
   // Get user's listings + leads + offers
   const userListings = await db.listing.findMany({

@@ -13,6 +13,8 @@ import { logAudit } from "@/lib/audit";
 import { trackError } from "@/lib/error-tracking";
 import { getAIProvider } from "@/lib/ai-provider-router";
 import { readBoundedJson } from "@/lib/read-bounded-json";
+import { resolveSubscriptionEntitlements } from "@/lib/subscriptions/entitlements";
+import { isAdmin } from "@/lib/authorization";
 
 import {
   validateLLMJson,
@@ -104,6 +106,30 @@ export async function POST(req: NextRequest) {
 
   if (!task || typeof task !== "string") {
     return NextResponse.json({ error: "task required" }, { status: 400 });
+  }
+
+  // Subscription entitlement gate: SELLER_ASSISTANT is a Premium-only
+  // product capability. Keep the independent AITaskPolicy/RBAC/quota/
+  // budget preflight below intact; subscription access never bypasses it.
+  if (task === "SELLER_ASSISTANT" && !(await isAdmin(user.id))) {
+    const entitlements = await resolveSubscriptionEntitlements(user.id);
+    if (!entitlements.active || !entitlements.aiAssistantAccess) {
+      await logAudit({
+        actorId: user.id,
+        actorType: "USER",
+        action: "subscription.feature.denied",
+        entityType: "SubscriptionFeature",
+        entityId: "aiAssistantAccess",
+        before: { task },
+        after: { denied: true, required: "PREMIUM", planCode: entitlements.planCode },
+        ip,
+        reason: "AI assistant requires an active plan with AI assistant entitlement",
+      });
+      return NextResponse.json(
+        { error: "این قابلیت فقط برای اشتراک دارای دسترسی دستیار هوشمند فعال است." },
+        { status: 403 },
+      );
+    }
   }
 
   // ── P0-7 Policy pre-flight (auth + quota + budget + size) ───

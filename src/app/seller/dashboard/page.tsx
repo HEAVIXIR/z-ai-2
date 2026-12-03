@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { isAdmin } from "@/lib/authorization";
+import { hasActiveSubscriptionEntitlement } from "@/lib/subscriptions/entitlements";
 import { toFa, formatCompactPrice, faDate, PRICE_TYPE_LABELS } from "@/lib/format";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -22,6 +24,9 @@ export const dynamic = "force-dynamic";
 export default async function SellerDashboardPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login?redirect=/seller/dashboard");
+
+  const canViewAnalytics = (await isAdmin(user.id)) ||
+    (await hasActiveSubscriptionEntitlement(user.id, "analyticsAccess"));
 
   const [listings, offers, headerCats] = await Promise.all([
     db.listing.findMany({
@@ -128,7 +133,8 @@ export default async function SellerDashboardPage() {
             </Link>
           </div>
 
-          {/* Stats grid */}
+          {/* Analytics KPIs are hidden unless the active plan grants access. */}
+          {canViewAnalytics ? (
           <div className="mb-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {stats.map((s) => (
               <div
@@ -151,6 +157,14 @@ export default async function SellerDashboardPage() {
               </div>
             ))}
           </div>
+
+          ) : (
+            <div className="mb-10 rounded-3xl border border-white/10 bg-[#111] p-6">
+              <h2 className="text-lg font-bold text-white">آمار و تحلیل فروش</h2>
+              <p className="mt-2 text-sm text-white/60">نمایش شاخص‌های بازدید، علاقه‌مندی و نرخ تبدیل با فعال‌سازی قابلیت تحلیل در اشتراک شما در دسترس خواهد بود.</p>
+              <Link href="/subscriptions" className="mt-4 inline-flex rounded-xl bg-[#F58220] px-5 py-2.5 text-sm font-bold text-white">مشاهده اشتراک‌ها</Link>
+            </div>
+          )}
 
           <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
             {/* Listings */}
@@ -203,14 +217,12 @@ export default async function SellerDashboardPage() {
                         </p>
                       </div>
                       <div className="flex flex-col items-center gap-1 text-[10px] text-white/50">
-                        <span className="inline-flex items-center gap-1">
-                          <Eye className="h-3 w-3" />
-                          {toFa(l.viewCount)}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Wallet className="h-3 w-3" />
-                          {toFa(l._count.offers)}
-                        </span>
+                        {canViewAnalytics ? (
+                          <>
+                            <span className="inline-flex items-center gap-1"><Eye className="h-3 w-3" />{toFa(l.viewCount)}</span>
+                            <span className="inline-flex items-center gap-1"><Wallet className="h-3 w-3" />{toFa(l._count.offers)}</span>
+                          </>
+                        ) : null}
                       </div>
                     </Link>
                   ))}

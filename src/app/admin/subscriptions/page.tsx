@@ -1,4 +1,6 @@
 import { db } from "@/lib/db";
+import { can } from "@/lib/authorization";
+import PlansAdminClient from "./PlansAdminClient";
 import { getCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/lib/authorization";
 import { logAudit } from "@/lib/audit";
@@ -77,6 +79,8 @@ export default async function SubscriptionsPage() {
     );
   }
 
+  const canManagePlans = await can(user.id, "subscription.manage");
+
   const [subscriptions, stats, planCatalog] = await Promise.all([
     db.premiumSubscription.findMany({
       orderBy: { createdAt: "desc" },
@@ -101,8 +105,9 @@ export default async function SubscriptionsPage() {
       active,
     })),
     db.subscriptionPlan.findMany({
-      where: { code: { in: ["BASIC", "PRO", "PREMIUM"] } },
-      select: { code: true, priceMonthly: true },
+      where: { active: true },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      select: { code: true, nameFa: true, priceMonthly: true, featuresJson: true, maxListings: true, maxImages: true, featuredCredits: true, analyticsAccess: true, aiAssistantAccess: true, priorityLeads: true, companyPage: true, supportLevel: true },
     }),
   ]);
   const planPriceByCode = new Map(planCatalog.map((plan) => [plan.code, plan.priceMonthly]));
@@ -170,54 +175,20 @@ export default async function SubscriptionsPage() {
         ))}
       </div>
 
-      {/* Plan comparison */}
-      <div>
-        <h2 className="mb-4 flex items-center gap-2 text-lg font-black text-zinc-900">
-          <BarChart className="h-5 w-5 text-[#F58220]" />
-          مقایسهٔ طرح‌ها
-        </h2>
-        <div className="grid gap-4 md:grid-cols-3">
-          {PLAN_FEATURES.map((p) => (
-            <div
-              key={p.name}
-              className={`rounded-2xl border p-6 ${
-                p.name === "PRO"
-                  ? "border-[#F58220] bg-[#F58220]/5"
-                  : "border-zinc-200 bg-white"
-              }`}
-            >
-              <div className="mb-4 flex items-center justify-between">
-                <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${p.bg}`}>
-                  <p.icon className={`h-5 w-5 ${p.color}`} />
-                </div>
-                <span className={`text-xs font-black ${p.color}`}>{p.name}</span>
-              </div>
-              <h3 className="text-lg font-black text-zinc-900">{p.label}</h3>
-              <p className="mt-1 text-sm font-bold text-zinc-700">{p.name === "BASIC" ? "رایگان" : planPriceByCode.has(p.name) ? `${formatCompactPrice(planPriceByCode.get(p.name)!)} تومان / ماه` : "قیمت ثبت نشده"}</p>
-              <ul className="mt-4 space-y-2">
-                {p.features.map((f) => (
-                  <li key={f} className="flex items-start gap-2 text-xs text-zinc-600">
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                    {f}
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-4 border-t border-zinc-100 pt-3 text-center">
-                <span className="text-xs text-zinc-500">
-                  {toFa(
-                    p.name === "BASIC"
-                      ? stats.basic
-                      : p.name === "PRO"
-                        ? stats.pro
-                        : stats.premium,
-                  )}{" "}
-                  مشترك
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      {/* Database-backed subscription catalog */}
+      {canManagePlans ? <PlansAdminClient /> : (
+        <section className="rounded-2xl border border-zinc-200 bg-white p-5">
+          <h2 className="mb-4 text-lg font-black">مقایسهٔ طرح‌های فعال</h2>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {planCatalog.map((plan) => {
+              let features: string[] = [];
+              try { const parsed = JSON.parse(plan.featuresJson || "[]"); if (Array.isArray(parsed)) features = parsed.map(String); } catch { /* ignore invalid legacy display data */ }
+              const specs = [`حداکثر ${toFa(plan.maxListings)} آگهی فعال`, `حداکثر ${toFa(plan.maxImages)} تصویر`, `${toFa(plan.featuredCredits)} اعتبار آگهی ویژه`, plan.analyticsAccess && "تحلیل بازار", plan.aiAssistantAccess && "دستیار هوش مصنوعی", plan.priorityLeads && "سرنخ اولویت‌دار", plan.companyPage && "صفحهٔ شرکت", plan.supportLevel && `پشتیبانی: ${plan.supportLevel}`].filter(Boolean) as string[];
+              return <article key={plan.code} className="rounded-xl border border-zinc-200 p-4"><div className="flex justify-between"><h3 className="font-black">{plan.nameFa}</h3><span dir="ltr" className="text-xs text-zinc-500">{plan.code}</span></div><p className="mt-2 font-bold">{Number(plan.priceMonthly) === 0 ? "رایگان" : formatCompactPrice(plan.priceMonthly) + " تومان / ماه"}</p><ul className="mt-3 space-y-2 text-xs text-zinc-600">{[...specs, ...features].map((feature, index) => <li key={index}>✓ {feature}</li>)}</ul></article>;
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Subscriptions table */}
       <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">

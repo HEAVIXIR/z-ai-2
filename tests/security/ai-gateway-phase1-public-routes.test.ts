@@ -63,6 +63,20 @@ vi.mock("@/lib/ai-policy", () => ({
 }));
 vi.mock("@/lib/db", () => ({
   db: {
+    premiumSubscription: {
+      findUnique: vi.fn(async () => ({
+        plan: "PREMIUM",
+        status: "ACTIVE",
+        startedAt: new Date(0),
+        expiresAt: null,
+        featuredCredits: 0,
+        analyticsAccess: true,
+        aiAssistantAccess: true,
+        priorityLeads: true,
+        companyPage: true,
+      })),
+    },
+    subscriptionPlan: { findUnique: vi.fn(async () => null) },
     listing: {
       findUnique: vi.fn(async () => mockListingForIdor),
       findMany: vi.fn(async () => mockListingSamples),

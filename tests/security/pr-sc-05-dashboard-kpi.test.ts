@@ -12,12 +12,17 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 let mockCurrentUser: { id: string } | null = null;
 let mockCanResult = false;
+let mockAnalyticsEntitlement = true;
 
 vi.mock("@/lib/auth", () => ({
   getCurrentUser: async () => mockCurrentUser,
 }));
 vi.mock("@/lib/authorization", () => ({
   can: async () => mockCanResult,
+  isAdmin: async () => false,
+}));
+vi.mock("@/lib/subscriptions/entitlements", () => ({
+  hasActiveSubscriptionEntitlement: async () => mockAnalyticsEntitlement,
 }));
 
 const mockAggregate = vi.fn(async () => ({ _sum: { viewCount: 100, favoriteCount: 10 } }));
@@ -40,6 +45,7 @@ const { GET } = await import("@/app/api/seller/dashboard/route");
 beforeEach(() => {
   mockCurrentUser = null;
   mockCanResult = false;
+  mockAnalyticsEntitlement = true;
   mockCount.mockReset();
   mockAggregate.mockReset();
   mockCount.mockResolvedValue(5);
@@ -64,6 +70,17 @@ describe("PR-SC-05: GET /api/seller/dashboard — auth + authorization", () => {
     expect(res.status).toBe(403);
     const body = await res.json();
     expect(body.error).toMatch(/store\.crm\.read/);
+  });
+
+  it("NEGATIVE: seller without analytics entitlement → 403", async () => {
+    mockCurrentUser = { id: "seller-A" };
+    mockCanResult = true;
+    mockAnalyticsEntitlement = false;
+    const res = await GET(makeReq());
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.code).toBe("SUBSCRIPTION_FEATURE_REQUIRED");
+    expect(body.feature).toBe("analyticsAccess");
   });
 
   it("POSITIVE: seller with store.crm.read → 200 + real KPI data", async () => {

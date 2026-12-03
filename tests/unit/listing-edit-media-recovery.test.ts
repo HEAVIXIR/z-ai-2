@@ -34,6 +34,9 @@ vi.mock("@/lib/auth", () => ({
   getCurrentUserId: mocks.getCurrentUserId,
 }));
 vi.mock("@/lib/authorization", () => ({ isAdmin: mocks.isAdmin }));
+vi.mock("@/lib/listing-image-policy", () => ({
+  getListingImagePolicy: vi.fn(async () => ({ tier: "PRO", maxImages: 8, maxImageBytes: 2 * 1024 * 1024, maxListings: 10 })),
+}));
 vi.mock("@/lib/media-service", () => ({
   getAsset: mocks.getAsset,
   attachAsset: mocks.attachAsset,

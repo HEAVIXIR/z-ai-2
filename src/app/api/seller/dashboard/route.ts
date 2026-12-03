@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { can } from "@/lib/authorization";
+import { can, isAdmin } from "@/lib/authorization";
+import { hasActiveSubscriptionEntitlement } from "@/lib/subscriptions/entitlements";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,6 +37,17 @@ export async function GET(_req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  // Analytics KPIs are a subscription capability. Enforce on the server;
+  // admins retain access for support and operational review.
+  const analyticsAllowed = (await isAdmin(user.id)) ||
+    (await hasActiveSubscriptionEntitlement(user.id, "analyticsAccess"));
+  if (!analyticsAllowed) {
+    return NextResponse.json(
+      { error: "مشاهده آمار و تحلیل فروش نیازمند اشتراک دارای دسترسی تحلیل است.", code: "SUBSCRIPTION_FEATURE_REQUIRED", feature: "analyticsAccess" },
+      { status: 403 },
+    );
   }
 
   // 2. Authorization — seller must have store.crm.read

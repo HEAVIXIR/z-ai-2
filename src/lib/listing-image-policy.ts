@@ -1,59 +1,43 @@
-import { db } from "@/lib/db";
 import {
   FREE_LISTING_IMAGE_POLICY,
-  PRO_LISTING_IMAGE_POLICY,
-  PREMIUM_LISTING_IMAGE_POLICY,
   type ListingImagePolicy,
 } from "@/lib/listing-image-policy-shared";
+import { resolveSubscriptionEntitlements } from "@/lib/subscriptions/entitlements";
 
 /**
- * Resolve media entitlements from the authenticated user's persisted
- * subscription. Client-provided plan names or image limits are never trusted.
- * BASIC, inactive, expired, missing, and unconfigured plans fail closed to FREE.
+ * Resolve listing/media quotas from server-side subscription entitlements.
+ * Client-provided plan names and quota values are never trusted.
+ * BASIC/inactive/expired subscriptions receive the free policy.
+ * Custom active plans are supported and use their configured numeric quotas.
  */
 export async function getListingImagePolicy(userId: string): Promise<ListingImagePolicy> {
-  const now = new Date();
-  const subscription = await db.premiumSubscription.findUnique({
-    where: { userId },
-    select: { plan: true, status: true, expiresAt: true },
-  });
+  const entitlements = await resolveSubscriptionEntitlements(userId);
+  if (!entitlements.active) return FREE_LISTING_IMAGE_POLICY;
 
-  if (
-    !subscription ||
-    subscription.status !== "ACTIVE" ||
-    subscription.plan.trim().toUpperCase() === "BASIC" ||
-    (subscription.expiresAt !== null && subscription.expiresAt.getTime() <= now.getTime())
-  ) {
-    return FREE_LISTING_IMAGE_POLICY;
-  }
+  const planCode = entitlements.planCode.trim().toUpperCase();
+  if (!planCode || planCode === "BASIC") return FREE_LISTING_IMAGE_POLICY;
 
-  const planCode = subscription.plan.trim().toUpperCase();
-  if (planCode !== "PRO" && planCode !== "PREMIUM") return FREE_LISTING_IMAGE_POLICY;
-  const plan = await db.subscriptionPlan.findUnique({
-    where: { code: planCode },
-    select: { active: true, priceMonthly: true, priceYearly: true, maxImages: true },
-  });
-
-  const isPaidPlan = Boolean(
-    plan?.active &&
-    ((plan.priceMonthly ?? 0n) > 0n || (plan.priceYearly ?? 0n) > 0n),
+  // ListingImagePolicy's tier is a legacy UI label; quotas are the source
+  // of truth. Custom plan codes are represented as PRO without changing limits.
+  const tier: ListingImagePolicy["tier"] = planCode === "PREMIUM" ? "PREMIUM" : "PRO";
+  const fallbackMaxImages = 8;
+  const fallbackMaxListings = planCode === "PRO" ? 10 : planCode === "PREMIUM" ? 20 : 0;
+  const fallbackBytes = 2 * 1024 * 1024;
+  const dynamicByteFeature = entitlements.features.find(
+    (feature) => feature.key === "listing.image.maxBytes" && feature.type === "INTEGER",
   );
-
-  if (!isPaidPlan) return FREE_LISTING_IMAGE_POLICY;
-
-  const tierPolicy = planCode === "PREMIUM"
-    ? PREMIUM_LISTING_IMAGE_POLICY
-    : PRO_LISTING_IMAGE_POLICY;
-
-  // Plan DB values may still be stale until the approved seed is applied.
-  // The commercial caps remain authoritative and DB values can only tighten them.
-  const configuredMaxImages = Number(plan?.maxImages ?? 0);
+  const dynamicByteLimit =
+    typeof dynamicByteFeature?.value === "number" && Number.isSafeInteger(dynamicByteFeature.value)
+      ? dynamicByteFeature.value
+      : fallbackBytes;
 
   return {
-    ...tierPolicy,
-    maxListings: tierPolicy.maxListings,
-    maxImages: configuredMaxImages > 0
-      ? Math.min(configuredMaxImages, tierPolicy.maxImages)
-      : tierPolicy.maxImages,
+    tier,
+    // Preserve intentional zero limits. Fallbacks are only for missing/null
+    // catalog values; entitlements currently normalizes null to legacy defaults.
+    maxImages: Math.max(0, entitlements.maxImages ?? fallbackMaxImages),
+    maxListings: Math.max(0, entitlements.maxListings ?? fallbackMaxListings),
+    // 2 MiB remains a safety ceiling; admin-managed feature can lower it.
+    maxImageBytes: Math.min(fallbackBytes, Math.max(1, dynamicByteLimit)),
   };
 }
