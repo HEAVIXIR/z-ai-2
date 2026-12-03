@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export default async function NewListingPage() {
-  let initialTransactionTypes: TransactionTypeOption[] = [];
+  let initialTransactionTypes: TransactionTypeOption[] | null = null;
   try {
     initialTransactionTypes = await db.transactionType.findMany({
       where: { active: true },
