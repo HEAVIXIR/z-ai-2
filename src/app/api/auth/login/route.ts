@@ -13,6 +13,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  // Declare isFormRequest before try/catch so it's in scope in both blocks.
+  let isFormRequest = false;
   // F-006: CSRF defense — fail-closed Origin/Referer verification.
   if (!checkCsrf(req)) {
     // For form-encoded requests (no-JS fallback), redirect back to login
@@ -48,7 +50,6 @@ export async function POST(req: Request) {
     let password: string;
     let mobile: string | undefined;
     let email: string | undefined;
-    let isFormRequest = false;
 
     if (contentType.includes("application/x-www-form-urlencoded") || contentType.includes("multipart/form-data")) {
       isFormRequest = true;
