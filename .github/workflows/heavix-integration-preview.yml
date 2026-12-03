@@ -263,31 +263,33 @@ jobs:
             console.warn("SERVICE_OFFER is not present in the Preview DB yet; the additive taxonomy seed has not been applied.");
           }
           NODE
-          # Verify the optimized payload used by the listing wizard, and prove it is smaller
-          # than the legacy full taxonomy response fetched above.
-          listing_taxonomy_code="$(curl -sS --max-time 30 -o "$RUNNER_TEMP/heavix-listing-taxonomy.json" -w '%{http_code}' "$PREVIEW_URL/api/taxonomy?scope=listing" || true)"
-          echo "HEAVIX_PREVIEW_LISTING_TAXONOMY_HTTP=$listing_taxonomy_code"
-          if [ "$listing_taxonomy_code" != "200" ]; then
-            echo "::error::Listing-scoped taxonomy API must return HTTP 200 (received ${listing_taxonomy_code:-000})."
+          # The listing wizard now loads transaction types independently.
+          # Verify that dedicated endpoint and keep the category/service payload lean.
+          transaction_types_code="$(curl -sS --max-time 30 -o "$RUNNER_TEMP/heavix-transaction-types.json" -w '%{http_code}' "$PREVIEW_URL/api/transaction-types" || true)"
+          echo "HEAVIX_PREVIEW_TRANSACTION_TYPES_HTTP=$transaction_types_code"
+          if [ "$transaction_types_code" != "200" ]; then
+            echo "::error::Dedicated transaction-types API must return HTTP 200 (received ${transaction_types_code:-000})."
             exit 1
           fi
           node <<'NODE'
           const fs = require("node:fs");
           const full = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/heavix-taxonomy.json", "utf8"));
           const listing = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/heavix-listing-taxonomy.json", "utf8"));
+          const transactionPayload = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/heavix-transaction-types.json", "utf8"));
+          const expected = ["SALE", "RENT", "WANTED", "QUOTE", "AUCTION", "SERVICE_REQUEST", "SERVICE_OFFER"];
+          const types = Array.isArray(transactionPayload.types) ? transactionPayload.types : [];
+          const keys = new Set(types.map((item) => item.key));
+          const missing = expected.filter((key) => !keys.has(key));
           const machinery = listing.catalogRoots?.find((root) => root.slug === "machinery");
           const road = machinery?.children?.find((child) => child.slug === "road-construction");
-          const expectedTransactionKeys = ["SALE", "RENT", "WANTED", "QUOTE", "AUCTION", "SERVICE_REQUEST", "SERVICE_OFFER"];
-          const listingTransactionTypes = Array.isArray(listing.transactionTypes) ? listing.transactionTypes : [];
-          const listingTransactionKeys = new Set(listingTransactionTypes.map((item) => item.key));
-          const missingTransactionKeys = expectedTransactionKeys.filter((key) => !listingTransactionKeys.has(key));
           const checks = {
+            transactionTypes: types.length,
+            transactionTypeKeys: [...keys].sort(),
+            missingTransactionKeys: missing,
+            listingHasNoDuplicatedTransactionTypes: !("transactionTypes" in listing),
             catalogRoots: listing.catalogRoots?.length ?? 0,
             serviceRoots: listing.serviceRoots?.length ?? 0,
             serviceTypes: listing.serviceTypes?.length ?? 0,
-            transactionTypes: listingTransactionTypes.length,
-            transactionTypeKeys: [...listingTransactionKeys].sort(),
-            missingTransactionKeys,
             hasNestedExcavator: Boolean(road?.children?.some((child) => child.slug === "excavator")),
             excludesApplicationIndustries: !("applicationIndustries" in listing),
             excludesMarketplaceRoots: !("marketplaceRoots" in listing),
@@ -296,16 +298,20 @@ jobs:
           const fullBytes = Buffer.byteLength(JSON.stringify(full));
           const listingBytes = Buffer.byteLength(JSON.stringify(listing));
           console.log(JSON.stringify({ ...checks, fullBytes, listingBytes }, null, 2));
-          if (checks.catalogRoots === 0 || checks.serviceRoots === 0 || checks.serviceTypes !== 9 ||
-              checks.transactionTypes !== expectedTransactionKeys.length || missingTransactionKeys.length > 0 ||
-              !checks.hasNestedExcavator || !checks.excludesApplicationIndustries ||
-              !checks.excludesMarketplaceRoots || !checks.excludesFallbackRoots || listingBytes >= fullBytes) {
-            console.error("Listing-scoped taxonomy contract failed: all seven canonical transaction types must be included and the payload must remain reduced.");
+          if (types.length !== expected.length || missing.length > 0 ||
+              !checks.listingHasNoDuplicatedTransactionTypes || checks.catalogRoots === 0 ||
+              checks.serviceRoots === 0 || checks.serviceTypes !== 9 || !checks.hasNestedExcavator ||
+              !checks.excludesApplicationIndustries || !checks.excludesMarketplaceRoots ||
+              !checks.excludesFallbackRoots || listingBytes >= fullBytes) {
+            console.error("Independent transaction-types + reduced listing taxonomy contract failed.");
             process.exit(1);
           }
           NODE
-          echo "PASS: listing taxonomy includes all seven canonical transaction types, required category/service data, excludes unrelated fields, and remains smaller than the full taxonomy response."
-          echo "- Listing-scoped taxonomy: HTTP 200; 7 canonical transaction types; reduced payload verified" >> "$GITHUB_STEP_SUMMARY"
+          echo "PASS: dedicated transaction-types endpoint returns all seven canonical keys; listing taxonomy remains reduced and contains no duplicate transaction types."
+          {
+            echo "- Dedicated transaction-types API: HTTP 200; 7 canonical types"
+            echo "- Listing-scoped taxonomy: HTTP 200; reduced payload verified; transaction types fetched independently"
+          } >> "$GITHUB_STEP_SUMMARY"
 
           detail_code="$(curl -sS --max-time 30 -o "$RUNNER_TEMP/heavix-excavator-category.json" -w '%{http_code}' "$PREVIEW_URL/api/taxonomy/categories/cat-excavator" || true)"
           echo "HEAVIX_PREVIEW_EXCAVATOR_DETAIL_HTTP=$detail_code"
