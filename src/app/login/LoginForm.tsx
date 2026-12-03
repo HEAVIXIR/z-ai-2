@@ -72,10 +72,11 @@ export default function LoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="rounded-3xl border border-white/10 bg-gradient-to-b from-[#161616] to-[#0c0c0c] p-8">
+    <form method="post" action="/api/auth/login" onSubmit={handleSubmit} className="rounded-3xl border border-white/10 bg-gradient-to-b from-[#161616] to-[#0c0c0c] p-8">
       <h1 className="text-center text-2xl font-black text-white">ورود</h1>
       {error && <div className="mt-5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-center text-sm font-bold text-red-400">{error}</div>}
       <div className="mt-6 space-y-4">
+        <input type="hidden" name="_form" value="1" />
         <input name="identifier" type="text" required autoComplete="username" aria-label="موبایل / ایمیل" placeholder="موبایل / ایمیل"
           className="h-12 w-full rounded-xl border border-white/10 bg-black/50 px-4 text-sm text-white" />
         <input name="password" type="password" required autoComplete="current-password" aria-label="رمز عبور" placeholder="••••••••"
