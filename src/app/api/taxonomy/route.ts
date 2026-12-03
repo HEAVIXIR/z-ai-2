@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
      applicationIndustries: [...] // 16 industries
    }
 
-   Public, cached in-memory for 5 minutes (TTL).
+   Public endpoint; scoped requests return only the data required by each consumer.
    Roots include their direct children (level 1) for navigation dropdowns.
 
    V1.2: For the `machinery` CATALOG root ONLY, each L1 child also carries
