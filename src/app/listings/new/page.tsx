@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import ListingImageUploader from "@/components/listings/ListingImageUploader";
-import CascadingCategoryPicker, { type CategoryPathItem } from "@/components/listings/CascadingCategoryPicker";
+const ListingImageUploader = dynamic(() => import("@/components/listings/ListingImageUploader"), { ssr: false });
+const CascadingCategoryPicker = dynamic(() => import("@/components/listings/CascadingCategoryPicker"), { ssr: false });
+import type { CategoryPathItem } from "@/components/listings/CascadingCategoryPicker";
 import TransactionTypePicker, { type TransactionTypeOption } from "@/components/listings/TransactionTypePicker";
-import LocationPicker, { type LocationValue } from "@/components/listings/LocationPicker";
+const LocationPicker = dynamic(() => import("@/components/listings/LocationPicker"), { ssr: false });
+import type { LocationValue } from "@/components/listings/LocationPicker";
 import AttributeFields, {
   type AttributeValue,
   type AttributeDef,
