@@ -156,6 +156,30 @@ jobs:
             sleep 3
           done
           echo "HEAVIX_PREVIEW_ROOT_HTTP=$root_code"
+          # The listing route itself was previously omitted from Preview smoke.
+          # Measure its server response separately from the root and data APIs.
+          listing_code="000"
+          listing_time="0"
+          listing_code_time="$(curl -sS --max-time 30 -o "$RUNNER_TEMP/heavix-listing-new.html" -w '%{http_code} %{time_total}' "$PREVIEW_URL/listings/new" || true)"
+          listing_code="$(printf '%s' "$listing_code_time" | awk '{print $1}')"
+          listing_time="$(printf '%s' "$listing_code_time" | awk '{print $2}')"
+          echo "HEAVIX_PREVIEW_LISTING_NEW_HTTP=${listing_code:-000}"
+          echo "HEAVIX_PREVIEW_LISTING_NEW_SECONDS=${listing_time:-0}"
+          if [ "$listing_code" != "200" ]; then
+            echo "::error::Listing wizard route must return HTTP 200 (received ${listing_code:-000})."
+            exit 1
+          fi
+          node -e '
+            const fs = require("node:fs");
+            const html = fs.readFileSync(process.argv[1], "utf8");
+            const checks = {
+              hasListingTitle: html.includes("ثبت آگهی در بازار صنعتی HEAVIX"),
+              hasFirstStepHeading: html.includes("نوع معامله"),
+            };
+            console.log(JSON.stringify(checks, null, 2));
+            if (!checks.hasListingTitle || !checks.hasFirstStepHeading) process.exit(1);
+          ' "$RUNNER_TEMP/heavix-listing-new.html"
+          echo "PASS: listing wizard HTML contains the first-step content."
           health_code="000"
           health_ok="false"
           health_attempt=0
@@ -185,6 +209,7 @@ jobs:
           fi
           {
             echo "- Root HTTP: ${root_code:-000}"
+            echo "- Listing wizard HTTP: ${listing_code:-000} (${listing_time:-0}s)"
             echo "- Health HTTP: ${health_code:-000}"
             echo "- Health attempts: ${health_attempt}/5"
           } >> "$GITHUB_STEP_SUMMARY"
