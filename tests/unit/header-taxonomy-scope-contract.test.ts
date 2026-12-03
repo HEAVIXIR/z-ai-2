@@ -11,7 +11,7 @@ describe("header taxonomy query contract", () => {
     const route = read("src/app/api/taxonomy/route.ts");
     expect(header).toContain('fetch("/api/taxonomy?scope=header"');
     expect(route).toContain('searchParams.get("scope") === "header"');
-    expect(route).toContain('layer: "CATALOG"');
+    expect(route).toContain('root.layer === "CATALOG"');
     expect(route).toContain("db.category.findMany");
   });
 
