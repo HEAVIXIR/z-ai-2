@@ -47,7 +47,11 @@ describe("Listing wizard seven-step source contract", () => {
   });
 
   it("surfaces taxonomy loading failures instead of leaving a permanent loading placeholder", () => {
-    expect(wizard).toContain('fetch("/api/taxonomy?scope=listing", { cache: "no-store" })');
+        // Transaction types and category/service taxonomy load independently.
+    expect(wizard).toContain('fetch("/api/transaction-types", {');
+    expect(wizard).toContain('fetch("/api/taxonomy?scope=listing", {');
+    expect(wizard).toContain('signal: controller.signal');
+    expect(wizard).toContain("const timeoutId = setTimeout(() => controller.abort(), 15_000)");
     expect(wizard).toContain("taxonomyError");
     expect(wizard).toContain("setTaxonomyRetryKey((current) => current + 1)");
     expect(categoryPicker).toContain("/api/taxonomy/categories/");
