@@ -6,7 +6,7 @@ const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 const wantedRoute = read("src/app/api/wanted/route.ts");
 const wantedService = read("src/lib/wanted-service.ts");
 const listingRoute = read("src/app/api/listings/route.ts");
-const listingWizard = read("src/app/listings/new/page.tsx");
+const listingWizard = read("src/app/listings/new/NewListingWizard.tsx");
 
 describe("canonical location integrity across listing and demand creation", () => {
   it("validates and resolves country, province, and city for WANTED requests", () => {
