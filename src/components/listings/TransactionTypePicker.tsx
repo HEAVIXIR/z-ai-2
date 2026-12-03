@@ -29,10 +29,19 @@ export default function TransactionTypePicker({
   value,
   onChange,
   compact = false,
+  types: providedTypes,
+  onRetry,
 }: {
   value: string;
   onChange: (key: string) => void;
   compact?: boolean;
+  /** Retry the parent unified taxonomy request when supplied data is unavailable. */
+  onRetry?: () => void;
+  /** Optional pre-fetched types from the unified taxonomy response.
+   *  - null: parent is still loading taxonomy — show loading, do NOT fetch
+   *  - undefined: parent doesn't use unified payload — fall back to fetch
+   *  - TransactionTypeOption[]: authoritative array (even if empty) — use directly */
+  types?: TransactionTypeOption[] | null;
 }) {
   const [types, setTypes] = useState<TransactionTypeOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -43,28 +52,68 @@ export default function TransactionTypePicker({
   const canonicalIcons: Record<string, string> = {"SALE":"🏷️","RENT":"🔑","WANTED":"📢","QUOTE":"📄","AUCTION":"🔨","SERVICE_REQUEST":"🛠️","SERVICE_OFFER":"🧰"};
 
   useEffect(() => {
+    // null = parent is loading taxonomy → show loading, do NOT start fallback fetch.
+    // This prevents the race where the picker fires /api/transaction-types while
+    // /api/taxonomy?scope=listing is still in flight.
+    if (providedTypes === null) {
+      setLoading(true);
+      setError(false);
+      setTypes([]);
+      return;
+    }
+
+    // A non-null array (even empty) = authoritative data from the unified response.
+    // Use it directly — no separate fetch needed.
+    if (providedTypes !== undefined) {
+      const normalized = providedTypes.map((item) => ({
+        ...item,
+        nameFa: canonicalLabels[item.key] ?? item.nameFa,
+        icon: canonicalIcons[item.key] ?? item.icon ?? ICON_FALLBACK[item.key] ?? "🛒",
+      }));
+      // Do NOT synthesize missing transaction records. If a required canonical
+      // type (WANTED) is absent from the DB response, surface a data/availability
+      // error so the gap is visible and the user cannot proceed with a fake type.
+      if (!normalized.some((item) => item.key === "WANTED")) {
+        console.warn("[transaction-types] WANTED is missing from the canonical source; refusing to synthesize a fallback record.");
+        setTypes([]);
+        setError(true);
+        setLoading(false);
+        return;
+      }
+      setTypes(normalized.sort((a, b) => a.sortOrder - b.sortOrder));
+      setLoading(false);
+      setError(false);
+      return;
+    }
+
+    // undefined = consumer doesn't use the unified payload → fall back to fetch
+    // with a bounded timeout (backward compatibility for admin/other consumers).
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15_000);
     let alive = true;
     setError(false);
     setLoading(true);
     setTypes([]);
     (async () => {
       try {
-        const res = await fetch("/api/transaction-types", { cache: "no-store" });
+        const res = await fetch("/api/transaction-types", { cache: "no-store", signal: controller.signal });
         if (!res.ok) throw new Error("transaction types unavailable");
         const data = (await res.json()) as { types: TransactionTypeOption[] };
         if (!alive) return;
         const received = data.types ?? [];
-        // Keep WANTED selectable even if a seed/admin toggle accidentally hides it.
-        const wanted = received.find((item) => item.key === "WANTED") ?? {
-          id: "local-wanted-fallback", key: "WANTED", nameFa: "درخواست خرید", nameEn: "Wanted",
-          description: null, icon: null, sortOrder: 30,
-        };
         const normalized: TransactionTypeOption[] = received.map((item) => ({
           ...item,
           nameFa: canonicalLabels[item.key] ?? item.nameFa,
           icon: canonicalIcons[item.key] ?? item.icon ?? ICON_FALLBACK[item.key] ?? "🛒",
         }));
-        if (!normalized.some((item) => item.key === "WANTED")) normalized.push(wanted);
+        // Do NOT synthesize missing transaction records. If a required canonical
+        // type (WANTED) is absent from the DB response, surface a data/availability
+        // error so the gap is visible and the user cannot proceed with a fake type.
+        if (!normalized.some((item) => item.key === "WANTED")) {
+          console.warn("[transaction-types] WANTED is missing from the canonical source; refusing to synthesize a fallback record.");
+          if (alive) { setTypes([]); setError(true); }
+          return;
+        }
         setTypes(normalized.sort((a, b) => a.sortOrder - b.sortOrder));
       } catch {
         if (alive) setError(true);
@@ -74,8 +123,10 @@ export default function TransactionTypePicker({
     })();
     return () => {
       alive = false;
+      clearTimeout(timeoutId);
+      controller.abort();
     };
-  }, [retryKey]);
+  }, [retryKey, providedTypes]);
 
   if (loading) {
     return (
@@ -96,7 +147,7 @@ export default function TransactionTypePicker({
         لطفاً دوباره تلاش کنید. عبارت فنی خطا برای کاربر نمایش داده نمی‌شود.
         <button
           type="button"
-          onClick={() => setRetryKey((current) => current + 1)}
+          onClick={() => onRetry ? onRetry() : setRetryKey((current) => current + 1)}
           className="mr-2 rounded-lg border border-amber-300/30 px-3 py-1 font-bold text-amber-100 hover:bg-amber-300/10"
         >
           تلاش مجدد

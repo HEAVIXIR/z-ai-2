@@ -34,7 +34,13 @@ describe("Listing wizard seven-step source contract", () => {
   });
 
   it("loads transaction types from the canonical endpoint and requires explicit selection", () => {
-    expect(transactionPicker).toContain('fetch("/api/transaction-types", { cache: "no-store" })');
+    // The picker accepts pre-fetched types (from the unified taxonomy response)
+    // to eliminate a serial round-trip. When types are not provided, it falls
+    // back to fetching /api/transaction-types with a bounded timeout.
+    expect(transactionPicker).toContain('types?: TransactionTypeOption[]');
+    expect(transactionPicker).toContain('fetch("/api/transaction-types"');
+    expect(transactionPicker).toContain('AbortController');
+    expect(transactionPicker).toContain('setTimeout(() => controller.abort()');
     expect(transactionPicker).toContain('onClick={() => onChange(t.key)}');
     expect(transactionPicker).toContain("setRetryKey((current) => current + 1)");
     expect(transactionPicker).not.toMatch(/if\s*\(!value\s*&&[\s\S]*?onChange\(sale\.key\)/);
