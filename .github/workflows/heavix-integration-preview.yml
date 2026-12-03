@@ -263,6 +263,12 @@ jobs:
             console.warn("SERVICE_OFFER is not present in the Preview DB yet; the additive taxonomy seed has not been applied.");
           }
           NODE
+          listing_taxonomy_code="$(curl -sS --max-time 30 -o "$RUNNER_TEMP/heavix-listing-taxonomy.json" -w '%{http_code}' "$PREVIEW_URL/api/taxonomy?scope=listing" || true)"
+          echo "HEAVIX_PREVIEW_LISTING_TAXONOMY_HTTP=$listing_taxonomy_code"
+          if [ "$listing_taxonomy_code" != "200" ]; then
+            echo "::error::Listing-scoped taxonomy API must return HTTP 200 (received ${listing_taxonomy_code:-000})."
+            exit 1
+          fi
           # The listing wizard now loads transaction types independently.
           # Verify that dedicated endpoint and keep the category/service payload lean.
           transaction_types_code="$(curl -sS --max-time 30 -o "$RUNNER_TEMP/heavix-transaction-types.json" -w '%{http_code}' "$PREVIEW_URL/api/transaction-types" || true)"
