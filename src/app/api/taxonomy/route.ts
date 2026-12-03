@@ -228,7 +228,7 @@ export async function GET(req: Request) {
     // transaction, service and application-industry tables on every page.
     if (new URL(req.url).searchParams.get("scope") === "header") {
       const categories = await db.category.findMany({
-        where: { active: true, level: { lte: 2 } },
+        where: { active: true, layer: "CATALOG", level: { lte: 2 } },
         orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
         select: {
           id: true, name: true, nameEn: true, slug: true, icon: true,
