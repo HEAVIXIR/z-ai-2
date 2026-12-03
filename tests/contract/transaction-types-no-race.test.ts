@@ -36,6 +36,12 @@ describe("listing wizard loads transaction types independently", () => {
     expect(picker).toContain("onRetry ? onRetry() : setRetryKey");
   });
 
+  it("renders server-preloaded transaction types before client effects run", () => {
+    expect(picker).toContain("useState<TransactionTypeOption[]>(() => providedTypes ?? [])");
+    expect(picker).toContain("useState(() => providedTypes == null)");
+    expect(picker).toContain('providedTypes.some((item) => item.key === "WANTED")');
+  });
+
   it("keeps all seven canonical types and explicit selection", () => {
     for (const key of ["SALE", "RENT", "WANTED", "QUOTE", "AUCTION", "SERVICE_REQUEST", "SERVICE_OFFER"]) {
       expect(picker).toContain(`"${key}"`);
