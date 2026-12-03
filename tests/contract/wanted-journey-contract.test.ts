@@ -34,7 +34,7 @@ const read = (file: string) =>
  */
 describe("WANTED journey source-contract (NOT behavioral E2E)", () => {
   it("wizard sends WANTED to /api/wanted with intent + quantity + budget + deadline", () => {
-    const page = read("src/app/listings/new/page.tsx");
+    const page = read("src/app/listings/new/NewListingWizard.tsx");
     expect(page).toContain('const isDemandSubmission = transactionType === "WANTED" || transactionType === "SERVICE_REQUEST"');
     expect(page).toContain('const endpoint = isDemandSubmission ? "/api/wanted" : "/api/listings"');
     expect(page).toContain('body.intent = transactionType === "SERVICE_REQUEST" ? "SERVICE_REQUEST" : wanted.intent');
@@ -46,7 +46,7 @@ describe("WANTED journey source-contract (NOT behavioral E2E)", () => {
   });
 
   it("enables private BuyRequest image selection and retries media through the entity-specific endpoint", () => {
-    const page = read("src/app/listings/new/page.tsx");
+    const page = read("src/app/listings/new/NewListingWizard.tsx");
     expect(page).toContain("<ListingImageUploader");
     expect(page).not.toContain('data-testid="wanted-media-disabled"');
     expect(page).toContain("<ListingImageUploader");
@@ -61,7 +61,7 @@ describe("WANTED journey source-contract (NOT behavioral E2E)", () => {
   });
 
   it("WANTED wizard labels exact-price input as an alternative to a budget range and blocks conflicting values", () => {
-    const page = read("src/app/listings/new/page.tsx");
+    const page = read("src/app/listings/new/NewListingWizard.tsx");
     expect(page).toContain("قیمت پیشنهادی دقیق (اختیاری؛ به‌جای بازه بودجه)");
     expect(page).toContain("const exactPriceConflictsWithRange = hasExactPrice && (min !== null || max !== null)");
     expect(page).toContain("const exactPriceConflictsWithRange = hasExactPrice && (wmin !== null || wmax !== null)");
