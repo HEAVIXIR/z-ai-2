@@ -237,6 +237,10 @@ export default function NewListingPage() {
     let alive = true;
     setTaxonomyLoading(true);
     setTaxonomyError(null);
+    // Reset the authoritative transaction-type state for every retry.
+    // null means loading; [] means the unified request failed or returned
+    // incomplete canonical data and lets the picker show a retryable error.
+    setTransactionTypes(null);
     (async () => {
       try {
         const res = await fetch("/api/taxonomy?scope=listing", { cache: "no-store" });
@@ -254,7 +258,10 @@ export default function NewListingPage() {
           setTransactionTypes(data.transactionTypes ?? []);
         }
       } catch {
-        if (alive) setTaxonomyError("دریافت دسته‌بندی‌ها ناموفق بود. اتصال را بررسی کنید و دوباره تلاش کنید.");
+        if (alive) {
+          setTransactionTypes([]);
+          setTaxonomyError("دریافت دسته‌بندی‌ها ناموفق بود. اتصال را بررسی کنید و دوباره تلاش کنید.");
+        }
       } finally {
         if (alive) setTaxonomyLoading(false);
       }
@@ -929,7 +936,12 @@ export default function NewListingPage() {
                       subtitle="نوع معامله‌ای که می‌خواهید ثبت کنید را انتخاب کنید"
                     />
                     <div className="mt-6">
-                      <TransactionTypePicker value={transactionType} onChange={handleTransactionTypeChange} types={transactionTypes} />
+                      <TransactionTypePicker
+                        value={transactionType}
+                        onChange={handleTransactionTypeChange}
+                        types={transactionTypes}
+                        onRetry={() => setTaxonomyRetryKey((current) => current + 1)}
+                      />
                     </div>
 
                     {/* P0-A: WANTED intent selector MOVED to Step 1 — BEFORE category selection.
