@@ -43,7 +43,7 @@ export async function POST(req: Request) {
     }
 
     // Parse body: JSON (JS fetch flow) or form-encoded (no-JS HTML form flow).
-    // The no-JS flow sends identifier + password + _form=1 as
+    // The no-JS flow sends identifier + password as
     // application/x-www-form-urlencoded. Without this, req.json() fails
     // silently and the body is empty.
     const contentType = req.headers.get("content-type") ?? "";
