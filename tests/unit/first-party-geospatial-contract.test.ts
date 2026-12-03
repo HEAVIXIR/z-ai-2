@@ -20,7 +20,7 @@ const locationsRoute = readFileSync(join(process.cwd(), "src/app/api/locations/r
 const locationItemRoute = readFileSync(join(process.cwd(), "src/app/api/locations/[id]/route.ts"), "utf8");
 const listingsRoute = readFileSync(join(process.cwd(), "src/app/api/listings/route.ts"), "utf8");
 const listingLocationPicker = readFileSync(join(process.cwd(), "src/components/listings/LocationPicker.tsx"), "utf8");
-const newListingPage = readFileSync(join(process.cwd(), "src/app/listings/new/page.tsx"), "utf8");
+const newListingPage = readFileSync(join(process.cwd(), "src/app/listings/new/NewListingWizard.tsx"), "utf8");
 const publicListingDto = readFileSync(join(process.cwd(), "src/lib/public-listing-dto.ts"), "utf8");
 
 describe("first-party geospatial contract", () => {
