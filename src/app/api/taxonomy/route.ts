@@ -223,6 +223,71 @@ async function buildPayload() {
 
 export async function GET(req: Request) {
   try {
+    // The global header only renders catalog navigation. Keep this request
+    // to one narrowly-scoped category query instead of loading unrelated
+    // transaction, service and application-industry tables on every page.
+    if (new URL(req.url).searchParams.get("scope") === "header") {
+      const categories = await db.category.findMany({
+        where: { active: true, level: { lte: 2 }, layer: "CATALOG" },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        select: {
+          id: true, name: true, nameEn: true, slug: true, icon: true,
+          imageUrl: true, layer: true, level: true, parentId: true, sortOrder: true,
+        },
+      });
+
+      type HeaderTaxNode = {
+        id: string; name: string; nameEn: string | null; slug: string;
+        icon: string | null; imageUrl: string | null; layer: string;
+        level: number; parentId: string | null; sortOrder: number;
+        children: HeaderTaxNode[];
+      };
+      const nodes = new Map<string, HeaderTaxNode>();
+      for (const category of categories) {
+        nodes.set(category.id, { ...category, children: [] });
+      }
+      const roots: HeaderTaxNode[] = [];
+      for (const category of categories) {
+        const node = nodes.get(category.id)!;
+        if (category.parentId && nodes.has(category.parentId)) {
+          nodes.get(category.parentId)!.children.push(node);
+        } else if (category.level === 0) {
+          roots.push(node);
+        }
+      }
+
+      const catalogRoots = roots.map((root) => ({
+        id: root.id,
+        name: root.name,
+        nameEn: root.nameEn,
+        slug: root.slug,
+        icon: root.icon,
+        imageUrl: root.imageUrl,
+        sortOrder: root.sortOrder,
+        children: root.children.map((child) => ({
+          id: child.id,
+          name: child.name,
+          nameEn: child.nameEn,
+          slug: child.slug,
+          icon: child.icon,
+          ...(root.slug === "machinery" && child.children.length > 0
+            ? { children: child.children.map((grandchild) => ({
+                id: grandchild.id,
+                name: grandchild.name,
+                nameEn: grandchild.nameEn,
+                slug: grandchild.slug,
+                icon: grandchild.icon,
+              })) }
+            : {}),
+        })),
+      }));
+
+      return NextResponse.json(
+        { catalogRoots },
+        { headers: { "Cache-Control": "no-store, max-age=0" } },
+      );
+    }
+
     // Listing categories/services are isolated from transaction types. The
     // wizard requests /api/transaction-types concurrently, so a slow category
     // query cannot delay the first-step transaction choices.
