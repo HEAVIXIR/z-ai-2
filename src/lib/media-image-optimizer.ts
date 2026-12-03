@@ -212,6 +212,8 @@ async function optimizeWithNodeCodec(
 ): Promise<OptimizedImage> {
   const sharpModule = await import("sharp");
   const sharp = sharpModule.default;
+  const metadata = await sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
+  const originalMaxEdge = Math.max(metadata.width ?? 1, metadata.height ?? 1);
   const input = sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS }).rotate();
   const normalized = input.resize({
     width: MAX_OUTPUT_DIMENSION,
@@ -230,8 +232,8 @@ async function optimizeWithNodeCodec(
       const pipeline = attempt === 0
         ? normalized.clone()
         : sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS }).rotate().resize({
-            width: Math.max(1, Math.floor(MAX_OUTPUT_DIMENSION * 0.75)),
-            height: Math.max(1, Math.floor(MAX_OUTPUT_DIMENSION * 0.75)),
+            width: Math.max(1, Math.floor(Math.min(originalMaxEdge, MAX_OUTPUT_DIMENSION) * 0.75)),
+            height: Math.max(1, Math.floor(Math.min(originalMaxEdge, MAX_OUTPUT_DIMENSION) * 0.75)),
             fit: "inside",
             withoutEnlargement: true,
           });
