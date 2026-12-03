@@ -283,8 +283,11 @@ export default function NewListingWizard({ initialTransactionTypes }: { initialT
     };
   }, [initialTransactionTypes, taxonomyRetryKey]);
 
-  // ── Fetch listing categories and service taxonomy in parallel with types ──
+  // Category and service taxonomy are not needed for Step 1. Defer this
+  // potentially expensive database-backed request until the user advances,
+  // so slow taxonomy queries cannot compete with the transaction-type picker.
   useEffect(() => {
+    if (step < 2) return;
     let alive = true;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15_000);
@@ -320,7 +323,7 @@ export default function NewListingWizard({ initialTransactionTypes }: { initialT
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [taxonomyRetryKey]);
+  }, [step, taxonomyRetryKey]);
 
   // ── Debounced alias-aware brand search with visible retry state ──
   useEffect(() => {
