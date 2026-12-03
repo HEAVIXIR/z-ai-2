@@ -116,7 +116,7 @@ type TaxRoot = {
 type ServiceTypeOption = { id: string; key: string; nameFa: string; nameEn: string | null };
 type ProductModelOption = { id: string; name: string; nameEn: string | null; slug: string; categoryId: string };
 
-export default function NewListingWizard({ initialTransactionTypes }: { initialTransactionTypes: TransactionTypeOption[] }) {
+export default function NewListingWizard({ initialTransactionTypes }: { initialTransactionTypes: TransactionTypeOption[] | null }) {
   const [step, setStep] = useState(1);
   const [submitted, setSubmitted] = useState(false);
   // P0-B: capture the created listing/request id + slug so the success
@@ -256,6 +256,9 @@ export default function NewListingWizard({ initialTransactionTypes }: { initialT
   // Load transaction types independently from category/service taxonomy.
   // Both requests start together; a slow category query must never hold Step 1.
   useEffect(() => {
+    // Server-rendered active types are authoritative on first paint. Avoid a
+    // duplicate client round-trip unless preload failed/was empty or the user retries.
+    if (initialTransactionTypes && initialTransactionTypes.length > 0 && taxonomyRetryKey === 0) return;
     let alive = true;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10_000);
@@ -278,7 +281,7 @@ export default function NewListingWizard({ initialTransactionTypes }: { initialT
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [taxonomyRetryKey]);
+  }, [initialTransactionTypes, taxonomyRetryKey]);
 
   // ── Fetch listing categories and service taxonomy in parallel with types ──
   useEffect(() => {
