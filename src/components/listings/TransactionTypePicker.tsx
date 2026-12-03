@@ -67,12 +67,15 @@ export default function TransactionTypePicker({
         nameFa: canonicalLabels[item.key] ?? item.nameFa,
         icon: canonicalIcons[item.key] ?? item.icon ?? ICON_FALLBACK[item.key] ?? "🛒",
       }));
-      // Keep WANTED selectable even if a seed/admin toggle accidentally hides it.
+      // Do NOT synthesize missing transaction records. If a required canonical
+      // type (WANTED) is absent from the DB response, surface a data/availability
+      // error so the gap is visible and the user cannot proceed with a fake type.
       if (!normalized.some((item) => item.key === "WANTED")) {
-        normalized.push({
-          id: "local-wanted-fallback", key: "WANTED", nameFa: "درخواست خرید", nameEn: "Wanted",
-          description: null, icon: canonicalIcons["WANTED"] ?? "📢", sortOrder: 30,
-        });
+        console.warn("[transaction-types] WANTED is missing from the canonical source; refusing to synthesize a fallback record.");
+        setTypes([]);
+        setError(true);
+        setLoading(false);
+        return;
       }
       setTypes(normalized.sort((a, b) => a.sortOrder - b.sortOrder));
       setLoading(false);
@@ -95,17 +98,19 @@ export default function TransactionTypePicker({
         const data = (await res.json()) as { types: TransactionTypeOption[] };
         if (!alive) return;
         const received = data.types ?? [];
-        // Keep WANTED selectable even if a seed/admin toggle accidentally hides it.
-        const wanted = received.find((item) => item.key === "WANTED") ?? {
-          id: "local-wanted-fallback", key: "WANTED", nameFa: "درخواست خرید", nameEn: "Wanted",
-          description: null, icon: null, sortOrder: 30,
-        };
         const normalized: TransactionTypeOption[] = received.map((item) => ({
           ...item,
           nameFa: canonicalLabels[item.key] ?? item.nameFa,
           icon: canonicalIcons[item.key] ?? item.icon ?? ICON_FALLBACK[item.key] ?? "🛒",
         }));
-        if (!normalized.some((item) => item.key === "WANTED")) normalized.push(wanted);
+        // Do NOT synthesize missing transaction records. If a required canonical
+        // type (WANTED) is absent from the DB response, surface a data/availability
+        // error so the gap is visible and the user cannot proceed with a fake type.
+        if (!normalized.some((item) => item.key === "WANTED")) {
+          console.warn("[transaction-types] WANTED is missing from the canonical source; refusing to synthesize a fallback record.");
+          if (alive) { setTypes([]); setError(true); }
+          return;
+        }
         setTypes(normalized.sort((a, b) => a.sortOrder - b.sortOrder));
       } catch {
         if (alive) setError(true);

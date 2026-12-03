@@ -17,7 +17,7 @@ describe("Listing transaction type picker contract", () => {
 
   it("keeps WANTED available without silently selecting a transaction type", () => {
     expect(source).toContain('item.key === "WANTED"');
-    expect(source).toContain('key: "WANTED"');
+    expect(source).toContain('"WANTED":"درخواست خرید"');
     expect(source).not.toMatch(/if\s*\(!value\s*&&[\s\S]*?onChange\(sale\.key\)/);
     expect(source).toContain('onClick={() => onChange(t.key)}');
   });
