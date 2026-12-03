@@ -13,12 +13,13 @@ describe("header taxonomy query contract", () => {
     expect(route).toContain('searchParams.get("scope") === "header"');
     expect(route).toContain('root.layer === "CATALOG"');
     expect(route).toContain("db.category.findMany");
+    expect(route).toContain('layer: "CATALOG"');
   });
 
   it("preserves machinery L2 families and other catalog roots", () => {
     const route = read("src/app/api/taxonomy/route.ts");
     expect(route).toContain('root.slug === "machinery" && child.children.length > 0');
-    expect(route).toContain("const catalogRoots = roots.map((root)");
+    expect(route).toContain('roots.filter((root) => root.layer === "CATALOG").map((root) => ({');
     expect(route).toContain("return NextResponse.json(\n        { catalogRoots }");
   });
 
