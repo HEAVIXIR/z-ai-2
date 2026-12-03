@@ -11,23 +11,27 @@ type ActiveTransactionType = {
   sortOrder: number;
 };
 
-// A short isolate-local cache prevents duplicate concurrent reads from making
-// the database gateway handle the same small, stable lookup repeatedly.
-// The short TTL bounds staleness when another Worker isolate handles an admin
-// mutation; mutations in this isolate invalidate immediately.
+// Keep this cache isolate-local and short-lived: it reduces repeated identical
+// reads without introducing shared infrastructure or durable stale state.
 const CACHE_TTL_MS = 8_000;
-let cached: { expiresAt: number; types: ActiveTransactionType[] } | null = null;
-let inFlight: Promise<ActiveTransactionType[]> | null = null;
+let generation = 0;
+let cached: { generation: number; expiresAt: number; types: ActiveTransactionType[] } | null = null;
+let inFlight: { generation: number; promise: Promise<ActiveTransactionType[]> } | null = null;
 
 export function invalidateActiveTransactionTypesCache(): void {
+  generation += 1;
   cached = null;
+  inFlight = null;
 }
 
 export async function getActiveTransactionTypes(): Promise<ActiveTransactionType[]> {
-  if (cached && cached.expiresAt > Date.now()) return cached.types;
-  if (inFlight) return inFlight;
+  const currentGeneration = generation;
+  if (cached?.generation === currentGeneration && cached.expiresAt > Date.now()) {
+    return cached.types;
+  }
+  if (inFlight?.generation === currentGeneration) return inFlight.promise;
 
-  inFlight = db.transactionType
+  const promise = db.transactionType
     .findMany({
       where: { active: true },
       orderBy: [{ sortOrder: "asc" }, { nameFa: "asc" }],
@@ -43,12 +47,16 @@ export async function getActiveTransactionTypes(): Promise<ActiveTransactionType
       },
     })
     .then((types) => {
-      cached = { types, expiresAt: Date.now() + CACHE_TTL_MS };
+      // An older read must never repopulate the cache after an admin mutation.
+      if (generation === currentGeneration) {
+        cached = { generation: currentGeneration, types, expiresAt: Date.now() + CACHE_TTL_MS };
+      }
       return types;
     })
     .finally(() => {
-      inFlight = null;
+      if (inFlight?.promise === promise) inFlight = null;
     });
 
-  return inFlight;
+  inFlight = { generation: currentGeneration, promise };
+  return promise;
 }
