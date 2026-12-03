@@ -34,6 +34,33 @@ beforeAll(async () => {
 });
 
 describe("optimizeImageBuffer", () => {
+  it("uses the Node codec when the Cloudflare WASM registry is absent", async () => {
+    const registry = globalThis.__HEAVIX_WASM_MODULES__;
+    delete globalThis.__HEAVIX_WASM_MODULES__;
+    try {
+      const input = await sharp({
+        create: {
+          width: 40,
+          height: 24,
+          channels: 4,
+          background: { r: 30, g: 120, b: 210, alpha: 0.6 },
+        },
+      }).png().toBuffer();
+
+      const output = await optimizeImageBuffer(input, "png", 256 * 1024);
+      const metadata = await sharp(output.buffer).metadata();
+
+      expect(output.type).toBe("webp");
+      expect(output.mime).toBe("image/webp");
+      expect(output.reencoded).toBe(true);
+      expect(metadata.format).toBe("webp");
+      expect(metadata.hasAlpha).toBe(true);
+      expect(output.buffer.length).toBeLessThanOrEqual(256 * 1024);
+    } finally {
+      globalThis.__HEAVIX_WASM_MODULES__ = registry;
+    }
+  });
+
   it("re-encodes JPEG with orientation applied and embedded metadata removed", async () => {
     const input = await sharp({
       create: {
