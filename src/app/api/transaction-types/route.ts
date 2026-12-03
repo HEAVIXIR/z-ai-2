@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
 import { requireAdminPermission } from "@/lib/auth-helpers/require-admin";
 import { checkCsrf } from "@/lib/csrf";
 import {
@@ -40,7 +41,6 @@ export async function POST(req: Request) {
         { status: 400 },
       );
     }
-    const { db } = await import("@/lib/db");
     const dup = await db.transactionType.findUnique({ where: { key } });
     if (dup) {
       return NextResponse.json(
