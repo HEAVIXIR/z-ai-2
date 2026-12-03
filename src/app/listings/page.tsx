@@ -72,7 +72,7 @@ export default async function ListingsPage({
 
   // HBR Taxonomy V1.1 — only CATALOG categories in the filter sidebar.
   // Resolve Iran for the province cascade.
-  const [allBrands, allActiveCategories, iran, allIndustries, industryCategoryRows] = await Promise.all([
+  const [allBrands, allActiveCategories, iran, allIndustries, industryCategoryRows, selectedProvince] = await Promise.all([
     db.brand.findMany({
       where: { active: true },
       orderBy: { name: "asc" },
@@ -81,7 +81,7 @@ export default async function ListingsPage({
     // One category read serves both the CATALOG filter tree and the global header.
     // Derive the two views in memory instead of issuing duplicate category queries.
     db.category.findMany({
-      where: { active: true },
+      where: { active: true, layer: "CATALOG" },
       orderBy: { sortOrder: "asc" },
       select: {
         id: true,
@@ -119,6 +119,19 @@ export default async function ListingsPage({
           select: { categoryId: true },
         })
       : Promise.resolve([] as { categoryId: string }[]),
+    // Province/city choices depend only on the URL, not on the first batch.
+    // Fetch them concurrently instead of adding a sequential database round-trip.
+    sp.province
+      ? db.province.findUnique({
+          where: { id: sp.province },
+          include: {
+            cities: {
+              orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+              select: { id: true, name: true },
+            },
+          },
+        })
+      : Promise.resolve(null),
   ]);
   const catalogCategories = allActiveCategories
     .filter((category) => category.layer === "CATALOG")
@@ -127,20 +140,8 @@ export default async function ListingsPage({
     id, name, slug, parentId, icon,
   }));
 
-  // Resolve cities for the currently selected province (cascading).
-  let cities: { id: string; name: string }[] = [];
-  if (sp.province) {
-    const province = await db.province.findUnique({
-      where: { id: sp.province },
-      include: {
-        cities: {
-          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-          select: { id: true, name: true },
-        },
-      },
-    });
-    cities = province?.cities ?? [];
-  }
+  // The selected province and its cities were fetched in the initial query batch.
+  const cities = selectedProvince?.cities ?? [];
 
   /* ── Dynamic attribute filters ──
      When a category is selected, fetch its filterable attributes and
