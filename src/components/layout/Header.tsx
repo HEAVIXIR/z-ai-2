@@ -60,8 +60,6 @@ type LegacyCat = {
 
 type TaxonomyPayload = {
   catalogRoots: TaxRoot[];
-  marketplaceRoots: TaxRoot[];
-  serviceRoots: TaxRoot[];
 };
 
 /* FIX-ADMIN-EDITABILITY — optional site-settings prop. The home page
@@ -104,7 +102,7 @@ export default function Header({
     let alive = true;
     (async () => {
       try {
-        const res = await fetch("/api/taxonomy", { cache: "no-store" });
+        const res = await fetch("/api/taxonomy?scope=header", { cache: "no-store" });
         if (!res.ok) return;
         const data = (await res.json()) as TaxonomyPayload;
         if (alive) setTax(data);
