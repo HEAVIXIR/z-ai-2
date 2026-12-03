@@ -81,16 +81,11 @@ export default async function HomePage() {
   // the sequential round-trips from 3 to 2 (batch 3 depends on
   // results from batch 1+2, so it must remain separate).
   //
-  // DETERMINISTIC VERIFIED SECTION: The verified section uses TWO
-  // parallel queries inside this Promise.all — one strict (verified:true,
-  // take:8) and one inclusive (no verified filter, take:8). The admin
-  // setting siteSettings.verifiedSectionVerifiedOnly selects which set
-  // is rendered AFTER the Promise.all resolves. This preserves the
-  // admin-configured behavior WITHOUT adding a sequential round-trip,
-  // AND eliminates the prior pool-of-20 limitation where fewer than 8
-  // verified listings could appear when the newest 20 published listings
-  // were mostly unverified. Each query already constrains take:8 at the
-  // DB level, so the result is deterministic.
+  // The verified-section query runs in batch 2, after the admin setting
+  // is known. It fetches exactly one configured set (verified-only by
+  // default, or all published listings when the setting is disabled), with
+  // take:8 at the DB level. This preserves the deterministic result while
+  // avoiding the previous pair of near-duplicate listing queries.
   const [allBrands, allCategories, homeCategoryConfigRow, siteSettings,
     featuredRows, latestRows,
     listingStatsRows, brandCount,
@@ -139,11 +134,6 @@ export default async function HomePage() {
     parentId: homeCategoryConfigRow?.homeCategoryParentId ?? null,
   };
   const verifiedOnlyFlag = siteSettings?.verifiedSectionVerifiedOnly ?? true;
-  // Select the deterministic verified-section listings based on the admin
-  // setting. Both candidate sets were already fetched in parallel (batch 1)
-  // and constrained to take:8 at the DB level — no JS filtering or slicing
-  // is needed. This guarantees 8 cards (or fewer only when the DB genuinely
-  // has fewer qualifying rows).
   const resolvedHomeSections = mergeHomepageSections(homeSections);
   stageTimer.mark("transform1");
 
