@@ -277,12 +277,18 @@ jobs:
           const listing = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/heavix-listing-taxonomy.json", "utf8"));
           const machinery = listing.catalogRoots?.find((root) => root.slug === "machinery");
           const road = machinery?.children?.find((child) => child.slug === "road-construction");
+          const expectedTransactionKeys = ["SALE", "RENT", "WANTED", "QUOTE", "AUCTION", "SERVICE_REQUEST", "SERVICE_OFFER"];
+          const listingTransactionTypes = Array.isArray(listing.transactionTypes) ? listing.transactionTypes : [];
+          const listingTransactionKeys = new Set(listingTransactionTypes.map((item) => item.key));
+          const missingTransactionKeys = expectedTransactionKeys.filter((key) => !listingTransactionKeys.has(key));
           const checks = {
             catalogRoots: listing.catalogRoots?.length ?? 0,
             serviceRoots: listing.serviceRoots?.length ?? 0,
             serviceTypes: listing.serviceTypes?.length ?? 0,
+            transactionTypes: listingTransactionTypes.length,
+            transactionTypeKeys: [...listingTransactionKeys].sort(),
+            missingTransactionKeys,
             hasNestedExcavator: Boolean(road?.children?.some((child) => child.slug === "excavator")),
-            excludesTransactionTypes: !("transactionTypes" in listing),
             excludesApplicationIndustries: !("applicationIndustries" in listing),
             excludesMarketplaceRoots: !("marketplaceRoots" in listing),
             excludesFallbackRoots: !("fallbackRoots" in listing),
@@ -291,15 +297,15 @@ jobs:
           const listingBytes = Buffer.byteLength(JSON.stringify(listing));
           console.log(JSON.stringify({ ...checks, fullBytes, listingBytes }, null, 2));
           if (checks.catalogRoots === 0 || checks.serviceRoots === 0 || checks.serviceTypes !== 9 ||
-              !checks.hasNestedExcavator || !checks.excludesTransactionTypes ||
-              !checks.excludesApplicationIndustries || !checks.excludesMarketplaceRoots ||
-              !checks.excludesFallbackRoots || listingBytes >= fullBytes) {
-            console.error("Listing-scoped taxonomy contract failed or payload was not smaller.");
+              checks.transactionTypes !== expectedTransactionKeys.length || missingTransactionKeys.length > 0 ||
+              !checks.hasNestedExcavator || !checks.excludesApplicationIndustries ||
+              !checks.excludesMarketplaceRoots || !checks.excludesFallbackRoots || listingBytes >= fullBytes) {
+            console.error("Listing-scoped taxonomy contract failed: all seven canonical transaction types must be included and the payload must remain reduced.");
             process.exit(1);
           }
           NODE
-          echo "PASS: listing taxonomy contains only listing-required roots/service types and is smaller than the full taxonomy response."
-          echo "- Listing-scoped taxonomy: HTTP 200; reduced payload verified" >> "$GITHUB_STEP_SUMMARY"
+          echo "PASS: listing taxonomy includes all seven canonical transaction types, required category/service data, excludes unrelated fields, and remains smaller than the full taxonomy response."
+          echo "- Listing-scoped taxonomy: HTTP 200; 7 canonical transaction types; reduced payload verified" >> "$GITHUB_STEP_SUMMARY"
 
           detail_code="$(curl -sS --max-time 30 -o "$RUNNER_TEMP/heavix-excavator-category.json" -w '%{http_code}' "$PREVIEW_URL/api/taxonomy/categories/cat-excavator" || true)"
           echo "HEAVIX_PREVIEW_EXCAVATOR_DETAIL_HTTP=$detail_code"
