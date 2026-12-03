@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
-const wizard = read("src/app/listings/new/page.tsx");
+const wizard = read("src/app/listings/new/NewListingWizard.tsx");
 const modelRoute = read("src/app/api/taxonomy/brands/[id]/models/route.ts");
 const listingRoute = read("src/app/api/listings/route.ts");
 const attributeRoute = read("src/app/api/categories/[id]/attributes/route.ts");
