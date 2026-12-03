@@ -228,7 +228,7 @@ export async function GET(req: Request) {
     // transaction, service and application-industry tables on every page.
     if (new URL(req.url).searchParams.get("scope") === "header") {
       const categories = await db.category.findMany({
-        where: { active: true, level: { lte: 2 }, layer: "CATALOG" },
+        where: { active: true, level: { lte: 2 } },
         orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
         select: {
           id: true, name: true, nameEn: true, slug: true, icon: true,
@@ -256,7 +256,7 @@ export async function GET(req: Request) {
         }
       }
 
-      const catalogRoots = roots.map((root) => ({
+      const catalogRoots = roots.filter((root) => root.layer === "CATALOG").map((root) => ({
         id: root.id,
         name: root.name,
         nameEn: root.nameEn,
