@@ -64,6 +64,13 @@ describe("listing wizard does not issue /api/transaction-types during taxonomy l
     expect(wizard).not.toContain("transactionTypes.length > 0 ? transactionTypes : undefined");
   });
 
+  it("wizard resets transaction types to loading before retry and fails closed on taxonomy errors", () => {
+    expect(wizard).toContain("setTransactionTypes(null)");
+    expect(wizard).toContain("setTransactionTypes([])");
+    expect(wizard).toContain("onRetry={() => setTaxonomyRetryKey");
+    expect(picker).toContain("onRetry ? onRetry() : setRetryKey");
+  });
+
   it("wizard does not separately fetch /api/transaction-types", () => {
     // The wizard page must not contain a direct fetch to /api/transaction-types
     expect(wizard).not.toContain('fetch("/api/transaction-types"');
