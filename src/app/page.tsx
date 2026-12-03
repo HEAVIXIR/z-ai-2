@@ -28,7 +28,6 @@ import ScrollReveal from "@/components/ScrollReveal";
 import { getActiveStats } from "@/lib/site-stats";
 import HomepageSectionFrame from "@/components/home/HomepageSectionFrame";
 import { mergeHomepageSections } from "@/lib/homepage/sections";
-import { selectVerifiedListings } from "@/lib/homepage/verified-selection";
 import { withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
 import { createHomepageStageTimer } from "@/lib/homepage-stage-diagnostics";
 import {
@@ -93,7 +92,7 @@ export default async function HomePage() {
   // were mostly unverified. Each query already constrains take:8 at the
   // DB level, so the result is deterministic.
   const [allBrands, allCategories, homeCategoryConfigRow, siteSettings,
-    featuredRows, verifiedStrictRows, verifiedInclusiveRows, latestRows,
+    featuredRows, latestRows,
     listingStatsRows, brandCount,
     requestRows, articleRows, hotSearchRows, homeSections, heroConfig,
   ] = await Promise.all([
@@ -106,26 +105,6 @@ export default async function HomePage() {
       orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
       take: 8,
       include: listingInclude,
-    })),
-    // DETERMINISTIC verified section — two parallel queries replace the
-    // fixed 20-row pool. The strict query filters verified:true at the DB
-    // level (take:8); the inclusive query has no verified filter (take:8).
-    // The admin setting selects which set is used after siteSettings
-    // resolves (see selectVerifiedListings below) — no sequential
-    // round-trip added. This eliminates the pool-of-20 limitation where
-    // fewer than 8 verified listings appeared when the newest 20 were
-    // mostly unverified.
-    withHomepageQueryDiagnostics("listing.verified-strict", () => db.listing.findMany({
-      where: { status: "PUBLISHED", verified: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
-      take: 8,
-      include: listingInclude as any,
-    })),
-    withHomepageQueryDiagnostics("listing.verified-inclusive", () => db.listing.findMany({
-      where: { status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
-      take: 8,
-      include: listingInclude as any,
     })),
     withHomepageQueryDiagnostics("listing.latest", () => db.listing.findMany({
       where: { status: "PUBLISHED", showInLatest: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
@@ -165,11 +144,6 @@ export default async function HomePage() {
   // and constrained to take:8 at the DB level — no JS filtering or slicing
   // is needed. This guarantees 8 cards (or fewer only when the DB genuinely
   // has fewer qualifying rows).
-  const verifiedRowsTrimmed = selectVerifiedListings(
-    verifiedStrictRows,
-    verifiedInclusiveRows,
-    verifiedOnlyFlag,
-  );
   const resolvedHomeSections = mergeHomepageSections(homeSections);
   stageTimer.mark("transform1");
 
@@ -182,7 +156,7 @@ export default async function HomePage() {
     heroConfig?.cardExclusiveListingId,
   ].filter((id): id is string => typeof id === "string" && id.length > 0);
 
-  const [machineCategoryCards, trustedBrandRows, activeStats, heroCardListingRows] = await Promise.all([
+  const [machineCategoryCards, trustedBrandRows, activeStats, heroCardListingRows, verifiedRows] = await Promise.all([
     withHomepageQueryDiagnostics("category.machine-cards", async (): Promise<MachineCategoryCard[]> => {
       const machinery = await withHomepageQueryDiagnostics("category.machinery-root", getCachedMachineryRoot);
       if (!machinery) return [];
@@ -226,6 +200,19 @@ export default async function HomePage() {
           },
         }))
       : Promise.resolve([]),
+    // Fetch only the verified-section variant selected by the admin setting.
+    // This replaces two parallel listing reads with one read in the existing
+    // dependent batch, preserving the same result and the same two-batch flow.
+    withHomepageQueryDiagnostics("listing.verified-section", () => db.listing.findMany({
+      where: {
+        status: "PUBLISHED",
+        ...(verifiedOnlyFlag ? { verified: true } : {}),
+        listingType: { in: [...SUPPLY_LISTING_TYPES] },
+      },
+      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
+      take: 8,
+      include: listingInclude as any,
+    })),
   ]);
   stageTimer.mark("batch2");
   const trustedBrands: TrustedBrand[] = trustedBrandRows.map((b) => ({
@@ -277,7 +264,7 @@ export default async function HomePage() {
   // The shared listingInclude is validated against Prisma above. Narrow the
   // three Promise.all result arrays to that exact relation payload at this boundary.
   const featuredListings: FeaturedListing[] = (featuredRows as unknown as HomeListingRow[]).map(mapListing);
-  const verifiedListings: FeaturedListing[] = (verifiedRowsTrimmed as unknown as HomeListingRow[]).map(mapListing);
+  const verifiedListings: FeaturedListing[] = (verifiedRows as unknown as HomeListingRow[]).map(mapListing);
   const latestAds: LatestAd[] = (latestRows as unknown as HomeListingRow[]).map(mapListing);
 
   const activeRequests: ActiveRequest[] = requestRows.map((r) => ({
