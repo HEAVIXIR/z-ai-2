@@ -34,10 +34,11 @@ export default function TransactionTypePicker({
   value: string;
   onChange: (key: string) => void;
   compact?: boolean;
-  /** Optional pre-fetched types (e.g. from the unified taxonomy response).
-   *  When provided, the picker skips the separate /api/transaction-types
-   *  fetch entirely, eliminating a serial round-trip. */
-  types?: TransactionTypeOption[];
+  /** Optional pre-fetched types from the unified taxonomy response.
+   *  - null: parent is still loading taxonomy — show loading, do NOT fetch
+   *  - undefined: parent doesn't use unified payload — fall back to fetch
+   *  - TransactionTypeOption[]: authoritative array (even if empty) — use directly */
+  types?: TransactionTypeOption[] | null;
 }) {
   const [types, setTypes] = useState<TransactionTypeOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,9 +49,19 @@ export default function TransactionTypePicker({
   const canonicalIcons: Record<string, string> = {"SALE":"🏷️","RENT":"🔑","WANTED":"📢","QUOTE":"📄","AUCTION":"🔨","SERVICE_REQUEST":"🛠️","SERVICE_OFFER":"🧰"};
 
   useEffect(() => {
-    // If types were pre-fetched by the parent (e.g. from /api/taxonomy?scope=listing),
-    // use them directly — no separate fetch needed.
-    if (providedTypes) {
+    // null = parent is loading taxonomy → show loading, do NOT start fallback fetch.
+    // This prevents the race where the picker fires /api/transaction-types while
+    // /api/taxonomy?scope=listing is still in flight.
+    if (providedTypes === null) {
+      setLoading(true);
+      setError(false);
+      setTypes([]);
+      return;
+    }
+
+    // A non-null array (even empty) = authoritative data from the unified response.
+    // Use it directly — no separate fetch needed.
+    if (providedTypes !== undefined) {
       const normalized = providedTypes.map((item) => ({
         ...item,
         nameFa: canonicalLabels[item.key] ?? item.nameFa,
@@ -69,7 +80,8 @@ export default function TransactionTypePicker({
       return;
     }
 
-    // Fallback: fetch from /api/transaction-types with a bounded timeout.
+    // undefined = consumer doesn't use the unified payload → fall back to fetch
+    // with a bounded timeout (backward compatibility for admin/other consumers).
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15_000);
     let alive = true;

@@ -127,7 +127,7 @@ export default function NewListingPage() {
   // The first step is valid only after an active transaction type is loaded and selected.
   const [transactionType, setTransactionType] = useState<string>("");
   const [serviceTypes, setServiceTypes] = useState<ServiceTypeOption[]>([]);
-  const [transactionTypes, setTransactionTypes] = useState<TransactionTypeOption[]>([]);
+  const [transactionTypes, setTransactionTypes] = useState<TransactionTypeOption[] | null>(null);
   const [serviceTypeId, setServiceTypeId] = useState("");
   const [auction, setAuction] = useState({
     reservePrice: "",
@@ -929,7 +929,7 @@ export default function NewListingPage() {
                       subtitle="نوع معامله‌ای که می‌خواهید ثبت کنید را انتخاب کنید"
                     />
                     <div className="mt-6">
-                      <TransactionTypePicker value={transactionType} onChange={handleTransactionTypeChange} types={transactionTypes.length > 0 ? transactionTypes : undefined} />
+                      <TransactionTypePicker value={transactionType} onChange={handleTransactionTypeChange} types={transactionTypes} />
                     </div>
 
                     {/* P0-A: WANTED intent selector MOVED to Step 1 — BEFORE category selection.
