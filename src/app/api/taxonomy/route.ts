@@ -223,14 +223,11 @@ async function buildPayload() {
 
 export async function GET(req: Request) {
   try {
-    // The listing wizard needs catalog/service roots, service types, AND
-    // transaction types for step 1. The transaction types were previously
-    // excluded from this scope, forcing the TransactionTypePicker to make
-    // a separate serial request to /api/transaction-types. Including them
-    // here eliminates that second round-trip — the query runs in parallel
-    // with categories and serviceTypes in the same Promise.all.
+    // Listing categories/services are isolated from transaction types. The
+    // wizard requests /api/transaction-types concurrently, so a slow category
+    // query cannot delay the first-step transaction choices.
     if (new URL(req.url).searchParams.get("scope") === "listing") {
-      const [categories, serviceTypes, transactionTypes] = await Promise.all([
+      const [categories, serviceTypes] = await Promise.all([
         db.category.findMany({
           where: { active: true, level: { lte: 2 }, layer: { in: ["CATALOG", "SERVICE"] } },
           orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
@@ -243,11 +240,6 @@ export async function GET(req: Request) {
           where: { active: true },
           orderBy: [{ sortOrder: "asc" }, { nameFa: "asc" }],
           select: { id: true, key: true, nameFa: true, nameEn: true },
-        }),
-        db.transactionType.findMany({
-          where: { active: true },
-          orderBy: [{ sortOrder: "asc" }, { nameFa: "asc" }],
-          select: { id: true, key: true, nameFa: true, nameEn: true, description: true, icon: true, sortOrder: true },
         }),
       ]);
 
@@ -286,15 +278,6 @@ export async function GET(req: Request) {
         catalogRoots: byLayer("CATALOG"),
         serviceRoots: byLayer("SERVICE"),
         serviceTypes,
-        transactionTypes: transactionTypes.map((t) => ({
-          id: t.id,
-          key: t.key,
-          nameFa: t.nameFa,
-          nameEn: t.nameEn,
-          description: t.description,
-          icon: t.icon,
-          sortOrder: t.sortOrder,
-        })),
       }, { headers: { "Cache-Control": "no-store, max-age=0" } });
     }
 
