@@ -362,6 +362,62 @@ jobs:
             echo "- Taxonomy contract: 14 roots / 6–7 transactions / 9 services / 16 industries"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Diagnose listing wizard HTML and JavaScript asset delivery
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.preview_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          html_file="$RUNNER_TEMP/heavix-listing-new.html"
+          page_code="$(curl -sS --max-time 30 -o "$html_file" -w '%{http_code}' "$PREVIEW_URL/listings/new" || true)"
+          echo "HEAVIX_LISTING_PAGE_HTTP=$page_code"
+          if [ "$page_code" != "200" ] || [ ! -s "$html_file" ]; then
+            echo "::error::Listing wizard document did not return a non-empty HTTP 200 response."
+            exit 1
+          fi
+          node - "$html_file" "$RUNNER_TEMP/heavix-listing-js-assets.txt" <<'NODE'
+          const fs = require("node:fs");
+          const html = fs.readFileSync(process.argv[2], "utf8");
+          const scripts = [...html.matchAll(/<script\\b[^>]*?src=["']([^"']+)["']/gi)]
+            .map((match) => match[1])
+            .filter((src) => src.startsWith("/") && src.includes("/_next/"));
+          const hasWizardText = html.includes("نوع معامله");
+          const hasHydrationPayload = html.includes("__next_f.push");
+          console.log(JSON.stringify({
+            htmlBytes: Buffer.byteLength(html),
+            nextScriptCount: scripts.length,
+            hasWizardText,
+            hasHydrationPayload,
+          }, null, 2));
+          if (!hasWizardText || !hasHydrationPayload || scripts.length === 0) {
+            console.error("Listing HTML is missing expected wizard or Next.js hydration assets.");
+            process.exit(1);
+          }
+          fs.writeFileSync(process.argv[3], [...new Set(scripts)].join("\\n") + "\\n");
+          NODE
+          asset_count=0
+          total_bytes=0
+          while IFS= read -r asset; do
+            [ -n "$asset" ] || continue
+            result="$(curl -sS --max-time 30 -o /dev/null -w '%{http_code} %{size_download} %{time_total}' "$PREVIEW_URL$asset" || true)"
+            code="$(printf '%s' "$result" | awk '{print $1}')"
+            bytes="$(printf '%s' "$result" | awk '{print $2}')"
+            elapsed="$(printf '%s' "$result" | awk '{print $3}')"
+            echo "HEAVIX_LISTING_JS_ASSET status=$code bytes=${bytes:-0} seconds=${elapsed:-unknown} path=$asset"
+            if [ "$code" != "200" ]; then
+              echo "::error::A JavaScript asset required by /listings/new failed to load: $asset (HTTP ${code:-000})."
+              exit 1
+            fi
+            asset_count=$((asset_count + 1))
+            total_bytes=$((total_bytes + ${bytes:-0}))
+          done < "$RUNNER_TEMP/heavix-listing-js-assets.txt"
+          echo "HEAVIX_LISTING_JS_ASSET_COUNT=$asset_count"
+          echo "HEAVIX_LISTING_JS_TOTAL_BYTES=$total_bytes"
+          {
+            echo "- Listing wizard HTML: HTTP 200"
+            echo "- Next.js JavaScript assets: ${asset_count} files / ${total_bytes} bytes; all HTTP 200"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Publish Preview URL in job summary
         if: always() && steps.preview.outputs.preview_url != ''
         env:
