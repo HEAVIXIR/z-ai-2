@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const wizard = readFileSync(join(process.cwd(), "src/app/listings/new/page.tsx"), "utf8");
+const wizard = readFileSync(join(process.cwd(), "src/app/listings/new/NewListingWizard.tsx"), "utf8");
 
 describe("listing technical form gate", () => {
   it("blocks catalog listings when the selected category has no active technical form", () => {
