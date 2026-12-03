@@ -44,7 +44,8 @@ describe("canonical location integrity across listing and demand creation", () =
   });
 
   it("uses the same country → province → city picker in the listing wizard", () => {
-    expect(listingWizard).toContain("import LocationPicker");
+    expect(listingWizard).toContain("const LocationPicker = dynamic(");
+    expect(listingWizard).toContain('() => import("@/components/listings/LocationPicker")');
     expect(listingWizard).toContain("<LocationPicker");
     expect(listingWizard).toContain("value={location}");
     expect(listingWizard).toContain("onChange={setLocation}");
