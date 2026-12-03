@@ -6,7 +6,7 @@ const read = (file: string) => readFileSync(join(process.cwd(), file), "utf8");
 
 describe("listing wizard loads transaction types independently", () => {
   const picker = read("src/components/listings/TransactionTypePicker.tsx");
-  const wizard = read("src/app/listings/new/page.tsx");
+  const wizard = read("src/app/listings/new/NewListingWizard.tsx");
   const taxonomy = read("src/app/api/taxonomy/route.ts");
 
   it("starts a dedicated transaction-type request from the listing wizard", () => {
