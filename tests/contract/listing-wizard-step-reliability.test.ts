@@ -20,6 +20,16 @@ describe("Listing wizard seven-step source contract", () => {
   });
 
 
+  it("defers later-step-only controls so the first step has a smaller hydration bundle", () => {
+    expect(wizard).toContain('import dynamic from "next/dynamic"');
+    for (const component of ["ListingImageUploader", "CascadingCategoryPicker", "LocationPicker"]) {
+      expect(wizard).toContain(`const ${component} = dynamic(`);
+    }
+    expect(wizard).not.toContain('import ListingImageUploader from "@/components/listings/ListingImageUploader"');
+    expect(wizard).not.toContain('import CascadingCategoryPicker,');
+    expect(wizard).not.toContain('import LocationPicker,');
+  });
+
   it("uses industrial marketplace language rather than machine-only wording", () => {
     expect(wizard).toContain("ثبت آگهی در بازار صنعتی HEAVIX");
     expect(wizard).toContain("کالا، مواد معدنی، خدمات یا فرصت صنعتی");
