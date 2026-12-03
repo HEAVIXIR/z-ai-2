@@ -1,30 +1,13 @@
-import { db } from "@/lib/db";
 import NewListingWizard from "./NewListingWizard";
 import type { TransactionTypeOption } from "@/components/listings/TransactionTypePicker";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export default async function NewListingPage() {
-  let initialTransactionTypes: TransactionTypeOption[] | null = null;
-  try {
-    initialTransactionTypes = await db.transactionType.findMany({
-      where: { active: true },
-      orderBy: [{ sortOrder: "asc" }, { nameFa: "asc" }],
-      select: {
-        id: true,
-        key: true,
-        nameFa: true,
-        nameEn: true,
-        description: true,
-        icon: true,
-        sortOrder: true,
-      },
-    });
-  } catch (error) {
-    // The client wizard retains its bounded API retry and visible error state.
-    console.error("[listings/new] server transaction-type preload failed", error);
-  }
-
+export default function NewListingPage() {
+  // Do not block the route's initial HTML on a database round-trip.
+  // The client wizard loads the canonical transaction types through its
+  // bounded /api/transaction-types request and exposes a retry state on failure.
+  const initialTransactionTypes: TransactionTypeOption[] | null = null;
   return <NewListingWizard initialTransactionTypes={initialTransactionTypes} />;
 }
