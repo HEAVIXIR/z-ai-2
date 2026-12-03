@@ -268,7 +268,7 @@ describe("POST /api/listings/[id]/media behavioral recovery contract", () => {
 });
 
 describe("listing creation wizard media recovery wiring", () => {
-  const wizard = readFileSync("src/app/listings/new/page.tsx", "utf8");
+  const wizard = readFileSync("src/app/listings/new/NewListingWizard.tsx", "utf8");
 
   it("calls the canonical listing media retry endpoint and displays pending state", () => {
     expect(wizard).toContain("const mediaRetryPath = isDemandSubmission");
@@ -282,7 +282,7 @@ describe("listing creation wizard media recovery wiring", () => {
 
 
 describe("canonical listing submission gates", () => {
-  const wizard = readFileSync("src/app/listings/new/page.tsx", "utf8");
+  const wizard = readFileSync("src/app/listings/new/NewListingWizard.tsx", "utf8");
   const listingApi = readFileSync("src/app/api/listings/route.ts", "utf8");
   const wantedApi = readFileSync("src/app/api/wanted/route.ts", "utf8");
 
