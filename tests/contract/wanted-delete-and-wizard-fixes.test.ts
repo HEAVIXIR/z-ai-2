@@ -63,7 +63,7 @@ describe("E.1 DELETE error mapping + RequestsClient remove (P0 audit)", () => {
   });
 
   it("P0 #1: wizard clears category on WANTED intent change (handleWantedIntentChange)", () => {
-    const page = read("src/app/listings/new/page.tsx");
+    const page = read("src/app/listings/new/NewListingWizard.tsx");
     expect(page).toContain("handleWantedIntentChange");
     expect(page).toContain("onClick={() => handleWantedIntentChange(t.v)}");
     // The handler must clear categoryId + categoryPath when the intent changes.
@@ -81,7 +81,7 @@ describe("E.1 DELETE error mapping + RequestsClient remove (P0 audit)", () => {
   });
 
   it("P1 #4-7: wizard clears images + rental + form + flags on transaction-type change", () => {
-    const page = read("src/app/listings/new/page.tsx");
+    const page = read("src/app/listings/new/NewListingWizard.tsx");
     const handlerSection = page.split("handleTransactionTypeChange")[1]?.split("canProceed")[0] ?? "";
     // Images must be cleared.
     expect(handlerSection).toContain("setImages([])");
