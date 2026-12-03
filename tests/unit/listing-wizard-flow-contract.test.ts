@@ -96,3 +96,22 @@ describe("HEAVIX listing wizard end-to-end source contract", () => {
     expect(wizard).toContain('href="/dashboard/wanted"');
   });
 });
+
+
+describe("Listing wizard server-render boundary", () => {
+  it("does not await the database before serving the listing wizard document", () => {
+    const route = read("src/app/listings/new/page.tsx");
+    expect(route).not.toContain('from "@/lib/db"');
+    expect(route).not.toContain("await db.transactionType.findMany");
+    expect(route).toContain("initialTransactionTypes: TransactionTypeOption[] | null = null");
+    expect(route).toContain("<NewListingWizard initialTransactionTypes={initialTransactionTypes} />");
+  });
+
+  it("keeps a bounded client-side transaction-type request and retry path", () => {
+    const wizard = read("src/app/listings/new/NewListingWizard.tsx");
+    expect(wizard).toContain('setTimeout(() => controller.abort(), 10_000)');
+    expect(wizard).toContain('fetch("/api/transaction-types"');
+    expect(wizard).toContain("setTransactionTypes(data.types ?? [])");
+    expect(wizard).toContain("setTaxonomyRetryKey((current) => current + 1)");
+  });
+});
