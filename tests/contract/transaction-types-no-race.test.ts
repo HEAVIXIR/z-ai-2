@@ -63,6 +63,6 @@ describe("listing wizard loads transaction types independently", () => {
       expect(picker).toContain(`"${key}"`);
     }
     expect(picker).toContain('onClick={() => onChange(t.key)}');
-    expect(picker).not.toMatch(/if\\s*\\(!value\\s*&&[\\s\\S]*?onChange\\(sale\\.key\\)/);
+    expect(picker).not.toMatch(/if\s*\(!value\s*&&[\s\S]*?onChange\(sale\.key\)/);
   });
 });
