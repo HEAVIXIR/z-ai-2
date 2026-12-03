@@ -30,10 +30,13 @@ export default function TransactionTypePicker({
   onChange,
   compact = false,
   types: providedTypes,
+  onRetry,
 }: {
   value: string;
   onChange: (key: string) => void;
   compact?: boolean;
+  /** Retry the parent unified taxonomy request when supplied data is unavailable. */
+  onRetry?: () => void;
   /** Optional pre-fetched types from the unified taxonomy response.
    *  - null: parent is still loading taxonomy — show loading, do NOT fetch
    *  - undefined: parent doesn't use unified payload — fall back to fetch
@@ -144,7 +147,7 @@ export default function TransactionTypePicker({
         لطفاً دوباره تلاش کنید. عبارت فنی خطا برای کاربر نمایش داده نمی‌شود.
         <button
           type="button"
-          onClick={() => setRetryKey((current) => current + 1)}
+          onClick={() => onRetry ? onRetry() : setRetryKey((current) => current + 1)}
           className="mr-2 rounded-lg border border-amber-300/30 px-3 py-1 font-bold text-amber-100 hover:bg-amber-300/10"
         >
           تلاش مجدد
