@@ -232,34 +232,59 @@ export default function NewListingPage() {
   const brandWrapRef = useRef<HTMLDivElement>(null);
 
 
-  // ── Fetch V1.1 catalog roots ──
+  // Load transaction types independently from category/service taxonomy.
+  // Both requests start together; a slow category query must never hold Step 1.
   useEffect(() => {
     let alive = true;
-    setTaxonomyLoading(true);
-    setTaxonomyError(null);
-    // Reset the authoritative transaction-type state for every retry.
-    // null means loading; [] means the unified request failed or returned
-    // incomplete canonical data and lets the picker show a retryable error.
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10_000);
     setTransactionTypes(null);
     (async () => {
       try {
-        const res = await fetch("/api/taxonomy?scope=listing", { cache: "no-store" });
+        const res = await fetch("/api/transaction-types", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error("transaction types unavailable");
+        const data = (await res.json()) as { types?: TransactionTypeOption[] };
+        if (alive) setTransactionTypes(data.types ?? []);
+      } catch {
+        if (alive) setTransactionTypes([]);
+      }
+    })();
+    return () => {
+      alive = false;
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [taxonomyRetryKey]);
+
+  // ── Fetch listing categories and service taxonomy in parallel with types ──
+  useEffect(() => {
+    let alive = true;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15_000);
+    setTaxonomyLoading(true);
+    setTaxonomyError(null);
+    (async () => {
+      try {
+        const res = await fetch("/api/taxonomy?scope=listing", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
         if (!res.ok) throw new Error("taxonomy unavailable");
         const data = (await res.json()) as {
           catalogRoots?: TaxRoot[];
           serviceRoots?: TaxRoot[];
           serviceTypes?: ServiceTypeOption[];
-          transactionTypes?: TransactionTypeOption[];
         };
         if (alive) {
           setCatalogRoots(data.catalogRoots ?? []);
           setServiceRoots(data.serviceRoots ?? []);
           setServiceTypes(data.serviceTypes ?? []);
-          setTransactionTypes(data.transactionTypes ?? []);
         }
       } catch {
         if (alive) {
-          setTransactionTypes([]);
           setTaxonomyError("دریافت دسته‌بندی‌ها ناموفق بود. اتصال را بررسی کنید و دوباره تلاش کنید.");
         }
       } finally {
@@ -268,6 +293,8 @@ export default function NewListingPage() {
     })();
     return () => {
       alive = false;
+      clearTimeout(timeoutId);
+      controller.abort();
     };
   }, [taxonomyRetryKey]);
 
