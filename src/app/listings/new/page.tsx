@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import ListingImageUploader from "@/components/listings/ListingImageUploader";
-import CascadingCategoryPicker, { type CategoryPathItem } from "@/components/listings/CascadingCategoryPicker";
+import type { CategoryPathItem } from "@/components/listings/CascadingCategoryPicker";
 import TransactionTypePicker, { type TransactionTypeOption } from "@/components/listings/TransactionTypePicker";
-import LocationPicker, { type LocationValue } from "@/components/listings/LocationPicker";
+import type { LocationValue } from "@/components/listings/LocationPicker";
 import AttributeFields, {
   type AttributeValue,
   type AttributeDef,
@@ -18,6 +18,27 @@ import AttributeFields, {
 import { toFa } from "@/lib/format";
 import { isRequestTransactionType } from "@/lib/transaction-type-routing";
 import { BRAND_STATUS_LABELS } from "@/lib/brand-labels";
+const DeferredStepLoading = () => (
+  <div role="status" aria-live="polite" className="rounded-xl border border-white/10 bg-black/20 px-4 py-6 text-center text-xs text-white/45">
+    در حال آماده‌سازی این بخش…
+  </div>
+);
+
+// Keep Step 1's initial client bundle small on slow connections. These controls
+// are only needed after the user advances to later wizard steps.
+const ListingImageUploader = dynamic(
+  () => import("@/components/listings/ListingImageUploader"),
+  { ssr: false, loading: DeferredStepLoading },
+);
+const CascadingCategoryPicker = dynamic(
+  () => import("@/components/listings/CascadingCategoryPicker"),
+  { ssr: false, loading: DeferredStepLoading },
+);
+const LocationPicker = dynamic(
+  () => import("@/components/listings/LocationPicker"),
+  { ssr: false, loading: DeferredStepLoading },
+);
+
 import {
   ArrowRight,
   ArrowLeft,
