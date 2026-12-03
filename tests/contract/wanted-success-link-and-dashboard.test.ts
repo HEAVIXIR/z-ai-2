@@ -12,7 +12,7 @@ const read = (file: string) =>
  */
 describe("H.1: WANTED success link + owner dashboard (P0 audit)", () => {
   it("success link points to /dashboard/wanted (not /api/wanted/{id})", () => {
-    const page = read("src/app/listings/new/page.tsx");
+    const page = read("src/app/listings/new/NewListingWizard.tsx");
     const successBlock = page.split("submitted ?")[1]?.split(") : (")[0] ?? "";
     // Must link to the dashboard, NOT the public API.
     expect(successBlock).toContain("/dashboard/wanted");
@@ -20,7 +20,7 @@ describe("H.1: WANTED success link + owner dashboard (P0 audit)", () => {
   });
 
   it("success screen shows the created id + PENDING status", () => {
-    const page = read("src/app/listings/new/page.tsx");
+    const page = read("src/app/listings/new/NewListingWizard.tsx");
     const successBlock = page.split("submitted ?")[1]?.split(") : (")[0] ?? "";
     expect(successBlock).toContain("createdId");
     expect(successBlock).toContain("در انتظار بررسی");
