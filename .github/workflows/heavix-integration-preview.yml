@@ -378,7 +378,7 @@ jobs:
           node - "$html_file" "$RUNNER_TEMP/heavix-listing-js-assets.txt" <<'NODE'
           const fs = require("node:fs");
           const html = fs.readFileSync(process.argv[2], "utf8");
-          const scripts = [...html.matchAll(/<script\\b[^>]*?src=["']([^"']+)["']/gi)]
+          const scripts = [...html.matchAll(/<script\b[^>]*?src=["']([^"']+)["']/gi)]
             .map((match) => match[1])
             .filter((src) => src.startsWith("/") && src.includes("/_next/"));
           const hasWizardText = html.includes("نوع معامله");
@@ -393,7 +393,7 @@ jobs:
             console.error("Listing HTML is missing expected wizard or Next.js hydration assets.");
             process.exit(1);
           }
-          fs.writeFileSync(process.argv[3], [...new Set(scripts)].join("\\n") + "\\n");
+          fs.writeFileSync(process.argv[3], [...new Set(scripts)].join("\n") + "\n");
           NODE
           asset_count=0
           total_bytes=0
