@@ -201,6 +201,76 @@ async function resizeIfNeeded(image: ImageData): Promise<ImageData> {
 }
 
 /**
+ * Node-runtime fallback for hosts (notably Vercel) that do not receive the
+ * Cloudflare Worker WASM registry. Sharp is already an application dependency.
+ * Keep the same header/pixel limits and output contract as the Workerd path.
+ */
+async function optimizeWithNodeCodec(
+  buffer: Buffer,
+  detectedType: ImageType,
+  maxOutputBytes?: number,
+): Promise<OptimizedImage> {
+  const sharpModule = await import("sharp");
+  const sharp = sharpModule.default;
+  const input = sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS }).rotate();
+  const normalized = input.resize({
+    width: MAX_OUTPUT_DIMENSION,
+    height: MAX_OUTPUT_DIMENSION,
+    fit: "inside",
+    withoutEnlargement: true,
+  });
+
+  if (maxOutputBytes !== undefined) {
+    if (!Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 1 || maxOutputBytes > 2 * 1024 * 1024) {
+      throw new Error("Invalid image output byte limit");
+    }
+    const qualities = [80, 72, 56];
+    let fastEncodeBytes = 0;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const pipeline = attempt === 0
+        ? normalized.clone()
+        : sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS }).rotate().resize({
+            width: Math.max(1, Math.floor(MAX_OUTPUT_DIMENSION * 0.75)),
+            height: Math.max(1, Math.floor(MAX_OUTPUT_DIMENSION * 0.75)),
+            fit: "inside",
+            withoutEnlargement: true,
+          });
+      for (let index = 0; index < qualities.length; index++) {
+        const output = await pipeline.clone().webp({ quality: qualities[index], effort: 4 }).toBuffer();
+        if (attempt === 0 && index === 0) fastEncodeBytes = output.length;
+        if (output.length <= maxOutputBytes) {
+          return {
+            buffer: output,
+            type: "webp",
+            ext: OUTPUT_FORMATS.webp.ext,
+            mime: OUTPUT_FORMATS.webp.mime,
+            reencoded: true,
+            diagnostic: {
+              path: attempt === 0 && index === 0 ? "fast" : "fallback",
+              fastEncodeBytes,
+              fallbackEncodeBytes: output.length,
+              resizeAttempt: attempt,
+            },
+          };
+        }
+      }
+    }
+    throw new Error("Image cannot be reduced below the plan's output size limit");
+  }
+
+  if (detectedType === "png") {
+    const output = await normalized.png({ compressionLevel: 9, adaptiveFiltering: true }).toBuffer();
+    return { buffer: output, type: "png", ext: OUTPUT_FORMATS.png.ext, mime: OUTPUT_FORMATS.png.mime, reencoded: true };
+  }
+
+  const webpOptions = detectedType === "webp"
+    ? { quality: 100, lossless: true, effort: 4 }
+    : { quality: 82, effort: 4 };
+  const output = await normalized.webp(webpOptions).toBuffer();
+  return { buffer: output, type: "webp", ext: OUTPUT_FORMATS.webp.ext, mime: OUTPUT_FORMATS.webp.mime, reencoded: true };
+}
+
+/**
  * Cloudflare Workerd-compatible image normalization.
  *
  * The previous implementation depended on Sharp's native Node binding and
@@ -226,6 +296,17 @@ export async function optimizeImageBuffer(
 
   // Reject oversized headers before decoding to avoid decompression-bomb allocations.
   assertHeaderDimensions(buffer, detectedType);
+
+  // Vercel/Node does not receive the Cloudflare build-time WASM registry.
+  // Use the already-installed native Node codec there; Workerd continues to
+  // use the explicit WASM codecs below.
+  const wasmModules = (globalThis as typeof globalThis & {
+    __HEAVIX_WASM_MODULES__?: HeavixWasmModules;
+  }).__HEAVIX_WASM_MODULES__;
+  if (!wasmModules) {
+    return optimizeWithNodeCodec(buffer, detectedType, maxOutputBytes);
+  }
+
   await initializeCodecs();
 
   const input = toArrayBuffer(buffer);
