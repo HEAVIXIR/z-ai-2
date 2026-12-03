@@ -21,7 +21,7 @@ describe("PHASE H.2 — listing-form hardening contracts", () => {
   // ── H.2.3: service request is a top-level flow, not a WANTED sub-intent ──
   describe("H.2.3: SERVICE_REQUEST is independent from WANTED demand", () => {
     it("keeps service type and request constraints on the dedicated service flow", () => {
-      const wizard = read("src/app/listings/new/page.tsx");
+      const wizard = read("src/app/listings/new/NewListingWizard.tsx");
       expect(wizard).not.toContain("if (isServiceFlow) return Boolean(serviceTypeId);");
       expect(wizard).toContain("const isServiceFlow = isServiceRequest || isServiceOffer;");
       expect(wizard).toContain("if (isServiceFlow) {");
@@ -123,7 +123,7 @@ describe("PHASE H.2 — listing-form hardening contracts", () => {
       expect(route).toContain("پایان دسترس‌پذیری باید پس از شروع آن باشد.");
     });
     it("wizard AUCTION canProceed mirrors server checks client-side", () => {
-      const wizard = read("src/app/listings/new/page.tsx");
+      const wizard = read("src/app/listings/new/NewListingWizard.tsx");
       expect(wizard).toContain("reserve < startPrice");
       expect(wizard).toContain("e.getTime() <= s.getTime()");
     });
@@ -157,7 +157,7 @@ describe("PHASE H.2 — listing-form hardening contracts", () => {
       expect(svc).toContain("idempotencyKey: idempotencyKey ?? null");
     });
     it("the wizard sends an Idempotency-Key header on submit", () => {
-      const wizard = read("src/app/listings/new/page.tsx");
+      const wizard = read("src/app/listings/new/NewListingWizard.tsx");
       expect(wizard).toContain('"Idempotency-Key": idempotencyKeyRef.current');
       // Cleared on definitive success so a separate submission gets a fresh key.
       expect(wizard).toContain("idempotencyKeyRef.current = null");

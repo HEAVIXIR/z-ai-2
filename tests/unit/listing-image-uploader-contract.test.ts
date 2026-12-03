@@ -32,7 +32,7 @@ describe("Listing image upload contract", () => {
   });
 
   it("uses the real uploader in the listing wizard instead of placeholder URLs", () => {
-    const source = read("src/app/listings/new/page.tsx");
+    const source = read("src/app/listings/new/NewListingWizard.tsx");
     expect(source).toContain("<ListingImageUploader");
     expect(source).toContain("images={images}");
     expect(source).toContain("onChange={handleImagesChange}");

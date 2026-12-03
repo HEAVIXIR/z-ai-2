@@ -34,7 +34,7 @@ describe("HEAVIX listing taxonomy and domain-form contracts", () => {
     const route = read("src/app/api/listings/route.ts");
     expect(route).toContain("categoryLayerForTransactionType(transactionType.key)");
     expect(route).toContain("const expectedLayer = categoryLayerForTransactionType(transactionType.key);");
-    const wizard = read("src/app/listings/new/page.tsx");
+    const wizard = read("src/app/listings/new/NewListingWizard.tsx");
     // Service demand and supply are independent top-level transaction
     // types; WANTED remains equipment demand and never carries service intent.
     expect(wizard).not.toContain("isWantedServiceRequest");

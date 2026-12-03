@@ -6,7 +6,7 @@ const read = (file: string) => readFileSync(path.join(process.cwd(), file), "utf
 
 describe("Listing transaction-specific domain persistence", () => {
   const api = read("src/app/api/listings/route.ts");
-  const wizard = read("src/app/listings/new/page.tsx");
+  const wizard = read("src/app/listings/new/NewListingWizard.tsx");
 
   it("requires an active ServiceType for service transactions and persists its FK", () => {
     expect(api).toContain('["SERVICE_REQUEST", "SERVICE_OFFER"].includes(transactionType.key)');

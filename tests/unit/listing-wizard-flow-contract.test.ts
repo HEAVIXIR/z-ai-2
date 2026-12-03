@@ -7,7 +7,7 @@ const read = (relativePath: string) =>
 
 describe("HEAVIX listing wizard end-to-end source contract", () => {
   it("keeps the complete seven-step path and gates progression on step-specific data", () => {
-    const page = read("src/app/listings/new/page.tsx");
+    const page = read("src/app/listings/new/NewListingWizard.tsx");
     expect(page).toContain('const STEP_LABELS = [');
     for (const marker of [
       '"نوع معامله"',
@@ -29,7 +29,7 @@ describe("HEAVIX listing wizard end-to-end source contract", () => {
   });
 
   it("routes each demand and supply transaction to its canonical API and carries the review payload", () => {
-    const page = read("src/app/listings/new/page.tsx");
+    const page = read("src/app/listings/new/NewListingWizard.tsx");
     expect(page).toContain('const endpoint = isDemandSubmission ? "/api/wanted" : "/api/listings"');
     expect(page).toContain("attributeValues: attributePayload");
     expect(page).toContain('images: transactionType === "WANTED" || transactionType === "SERVICE_REQUEST" ? undefined : images.map((url) => ({ url }))');
@@ -43,7 +43,7 @@ describe("HEAVIX listing wizard end-to-end source contract", () => {
   });
 
   it("keeps staged media optional only for request/service flows and required for supply sale, rent and auction", () => {
-    const page = read("src/app/listings/new/page.tsx");
+    const page = read("src/app/listings/new/NewListingWizard.tsx");
     const uploader = read("src/components/listings/ListingImageUploader.tsx");
     const api = read("src/app/api/listings/route.ts");
     expect(page).toContain("required={!isRequestFlow && !isServiceFlow}");
@@ -55,7 +55,7 @@ describe("HEAVIX listing wizard end-to-end source contract", () => {
   });
 
   it("routes direct SERVICE_REQUEST through the canonical BuyRequest flow", () => {
-    const page = read("src/app/listings/new/page.tsx");
+    const page = read("src/app/listings/new/NewListingWizard.tsx");
     const routing = read("src/lib/transaction-type-routing.ts");
     const listings = read("src/app/api/listings/route.ts");
     expect(page).toContain('transactionType === "SERVICE_REQUEST" ? "SERVICE_REQUEST" : wanted.intent');
@@ -84,7 +84,7 @@ describe("HEAVIX listing wizard end-to-end source contract", () => {
 
   it("validates WANTED country/province hierarchy and provides a dashboard destination for service demand", () => {
     const wantedApi = read("src/app/api/wanted/route.ts");
-    const wizard = read("src/app/listings/new/page.tsx");
+    const wizard = read("src/app/listings/new/NewListingWizard.tsx");
     expect(wantedApi).toContain("const requestedCountryId = countryId ? String(countryId) : null");
     expect(wantedApi).toContain("resolvedProvince.countryId !== requestedCountryId");
     expect(wantedApi).toContain("countryId: resolvedCountryId");

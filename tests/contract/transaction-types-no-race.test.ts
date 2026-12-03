@@ -1,12 +1,15 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import TransactionTypePicker, { type TransactionTypeOption } from "../../src/components/listings/TransactionTypePicker";
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), "utf8");
 
 describe("listing wizard loads transaction types independently", () => {
   const picker = read("src/components/listings/TransactionTypePicker.tsx");
-  const wizard = read("src/app/listings/new/page.tsx");
+  const wizard = read("src/app/listings/new/NewListingWizard.tsx");
   const taxonomy = read("src/app/api/taxonomy/route.ts");
 
   it("starts a dedicated transaction-type request from the listing wizard", () => {
@@ -34,6 +37,25 @@ describe("listing wizard loads transaction types independently", () => {
   it("retries both requests from the picker retry action", () => {
     expect(wizard).toContain("onRetry={() => setTaxonomyRetryKey");
     expect(picker).toContain("onRetry ? onRetry() : setRetryKey");
+  });
+
+  it("renders all seven server-preloaded options in the actual server HTML before effects run", () => {
+    const types: TransactionTypeOption[] = [
+      { id: "1", key: "SALE", nameFa: "فروش", nameEn: "Sale", description: null, icon: null, sortOrder: 1 },
+      { id: "2", key: "RENT", nameFa: "اجاره", nameEn: "Rent", description: null, icon: null, sortOrder: 2 },
+      { id: "3", key: "WANTED", nameFa: "درخواست خرید", nameEn: "Wanted", description: null, icon: null, sortOrder: 3 },
+      { id: "4", key: "QUOTE", nameFa: "پیشنهاد قیمت", nameEn: "Quote", description: null, icon: null, sortOrder: 4 },
+      { id: "5", key: "AUCTION", nameFa: "مزایده", nameEn: "Auction", description: null, icon: null, sortOrder: 5 },
+      { id: "6", key: "SERVICE_REQUEST", nameFa: "درخواست خدمت", nameEn: "Service request", description: null, icon: null, sortOrder: 6 },
+      { id: "7", key: "SERVICE_OFFER", nameFa: "ارائه خدمت", nameEn: "Service offer", description: null, icon: null, sortOrder: 7 },
+    ];
+    const html = renderToStaticMarkup(createElement(TransactionTypePicker, { value: "", onChange: () => undefined, types }));
+
+    for (const label of ["فروش", "اجاره", "درخواست خرید", "پیشنهاد قیمت", "مزایده", "درخواست خدمت", "ارائه خدمت"]) {
+      expect(html).toContain(label);
+    }
+    expect(html).not.toContain("در حال بارگذاری انواع معامله");
+    expect(html).not.toContain('role="alert"');
   });
 
   it("keeps all seven canonical types and explicit selection", () => {

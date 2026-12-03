@@ -6,7 +6,7 @@ const read = (file: string) => readFileSync(path.join(process.cwd(), file), "utf
 
 describe("HEAVIX global brand registry integration", () => {
   it("opens the global brand picker with suggestions and keeps model as free text after brand", () => {
-    const wizard = read("src/app/listings/new/page.tsx");
+    const wizard = read("src/app/listings/new/NewListingWizard.tsx");
     const brandField = wizard.indexOf("برند مرتبط (اختیاری)");
     const modelField = wizard.indexOf("انتخاب مدل ثبت‌شده (اختیاری)");
     expect(brandField).toBeGreaterThan(-1);

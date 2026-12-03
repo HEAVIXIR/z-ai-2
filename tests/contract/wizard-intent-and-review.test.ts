@@ -18,7 +18,7 @@ const read = (file: string) =>
  * availabilityStart/End, rfq.terms, intent label).
  */
 describe("P0-A + P0-B: intent in Step 1 + review screen completeness", () => {
-  const page = read("src/app/listings/new/page.tsx");
+  const page = read("src/app/listings/new/NewListingWizard.tsx");
 
   it("P0-A: intent selector is rendered in Step 1 (before category)", () => {
     // The intent selector must be inside the `step === 1` block.
