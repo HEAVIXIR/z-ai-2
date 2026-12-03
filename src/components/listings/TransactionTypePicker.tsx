@@ -29,10 +29,15 @@ export default function TransactionTypePicker({
   value,
   onChange,
   compact = false,
+  types: providedTypes,
 }: {
   value: string;
   onChange: (key: string) => void;
   compact?: boolean;
+  /** Optional pre-fetched types (e.g. from the unified taxonomy response).
+   *  When provided, the picker skips the separate /api/transaction-types
+   *  fetch entirely, eliminating a serial round-trip. */
+  types?: TransactionTypeOption[];
 }) {
   const [types, setTypes] = useState<TransactionTypeOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -43,13 +48,37 @@ export default function TransactionTypePicker({
   const canonicalIcons: Record<string, string> = {"SALE":"🏷️","RENT":"🔑","WANTED":"📢","QUOTE":"📄","AUCTION":"🔨","SERVICE_REQUEST":"🛠️","SERVICE_OFFER":"🧰"};
 
   useEffect(() => {
+    // If types were pre-fetched by the parent (e.g. from /api/taxonomy?scope=listing),
+    // use them directly — no separate fetch needed.
+    if (providedTypes) {
+      const normalized = providedTypes.map((item) => ({
+        ...item,
+        nameFa: canonicalLabels[item.key] ?? item.nameFa,
+        icon: canonicalIcons[item.key] ?? item.icon ?? ICON_FALLBACK[item.key] ?? "🛒",
+      }));
+      // Keep WANTED selectable even if a seed/admin toggle accidentally hides it.
+      if (!normalized.some((item) => item.key === "WANTED")) {
+        normalized.push({
+          id: "local-wanted-fallback", key: "WANTED", nameFa: "درخواست خرید", nameEn: "Wanted",
+          description: null, icon: canonicalIcons["WANTED"] ?? "📢", sortOrder: 30,
+        });
+      }
+      setTypes(normalized.sort((a, b) => a.sortOrder - b.sortOrder));
+      setLoading(false);
+      setError(false);
+      return;
+    }
+
+    // Fallback: fetch from /api/transaction-types with a bounded timeout.
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15_000);
     let alive = true;
     setError(false);
     setLoading(true);
     setTypes([]);
     (async () => {
       try {
-        const res = await fetch("/api/transaction-types", { cache: "no-store" });
+        const res = await fetch("/api/transaction-types", { cache: "no-store", signal: controller.signal });
         if (!res.ok) throw new Error("transaction types unavailable");
         const data = (await res.json()) as { types: TransactionTypeOption[] };
         if (!alive) return;
@@ -74,8 +103,10 @@ export default function TransactionTypePicker({
     })();
     return () => {
       alive = false;
+      clearTimeout(timeoutId);
+      controller.abort();
     };
-  }, [retryKey]);
+  }, [retryKey, providedTypes]);
 
   if (loading) {
     return (

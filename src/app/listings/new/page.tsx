@@ -6,7 +6,7 @@ import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import ListingImageUploader from "@/components/listings/ListingImageUploader";
 import CascadingCategoryPicker, { type CategoryPathItem } from "@/components/listings/CascadingCategoryPicker";
-import TransactionTypePicker from "@/components/listings/TransactionTypePicker";
+import TransactionTypePicker, { type TransactionTypeOption } from "@/components/listings/TransactionTypePicker";
 import LocationPicker, { type LocationValue } from "@/components/listings/LocationPicker";
 import AttributeFields, {
   type AttributeValue,
@@ -127,6 +127,7 @@ export default function NewListingPage() {
   // The first step is valid only after an active transaction type is loaded and selected.
   const [transactionType, setTransactionType] = useState<string>("");
   const [serviceTypes, setServiceTypes] = useState<ServiceTypeOption[]>([]);
+  const [transactionTypes, setTransactionTypes] = useState<TransactionTypeOption[]>([]);
   const [serviceTypeId, setServiceTypeId] = useState("");
   const [auction, setAuction] = useState({
     reservePrice: "",
@@ -244,11 +245,13 @@ export default function NewListingPage() {
           catalogRoots?: TaxRoot[];
           serviceRoots?: TaxRoot[];
           serviceTypes?: ServiceTypeOption[];
+          transactionTypes?: TransactionTypeOption[];
         };
         if (alive) {
           setCatalogRoots(data.catalogRoots ?? []);
           setServiceRoots(data.serviceRoots ?? []);
           setServiceTypes(data.serviceTypes ?? []);
+          setTransactionTypes(data.transactionTypes ?? []);
         }
       } catch {
         if (alive) setTaxonomyError("دریافت دسته‌بندی‌ها ناموفق بود. اتصال را بررسی کنید و دوباره تلاش کنید.");
@@ -926,7 +929,7 @@ export default function NewListingPage() {
                       subtitle="نوع معامله‌ای که می‌خواهید ثبت کنید را انتخاب کنید"
                     />
                     <div className="mt-6">
-                      <TransactionTypePicker value={transactionType} onChange={handleTransactionTypeChange} />
+                      <TransactionTypePicker value={transactionType} onChange={handleTransactionTypeChange} types={transactionTypes.length > 0 ? transactionTypes : undefined} />
                     </div>
 
                     {/* P0-A: WANTED intent selector MOVED to Step 1 — BEFORE category selection.
