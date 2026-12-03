@@ -26,7 +26,7 @@ describe("HEAVIX seven transaction types and service intent separation", () => {
   });
 
   it("keeps service request as a dedicated top-level flow, not a WANTED sub-intent", () => {
-    const wizard = read("src/app/listings/new/page.tsx");
+    const wizard = read("src/app/listings/new/NewListingWizard.tsx");
     expect(wizard).toContain("const isServiceFlow = isServiceRequest || isServiceOffer;");
     expect(wizard).not.toContain("isWantedServiceRequest");
     expect(wizard).not.toContain('wanted.intent === "SERVICE_REQUEST"');
