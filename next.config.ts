@@ -111,6 +111,7 @@ const nextConfig: NextConfig = {
     "@jsquash/png",
     "@jsquash/resize",
     "@jsquash/webp",
+    "sharp",
   ],
   typescript: {
     ignoreBuildErrors: false,
