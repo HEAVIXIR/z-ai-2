@@ -43,9 +43,14 @@ export default function TransactionTypePicker({
    *  - TransactionTypeOption[]: authoritative array (even if empty) — use directly */
   types?: TransactionTypeOption[] | null;
 }) {
-  const [types, setTypes] = useState<TransactionTypeOption[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  // Render server-provided types on the very first render, before hydration/effects.
+  // Otherwise the client component emits its loading spinner in server HTML even
+  // though the page already fetched the authoritative records on the server.
+  const [types, setTypes] = useState<TransactionTypeOption[]>(() => providedTypes ?? []);
+  const [loading, setLoading] = useState(() => providedTypes == null);
+  const [error, setError] = useState(() =>
+    providedTypes != null && !providedTypes.some((item) => item.key === "WANTED"),
+  );
   const [retryKey, setRetryKey] = useState(0);
 
   const canonicalLabels: Record<string, string> = {"SALE":"فروش","RENT":"اجاره","WANTED":"درخواست خرید","QUOTE":"پیشنهاد قیمت","AUCTION":"مزایده","SERVICE_REQUEST":"درخواست خدمت","SERVICE_OFFER":"ارائه خدمت"};
