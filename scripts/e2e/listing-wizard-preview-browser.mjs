@@ -16,7 +16,7 @@ const outputDir = process.env.ARTIFACT_DIR || "artifacts/listing-wizard-preview"
 fs.mkdirSync(outputDir, { recursive: true });
 
 const browser = await chromium.launch({ headless: true });
-const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, javaScriptEnabled: false });
 const errors = [];
 const failedRequests = [];
 const assetResponses = [];
@@ -172,6 +172,7 @@ try {
     deviceScaleFactor: 2,
     isMobile: true,
     hasTouch: true,
+    javaScriptEnabled: false,
   });
   await mobileContext.addCookies([{
     name: "heavix-user",
