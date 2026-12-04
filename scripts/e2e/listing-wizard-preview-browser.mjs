@@ -31,6 +31,26 @@ page.on("response", response => {
 });
 
 const genericLoadingText = "در حال آماده‌سازی این بخش";
+const assertPointerReaches = async (locator, label) => {
+  await locator.scrollIntoViewIfNeeded();
+  const hit = await locator.evaluate((button) => {
+    const rect = button.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const top = document.elementFromPoint(x, y);
+    const header = document.querySelector("header");
+    return {
+      reachesButton: !!top && (top === button || button.contains(top)),
+      topElement: top?.tagName ?? null,
+      topClass: typeof top?.className === "string" ? top.className : null,
+      headerPosition: header ? getComputedStyle(header).position : null,
+      buttonRect: { x, y, width: rect.width, height: rect.height },
+    };
+  });
+  if (!hit.reachesButton) throw new Error(`${label}: pointer hit-test is intercepted: ${JSON.stringify(hit)}`);
+  if (hit.headerPosition === "fixed") throw new Error(`${label}: listing header is still fixed: ${JSON.stringify(hit)}`);
+  return hit;
+};
 const assertNoGenericLoading = async (label) => {
   const visible = await page.getByText(genericLoadingText, { exact: false }).count();
   if (visible) throw new Error(`${label}: generic deferred component placeholder is still present (${visible}).`);
@@ -77,6 +97,7 @@ try {
   // Exercise the actual Step 2 category interaction, not merely button presence.
   const firstCategory = page.locator("button[data-category-name]").first();
   const firstCategoryName = await firstCategory.getAttribute("data-category-name");
+  const rootHitTest = await assertPointerReaches(firstCategory, "Root category");
   if (!firstCategoryName) throw new Error("First category button has no accessible category name.");
   await firstCategory.click();
   await page.waitForFunction((name) => {
@@ -100,7 +121,7 @@ try {
   if (selectedRoot.pressed !== "true" || !selectedRoot.pathText?.includes(firstCategoryName)) {
     throw new Error("Step 2 category click did not update selection state: " + JSON.stringify(selectedRoot));
   }
-  fs.writeFileSync(path.join(outputDir, "step-2-category-click.json"), JSON.stringify(selectedRoot, null, 2));
+  fs.writeFileSync(path.join(outputDir, "step-2-category-click.json"), JSON.stringify({ ...selectedRoot, hitTest: rootHitTest }, null, 2));
 
   // Walk the actual cascading picker until a terminal category is selected.
   // This catches the reported case where roots render but deeper options cannot be selected.
@@ -118,6 +139,7 @@ try {
     const currentSection = sections.nth(depth);
     const option = currentSection.locator("button[data-category-id]").first();
     await option.waitFor({ state: "visible", timeout: 8000 });
+    const nestedHitTest = await assertPointerReaches(option, `Nested category depth ${depth + 1}`);
     const optionName = await option.getAttribute("data-category-name");
     const optionId = await option.getAttribute("data-category-id");
     if (!optionName || !optionId) throw new Error(`Category at depth ${depth} is missing its identity.`);
@@ -128,7 +150,7 @@ try {
       return button?.getAttribute("aria-pressed") === "true";
     }, { id: optionId, name: optionName }, { timeout: 8000 });
     await page.waitForFunction(() => !document.body.innerText.includes("در حال دریافت سطح بعدی…"), { timeout: 15000 });
-    categoryLevels.push({ depth: depth + 1, id: optionId, name: optionName, selected: true });
+    categoryLevels.push({ depth: depth + 1, id: optionId, name: optionName, selected: true, hitTest: nestedHitTest });
     const updatedSectionCount = await page.locator("main section").filter({ has: page.locator("button[data-category-id]") }).count();
     if (updatedSectionCount <= depth) {
       if (!(await nextButton.isEnabled())) {
