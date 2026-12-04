@@ -20,7 +20,7 @@ export default async function NewListingPage({
 }) {
   const params = await searchParams;
   const requestedType = typeof params.transactionType === "string" ? params.transactionType : "";
-  const requestedStep = typeof params.step === "string" ? params.step : "";
+  const requestedStep = typeof params.step === "string" ? params.step : params.selectCategoryPath ? "2" : "";
   const wantsCategoryStep = ["2", "3"].includes(requestedStep) && Boolean(requestedType);
   const submittedCategoryPath = typeof params.selectCategoryPath === "string"
     ? params.selectCategoryPath
