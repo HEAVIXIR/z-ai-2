@@ -77,9 +77,11 @@ type HeaderSiteSettings = {
 
 export default function Header({
   categories: legacyCats = [],
+  catalogRoots: providedCatalogRoots,
   siteSettings,
 }: {
   categories?: LegacyCat[];
+  catalogRoots?: TaxRoot[];
   siteSettings?: HeaderSiteSettings;
 }) {
   const [megaOpen, setMegaOpen] = useState<null | "catalog" | null>(null);
@@ -99,6 +101,7 @@ export default function Header({
   }, []);
 
   useEffect(() => {
+    if (providedCatalogRoots?.length) return;
     let alive = true;
     (async () => {
       try {
@@ -111,7 +114,7 @@ export default function Header({
       }
     })();
     return () => { alive = false; };
-  }, []);
+  }, [providedCatalogRoots]);
 
   // FIX-ADMIN-EDITABILITY — fetch public site settings only when no
   // prop was supplied. Avoids an extra request on the home page.
@@ -139,8 +142,10 @@ export default function Header({
     return () => { alive = false; };
   }, [siteSettings]);
 
-  const catalogRoots: TaxRoot[] = tax?.catalogRoots?.length
-    ? tax.catalogRoots
+  const catalogRoots: TaxRoot[] = providedCatalogRoots?.length
+    ? providedCatalogRoots
+    : tax?.catalogRoots?.length
+      ? tax.catalogRoots
     : legacyCats
         .filter((c) => !c.parentId)
         .slice(0, 8)
