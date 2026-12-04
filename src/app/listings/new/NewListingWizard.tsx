@@ -103,7 +103,7 @@ type BrandSuggestion = {
   status?: string;
 };
 
-type TaxChild = { id: string; name: string; slug: string; icon: string | null };
+type TaxChild = { id: string; name: string; nameEn?: string | null; slug: string; icon: string | null; children?: Array<{ id: string; name: string; nameEn?: string | null; slug: string; icon: string | null }> };
 type TaxRoot = {
   id: string;
   name: string;
