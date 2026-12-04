@@ -1,0 +1,86 @@
+import { chromium } from "playwright";
+import fs from "node:fs";
+import path from "node:path";
+
+const baseUrl = process.env.HEAVIX_PREVIEW_URL;
+if (!baseUrl || !baseUrl.startsWith("https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavixir.workers.dev")) {
+  throw new Error("Refusing to test anything except the approved Integration Preview URL.");
+}
+
+const outputDir = process.env.ARTIFACT_DIR || "artifacts/listing-wizard-preview";
+fs.mkdirSync(outputDir, { recursive: true });
+
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+const errors = [];
+const failedRequests = [];
+const assetResponses = [];
+page.on("pageerror", error => errors.push(`pageerror: ${error.message}`));
+page.on("console", message => {
+  if (message.type() === "error") errors.push(`console: ${message.text()}`);
+});
+page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText || "unknown" }));
+page.on("response", response => {
+  const url = response.url();
+  if (url.includes("/_next/static/")) assetResponses.push({ status: response.status(), url });
+});
+
+try {
+  const target = new URL("/listings/new", baseUrl);
+  target.searchParams.set("step", "2");
+  target.searchParams.set("transactionType", "SALE");
+  target.searchParams.set("wantedIntent", "SALE");
+  const response = await page.goto(target.toString(), { waitUntil: "domcontentloaded", timeout: 45000 });
+  if (!response) throw new Error("Step 2 navigation returned no document response.");
+  if (response.status() !== 200) throw new Error(`Step 2 document returned HTTP ${response.status()}.`);
+
+  await page.getByRole("heading", { name: "دسته‌بندی موضوع آگهی" }).waitFor({ state: "visible", timeout: 20000 });
+  await page.waitForFunction(() => {
+    const buttons = document.querySelectorAll("button[data-category-name]");
+    return buttons.length > 0 && !document.body.innerText.includes("در حال بارگذاری دسته‌بندی‌ها");
+  }, { timeout: 25000 });
+
+  const state = await page.evaluate(() => {
+    const heading = Array.from(document.querySelectorAll("h1,h2,h3")).find(el => (el.textContent || "").includes("ثبت آگهی"));
+    const categories = Array.from(document.querySelectorAll("button[data-category-name]")).map(el => ({
+      name: el.getAttribute("data-category-name"),
+      visible: !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length),
+    }));
+    const body = getComputedStyle(document.body);
+    const root = getComputedStyle(document.documentElement);
+    const main = document.querySelector("main");
+    return {
+      title: document.title,
+      bodyText: document.body.innerText.slice(0, 5000),
+      bodyBackground: body.backgroundColor,
+      bodyColor: body.color,
+      rootBackground: root.backgroundColor,
+      mainVisible: !!main && !!(main.offsetWidth || main.offsetHeight || main.getClientRects().length),
+      headingVisible: !!heading && !!(heading.offsetWidth || heading.offsetHeight || heading.getClientRects().length),
+      categoryCount: categories.length,
+      visibleCategoryCount: categories.filter(item => item.visible).length,
+      categories: categories.slice(0, 20),
+      stylesheets: Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(link => link.href),
+      scripts: Array.from(document.querySelectorAll("script[src]")).map(script => script.src).filter(Boolean),
+      loadingVisible: document.body.innerText.includes("در حال بارگذاری دسته‌بندی‌ها"),
+    };
+  });
+
+  await page.screenshot({ path: path.join(outputDir, "listing-step-2.png"), fullPage: true });
+  const cssFailures = assetResponses.filter(item => item.status >= 400 && item.url.includes(".css"));
+  const jsFailures = assetResponses.filter(item => item.status >= 400 && item.url.includes(".js"));
+  const report = { url: target.toString(), documentStatus: response.status(), state, assetResponses, cssFailures, jsFailures, errors, failedRequests };
+  fs.writeFileSync(path.join(outputDir, "report.json"), JSON.stringify(report, null, 2));
+
+  if (!state.mainVisible || !state.headingVisible) throw new Error("Step 2 main content is not visible.");
+  if (state.categoryCount === 0 || state.visibleCategoryCount === 0) throw new Error("Step 2 taxonomy buttons did not render visibly.");
+  if (state.loadingVisible) throw new Error("Step 2 is still stuck on the taxonomy loading state.");
+  if (cssFailures.length || jsFailures.length) throw new Error("One or more Next.js CSS/JS assets returned an HTTP error.");
+  if (errors.length) throw new Error("Browser reported runtime/console errors: " + errors.join(" | "));
+  console.log(JSON.stringify(report, null, 2));
+} catch (error) {
+  await page.screenshot({ path: path.join(outputDir, "listing-step-2-failure.png"), fullPage: true }).catch(() => {});
+  throw error;
+} finally {
+  await browser.close();
+}
