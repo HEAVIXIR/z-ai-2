@@ -19,7 +19,10 @@ describe("Listing transaction type picker contract", () => {
     expect(source).toContain('item.key === "WANTED"');
     expect(source).toContain('"WANTED":"درخواست خرید"');
     expect(source).not.toMatch(/if\s*\(!value\s*&&[\s\S]*?onChange\(sale\.key\)/);
-    expect(source).toContain('onClick={() => onChange(t.key)}');
+    expect(source).toContain('type="radio"');
+    expect(source).toContain('name="transactionType"');
+    expect(source).toContain('checked={active}');
+    expect(source).toContain('onChange={() => onChange(t.key)}');
   });
 
   it("offers retry controls when the API fails or returns no active types", () => {
