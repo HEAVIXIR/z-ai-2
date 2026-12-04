@@ -74,6 +74,34 @@ try {
   }, { timeout: 25000 });
   await assertNoGenericLoading("Direct Step 2 load");
 
+  // Exercise the actual Step 2 category interaction, not merely button presence.
+  const firstCategory = page.locator("button[data-category-name]").first();
+  const firstCategoryName = await firstCategory.getAttribute("data-category-name");
+  if (!firstCategoryName) throw new Error("First category button has no accessible category name.");
+  await firstCategory.click();
+  await page.waitForFunction((name) => {
+    const button = Array.from(document.querySelectorAll("button[data-category-name]"))
+      .find(item => item.getAttribute("data-category-name") === name);
+    return button?.getAttribute("aria-pressed") === "true";
+  }, firstCategoryName, { timeout: 8000 });
+  await page.getByText("مسیر انتخاب‌شده:", { exact: false }).waitFor({ state: "visible", timeout: 8000 });
+  const selectedRoot = await page.evaluate((name) => {
+    const button = Array.from(document.querySelectorAll("button[data-category-name]"))
+      .find(item => item.getAttribute("data-category-name") === name);
+    return {
+      name,
+      pressed: button?.getAttribute("aria-pressed"),
+      pathText: Array.from(document.querySelectorAll("div"))
+        .map(item => item.innerText)
+        .find(value => value.startsWith("مسیر انتخاب‌شده:")) ?? null,
+      categoryCount: document.querySelectorAll("button[data-category-name]").length,
+    };
+  }, firstCategoryName);
+  if (selectedRoot.pressed !== "true" || !selectedRoot.pathText?.includes(firstCategoryName)) {
+    throw new Error("Step 2 category click did not update selection state: " + JSON.stringify(selectedRoot));
+  }
+  fs.writeFileSync(path.join(outputDir, "step-2-category-click.json"), JSON.stringify(selectedRoot, null, 2));
+
   const state = await page.evaluate(() => {
     const heading = Array.from(document.querySelectorAll("h1,h2,h3")).find(el => (el.textContent || "").includes("ثبت آگهی"));
     const categories = Array.from(document.querySelectorAll("button[data-category-name]")).map(el => ({
