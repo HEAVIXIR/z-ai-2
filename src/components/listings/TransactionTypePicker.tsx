@@ -189,6 +189,7 @@ export default function TransactionTypePicker({
         return (
           <label
             key={t.id}
+            onClick={() => onChange(t.key)}
             className={`group relative flex cursor-pointer flex-col items-center gap-2 rounded-2xl border p-4 text-center transition-all has-[:checked]:border-[#F58220] has-[:checked]:bg-[#F58220]/10 has-[:checked]:shadow-[0_8px_30px_-12px_rgba(245,130,32,0.45)] ${
               active
                 ? "border-[#F58220] bg-[#F58220]/10 shadow-[0_8px_30px_-12px_rgba(245,130,32,0.45)]"
