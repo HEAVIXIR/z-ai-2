@@ -46,3 +46,5 @@ jobs:
           path: artifacts/listing-wizard-preview/
           if-no-files-found: warn
           retention-days: 7
+
+# Trigger a fresh read-only Chromium acceptance against the latest Integration Preview deployment.
