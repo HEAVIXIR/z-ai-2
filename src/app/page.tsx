@@ -34,6 +34,7 @@ import {
   getCachedTopBrands,
   getCachedHomePageSections,
   getCachedCatalogCategories,
+  getCachedL1Children,
   getCachedHomeCategoryConfig,
   getCachedSiteSettings,
   getCachedBrandCount,
