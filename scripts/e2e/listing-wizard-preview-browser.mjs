@@ -102,6 +102,46 @@ try {
   }
   fs.writeFileSync(path.join(outputDir, "step-2-category-click.json"), JSON.stringify(selectedRoot, null, 2));
 
+  // Walk the actual cascading picker until a terminal category is selected.
+  // This catches the reported case where roots render but deeper options cannot be selected.
+  const categoryLevels = [];
+  const nextButton = page.getByRole("button", { name: "مرحله بعد" });
+  for (let depth = 1; depth <= 6; depth++) {
+    const sections = page.locator("main section").filter({ has: page.locator("button[data-category-id]") });
+    const sectionCount = await sections.count();
+    if (sectionCount <= depth) {
+      if (!(await nextButton.isEnabled())) {
+        throw new Error(`Category path stopped at depth ${depth} without enabling Step 2 continuation.`);
+      }
+      break;
+    }
+    const currentSection = sections.nth(depth);
+    const option = currentSection.locator("button[data-category-id]").first();
+    await option.waitFor({ state: "visible", timeout: 8000 });
+    const optionName = await option.getAttribute("data-category-name");
+    const optionId = await option.getAttribute("data-category-id");
+    if (!optionName || !optionId) throw new Error(`Category at depth ${depth} is missing its identity.`);
+    await option.click();
+    await page.waitForFunction(({ id, name }) => {
+      const button = Array.from(document.querySelectorAll("button[data-category-id]"))
+        .find(item => item.getAttribute("data-category-id") === id && item.getAttribute("data-category-name") === name);
+      return button?.getAttribute("aria-pressed") === "true";
+    }, { id: optionId, name: optionName }, { timeout: 8000 });
+    await page.waitForFunction(() => !document.body.innerText.includes("در حال دریافت سطح بعدی…"), { timeout: 15000 });
+    categoryLevels.push({ depth: depth + 1, id: optionId, name: optionName, selected: true });
+    const updatedSectionCount = await page.locator("main section").filter({ has: page.locator("button[data-category-id]") }).count();
+    if (updatedSectionCount <= depth) {
+      if (!(await nextButton.isEnabled())) {
+        throw new Error(`Terminal category "${optionName}" was clicked but Step 2 continuation stayed disabled.`);
+      }
+      break;
+    }
+  }
+  if (!(await nextButton.isEnabled())) {
+    throw new Error("No terminal category selection enabled the Step 2 Next button: " + JSON.stringify(categoryLevels));
+  }
+  fs.writeFileSync(path.join(outputDir, "step-2-category-cascade.json"), JSON.stringify({ root: selectedRoot, levels: categoryLevels, nextEnabled: true }, null, 2));
+
   const state = await page.evaluate(() => {
     const heading = Array.from(document.querySelectorAll("h1,h2,h3")).find(el => (el.textContent || "").includes("ثبت آگهی"));
     const categories = Array.from(document.querySelectorAll("button[data-category-name]")).map(el => ({
