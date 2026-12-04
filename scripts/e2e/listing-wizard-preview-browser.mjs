@@ -198,6 +198,7 @@ try {
   const saleRadio = page.locator('input[name="transactionType"][value="SALE"]');
   await saleRadio.waitFor({ state: "attached", timeout: 20000 });
   await page.locator("label").filter({ has: saleRadio }).click();
+  await page.waitForFunction(() => document.querySelector('input[name="transactionType"][value="SALE"]')?.checked === true, null, { timeout: 5000 });
   await page.getByRole("button", { name: "مرحله بعد" }).click();
   await page.waitForURL(url => url.pathname === "/listings/new" && url.searchParams.get("step") === "2", { timeout: 25000 });
   await page.getByRole("heading", { name: "دسته‌بندی موضوع آگهی" }).waitFor({ state: "visible", timeout: 20000 });
