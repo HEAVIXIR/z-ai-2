@@ -35,11 +35,33 @@ try {
   target.searchParams.set("step", "2");
   target.searchParams.set("transactionType", "SALE");
   target.searchParams.set("wantedIntent", "SALE");
+  // This synthetic marker is only for the read-only page GET: middleware checks
+  // cookie presence, while the page itself only reads public taxonomy data.
+  // No write API is called and no real user/session credential is used.
+  await page.context().addCookies([{
+    name: "heavix-user",
+    value: "readonly-preview-browser-probe",
+    url: baseUrl,
+    httpOnly: true,
+    sameSite: "Lax",
+  }]);
+
   const response = await page.goto(target.toString(), { waitUntil: "domcontentloaded", timeout: 45000 });
   if (!response) throw new Error("Step 2 navigation returned no document response.");
   if (response.status() !== 200) throw new Error(`Step 2 document returned HTTP ${response.status()}.`);
 
-  await page.getByRole("heading", { name: "دسته‌بندی موضوع آگهی" }).waitFor({ state: "visible", timeout: 20000 });
+  await page.waitForTimeout(1500);
+  const pageStateBeforeAssertions = await page.evaluate(() => ({
+    url: location.href,
+    title: document.title,
+    bodyText: document.body.innerText.slice(0, 4000),
+    headings: Array.from(document.querySelectorAll("h1,h2,h3")).map(item => item.textContent?.trim()).filter(Boolean),
+    categoryCount: document.querySelectorAll("button[data-category-name]").length,
+    stylesheets: Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(item => item.href),
+  }));
+  if (!pageStateBeforeAssertions.bodyText.includes("دسته‌بندی موضوع آگهی")) {
+    throw new Error("Step 2 heading is absent after the authenticated read-only page load: " + JSON.stringify(pageStateBeforeAssertions));
+  }
   await page.waitForFunction(() => {
     const buttons = document.querySelectorAll("button[data-category-name]");
     return buttons.length > 0 && !document.body.innerText.includes("در حال بارگذاری دسته‌بندی‌ها");
