@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { getListingTaxonomy } from "@/lib/listing-taxonomy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
