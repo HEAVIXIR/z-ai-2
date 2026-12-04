@@ -18,4 +18,10 @@ describe("listings page query parallelism contract", () => {
     expect(source).toContain("const cities = selectedProvince?.cities ?? []");
     expect(source).not.toContain("const province = await db.province.findUnique(");
   });
+
+  it("loads category filter metadata concurrently with the listing rows", () => {
+    expect(source).toContain("const filterableAttrsPromise: Promise<FilterableAttr[]>");
+    expect(source).toContain("const [rows, filterableAttrs] = await Promise.all([");
+    expect(source).toContain("filterableAttrsPromise,");
+  });
 });
