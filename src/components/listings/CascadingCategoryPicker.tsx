@@ -15,12 +15,27 @@ type Props = {
   roots: CategoryPathItem[];
   value: string;
   selectedPath?: CategoryPathItem[];
+  transactionType?: string;
+  wantedIntent?: string;
   onChange: (id: string, path: CategoryPathItem[]) => void;
 };
 
-export default function CascadingCategoryPicker({ roots, value, selectedPath, onChange }: Props) {
-  const [path, setPath] = useState<CategoryPathItem[]>([]);
-  const [childrenByParent, setChildrenByParent] = useState<Record<string, CategoryPathItem[]>>({});
+export default function CascadingCategoryPicker({
+  roots,
+  value,
+  selectedPath,
+  transactionType = "SALE",
+  wantedIntent = "SALE",
+  onChange,
+}: Props & { transactionType?: string; wantedIntent?: string }) {
+  const [path, setPath] = useState<CategoryPathItem[]>(selectedPath ?? []);
+  const [childrenByParent, setChildrenByParent] = useState<Record<string, CategoryPathItem[]>>(() =>
+    Object.fromEntries(
+      (selectedPath ?? [])
+        .filter((item) => Array.isArray(item.children))
+        .map((item) => [item.id, item.children ?? []]),
+    ),
+  );
   const [loadingParent, setLoadingParent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
@@ -130,8 +145,15 @@ export default function CascadingCategoryPicker({ roots, value, selectedPath, on
               {options.map((option) => (
                 <button
                   key={option.id}
-                  type="button"
-                  onClick={() => void select(option, level)}
+                  type="submit"
+                  name="selectCategoryPath"
+                  value={[...path.slice(0, level), option].map((item) => item.id).join(",")}
+                  onClick={(event) => {
+                    // When hydrated, keep the interaction local. Before hydration,
+                    // the native GET form submits this path for server restoration.
+                    event.preventDefault();
+                    void select(option, level);
+                  }}
                   aria-pressed={selectedId === option.id}
                   data-category-name={option.name}
                   data-category-id={option.id}
