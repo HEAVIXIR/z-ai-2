@@ -15,8 +15,6 @@ type Props = {
   roots: CategoryPathItem[];
   value: string;
   selectedPath?: CategoryPathItem[];
-  transactionType?: string;
-  wantedIntent?: string;
   onChange: (id: string, path: CategoryPathItem[]) => void;
 };
 
@@ -24,10 +22,8 @@ export default function CascadingCategoryPicker({
   roots,
   value,
   selectedPath,
-  transactionType = "SALE",
-  wantedIntent = "SALE",
   onChange,
-}: Props & { transactionType?: string; wantedIntent?: string }) {
+}: Props) {
   const [path, setPath] = useState<CategoryPathItem[]>(selectedPath ?? []);
   const [childrenByParent, setChildrenByParent] = useState<Record<string, CategoryPathItem[]>>(() =>
     Object.fromEntries(
