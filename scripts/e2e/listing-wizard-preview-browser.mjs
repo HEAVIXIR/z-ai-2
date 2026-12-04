@@ -30,6 +30,12 @@ page.on("response", response => {
   if (url.includes("/_next/static/")) assetResponses.push({ status: response.status(), url });
 });
 
+const genericLoadingText = "در حال آماده‌سازی این بخش";
+const assertNoGenericLoading = async (label) => {
+  const visible = await page.getByText(genericLoadingText, { exact: false }).count();
+  if (visible) throw new Error(`${label}: generic deferred component placeholder is still present (${visible}).`);
+};
+
 try {
   const target = new URL("/listings/new", baseUrl);
   target.searchParams.set("step", "2");
@@ -50,7 +56,7 @@ try {
   if (!response) throw new Error("Step 2 navigation returned no document response.");
   if (response.status() !== 200) throw new Error(`Step 2 document returned HTTP ${response.status()}.`);
 
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(1000);
   const pageStateBeforeAssertions = await page.evaluate(() => ({
     url: location.href,
     title: document.title,
@@ -66,6 +72,7 @@ try {
     const buttons = document.querySelectorAll("button[data-category-name]");
     return buttons.length > 0 && !document.body.innerText.includes("در حال بارگذاری دسته‌بندی‌ها");
   }, { timeout: 25000 });
+  await assertNoGenericLoading("Direct Step 2 load");
 
   const state = await page.evaluate(() => {
     const heading = Array.from(document.querySelectorAll("h1,h2,h3")).find(el => (el.textContent || "").includes("ثبت آگهی"));
@@ -90,6 +97,7 @@ try {
       stylesheets: Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(link => link.href),
       scripts: Array.from(document.querySelectorAll("script[src]")).map(script => script.src).filter(Boolean),
       loadingVisible: document.body.innerText.includes("در حال بارگذاری دسته‌بندی‌ها"),
+      genericDeferredLoadingVisible: document.body.innerText.includes("در حال آماده‌سازی این بخش"),
     };
   });
 
@@ -104,14 +112,16 @@ try {
   await page.waitForURL(url => url.pathname === "/listings/new" && url.searchParams.get("step") === "2", { timeout: 25000 });
   await page.getByRole("heading", { name: "دسته‌بندی موضوع آگهی" }).waitFor({ state: "visible", timeout: 20000 });
   await page.waitForFunction(() => document.querySelectorAll("button[data-category-name]").length > 0 && !document.body.innerText.includes("در حال بارگذاری دسته‌بندی‌ها"), null, { timeout: 25000 });
+  await assertNoGenericLoading("Step 1 to Step 2 navigation");
   const flow = await page.evaluate(() => ({
     url: location.href,
     categoryCount: document.querySelectorAll("button[data-category-name]").length,
     visibleCategoryCount: Array.from(document.querySelectorAll("button[data-category-name]")).filter(item => !!(item.offsetWidth || item.offsetHeight || item.getClientRects().length)).length,
     loadingVisible: document.body.innerText.includes("در حال بارگذاری دسته‌بندی‌ها"),
+    genericDeferredLoadingVisible: document.body.innerText.includes("در حال آماده‌سازی این بخش"),
   }));
-  if (flow.categoryCount === 0 || flow.visibleCategoryCount === 0 || flow.loadingVisible) {
-    throw new Error("Native Step 1 to Step 2 navigation did not render categories: " + JSON.stringify(flow));
+  if (flow.categoryCount === 0 || flow.visibleCategoryCount === 0 || flow.loadingVisible || flow.genericDeferredLoadingVisible) {
+    throw new Error("Native Step 1 to Step 2 navigation did not render categories immediately: " + JSON.stringify(flow));
   }
   fs.writeFileSync(path.join(outputDir, "step-1-to-step-2-flow.json"), JSON.stringify(flow, null, 2));
   await page.screenshot({ path: path.join(outputDir, "listing-step-1-to-step-2.png"), fullPage: true });
@@ -123,7 +133,7 @@ try {
 
   if (!state.mainVisible || !state.headingVisible) throw new Error("Step 2 main content is not visible.");
   if (state.categoryCount === 0 || state.visibleCategoryCount === 0) throw new Error("Step 2 taxonomy buttons did not render visibly.");
-  if (state.loadingVisible) throw new Error("Step 2 is still stuck on the taxonomy loading state.");
+  if (state.loadingVisible || state.genericDeferredLoadingVisible) throw new Error("Step 2 is still stuck on a loading placeholder.");
   if (cssFailures.length || jsFailures.length) throw new Error("One or more Next.js CSS/JS assets returned an HTTP error.");
   if (errors.length) throw new Error("Browser reported runtime/console errors: " + errors.join(" | "));
   console.log(JSON.stringify(report, null, 2));
