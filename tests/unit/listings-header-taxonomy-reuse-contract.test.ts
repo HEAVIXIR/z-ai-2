@@ -21,8 +21,8 @@ describe("listings header taxonomy reuse contract", () => {
 
   it("skips the duplicate header taxonomy request when server data is supplied", () => {
     expect(headerSource).toContain("catalogRoots: providedCatalogRoots");
-    expect(headerSource).toContain("if (providedCatalogRoots?.length) return;");
-    expect(headerSource).toContain("}, [providedCatalogRoots]);");
+    expect(headerSource).toContain("if (providedCatalogRoots?.length || (deferNonessentialDataUntilInteraction && !headerDataRequested)) return;");
+    expect(headerSource).toContain("}, [providedCatalogRoots, deferNonessentialDataUntilInteraction, headerDataRequested]);");
     expect(headerSource).toContain("providedCatalogRoots?.length");
   });
 
