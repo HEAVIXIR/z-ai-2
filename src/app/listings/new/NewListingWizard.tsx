@@ -824,7 +824,7 @@ export default function NewListingWizard({ initialTransactionTypes }: { initialT
 
   return (
     <div className="site-theme flex min-h-screen flex-col bg-[#0b0b0b]">
-      <Header categories={[]} />
+      <Header categories={[]} deferNonessentialDataUntilInteraction />
 
       <main className="flex-1 pt-32">
         <div className="mx-auto max-w-[1120px] px-4 pb-16 lg:px-6">
