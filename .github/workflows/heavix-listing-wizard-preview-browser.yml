@@ -1,9 +1,9 @@
 name: HEAVIX Listing Step 2 Preview Browser Acceptance
 
 on:
-  pull_request:
+  push:
     branches:
-      - integration/preview-readiness-workerd-2026-11-15
+      - test/listing-wizard-preview-browser-acceptance-2026-12-04
     paths:
       - .github/workflows/heavix-listing-wizard-preview-browser.yml
       - scripts/e2e/listing-wizard-preview-browser.mjs
@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: heavix-listing-wizard-preview-browser-${{ github.event.pull_request.number }}
+  group: heavix-listing-wizard-preview-browser-acceptance
   cancel-in-progress: false
 
 jobs:
