@@ -1,6 +1,11 @@
-import { chromium } from "playwright";
+import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
+
+const require = createRequire(import.meta.url);
+const playwrightInstallDir = process.env.PLAYWRIGHT_INSTALL_DIR;
+if (!playwrightInstallDir) throw new Error("PLAYWRIGHT_INSTALL_DIR is required.");
+const { chromium } = require(path.join(playwrightInstallDir, "playwright"));
 
 const baseUrl = process.env.HEAVIX_PREVIEW_URL;
 if (!baseUrl || !baseUrl.startsWith("https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavixir.workers.dev")) {
