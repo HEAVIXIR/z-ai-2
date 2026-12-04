@@ -15,15 +15,20 @@ export default async function NewListingPage({
     transactionType?: string | string[];
     wantedIntent?: string | string[];
     categoryPath?: string | string[];
+    selectCategoryPath?: string | string[];
   }>;
 }) {
   const params = await searchParams;
   const requestedType = typeof params.transactionType === "string" ? params.transactionType : "";
   const requestedStep = typeof params.step === "string" ? params.step : "";
   const wantsCategoryStep = ["2", "3"].includes(requestedStep) && Boolean(requestedType);
-  const requestedCategoryPath = typeof params.categoryPath === "string"
-    ? params.categoryPath.split(",").map((id) => id.trim()).filter(Boolean).slice(0, 6)
-    : [];
+  const submittedCategoryPath = typeof params.selectCategoryPath === "string"
+    ? params.selectCategoryPath
+    : typeof params.categoryPath === "string"
+      ? params.categoryPath
+      : "";
+  const requestedCategoryPath = submittedCategoryPath
+    .split(",").map((id) => id.trim()).filter(Boolean).slice(0, 6);
   const expectedLayer = categoryLayerForTransactionType(requestedType) === "SERVICE" ? "SERVICE" : "CATALOG";
 
   // Step 1 stays lean. When a valid Step 2 navigation is requested, load its
