@@ -104,7 +104,7 @@ describe("Listing wizard server-render boundary", () => {
     expect(route).not.toContain('from "@/lib/db"');
     expect(route).not.toContain("await db.transactionType.findMany");
     expect(route).toContain("getListingTaxonomy()");
-    expect(route).toContain("wantsStepTwo");
+    expect(route).toContain("wantsCategoryStep");
     expect(route).toContain("initialTaxonomy={initialTaxonomy}");
     expect(route).toContain("initialTransactionTypes={initialTransactionTypes}");
     expect(route).toContain("initialStep={initialStep}");
@@ -120,9 +120,11 @@ describe("Listing wizard server-render boundary", () => {
     expect(picker).toContain("onClick={() => onChange(t.key)}");
     expect(picker).toContain("has-[:checked]:border-[#F58220]");
     expect(wizard).toContain('method="get"');
-    expect(wizard).toContain('type={step === 1 ? "submit" : "button"}');
-    expect(wizard).toContain('name={step === 1 ? "step" : undefined}');
-    expect(route).toContain("wantsStepTwo && validTransactionType ? 2 : 1");
+    expect(wizard).toContain('type={step <= 2 ? "submit" : "button"}');
+    expect(wizard).toContain('name={step <= 2 ? "step" : undefined}');
+    expect(wizard).toContain('value={step === 1 ? "2" : step === 2 ? "3" : undefined}');
+    expect(route).toContain("wantsCategoryStep && validTransactionType");
+    expect(route).toContain("getListingCategoryPath(requestedCategoryPath, expectedLayer)");
     expect(route).toContain("getListingTaxonomy().catch(() => null as ListingTaxonomyPayload | null)");
     expect(wizard).toContain("initialTaxonomy && taxonomyRetryKey === 0");
     expect(wizard).toContain("initialTaxonomy?.catalogRoots ?? []");
