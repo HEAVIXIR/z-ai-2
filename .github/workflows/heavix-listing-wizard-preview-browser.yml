@@ -48,3 +48,5 @@ jobs:
           retention-days: 7
 
 # Trigger a fresh read-only Chromium acceptance against the latest Integration Preview deployment.
+
+# Re-run the browser acceptance with mobile touch coverage for the same read-only Preview.
