@@ -135,3 +135,74 @@ export async function getListingTaxonomy(): Promise<ListingTaxonomyPayload> {
     serviceTypes,
   };
 }
+
+export type ListingCategoryPathNode = ListingTaxonomyChild & {
+  children: ListingTaxonomyChild[];
+};
+
+/**
+ * Resolve a category path for the native Step 2 navigation fallback.
+ * Every id must be active, belong to the requested layer, and be a direct
+ * child of the preceding id. The final node's children determine whether it
+ * can be submitted as a terminal category.
+ */
+export async function getListingCategoryPath(
+  ids: string[],
+  layer: "CATALOG" | "SERVICE",
+): Promise<ListingCategoryPathNode[]> {
+  if (ids.length === 0 || ids.length > 8) return [];
+
+  const uniqueIds = [...new Set(ids)];
+  if (uniqueIds.length !== ids.length) return [];
+
+  const categories = await db.category.findMany({
+    where: {
+      id: { in: uniqueIds },
+      active: true,
+      layer,
+    },
+    select: {
+      id: true,
+      name: true,
+      nameEn: true,
+      slug: true,
+      icon: true,
+      parentId: true,
+      level: true,
+      children: {
+        where: { active: true },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        select: { id: true, name: true, nameEn: true, slug: true, icon: true },
+      },
+    },
+  });
+
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  const path: ListingCategoryPathNode[] = [];
+  let expectedParentId: string | null = null;
+
+  for (const id of ids) {
+    const category = byId.get(id);
+    if (!category || category.parentId !== expectedParentId) return [];
+    if (path.length === 0 && category.level !== 0) return [];
+
+    path.push({
+      id: category.id,
+      name: category.name,
+      nameEn: category.nameEn,
+      slug: category.slug,
+      icon: category.icon,
+      children: category.children.map((child) => ({
+        id: child.id,
+        name: child.name,
+        nameEn: child.nameEn,
+        slug: child.slug,
+        icon: child.icon,
+      })),
+    });
+    expectedParentId = category.id;
+  }
+
+  return path;
+}
+
