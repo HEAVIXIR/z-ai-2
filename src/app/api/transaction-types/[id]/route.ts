@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdminPermission } from "@/lib/auth-helpers/require-admin";
 import { checkCsrf } from "@/lib/csrf";
+import { invalidateActiveTransactionTypesCache } from "@/lib/transaction-type-cache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,6 +53,7 @@ export async function PATCH(req: Request, { params }: Args) {
     }
 
     const type = await db.transactionType.update({ where: { id }, data });
+    invalidateActiveTransactionTypesCache();
     return NextResponse.json({ ok: true, type });
   } catch (error: any) {
     if (error?.code === "P2002") return NextResponse.json({ error: "این کلید قبلاً استفاده شده است." }, { status: 409 });
@@ -79,6 +81,7 @@ export async function DELETE(req: Request, { params }: Args) {
     }
 
     await db.transactionType.delete({ where: { id } });
+    invalidateActiveTransactionTypesCache();
     return NextResponse.json({ ok: true });
   } catch (error: any) {
     return NextResponse.json({ error: error?.message ?? "حذف نوع معامله ناموفق بود." }, { status: 500 });

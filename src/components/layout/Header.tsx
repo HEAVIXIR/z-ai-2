@@ -60,8 +60,6 @@ type LegacyCat = {
 
 type TaxonomyPayload = {
   catalogRoots: TaxRoot[];
-  marketplaceRoots: TaxRoot[];
-  serviceRoots: TaxRoot[];
 };
 
 /* FIX-ADMIN-EDITABILITY — optional site-settings prop. The home page
@@ -79,9 +77,11 @@ type HeaderSiteSettings = {
 
 export default function Header({
   categories: legacyCats = [],
+  catalogRoots: providedCatalogRoots,
   siteSettings,
 }: {
   categories?: LegacyCat[];
+  catalogRoots?: TaxRoot[];
   siteSettings?: HeaderSiteSettings;
 }) {
   const [megaOpen, setMegaOpen] = useState<null | "catalog" | null>(null);
@@ -101,10 +101,11 @@ export default function Header({
   }, []);
 
   useEffect(() => {
+    if (providedCatalogRoots?.length) return;
     let alive = true;
     (async () => {
       try {
-        const res = await fetch("/api/taxonomy", { cache: "no-store" });
+        const res = await fetch("/api/taxonomy?scope=header", { cache: "no-store" });
         if (!res.ok) return;
         const data = (await res.json()) as TaxonomyPayload;
         if (alive) setTax(data);
@@ -113,7 +114,7 @@ export default function Header({
       }
     })();
     return () => { alive = false; };
-  }, []);
+  }, [providedCatalogRoots]);
 
   // FIX-ADMIN-EDITABILITY — fetch public site settings only when no
   // prop was supplied. Avoids an extra request on the home page.
@@ -141,8 +142,10 @@ export default function Header({
     return () => { alive = false; };
   }, [siteSettings]);
 
-  const catalogRoots: TaxRoot[] = tax?.catalogRoots?.length
-    ? tax.catalogRoots
+  const catalogRoots: TaxRoot[] = providedCatalogRoots?.length
+    ? providedCatalogRoots
+    : tax?.catalogRoots?.length
+      ? tax.catalogRoots
     : legacyCats
         .filter((c) => !c.parentId)
         .slice(0, 8)

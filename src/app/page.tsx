@@ -28,13 +28,13 @@ import ScrollReveal from "@/components/ScrollReveal";
 import { getActiveStats } from "@/lib/site-stats";
 import HomepageSectionFrame from "@/components/home/HomepageSectionFrame";
 import { mergeHomepageSections } from "@/lib/homepage/sections";
-import { selectVerifiedListings } from "@/lib/homepage/verified-selection";
 import { withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
 import { createHomepageStageTimer } from "@/lib/homepage-stage-diagnostics";
 import {
   getCachedTopBrands,
   getCachedHomePageSections,
   getCachedCatalogCategories,
+  getCachedL1Children,
   getCachedHomeCategoryConfig,
   getCachedSiteSettings,
   getCachedBrandCount,
@@ -42,8 +42,6 @@ import {
   getCachedArticles,
   getCachedHotSearches,
   getCachedHeroConfig,
-  getCachedMachineryRoot,
-  getCachedL1Children,
   getCachedBrandDisplayIds,
   getCachedFeaturedBrandIds,
   getCachedTrustedBrands,
@@ -82,18 +80,13 @@ export default async function HomePage() {
   // the sequential round-trips from 3 to 2 (batch 3 depends on
   // results from batch 1+2, so it must remain separate).
   //
-  // DETERMINISTIC VERIFIED SECTION: The verified section uses TWO
-  // parallel queries inside this Promise.all — one strict (verified:true,
-  // take:8) and one inclusive (no verified filter, take:8). The admin
-  // setting siteSettings.verifiedSectionVerifiedOnly selects which set
-  // is rendered AFTER the Promise.all resolves. This preserves the
-  // admin-configured behavior WITHOUT adding a sequential round-trip,
-  // AND eliminates the prior pool-of-20 limitation where fewer than 8
-  // verified listings could appear when the newest 20 published listings
-  // were mostly unverified. Each query already constrains take:8 at the
-  // DB level, so the result is deterministic.
+  // The verified-section query runs in batch 2, after the admin setting
+  // is known. It fetches exactly one configured set (verified-only by
+  // default, or all published listings when the setting is disabled), with
+  // take:8 at the DB level. This preserves the deterministic result while
+  // avoiding the previous pair of near-duplicate listing queries.
   const [allBrands, allCategories, homeCategoryConfigRow, siteSettings,
-    featuredRows, verifiedStrictRows, verifiedInclusiveRows, latestRows,
+    featuredRows, latestRows,
     listingStatsRows, brandCount,
     requestRows, articleRows, hotSearchRows, homeSections, heroConfig,
   ] = await Promise.all([
@@ -106,26 +99,6 @@ export default async function HomePage() {
       orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
       take: 8,
       include: listingInclude,
-    })),
-    // DETERMINISTIC verified section — two parallel queries replace the
-    // fixed 20-row pool. The strict query filters verified:true at the DB
-    // level (take:8); the inclusive query has no verified filter (take:8).
-    // The admin setting selects which set is used after siteSettings
-    // resolves (see selectVerifiedListings below) — no sequential
-    // round-trip added. This eliminates the pool-of-20 limitation where
-    // fewer than 8 verified listings appeared when the newest 20 were
-    // mostly unverified.
-    withHomepageQueryDiagnostics("listing.verified-strict", () => db.listing.findMany({
-      where: { status: "PUBLISHED", verified: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
-      take: 8,
-      include: listingInclude as any,
-    })),
-    withHomepageQueryDiagnostics("listing.verified-inclusive", () => db.listing.findMany({
-      where: { status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
-      take: 8,
-      include: listingInclude as any,
     })),
     withHomepageQueryDiagnostics("listing.latest", () => db.listing.findMany({
       where: { status: "PUBLISHED", showInLatest: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
@@ -160,16 +133,6 @@ export default async function HomePage() {
     parentId: homeCategoryConfigRow?.homeCategoryParentId ?? null,
   };
   const verifiedOnlyFlag = siteSettings?.verifiedSectionVerifiedOnly ?? true;
-  // Select the deterministic verified-section listings based on the admin
-  // setting. Both candidate sets were already fetched in parallel (batch 1)
-  // and constrained to take:8 at the DB level — no JS filtering or slicing
-  // is needed. This guarantees 8 cards (or fewer only when the DB genuinely
-  // has fewer qualifying rows).
-  const verifiedRowsTrimmed = selectVerifiedListings(
-    verifiedStrictRows,
-    verifiedInclusiveRows,
-    verifiedOnlyFlag,
-  );
   const resolvedHomeSections = mergeHomepageSections(homeSections);
   stageTimer.mark("transform1");
 
@@ -182,15 +145,27 @@ export default async function HomePage() {
     heroConfig?.cardExclusiveListingId,
   ].filter((id): id is string => typeof id === "string" && id.length > 0);
 
-  const [machineCategoryCards, trustedBrandRows, activeStats, heroCardListingRows] = await Promise.all([
+  const [machineCategoryCards, trustedBrandRows, activeStats, heroCardListingRows, verifiedRows] = await Promise.all([
     withHomepageQueryDiagnostics("category.machine-cards", async (): Promise<MachineCategoryCard[]> => {
-      const machinery = await withHomepageQueryDiagnostics("category.machinery-root", getCachedMachineryRoot);
+      // The catalog query in batch 1 already contains the machinery root.
+      // Reuse it instead of performing a separate root lookup.
+      const machinery = allCategories.find((category) => category.slug === "machinery");
       if (!machinery) return [];
       const parentId =
         homeCategoryConfig.generation === 2 && homeCategoryConfig.parentId
           ? homeCategoryConfig.parentId
           : machinery.id;
-      const rows = await withHomepageQueryDiagnostics("category.l1-children", () => getCachedL1Children(parentId));
+
+      // Generation 1 is the machinery root's direct children, already present
+      // in allCategories. Generation 2 may target a configured parent outside
+      // the fetched catalog result, so retain the original scoped query there.
+      const rows = parentId === machinery.id
+        ? allCategories
+            .filter((category) => category.parentId === parentId)
+            .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "fa"))
+            .slice(0, 12)
+        : await withHomepageQueryDiagnostics("category.l1-children", () => getCachedL1Children(parentId));
+
       return rows.map((c) => ({
         id: c.id,
         name: c.name,
@@ -226,6 +201,19 @@ export default async function HomePage() {
           },
         }))
       : Promise.resolve([]),
+    // Fetch only the verified-section variant selected by the admin setting.
+    // This replaces two parallel listing reads with one read in the existing
+    // dependent batch, preserving the same result and the same two-batch flow.
+    withHomepageQueryDiagnostics("listing.verified-section", () => db.listing.findMany({
+      where: {
+        status: "PUBLISHED",
+        ...(verifiedOnlyFlag ? { verified: true } : {}),
+        listingType: { in: [...SUPPLY_LISTING_TYPES] },
+      },
+      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
+      take: 8,
+      include: listingInclude as any,
+    })),
   ]);
   stageTimer.mark("batch2");
   const trustedBrands: TrustedBrand[] = trustedBrandRows.map((b) => ({
@@ -277,7 +265,7 @@ export default async function HomePage() {
   // The shared listingInclude is validated against Prisma above. Narrow the
   // three Promise.all result arrays to that exact relation payload at this boundary.
   const featuredListings: FeaturedListing[] = (featuredRows as unknown as HomeListingRow[]).map(mapListing);
-  const verifiedListings: FeaturedListing[] = (verifiedRowsTrimmed as unknown as HomeListingRow[]).map(mapListing);
+  const verifiedListings: FeaturedListing[] = (verifiedRows as unknown as HomeListingRow[]).map(mapListing);
   const latestAds: LatestAd[] = (latestRows as unknown as HomeListingRow[]).map(mapListing);
 
   const activeRequests: ActiveRequest[] = requestRows.map((r) => ({
