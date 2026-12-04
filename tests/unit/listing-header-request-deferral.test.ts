@@ -14,7 +14,8 @@ describe("listing wizard header request deferral", () => {
     expect(header).toContain("deferNonessentialDataUntilInteraction && !headerDataRequested");
     expect(header).toContain('fetch("/api/taxonomy?scope=header"');
     expect(header).toContain('fetch("/api/settings"');
-    expect(wizard).toContain("<Header categories={[]} deferNonessentialDataUntilInteraction />");
+    expect(wizard).toContain("<Header categories={[]} deferNonessentialDataUntilInteraction staticPosition />");
+    expect(header).toContain('staticPosition ? "relative z-[200]" : "fixed inset-x-0 top-0 z-[200]"');
   });
 
   it("preserves eager header loading on pages that do not opt into deferral", () => {
