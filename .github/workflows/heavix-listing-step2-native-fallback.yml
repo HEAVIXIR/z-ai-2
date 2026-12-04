@@ -1,0 +1,51 @@
+name: HEAVIX Listing Step 2 Native Fallback Acceptance
+
+on:
+  push:
+    branches:
+      - integration/preview-readiness-workerd-2026-11-15
+    paths:
+      - src/app/listings/new/page.tsx
+      - src/app/listings/new/NewListingWizard.tsx
+      - src/components/listings/CascadingCategoryPicker.tsx
+      - src/lib/listing-taxonomy.ts
+      - scripts/e2e/listing-wizard-native-fallback.mjs
+      - .github/workflows/heavix-listing-step2-native-fallback.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heavix-listing-step2-native-fallback
+  cancel-in-progress: false
+
+jobs:
+  no-hydration-browser-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      HEAVIX_PREVIEW_URL: https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavixir.workers.dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned Playwright outside the repository
+        run: |
+          mkdir -p "$RUNNER_TEMP/heavix-playwright"
+          npm install --prefix "$RUNNER_TEMP/heavix-playwright" --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/heavix-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify native category selection without JavaScript
+        env:
+          PLAYWRIGHT_INSTALL_DIR: ${{ runner.temp }}/heavix-playwright/node_modules
+        run: node scripts/e2e/listing-wizard-native-fallback.mjs
+      - name: Upload native fallback report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: heavix-listing-step-2-native-fallback
+          path: artifacts/listing-wizard-native-fallback/
+          if-no-files-found: warn
+          retention-days: 7
