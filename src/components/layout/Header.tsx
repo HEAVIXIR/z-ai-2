@@ -79,10 +79,12 @@ export default function Header({
   categories: legacyCats = [],
   catalogRoots: providedCatalogRoots,
   siteSettings,
+  deferNonessentialDataUntilInteraction = false,
 }: {
   categories?: LegacyCat[];
   catalogRoots?: TaxRoot[];
   siteSettings?: HeaderSiteSettings;
+  deferNonessentialDataUntilInteraction?: boolean;
 }) {
   const [megaOpen, setMegaOpen] = useState<null | "catalog" | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -92,6 +94,11 @@ export default function Header({
   // duration) when not supplied via prop. Defaults preserve the
   // pre-fix behavior (heavix-logo.svg + 10s loop).
   const [pubSettings, setPubSettings] = useState<HeaderSiteSettings>({});
+  const [headerDataRequested, setHeaderDataRequested] = useState(false);
+
+  useEffect(() => {
+    if (megaOpen === "catalog" || mobileOpen) setHeaderDataRequested(true);
+  }, [megaOpen, mobileOpen]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -101,7 +108,7 @@ export default function Header({
   }, []);
 
   useEffect(() => {
-    if (providedCatalogRoots?.length) return;
+    if (providedCatalogRoots?.length || (deferNonessentialDataUntilInteraction && !headerDataRequested)) return;
     let alive = true;
     (async () => {
       try {
@@ -114,12 +121,12 @@ export default function Header({
       }
     })();
     return () => { alive = false; };
-  }, [providedCatalogRoots]);
+  }, [providedCatalogRoots, deferNonessentialDataUntilInteraction, headerDataRequested]);
 
   // FIX-ADMIN-EDITABILITY — fetch public site settings only when no
   // prop was supplied. Avoids an extra request on the home page.
   useEffect(() => {
-    if (siteSettings) return;
+    if (siteSettings || (deferNonessentialDataUntilInteraction && !headerDataRequested)) return;
     let alive = true;
     (async () => {
       try {
@@ -140,7 +147,7 @@ export default function Header({
       }
     })();
     return () => { alive = false; };
-  }, [siteSettings]);
+  }, [siteSettings, deferNonessentialDataUntilInteraction, headerDataRequested]);
 
   const catalogRoots: TaxRoot[] = providedCatalogRoots?.length
     ? providedCatalogRoots
