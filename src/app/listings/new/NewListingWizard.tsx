@@ -119,12 +119,16 @@ export default function NewListingWizard({
   initialStep = 1,
   initialTransactionType = "",
   initialWantedIntent = "SALE",
+  initialCategoryPath = [],
+  initialCategoryId = "",
 }: {
   initialTransactionTypes: TransactionTypeOption[] | null;
   initialTaxonomy?: ListingTaxonomyPayload | null;
   initialStep?: number;
   initialTransactionType?: string;
   initialWantedIntent?: "SALE" | "RENT" | "SALE_AND_RENT";
+  initialCategoryPath?: CategoryPathItem[];
+  initialCategoryId?: string;
 }) {
   const [step, setStep] = useState(initialStep);
   const [submitted, setSubmitted] = useState(false);
@@ -185,7 +189,7 @@ export default function NewListingWizard({
     budgetMax: "",
     deadline: "",
   });
-  const [categoryId, setCategoryId] = useState<string>("");
+  const [categoryId, setCategoryId] = useState<string>(initialCategoryId);
   const [attributes, setAttributes] = useState<AttributeValue>({});
   const [attributeDefs, setAttributeDefs] = useState<AttributeDef[]>([]);
   const [attributesLoaded, setAttributesLoaded] = useState(false);
@@ -248,7 +252,7 @@ export default function NewListingWizard({
   const [taxonomyRetryKey, setTaxonomyRetryKey] = useState(0);
   const [childCats, setChildCats] = useState<TaxChild[]>([]);
   const [grandchildCats, setGrandchildCats] = useState<TaxChild[]>([]);
-  const [categoryPath, setCategoryPath] = useState<CategoryPathItem[]>([]);
+  const [categoryPath, setCategoryPath] = useState<CategoryPathItem[]>(initialCategoryPath);
 
   // Brand typeahead state (alias-aware, hits /api/brands/search).
   const [brandQuery, setBrandQuery] = useState("");
@@ -996,11 +1000,19 @@ export default function NewListingWizard({
               </div>
 
               <form
+                action="/listings/new"
                 method="get"
                 onSubmit={step === 7 ? submit : undefined}
                 className="rounded-3xl border border-white/10 bg-[#111] p-6 lg:p-8"
               >
                 {step === 1 && <input type="hidden" name="wantedIntent" value={wanted.intent} />}
+                {step === 2 && (
+                  <>
+                    <input type="hidden" name="transactionType" value={transactionType} />
+                    <input type="hidden" name="wantedIntent" value={wanted.intent} />
+                    <input type="hidden" name="categoryPath" value={categoryPath.map((item) => item.id).join(",")} />
+                  </>
+                )}
                 {/* ───── STEP 1: TRANSACTION TYPE ───── */}
                 {step === 1 && (
                   <div>
@@ -1943,10 +1955,13 @@ export default function NewListingWizard({
 
                   {step < 7 ? (
                     <button
-                      type={step === 1 ? "submit" : "button"}
-                      name={step === 1 ? "step" : undefined}
-                      value={step === 1 ? "2" : undefined}
-                      onClick={step === 1 ? undefined : next}
+                      type={step <= 2 ? "submit" : "button"}
+                      name={step <= 2 ? "step" : undefined}
+                      value={step === 1 ? "2" : step === 2 ? "3" : undefined}
+                      onClick={step <= 1 ? undefined : (event) => {
+                        event.preventDefault();
+                        next();
+                      }}
                       disabled={step === 1 ? undefined : !canProceed()}
                       className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#F58220] px-8 py-0 text-sm font-bold text-white shadow-lg shadow-orange-600/20 transition hover:bg-[#ff8c38] disabled:opacity-40"
                     >

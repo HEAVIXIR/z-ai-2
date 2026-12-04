@@ -18,9 +18,20 @@ type Props = {
   onChange: (id: string, path: CategoryPathItem[]) => void;
 };
 
-export default function CascadingCategoryPicker({ roots, value, selectedPath, onChange }: Props) {
-  const [path, setPath] = useState<CategoryPathItem[]>([]);
-  const [childrenByParent, setChildrenByParent] = useState<Record<string, CategoryPathItem[]>>({});
+export default function CascadingCategoryPicker({
+  roots,
+  value,
+  selectedPath,
+  onChange,
+}: Props) {
+  const [path, setPath] = useState<CategoryPathItem[]>(selectedPath ?? []);
+  const [childrenByParent, setChildrenByParent] = useState<Record<string, CategoryPathItem[]>>(() =>
+    Object.fromEntries(
+      (selectedPath ?? [])
+        .filter((item) => Array.isArray(item.children))
+        .map((item) => [item.id, item.children ?? []]),
+    ),
+  );
   const [loadingParent, setLoadingParent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
@@ -119,7 +130,7 @@ export default function CascadingCategoryPicker({ roots, value, selectedPath, on
   const selectedPathLabel = path.map((item) => item.name).join(" / ");
 
   return (
-    <div className="space-y-5">
+    <div data-testid="category-picker" data-native-fallback="enabled" className="space-y-5">
       {levels.map((options, level) => {
         const selectedId = path[level]?.id ?? "";
         const title = level === 0 ? "دسته اصلی" : `سطح ${level + 1} دسته‌بندی`;
@@ -130,8 +141,15 @@ export default function CascadingCategoryPicker({ roots, value, selectedPath, on
               {options.map((option) => (
                 <button
                   key={option.id}
-                  type="button"
-                  onClick={() => void select(option, level)}
+                  type="submit"
+                  name="selectCategoryPath"
+                  value={[...path.slice(0, level), option].map((item) => item.id).join(",")}
+                  onClick={(event) => {
+                    // When hydrated, keep the interaction local. Before hydration,
+                    // the native GET form submits this path for server restoration.
+                    event.preventDefault();
+                    void select(option, level);
+                  }}
                   aria-pressed={selectedId === option.id}
                   data-category-name={option.name}
                   data-category-id={option.id}

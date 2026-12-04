@@ -1,7 +1,8 @@
 import NewListingWizard from "./NewListingWizard";
 import type { TransactionTypeOption } from "@/components/listings/TransactionTypePicker";
 import { getActiveTransactionTypes } from "@/lib/transaction-type-cache";
-import { getListingTaxonomy, type ListingTaxonomyPayload } from "@/lib/listing-taxonomy";
+import { getListingTaxonomy, getListingCategoryPath, type ListingTaxonomyPayload } from "@/lib/listing-taxonomy";
+import { categoryLayerForTransactionType } from "@/lib/transaction-type-routing";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,28 +14,47 @@ export default async function NewListingPage({
     step?: string | string[];
     transactionType?: string | string[];
     wantedIntent?: string | string[];
+    categoryPath?: string | string[];
+    selectCategoryPath?: string | string[];
   }>;
 }) {
   const params = await searchParams;
   const requestedType = typeof params.transactionType === "string" ? params.transactionType : "";
-  const requestedStep = typeof params.step === "string" ? params.step : "";
-  const wantsStepTwo = requestedStep === "2" && Boolean(requestedType);
+  const requestedStep = typeof params.step === "string" ? params.step : params.selectCategoryPath ? "2" : "";
+  const wantsCategoryStep = ["2", "3"].includes(requestedStep) && Boolean(requestedType);
+  const submittedCategoryPath = typeof params.selectCategoryPath === "string"
+    ? params.selectCategoryPath
+    : typeof params.categoryPath === "string"
+      ? params.categoryPath
+      : "";
+  const requestedCategoryPath = submittedCategoryPath
+    .split(",").map((id) => id.trim()).filter(Boolean).slice(0, 6);
+  const expectedLayer = categoryLayerForTransactionType(requestedType) === "SERVICE" ? "SERVICE" : "CATALOG";
 
   // Step 1 stays lean. When a valid Step 2 navigation is requested, load its
   // taxonomy in parallel with transaction types and render categories in the
   // server HTML rather than depending on client hydration to start the fetch.
   const [initialTransactionTypes, requestedTaxonomy] = await Promise.all([
     getActiveTransactionTypes().catch(() => null as TransactionTypeOption[] | null),
-    wantsStepTwo
+    wantsCategoryStep
       ? getListingTaxonomy().catch(() => null as ListingTaxonomyPayload | null)
       : Promise.resolve(null),
   ]);
-
+  const requestedSelection = wantsCategoryStep && requestedCategoryPath.length > 0
+    ? await getListingCategoryPath(requestedCategoryPath, expectedLayer).catch(() => null)
+    : null;
   const validTransactionType = Boolean(
     requestedType && initialTransactionTypes?.some((item) => item.key === requestedType),
   );
-  const initialStep = wantsStepTwo && validTransactionType ? 2 : 1;
-  const initialTaxonomy = initialStep === 2 ? requestedTaxonomy : null;
+  const hasValidCategorySelection = Boolean(requestedSelection?.categoryId);
+  const initialStep = requestedStep === "3" && hasValidCategorySelection && validTransactionType
+    ? 3
+    : wantsCategoryStep && validTransactionType
+      ? 2
+      : 1;
+  const initialTaxonomy = initialStep >= 2 ? requestedTaxonomy : null;
+  const initialCategoryPath = initialStep >= 2 ? requestedSelection?.path ?? [] : [];
+  const initialCategoryId = initialStep >= 2 ? requestedSelection?.categoryId ?? "" : "";
   const requestedIntent = typeof params.wantedIntent === "string" ? params.wantedIntent : "";
   const initialWantedIntent =
     requestedIntent === "RENT" || requestedIntent === "SALE_AND_RENT" ? requestedIntent : "SALE";
@@ -46,6 +66,9 @@ export default async function NewListingPage({
       initialStep={initialStep}
       initialTransactionType={validTransactionType ? requestedType : ""}
       initialWantedIntent={initialWantedIntent}
+      initialCategoryPath={initialCategoryPath}
+      initialCategoryId={initialCategoryId}
     />
   );
 }
+

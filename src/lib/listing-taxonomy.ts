@@ -135,3 +135,80 @@ export async function getListingTaxonomy(): Promise<ListingTaxonomyPayload> {
     serviceTypes,
   };
 }
+
+
+export type ListingCategoryPathNode = ListingTaxonomyChild & {
+  children: ListingTaxonomyChild[];
+};
+
+/**
+ * Resolve a category path submitted through the native Step 2 form fallback.
+ * Every id is revalidated against active categories, the expected layer and
+ * the parent chain before it can preselect a category or unlock Step 3.
+ */
+export async function getListingCategoryPath(
+  ids: string[],
+  expectedLayer: "CATALOG" | "SERVICE",
+): Promise<{ path: ListingCategoryPathNode[]; categoryId: string }> {
+  const normalized = ids.map((id) => id.trim()).filter(Boolean);
+  if (
+    normalized.length === 0 ||
+    normalized.length > 6 ||
+    new Set(normalized).size !== normalized.length
+  ) {
+    return { path: [], categoryId: "" };
+  }
+
+  const rows = await db.category.findMany({
+    where: {
+      id: { in: normalized },
+      active: true,
+      layer: expectedLayer,
+    },
+    select: {
+      id: true,
+      name: true,
+      nameEn: true,
+      slug: true,
+      icon: true,
+      level: true,
+      parentId: true,
+      children: {
+        where: { active: true },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        select: { id: true, name: true, nameEn: true, slug: true, icon: true },
+      },
+    },
+  });
+
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const path: ListingCategoryPathNode[] = [];
+  let parentId: string | null = null;
+
+  for (let index = 0; index < normalized.length; index += 1) {
+    const row = byId.get(normalized[index]);
+    if (!row || row.parentId !== parentId || row.level !== index) {
+      return { path: [], categoryId: "" };
+    }
+    const children = row.children.map((child) => ({
+      id: child.id,
+      name: child.name,
+      nameEn: child.nameEn,
+      slug: child.slug,
+      icon: child.icon,
+    }));
+    path.push({
+      id: row.id,
+      name: row.name,
+      nameEn: row.nameEn,
+      slug: row.slug,
+      icon: row.icon,
+      children,
+    });
+    parentId = row.id;
+  }
+
+  const last = path[path.length - 1];
+  if (!last) return { path: [], categoryId: "" };
+  return { path, categoryId: last.children.length === 0 ? last.id : "" };
+}
