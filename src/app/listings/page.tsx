@@ -199,11 +199,8 @@ export default async function ListingsPage({
   const cities = selectedProvince?.cities ?? [];
 
   /* ── Dynamic attribute filters ──
-     When a category is selected, fetch its filterable attributes and
-     render matching controls (range for numbers, checkbox list for
-     SELECT/MULTI_SELECT, text for TEXT). Values are submitted via the
-     form's native GET serialization as `attr.KEY_min`, `attr.KEY_max`,
-     `attr.KEY` (the latter can repeat for multi-select). */
+     Load sidebar metadata immediately after the category rows resolve.
+     It is independent of the listing query and will be awaited alongside it. */
   type FilterableAttr = {
     id: string;
     key: string | null;
@@ -214,49 +211,48 @@ export default async function ListingsPage({
     unit: string | null;
     options: { id: string; value: string; label: string | null }[];
   };
-  let filterableAttrs: FilterableAttr[] = [];
-  if (sp.category) {
+  const filterableAttrsPromise: Promise<FilterableAttr[]> = (async () => {
+    if (!sp.category) return [];
     const cat = catalogCategories.find(
       (c) => c.slug === sp.category || c.id === sp.category,
     );
-    if (cat) {
-      const links = await db.categoryAttribute.findMany({
-        where: {
-          categoryId: cat.id,
-          OR: [{ filterable: true }, { attribute: { filterable: true } }],
-        },
-        orderBy: [
-          { displayOrder: "asc" },
-          { attribute: { sortOrder: "asc" } },
-          { attribute: { name: "asc" } },
-        ],
-        include: {
-          attribute: {
-            include: {
-              options: {
-                orderBy: [{ sortOrder: "asc" }, { value: "asc" }],
-                select: { id: true, value: true, label: true },
-              },
+    if (!cat) return [];
+    const links = await db.categoryAttribute.findMany({
+      where: {
+        categoryId: cat.id,
+        OR: [{ filterable: true }, { attribute: { filterable: true } }],
+      },
+      orderBy: [
+        { displayOrder: "asc" },
+        { attribute: { sortOrder: "asc" } },
+        { attribute: { name: "asc" } },
+      ],
+      include: {
+        attribute: {
+          include: {
+            options: {
+              orderBy: [{ sortOrder: "asc" }, { value: "asc" }],
+              select: { id: true, value: true, label: true },
             },
           },
         },
-      });
-      filterableAttrs = links.map((l) => ({
-        id: l.attribute.id,
-        key: l.attribute.key,
-        name: l.attribute.name,
-        nameEn: l.attribute.nameEn,
-        labelFa: l.attribute.labelFa,
-        type: l.attribute.type,
-        unit: l.attribute.unit,
-        options: l.attribute.options.map((o) => ({
-          id: o.id,
-          value: o.value,
-          label: o.label,
-        })),
-      }));
-    }
-  }
+      },
+    });
+    return links.map((l) => ({
+      id: l.attribute.id,
+      key: l.attribute.key,
+      name: l.attribute.name,
+      nameEn: l.attribute.nameEn,
+      labelFa: l.attribute.labelFa,
+      type: l.attribute.type,
+      unit: l.attribute.unit,
+      options: l.attribute.options.map((o) => ({
+        id: o.id,
+        value: o.value,
+        label: o.label,
+      })),
+    }));
+  })();
 
   /* Helper: read attr.* values from searchParams (handles both string and
      string[] values from Next.js's URLSearchParams parse). */
@@ -402,16 +398,19 @@ export default async function ListingsPage({
     }
   }
 
-  const rows = await db.listing.findMany({
-    where,
-    orderBy: [{ featured: "desc" }, { publishedAt: { sort: "desc", nulls: "last" } }],
-    take: 60,
-    include: {
-      brand: { select: { name: true } },
-      category: { select: { icon: true, name: true } },
-      images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
-    },
-  });
+  const [rows, filterableAttrs] = await Promise.all([
+    db.listing.findMany({
+      where,
+      orderBy: [{ featured: "desc" }, { publishedAt: { sort: "desc", nulls: "last" } }],
+      take: 60,
+      include: {
+        brand: { select: { name: true } },
+        category: { select: { icon: true, name: true } },
+        images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
+      },
+    }),
+    filterableAttrsPromise,
+  ]);
 
   const listings: ListingCardData[] = rows.map((l) => ({
     id: l.id,
