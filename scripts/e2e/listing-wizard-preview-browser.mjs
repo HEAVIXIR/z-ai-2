@@ -94,6 +94,28 @@ try {
   });
 
   await page.screenshot({ path: path.join(outputDir, "listing-step-2.png"), fullPage: true });
+
+  // Exercise the real Step 1 -> Step 2 native GET navigation as well.
+  await page.goto(new URL("/listings/new", baseUrl).toString(), { waitUntil: "domcontentloaded", timeout: 45000 });
+  const saleRadio = page.locator('input[name="transactionType"][value="SALE"]');
+  await saleRadio.waitFor({ state: "attached", timeout: 20000 });
+  await page.locator("label").filter({ has: saleRadio }).click();
+  await page.getByRole("button", { name: "مرحله بعد" }).click();
+  await page.waitForURL(url => url.pathname === "/listings/new" && url.searchParams.get("step") === "2", { timeout: 25000 });
+  await page.getByRole("heading", { name: "دسته‌بندی موضوع آگهی" }).waitFor({ state: "visible", timeout: 20000 });
+  await page.waitForFunction(() => document.querySelectorAll("button[data-category-name]").length > 0 && !document.body.innerText.includes("در حال بارگذاری دسته‌بندی‌ها"), null, { timeout: 25000 });
+  const flow = await page.evaluate(() => ({
+    url: location.href,
+    categoryCount: document.querySelectorAll("button[data-category-name]").length,
+    visibleCategoryCount: Array.from(document.querySelectorAll("button[data-category-name]")).filter(item => !!(item.offsetWidth || item.offsetHeight || item.getClientRects().length)).length,
+    loadingVisible: document.body.innerText.includes("در حال بارگذاری دسته‌بندی‌ها"),
+  }));
+  if (flow.categoryCount === 0 || flow.visibleCategoryCount === 0 || flow.loadingVisible) {
+    throw new Error("Native Step 1 to Step 2 navigation did not render categories: " + JSON.stringify(flow));
+  }
+  fs.writeFileSync(path.join(outputDir, "step-1-to-step-2-flow.json"), JSON.stringify(flow, null, 2));
+  await page.screenshot({ path: path.join(outputDir, "listing-step-1-to-step-2.png"), fullPage: true });
+
   const cssFailures = assetResponses.filter(item => item.status >= 400 && item.url.includes(".css"));
   const jsFailures = assetResponses.filter(item => item.status >= 400 && item.url.includes(".js"));
   const report = { url: target.toString(), documentStatus: response.status(), state, assetResponses, cssFailures, jsFailures, errors, failedRequests };
