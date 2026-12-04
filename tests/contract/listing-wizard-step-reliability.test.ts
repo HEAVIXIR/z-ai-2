@@ -62,8 +62,14 @@ describe("Listing wizard seven-step source contract", () => {
     expect(wizard).toContain("const timeoutId = setTimeout(() => controller.abort(), 15_000)");
     expect(wizard).toContain("taxonomyError");
     expect(wizard).toContain("setTaxonomyRetryKey((current) => current + 1)");
-    expect(categoryPicker).toContain("/api/taxonomy/categories/");
-    expect(categoryPicker).toContain("تلاش مجدد برای دریافت زیر‌دسته‌ها");
+    expect(categoryPicker).toContain('href={hrefFor(option, level)}');
+    expect(categoryPicker).toContain('new URLSearchParams({');
+    expect(categoryPicker).toContain('categoryPath: nextPath.map((item) => item.id).join(",")');
+    const listingPage = read("src/app/listings/new/page.tsx");
+    const listingTaxonomy = read("src/lib/listing-taxonomy.ts");
+    expect(listingPage).toContain("getListingCategoryPath(requestedCategoryPath, categoryLayer)");
+    expect(listingTaxonomy).toContain("export async function getListingCategoryPath(");
+    expect(listingTaxonomy).toContain("category.parentId !== expectedParentId");
   });
 
   it("loads the global brand registry, free-text model and inherited category attributes", () => {
