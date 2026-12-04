@@ -31,10 +31,12 @@ export default function TransactionTypePicker({
   compact = false,
   types: providedTypes,
   onRetry,
+  required = false,
 }: {
   value: string;
   onChange: (key: string) => void;
   compact?: boolean;
+  required?: boolean;
   /** Retry the parent unified taxonomy request when supplied data is unavailable. */
   onRetry?: () => void;
   /** Optional pre-fetched types from the unified taxonomy response.
@@ -199,7 +201,7 @@ export default function TransactionTypePicker({
               name="transactionType"
               value={t.key}
               checked={active}
-              required
+              required={required}
               onChange={() => onChange(t.key)}
             />
             <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#F58220] text-white opacity-0 transition-opacity peer-checked:opacity-100">
