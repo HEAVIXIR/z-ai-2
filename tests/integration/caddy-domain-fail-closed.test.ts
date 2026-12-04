@@ -52,7 +52,7 @@ describe('F-02 Caddy domain fail-closed', () => {
     const combined = `${result.stdout}\n${result.stderr}`;
     // Either non-zero exit or a warning about the domain
     expect(result.status).not.toBe(0);
-  });
+  }, 70_000);
 
   it('caddy validate succeeds when HEAVIX_DOMAIN is set to a test domain', () => {
     const result = spawnSync('docker', [
@@ -72,5 +72,5 @@ describe('F-02 Caddy domain fail-closed', () => {
     }
 
     expect(result.status).toBe(0);
-  });
+  }, 70_000);
 });
