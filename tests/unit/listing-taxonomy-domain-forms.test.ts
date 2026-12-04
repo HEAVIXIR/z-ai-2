@@ -119,17 +119,19 @@ describe("HEAVIX listing taxonomy and domain-form contracts", () => {
     expect(firstWrite).toBeGreaterThan(preflight);
   });
 
-  it("keeps the public transaction-type endpoint active-only, deterministic, and uncached", () => {
+  it("keeps the public transaction-type endpoint active-only and HTTP-uncached while using the bounded read cache", () => {
     const route = read("src/app/api/transaction-types/route.ts");
-    expect(route).toContain('where: { active: true }');
-    expect(route).toContain('orderBy: [{ sortOrder: "asc" }, { nameFa: "asc" }]');
-    expect(route).toContain('return NextResponse.json({ types });');
+    const cache = read("src/lib/transaction-type-cache.ts");
+    expect(route).toContain("getActiveTransactionTypes()");
     expect(route).toContain('export const dynamic = "force-dynamic"');
+    expect(route).toContain('"Cache-Control": "no-store, max-age=0"');
+    expect(cache).toContain("where: { active: true }");
+    expect(cache).toContain('orderBy: [{ sortOrder: "asc" }, { nameFa: "asc" }]');
+    expect(cache).toContain("const CACHE_TTL_MS = 8_000");
     const picker = read("src/components/listings/TransactionTypePicker.tsx");
     expect(picker).toContain('fetch("/api/transaction-types"');
     expect(picker).toContain("setLoading(true);");
     expect(picker).toContain("setTypes([]);");
     expect(picker).toContain("setRetryKey((current) => current + 1)");
   });
-
 });
