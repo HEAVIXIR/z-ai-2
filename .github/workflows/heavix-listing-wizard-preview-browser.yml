@@ -36,7 +36,7 @@ jobs:
           "$RUNNER_TEMP/heavix-playwright/node_modules/.bin/playwright" install --with-deps chromium
       - name: Test live Integration Preview Step 2 in Chromium
         env:
-          NODE_PATH: ${{ runner.temp }}/heavix-playwright/node_modules
+          PLAYWRIGHT_INSTALL_DIR: ${{ runner.temp }}/heavix-playwright/node_modules
         run: node scripts/e2e/listing-wizard-preview-browser.mjs
       - name: Upload screenshot and browser diagnostics
         if: always()
