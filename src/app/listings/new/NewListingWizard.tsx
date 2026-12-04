@@ -119,12 +119,16 @@ export default function NewListingWizard({
   initialStep = 1,
   initialTransactionType = "",
   initialWantedIntent = "SALE",
+  initialCategoryPath = [],
+  initialCategoryId = "",
 }: {
   initialTransactionTypes: TransactionTypeOption[] | null;
   initialTaxonomy?: ListingTaxonomyPayload | null;
   initialStep?: number;
   initialTransactionType?: string;
   initialWantedIntent?: "SALE" | "RENT" | "SALE_AND_RENT";
+  initialCategoryPath?: CategoryPathItem[];
+  initialCategoryId?: string;
 }) {
   const [step, setStep] = useState(initialStep);
   const [submitted, setSubmitted] = useState(false);
@@ -185,7 +189,7 @@ export default function NewListingWizard({
     budgetMax: "",
     deadline: "",
   });
-  const [categoryId, setCategoryId] = useState<string>("");
+  const [categoryId, setCategoryId] = useState<string>(initialCategoryId);
   const [attributes, setAttributes] = useState<AttributeValue>({});
   const [attributeDefs, setAttributeDefs] = useState<AttributeDef[]>([]);
   const [attributesLoaded, setAttributesLoaded] = useState(false);
@@ -248,7 +252,7 @@ export default function NewListingWizard({
   const [taxonomyRetryKey, setTaxonomyRetryKey] = useState(0);
   const [childCats, setChildCats] = useState<TaxChild[]>([]);
   const [grandchildCats, setGrandchildCats] = useState<TaxChild[]>([]);
-  const [categoryPath, setCategoryPath] = useState<CategoryPathItem[]>([]);
+  const [categoryPath, setCategoryPath] = useState<CategoryPathItem[]>(initialCategoryPath);
 
   // Brand typeahead state (alias-aware, hits /api/brands/search).
   const [brandQuery, setBrandQuery] = useState("");
@@ -1089,16 +1093,8 @@ export default function NewListingWizard({
                           roots={categoryRoots}
                           value={categoryId}
                           selectedPath={categoryPath}
-                          onChange={(id, selectedPath) => {
-                            setCategoryId(id);
-                            setCategoryPath(selectedPath);
-                            setAttributes({});
-                            setAttributeDefs([]);
-                            setAttributesLoaded(false);
-                            setAttrErrors({});
-                            setModelName("");
-    setModelId("");
-                          }}
+                          transactionType={transactionType}
+                          wantedIntent={wanted.intent}
                         />
                       </div>
                     )}
