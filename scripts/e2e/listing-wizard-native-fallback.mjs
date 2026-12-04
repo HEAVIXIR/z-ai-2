@@ -65,8 +65,9 @@ try {
     const name = await option.getAttribute("data-category-name");
     const id = await option.getAttribute("data-category-id");
     if (!name || !id) throw new Error("A category option is missing its stable identity.");
+    const expectedPath = [...selected.map((item) => item.id), id].join(",");
     await option.click();
-    await page.waitForURL(url => url.searchParams.has("selectCategoryPath"), { timeout: 30000 });
+    await page.waitForURL(url => url.searchParams.get("selectCategoryPath") === expectedPath, { timeout: 30000 });
     const chosen = picker.locator(`button[data-category-id="${id}"]`);
     await chosen.waitFor({ state: "visible", timeout: 15000 });
     if (await chosen.getAttribute("aria-pressed") !== "true") {
