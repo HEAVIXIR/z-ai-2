@@ -116,7 +116,7 @@ describe("Listing wizard server-render boundary", () => {
     expect(picker).toContain('type="radio"');
     expect(picker).toContain('name="transactionType"');
     expect(picker).toContain("has-[:checked]:border-[#F58220]");
-    expect(wizard).toContain('method={step === 7 ? "post" : "get"}');
+    expect(wizard).toContain('method="get"');
     expect(wizard).toContain('type={step === 1 ? "submit" : "button"}');
     expect(wizard).toContain('name={step === 1 ? "step" : undefined}');
     expect(route).toContain('requestedStep === "2" && validTransactionType ? 2 : 1');
