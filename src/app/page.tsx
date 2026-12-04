@@ -146,29 +146,35 @@ export default async function HomePage() {
 
   const [machineCategoryCards, trustedBrandRows, activeStats, heroCardListingRows, verifiedRows] = await Promise.all([
     withHomepageQueryDiagnostics("category.machine-cards", async (): Promise<MachineCategoryCard[]> => {
-      // getCachedCatalogCategories already loaded the complete active catalog
-      // (including listing counts) in batch 1. Derive the machinery children
-      // from that result instead of issuing two more sequential PPG queries.
+      // The catalog query in batch 1 already contains the machinery root.
+      // Reuse it instead of performing a separate root lookup.
       const machinery = allCategories.find((category) => category.slug === "machinery");
       if (!machinery) return [];
       const parentId =
         homeCategoryConfig.generation === 2 && homeCategoryConfig.parentId
           ? homeCategoryConfig.parentId
           : machinery.id;
-      return allCategories
-        .filter((category) => category.parentId === parentId)
-        .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "fa"))
-        .slice(0, 12)
-        .map((c) => ({
-          id: c.id,
-          name: c.name,
-          nameEn: c.nameEn,
-          slug: c.slug,
-          icon: c.icon,
-          imageUrl: c.imageUrl,
-          description: c.description,
-          listingCount: c._count.listings,
-        }));
+
+      // Generation 1 is the machinery root's direct children, already present
+      // in allCategories. Generation 2 may target a configured parent outside
+      // the fetched catalog result, so retain the original scoped query there.
+      const rows = parentId === machinery.id
+        ? allCategories
+            .filter((category) => category.parentId === parentId)
+            .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "fa"))
+            .slice(0, 12)
+        : await withHomepageQueryDiagnostics("category.l1-children", () => getCachedL1Children(parentId));
+
+      return rows.map((c) => ({
+        id: c.id,
+        name: c.name,
+        nameEn: c.nameEn,
+        slug: c.slug,
+        icon: c.icon,
+        imageUrl: c.imageUrl,
+        description: c.description,
+        listingCount: c._count.listings,
+      }));
     }),
     withHomepageQueryDiagnostics("brand.trusted", async () => {
       const [displayBrands, featuredBrands] = await Promise.all([
