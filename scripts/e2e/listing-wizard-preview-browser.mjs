@@ -164,6 +164,56 @@ try {
   }
   fs.writeFileSync(path.join(outputDir, "step-2-category-cascade.json"), JSON.stringify({ root: selectedRoot, levels: categoryLevels, nextEnabled: true }, null, 2));
 
+  // Repeat category selection with touch input on a narrow mobile viewport.
+  const mobileContext = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+  });
+  await mobileContext.addCookies([{
+    name: "heavix-user",
+    value: "readonly-preview-browser-probe",
+    url: baseUrl,
+    httpOnly: true,
+    sameSite: "Lax",
+  }]);
+  const mobilePage = await mobileContext.newPage();
+  const mobileErrors = [];
+  mobilePage.on("pageerror", error => mobileErrors.push(error.message));
+  mobilePage.on("console", message => {
+    if (message.type() === "error") mobileErrors.push(message.text());
+  });
+  await mobilePage.goto(target.toString(), { waitUntil: "domcontentloaded", timeout: 45000 });
+  await mobilePage.waitForFunction(() =>
+    document.querySelectorAll("button[data-category-name]").length > 0 &&
+    !document.body.innerText.includes("در حال بارگذاری دسته‌بندی‌ها"),
+    null,
+    { timeout: 25000 },
+  );
+  const mobileRoot = mobilePage.locator("button[data-category-name]").first();
+  const mobileRootName = await mobileRoot.getAttribute("data-category-name");
+  await mobileRoot.scrollIntoViewIfNeeded();
+  await mobileRoot.tap();
+  await mobilePage.waitForFunction(name => {
+    const button = Array.from(document.querySelectorAll("button[data-category-name]"))
+      .find(item => item.getAttribute("data-category-name") === name);
+    return button?.getAttribute("aria-pressed") === "true";
+  }, mobileRootName, { timeout: 8000 });
+  const mobileChild = mobilePage.locator("button[data-category-id]").first();
+  const mobileChildName = await mobileChild.getAttribute("data-category-name");
+  await mobileChild.scrollIntoViewIfNeeded();
+  await mobileChild.tap();
+  await mobilePage.waitForFunction(name => {
+    const button = Array.from(document.querySelectorAll("button[data-category-id]"))
+      .find(item => item.getAttribute("data-category-name") === name);
+    return button?.getAttribute("aria-pressed") === "true";
+  }, mobileChildName, { timeout: 8000 });
+  const mobileReport = { viewport: mobilePage.viewportSize(), root: mobileRootName, rootSelected: true, child: mobileChildName, childSelected: true, errors: mobileErrors };
+  fs.writeFileSync(path.join(outputDir, "mobile-category-tap.json"), JSON.stringify(mobileReport, null, 2));
+  if (mobileErrors.length) throw new Error("Mobile category tap reported browser errors: " + mobileErrors.join(" | "));
+  await mobileContext.close();
+
   const state = await page.evaluate(() => {
     const heading = Array.from(document.querySelectorAll("h1,h2,h3")).find(el => (el.textContent || "").includes("ثبت آگهی"));
     const categories = Array.from(document.querySelectorAll("button[data-category-name]")).map(el => ({
