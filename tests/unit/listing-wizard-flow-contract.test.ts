@@ -117,6 +117,7 @@ describe("Listing wizard server-render boundary", () => {
     const picker = read("src/components/listings/TransactionTypePicker.tsx");
     expect(picker).toContain('type="radio"');
     expect(picker).toContain('name="transactionType"');
+    expect(picker).toContain("onClick={() => onChange(t.key)}");
     expect(picker).toContain("has-[:checked]:border-[#F58220]");
     expect(wizard).toContain('method="get"');
     expect(wizard).toContain('type={step === 1 ? "submit" : "button"}');
