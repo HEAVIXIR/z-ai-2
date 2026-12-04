@@ -82,13 +82,15 @@ export default async function ListingsPage({
     // Derive the two views in memory instead of issuing duplicate category queries.
     db.category.findMany({
       where: { active: true, layer: "CATALOG" },
-      orderBy: { sortOrder: "asc" },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: {
         id: true,
         name: true,
+        nameEn: true,
         slug: true,
         parentId: true,
         icon: true,
+        imageUrl: true,
         level: true,
         layer: true,
         sortOrder: true,
@@ -136,9 +138,62 @@ export default async function ListingsPage({
   const catalogCategories = allActiveCategories
     .filter((category) => category.layer === "CATALOG")
     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "fa"));
-  const headerCats = allActiveCategories.map(({ id, name, slug, parentId, icon }) => ({
-    id, name, slug, parentId, icon,
-  }));
+  // Reuse the already-loaded catalog rows for the global header.
+  // Keep the same root -> L1 -> L2 machinery structure as /api/taxonomy?scope=header.
+  type HeaderCategoryNode = {
+    id: string;
+    name: string;
+    nameEn: string | null;
+    slug: string;
+    icon: string | null;
+    imageUrl: string | null;
+    layer: string;
+    level: number;
+    parentId: string | null;
+    sortOrder: number;
+    children: HeaderCategoryNode[];
+  };
+  const headerNodes = new Map<string, HeaderCategoryNode>();
+  for (const category of allActiveCategories) {
+    if (category.level > 2) continue;
+    headerNodes.set(category.id, { ...category, children: [] });
+  }
+  const headerCategoryRoots: HeaderCategoryNode[] = [];
+  for (const category of allActiveCategories) {
+    if (category.level > 2) continue;
+    const node = headerNodes.get(category.id)!;
+    if (category.parentId && headerNodes.has(category.parentId)) {
+      headerNodes.get(category.parentId)!.children.push(node);
+    } else if (category.level === 0) {
+      headerCategoryRoots.push(node);
+    }
+  }
+  const headerCatalogRoots = headerCategoryRoots
+    .filter((root) => root.layer === "CATALOG")
+    .map((root) => ({
+      id: root.id,
+      name: root.name,
+      nameEn: root.nameEn,
+      slug: root.slug,
+      icon: root.icon,
+      imageUrl: root.imageUrl,
+      children: root.children.map((child) => ({
+        id: child.id,
+        name: child.name,
+        nameEn: child.nameEn,
+        slug: child.slug,
+        icon: child.icon,
+        ...(root.slug === "machinery" && child.children.length > 0
+          ? { children: child.children.map((grandchild) => ({
+              id: grandchild.id,
+              name: grandchild.name,
+              nameEn: grandchild.nameEn,
+              slug: grandchild.slug,
+              icon: grandchild.icon,
+            })) }
+          : {}),
+      })),
+    }));
 
   // The selected province and its cities were fetched in the initial query batch.
   const cities = selectedProvince?.cities ?? [];
@@ -408,7 +463,7 @@ export default async function ListingsPage({
 
   return (
     <div className="site-theme flex min-h-screen flex-col bg-[#0b0b0b]">
-      <Header categories={headerCats} />
+      <Header catalogRoots={headerCatalogRoots} />
 
       <main className="flex-1 pt-32">
         <div className="mx-auto max-w-[1440px] px-6 lg:px-10">
