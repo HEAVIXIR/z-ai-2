@@ -234,3 +234,5 @@ try {
 } finally {
   await browser.close();
 }
+
+// Re-run acceptance against the Integration Preview deployment for the latest merged commit.
