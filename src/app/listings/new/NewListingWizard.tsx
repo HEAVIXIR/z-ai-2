@@ -18,6 +18,7 @@ import AttributeFields, {
 import { toFa } from "@/lib/format";
 import { isRequestTransactionType } from "@/lib/transaction-type-routing";
 import { BRAND_STATUS_LABELS } from "@/lib/brand-labels";
+import type { ListingTaxonomyPayload } from "@/lib/listing-taxonomy";
 import {
   ArrowRight,
   ArrowLeft,
@@ -118,11 +119,13 @@ type ProductModelOption = { id: string; name: string; nameEn: string | null; slu
 
 export default function NewListingWizard({
   initialTransactionTypes,
+  initialTaxonomy = null,
   initialStep = 1,
   initialTransactionType = "",
   initialWantedIntent = "SALE",
 }: {
   initialTransactionTypes: TransactionTypeOption[] | null;
+  initialTaxonomy?: ListingTaxonomyPayload | null;
   initialStep?: number;
   initialTransactionType?: string;
   initialWantedIntent?: "SALE" | "RENT" | "SALE_AND_RENT";
@@ -157,7 +160,7 @@ export default function NewListingWizard({
   // Form state — V1.1
   // The first step is valid only after an active transaction type is loaded and selected.
   const [transactionType, setTransactionType] = useState<string>(initialTransactionType);
-  const [serviceTypes, setServiceTypes] = useState<ServiceTypeOption[]>([]);
+  const [serviceTypes, setServiceTypes] = useState<ServiceTypeOption[]>(initialTaxonomy?.serviceTypes ?? []);
   const [transactionTypes, setTransactionTypes] = useState<TransactionTypeOption[] | null>(initialTransactionTypes);
   const [serviceTypeId, setServiceTypeId] = useState("");
   const [auction, setAuction] = useState({
@@ -242,9 +245,9 @@ export default function NewListingWizard({
     setRental((r) => ({ ...r, [k]: v }));
 
   // Catalog root/child/grandchild state
-  const [catalogRoots, setCatalogRoots] = useState<TaxRoot[]>([]);
-  const [serviceRoots, setServiceRoots] = useState<TaxRoot[]>([]);
-  const [taxonomyLoading, setTaxonomyLoading] = useState(true);
+  const [catalogRoots, setCatalogRoots] = useState<TaxRoot[]>(initialTaxonomy?.catalogRoots ?? []);
+  const [serviceRoots, setServiceRoots] = useState<TaxRoot[]>(initialTaxonomy?.serviceRoots ?? []);
+  const [taxonomyLoading, setTaxonomyLoading] = useState(initialStep >= 2 && !initialTaxonomy);
   const [taxonomyError, setTaxonomyError] = useState<string | null>(null);
   const [taxonomyRetryKey, setTaxonomyRetryKey] = useState(0);
   const [childCats, setChildCats] = useState<TaxChild[]>([]);
@@ -298,6 +301,12 @@ export default function NewListingWizard({
   // so slow taxonomy queries cannot compete with the transaction-type picker.
   useEffect(() => {
     if (step < 2) return;
+    // Server-rendered Step 2 taxonomy is authoritative on first paint.
+    // Retry remains available if the preload failed or the user requests it.
+    if (initialTaxonomy && taxonomyRetryKey === 0) {
+      setTaxonomyLoading(false);
+      return;
+    }
     let alive = true;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15_000);
@@ -333,7 +342,7 @@ export default function NewListingWizard({
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [step, taxonomyRetryKey]);
+  }, [initialTaxonomy, step, taxonomyRetryKey]);
 
   // ── Debounced alias-aware brand search with visible retry state ──
   useEffect(() => {
