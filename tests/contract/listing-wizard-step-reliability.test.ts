@@ -19,14 +19,14 @@ describe("Listing wizard seven-step source contract", () => {
     }
   });
 
-
-  it("defers later-step-only controls so the first step has a smaller hydration bundle", () => {
+  it("eagerly imports the Step 2 category picker while deferring nonessential later-step controls", () => {
     expect(wizard).toContain('import dynamic from "next/dynamic"');
-    for (const component of ["ListingImageUploader", "CascadingCategoryPicker", "LocationPicker"]) {
+    expect(wizard).toContain('import CascadingCategoryPicker, { type CategoryPathItem } from "@/components/listings/CascadingCategoryPicker"');
+    for (const component of ["ListingImageUploader", "LocationPicker"]) {
       expect(wizard).toContain(`const ${component} = dynamic(`);
     }
+    expect(wizard).not.toContain('const CascadingCategoryPicker = dynamic(');
     expect(wizard).not.toContain('import ListingImageUploader from "@/components/listings/ListingImageUploader"');
-    expect(wizard).not.toContain('import CascadingCategoryPicker,');
     expect(wizard).not.toContain('import LocationPicker,');
   });
 
@@ -44,9 +44,6 @@ describe("Listing wizard seven-step source contract", () => {
   });
 
   it("loads transaction types from the canonical endpoint and requires explicit selection", () => {
-    // The picker accepts pre-fetched types (from the unified taxonomy response)
-    // to eliminate a serial round-trip. When types are not provided, it falls
-    // back to fetching /api/transaction-types with a bounded timeout.
     expect(transactionPicker).toContain('types?: TransactionTypeOption[]');
     expect(transactionPicker).toContain('fetch("/api/transaction-types"');
     expect(transactionPicker).toContain('AbortController');
@@ -59,7 +56,6 @@ describe("Listing wizard seven-step source contract", () => {
   });
 
   it("surfaces taxonomy loading failures instead of leaving a permanent loading placeholder", () => {
-        // Transaction types and category/service taxonomy load independently.
     expect(wizard).toContain('fetch("/api/transaction-types", {');
     expect(wizard).toContain('fetch("/api/taxonomy?scope=listing", {');
     expect(wizard).toContain('signal: controller.signal');
@@ -71,7 +67,6 @@ describe("Listing wizard seven-step source contract", () => {
   });
 
   it("loads the global brand registry, free-text model and inherited category attributes", () => {
-    expect(wizard).toContain("/api/brands/search?q=");
     expect(wizard).toContain("/api/brands/search?q=");
     expect(wizard).toContain("/api/taxonomy/brands/");
     expect(wizard).toContain("modelId={modelId || null}");
@@ -94,7 +89,6 @@ describe("Listing wizard seven-step source contract", () => {
   });
 
   it("uses canonical location APIs and authenticated staged media upload", () => {
-    // Initial load uses the combined endpoint (countries + default provinces).
     expect(location).toContain('fetch("/api/locations?includeDefaultProvinces=1"');
     expect(location).toContain("تلاش مجدد");
     expect(media).toContain('fetch("/api/media/staging"');
@@ -109,7 +103,6 @@ describe("Listing wizard seven-step source contract", () => {
     expect(createListingApi).toContain('status: "PENDING"');
   });
 });
-
 
 describe("city-aware map and model catalog fallback", () => {
   it("recenters the map on the selected city's centroid without treating it as the exact device pin", () => {
