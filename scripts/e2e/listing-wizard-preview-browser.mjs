@@ -82,43 +82,44 @@ try {
     title: document.title,
     bodyText: document.body.innerText.slice(0, 4000),
     headings: Array.from(document.querySelectorAll("h1,h2,h3")).map(item => item.textContent?.trim()).filter(Boolean),
-    categoryCount: document.querySelectorAll("button[data-category-name]").length,
+    categoryCount: document.querySelectorAll("a[data-category-name]").length,
     stylesheets: Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(item => item.href),
   }));
   if (!pageStateBeforeAssertions.bodyText.includes("دسته‌بندی موضوع آگهی")) {
     throw new Error("Step 2 heading is absent after the authenticated read-only page load: " + JSON.stringify(pageStateBeforeAssertions));
   }
   await page.waitForFunction(() => {
-    const buttons = document.querySelectorAll("button[data-category-name]");
+    const buttons = document.querySelectorAll("a[data-category-name]");
     return buttons.length > 0 && !document.body.innerText.includes("در حال بارگذاری دسته‌بندی‌ها");
   }, { timeout: 25000 });
   await assertNoGenericLoading("Direct Step 2 load");
 
   // Exercise the actual Step 2 category interaction, not merely button presence.
-  const firstCategory = page.locator("button[data-category-name]").first();
+  const firstCategory = page.locator("a[data-category-name]").first();
   const firstCategoryName = await firstCategory.getAttribute("data-category-name");
   const rootHitTest = await assertPointerReaches(firstCategory, "Root category");
   if (!firstCategoryName) throw new Error("First category button has no accessible category name.");
   await firstCategory.click();
+  await page.waitForURL(url => url.searchParams.has("categoryPath"), { timeout: 20000 });
   await page.waitForFunction((name) => {
-    const button = Array.from(document.querySelectorAll("button[data-category-name]"))
+    const button = Array.from(document.querySelectorAll("a[data-category-name]"))
       .find(item => item.getAttribute("data-category-name") === name);
-    return button?.getAttribute("aria-pressed") === "true";
+    return button?.getAttribute("aria-current") === "step";
   }, firstCategoryName, { timeout: 8000 });
   await page.getByText("مسیر انتخاب‌شده:", { exact: false }).waitFor({ state: "visible", timeout: 8000 });
   const selectedRoot = await page.evaluate((name) => {
-    const button = Array.from(document.querySelectorAll("button[data-category-name]"))
+    const button = Array.from(document.querySelectorAll("a[data-category-name]"))
       .find(item => item.getAttribute("data-category-name") === name);
     return {
       name,
-      pressed: button?.getAttribute("aria-pressed"),
+      pressed: button?.getAttribute("aria-current"),
       pathText: Array.from(document.querySelectorAll("div"))
         .map(item => item.innerText)
         .find(value => value.startsWith("مسیر انتخاب‌شده:")) ?? null,
-      categoryCount: document.querySelectorAll("button[data-category-name]").length,
+      categoryCount: document.querySelectorAll("a[data-category-name]").length,
     };
   }, firstCategoryName);
-  if (selectedRoot.pressed !== "true" || !selectedRoot.pathText?.includes(firstCategoryName)) {
+  if (selectedRoot.pressed !== "step" || !selectedRoot.pathText?.includes(firstCategoryName)) {
     throw new Error("Step 2 category click did not update selection state: " + JSON.stringify(selectedRoot));
   }
   fs.writeFileSync(path.join(outputDir, "step-2-category-click.json"), JSON.stringify({ ...selectedRoot, hitTest: rootHitTest }, null, 2));
@@ -128,7 +129,7 @@ try {
   const categoryLevels = [];
   const nextButton = page.getByRole("button", { name: "مرحله بعد" });
   for (let depth = 1; depth <= 6; depth++) {
-    const sections = page.locator("main section").filter({ has: page.locator("button[data-category-id]") });
+    const sections = page.locator("main section").filter({ has: page.locator("a[data-category-id]") });
     const sectionCount = await sections.count();
     if (sectionCount <= depth) {
       if (!(await nextButton.isEnabled())) {
@@ -137,21 +138,22 @@ try {
       break;
     }
     const currentSection = sections.nth(depth);
-    const option = currentSection.locator("button[data-category-id]").first();
+    const option = currentSection.locator("a[data-category-id]").first();
     await option.waitFor({ state: "visible", timeout: 8000 });
     const nestedHitTest = await assertPointerReaches(option, `Nested category depth ${depth + 1}`);
     const optionName = await option.getAttribute("data-category-name");
     const optionId = await option.getAttribute("data-category-id");
     if (!optionName || !optionId) throw new Error(`Category at depth ${depth} is missing its identity.`);
     await option.click();
+    await page.waitForURL(url => url.searchParams.has("categoryPath"), { timeout: 20000 });
     await page.waitForFunction(({ id, name }) => {
-      const button = Array.from(document.querySelectorAll("button[data-category-id]"))
+      const button = Array.from(document.querySelectorAll("a[data-category-id]"))
         .find(item => item.getAttribute("data-category-id") === id && item.getAttribute("data-category-name") === name);
-      return button?.getAttribute("aria-pressed") === "true";
+      return button?.getAttribute("aria-current") === "step";
     }, { id: optionId, name: optionName }, { timeout: 8000 });
     await page.waitForFunction(() => !document.body.innerText.includes("در حال دریافت سطح بعدی…"), { timeout: 15000 });
     categoryLevels.push({ depth: depth + 1, id: optionId, name: optionName, selected: true, hitTest: nestedHitTest });
-    const updatedSectionCount = await page.locator("main section").filter({ has: page.locator("button[data-category-id]") }).count();
+    const updatedSectionCount = await page.locator("main section").filter({ has: page.locator("a[data-category-id]") }).count();
     if (updatedSectionCount <= depth) {
       if (!(await nextButton.isEnabled())) {
         throw new Error(`Terminal category "${optionName}" was clicked but Step 2 continuation stayed disabled.`);
@@ -186,28 +188,30 @@ try {
   });
   await mobilePage.goto(target.toString(), { waitUntil: "domcontentloaded", timeout: 45000 });
   await mobilePage.waitForFunction(() =>
-    document.querySelectorAll("button[data-category-name]").length > 0 &&
+    document.querySelectorAll("a[data-category-name]").length > 0 &&
     !document.body.innerText.includes("در حال بارگذاری دسته‌بندی‌ها"),
     null,
     { timeout: 25000 },
   );
-  const mobileRoot = mobilePage.locator("button[data-category-name]").first();
+  const mobileRoot = mobilePage.locator("a[data-category-name]").first();
   const mobileRootName = await mobileRoot.getAttribute("data-category-name");
   await mobileRoot.scrollIntoViewIfNeeded();
   await mobileRoot.tap();
+  await mobilePage.waitForURL(url => url.searchParams.has("categoryPath"), { timeout: 20000 });
   await mobilePage.waitForFunction(name => {
-    const button = Array.from(document.querySelectorAll("button[data-category-name]"))
+    const button = Array.from(document.querySelectorAll("a[data-category-name]"))
       .find(item => item.getAttribute("data-category-name") === name);
-    return button?.getAttribute("aria-pressed") === "true";
+    return button?.getAttribute("aria-current") === "step";
   }, mobileRootName, { timeout: 8000 });
-  const mobileChild = mobilePage.locator("button[data-category-id]").first();
+  const mobileChild = mobilePage.locator("a[data-category-id]").first();
   const mobileChildName = await mobileChild.getAttribute("data-category-name");
   await mobileChild.scrollIntoViewIfNeeded();
   await mobileChild.tap();
+  await mobilePage.waitForURL(url => url.searchParams.has("categoryPath"), { timeout: 20000 });
   await mobilePage.waitForFunction(name => {
-    const button = Array.from(document.querySelectorAll("button[data-category-id]"))
+    const button = Array.from(document.querySelectorAll("a[data-category-id]"))
       .find(item => item.getAttribute("data-category-name") === name);
-    return button?.getAttribute("aria-pressed") === "true";
+    return button?.getAttribute("aria-current") === "step";
   }, mobileChildName, { timeout: 8000 });
   const mobileReport = { viewport: mobilePage.viewportSize(), root: mobileRootName, rootSelected: true, child: mobileChildName, childSelected: true, errors: mobileErrors };
   fs.writeFileSync(path.join(outputDir, "mobile-category-tap.json"), JSON.stringify(mobileReport, null, 2));
@@ -216,7 +220,7 @@ try {
 
   const state = await page.evaluate(() => {
     const heading = Array.from(document.querySelectorAll("h1,h2,h3")).find(el => (el.textContent || "").includes("ثبت آگهی"));
-    const categories = Array.from(document.querySelectorAll("button[data-category-name]")).map(el => ({
+    const categories = Array.from(document.querySelectorAll("a[data-category-name]")).map(el => ({
       name: el.getAttribute("data-category-name"),
       visible: !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length),
     }));
@@ -252,12 +256,12 @@ try {
   await page.getByRole("button", { name: "مرحله بعد" }).click();
   await page.waitForURL(url => url.pathname === "/listings/new" && url.searchParams.get("step") === "2", { timeout: 25000 });
   await page.getByRole("heading", { name: "دسته‌بندی موضوع آگهی" }).waitFor({ state: "visible", timeout: 20000 });
-  await page.waitForFunction(() => document.querySelectorAll("button[data-category-name]").length > 0 && !document.body.innerText.includes("در حال بارگذاری دسته‌بندی‌ها"), null, { timeout: 25000 });
+  await page.waitForFunction(() => document.querySelectorAll("a[data-category-name]").length > 0 && !document.body.innerText.includes("در حال بارگذاری دسته‌بندی‌ها"), null, { timeout: 25000 });
   await assertNoGenericLoading("Step 1 to Step 2 navigation");
   const flow = await page.evaluate(() => ({
     url: location.href,
-    categoryCount: document.querySelectorAll("button[data-category-name]").length,
-    visibleCategoryCount: Array.from(document.querySelectorAll("button[data-category-name]")).filter(item => !!(item.offsetWidth || item.offsetHeight || item.getClientRects().length)).length,
+    categoryCount: document.querySelectorAll("a[data-category-name]").length,
+    visibleCategoryCount: Array.from(document.querySelectorAll("a[data-category-name]")).filter(item => !!(item.offsetWidth || item.offsetHeight || item.getClientRects().length)).length,
     loadingVisible: document.body.innerText.includes("در حال بارگذاری دسته‌بندی‌ها"),
     genericDeferredLoadingVisible: document.body.innerText.includes("در حال آماده‌سازی این بخش"),
   }));
