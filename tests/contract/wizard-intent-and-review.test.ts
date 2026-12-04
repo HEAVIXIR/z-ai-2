@@ -22,7 +22,7 @@ describe("P0-A + P0-B: intent in Step 1 + review screen completeness", () => {
 
   it("P0-A: intent selector is rendered in Step 1 (before category)", () => {
     // The intent selector must be inside the `step === 1` block.
-    const step1Block = page.split("{step === 1 &&")[1]?.split("{step === 2 &&")[0] ?? "";
+    const step1Block = page.split("STEP 1: TRANSACTION TYPE")[1]?.split("STEP 2: CATEGORY")[0] ?? "";
     expect(step1Block).toContain("transactionType === \"WANTED\"");
     expect(step1Block).toContain("handleWantedIntentChange");
     expect(step1Block).toContain("SALE_AND_RENT");

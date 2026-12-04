@@ -116,8 +116,18 @@ type TaxRoot = {
 type ServiceTypeOption = { id: string; key: string; nameFa: string; nameEn: string | null };
 type ProductModelOption = { id: string; name: string; nameEn: string | null; slug: string; categoryId: string };
 
-export default function NewListingWizard({ initialTransactionTypes }: { initialTransactionTypes: TransactionTypeOption[] | null }) {
-  const [step, setStep] = useState(1);
+export default function NewListingWizard({
+  initialTransactionTypes,
+  initialStep = 1,
+  initialTransactionType = "",
+  initialWantedIntent = "SALE",
+}: {
+  initialTransactionTypes: TransactionTypeOption[] | null;
+  initialStep?: number;
+  initialTransactionType?: string;
+  initialWantedIntent?: "SALE" | "RENT" | "SALE_AND_RENT";
+}) {
+  const [step, setStep] = useState(initialStep);
   const [submitted, setSubmitted] = useState(false);
   // P0-B: capture the created listing/request id + slug so the success
   // screen can link to it (previously discarded when mediaStatus !== PENDING).
@@ -146,7 +156,7 @@ export default function NewListingWizard({ initialTransactionTypes }: { initialT
 
   // Form state — V1.1
   // The first step is valid only after an active transaction type is loaded and selected.
-  const [transactionType, setTransactionType] = useState<string>("");
+  const [transactionType, setTransactionType] = useState<string>(initialTransactionType);
   const [serviceTypes, setServiceTypes] = useState<ServiceTypeOption[]>([]);
   const [transactionTypes, setTransactionTypes] = useState<TransactionTypeOption[] | null>(initialTransactionTypes);
   const [serviceTypeId, setServiceTypeId] = useState("");
@@ -170,7 +180,7 @@ export default function NewListingWizard({ initialTransactionTypes }: { initialT
     // not a WANTED sub-intent. WANTED remains the demand-side equipment flow;
     // its legacy RENT option is preserved until the canonical rental-request
     // migration is completed.
-    intent: "SALE" as "SALE" | "RENT" | "SALE_AND_RENT",
+    intent: initialWantedIntent,
     quantity: "1",
     budgetMin: "",
     budgetMax: "",
@@ -980,7 +990,12 @@ export default function NewListingWizard({ initialTransactionTypes }: { initialT
                 })}
               </div>
 
-              <form onSubmit={submit} className="rounded-3xl border border-white/10 bg-[#111] p-6 lg:p-8">
+              <form
+                method="get"
+                onSubmit={step === 7 ? submit : undefined}
+                className="rounded-3xl border border-white/10 bg-[#111] p-6 lg:p-8"
+              >
+                {step === 1 && <input type="hidden" name="wantedIntent" value={wanted.intent} />}
                 {/* ───── STEP 1: TRANSACTION TYPE ───── */}
                 {step === 1 && (
                   <div>
@@ -994,6 +1009,7 @@ export default function NewListingWizard({ initialTransactionTypes }: { initialT
                         value={transactionType}
                         onChange={handleTransactionTypeChange}
                         types={transactionTypes}
+                        required
                         onRetry={() => setTaxonomyRetryKey((current) => current + 1)}
                       />
                     </div>
@@ -1922,10 +1938,12 @@ export default function NewListingWizard({ initialTransactionTypes }: { initialT
 
                   {step < 7 ? (
                     <button
-                      type="button"
-                      onClick={next}
-                      disabled={!canProceed()}
-                      className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#F58220] px-8 text-sm font-bold text-white shadow-lg shadow-orange-600/20 transition hover:bg-[#ff8c38] disabled:opacity-40"
+                      type={step === 1 ? "submit" : "button"}
+                      name={step === 1 ? "step" : undefined}
+                      value={step === 1 ? "2" : undefined}
+                      onClick={step === 1 ? undefined : next}
+                      disabled={step === 1 ? undefined : !canProceed()}
+                      className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#F58220] px-8 py-0 text-sm font-bold text-white shadow-lg shadow-orange-600/20 transition hover:bg-[#ff8c38] disabled:opacity-40"
                     >
                       مرحله بعد
                       <ArrowLeft className="h-4 w-4" />

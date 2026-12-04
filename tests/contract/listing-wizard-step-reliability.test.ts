@@ -51,7 +51,9 @@ describe("Listing wizard seven-step source contract", () => {
     expect(transactionPicker).toContain('fetch("/api/transaction-types"');
     expect(transactionPicker).toContain('AbortController');
     expect(transactionPicker).toContain('setTimeout(() => controller.abort()');
-    expect(transactionPicker).toContain('onClick={() => onChange(t.key)}');
+    expect(transactionPicker).toContain('type="radio"');
+    expect(transactionPicker).toContain('name="transactionType"');
+    expect(transactionPicker).toContain('onChange={() => onChange(t.key)}');
     expect(transactionPicker).toContain("setRetryKey((current) => current + 1)");
     expect(transactionPicker).not.toMatch(/if\s*\(!value\s*&&[\s\S]*?onChange\(sale\.key\)/);
   });

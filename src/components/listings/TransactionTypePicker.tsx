@@ -31,10 +31,12 @@ export default function TransactionTypePicker({
   compact = false,
   types: providedTypes,
   onRetry,
+  required = false,
 }: {
   value: string;
   onChange: (key: string) => void;
   compact?: boolean;
+  required?: boolean;
   /** Retry the parent unified taxonomy request when supplied data is unavailable. */
   onRetry?: () => void;
   /** Optional pre-fetched types from the unified taxonomy response.
@@ -185,24 +187,29 @@ export default function TransactionTypePicker({
       {types.map((t) => {
         const active = value === t.key;
         return (
-          <button
+          <label
             key={t.id}
-            type="button"
-            onClick={() => onChange(t.key)}
-            className={`group relative flex flex-col items-center gap-2 rounded-2xl border p-4 text-center transition-all ${
+            className={`group relative flex cursor-pointer flex-col items-center gap-2 rounded-2xl border p-4 text-center transition-all has-[:checked]:border-[#F58220] has-[:checked]:bg-[#F58220]/10 has-[:checked]:shadow-[0_8px_30px_-12px_rgba(245,130,32,0.45)] ${
               active
                 ? "border-[#F58220] bg-[#F58220]/10 shadow-[0_8px_30px_-12px_rgba(245,130,32,0.45)]"
                 : "border-white/10 bg-black/30 hover:border-white/25 hover:bg-black/50"
             }`}
           >
-            {active && (
-              <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#F58220] text-white">
-                <Check className="h-3 w-3" />
-              </span>
-            )}
+            <input
+              className="peer sr-only"
+              type="radio"
+              name="transactionType"
+              value={t.key}
+              checked={active}
+              required={required}
+              onChange={() => onChange(t.key)}
+            />
+            <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#F58220] text-white opacity-0 transition-opacity peer-checked:opacity-100">
+              <Check className="h-3 w-3" />
+            </span>
             <span className="text-2xl">{canonicalIcons[t.key] ?? t.icon ?? ICON_FALLBACK[t.key] ?? "🛒"}</span>
             <span
-              className={`text-xs font-bold transition-colors ${
+              className={`text-xs font-bold transition-colors peer-checked:text-[#F58220] ${
                 active ? "text-[#F58220]" : "text-white/80 group-hover:text-white"
               }`}
             >
@@ -213,7 +220,7 @@ export default function TransactionTypePicker({
                 {t.description}
               </span>
             )}
-          </button>
+          </label>
         );
       })}
     </div>

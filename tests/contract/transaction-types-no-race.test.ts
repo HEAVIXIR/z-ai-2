@@ -62,7 +62,9 @@ describe("listing wizard loads transaction types independently", () => {
     for (const key of ["SALE", "RENT", "WANTED", "QUOTE", "AUCTION", "SERVICE_REQUEST", "SERVICE_OFFER"]) {
       expect(picker).toContain(`"${key}"`);
     }
-    expect(picker).toContain('onClick={() => onChange(t.key)}');
+    expect(picker).toContain('type="radio"');
+    expect(picker).toContain('name="transactionType"');
+    expect(picker).toContain('onChange={() => onChange(t.key)}');
     expect(picker).not.toMatch(/if\s*\(!value\s*&&[\s\S]*?onChange\(sale\.key\)/);
   });
 });

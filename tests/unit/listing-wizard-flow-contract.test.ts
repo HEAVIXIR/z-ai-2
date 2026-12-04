@@ -104,7 +104,22 @@ describe("Listing wizard server-render boundary", () => {
     expect(route).not.toContain('from "@/lib/db"');
     expect(route).not.toContain("await db.transactionType.findMany");
     expect(route).toContain("initialTransactionTypes: TransactionTypeOption[] | null = null");
-    expect(route).toContain("<NewListingWizard initialTransactionTypes={initialTransactionTypes} />");
+    expect(route).toContain("initialTransactionTypes={initialTransactionTypes}");
+    expect(route).toContain("initialStep={initialStep}");
+    expect(route).toContain('initialTransactionType={validTransactionType ? requestedType : ""}');
+  });
+
+  it("provides a native no-hydration fallback for transaction selection and step-two navigation", () => {
+    const route = read("src/app/listings/new/page.tsx");
+    const wizard = read("src/app/listings/new/NewListingWizard.tsx");
+    const picker = read("src/components/listings/TransactionTypePicker.tsx");
+    expect(picker).toContain('type="radio"');
+    expect(picker).toContain('name="transactionType"');
+    expect(picker).toContain("has-[:checked]:border-[#F58220]");
+    expect(wizard).toContain('method="get"');
+    expect(wizard).toContain('type={step === 1 ? "submit" : "button"}');
+    expect(wizard).toContain('name={step === 1 ? "step" : undefined}');
+    expect(route).toContain('requestedStep === "2" && validTransactionType ? 2 : 1');
   });
 
   it("keeps a bounded client-side transaction-type request and retry path", () => {
