@@ -209,5 +209,6 @@ export async function getListingCategoryPath(
   }
 
   const last = path[path.length - 1];
+  if (!last) return { path: [], categoryId: "" };
   return { path, categoryId: last.children.length === 0 ? last.id : "" };
 }
