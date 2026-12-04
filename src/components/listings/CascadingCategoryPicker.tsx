@@ -134,7 +134,7 @@ export default function CascadingCategoryPicker({
   const selectedPathLabel = path.map((item) => item.name).join(" / ");
 
   return (
-    <div className="space-y-5">
+    <div data-testid="category-picker" data-native-fallback="enabled" className="space-y-5">
       {levels.map((options, level) => {
         const selectedId = path[level]?.id ?? "";
         const title = level === 0 ? "دسته اصلی" : `سطح ${level + 1} دسته‌بندی`;
