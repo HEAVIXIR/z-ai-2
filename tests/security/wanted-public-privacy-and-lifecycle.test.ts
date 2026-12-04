@@ -69,7 +69,9 @@ describe("WANTED public privacy and lifecycle safety", () => {
     expect(wizard).toContain('const endpoint = isDemandSubmission ? "/api/wanted" : "/api/listings"');
     expect(wizard).toContain("body.deadline");
     expect(wizard).toContain("body.quantity");
-    expect(page).toContain("<NewListingWizard initialTransactionTypes={initialTransactionTypes} />");
+    expect(page).toContain("initialTransactionTypes={initialTransactionTypes}");
+    expect(page).toContain("initialStep={initialStep}");
+    expect(page).toContain('initialTransactionType={validTransactionType ? requestedType : ""}');
   });
 
   it("passes validated deadline and taxonomy location names into createWanted", () => {
