@@ -1009,6 +1009,7 @@ export default function NewListingWizard({
                         value={transactionType}
                         onChange={handleTransactionTypeChange}
                         types={transactionTypes}
+                        required
                         onRetry={() => setTaxonomyRetryKey((current) => current + 1)}
                       />
                     </div>
