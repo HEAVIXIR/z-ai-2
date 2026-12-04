@@ -103,7 +103,9 @@ describe("Listing wizard server-render boundary", () => {
     const route = read("src/app/listings/new/page.tsx");
     expect(route).not.toContain('from "@/lib/db"');
     expect(route).not.toContain("await db.transactionType.findMany");
-    expect(route).toContain("initialTransactionTypes: TransactionTypeOption[] | null = null");
+    expect(route).toContain("getListingTaxonomy()");
+    expect(route).toContain("wantsStepTwo");
+    expect(route).toContain("initialTaxonomy={initialTaxonomy}");
     expect(route).toContain("initialTransactionTypes={initialTransactionTypes}");
     expect(route).toContain("initialStep={initialStep}");
     expect(route).toContain('initialTransactionType={validTransactionType ? requestedType : ""}');
@@ -119,7 +121,26 @@ describe("Listing wizard server-render boundary", () => {
     expect(wizard).toContain('method="get"');
     expect(wizard).toContain('type={step === 1 ? "submit" : "button"}');
     expect(wizard).toContain('name={step === 1 ? "step" : undefined}');
-    expect(route).toContain('requestedStep === "2" && validTransactionType ? 2 : 1');
+    expect(route).toContain("wantsStepTwo && validTransactionType ? 2 : 1");
+    expect(route).toContain("getListingTaxonomy().catch(() => null as ListingTaxonomyPayload | null)");
+    expect(wizard).toContain("initialTaxonomy && taxonomyRetryKey === 0");
+    expect(wizard).toContain("initialTaxonomy?.catalogRoots ?? []");
+    expect(wizard).toContain("initialTaxonomy?.serviceRoots ?? []");
+  });
+
+
+  it("server-renders listing categories for a valid Step 2 request without a client taxonomy round-trip", () => {
+    const route = read("src/app/listings/new/page.tsx");
+    const wizard = read("src/app/listings/new/NewListingWizard.tsx");
+    const loader = read("src/lib/listing-taxonomy.ts");
+    const api = read("src/app/api/taxonomy/route.ts");
+    expect(route).toContain("getListingTaxonomy()");
+    expect(route).toContain("initialTaxonomy={initialTaxonomy}");
+    expect(wizard).toContain("initialTaxonomy?.catalogRoots ?? []");
+    expect(wizard).toContain("initialTaxonomy?.serviceRoots ?? []");
+    expect(wizard).toContain("if (initialTaxonomy && taxonomyRetryKey === 0)");
+    expect(loader).toContain('layer: { in: ["CATALOG", "SERVICE"] }');
+    expect(api).toContain("const data = await getListingTaxonomy()");
   });
 
   it("keeps a bounded client-side transaction-type request and retry path", () => {
