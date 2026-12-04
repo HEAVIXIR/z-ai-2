@@ -839,9 +839,9 @@ export default function NewListingWizard({
 
   return (
     <div className="site-theme flex min-h-screen flex-col bg-[#0b0b0b]">
-      <Header categories={[]} deferNonessentialDataUntilInteraction />
+      <Header categories={[]} deferNonessentialDataUntilInteraction staticPosition />
 
-      <main className="flex-1 pt-32">
+      <main className="flex-1 pt-8">
         <div className="mx-auto max-w-[1120px] px-4 pb-16 lg:px-6">
           {/* Breadcrumb */}
           <nav className="mb-6 flex items-center gap-2 text-xs text-white/40">

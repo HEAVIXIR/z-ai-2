@@ -80,11 +80,13 @@ export default function Header({
   catalogRoots: providedCatalogRoots,
   siteSettings,
   deferNonessentialDataUntilInteraction = false,
+  staticPosition = false,
 }: {
   categories?: LegacyCat[];
   catalogRoots?: TaxRoot[];
   siteSettings?: HeaderSiteSettings;
   deferNonessentialDataUntilInteraction?: boolean;
+  staticPosition?: boolean;
 }) {
   const [megaOpen, setMegaOpen] = useState<null | "catalog" | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -188,7 +190,7 @@ export default function Header({
   return (
     <>
       <header
-        className={`fixed inset-x-0 top-0 z-[200] transition-all duration-300 ${scrolled ? "py-2" : "py-4"}`}
+        className={`${staticPosition ? "relative z-[200]" : "fixed inset-x-0 top-0 z-[200]"} transition-all duration-300 ${scrolled ? "py-2" : "py-4"}`}
       >
         <div className="mx-auto max-w-[1440px] px-4 lg:px-6 2xl:px-10">
           <div
