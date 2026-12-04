@@ -1101,8 +1101,6 @@ export default function NewListingWizard({
                           roots={categoryRoots}
                           value={categoryId}
                           selectedPath={categoryPath}
-                          transactionType={transactionType}
-                          wantedIntent={wanted.intent}
                           onChange={(id, selectedPath) => {
                             setCategoryId(id);
                             setCategoryPath(selectedPath);
