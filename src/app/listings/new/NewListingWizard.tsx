@@ -991,7 +991,7 @@ export default function NewListingWizard({
               </div>
 
               <form
-                method={step === 7 ? "post" : "get"}
+                method="get"
                 onSubmit={step === 7 ? submit : undefined}
                 className="rounded-3xl border border-white/10 bg-[#111] p-6 lg:p-8"
               >
