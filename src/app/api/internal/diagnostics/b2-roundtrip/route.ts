@@ -31,6 +31,8 @@ export async function POST(request: Request) {
   let deleted = false;
 
   try {
+    // Prove the scoped key can delete this generated, currently nonexistent key before writing anything.
+    await deleteB2MediaObject(objectKey);
     await putB2MediaObject(objectKey, bytes, "text/plain");
     uploaded = true;
 
