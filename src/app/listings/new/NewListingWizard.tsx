@@ -256,7 +256,7 @@ export default function NewListingWizard({
 
   // Brand typeahead state (alias-aware, hits /api/brands/search).
   const [brandQuery, setBrandQuery] = useState("");
-  const [brandResults, setBrandResults] = useState<BrandSuggestion[]>([]);
+  const [brandResults, setBrandResults] = useState<BrandSuggestion[]>([]);\n  const [brandHasMore, setBrandHasMore] = useState(false);
   const [brandLoading, setBrandLoading] = useState(false);
   const [brandError, setBrandError] = useState<string | null>(null);
   const [brandRetryKey, setBrandRetryKey] = useState(0);
@@ -369,7 +369,7 @@ export default function NewListingWizard({
           cache: "no-store",
         });
         if (!res.ok) throw new Error("brand search failed");
-        const data = (await res.json()) as { brands: BrandSuggestion[] };
+        const data = (await res.json()) as { brands: BrandSuggestion[]; hasMore?: boolean };
         if (ctrl.signal.aborted) return;
         setBrandResults(data.brands ?? []);
         setBrandOpen(true);
@@ -401,6 +401,34 @@ export default function NewListingWizard({
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
+
+  const loadMoreBrands = async () => {
+    if (brandLoading || !brandHasMore) return;
+    const q = brandQuery.trim();
+    const offset = brandResults.length;
+    const controller = new AbortController();
+    brandAbort.current?.abort();
+    brandAbort.current = controller;
+    setBrandLoading(true);
+    setBrandError(null);
+    try {
+      const searchUrl = q
+        ? `/api/brands/search?q=${encodeURIComponent(q)}&limit=50&offset=${offset}`
+        : `/api/brands/search?limit=50&offset=${offset}`;
+      const response = await fetch(searchUrl, { cache: "no-store", signal: controller.signal });
+      if (!response.ok) throw new Error("brand page unavailable");
+      const data = await response.json() as { brands?: BrandSuggestion[]; hasMore?: boolean };
+      if (controller.signal.aborted) return;
+      setBrandResults((current) => [...current, ...(data.brands ?? [])]);
+      setBrandHasMore(Boolean(data.hasMore));
+    } catch {
+      if (!controller.signal.aborted) {
+        setBrandError("دریافت ادامه فهرست برندها ناموفق بود. دوباره تلاش کنید.");
+      }
+    } finally {
+      if (!controller.signal.aborted) setBrandLoading(false);
+    }
+  };
 
   const pickBrand = (b: BrandSuggestion) => {
     setBrandId(b.id);
