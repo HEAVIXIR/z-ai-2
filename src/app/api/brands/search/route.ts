@@ -34,7 +34,8 @@ export async function GET(req: Request) {
       ? await searchBrands(rawQ, { take: limit + 1, skip: offset })
       : await db.brand.findMany({
           where: { active: true, status: { notIn: [...BRAND_UNAVAILABLE_STATUSES] } },
-          take: limit + 1,\n          skip: offset,
+          take: limit + 1,
+          skip: offset,
           orderBy: [{ featured: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
           select: {
             id: true, slug: true, name: true, nameEn: true, shortName: true,
@@ -48,7 +49,9 @@ export async function GET(req: Request) {
     // Map `listingsCount` back to that shape so existing clients
     // (BrandLiveSearch, etc.) keep working.
     return NextResponse.json({
-      hasMore: brands.length > limit,\n      nextOffset: offset + Math.min(brands.length, limit),\n      brands: brands.slice(0, limit).map((b) => ({
+      hasMore: brands.length > limit,
+      nextOffset: offset + Math.min(brands.length, limit),
+      brands: brands.slice(0, limit).map((b) => ({
         id: b.id,
         slug: b.slug,
         name: b.name,
