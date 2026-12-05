@@ -256,7 +256,8 @@ export default function NewListingWizard({
 
   // Brand typeahead state (alias-aware, hits /api/brands/search).
   const [brandQuery, setBrandQuery] = useState("");
-  const [brandResults, setBrandResults] = useState<BrandSuggestion[]>([]);\n  const [brandHasMore, setBrandHasMore] = useState(false);
+  const [brandResults, setBrandResults] = useState<BrandSuggestion[]>([]);
+  const [brandHasMore, setBrandHasMore] = useState(false);
   const [brandLoading, setBrandLoading] = useState(false);
   const [brandError, setBrandError] = useState<string | null>(null);
   const [brandRetryKey, setBrandRetryKey] = useState(0);
@@ -749,7 +750,9 @@ export default function NewListingWizard({
         // never send client URLs as the canonical BuyRequest image record.
         body.assetIds = stagedMediaAssets.map((asset) => asset.assetId);
         // BuyRequest has one canonical description field; preserve the wizard summary too.
-        body.description = [form.shortDesc.trim(), form.description.trim()].filter(Boolean).join("\n\n") || undefined;
+        body.description = [form.shortDesc.trim(), form.description.trim()].filter(Boolean).join("
+
+") || undefined;
         body.listingType = "WANTED";
         body.transactionType = "WANTED";
         body.intent = transactionType === "SERVICE_REQUEST" ? "SERVICE_REQUEST" : wanted.intent;
