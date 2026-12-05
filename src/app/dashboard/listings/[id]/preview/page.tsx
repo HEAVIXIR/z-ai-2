@@ -82,7 +82,7 @@ export default async function SellerListingPreviewPage({ params }: Args) {
               </div>
               <h2 className="text-2xl font-black leading-relaxed">{listing.title}</h2>
               {listing.shortDesc && <p className="mt-3 leading-8 text-zinc-300">{listing.shortDesc}</p>}
-              <p className="mt-6 text-xl font-bold text-orange-400">{price ? `${price} ${listing.currency ?? "تومان"}` : "تماس بگیرید"}</p>
+              <p className="mt-6 text-xl font-bold text-orange-400">{price ? `${price} تومان` : "تماس بگیرید"}</p>
               <div className="mt-6 grid grid-cols-2 gap-3 text-sm">
                 {listing.province && <div className="rounded-xl bg-white/5 p-3"><span className="text-zinc-400">استان</span><p className="mt-1">{listing.province}</p></div>}
                 {listing.city && <div className="rounded-xl bg-white/5 p-3"><span className="text-zinc-400">شهر</span><p className="mt-1">{listing.city}</p></div>}
