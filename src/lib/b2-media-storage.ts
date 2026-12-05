@@ -242,12 +242,14 @@ async function signedRequest(
   headers.set("authorization", authorization);
 
   const url = config.endpoint + canonicalUri + (query ? "?" + query : "");
-  // Pass the payload directly as a Uint8Array. The explicit Content-Length
-  // header above tells B2 exactly how many bytes to expect. The previous
-  // extra copy via arrayBufferOf + new Uint8Array is unnecessary and may
-  // have contributed to the IncompleteBody error if the copy's backing
-  // buffer was not fully materialized in Workerd's fetch implementation.
-  const requestBody = method === "PUT" && payload.byteLength > 0 ? payload : undefined;
+  // Pass a standalone Uint8Array (not a view on a shared buffer) as the body.
+  // The explicit Content-Length header above tells B2 exactly how many bytes
+  // to expect. Using new Uint8Array(payload) creates a Uint8Array<ArrayBuffer>
+  // which satisfies TypeScript's BodyInit type (the raw payload may be typed
+  // as Uint8Array<ArrayBufferLike> which TS 5.7+ does not accept as BodyInit).
+  const requestBody = method === "PUT" && payload.byteLength > 0
+    ? new Uint8Array(payload)
+    : undefined;
   const response = await fetch(url, {
     method,
     headers,
