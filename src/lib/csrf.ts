@@ -4,9 +4,10 @@
    Fail-closed Origin/Referer verification for mutation routes.
    ============================================================ */
 
+import { SITE_BASE_URL } from "@/lib/site-config";
+
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-/** Return a canonical HTTP(S) origin; reject malformed and credentialed URLs. */
 function toOrigin(value: string | null | undefined): string | null {
   if (!value) return null;
   try {
@@ -20,24 +21,30 @@ function toOrigin(value: string | null | undefined): string | null {
 }
 
 /**
- * Build the allowlist only from deployment configuration and explicitly
- * trusted deployment origins, never from incoming request URL/Host headers.
- *
- * Cloudflare Workers branch previews must set HEAVIX_PREVIEW_ORIGIN to their
- * exact HTTPS origin. Do not infer it from Host or allow a workers.dev
- * wildcard: Vercel and Cloudflare previews are separate browser origins.
+ * Production includes the canonical SITE_BASE_URL, including the official
+ * fallback domain when NEXT_PUBLIC_SITE_URL is not configured. Preview-only
+ * origins are never trusted in Production, even if a stale variable remains.
  */
 function allowedOrigins(): Set<string> {
   const allowed = new Set<string>();
-  const configured = [
-    process.env.HEAVIX_PREVIEW_URL,
-    process.env.NEXTAUTH_URL,
-    process.env.NEXT_PUBLIC_SITE_URL,
-    process.env.HEAVIX_PREVIEW_ORIGIN,
-    process.env.VERCEL_URL,
-    process.env.VERCEL_BRANCH_URL,
-    process.env.VERCEL_PROJECT_PRODUCTION_URL,
-  ];
+  const isPreview =
+    process.env.HEAVIX_ENV?.toLowerCase() === "preview" ||
+    process.env.VERCEL_ENV?.toLowerCase() === "preview";
+
+  const configured = isPreview
+    ? [
+        process.env.NEXT_PUBLIC_SITE_URL,
+        process.env.HEAVIX_PREVIEW_URL,
+        process.env.HEAVIX_PREVIEW_ORIGIN,
+        process.env.VERCEL_URL,
+        process.env.VERCEL_BRANCH_URL,
+      ]
+    : [
+        process.env.NEXTAUTH_URL,
+        process.env.NEXT_PUBLIC_SITE_URL,
+        process.env.VERCEL_URL,
+        process.env.VERCEL_PROJECT_PRODUCTION_URL,
+      ];
 
   for (const value of configured) {
     if (!value) continue;
@@ -46,7 +53,11 @@ function allowedOrigins(): Set<string> {
     if (origin) allowed.add(origin);
   }
 
-  // Development/test fallback only when no configured origin is available.
+  if (!isPreview) {
+    const canonicalOrigin = toOrigin(SITE_BASE_URL);
+    if (canonicalOrigin) allowed.add(canonicalOrigin);
+  }
+
   if (allowed.size === 0 && process.env.NODE_ENV !== "production") {
     allowed.add("http://localhost:3000");
   }
@@ -58,12 +69,6 @@ function originMatches(value: string | null, allowed: Set<string>): boolean {
   return origin !== null && allowed.has(origin);
 }
 
-/**
- * Fail-closed CSRF check.
- * Every mutation request requires a matching Origin or Referer.
- * Authentication headers alone are not proof of authentication and must
- * never bypass CSRF validation. If both headers are sent, both must match.
- */
 export function checkCsrf(req: Request): boolean {
   const method = (req.method || "GET").toUpperCase();
   if (SAFE_METHODS.has(method)) return true;
@@ -75,6 +80,5 @@ export function checkCsrf(req: Request): boolean {
   if (allowed.size === 0) return false;
   if (origin && !originMatches(origin, allowed)) return false;
   if (referer && !originMatches(referer, allowed)) return false;
-
   return true;
 }
