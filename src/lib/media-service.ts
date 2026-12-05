@@ -263,14 +263,21 @@ export async function uploadAsset(input: UploadAssetInput): Promise<UploadAssetR
     failedOperation = "sidecar-put";
     await writeSidecar(sidecar);
   } catch (error) {
-    // Compensate both writes because a timed-out PUT may have succeeded even
-    // when its response was lost. Version history remains governed by B2.
-    const cleanup = await Promise.allSettled([
-      deleteB2MediaObject(key),
-      deleteB2MediaObject(metadataKey(assetId)),
-    ]);
-    if (cleanup.some((result) => result.status === "rejected")) {
-      console.error("[media] failed upload cleanup incomplete", { assetId });
+    // B2 rejects IncompleteBody before committing a PutObject. Avoid a futile
+    // DELETE in that deterministic case (the scoped application key may not
+    // include DeleteFiles); retain compensation for ambiguous or sidecar failures.
+    const definitelyRejectedObjectPut =
+      failedOperation === "object-put" &&
+      error instanceof Error &&
+      /HTTP 400; code IncompleteBody/.test(error.message);
+    if (!definitelyRejectedObjectPut) {
+      const cleanup = await Promise.allSettled([
+        deleteB2MediaObject(key),
+        deleteB2MediaObject(metadataKey(assetId)),
+      ]);
+      if (cleanup.some((result) => result.status === "rejected")) {
+        console.error("[media] failed upload cleanup incomplete", { assetId });
+      }
     }
     console.error("[media] B2 upload/sidecar write failed", {
       assetId,
