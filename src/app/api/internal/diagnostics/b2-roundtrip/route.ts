@@ -98,7 +98,7 @@ export async function POST(request: Request) {
       failedAt: stage,
       // The storage adapter exposes only an HTTP status and provider error code;
       // never include request URLs, headers, keys, or credentials in this response.
-      reason: error instanceof Error && /^B2 object operation failed \\(HTTP \\d{3}; code [A-Za-z0-9._-]{1,64}\\)\\.$/.test(error.message)
+      reason: error instanceof Error && /^B2 object operation failed \(HTTP \d{3}; code [A-Za-z0-9._-]{1,64}\)\.$/.test(error.message)
         ? error.message
         : "B2 operation failed.",
     }, { status: 502, headers: { "Cache-Control": "no-store" } });
