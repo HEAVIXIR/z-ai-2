@@ -456,12 +456,12 @@ export interface BrandSearchHit {
  */
 export async function searchBrands(
   q: string,
-  opts: { take?: number; categoryId?: string } = {},
+  opts: { take?: number; skip?: number; categoryId?: string } = {},
 ): Promise<BrandSearchHit[]> {
   const rawQ = (q ?? "").trim();
   if (!rawQ) return [];
   const normQ = normalizeAliasValue(rawQ);
-  const take = Math.min(50, Math.max(1, opts.take ?? 20));
+  const take = Math.min(51, Math.max(1, opts.take ?? 20));\n  const skip = Math.max(0, Math.min(10000, Math.trunc(opts.skip ?? 0)));
 
   // PostgreSQL contains is case-sensitive unless mode is explicit.
   // Use insensitive matching for canonical names and normalized aliases so
