@@ -53,32 +53,32 @@ describe("checkCsrf", () => {
     expect(checkCsrf(req)).toBe(true);
   });
 
-  it("allows the exact configured Cloudflare branch Preview origin", () => {
+  it("allows the exact configured canonical Preview origin in both vars and previews.vars", () => {
+    // The canonical Preview domain is used in both top-level vars and
+    // previews.vars per docs/architecture/CLOUDFLARE-PREVIEW-DOMAIN.md.
+    // This test verifies CSRF allows it when set as HEAVIX_PREVIEW_ORIGIN.
     process.env.NODE_ENV = "production";
     process.env.HEAVIX_ENV = "preview";
-    process.env.HEAVIX_PREVIEW_ORIGIN =
-      "https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavixir.workers.dev";
+    process.env.HEAVIX_PREVIEW_ORIGIN = "https://heavix-preview.heavixir.workers.dev";
 
-    const origin =
-      "https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavixir.workers.dev";
+    const origin = "https://heavix-preview.heavixir.workers.dev";
     const req = new Request(`${origin}/api/auth/login`, {
       method: "POST",
-      headers: {
-        origin,
-        referer: `${origin}/login`,
-      },
+      headers: { origin, referer: `${origin}/login` },
     });
 
     expect(checkCsrf(req)).toBe(true);
   });
 
-  it("rejects the canonical workers.dev hostname when a different branch Preview origin is configured", () => {
+  it("rejects a branch-preview origin when the canonical Preview domain is configured", () => {
+    // Per the architecture decision, only the canonical Preview domain
+    // is whitelisted. Branch-preview URLs must be rejected even if they
+    // share the workers.dev suffix.
     process.env.NODE_ENV = "production";
     process.env.HEAVIX_ENV = "preview";
-    process.env.HEAVIX_PREVIEW_ORIGIN =
-      "https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavixir.workers.dev";
+    process.env.HEAVIX_PREVIEW_ORIGIN = "https://heavix-preview.heavixir.workers.dev";
 
-    const origin = "https://heavix-preview.heavixir.workers.dev";
+    const origin = "https://fix-some-branch-heavix-preview.heavixir.workers.dev";
     const req = new Request(`${origin}/api/auth/login`, {
       method: "POST",
       headers: { origin, referer: `${origin}/login` },
@@ -90,8 +90,7 @@ describe("checkCsrf", () => {
   it("rejects an arbitrary workers.dev origin even in Preview", () => {
     process.env.NODE_ENV = "production";
     process.env.HEAVIX_ENV = "preview";
-    process.env.HEAVIX_PREVIEW_ORIGIN =
-      "https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavixir.workers.dev";
+    process.env.HEAVIX_PREVIEW_ORIGIN = "https://heavix-preview.heavixir.workers.dev";
 
     const req = new Request("https://attacker.heavixir.workers.dev/api/auth/login", {
       method: "POST",
