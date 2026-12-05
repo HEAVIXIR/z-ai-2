@@ -8,8 +8,8 @@ export const FREE_MAX_IMAGE_UPLOAD_BYTES = FREE_LISTING_IMAGE_POLICY.maxImageByt
 const MAX_SOURCE_IMAGE_BYTES = 20 * 1024 * 1024;
 const MAX_DECODED_PIXELS = 12_000_000;
 const MAX_IMAGE_DIMENSION = 6_000;
-const MAX_OUTPUT_DIMENSION = 2_560;
-const MAX_OUTPUT_PIXELS = 8_000_000;
+const MAX_OUTPUT_DIMENSION = 1_920;
+const MAX_OUTPUT_PIXELS = 4_000_000;
 const HEADER_SCAN_BYTES = 2 * 1024 * 1024;
 
 type ImageDimensions = { width: number; height: number; animated: boolean };
