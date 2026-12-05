@@ -81,18 +81,38 @@ export async function GET(_req: Request, { params }: Args) {
         },
       },
     };
+    const isSchemaCompatibilityError = (error: any) => {
+      const message = String(error?.message ?? "");
+      return ["P2021", "P2022"].includes(String(error?.code ?? "")) ||
+        /Unknown field|Unknown argument|does not exist|column .* not found/i.test(message);
+    };
+    const legacyInclude = {
+      brand: { select: { id: true, name: true } },
+      category: { select: { id: true, name: true } },
+      model: { select: { id: true, name: true } },
+      images: { orderBy: { sortOrder: "asc" } },
+      attributeValues: {
+        include: { attribute: { select: { id: true, key: true, type: true, unit: true } } },
+      },
+    };
+    const minimalInclude = {
+      brand: { select: { id: true, name: true } },
+      category: { select: { id: true, name: true } },
+      model: { select: { id: true, name: true } },
+      images: { orderBy: { sortOrder: "asc" } },
+    };
     let l: any = null;
     try {
       l = await db.listing.findUnique({ where: { id }, include: fullInclude });
-    } catch (includeErr: any) {
-      if (
-        typeof includeErr?.message === "string" &&
-        includeErr.message.includes("Unknown field")
-      ) {
-        const { product: _p, transactionType: _t, country: _c, provinceRel: _pr, cityRel: _ci, ...legacyInclude } = fullInclude;
+    } catch (fullErr: any) {
+      if (!isSchemaCompatibilityError(fullErr)) throw fullErr;
+      try {
         l = await db.listing.findUnique({ where: { id }, include: legacyInclude });
-      } else {
-        throw includeErr;
+      } catch (legacyErr: any) {
+        if (!isSchemaCompatibilityError(legacyErr)) throw legacyErr;
+        // Keep core seller data and media available if optional attribute
+        // relations are behind the deployed database/client schema.
+        l = await db.listing.findUnique({ where: { id }, include: minimalInclude });
       }
     }
     if (!l) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -100,8 +120,8 @@ export async function GET(_req: Request, { params }: Args) {
       listing: {
         ...l,
         price: l.price ? l.price.toString() : null,
-        images: l.images.map((i) => ({ ...i })),
-        attributeValues: l.attributeValues.map((av) => ({
+        images: (l.images ?? []).map((i) => ({ ...i })),
+        attributeValues: (l.attributeValues ?? []).filter((av) => av.attribute).map((av) => ({
           attributeId: av.attributeId,
           key: av.attribute.key,
           type: av.attribute.type,
