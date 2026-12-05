@@ -28,7 +28,7 @@ describe("searchBrands global catalog contract", () => {
     expect(args.where.status).toEqual({ notIn: ["PENDING_REVIEW", "PENDING", "DRAFT", "INACTIVE", "ARCHIVED"] });
   });
 
-  it("matches English brand names case-insensitively", async () => {
+  it("applies a bounded offset for browsing the full brand registry in pages", async () => {\n    await searchBrands("", { take: 51, skip: 150 });\n\n    const args = findMany.mock.calls[0]?.[0];\n    expect(args.skip).toBe(150);\n    expect(args.take).toBe(51);\n  });\n\n  it("matches English brand names case-insensitively", async () => {
     await searchBrands("komatsu");
 
     const clauses = findMany.mock.calls[0]?.[0]?.where?.OR ?? [];
