@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import ListingEditForm from "@/app/admin/listings/[id]/edit/ListingEditForm";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -120,6 +121,10 @@ export default async function SellerListingEditPage({ params }: Args) {
   return (
     <div className="min-h-screen bg-zinc-100 text-zinc-900">
       <div className="mx-auto max-w-7xl p-4 sm:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-lg font-bold">ویرایش آگهی</h1>
+          <Link href={`/dashboard/listings/${listing.id}/preview`} className="rounded-xl border border-zinc-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-zinc-50">پیش‌نمایش آگهی</Link>
+        </div>
         <ListingEditForm initial={initial} mode="seller" />
       </div>
     </div>
