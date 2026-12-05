@@ -128,7 +128,23 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: "3fe0437a0aab4bafb2e728e458f67ea0"
         run: |
           set -euo pipefail
-          output="$(bunx wrangler preview --name "integration/preview-readiness-workerd-2026-11-15" --worker-name "heavix-preview" --json)"
+          # Preview deployments bind only names listed in secrets.required.
+          # Add the one-run probe secret to a runner-local copy; never commit it.
+          preview_config=".wrangler.integration-preview.probe.jsonc"
+          cp wrangler.jsonc "$preview_config"
+          node - "$preview_config" <<'NODE'
+          const fs = require("node:fs");
+          const path = process.argv[2];
+          let config = fs.readFileSync(path, "utf8");
+          const marker = '"ZAI_API_KEY"';
+          if (!config.includes(marker)) {
+            throw new Error("Could not locate secrets.required insertion point.");
+          }
+          config = config.replace(marker, '"ZAI_API_KEY",\n      "HEAVIX_B2_DIAGNOSTIC_TOKEN"');
+          fs.writeFileSync(path, config);
+          NODE
+          trap 'rm -f "$preview_config"' EXIT
+          output="$(bunx wrangler preview --config "$preview_config" --name "integration/preview-readiness-workerd-2026-11-15" --worker-name "heavix-preview" --json)"
           printf '%s\\n' "$output"
           # Wrangler may emit human-readable progress before its JSON result.
           # Scan for the JSON object containing preview.urls instead of piping
