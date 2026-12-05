@@ -25,14 +25,16 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
-    const rawQ = url.searchParams.get("q")?.trim() ?? "";\n    const limit = Math.max(1, Math.min(50, Number.parseInt(url.searchParams.get("limit") ?? "50", 10) || 50));\n    const offset = Math.max(0, Math.min(10000, Number.parseInt(url.searchParams.get("offset") ?? "0", 10) || 0));
+    const rawQ = url.searchParams.get("q")?.trim() ?? "";
+    const limit = Math.max(1, Math.min(50, Number.parseInt(url.searchParams.get("limit") ?? "50", 10) || 50));
+    const offset = Math.max(0, Math.min(10000, Number.parseInt(url.searchParams.get("offset") ?? "0", 10) || 0));
     // Empty query powers the initial picker drawer: show active global suggestions.
     // Typed queries search the full catalog and never apply a category visibility filter.
     const brands = rawQ
       ? await searchBrands(rawQ, { take: limit + 1, skip: offset })
       : await db.brand.findMany({
           where: { active: true, status: { notIn: [...BRAND_UNAVAILABLE_STATUSES] } },
-          take: 20,
+          take: limit + 1,\n          skip: offset,
           orderBy: [{ featured: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
           select: {
             id: true, slug: true, name: true, nameEn: true, shortName: true,
@@ -46,7 +48,7 @@ export async function GET(req: Request) {
     // Map `listingsCount` back to that shape so existing clients
     // (BrandLiveSearch, etc.) keep working.
     return NextResponse.json({
-      brands: brands.map((b) => ({
+      hasMore: brands.length > limit,\n      nextOffset: offset + Math.min(brands.length, limit),\n      brands: brands.slice(0, limit).map((b) => ({
         id: b.id,
         slug: b.slug,
         name: b.name,
