@@ -362,8 +362,8 @@ export default function NewListingWizard({
       brandAbort.current = ctrl;
       try {
         const searchUrl = q
-          ? `/api/brands/search?q=${encodeURIComponent(q)}`
-          : "/api/brands/search";
+          ? `/api/brands/search?q=${encodeURIComponent(q)}&limit=50&offset=0`
+          : "/api/brands/search?limit=50&offset=0";
         const res = await fetch(searchUrl, {
           signal: ctrl.signal,
           cache: "no-store",
@@ -372,10 +372,12 @@ export default function NewListingWizard({
         const data = (await res.json()) as { brands: BrandSuggestion[]; hasMore?: boolean };
         if (ctrl.signal.aborted) return;
         setBrandResults(data.brands ?? []);
+        setBrandHasMore(Boolean(data.hasMore));
         setBrandOpen(true);
       } catch {
         if (!ctrl.signal.aborted) {
           setBrandResults([]);
+          setBrandHasMore(false);
           setBrandOpen(false);
           setBrandError("جستجوی برند انجام نشد. اتصال را بررسی کنید و دوباره تلاش کنید.");
         }
@@ -1204,6 +1206,8 @@ export default function NewListingWizard({
                             onChange={(e) => {
                               setBrandQuery(e.target.value);
                               setBrandId("");
+                              setBrandResults([]);
+                              setBrandHasMore(false);
                               setModelName("");
     setModelId("");
                                                         setAttributes({});
@@ -1315,6 +1319,11 @@ export default function NewListingWizard({
                                   </li>
                                 ))}
                               </ul>
+                            )}
+                            {brandHasMore && (
+                              <button type="button" onClick={() => void loadMoreBrands()} disabled={brandLoading} className="w-full border-t border-white/10 px-4 py-3 text-center text-xs font-bold text-[#F58220] disabled:opacity-50">
+                                {brandLoading ? "در حال دریافت برندهای بیشتر…" : "نمایش ۵۰ برند دیگر"}
+                              </button>
                             )}
                           </div>
                         )}
