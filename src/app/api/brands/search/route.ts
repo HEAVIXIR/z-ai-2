@@ -18,18 +18,18 @@ export const dynamic = "force-dynamic";
  * BrandAlias.normalizedValue column (symmetric: aliases are normalized
  * on write through `normalizeAliasValue`).
  *
- * Returns the top 20 brands with the public card shape:
+ * Returns a bounded page of the global brand catalog with a continuation flag:
  *   { brands: [{ id, slug, name, nameEn, shortName, country, logoUrl,
  *               type, status, verification, featured, listingsCount }] }
  */
 export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
-    const rawQ = url.searchParams.get("q")?.trim() ?? "";
+    const rawQ = url.searchParams.get("q")?.trim() ?? "";\n    const limit = Math.max(1, Math.min(50, Number.parseInt(url.searchParams.get("limit") ?? "50", 10) || 50));\n    const offset = Math.max(0, Math.min(10000, Number.parseInt(url.searchParams.get("offset") ?? "0", 10) || 0));
     // Empty query powers the initial picker drawer: show active global suggestions.
     // Typed queries search the full catalog and never apply a category visibility filter.
     const brands = rawQ
-      ? await searchBrands(rawQ, { take: 20 })
+      ? await searchBrands(rawQ, { take: limit + 1, skip: offset })
       : await db.brand.findMany({
           where: { active: true, status: { notIn: [...BRAND_UNAVAILABLE_STATUSES] } },
           take: 20,
