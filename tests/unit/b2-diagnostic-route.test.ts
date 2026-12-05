@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const runtimeEnv = vi.hoisted(() => ({} as Record<string, unknown>));
+
 const b2 = vi.hoisted(() => ({
   put: vi.fn(),
   get: vi.fn(),
   remove: vi.fn(),
+}));
+
+vi.mock("@opennextjs/cloudflare", () => ({
+  getCloudflareContext: () => ({ env: runtimeEnv }),
 }));
 
 vi.mock("@/lib/b2-media-storage", () => ({
@@ -29,6 +35,7 @@ function request(token = TOKEN) {
 describe("temporary Integration B2 round-trip probe", () => {
   beforeEach(() => {
     process.env[TOKEN_NAME] = TOKEN;
+    runtimeEnv[TOKEN_NAME] = TOKEN;
     vi.clearAllMocks();
     b2.put.mockResolvedValue(undefined);
     b2.remove.mockResolvedValue(undefined);
@@ -41,6 +48,7 @@ describe("temporary Integration B2 round-trip probe", () => {
   afterEach(() => {
     if (previousToken === undefined) delete process.env[TOKEN_NAME];
     else process.env[TOKEN_NAME] = previousToken;
+    delete runtimeEnv[TOKEN_NAME];
   });
 
   it("uses the runtime secret, verifies bytes, deletes the object, and confirms absence", async () => {
@@ -69,8 +77,9 @@ describe("temporary Integration B2 round-trip probe", () => {
     expect(b2.put).not.toHaveBeenCalled();
 
     delete process.env[TOKEN_NAME];
+    delete runtimeEnv[TOKEN_NAME];
     const missingSecret = await POST(request());
-    expect(missingSecret.status).toBe(404);
+    expect(missingSecret.status).toBe(503);
     expect(b2.put).not.toHaveBeenCalled();
   });
 
