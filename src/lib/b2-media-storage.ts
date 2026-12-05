@@ -237,7 +237,7 @@ async function signedRequest(
   const response = await fetch(url, {
     method,
     headers,
-    body: method === "PUT" ? arrayBufferOf(payload) : undefined,
+    // Pass the fixed-length TypedArray itself. Workerd derives an exact Content-Length\n    // from TypedArray bodies; an ArrayBuffer here was observed by B2 as IncompleteBody.\n    body: method === "PUT" ? payload : undefined,
     redirect: "manual",
   });
   if (!response.ok) {
