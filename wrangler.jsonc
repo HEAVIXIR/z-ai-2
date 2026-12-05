@@ -56,13 +56,14 @@
       "HEAVIX_APP_PREVIEW_DATABASE_OID",
       "HEAVIX_STORE_PREVIEW_DATABASE_OID",
       "B2_KEY_ID",
-      "B2_APPLICATION_KEY",
-      // AI provider — required for AI features (search enhance,
-      // listing builder, content assistant, matching enhance,
-      // operational signals, gateway, scraper). Fail-closed
-      // when absent. See src/lib/ai-provider.ts.
-      "ZAI_BASE_URL",
-      "ZAI_API_KEY"
+      "B2_APPLICATION_KEY"
+      // AI provider (ZAI_BASE_URL, ZAI_API_KEY) is NOT in the required
+      // list. The code fails closed when AI credentials are absent
+      // (src/lib/ai-provider-router.ts:145). AI features (search enhance,
+      // listing builder, content assistant, matching) are unavailable
+      // without them, but core functionality (listing, browsing, media
+      // upload, auth) works without AI. This allows the Worker to deploy
+      // when AI credentials are not yet configured.
     ]
   }
 }
