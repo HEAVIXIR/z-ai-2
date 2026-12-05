@@ -7,7 +7,7 @@ const installDir = process.env.PLAYWRIGHT_INSTALL_DIR;
 if (!installDir) throw new Error("PLAYWRIGHT_INSTALL_DIR is required.");
 const { chromium } = require(path.join(installDir, "playwright"));
 const baseUrl = process.env.HEAVIX_PREVIEW_URL;
-if (baseUrl !== "https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavix.workers.dev") {
+if (baseUrl !== "https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavixir.workers.dev") {
   throw new Error("Refusing to test outside the approved Integration Preview.");
 }
 
