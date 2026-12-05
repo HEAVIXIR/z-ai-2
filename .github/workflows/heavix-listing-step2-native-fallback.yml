@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
-      HEAVIX_PREVIEW_URL: https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavix.workers.dev
+      HEAVIX_PREVIEW_URL: https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavixir.workers.dev
     steps:
       - uses: actions/checkout@v4
         with:
