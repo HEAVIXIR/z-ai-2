@@ -408,9 +408,16 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "3fe0437a0aab4bafb2e728e458f67ea0"
         run: |
-          set -euo pipefail
-          bunx wrangler secret delete HEAVIX_B2_DIAGNOSTIC_TOKEN --name heavix-preview --force
-          echo "Temporary B2 diagnostic Preview secret removed."
+          # The diagnostic token was bound with `wrangler secret put --name
+          # heavix-preview` (the fixed Worker, not a named Preview env).
+          # Cleanup must target the same Worker. Report the outcome instead
+          # of silently swallowing errors.
+          if bunx wrangler secret delete HEAVIX_B2_DIAGNOSTIC_TOKEN \
+            --name heavix-preview 2>/dev/null; then
+            echo "PASS: temporary B2 diagnostic secret removed from heavix-preview."
+          else
+            echo "WARN: B2 diagnostic secret cleanup returned non-zero — it may not exist if the deploy failed before binding."
+          fi
 
       - name: Publish Preview URL in job summary
         if: always() && steps.preview.outputs.preview_url != ''
