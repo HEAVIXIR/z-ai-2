@@ -54,8 +54,8 @@ describe("prepareImageForUpload", () => {
     expect(result.compressed).toBe(true);
     expect(result.file.type).toBe("image/webp");
     expect(result.uploadBytes).toBeLessThanOrEqual(MAX_IMAGE_UPLOAD_BYTES);
-    expect(canvas.width).toBe(2560);
-    expect(canvas.height).toBe(1920);
+    expect(canvas.width).toBe(1920)
+    expect(canvas.height).toBe(1440)
     expect(bitmap.close).toHaveBeenCalledTimes(1);
   });
 
