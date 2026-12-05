@@ -18,7 +18,9 @@ function constantTimeEqual(left: string, right: string): boolean {
  * workflow and deleted immediately after the probe. No database is accessed.
  */
 export async function POST(request: Request) {
-  const expected = process.env.HEAVIX_B2_DIAGNOSTIC_TOKEN ?? "";
+  // Dynamic lookup avoids Next/Webpack build-time inlining of a static process.env property.
+  const tokenBinding = ["HEAVIX", "B2", "DIAGNOSTIC", "TOKEN"].join("_");
+  const expected = process.env[tokenBinding] ?? "";
   const supplied = request.headers.get("x-heavix-b2-token") ?? "";
   if (!constantTimeEqual(supplied, expected)) {
     return Response.json({ ok: false }, { status: 404, headers: { "Cache-Control": "no-store" } });
