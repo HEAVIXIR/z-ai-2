@@ -378,11 +378,10 @@ jobs:
       - name: Run one-object B2 PUT/GET/DELETE round-trip
         shell: bash
         env:
-          PROBE_TOKEN: ${{ env.HEAVIX_B2_PROBE_TOKEN }}
           PREVIEW_URL: https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavixir.workers.dev
         run: |
           set -euo pipefail
-          token="$PROBE_TOKEN"
+          token="$HEAVIX_B2_PROBE_TOKEN"
 
           response_file="$RUNNER_TEMP/heavix-b2-roundtrip.json"
           status="$(curl -sS --max-time 90 -o "$response_file" -w '%{http_code}' \
