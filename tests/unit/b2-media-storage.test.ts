@@ -84,7 +84,7 @@ describe("HEAVIX scoped Backblaze B2 media adapter", () => {
     expect(headers.get("x-amz-content-sha256")).toMatch(/^[a-f0-9]{64}$/);
     expect(headers.get("x-amz-date")).toMatch(/^\d{8}T\d{6}Z$/);
     expect(headers.get("content-type")).toBe("image/webp");
-    expect(init.redirect).toBe("manual");
+    expect(init.body).toBeInstanceOf(Uint8Array);\n    expect((init.body as Uint8Array).byteLength).toBe(4);\n    expect(init.redirect).toBe("manual");
     expect(String(headers.get("authorization"))).not.toContain(process.env.B2_APPLICATION_KEY);
   });
 
