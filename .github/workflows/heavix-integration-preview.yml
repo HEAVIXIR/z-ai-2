@@ -32,7 +32,7 @@ jobs:
     env:
       HEAVIX_BUILD_TARGET: cloudflare
       HEAVIX_ENV: preview
-      NEXT_PUBLIC_SITE_URL: https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavixir.workers.dev
+      NEXT_PUBLIC_SITE_URL: https://heavix-preview.heavixir.workers.dev
       NODE_ENV: production
       HEAVIX_NEXT_BUNDLER: webpack
       UV_THREADPOOL_SIZE: "4"
@@ -121,7 +121,7 @@ jobs:
           # attached to the branch Preview itself after its deployment exists.
           printf 'HEAVIX_B2_PROBE_TOKEN=%s\n' "$token" >> "$GITHUB_ENV"
 
-      - name: Deploy only the Integration Worker Preview
+      - name: Deploy Integration to the single stable Preview Worker
         id: preview
         shell: bash
         env:
@@ -129,59 +129,20 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: "3fe0437a0aab4bafb2e728e458f67ea0"
         run: |
           set -euo pipefail
-          # Preview deployments bind only names listed in secrets.required.
-          # Add the one-run probe secret to a runner-local copy; never commit it.
-          preview_config=".wrangler.integration-preview.probe.jsonc"
-          cp wrangler.jsonc "$preview_config"
-          node - "$preview_config" <<'NODE'
-          const fs = require("node:fs");
-          const path = process.argv[2];
-          let config = fs.readFileSync(path, "utf8");
-          const marker = '"ZAI_API_KEY"';
-          if (!config.includes(marker)) {
-            throw new Error("Could not locate secrets.required insertion point.");
-          }
-          config = config.replace(marker, '"ZAI_API_KEY",\n      "HEAVIX_B2_DIAGNOSTIC_TOKEN"');
-          fs.writeFileSync(path, config);
-          NODE
-          trap 'rm -f "$preview_config"' EXIT
-          output="$(bunx wrangler preview --config "$preview_config" --name "integration/preview-readiness-workerd-2026-11-15" --worker-name "heavix-preview" --json)"
-          printf '%s\\n' "$output"
-          # Wrangler may emit human-readable progress before its JSON result.
-          # Scan for the JSON object containing preview.urls instead of piping
-          # the entire mixed stdout stream directly into jq.
-          preview_url="$(printf '%s' "$output" | node -e '
-            let input = "";
-            process.stdin.setEncoding("utf8");
-            process.stdin.on("data", chunk => input += chunk);
-            process.stdin.on("end", () => {
-              for (let i = 0; i < input.length; i++) {
-                if (input[i] !== "{") continue;
-                try {
-                  const parsed = JSON.parse(input.slice(i));
-                  const url = parsed && parsed.preview && parsed.preview.urls && parsed.preview.urls[0];
-                  if (typeof url === "string" && url.startsWith("https://")) {
-                    process.stdout.write(url);
-                    return;
-                  }
-                } catch (_) {}
-              }
-              process.stderr.write("Could not locate Wrangler preview JSON containing preview.urls[0].\\n");
-              process.exit(1);
-            });
-          ')"
-          test -n "$preview_url"
-          echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
+          # Integration intentionally publishes to the one stable Preview Worker.
+          # This is NOT the production Worker or a DNS/custom-domain change.
+          bunx wrangler deploy --config wrangler.jsonc --name heavix-preview
+          echo "preview_url=https://heavix-preview.heavixir.workers.dev" >> "$GITHUB_OUTPUT"
 
-      - name: Bind one-run token to the exact Integration Preview
+      - name: Bind one-run token to the stable Preview Worker
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "3fe0437a0aab4bafb2e728e458f67ea0"
         run: |
           set -euo pipefail
-          printf '%s' "$HEAVIX_B2_PROBE_TOKEN" | bunx wrangler preview secret put HEAVIX_B2_DIAGNOSTIC_TOKEN --name "integration/preview-readiness-workerd-2026-11-15" --worker-name heavix-preview
-          echo "Temporary diagnostic token attached to the Integration Preview."
+          printf '%s' "$HEAVIX_B2_PROBE_TOKEN" | bunx wrangler secret put HEAVIX_B2_DIAGNOSTIC_TOKEN --name heavix-preview
+          echo "Temporary diagnostic token attached to the stable Preview Worker."
 
       - name: Verify Preview responds
         env:
@@ -405,7 +366,7 @@ jobs:
       - name: Run one-object B2 PUT/GET/DELETE round-trip
         shell: bash
         env:
-          PREVIEW_URL: https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavixir.workers.dev
+          PREVIEW_URL: https://heavix-preview.heavixir.workers.dev
         run: |
           set -euo pipefail
           token="$HEAVIX_B2_PROBE_TOKEN"
@@ -448,7 +409,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: "3fe0437a0aab4bafb2e728e458f67ea0"
         run: |
           set -euo pipefail
-          bunx wrangler preview secret delete HEAVIX_B2_DIAGNOSTIC_TOKEN --name "integration/preview-readiness-workerd-2026-11-15" --worker-name heavix-preview --skip-confirmation
+          bunx wrangler secret delete HEAVIX_B2_DIAGNOSTIC_TOKEN --name heavix-preview --force
           echo "Temporary B2 diagnostic Preview secret removed."
 
       - name: Publish Preview URL in job summary
@@ -457,7 +418,7 @@ jobs:
           PREVIEW_URL: ${{ steps.preview.outputs.preview_url }}
         run: |
           {
-            echo "## HEAVIX Integration Preview"
+            echo "## HEAVIX Stable Preview Worker"
             echo
             echo "- Branch: integration/preview-readiness-workerd-2026-11-15"
             echo "- Commit: ${GITHUB_SHA}"
