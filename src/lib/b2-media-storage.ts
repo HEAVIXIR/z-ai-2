@@ -201,6 +201,14 @@ async function signedRequest(
     "x-amz-date": timestamp.full,
   };
   if (options.contentType) headersToSign["content-type"] = options.contentType;
+  // Explicitly set Content-Length for PUT requests with a body. Workerd's
+  // fetch does not always derive Content-Length from Uint8Array bodies,
+  // causing B2 to report HTTP 400 IncompleteBody (the server expects more
+  // bytes than the stream delivers). Including it in the signed headers
+  // ensures both B2 and the S3 SigV4 signature are correct.
+  if (method === "PUT" && payload.byteLength > 0) {
+    headersToSign["content-length"] = String(payload.byteLength);
+  }
   for (const [name, value] of Object.entries(options.extraHeaders ?? {})) {
     headersToSign[name.toLowerCase()] = value.trim();
   }
@@ -234,12 +242,17 @@ async function signedRequest(
   headers.set("authorization", authorization);
 
   const url = config.endpoint + canonicalUri + (query ? "?" + query : "");
-  const requestBody = method === "PUT" ? new Uint8Array(arrayBufferOf(payload)) : undefined;
+  // Pass a standalone Uint8Array (not a view on a shared buffer) as the body.
+  // The explicit Content-Length header above tells B2 exactly how many bytes
+  // to expect. Using new Uint8Array(payload) creates a Uint8Array<ArrayBuffer>
+  // which satisfies TypeScript's BodyInit type (the raw payload may be typed
+  // as Uint8Array<ArrayBufferLike> which TS 5.7+ does not accept as BodyInit).
+  const requestBody = method === "PUT" && payload.byteLength > 0
+    ? new Uint8Array(payload)
+    : undefined;
   const response = await fetch(url, {
     method,
     headers,
-    // Pass the fixed-length TypedArray itself. Workerd derives an exact Content-Length
-    // from TypedArray bodies; an ArrayBuffer here was observed by B2 as IncompleteBody.
     body: requestBody,
     redirect: "manual",
   });
