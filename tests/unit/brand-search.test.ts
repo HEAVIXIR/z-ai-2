@@ -28,6 +28,14 @@ describe("searchBrands global catalog contract", () => {
     expect(args.where.status).toEqual({ notIn: ["PENDING_REVIEW", "PENDING", "DRAFT", "INACTIVE", "ARCHIVED"] });
   });
 
+  it("applies a bounded offset for browsing the full brand registry in pages", async () => {
+    await searchBrands("brand", { take: 51, skip: 150 });
+
+    const args = findMany.mock.calls[0]?.[0];
+    expect(args.skip).toBe(150);
+    expect(args.take).toBe(51);
+  });
+
   it("matches English brand names case-insensitively", async () => {
     await searchBrands("komatsu");
 

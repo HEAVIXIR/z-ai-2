@@ -13,7 +13,7 @@ describe("HEAVIX global brand registry integration", () => {
     expect(modelField).toBeGreaterThan(brandField);
     expect(wizard).toContain('setBrandBrowseKey((key) => key + 1)');
     expect(wizard).toContain('const searchUrl = q');
-    expect(wizard).toContain('"/api/brands/search"');
+    expect(wizard).toContain('"/api/brands/search?limit=50&offset=0"');
     expect(wizard).toContain("const nextName = event.target.value.slice(0, 120);");
     expect(wizard).toContain("setModelName(nextName);");
     expect(wizard).toContain("modelOptions.map((item) => (");

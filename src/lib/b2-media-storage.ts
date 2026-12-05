@@ -234,10 +234,13 @@ async function signedRequest(
   headers.set("authorization", authorization);
 
   const url = config.endpoint + canonicalUri + (query ? "?" + query : "");
+  const requestBody = method === "PUT" ? new Uint8Array(arrayBufferOf(payload)) : undefined;
   const response = await fetch(url, {
     method,
     headers,
-    body: method === "PUT" ? arrayBufferOf(payload) : undefined,
+    // Pass the fixed-length TypedArray itself. Workerd derives an exact Content-Length
+    // from TypedArray bodies; an ArrayBuffer here was observed by B2 as IncompleteBody.
+    body: requestBody,
     redirect: "manual",
   });
   if (!response.ok) {

@@ -8,7 +8,7 @@ import type { ImageType } from "@/lib/upload-security";
 
 const MAX_INPUT_PIXELS = 12_000_000;
 const MAX_DIMENSION = 6_000;
-const MAX_OUTPUT_DIMENSION = 2_560;
+const MAX_OUTPUT_DIMENSION = 1_920;
 
 export interface OptimizedImage {
   buffer: Buffer;

@@ -69,6 +69,7 @@ vi.mock("@/lib/audit", () => ({
 }));
 
 import { logAuditStrict } from "@/lib/audit";
+import { putB2MediaObject } from "@/lib/b2-media-storage";
 
 import {
   attachAsset,
@@ -106,6 +107,24 @@ describe("B2-backed media service", () => {
     expect(result.asset?.originalFilename).toBe("photo.png");
     expect(result.asset?.url).toBe("/api/media/" + result.asset?.id);
     expect(b2State.objects.has("heavix-media/metadata/" + result.asset?.id + ".json")).toBe(true);
+  });
+
+  it("does not attempt unauthorized cleanup after B2 rejects an incomplete object PUT", async () => {
+    vi.mocked(putB2MediaObject).mockRejectedValueOnce(
+      new Error("B2 object operation failed (HTTP 400; code IncompleteBody)."),
+    );
+    const result = await uploadAsset({
+      file: Buffer.from("seller image"),
+      uploadedBy: "seller_incomplete_put",
+      entityType: "Listing",
+      visibility: "PRIVATE",
+      actorType: "USER",
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("فضای پایدار");
+    expect(b2State.deleteCalls).toHaveLength(0);
+    expect(b2State.objects.size).toBe(0);
   });
 
   it("stores admin-managed public media directly under the final object prefix", async () => {
