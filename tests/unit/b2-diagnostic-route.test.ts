@@ -66,7 +66,7 @@ describe("temporary Integration B2 round-trip probe", () => {
       delete: "success",
       absenceVerified: true,
     });
-    expect(b2.remove).toHaveBeenCalledTimes(2); // nonexistent-key permission preflight + actual delete
+    expect(b2.remove).toHaveBeenCalledTimes(1); // actual delete only; fresh UUID keys are not pre-deleted
     expect(b2.put).toHaveBeenCalledTimes(1);
     expect(b2.get).toHaveBeenCalledTimes(2);
   });
@@ -83,13 +83,15 @@ describe("temporary Integration B2 round-trip probe", () => {
     expect(b2.put).not.toHaveBeenCalled();
   });
 
-  it("does not create an object when the B2 delete permission preflight fails", async () => {
+  it("attempts cleanup when B2 delete fails after upload", async () => {
     b2.remove.mockRejectedValueOnce(new Error("B2 object operation failed (HTTP 403; code AccessDenied)."));
 
     const response = await POST(request());
 
     expect(response.status).toBe(502);
-    expect(b2.remove).toHaveBeenCalledTimes(1);
-    expect(b2.put).not.toHaveBeenCalled();
+    const body = await response.json();
+    expect(body).toMatchObject({ ok: false, failedAt: "delete", delete: "not-confirmed" });
+    expect(b2.remove).toHaveBeenCalledTimes(2); // failed delete, then best-effort cleanup
+    expect(b2.put).toHaveBeenCalledTimes(1);
   });
 });
