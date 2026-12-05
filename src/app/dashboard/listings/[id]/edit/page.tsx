@@ -43,18 +43,38 @@ export default async function SellerListingEditPage({ params }: Args) {
       },
     },
   };
+  const isSchemaCompatibilityError = (error: any) => {
+    const message = String(error?.message ?? "");
+    return ["P2021", "P2022"].includes(String(error?.code ?? "")) ||
+      /Unknown field|Unknown argument|does not exist|column .* not found/i.test(message);
+  };
+  const legacyInclude = {
+    brand: { select: { id: true, name: true } },
+    category: { select: { id: true, name: true } },
+    model: { select: { id: true, name: true } },
+    images: { orderBy: { sortOrder: "asc" } },
+    attributeValues: {
+      include: { attribute: { select: { id: true, key: true, type: true, unit: true } } },
+    },
+  };
+  const minimalInclude = {
+    brand: { select: { id: true, name: true } },
+    category: { select: { id: true, name: true } },
+    model: { select: { id: true, name: true } },
+    images: { orderBy: { sortOrder: "asc" } },
+  };
   let listing: any = null;
   try {
     listing = await db.listing.findUnique({ where: { id }, include: fullInclude });
-  } catch (includeErr: any) {
-    if (
-      typeof includeErr?.message === "string" &&
-      includeErr.message.includes("Unknown field")
-    ) {
-      const { product: _p, transactionType: _t, country: _c, provinceRel: _pr, cityRel: _ci, ...legacyInclude } = fullInclude;
+  } catch (fullErr: any) {
+    if (!isSchemaCompatibilityError(fullErr)) throw fullErr;
+    try {
       listing = await db.listing.findUnique({ where: { id }, include: legacyInclude });
-    } else {
-      throw includeErr;
+    } catch (legacyErr: any) {
+      if (!isSchemaCompatibilityError(legacyErr)) throw legacyErr;
+      // Last-resort compatibility path: keep the seller's core listing and
+      // image manager available even if optional attribute tables lag behind.
+      listing = await db.listing.findUnique({ where: { id }, include: minimalInclude });
     }
   }
 
@@ -98,14 +118,14 @@ export default async function SellerListingEditPage({ params }: Args) {
     cityId: listing.cityId ?? "",
     productId: listing.productId ?? "",
     productCanonicalName: listing.product?.canonicalName ?? "",
-    images: listing.images.map((i) => ({
+    images: (listing.images ?? []).map((i) => ({
       id: i.id,
       url: i.url,
       alt: i.alt,
       isPrimary: i.isPrimary,
       sortOrder: i.sortOrder,
     })),
-    attributeValues: listing.attributeValues.map((av) => ({
+    attributeValues: (listing.attributeValues ?? []).filter((av) => av.attribute).map((av) => ({
       attributeId: av.attributeId,
       key: av.attribute.key,
       type: av.attribute.type,
