@@ -41,21 +41,26 @@ export async function POST(request: Request) {
   let uploaded = false;
   let bytesVerified = false;
   let deleted = false;
+  let stage = "put";
 
   try {
-    // Prove the scoped key can delete this generated, currently nonexistent key before writing anything.
-    await deleteB2MediaObject(objectKey);
+    // The UUID makes this a fresh key. Do not DELETE it before PUT: providers
+    // may legitimately return NoSuchKey for a missing object, which is not a
+    // meaningful test of delete permission and prevents the upload entirely.
     await putB2MediaObject(objectKey, bytes, "text/plain");
     uploaded = true;
 
+    stage = "get";
     const stored = await getB2MediaObject(objectKey);
     bytesVerified = stored.byteLength === bytes.byteLength &&
       stored.every((value, index) => value === bytes[index]);
     if (!bytesVerified) throw new Error("B2 round-trip byte verification failed.");
 
+    stage = "delete";
     await deleteB2MediaObject(objectKey);
     uploaded = false;
 
+    stage = "verify-absence";
     try {
       await getB2MediaObject(objectKey);
     } catch (error) {
@@ -75,7 +80,7 @@ export async function POST(request: Request) {
       absenceVerified: deleted,
       bytes: bytes.byteLength,
     }, { headers: { "Cache-Control": "no-store" } });
-  } catch {
+  } catch (error) {
     if (uploaded) {
       try {
         await deleteB2MediaObject(objectKey);
@@ -90,6 +95,12 @@ export async function POST(request: Request) {
       bytesVerified,
       cleanupAttempted: !uploaded,
       delete: deleted ? "success" : "not-confirmed",
+      failedAt: stage,
+      // The storage adapter exposes only an HTTP status and provider error code;
+      // never include request URLs, headers, keys, or credentials in this response.
+      reason: error instanceof Error && /^B2 object operation failed \\(HTTP \\d{3}; code [A-Za-z0-9._-]{1,64}\\)\\.$/.test(error.message)
+        ? error.message
+        : "B2 operation failed.",
     }, { status: 502, headers: { "Cache-Control": "no-store" } });
   }
 }
