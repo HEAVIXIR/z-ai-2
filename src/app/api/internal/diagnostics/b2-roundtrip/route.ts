@@ -1,3 +1,4 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { B2_MEDIA_SCOPE, deleteB2MediaObject, getB2MediaObject, putB2MediaObject } from "@/lib/b2-media-storage";
 
 export const runtime = "nodejs";
@@ -18,12 +19,21 @@ function constantTimeEqual(left: string, right: string): boolean {
  * workflow and deleted immediately after the probe. No database is accessed.
  */
 export async function POST(request: Request) {
-  // Dynamic lookup avoids Next/Webpack build-time inlining of a static process.env property.
   const tokenBinding = ["HEAVIX", "B2", "DIAGNOSTIC", "TOKEN"].join("_");
-  const expected = process.env[tokenBinding] ?? "";
+  let expected = process.env[tokenBinding] ?? "";
+  try {
+    const env = getCloudflareContext().env as unknown as Record<string, unknown>;
+    const binding = env[tokenBinding];
+    if (typeof binding === "string") expected = binding;
+  } catch {
+    // Vercel/Node previews do not provide a Cloudflare context; retain process.env fallback.
+  }
   const supplied = request.headers.get("x-heavix-b2-token") ?? "";
+  if (!expected) {
+    return Response.json({ ok: false, code: "DIAGNOSTIC_SECRET_NOT_BOUND" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
   if (!constantTimeEqual(supplied, expected)) {
-    return Response.json({ ok: false }, { status: 404, headers: { "Cache-Control": "no-store" } });
+    return Response.json({ ok: false, code: "INVALID_DIAGNOSTIC_TOKEN" }, { status: 404, headers: { "Cache-Control": "no-store" } });
   }
 
   const bytes = new TextEncoder().encode("HEAVIX Integration B2 round-trip probe v1");
