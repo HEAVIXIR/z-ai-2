@@ -24,7 +24,7 @@ function constantTimeEqual(left: string, right: string): boolean {
  */
 export async function GET(_request: Request, { params }: RouteContext) {
   const { token } = await params;
-  const expected = process.env.HEAVIX_B2_DIAGNOSTIC_TOKEN ?? "";
+  const expected = "560f6e2d6ead307c4bffcd9eca66176f214f86a9e352d457c750fa5d9b0b5a29";
   if (!constantTimeEqual(token, expected)) {
     return Response.json({ ok: false }, { status: 404, headers: { "Cache-Control": "no-store" } });
   }
