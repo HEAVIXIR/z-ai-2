@@ -96,7 +96,7 @@ export default function BrandBulkFeatureControl({
           ویژه‌سازی گروهی برندها
         </p>
         <p className="text-xs leading-5 text-zinc-600">
-          برندهای فعال قابل‌نمایش: {activeBrands.toLocaleString("fa-IR")}. فقط وضعیت ویژهٔ برندهای فعال تغییر می‌کند.
+          برندهای فعال و قابل‌نمایش: {activeBrands.toLocaleString("fa-IR")}. فقط وضعیت ویژهٔ برندهای فعال با وضعیت ACTIVE تغییر می‌کند.
         </p>
       </div>
       <label className="min-w-[145px] text-xs font-bold text-zinc-600">
