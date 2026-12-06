@@ -68,7 +68,7 @@ export default async function TaxonomyBrandsPage({
   } satisfies Prisma.BrandWhereInput;
 
   // Load one bounded page; the count keeps the full 600+ brand catalog navigable.
-  const [brands, totalBrands, allBrandCount, industries, categoriesCount, activeCount, verifiedCount, familiesCount] = await Promise.all([
+  const [brands, totalBrands, industries, categoriesCount, activeCount, verifiedCount, familiesCount] = await Promise.all([
     db.brand.findMany({
       where,
       orderBy: [{ featured: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
@@ -88,7 +88,6 @@ export default async function TaxonomyBrandsPage({
       take: pageSize,
     }),
     db.brand.count({ where }),
-    db.brand.count(),
     db.industry.findMany({
       orderBy: { sortOrder: "asc" },
       select: { key: true, nameFa: true, nameEn: true },
@@ -190,8 +189,8 @@ export default async function TaxonomyBrandsPage({
     <div className="space-y-6">
       <BrandManagementNav active="brands" />
       <BrandBulkFeatureControl
-        totalBrands={allBrandCount}
-        brandOptions={brands.map((brand) => ({ id: brand.id, name: brand.name }))}
+        activeBrands={activeCount}
+        brandOptions={brands.filter((brand) => brand.active).map((brand) => ({ id: brand.id, name: brand.name }))}
       />
       {/* Stats header — consolidated from the old /admin/brands hub */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
