@@ -164,6 +164,20 @@ describe("PR-SC-06 GET /api/seller/leads — auth + authorization", () => {
 // ── PATCH tests ────────────────────────────────────────────
 
 describe("PR-SC-06 PATCH /api/seller/leads — auth + authorization", () => {
+  it("NEGATIVE: missing Origin/Referer → 403 before reading or mutating a lead", async () => {
+    setupSellerA();
+    const req = new Request("http://localhost/api/seller/leads", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: "lead-1", status: "CONTACTED" }),
+    }) as any;
+    const res = await PATCH(req);
+    expect(res.status).toBe(403);
+    expect(mockLeadFindUnique).not.toHaveBeenCalled();
+    expect(mockLeadUpdate).not.toHaveBeenCalled();
+  });
+
+
   it("NEGATIVE: anonymous → 401", async () => {
     mockCurrentUser = null;
     const res = await PATCH(makeReq("http://localhost/api/seller/leads", {
