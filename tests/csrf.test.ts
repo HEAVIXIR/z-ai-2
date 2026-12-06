@@ -1,21 +1,13 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkCsrf } from "../src/lib/csrf";
 
 const envKeys = [
-  "NEXTAUTH_URL",
-  "NEXT_PUBLIC_SITE_URL",
-  "NODE_ENV",
-  "HEAVIX_ENV",
-  "HEAVIX_PREVIEW_URL",
-  "HEAVIX_PREVIEW_ORIGIN",
-  "VERCEL_URL",
-  "VERCEL_BRANCH_URL",
-  "VERCEL_PROJECT_PRODUCTION_URL",
+  "NEXTAUTH_URL", "NEXT_PUBLIC_SITE_URL", "NODE_ENV", "HEAVIX_ENV",
+  "VERCEL_ENV", "HEAVIX_PREVIEW_URL", "HEAVIX_PREVIEW_ORIGIN",
+  "VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL",
 ] as const;
 
-const originalEnv = Object.fromEntries(
-  envKeys.map((key) => [key, process.env[key]]),
-);
+const originalEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
 
 afterEach(() => {
   for (const key of envKeys) {
@@ -30,12 +22,9 @@ describe("checkCsrf", () => {
     process.env.NODE_ENV = "production";
     process.env.NEXTAUTH_URL = "https://heavix.example.com";
     process.env.VERCEL_URL = "heavix-app.vercel.app";
-
     const req = new Request("https://heavix-app.vercel.app/api/auth/register", {
-      method: "POST",
-      headers: { origin: "https://heavix-app.vercel.app" },
+      method: "POST", headers: { origin: "https://heavix-app.vercel.app" },
     });
-
     expect(checkCsrf(req)).toBe(true);
   });
 
@@ -43,47 +32,32 @@ describe("checkCsrf", () => {
     process.env.NODE_ENV = "production";
     process.env.HEAVIX_ENV = "preview";
     process.env.HEAVIX_PREVIEW_ORIGIN = "https://heavix-preview.heavixir.workers.dev";
-
     const origin = "https://heavix-preview.heavixir.workers.dev";
     const req = new Request(`${origin}/api/auth/login`, {
-      method: "POST",
-      headers: { origin, referer: `${origin}/login` },
+      method: "POST", headers: { origin, referer: `${origin}/login` },
     });
-
     expect(checkCsrf(req)).toBe(true);
   });
 
   it("allows the exact configured canonical Preview origin in both vars and previews.vars", () => {
-    // The canonical Preview domain is used in both top-level vars and
-    // previews.vars per docs/architecture/CLOUDFLARE-PREVIEW-DOMAIN.md.
-    // This test verifies CSRF allows it when set as HEAVIX_PREVIEW_ORIGIN.
     process.env.NODE_ENV = "production";
     process.env.HEAVIX_ENV = "preview";
     process.env.HEAVIX_PREVIEW_ORIGIN = "https://heavix-preview.heavixir.workers.dev";
-
     const origin = "https://heavix-preview.heavixir.workers.dev";
     const req = new Request(`${origin}/api/auth/login`, {
-      method: "POST",
-      headers: { origin, referer: `${origin}/login` },
+      method: "POST", headers: { origin, referer: `${origin}/login` },
     });
-
     expect(checkCsrf(req)).toBe(true);
   });
 
   it("rejects a branch-preview origin when the canonical Preview domain is configured", () => {
-    // Per the architecture decision, only the canonical Preview domain
-    // is whitelisted. Branch-preview URLs must be rejected even if they
-    // share the workers.dev suffix.
     process.env.NODE_ENV = "production";
     process.env.HEAVIX_ENV = "preview";
     process.env.HEAVIX_PREVIEW_ORIGIN = "https://heavix-preview.heavixir.workers.dev";
-
     const origin = "https://fix-some-branch-heavix-preview.heavixir.workers.dev";
     const req = new Request(`${origin}/api/auth/login`, {
-      method: "POST",
-      headers: { origin, referer: `${origin}/login` },
+      method: "POST", headers: { origin, referer: `${origin}/login` },
     });
-
     expect(checkCsrf(req)).toBe(false);
   });
 
@@ -91,25 +65,51 @@ describe("checkCsrf", () => {
     process.env.NODE_ENV = "production";
     process.env.HEAVIX_ENV = "preview";
     process.env.HEAVIX_PREVIEW_ORIGIN = "https://heavix-preview.heavixir.workers.dev";
-
     const req = new Request("https://attacker.heavixir.workers.dev/api/auth/login", {
-      method: "POST",
-      headers: { origin: "https://attacker.heavixir.workers.dev" },
+      method: "POST", headers: { origin: "https://attacker.heavixir.workers.dev" },
     });
-
     expect(checkCsrf(req)).toBe(false);
+  });
+
+  it("allows the official production domain when NEXT_PUBLIC_SITE_URL is omitted", async () => {
+    process.env.NODE_ENV = "production";
+    process.env.HEAVIX_ENV = "production";
+    for (const key of ["NEXTAUTH_URL", "NEXT_PUBLIC_SITE_URL", "HEAVIX_PREVIEW_URL",
+      "HEAVIX_PREVIEW_ORIGIN", "VERCEL_URL", "VERCEL_BRANCH_URL",
+      "VERCEL_PROJECT_PRODUCTION_URL"]) delete process.env[key];
+    vi.resetModules();
+    const { checkCsrf: checkProductionCsrf } = await import("../src/lib/csrf");
+    const origin = "https://heavix.ir";
+    const req = new Request(`${origin}/api/auth/login`, {
+      method: "POST", headers: { origin, referer: `${origin}/login` },
+    });
+    expect(checkProductionCsrf(req)).toBe(true);
+  });
+
+  it("does not trust a stale Preview origin in Production", async () => {
+    process.env.NODE_ENV = "production";
+    process.env.HEAVIX_ENV = "production";
+    for (const key of ["NEXTAUTH_URL", "NEXT_PUBLIC_SITE_URL", "HEAVIX_PREVIEW_URL",
+      "VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"]) {
+      delete process.env[key];
+    }
+    process.env.HEAVIX_PREVIEW_ORIGIN = "https://heavix-preview.heavixir.workers.dev";
+    vi.resetModules();
+    const { checkCsrf: checkProductionCsrf } = await import("../src/lib/csrf");
+    const origin = "https://heavix-preview.heavixir.workers.dev";
+    const req = new Request(`${origin}/api/auth/login`, {
+      method: "POST", headers: { origin, referer: `${origin}/login` },
+    });
+    expect(checkProductionCsrf(req)).toBe(false);
   });
 
   it("rejects a cross-origin POST", () => {
     process.env.NODE_ENV = "production";
     process.env.NEXTAUTH_URL = "https://heavix.example.com";
     process.env.VERCEL_URL = "heavix-app.vercel.app";
-
     const req = new Request("https://heavix-app.vercel.app/api/auth/register", {
-      method: "POST",
-      headers: { origin: "https://attacker.example" },
+      method: "POST", headers: { origin: "https://attacker.example" },
     });
-
     expect(checkCsrf(req)).toBe(false);
   });
 
@@ -117,12 +117,9 @@ describe("checkCsrf", () => {
     process.env.NODE_ENV = "production";
     process.env.NEXTAUTH_URL = "https://heavix.example.com";
     process.env.VERCEL_URL = "heavix-app.vercel.app";
-
     const req = new Request("https://attacker.example/api/auth/register", {
-      method: "POST",
-      headers: { origin: "https://attacker.example" },
+      method: "POST", headers: { origin: "https://attacker.example" },
     });
-
     expect(checkCsrf(req)).toBe(false);
   });
 
@@ -130,11 +127,7 @@ describe("checkCsrf", () => {
     process.env.NODE_ENV = "production";
     process.env.NEXTAUTH_URL = "https://heavix.example.com";
     process.env.VERCEL_URL = "heavix-app.vercel.app";
-
-    const req = new Request("https://heavix-app.vercel.app/api/auth/register", {
-      method: "POST",
-    });
-
+    const req = new Request("https://heavix-app.vercel.app/api/auth/register", { method: "POST" });
     expect(checkCsrf(req)).toBe(false);
   });
 
@@ -142,26 +135,19 @@ describe("checkCsrf", () => {
     process.env.NODE_ENV = "production";
     process.env.NEXTAUTH_URL = "https://heavix.example.com";
     process.env.VERCEL_URL = "heavix-app.vercel.app";
-
     const req = new Request("https://heavix-app.vercel.app/api/auth/register", {
       method: "POST",
-      headers: {
-        origin: "https://heavix-app.vercel.app",
-        referer: "https://attacker.example/form",
-      },
+      headers: { origin: "https://heavix-app.vercel.app", referer: "https://attacker.example/form" },
     });
-
     expect(checkCsrf(req)).toBe(false);
   });
 
   it("does not treat unverified authentication headers as a CSRF bypass", () => {
     process.env.NODE_ENV = "production";
     process.env.NEXTAUTH_URL = "https://heavix.example.com";
-
     for (const header of ["authorization", "x-cron-key", "x-webhook-signature", "x-api-key"]) {
       const req = new Request("https://heavix.example.com/api/mutation", {
-        method: "POST",
-        headers: { [header]: "arbitrary-value" },
+        method: "POST", headers: { [header]: "arbitrary-value" },
       });
       expect(checkCsrf(req)).toBe(false);
     }
@@ -170,11 +156,7 @@ describe("checkCsrf", () => {
   it("allows safe methods without Origin or Referer", () => {
     process.env.NODE_ENV = "production";
     process.env.NEXTAUTH_URL = "https://heavix.example.com";
-
-    const req = new Request("https://heavix-app.vercel.app/api/auth/register", {
-      method: "GET",
-    });
-
+    const req = new Request("https://heavix-app.vercel.app/api/auth/register", { method: "GET" });
     expect(checkCsrf(req)).toBe(true);
   });
 });

@@ -17,6 +17,6 @@ describe("Cloudflare Integration Preview login resilience", () => {
     const login = read("src/app/login/LoginForm.tsx");
     expect(login).toContain("res.status === 503");
     expect(login).toContain("این خطا به معنی اشتباه بودن رمز عبور نیست");
-    expect(login).toContain("ارتباط با سرور پیش‌نمایش قطع شد");
+    expect(login).toContain("ارتباط با سرور هویکس قطع شد");
   });
 });
