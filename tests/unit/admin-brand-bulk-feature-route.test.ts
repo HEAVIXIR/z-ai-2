@@ -54,7 +54,7 @@ describe("POST /api/admin/taxonomy/brands/bulk-feature", () => {
   };
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     mocks.requireAdmin.mockResolvedValue([{ id: "admin-1" }, null]);
     mocks.can.mockResolvedValue(true);
     mocks.checkCsrf.mockReturnValue(true);
@@ -155,7 +155,7 @@ describe("POST /api/admin/taxonomy/brands/bulk-feature", () => {
   it("updates only selected brand ids", async () => {
     mocks.brandCount
       .mockResolvedValueOnce(4) // catalog
-      .mockResolvedValueOnce(3) // all selected ids exist
+      .mockResolvedValueOnce(2) // all selected ids exist
       .mockResolvedValueOnce(3); // final featured count
 
     const response = await POST(
