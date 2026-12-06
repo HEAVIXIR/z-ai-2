@@ -18,6 +18,7 @@ describe("Store orders and payments pagination contract", () => {
     expect(source).toMatch(/Math\.max\(0, Math\.floor\(requestedOffset\)\)/);
     expect(source).toMatch(/skip:\s*offset/);
     expect(source).toMatch(/take:\s*limit/);
+    expect(source).toMatch(/orderBy:\s*\[\{\s*createdAt:\s*["']desc["']\s*\},\s*\{\s*id:\s*["']desc["']\s*\}\]/);
     expect(source).toMatch(/offset,/);
     expect(source).toMatch(/limit,/);
   });
