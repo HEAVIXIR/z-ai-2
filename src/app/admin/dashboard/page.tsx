@@ -109,9 +109,8 @@ export default async function DashboardPage() {
         aria-label="وضعیت داشبورد"
         className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-900"
       >
-        برای پایدار ماندن ورود و نمایش کنترل‌پنل روی Cloudflare، بارگذاری سنگین
-        آمار از صفحه‌ی اولیه جدا شده است. آمار تفصیلی همچنان در بخش‌های مربوط
-        در دسترس است؛ این تغییر هیچ داده یا سطح دسترسی‌ای را تغییر نمی‌دهد.
+        نمای کلی بالا مستقیماً از آمار تجمیعی پایگاه داده خوانده می‌شود. گزارش‌ها و
+        فیلترهای جزئی‌تر نیز در بخش‌های مدیریتی مربوط در دسترس هستند.
       </section>
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
