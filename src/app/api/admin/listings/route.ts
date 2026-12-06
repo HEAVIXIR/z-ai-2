@@ -85,7 +85,7 @@ export async function GET(req: Request) {
     if (sort === "oldest") orderBy = { createdAt: "asc" };
     else if (sort === "price_desc") orderBy = { price: "desc" };
     else if (sort === "price_asc") orderBy = { price: "asc" };
-    else if (sort === "views") orderBy = { viewCount: "desc" };
+    else if (sort === "views" || sort === "viewCount") orderBy = { viewCount: "desc" };
     else if (sort === "title") orderBy = { title: "asc" };
 
     const [listings, total] = await Promise.all([
@@ -104,7 +104,7 @@ export async function GET(req: Request) {
     ]);
 
     // Stats
-    const [totalListings, featuredCount, verifiedCount, publishedCount, soldCount, pendingCount] =
+    const [totalListings, featuredCount, verifiedCount, publishedCount, soldCount, pendingCount, draftCount, pausedCount, hiddenFromLatestCount, viewTotals] =
       await Promise.all([
         db.listing.count(),
         db.listing.count({ where: { featured: true } }),
@@ -112,6 +112,10 @@ export async function GET(req: Request) {
         db.listing.count({ where: { status: "PUBLISHED" } }),
         db.listing.count({ where: { status: "SOLD" } }),
         db.listing.count({ where: { status: "PENDING" } }),
+        db.listing.count({ where: { status: "DRAFT" } }),
+        db.listing.count({ where: { status: "PAUSED" } }),
+        db.listing.count({ where: { showInLatest: false } }),
+        db.listing.aggregate({ _sum: { viewCount: true } }),
       ]);
 
     return NextResponse.json({
@@ -124,6 +128,10 @@ export async function GET(req: Request) {
         published: publishedCount,
         sold: soldCount,
         pending: pendingCount,
+        draft: draftCount,
+        paused: pausedCount,
+        hiddenFromLatest: hiddenFromLatestCount,
+        totalViews: viewTotals._sum.viewCount ?? 0,
       },
     });
   } catch (err: any) {

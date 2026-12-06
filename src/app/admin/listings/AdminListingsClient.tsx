@@ -88,6 +88,7 @@ type Stats = {
   total: number;
   published: number;
   draft: number;
+  pending: number;
   sold: number;
   paused: number;
   featured: number;
@@ -275,10 +276,11 @@ export default function AdminListingsClient() {
 
       {/* Stats bar */}
       {stats && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-9">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-10">
           <StatCard label="کل" value={stats.total} icon={<Settings2 className="h-4 w-4" />} color="text-zinc-700 bg-zinc-100" />
           <StatCard label="منتشرشده" value={stats.published} icon={<CheckCircle2 className="h-4 w-4" />} color="text-emerald-700 bg-emerald-100" />
-          <StatCard label="پیش‌نویس" value={stats.draft ?? stats.pending} icon={<Pencil className="h-4 w-4" />} color="text-zinc-600 bg-zinc-100" />
+          <StatCard label="پیش‌نویس" value={stats.draft} icon={<Pencil className="h-4 w-4" />} color="text-zinc-600 bg-zinc-100" />
+          <StatCard label="در انتظار بررسی" value={stats.pending} icon={<Clock className="h-4 w-4" />} color="text-amber-700 bg-amber-100" />
           <StatCard label="متوقف" value={stats.paused} icon={<EyeOff className="h-4 w-4" />} color="text-amber-700 bg-amber-100" />
           <StatCard label="فروخته‌شده" value={stats.sold} icon={<DollarSign className="h-4 w-4" />} color="text-blue-700 bg-blue-100" />
           <StatCard label="ویژه" value={stats.featured} icon={<Star className="h-4 w-4" />} color="text-amber-600 bg-amber-50" />
