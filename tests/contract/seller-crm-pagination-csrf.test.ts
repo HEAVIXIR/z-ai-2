@@ -29,7 +29,8 @@ describe("Seller CRM pagination, statistics, and mutation security", () => {
   it("calculates seller-wide KPI counts independently of the selected status filter", () => {
     expect(API).toMatch(/const sellerWhere = \{ listingId: \{ in: listingIds \} \}/);
     expect(API).toMatch(/db\.lead\.count\(\{ where: sellerWhere \}\)/);
-    expect(API).toMatch(/db\.lead\.count\(\{ where: \{ \.\.\.sellerWhere, status: ["']NEW["'] \} \}\)/);
+    expect(API).toMatch(/db\\.lead\\.groupBy\\(\\{[\\s\\S]*?by: \\[["']status["']\\][\\s\\S]*?where: sellerWhere/);
+    expect(API).toMatch(/db\\.lead\\.groupBy\\(\\{[\\s\\S]*?by: \\[["']leadType["']\\][\\s\\S]*?where: sellerWhere/);
     expect(API).toMatch(/const stats = \{[\s\S]*?total: allLeads,[\s\S]*?byStatus:/);
     expect(API).toMatch(/db\.lead\.count\(\{ where: filteredWhere \}\)/);
   });
