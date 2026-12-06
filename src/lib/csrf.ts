@@ -53,7 +53,9 @@ function allowedOrigins(): Set<string> {
     if (origin) allowed.add(origin);
   }
 
-  if (!isPreview) {
+  // The hardcoded canonical domain is a Production fallback only.
+  // Development/test must retain the localhost fallback when no URL is set.
+  if (!isPreview && process.env.NODE_ENV === "production") {
     const canonicalOrigin = toOrigin(SITE_BASE_URL);
     if (canonicalOrigin) allowed.add(canonicalOrigin);
   }
