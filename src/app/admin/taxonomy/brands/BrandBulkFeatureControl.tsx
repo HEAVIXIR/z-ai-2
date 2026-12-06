@@ -23,8 +23,11 @@ export default function BrandBulkFeatureControl({
   async function apply() {
     if (busy) return;
     const parsedCount = Number(count);
-    if (mode === "count" && (!Number.isInteger(parsedCount) || parsedCount < 1 || parsedCount > 10000)) {
-      toast.error("تعداد باید بین ۱ تا ۱۰۰۰۰ باشد.");
+    if (
+      mode === "count" &&
+      (!Number.isSafeInteger(parsedCount) || parsedCount < 0 || parsedCount > 10_000)
+    ) {
+      toast.error("تعداد باید عدد صحیح بین صفر تا ۱۰٬۰۰۰ باشد.");
       return;
     }
     if (mode === "selected" && selectedIds.length === 0) {
@@ -32,19 +35,28 @@ export default function BrandBulkFeatureControl({
       return;
     }
 
-    const scope = mode === "all"
-      ? `تمام ${totalBrands.toLocaleString("fa-IR")} برند کاتالوگ`
-      : mode === "count"
-        ? `حداکثر ${parsedCount.toLocaleString("fa-IR")} برند واجد شرایط`
-        : `${selectedIds.length.toLocaleString("fa-IR")} برند انتخاب‌شده`;
+    const scope =
+      mode === "all"
+        ? `تمام ${totalBrands.toLocaleString("fa-IR")} برند کاتالوگ`
+        : mode === "count"
+          ? featured
+            ? `تعداد نهایی برندهای ویژه دقیقاً ${parsedCount.toLocaleString("fa-IR")} شود`
+            : `${parsedCount.toLocaleString("fa-IR")} برند ویژه از فهرست خارج شوند`
+          : `${selectedIds.length.toLocaleString("fa-IR")} برند انتخاب‌شده`;
     const action = featured ? "ویژه شوند" : "از حالت ویژه خارج شوند";
-    if (!window.confirm(`آیا ${scope} ${action}؟ این تغییر فقط وضعیت «ویژه» را تغییر می‌دهد.`)) return;
+    if (
+      !window.confirm(
+        `آیا ${scope}؟ این تغییر فقط وضعیت «ویژه» را تغییر می‌دهد.`,
+      )
+    ) {
+      return;
+    }
 
     setBusy(true);
     try {
-      const res = await fetch("/api/admin/taxonomy/brands/bulk-feature", {
+      const response = await fetch("/api/admin/taxonomy/brands/bulk-feature", {
         method: "POST",
-        credentials: "include",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode,
@@ -53,11 +65,19 @@ export default function BrandBulkFeatureControl({
           featured,
         }),
       });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.ok) throw new Error(json?.error || `HTTP ${res.status}`);
-      const changed = Number(json.data?.changed ?? 0);
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload?.ok) {
+        const available =
+          typeof payload?.available === "number"
+            ? ` موجود: ${payload.available.toLocaleString("fa-IR")}.`
+            : "";
+        throw new Error((payload?.error ?? `HTTP ${response.status}`) + available);
+      }
+
+      const changed = Number(payload.data?.changed ?? 0);
+      const finalFeatured = Number(payload.data?.featuredCount ?? 0);
       toast.success("عملیات ویژه‌سازی انجام شد", {
-        description: `${changed.toLocaleString("fa-IR")} برند تغییر کرد.`,
+        description: `${changed.toLocaleString("fa-IR")} تغییر؛ ${finalFeatured.toLocaleString("fa-IR")} برند اکنون ویژه است.`,
       });
       window.location.reload();
     } catch (error) {
@@ -104,9 +124,13 @@ export default function BrandBulkFeatureControl({
                 <input
                   type="checkbox"
                   checked={selectedIds.includes(brand.id)}
-                  onChange={(event) => setSelectedIds((prev) =>
-                    event.target.checked ? [...prev, brand.id] : prev.filter((id) => id !== brand.id)
-                  )}
+                  onChange={(event) =>
+                    setSelectedIds((previous) =>
+                      event.target.checked
+                        ? [...previous, brand.id]
+                        : previous.filter((id) => id !== brand.id),
+                    )
+                  }
                   disabled={busy}
                 />
                 <span className="truncate">{brand.name}</span>
@@ -116,12 +140,12 @@ export default function BrandBulkFeatureControl({
         </details>
       )}
       {mode === "count" && (
-        <label className="w-32 text-xs font-bold text-zinc-600">
-          تعداد
+        <label className="w-36 text-xs font-bold text-zinc-600">
+          {featured ? "تعداد نهایی ویژه" : "تعداد برای لغو ویژه"}
           <input
             type="number"
-            min={1}
-            max={10000}
+            min={0}
+            max={10_000}
             step={1}
             value={count}
             onChange={(event) => setCount(event.target.value)}
