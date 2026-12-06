@@ -37,6 +37,7 @@ import { parseQueryParams } from '@/lib/admin/query/query-builder';
 import { listResources, createResource } from '@/lib/admin/data-adapter';
 import { filterReadableFieldsAsync } from '@/lib/admin/field-policy';
 import { requireAdmin } from '@/lib/admin-guard';
+import { hasInternalStaffRole } from '@/lib/company-admin-guard';
 import { checkCsrf } from "@/lib/csrf";
 import { validateResourcePayload } from '@/lib/admin/resource-validator';
 import { auditCreate, auditMutation } from '@/lib/audit-foundation';
@@ -89,6 +90,9 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (readPerm) {
     const [user, error] = await requireAdmin(readPerm);
     if (error) return error;
+    if (config.staffOnly && !(await hasInternalStaffRole(user?.id))) {
+      return NextResponse.json({ error: 'Forbidden: internal staff access required' }, { status: 403 });
+    }
 
     const hasReadPerm = await can(user?.id ?? null, readPerm);
     if (!hasReadPerm) {
@@ -170,6 +174,9 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const [user, error] = await requireAdmin(createPerm);
   if (error) return error;
+  if (config.staffOnly && !(await hasInternalStaffRole(user?.id))) {
+    return NextResponse.json({ error: 'Forbidden: internal staff access required' }, { status: 403 });
+  }
   if (!checkCsrf(req)) {
     return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
   }
