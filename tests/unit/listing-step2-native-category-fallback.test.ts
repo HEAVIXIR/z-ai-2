@@ -5,17 +5,20 @@ import path from "node:path";
 const read = (relativePath: string) =>
   readFileSync(path.join(process.cwd(), relativePath), "utf8");
 
-describe("listing Step 2 native category selection fallback", () => {
-  it("submits category choices through the existing GET form before React hydration", () => {
+describe("listing Step 2 native category selection", () => {
+  it("navigates through same-origin category links before React hydration", () => {
     const picker = read("src/components/listings/CascadingCategoryPicker.tsx");
     const wizard = read("src/app/listings/new/NewListingWizard.tsx");
 
-    expect(picker).toContain('type="submit"');
-    expect(picker).toContain('name="selectCategoryPath"');
-    expect(picker).toContain('value={[...path.slice(0, level), option].map((item) => item.id).join(",")}');
-    expect(picker).toContain("event.preventDefault()");
+    expect(picker).toContain('href={hrefFor(option, level)}');
+    expect(picker).toContain("new URLSearchParams({");
+    expect(picker).toContain('categoryPath: nextPath.map((item) => item.id).join(",")');
+    expect(picker).toContain("transactionType,");
+    expect(picker).toContain("wantedIntent,");
+    expect(picker).not.toContain("fetch(");
+    expect(wizard).toContain("transactionType={transactionType}");
+    expect(wizard).toContain("wantedIntent={wanted.intent}");
     expect(wizard).toContain('<input type="hidden" name="transactionType" value={transactionType} />');
-    expect(wizard).toContain('<input type="hidden" name="categoryPath" value={categoryPath.map((item) => item.id).join(",")} />');
     expect(wizard).toContain('value={step === 1 ? "2" : step === 2 ? "3" : undefined}');
   });
 
@@ -31,7 +34,8 @@ describe("listing Step 2 native category selection fallback", () => {
     expect(taxonomy).toContain("active: true");
     expect(taxonomy).toContain("layer: expectedLayer");
     expect(taxonomy).toContain("row.parentId !== parentId || row.level !== index");
-    expect(taxonomy).toContain("last.children.length === 0 ? last.id : \"\"");
-    expect(picker).toContain("useState<CategoryPathItem[]>(selectedPath ?? [])");
+    expect(taxonomy).toContain('last.children.length === 0 ? last.id : ""');
+    expect(picker).toContain("const levels: CategoryPathItem[][] = [roots]");
+    expect(picker).toContain("aria-current={selected ? \"step\" : undefined}");
   });
 });
