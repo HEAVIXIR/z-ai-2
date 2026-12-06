@@ -117,6 +117,7 @@ export async function POST(req: Request) {
             }
             const selected = targetCount
               ? await tx.brand.findMany({
+                  where: { active: true },
                   orderBy: [
                     { sortOrder: "asc" },
                     { name: "asc" },
