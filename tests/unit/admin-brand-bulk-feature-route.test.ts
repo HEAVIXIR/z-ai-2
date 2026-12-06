@@ -116,6 +116,10 @@ describe("POST /api/admin/taxonomy/brands/bulk-feature", () => {
       changed: 3,
       featuredCount: 3,
     });
+    expect(mocks.brandFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { active: true }, take: 3 }),
+    );
+    expect(mocks.brandCount).toHaveBeenCalledWith({ where: { active: true } });
     expect(mocks.brandUpdateMany).toHaveBeenNthCalledWith(1, {
       where: { active: true, featured: true },
       data: { featured: false },
