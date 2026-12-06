@@ -63,13 +63,18 @@ describe("WANTED public privacy and lifecycle safety", () => {
   });
 
   it("routes the WANTED wizard through the canonical BuyRequest API", () => {
-    const page = read("src/app/listings/new/page.tsx");
     const wizard = read("src/app/listings/new/NewListingWizard.tsx");
     expect(wizard).toContain('const isDemandSubmission = transactionType === "WANTED" || transactionType === "SERVICE_REQUEST"');
     expect(wizard).toContain('const endpoint = isDemandSubmission ? "/api/wanted" : "/api/listings"');
     expect(wizard).toContain("body.deadline");
     expect(wizard).toContain("body.quantity");
-    expect(page).toContain("<NewListingWizard initialTransactionTypes={initialTransactionTypes} />");
+  });
+
+  it("does not block the first listing HTML response on a transaction-type database query", () => {
+    const page = read("src/app/listings/new/page.tsx");
+    expect(page).not.toContain("getActiveTransactionTypes");
+    expect(page).not.toContain("await db.");
+    expect(page).toContain("<NewListingWizard initialTransactionTypes={null} />");
   });
 
   it("passes validated deadline and taxonomy location names into createWanted", () => {
