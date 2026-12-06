@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   }
 
   let ids: string[] | undefined;
-  let where: { featured?: boolean; id?: { in: string[] } } = { featured: !body.featured };
+  let where: { featured?: boolean; id?: { in: string[] } } = mode === "all" ? {} : { featured: !body.featured };
 
   if (mode === "count") {
     const count = Number(body.count);
