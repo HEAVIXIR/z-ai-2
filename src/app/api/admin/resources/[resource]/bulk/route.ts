@@ -19,6 +19,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import '@/lib/admin/resource-index';
 import { executeBulkAction } from '@/lib/admin/bulk-export-engine';
 import { requireAdmin } from '@/lib/admin-guard';
+import { hasInternalStaffRole } from '@/lib/company-admin-guard';
 import { checkCsrf } from "@/lib/csrf";
 import { can, canBulkAction, isAdmin } from '@/lib/authorization';
 import { registry } from '@/lib/admin/resource-registry';
@@ -85,6 +86,9 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const [user, authError] = await requireAdmin(actionDef.permission);
   if (authError) return authError;
+  if (config.staffOnly && !(await hasInternalStaffRole(user?.id))) {
+    return NextResponse.json({ error: 'Forbidden: internal staff access required' }, { status: 403 });
+  }
   if (!checkCsrf(req)) {
     return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
   }
