@@ -30,6 +30,7 @@ import HomepageSectionFrame from "@/components/home/HomepageSectionFrame";
 import { mergeHomepageSections } from "@/lib/homepage/sections";
 import { withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
 import { createHomepageStageTimer } from "@/lib/homepage-stage-diagnostics";
+import { aggregateCategoryListingCounts } from "@/lib/category-listing-counts";
 import {
   getCachedTopBrands,
   getCachedHomePageSections,
@@ -37,7 +38,6 @@ import {
   getCachedL1Children,
   getCachedHomeCategoryConfig,
   getCachedSiteSettings,
-  getCachedBrandCount,
   getCachedActiveRequests,
   getCachedArticles,
   getCachedHotSearches,
@@ -87,7 +87,7 @@ export default async function HomePage() {
   // avoiding the previous pair of near-duplicate listing queries.
   const [allBrands, allCategories, homeCategoryConfigRow, siteSettings,
     featuredRows, latestRows,
-    listingStatsRows, brandCount,
+    listingStatsRows, brandCount, categoryCount,
     requestRows, articleRows, hotSearchRows, homeSections, heroConfig,
   ] = await Promise.all([
     withHomepageQueryDiagnostics("brand.top", getCachedTopBrands),
@@ -113,7 +113,8 @@ export default async function HomePage() {
       where: { status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
       _count: { _all: true },
     })),
-    withHomepageQueryDiagnostics("brand.active-count", getCachedBrandCount),
+    withHomepageQueryDiagnostics("brand.active-count", () => db.brand.count({ where: { active: true, status: "ACTIVE" } })),
+    withHomepageQueryDiagnostics("category.active-count", () => db.category.count({ where: { active: true } })),
     withHomepageQueryDiagnostics("request.active", getCachedActiveRequests),
     withHomepageQueryDiagnostics("article.published", getCachedArticles),
     withHomepageQueryDiagnostics("search.hot", getCachedHotSearches),
@@ -125,7 +126,12 @@ export default async function HomePage() {
   // already-loaded active catalog. This avoids two extra PPG round trips.
   const activeListings = listingStatsRows.reduce((sum, row) => sum + row._count._all, 0);
   const featuredCount = listingStatsRows.find((row) => row.featured)?._count._all ?? 0;
-  const categoryCount = allCategories.filter((category) => category.parentId === null).length;
+  const categoryListingCounts = aggregateCategoryListingCounts(allCategories.map((category) => ({
+    id: category.id,
+    parentId: category.parentId,
+    listingCount: category._count.listings,
+  })));
+  const getCategoryListingCount = (categoryId: string) => categoryListingCounts.get(categoryId) ?? 0;
 
   // Falls back to generation 1 when no admin configuration exists.
   const homeCategoryConfig = {
@@ -174,7 +180,7 @@ export default async function HomePage() {
         icon: c.icon,
         imageUrl: c.imageUrl,
         description: c.description,
-        listingCount: c._count.listings,
+        listingCount: getCategoryListingCount(c.id),
       }));
     }),
     withHomepageQueryDiagnostics("brand.trusted", async () => {
@@ -191,7 +197,7 @@ export default async function HomePage() {
       ]));
       return ids.length ? withHomepageQueryDiagnostics("brand.trusted-by-ids", () => getCachedTrustedBrands(ids)) : [];
     }),
-    getActiveStats({ listings: activeListings, brands: brandCount }),
+    getActiveStats({ listings: activeListings, brands: brandCount, categories: categoryCount }),
     heroCardListingIds.length > 0
       ? withHomepageQueryDiagnostics("listing.hero-cards", () => db.listing.findMany({
           where: { id: { in: heroCardListingIds }, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
