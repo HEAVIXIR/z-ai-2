@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Loader2, Star } from "lucide-react";
 import { toast } from "sonner";
 
-export default function BrandBulkFeatureControl() {
+export default function BrandBulkFeatureControl({ totalBrands }: { totalBrands: number }) {
   const [mode, setMode] = useState<"all" | "count">("all");
   const [count, setCount] = useState("20");
   const [featured, setFeatured] = useState(true);
@@ -18,7 +18,7 @@ export default function BrandBulkFeatureControl() {
       return;
     }
 
-    const scope = mode === "all" ? "تمام برندهای کاتالوگ" : `${parsedCount} برند واجد شرایط`;
+    const scope = mode === "all" ? `تمام ${totalBrands.toLocaleString("fa-IR")} برند کاتالوگ` : `حداکثر ${parsedCount.toLocaleString("fa-IR")} برند واجد شرایط`;
     const action = featured ? "ویژه شوند" : "از حالت ویژه خارج شوند";
     if (!window.confirm(`آیا ${scope} ${action}؟ این تغییر فقط وضعیت «ویژه» را تغییر می‌دهد.`)) return;
 
@@ -53,7 +53,7 @@ export default function BrandBulkFeatureControl() {
           <Star className="h-4 w-4 fill-amber-500 text-amber-500" />
           ویژه‌سازی گروهی برندها
         </p>
-        <p className="text-xs leading-5 text-zinc-600">فقط فیلد ویژه تغییر می‌کند؛ وضعیت فعال و تأیید برندها دست‌نخورده می‌ماند.</p>
+        <p className="text-xs leading-5 text-zinc-600">موجودی کل: {totalBrands.toLocaleString("fa-IR")} برند. فقط فیلد ویژه تغییر می‌کند؛ وضعیت فعال و تأیید برندها دست‌نخورده می‌ماند.</p>
       </div>
       <label className="min-w-[145px] text-xs font-bold text-zinc-600">
         دامنه عملیات
