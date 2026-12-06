@@ -1360,3 +1360,14 @@ Implement the Store Part B2 media lifecycle (private staged upload, Part attachm
 - GitHub execution notes added to #510, #345 and #348 to preserve the owner directive, live listing observation, and updated scope.
 - No Worker deployment/build, DNS/domain mutation, Production/Preview database mutation, migration, seed, secret change, PR merge, or paid provider call was performed. Cloudflare build quota was preserved.
 - Next: finish exact-head CI for #507/#508; resolve the connected Cloudflare account/zone for `heavix.ir`; trace the true production App/Store data and media sources and prove restorable backups; continue branch-by-branch capability classification and P0 listing acceptance before any irreversible cutover.
+
+
+## 2026-12-06 — Cloudflare automatic Main-branch build failure diagnosis
+
+- Correction to the preceding entry: although no manual Cloudflare build/dispatch was initiated, the existing Git-based Cloudflare integration automatically triggered a build when PR #508's Main-based branch received a source commit.
+- Exact build: `9791670c-da0f-4ebd-aaa1-1cf0f3a16c43`; branch `fix/production-csrf-canonical-origin-main`; SHA `834df59a4fcb5b569b642dbcb21d602388a1ede8`.
+- Cloudflare build result: `fail`, stopped before upload/deploy. Exact log: `error: Script not found "build:cloudflare"`.
+- Root cause: PR #508 is based on Main, which does not contain the Integration-only Cloudflare build script/configuration. This is a deployment-target mismatch, not a source-level CSRF test failure. No Worker version was uploaded or deployed; no retry was run.
+- Operational decision: do not retry Cloudflare builds for Main-based PR branches. Continue Integration Preview builds only through the established path, and defer Production deployment until the guarded release workflow, correct domain/zone access, production data-source identity, backups and rollback evidence are ready.
+- PR #508 CI verify and phase/security checks completed successfully; Docker build was still in progress at inspection. PR #507 verify completed successfully; Docker build was still in progress. These are CI results, not live Preview or Production acceptance.
+- A correction comment was appended to Issue #510 so its earlier statement about no Worker build is read accurately: no manual build or successful deployment occurred, but one automatic branch build failed.
