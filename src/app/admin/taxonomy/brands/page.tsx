@@ -68,7 +68,7 @@ export default async function TaxonomyBrandsPage({
   } satisfies Prisma.BrandWhereInput;
 
   // Load one bounded page; the count keeps the full 600+ brand catalog navigable.
-  const [brands, totalBrands, industries, categoriesCount, activeCount, verifiedCount, familiesCount] = await Promise.all([
+  const [brands, totalBrands, allBrandCount, industries, categoriesCount, activeCount, verifiedCount, familiesCount] = await Promise.all([
     db.brand.findMany({
       where,
       orderBy: [{ featured: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
