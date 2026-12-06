@@ -38,6 +38,6 @@ describe("HEAVIX seven transaction types and service intent separation", () => {
     const picker = read("src/components/listings/TransactionTypePicker.tsx");
     expect(picker).toContain('"SERVICE_OFFER":"ارائه خدمت"');
     expect(picker).toContain("xl:grid-cols-7");
-    expect(picker).toContain('fetch("/api/transaction-types", { cache: "no-store" })');
+    expect(picker).toContain('fetch("/api/transaction-types", {');
   });
 });

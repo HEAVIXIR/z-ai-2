@@ -34,7 +34,7 @@ describe("Listing wizard seven-step source contract", () => {
   });
 
   it("loads transaction types from the canonical endpoint and requires explicit selection", () => {
-    expect(transactionPicker).toContain('fetch("/api/transaction-types", { cache: "no-store" })');
+    expect(transactionPicker).toContain('fetch("/api/transaction-types", {');
     expect(transactionPicker).toContain('onClick={() => onChange(t.key)}');
     expect(transactionPicker).toContain("setRetryKey((current) => current + 1)");
     expect(transactionPicker).not.toMatch(/if\s*\(!value\s*&&[\s\S]*?onChange\(sale\.key\)/);

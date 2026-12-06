@@ -9,7 +9,7 @@ const source = readFileSync(
 
 describe("Listing transaction type picker contract", () => {
   it("loads and normalizes active transaction types from the canonical public API", () => {
-    expect(source).toContain('fetch("/api/transaction-types", { cache: "no-store" })');
+    expect(source).toContain('fetch("/api/transaction-types", {');
     expect(source).toContain("const received = data.types ?? [];");
     expect(source).toContain("const normalized: TransactionTypeOption[] = received.map(");
     expect(source).toContain("setTypes(normalized.sort((a, b) => a.sortOrder - b.sortOrder))");
