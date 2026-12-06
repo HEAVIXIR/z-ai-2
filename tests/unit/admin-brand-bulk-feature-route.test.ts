@@ -85,7 +85,7 @@ describe("POST /api/admin/taxonomy/brands/bulk-feature", () => {
       featuredCount: 4,
     });
     expect(mocks.brandUpdateMany).toHaveBeenCalledWith({
-      where: { featured: false },
+      where: { active: true, featured: false },
       data: { featured: true },
     });
     expect(mocks.revalidateTag).toHaveBeenCalledWith("home:brands", "default");
@@ -117,11 +117,11 @@ describe("POST /api/admin/taxonomy/brands/bulk-feature", () => {
       featuredCount: 3,
     });
     expect(mocks.brandUpdateMany).toHaveBeenNthCalledWith(1, {
-      where: { featured: true },
+      where: { active: true, featured: true },
       data: { featured: false },
     });
     expect(mocks.brandUpdateMany).toHaveBeenNthCalledWith(2, {
-      where: { id: { in: ["b1", "b2", "b3"] } },
+      where: { id: { in: ["b1", "b2", "b3"] }, active: true },
       data: { featured: true },
     });
   });
@@ -144,10 +144,10 @@ describe("POST /api/admin/taxonomy/brands/bulk-feature", () => {
       featuredCount: 2,
     });
     expect(mocks.brandFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { featured: true }, take: 2 }),
+      expect.objectContaining({ where: { active: true, featured: true }, take: 2 }),
     );
     expect(mocks.brandUpdateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["b1", "b2"] } },
+      where: { id: { in: ["b1", "b2"] }, active: true, featured: true },
       data: { featured: false },
     });
   });
@@ -170,7 +170,7 @@ describe("POST /api/admin/taxonomy/brands/bulk-feature", () => {
     expect(response.status).toBe(200);
     expect(payload.data.changed).toBe(2);
     expect(mocks.brandUpdateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["b1", "b2"] }, featured: false },
+      where: { id: { in: ["b1", "b2"] }, active: true, featured: false },
       data: { featured: true },
     });
   });
