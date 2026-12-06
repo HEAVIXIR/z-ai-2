@@ -242,7 +242,7 @@ export default async function HomePage() {
     imageUrl: c.imageUrl,
     featured: c.featured,
     parentId: c.parentId,
-    listingCount: c._count.listings,
+    listingCount: getCategoryListingCount(c.id),
   }));
 
 
