@@ -209,7 +209,7 @@ export default function AdminUsersClient() {
             کاربران
           </h1>
           <p className="mt-1 text-sm text-zinc-500">
-            {total.toLocaleString("fa-IR")} کاربر ثبت‌شده · {users.length.toLocaleString("fa-IR")} نمایش داده شده
+            {stats.total.toLocaleString("fa-IR")} کاربر ثبت‌شده · {total.toLocaleString("fa-IR")} نتیجه مطابق فیلتر · {users.length.toLocaleString("fa-IR")} نمایش داده‌شده
           </p>
         </div>
         <button
