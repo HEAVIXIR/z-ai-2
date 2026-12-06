@@ -54,12 +54,13 @@ export default async function DashboardPage() {
   // A deliberately small live snapshot: one grouped Listing query plus two
   // indexed catalog counts. This replaces the removed heavyweight dashboard
   // snapshot while keeping the control-panel landing page data-backed.
-  const [listingGroups, activeBrandCount, activeCategoryCount] = await Promise.all([
+  const [listingGroups, totalBrandCount, activeBrandCount, activeCategoryCount] = await Promise.all([
     db.listing.groupBy({
       by: ["status", "featured"],
       _count: { _all: true },
       _sum: { viewCount: true },
     }),
+    db.brand.count(),
     db.brand.count({ where: { active: true, status: "ACTIVE" } }),
     db.category.count({ where: { active: true } }),
   ]);
@@ -80,8 +81,9 @@ export default async function DashboardPage() {
     { label: "منتشرشده", value: publishedTotal, href: "/admin/listings?status=PUBLISHED" },
     { label: "آگهی ویژه فعال", value: featuredPublishedTotal, href: "/admin/listings?status=PUBLISHED&featured=true" },
     { label: "در انتظار بررسی", value: pendingTotal, href: "/admin/listings?status=PENDING" },
-    { label: "برندهای فعال", value: activeBrandCount, href: "/admin/taxonomy/brands" },
-    { label: "تمام دسته‌ها و زیرشاخه‌ها", value: activeCategoryCount, href: "/admin/categories" },
+    { label: "کل برندها", value: totalBrandCount, href: "/admin/taxonomy/brands" },
+    { label: "برندهای فعال", value: activeBrandCount, href: "/admin/taxonomy/brands?status=ACTIVE" },
+    { label: "دسته‌های فعال (تمام سطوح)", value: activeCategoryCount, href: "/admin/categories" },
     { label: "بازدید ثبت‌شده", value: totalViews, href: "/admin/listings?sort=viewCount" },
   ];
 
