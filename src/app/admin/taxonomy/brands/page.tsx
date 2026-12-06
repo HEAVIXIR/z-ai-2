@@ -16,6 +16,7 @@ import {
 import { BrandListFilters } from "./BrandListFilters";
 import { normalizeAliasValue } from "@/lib/brand-alias";
 import BatchLogoSearchButton from "./BatchActions/BatchLogoSearchButton";
+import BrandBulkFeaturedControl from "./BrandBulkFeaturedControl";
 
 export const dynamic = "force-dynamic";
 
@@ -187,6 +188,7 @@ export default async function TaxonomyBrandsPage({
   return (
     <div className="space-y-6">
       <BrandManagementNav active="brands" />
+      <BrandBulkFeaturedControl />
       {/* Stats header — consolidated from the old /admin/brands hub */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
