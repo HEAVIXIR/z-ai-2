@@ -4,10 +4,20 @@ import { useState } from "react";
 import { Loader2, Star } from "lucide-react";
 import { toast } from "sonner";
 
-export default function BrandBulkFeatureControl({ totalBrands, brandOptions }: { totalBrands: number; brandOptions: Array<{ id: string; name: string }> }) {
-  const [mode, setMode] = useState<"all" | "count" | "selected">("all");
+type BrandOption = { id: string; name: string };
+type Mode = "all" | "count" | "selected";
+
+export default function BrandBulkFeatureControl({
+  totalBrands,
+  brandOptions,
+}: {
+  totalBrands: number;
+  brandOptions: BrandOption[];
+}) {
+  const [mode, setMode] = useState<Mode>("all");
   const [count, setCount] = useState("20");
-  const [featured, setFeatured] = useState(true);\n  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [featured, setFeatured] = useState(true);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
   async function apply() {
@@ -17,8 +27,16 @@ export default function BrandBulkFeatureControl({ totalBrands, brandOptions }: {
       toast.error("تعداد باید بین ۱ تا ۱۰۰۰۰ باشد.");
       return;
     }
+    if (mode === "selected" && selectedIds.length === 0) {
+      toast.error("حداقل یک برند را انتخاب کنید.");
+      return;
+    }
 
-    if (mode === "selected" && selectedIds.length === 0) {\n      toast.error("حداقل یک برند را انتخاب کنید.");\n      return;\n    }\n    const scope = mode === "all" ? `تمام ${totalBrands.toLocaleString("fa-IR")} برند کاتالوگ` : mode === "count" ? `حداکثر ${parsedCount.toLocaleString("fa-IR")} برند واجد شرایط` : `${selectedIds.length.toLocaleString("fa-IR")} برند انتخاب‌شده`;
+    const scope = mode === "all"
+      ? `تمام ${totalBrands.toLocaleString("fa-IR")} برند کاتالوگ`
+      : mode === "count"
+        ? `حداکثر ${parsedCount.toLocaleString("fa-IR")} برند واجد شرایط`
+        : `${selectedIds.length.toLocaleString("fa-IR")} برند انتخاب‌شده`;
     const action = featured ? "ویژه شوند" : "از حالت ویژه خارج شوند";
     if (!window.confirm(`آیا ${scope} ${action}؟ این تغییر فقط وضعیت «ویژه» را تغییر می‌دهد.`)) return;
 
@@ -28,7 +46,12 @@ export default function BrandBulkFeatureControl({ totalBrands, brandOptions }: {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode, count: mode === "count" ? parsedCount : undefined, ids: mode === "selected" ? selectedIds : undefined, featured }),
+        body: JSON.stringify({
+          mode,
+          count: mode === "count" ? parsedCount : undefined,
+          ids: mode === "selected" ? selectedIds : undefined,
+          featured,
+        }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) throw new Error(json?.error || `HTTP ${res.status}`);
@@ -53,21 +76,46 @@ export default function BrandBulkFeatureControl({ totalBrands, brandOptions }: {
           <Star className="h-4 w-4 fill-amber-500 text-amber-500" />
           ویژه‌سازی گروهی برندها
         </p>
-        <p className="text-xs leading-5 text-zinc-600">موجودی کل: {totalBrands.toLocaleString("fa-IR")} برند. فقط فیلد ویژه تغییر می‌کند؛ وضعیت فعال و تأیید برندها دست‌نخورده می‌ماند.</p>
+        <p className="text-xs leading-5 text-zinc-600">
+          موجودی کل: {totalBrands.toLocaleString("fa-IR")} برند. فقط فیلد ویژه تغییر می‌کند؛ وضعیت فعال و تأیید برندها دست‌نخورده می‌ماند.
+        </p>
       </div>
       <label className="min-w-[145px] text-xs font-bold text-zinc-600">
         دامنه عملیات
         <select
           value={mode}
-          onChange={(event) => setMode(event.target.value as "all" | "count")}
+          onChange={(event) => setMode(event.target.value as Mode)}
           className="mt-1 h-10 w-full rounded-xl border border-zinc-200 bg-white px-3"
           disabled={busy}
         >
           <option value="all">همهٔ برندها</option>
-          <option value="count">تعداد مشخص</option>\n          <option value="selected">انتخاب از صفحهٔ جاری</option>
+          <option value="count">تعداد مشخص</option>
+          <option value="selected">انتخاب از صفحهٔ جاری</option>
         </select>
       </label>
-      {mode === "selected" && (\n        <details className="min-w-[220px] max-w-[360px] rounded-xl border border-zinc-200 bg-white p-2 text-xs">\n          <summary className="cursor-pointer font-bold text-zinc-700">انتخاب برندها ({selectedIds.length.toLocaleString("fa-IR")} انتخاب)</summary>\n          <div className="mt-2 max-h-40 space-y-1 overflow-y-auto">\n            {brandOptions.map((brand) => (\n              <label key={brand.id} className="flex items-center gap-2 rounded px-2 py-1 hover:bg-zinc-50">\n                <input type="checkbox" checked={selectedIds.includes(brand.id)} onChange={(event) => setSelectedIds((prev) => event.target.checked ? [...prev, brand.id] : prev.filter((id) => id !== brand.id))} disabled={busy} />\n                <span className="truncate">{brand.name}</span>\n              </label>\n            ))}\n          </div>\n        </details>\n      )}\n      {mode === "count" && (
+      {mode === "selected" && (
+        <details className="min-w-[220px] max-w-[360px] rounded-xl border border-zinc-200 bg-white p-2 text-xs">
+          <summary className="cursor-pointer font-bold text-zinc-700">
+            انتخاب برندها ({selectedIds.length.toLocaleString("fa-IR")} انتخاب)
+          </summary>
+          <div className="mt-2 max-h-40 space-y-1 overflow-y-auto">
+            {brandOptions.map((brand) => (
+              <label key={brand.id} className="flex items-center gap-2 rounded px-2 py-1 hover:bg-zinc-50">
+                <input
+                  type="checkbox"
+                  checked={selectedIds.includes(brand.id)}
+                  onChange={(event) => setSelectedIds((prev) =>
+                    event.target.checked ? [...prev, brand.id] : prev.filter((id) => id !== brand.id)
+                  )}
+                  disabled={busy}
+                />
+                <span className="truncate">{brand.name}</span>
+              </label>
+            ))}
+          </div>
+        </details>
+      )}
+      {mode === "count" && (
         <label className="w-32 text-xs font-bold text-zinc-600">
           تعداد
           <input
