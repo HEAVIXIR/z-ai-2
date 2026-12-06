@@ -111,7 +111,7 @@ export default function StoreOrdersPage() {
     } finally {
       setLoading(false);
     }
-  }, [q, statusFilter, payFilter]);
+  }, [q, statusFilter, payFilter, page, pageSize]);
 
   useEffect(() => { load(); }, [load]);
 
