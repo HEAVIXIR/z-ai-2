@@ -43,7 +43,6 @@ export default function BrandBulkFeatureControl({
             ? `تعداد نهایی برندهای ویژه دقیقاً ${parsedCount.toLocaleString("fa-IR")} شود`
             : `${parsedCount.toLocaleString("fa-IR")} برند ویژه از فهرست خارج شوند`
           : `${selectedIds.length.toLocaleString("fa-IR")} برند انتخاب‌شده`;
-    const action = featured ? "ویژه شوند" : "از حالت ویژه خارج شوند";
     if (
       !window.confirm(
         `آیا ${scope}؟ این تغییر فقط وضعیت «ویژه» را تغییر می‌دهد.`,
