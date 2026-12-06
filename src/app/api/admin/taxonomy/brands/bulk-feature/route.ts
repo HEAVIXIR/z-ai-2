@@ -76,7 +76,7 @@ export async function POST(req: Request) {
   const action = body.featured ? "brand.bulk.feature" : "brand.bulk.unfeature";
   const reason =
     mode === "all"
-      ? `Bulk ${body.featured ? "feature" : "unfeature"} across the complete brand catalog`
+      ? `Bulk ${body.featured ? "feature" : "unfeature"} across the active brand catalog`
       : mode === "count"
         ? `Set featured state using count mode; target=${body.count}; featured=${body.featured}`
         : `Set featured state for ${selectedIds.length} selected brands; featured=${body.featured}`;
@@ -95,18 +95,18 @@ export async function POST(req: Request) {
       },
       async () =>
         db.$transaction(async (tx) => {
-          const catalogCount = await tx.brand.count();
+          const catalogCount = await tx.brand.count({ where: { active: true } });
           let changed = 0;
           let featuredCount = 0;
           const requested = mode === "all" ? catalogCount : mode === "count" ? body.count ?? 0 : selectedIds.length;
 
           if (mode === "all") {
-            const currentlyFeatured = await tx.brand.count({ where: { featured: true } });
+            const currentlyFeatured = await tx.brand.count({ where: { active: true, featured: true } });
             changed = body.featured
               ? catalogCount - currentlyFeatured
               : currentlyFeatured;
             await tx.brand.updateMany({
-              where: { featured: !body.featured },
+              where: { active: true, featured: !body.featured },
               data: { featured: body.featured },
             });
             featuredCount = body.featured ? catalogCount : 0;
@@ -127,12 +127,13 @@ export async function POST(req: Request) {
                 })
               : [];
             const currentlyFeaturedCount = await tx.brand.count({
-              where: { featured: true },
+              where: { active: true, featured: true },
             });
             const selectedAlreadyFeaturedCount = selected.length
               ? await tx.brand.count({
                   where: {
                     id: { in: selected.map((brand) => brand.id) },
+                    active: true,
                     featured: true,
                   },
                 })
@@ -144,12 +145,12 @@ export async function POST(req: Request) {
               selectedAlreadyFeaturedCount;
 
             await tx.brand.updateMany({
-              where: { featured: true },
+              where: { active: true, featured: true },
               data: { featured: false },
             });
             if (selected.length) {
               await tx.brand.updateMany({
-                where: { id: { in: selected.map((brand) => brand.id) } },
+                where: { id: { in: selected.map((brand) => brand.id) }, active: true },
                 data: { featured: true },
               });
             }
@@ -157,7 +158,7 @@ export async function POST(req: Request) {
           } else if (mode === "count") {
             const targetCount = body.count ?? 0;
             const currentlyFeaturedCount = await tx.brand.count({
-              where: { featured: true },
+              where: { active: true, featured: true },
             });
             if (targetCount > currentlyFeaturedCount) {
               throw new BulkFeatureError(
@@ -167,7 +168,7 @@ export async function POST(req: Request) {
             }
             const selected = targetCount
               ? await tx.brand.findMany({
-                  where: { featured: true },
+                  where: { active: true, featured: true },
                   orderBy: [
                     { sortOrder: "asc" },
                     { name: "asc" },
@@ -180,14 +181,14 @@ export async function POST(req: Request) {
             changed = selected.length;
             if (selected.length) {
               await tx.brand.updateMany({
-                where: { id: { in: selected.map((brand) => brand.id) } },
+                where: { id: { in: selected.map((brand) => brand.id) }, active: true, featured: true },
                 data: { featured: false },
               });
             }
             featuredCount = currentlyFeaturedCount - selected.length;
           } else {
             const existingCount = await tx.brand.count({
-              where: { id: { in: selectedIds } },
+              where: { id: { in: selectedIds }, active: true },
             });
             if (existingCount !== selectedIds.length) {
               throw new BulkFeatureError("UNKNOWN_BRAND", existingCount);
@@ -195,12 +196,13 @@ export async function POST(req: Request) {
             const result = await tx.brand.updateMany({
               where: {
                 id: { in: selectedIds },
+                active: true,
                 featured: !body.featured,
               },
               data: { featured: body.featured },
             });
             changed = result.count;
-            featuredCount = await tx.brand.count({ where: { featured: true } });
+            featuredCount = await tx.brand.count({ where: { active: true, featured: true } });
           }
 
           return {
@@ -226,7 +228,7 @@ export async function POST(req: Request) {
   } catch (error) {
     if (error instanceof BulkFeatureError) {
       const messages = {
-        COUNT_EXCEEDS_CATALOG: "تعداد درخواستی از تعداد کل برندها بیشتر است.",
+        COUNT_EXCEEDS_CATALOG: "تعداد درخواستی از تعداد برندهای فعال بیشتر است.",
         COUNT_EXCEEDS_FEATURED: "تعداد درخواستی از تعداد برندهای فعلاً ویژه بیشتر است.",
         UNKNOWN_BRAND: "یک یا چند برند انتخاب‌شده دیگر وجود ندارند.",
       };
