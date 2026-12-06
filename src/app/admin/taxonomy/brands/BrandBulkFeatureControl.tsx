@@ -8,10 +8,10 @@ type BrandOption = { id: string; name: string };
 type Mode = "all" | "count" | "selected";
 
 export default function BrandBulkFeatureControl({
-  totalBrands,
+  activeBrands,
   brandOptions,
 }: {
-  totalBrands: number;
+  activeBrands: number;
   brandOptions: BrandOption[];
 }) {
   const [mode, setMode] = useState<Mode>("all");
@@ -37,7 +37,7 @@ export default function BrandBulkFeatureControl({
 
     const scope =
       mode === "all"
-        ? `تمام ${totalBrands.toLocaleString("fa-IR")} برند کاتالوگ`
+        ? `تمام ${activeBrands.toLocaleString("fa-IR")} برند فعال`
         : mode === "count"
           ? featured
             ? `تعداد نهایی برندهای ویژه دقیقاً ${parsedCount.toLocaleString("fa-IR")} شود`
@@ -96,7 +96,7 @@ export default function BrandBulkFeatureControl({
           ویژه‌سازی گروهی برندها
         </p>
         <p className="text-xs leading-5 text-zinc-600">
-          موجودی کل: {totalBrands.toLocaleString("fa-IR")} برند. فقط فیلد ویژه تغییر می‌کند؛ وضعیت فعال و تأیید برندها دست‌نخورده می‌ماند.
+          برندهای فعال قابل‌نمایش: {activeBrands.toLocaleString("fa-IR")}. فقط وضعیت ویژهٔ برندهای فعال تغییر می‌کند.
         </p>
       </div>
       <label className="min-w-[145px] text-xs font-bold text-zinc-600">
@@ -107,7 +107,7 @@ export default function BrandBulkFeatureControl({
           className="mt-1 h-10 w-full rounded-xl border border-zinc-200 bg-white px-3"
           disabled={busy}
         >
-          <option value="all">همهٔ برندها</option>
+          <option value="all">همهٔ برندهای فعال</option>
           <option value="count">تعداد مشخص</option>
           <option value="selected">انتخاب از صفحهٔ جاری</option>
         </select>
