@@ -92,7 +92,7 @@ export default async function TaxonomyBrandsPage({
       select: { key: true, nameFa: true, nameEn: true },
     }),
     db.category.count(),
-    db.brand.count({ where: { active: true } }),
+    db.brand.count({ where: { active: true, status: "ACTIVE" } }),
     db.brand.count({ where: { verification: "VERIFIED" } }),
     db.brandFamily.count(),
   ]);
