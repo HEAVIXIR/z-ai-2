@@ -1339,3 +1339,24 @@ The B2 media infrastructure is robust:
 ### Next action
 
 Implement the Store Part B2 media lifecycle (private staged upload, Part attachment, active-Part public read gate, cleanup/retry, audit, UI and tests), then perform owner-guided current-Worker B2 binding/key-scope verification and protected object proof. Keep canonical Preview OID, WANTED schema work and full Brand Management Center consolidation behind their separate approval/data-integrity gates.
+
+
+## 2026-12-06 — Owner directive: canonical Cloudflare capability consolidation
+
+- Owner issued an explicit directive to consolidate the complete HEAVIX capability set across branches and make it operational on the official domain and canonical Cloudflare Worker; listing-creation reliability remains an immediate priority.
+- Official domain recorded by `src/lib/site-config.ts`: `https://heavix.ir`.
+- Verified Cloudflare account metadata: Worker script `heavix-preview`; account workers.dev subdomain `heavixir`; exact existing URL `https://heavix-preview.heavixir.workers.dev`. The user-typed hostname `hevix-preview.hevix.ir.workers.dev` does not match the currently provisioned script/subdomain.
+- Read-only Cloudflare inventory: one Worker script; Worker Domains list empty; Zones list empty; script is still `HEAVIX_ENV=preview`, with Preview App/Store DB secret bindings and `heavix-dev-assets` media bucket. Secret values were not read.
+- Read-only Vercel inventory: project `heavix-app` has only `heavix-app.vercel.app` attached as a Production domain; `heavix.ir` is not attached as a Vercel project domain. The connected Cloudflare account exposes no `heavix.ir` zone, so official-domain routing cannot yet be attached from this account context.
+- Issue #510's 2026-12-06 Production audit remains authoritative: the Prisma `heavix-production` database has zero user tables, no automated backup, and no PITR window. The actual data source behind the official domain is still unidentified. No cutover to this empty database is safe.
+- Repository inventory: 490 branch refs across five pages. Main head `2654296cbddd1a65c170b355119e83ee6d46dc22`; selected Integration head at inspection `1897a7be738f7b540c38b3636b3c0f8d940414cc`. Main↔Integration comparison is diverged (Integration 1,910 commits ahead and 7 behind; comparison returns a 300-file cap). Do not bulk-merge branches; use source-backed KEEP / PORT / REWRITE / REJECT / HOLD classification.
+- Current P0 listing status: owner reports a successful new listing and image upload. This is recorded as a positive owner-reported live observation, not complete #345 acceptance. #345 remains open pending structured WANTED/BuyRequest persistence, lifecycle and authenticated end-to-end acceptance.
+- Issue #348 received an owner priority override: full capability consolidation now includes the homepage epic, while preserving the existing Page Builder/Admin Control Plane, 17 sections, 8 legacy components, and ADR-013 constraints. No homepage implementation or deployment was performed in this continuation.
+- Targeted fixes were committed to existing PR branches:
+  - PR #508 branch `fix/production-csrf-canonical-origin-main`: commit `834df59a4fcb5b569b642dbcb21d602388a1ede8`; canonical SITE_BASE_URL fallback is now added only when NODE_ENV=production and not Preview, preserving localhost behavior in dev/test.
+  - PR #507 branch `fix/production-csrf-canonical-origin`: commit `690983a0cbcc66b06a560b820c9d6230a0133866` applies the same Production-only fallback; commit `933cc9a9b656408ec3fe06e19ca5e3d7832ea20a` updates the login-resilience contract assertion to the current Persian copy.
+  - Exact-head CI runs `47620640942` (#508) and `47620647054` (#507) were still in progress at the time of this entry; no pass is claimed.
+- Existing PR checks re-inspected: #505 CI success on `4800c147...`; #493 CI success on `788fcb...`; #489 CI success on `b4bb5ceb...`. They remain unmerged and require their respective runtime/browser acceptance and conflict review.
+- GitHub execution notes added to #510, #345 and #348 to preserve the owner directive, live listing observation, and updated scope.
+- No Worker deployment/build, DNS/domain mutation, Production/Preview database mutation, migration, seed, secret change, PR merge, or paid provider call was performed. Cloudflare build quota was preserved.
+- Next: finish exact-head CI for #507/#508; resolve the connected Cloudflare account/zone for `heavix.ir`; trace the true production App/Store data and media sources and prove restorable backups; continue branch-by-branch capability classification and P0 listing acceptance before any irreversible cutover.
