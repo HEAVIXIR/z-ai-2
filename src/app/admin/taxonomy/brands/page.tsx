@@ -16,6 +16,7 @@ import {
 import { BrandListFilters } from "./BrandListFilters";
 import { normalizeAliasValue } from "@/lib/brand-alias";
 import BatchLogoSearchButton from "./BatchActions/BatchLogoSearchButton";
+import BrandBulkFeatureControl from "./BrandBulkFeatureControl";
 
 export const dynamic = "force-dynamic";
 
