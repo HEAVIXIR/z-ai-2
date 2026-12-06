@@ -1,9 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { revalidateTag } from "next/cache";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin-guard";
 import { can } from "@/lib/authorization";
 import { checkCsrf } from "@/lib/csrf";
 import { auditMutation } from "@/lib/audit-foundation";
+import { getHomepageCacheTags } from "@/lib/homepage-cache-tags";
 
 export const dynamic = "force-dynamic";
 
