@@ -55,6 +55,18 @@ describe("requireCompanyStaffPermission", () => {
     expect(mocks.can).not.toHaveBeenCalled();
   });
 
+  it("rejects a buyer even when company.read is granted", async () => {
+    mocks.getCurrentUser.mockResolvedValue({ id: "buyer-1" });
+    mocks.userRoleFindFirst.mockResolvedValue(null);
+    mocks.can.mockResolvedValue(true);
+
+    const [user, error] = await requireCompanyStaffPermission("company.read");
+
+    expect(user).toBeNull();
+    expect(error?.status).toBe(403);
+    expect(mocks.can).not.toHaveBeenCalled();
+  });
+
   it("allows SUPPORT to read global companies when company.read is granted", async () => {
     mocks.getCurrentUser.mockResolvedValue({ id: "support-1" });
     mocks.userRoleFindFirst.mockResolvedValue({ id: "support-role" });
