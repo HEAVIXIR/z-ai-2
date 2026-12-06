@@ -117,7 +117,7 @@ export async function POST(req: Request) {
             }
             const selected = targetCount
               ? await tx.brand.findMany({
-                  where: { active: true },
+                  where: { active: true, status: "ACTIVE" },
                   orderBy: [
                     { sortOrder: "asc" },
                     { name: "asc" },
@@ -135,6 +135,7 @@ export async function POST(req: Request) {
                   where: {
                     id: { in: selected.map((brand) => brand.id) },
                     active: true,
+                    status: "ACTIVE",
                     featured: true,
                   },
                 })
@@ -146,7 +147,7 @@ export async function POST(req: Request) {
               selectedAlreadyFeaturedCount;
 
             await tx.brand.updateMany({
-              where: { active: true, featured: true },
+              where: { active: true, status: "ACTIVE", featured: true },
               data: { featured: false },
             });
             if (selected.length) {
@@ -159,7 +160,7 @@ export async function POST(req: Request) {
           } else if (mode === "count") {
             const targetCount = body.count ?? 0;
             const currentlyFeaturedCount = await tx.brand.count({
-              where: { active: true, featured: true },
+              where: { active: true, status: "ACTIVE", featured: true },
             });
             if (targetCount > currentlyFeaturedCount) {
               throw new BulkFeatureError(
@@ -169,7 +170,7 @@ export async function POST(req: Request) {
             }
             const selected = targetCount
               ? await tx.brand.findMany({
-                  where: { active: true, featured: true },
+                  where: { active: true, status: "ACTIVE", featured: true },
                   orderBy: [
                     { sortOrder: "asc" },
                     { name: "asc" },
@@ -204,7 +205,7 @@ export async function POST(req: Request) {
               data: { featured: body.featured },
             });
             changed = result.count;
-            featuredCount = await tx.brand.count({ where: { active: true, featured: true } });
+            featuredCount = await tx.brand.count({ where: { active: true, status: "ACTIVE", featured: true } });
           }
 
           return {
