@@ -93,7 +93,7 @@ export default async function TaxonomyBrandsPage({
       select: { key: true, nameFa: true, nameEn: true },
     }),
     db.category.count(),
-    db.brand.count({ where: { active: true } }),
+    db.brand.count({ where: { active: true, status: "ACTIVE" } }),
     db.brand.count({ where: { verification: "VERIFIED" } }),
     db.brandFamily.count(),
   ]);
@@ -190,7 +190,7 @@ export default async function TaxonomyBrandsPage({
       <BrandManagementNav active="brands" />
       <BrandBulkFeatureControl
         activeBrands={activeCount}
-        brandOptions={brands.filter((brand) => brand.active).map((brand) => ({ id: brand.id, name: brand.name }))}
+        brandOptions={brands.filter((brand) => brand.active && brand.status === "ACTIVE").map((brand) => ({ id: brand.id, name: brand.name }))}
       />
       {/* Stats header — consolidated from the old /admin/brands hub */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
