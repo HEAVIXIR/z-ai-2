@@ -80,6 +80,14 @@ export async function POST(req: NextRequest) {
     async () => db.brand.updateMany({ where, data: { featured: body.featured! } }),
   );
 
+  for (const tag of getHomepageCacheTags("brands")) {
+    try {
+      revalidateTag(tag, "default");
+    } catch (error) {
+      console.error(`[brand-bulk-feature] cache invalidation failed for ${tag}:`, error);
+    }
+  }
+
   return NextResponse.json({
     ok: true,
     data: {
