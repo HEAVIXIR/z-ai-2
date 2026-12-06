@@ -95,18 +95,18 @@ export async function POST(req: Request) {
       },
       async () =>
         db.$transaction(async (tx) => {
-          const catalogCount = await tx.brand.count({ where: { active: true } });
+          const catalogCount = await tx.brand.count({ where: { active: true, status: "ACTIVE" } });
           let changed = 0;
           let featuredCount = 0;
           const requested = mode === "all" ? catalogCount : mode === "count" ? body.count ?? 0 : selectedIds.length;
 
           if (mode === "all") {
-            const currentlyFeatured = await tx.brand.count({ where: { active: true, featured: true } });
+            const currentlyFeatured = await tx.brand.count({ where: { active: true, status: "ACTIVE", featured: true } });
             changed = body.featured
               ? catalogCount - currentlyFeatured
               : currentlyFeatured;
             await tx.brand.updateMany({
-              where: { active: true, featured: !body.featured },
+              where: { active: true, status: "ACTIVE", featured: !body.featured },
               data: { featured: body.featured },
             });
             featuredCount = body.featured ? catalogCount : 0;
@@ -128,7 +128,7 @@ export async function POST(req: Request) {
                 })
               : [];
             const currentlyFeaturedCount = await tx.brand.count({
-              where: { active: true, featured: true },
+              where: { active: true, status: "ACTIVE", featured: true },
             });
             const selectedAlreadyFeaturedCount = selected.length
               ? await tx.brand.count({
@@ -151,7 +151,7 @@ export async function POST(req: Request) {
             });
             if (selected.length) {
               await tx.brand.updateMany({
-                where: { id: { in: selected.map((brand) => brand.id) }, active: true },
+                where: { id: { in: selected.map((brand) => brand.id) }, active: true, status: "ACTIVE" },
                 data: { featured: true },
               });
             }
@@ -182,14 +182,14 @@ export async function POST(req: Request) {
             changed = selected.length;
             if (selected.length) {
               await tx.brand.updateMany({
-                where: { id: { in: selected.map((brand) => brand.id) }, active: true, featured: true },
+                where: { id: { in: selected.map((brand) => brand.id) }, active: true, status: "ACTIVE", featured: true },
                 data: { featured: false },
               });
             }
             featuredCount = currentlyFeaturedCount - selected.length;
           } else {
             const existingCount = await tx.brand.count({
-              where: { id: { in: selectedIds }, active: true },
+              where: { id: { in: selectedIds }, active: true, status: "ACTIVE" },
             });
             if (existingCount !== selectedIds.length) {
               throw new BulkFeatureError("UNKNOWN_BRAND", existingCount);
@@ -198,6 +198,7 @@ export async function POST(req: Request) {
               where: {
                 id: { in: selectedIds },
                 active: true,
+                status: "ACTIVE",
                 featured: !body.featured,
               },
               data: { featured: body.featured },
