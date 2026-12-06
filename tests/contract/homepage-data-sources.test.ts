@@ -20,7 +20,7 @@ describe("public homepage renderer contracts", () => {
     expect(homepageSource).not.toContain('withHomepageQueryDiagnostics("listing.published-count"');
     expect(homepageSource).not.toContain('withHomepageQueryDiagnostics("listing.featured-count"');
     expect(homepageSource).not.toContain('withHomepageQueryDiagnostics("category.root-count"');
-    expect(homepageSource).toContain("const categoryCount = allCategories.filter((category) => category.parentId === null).length;");
+    expect(homepageSource).toContain('withHomepageQueryDiagnostics("category.active-count", () => db.category.count({ where: { active: true } }))');
     expect(homepageSource).toContain("getActiveStats");
 
     expect(cachedQueriesSource).toContain("db.homePageSection.findMany");
