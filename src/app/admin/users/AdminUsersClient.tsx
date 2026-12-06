@@ -480,7 +480,7 @@ export default function AdminUsersClient() {
         </div>
       )}
 
-      {/* Edit modal */
+      {/* Edit modal */}
       {showEditModal && editing && (
         <UserEditModal
           user={editing}
