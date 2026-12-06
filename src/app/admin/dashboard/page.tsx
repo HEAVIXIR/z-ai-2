@@ -50,8 +50,6 @@ const quickLinks = [
   { title: "تنظیمات", href: "/admin/settings", icon: Settings, color: "text-zinc-600" },
 ];
 
-export const dynamic = "force-dynamic";
-
 export default async function DashboardPage() {
   // A deliberately small live snapshot: one grouped Listing query plus two
   // indexed catalog counts. This replaces the removed heavyweight dashboard
