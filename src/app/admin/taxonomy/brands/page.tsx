@@ -16,6 +16,7 @@ import {
 import { BrandListFilters } from "./BrandListFilters";
 import { normalizeAliasValue } from "@/lib/brand-alias";
 import BatchLogoSearchButton from "./BatchActions/BatchLogoSearchButton";
+import BrandBulkFeatureControl from "./BrandBulkFeatureControl";
 
 export const dynamic = "force-dynamic";
 
@@ -92,7 +93,7 @@ export default async function TaxonomyBrandsPage({
       select: { key: true, nameFa: true, nameEn: true },
     }),
     db.category.count(),
-    db.brand.count({ where: { active: true } }),
+    db.brand.count({ where: { active: true, status: "ACTIVE" } }),
     db.brand.count({ where: { verification: "VERIFIED" } }),
     db.brandFamily.count(),
   ]);
@@ -187,6 +188,10 @@ export default async function TaxonomyBrandsPage({
   return (
     <div className="space-y-6">
       <BrandManagementNav active="brands" />
+      <BrandBulkFeatureControl
+        activeBrands={activeCount}
+        brandOptions={brands.filter((brand) => brand.active && brand.status === "ACTIVE").map((brand) => ({ id: brand.id, name: brand.name }))}
+      />
       {/* Stats header — consolidated from the old /admin/brands hub */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
