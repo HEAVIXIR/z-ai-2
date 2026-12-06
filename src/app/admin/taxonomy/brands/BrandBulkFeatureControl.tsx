@@ -4,10 +4,10 @@ import { useState } from "react";
 import { Loader2, Star } from "lucide-react";
 import { toast } from "sonner";
 
-export default function BrandBulkFeatureControl({ totalBrands }: { totalBrands: number }) {
-  const [mode, setMode] = useState<"all" | "count">("all");
+export default function BrandBulkFeatureControl({ totalBrands, brandOptions }: { totalBrands: number; brandOptions: Array<{ id: string; name: string }> }) {
+  const [mode, setMode] = useState<"all" | "count" | "selected">("all");
   const [count, setCount] = useState("20");
-  const [featured, setFeatured] = useState(true);
+  const [featured, setFeatured] = useState(true);\n  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
   async function apply() {
@@ -18,7 +18,7 @@ export default function BrandBulkFeatureControl({ totalBrands }: { totalBrands: 
       return;
     }
 
-    const scope = mode === "all" ? `تمام ${totalBrands.toLocaleString("fa-IR")} برند کاتالوگ` : `حداکثر ${parsedCount.toLocaleString("fa-IR")} برند واجد شرایط`;
+    if (mode === "selected" && selectedIds.length === 0) {\n      toast.error("حداقل یک برند را انتخاب کنید.");\n      return;\n    }\n    const scope = mode === "all" ? `تمام ${totalBrands.toLocaleString("fa-IR")} برند کاتالوگ` : mode === "count" ? `حداکثر ${parsedCount.toLocaleString("fa-IR")} برند واجد شرایط` : `${selectedIds.length.toLocaleString("fa-IR")} برند انتخاب‌شده`;
     const action = featured ? "ویژه شوند" : "از حالت ویژه خارج شوند";
     if (!window.confirm(`آیا ${scope} ${action}؟ این تغییر فقط وضعیت «ویژه» را تغییر می‌دهد.`)) return;
 
@@ -28,7 +28,7 @@ export default function BrandBulkFeatureControl({ totalBrands }: { totalBrands: 
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode, count: mode === "count" ? parsedCount : undefined, featured }),
+        body: JSON.stringify({ mode, count: mode === "count" ? parsedCount : undefined, ids: mode === "selected" ? selectedIds : undefined, featured }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) throw new Error(json?.error || `HTTP ${res.status}`);
@@ -64,10 +64,10 @@ export default function BrandBulkFeatureControl({ totalBrands }: { totalBrands: 
           disabled={busy}
         >
           <option value="all">همهٔ برندها</option>
-          <option value="count">تعداد مشخص</option>
+          <option value="count">تعداد مشخص</option>\n          <option value="selected">انتخاب از صفحهٔ جاری</option>
         </select>
       </label>
-      {mode === "count" && (
+      {mode === "selected" && (\n        <details className="min-w-[220px] max-w-[360px] rounded-xl border border-zinc-200 bg-white p-2 text-xs">\n          <summary className="cursor-pointer font-bold text-zinc-700">انتخاب برندها ({selectedIds.length.toLocaleString("fa-IR")} انتخاب)</summary>\n          <div className="mt-2 max-h-40 space-y-1 overflow-y-auto">\n            {brandOptions.map((brand) => (\n              <label key={brand.id} className="flex items-center gap-2 rounded px-2 py-1 hover:bg-zinc-50">\n                <input type="checkbox" checked={selectedIds.includes(brand.id)} onChange={(event) => setSelectedIds((prev) => event.target.checked ? [...prev, brand.id] : prev.filter((id) => id !== brand.id))} disabled={busy} />\n                <span className="truncate">{brand.name}</span>\n              </label>\n            ))}\n          </div>\n        </details>\n      )}\n      {mode === "count" && (
         <label className="w-32 text-xs font-bold text-zinc-600">
           تعداد
           <input
