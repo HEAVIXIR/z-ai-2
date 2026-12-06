@@ -104,7 +104,7 @@ export async function GET(req: Request) {
     const [items, total] = await Promise.all([
       storeDb.payment.findMany({
         where,
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip: offset,
         take: limit,
         include: {
