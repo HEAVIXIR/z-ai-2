@@ -1132,16 +1132,8 @@ export default function NewListingWizard({
                           roots={categoryRoots}
                           value={categoryId}
                           selectedPath={categoryPath}
-                          onChange={(id, selectedPath) => {
-                            setCategoryId(id);
-                            setCategoryPath(selectedPath);
-                            setAttributes({});
-                            setAttributeDefs([]);
-                            setAttributesLoaded(false);
-                            setAttrErrors({});
-                            setModelName("");
-    setModelId("");
-                          }}
+                          transactionType={transactionType}
+                          wantedIntent={wanted.intent}
                         />
                       </div>
                     )}
