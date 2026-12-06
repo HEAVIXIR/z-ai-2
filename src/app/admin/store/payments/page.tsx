@@ -82,7 +82,7 @@ export default function StorePaymentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [q, statusFilter, methodFilter]);
+  }, [q, statusFilter, methodFilter, page, pageSize]);
 
   useEffect(() => { load(); }, [load]);
 
