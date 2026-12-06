@@ -163,6 +163,7 @@ export const partConfig: AdminResourceConfig = {
 
 export const orderConfig: AdminResourceConfig = {
   key: 'orders',
+  staffOnly: true,
   titleFa: 'سفارش‌ها',
   titleEn: 'Orders',
   icon: 'ShoppingCart',
@@ -362,6 +363,7 @@ export const paymentConfig: AdminResourceConfig = {
 
 export const companyConfig: AdminResourceConfig = {
   key: 'companies',
+  staffOnly: true,
   titleFa: 'شرکت‌ها',
   titleEn: 'Companies',
   icon: 'Building2',
