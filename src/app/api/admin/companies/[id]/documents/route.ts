@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { requireCompanyStaffPermission } from "@/lib/company-admin-guard";
 import { logAudit } from "@/lib/audit";
 import { getClientIp } from "@/lib/request-context";
-import { hasPermission } from "@/lib/rbac";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,16 +24,8 @@ interface Args {
    Body: { type, url, status? }
 */
 export async function POST(req: Request, { params }: Args) {
-  const sessionUser = await getCurrentUser();
-  if (!sessionUser) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (!(await hasPermission(sessionUser.id, "company.update"))) {
-    return NextResponse.json(
-      { error: "Forbidden: requires company.update" },
-      { status: 403 },
-    );
-  }
+  const [, authError] = await requireCompanyStaffPermission("company.update");
+  if (authError) return authError;
   try {
     const { id } = await params;
     const body = await req.json().catch(() => ({}));
@@ -80,16 +71,8 @@ export async function POST(req: Request, { params }: Args) {
 
 /* GET /api/admin/companies/[id]/documents — list documents. */
 export async function GET(_req: Request, { params }: Args) {
-  const sessionUser = await getCurrentUser();
-  if (!sessionUser) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (!(await hasPermission(sessionUser.id, "company.read"))) {
-    return NextResponse.json(
-      { error: "Forbidden: requires company.read" },
-      { status: 403 },
-    );
-  }
+  const [, authError] = await requireCompanyStaffPermission("company.read");
+  if (authError) return authError;
   try {
     const { id } = await params;
     const docs = await db.companyDocument.findMany({
