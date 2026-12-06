@@ -2,16 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
+  userRoleFindFirst: vi.fn(),
   can: vi.fn(),
-  canAny: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
   getCurrentUser: mocks.getCurrentUser,
 }));
+vi.mock("@/lib/db", () => ({
+  db: { userRole: { findFirst: mocks.userRoleFindFirst } },
+}));
 vi.mock("@/lib/authorization", () => ({
   can: mocks.can,
-  canAny: mocks.canAny,
 }));
 
 import { requireCompanyStaffPermission } from "@/lib/company-admin-guard";
@@ -20,7 +22,7 @@ describe("requireCompanyStaffPermission", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.getCurrentUser.mockResolvedValue({ id: "staff-1" });
-    mocks.canAny.mockResolvedValue(true);
+    mocks.userRoleFindFirst.mockResolvedValue({ id: "user-role-1" });
     mocks.can.mockResolvedValue(true);
   });
 
@@ -30,28 +32,32 @@ describe("requireCompanyStaffPermission", () => {
 
     expect(user).toBeNull();
     expect(error?.status).toBe(401);
-    expect(mocks.canAny).not.toHaveBeenCalled();
+    expect(mocks.userRoleFindFirst).not.toHaveBeenCalled();
   });
 
   it("rejects a seller even when company.update is granted", async () => {
     mocks.getCurrentUser.mockResolvedValue({ id: "seller-1" });
-    mocks.canAny.mockResolvedValue(false);
+    mocks.userRoleFindFirst.mockResolvedValue(null);
     mocks.can.mockResolvedValue(true);
 
     const [user, error] = await requireCompanyStaffPermission("company.update");
 
     expect(user).toBeNull();
     expect(error?.status).toBe(403);
-    expect(mocks.canAny).toHaveBeenCalledWith(
-      "seller-1",
-      ["admin.access", "support.access", "moderator.access"],
+    expect(mocks.userRoleFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          userId: "seller-1",
+          role: { key: { in: ["ADMIN", "SUPPORT", "MODERATOR"] } },
+        }),
+      }),
     );
     expect(mocks.can).not.toHaveBeenCalled();
   });
 
   it("allows SUPPORT to read global companies when company.read is granted", async () => {
     mocks.getCurrentUser.mockResolvedValue({ id: "support-1" });
-    mocks.canAny.mockResolvedValue(true);
+    mocks.userRoleFindFirst.mockResolvedValue({ id: "support-role" });
     mocks.can.mockResolvedValue(true);
 
     const [user, error] = await requireCompanyStaffPermission("company.read");
@@ -63,7 +69,7 @@ describe("requireCompanyStaffPermission", () => {
 
   it("does not allow SUPPORT to mutate companies without company.update", async () => {
     mocks.getCurrentUser.mockResolvedValue({ id: "support-1" });
-    mocks.canAny.mockResolvedValue(true);
+    mocks.userRoleFindFirst.mockResolvedValue({ id: "support-role" });
     mocks.can.mockResolvedValue(false);
 
     const [user, error] = await requireCompanyStaffPermission("company.update");
@@ -75,7 +81,7 @@ describe("requireCompanyStaffPermission", () => {
 
   it("allows ADMIN when the requested company permission is granted", async () => {
     mocks.getCurrentUser.mockResolvedValue({ id: "admin-1" });
-    mocks.canAny.mockResolvedValue(true);
+    mocks.userRoleFindFirst.mockResolvedValue({ id: "admin-role" });
     mocks.can.mockResolvedValue(true);
 
     const [user, error] = await requireCompanyStaffPermission("company.delete");
