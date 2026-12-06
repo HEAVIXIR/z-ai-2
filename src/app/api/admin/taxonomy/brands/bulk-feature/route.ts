@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin-guard";
@@ -25,7 +25,7 @@ class BulkFeatureError extends Error {
   }
 }
 
-export async function POST(req: NextRequest) {
+export async function POST(req: Request) {
   const [user, authError] = await requireAdmin("brand.update");
   if (authError) return authError;
   if (!user?.id || !(await can(user.id, "brand.update"))) {
@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
           const catalogCount = await tx.brand.count();
           let changed = 0;
           let featuredCount = 0;
-          let requested = mode === "all" ? catalogCount : mode === "count" ? body.count ?? 0 : selectedIds.length;
+          const requested = mode === "all" ? catalogCount : mode === "count" ? body.count ?? 0 : selectedIds.length;
 
           if (mode === "all") {
             const currentlyFeatured = await tx.brand.count({ where: { featured: true } });
