@@ -3,7 +3,6 @@ import { toFa } from "@/lib/format";
 import { METRIC_OPTIONS, type StatMetric } from "@/lib/site-stats-metrics";
 import {
   getCachedSiteStats,
-  getCachedCategoryCount,
   getCachedProvinceCount,
 } from "@/lib/homepage-cached-queries";
 
@@ -58,17 +57,16 @@ export async function computeMetricCount(
     if (metric === "brands") {
       if (precomputed.brands !== undefined) return precomputed.brands;
     }
-    // NOTE: "categories" is NOT deduplicated here because the homepage
-    // Phase 4 query (Q10) has a DIFFERENT predicate (`layer='CATALOG'`)
-    // than this function's query (no `layer` filter). Q10 returns 23,
-    // this returns 30. They are NOT interchangeable.
+    if (metric === "categories") {
+      if (precomputed.categories !== undefined) return precomputed.categories;
+    }
   }
 
   switch (metric) {
     case "categories":
-      return getCachedCategoryCount();
+      return db.category.count({ where: { active: true } });
     case "brands":
-      return db.brand.count({ where: { active: true } });
+      return db.brand.count({ where: { active: true, status: "ACTIVE" } });
     case "listings":
     case "listings_published":
       return db.listing.count({ where: { status: "PUBLISHED" } });
