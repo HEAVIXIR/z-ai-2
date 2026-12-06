@@ -310,6 +310,8 @@ export interface AdminResourceConfig {
    * field cannot be resolved for a row, the row is treated as NOT owned
    * (denied) — never silently exposed.
    */
+  /** Restrict this global resource to internal staff roles, even when a tenant role has the same permission. */
+  staffOnly?: boolean;
   ownership?: AdminOwnershipConfig;
 }
 

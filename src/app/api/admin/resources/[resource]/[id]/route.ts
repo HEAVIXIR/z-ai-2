@@ -20,6 +20,7 @@ import { getResource, updateResource, deleteResource } from '@/lib/admin/data-ad
 import { filterReadableFieldsAsync } from '@/lib/admin/field-policy';
 import { validateResourcePayload } from '@/lib/admin/resource-validator';
 import { requireAdmin } from '@/lib/admin-guard';
+import { hasInternalStaffRole } from '@/lib/company-admin-guard';
 import { checkCsrf } from "@/lib/csrf";
 import { can, isAdmin } from '@/lib/authorization';
 import { auditMutation, auditDelete } from '@/lib/audit-foundation';
@@ -64,6 +65,9 @@ export async function GET(_req: NextRequest, { params }: Params) {
 
   const [user, error] = await requireAdmin(readPerm);
   if (error) return error;
+  if (config.staffOnly && !(await hasInternalStaffRole(user?.id))) {
+    return NextResponse.json({ error: 'Forbidden: internal staff access required' }, { status: 403 });
+  }
 
   const hasReadPerm = await can(user?.id ?? null, readPerm);
   if (!hasReadPerm) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -109,6 +113,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
   const [user, error] = await requireAdmin(updatePerm);
   if (error) return error;
+  if (config.staffOnly && !(await hasInternalStaffRole(user?.id))) {
+    return NextResponse.json({ error: 'Forbidden: internal staff access required' }, { status: 403 });
+  }
   if (!checkCsrf(req)) {
     return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
   }
@@ -199,6 +206,9 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
   const [user, error] = await requireAdmin(deletePerm);
   if (error) return error;
+  if (config.staffOnly && !(await hasInternalStaffRole(user?.id))) {
+    return NextResponse.json({ error: 'Forbidden: internal staff access required' }, { status: 403 });
+  }
   if (!checkCsrf(req)) {
     return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
   }
