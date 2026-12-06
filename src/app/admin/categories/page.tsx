@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { toFa } from "@/lib/format";
+import { aggregateCategoryListingCounts } from "@/lib/category-listing-counts";
 import { ChevronLeft } from "lucide-react";
 import CategoryTreeExplorer, {
   type AppIndustry,
@@ -34,6 +35,13 @@ export default async function AdminCategoriesPage() {
     }),
   ]);
 
+  // Each category count includes listings assigned to it and every descendant.
+  const subtreeListingCounts = aggregateCategoryListingCounts(allCats.map((category) => ({
+    id: category.id,
+    parentId: category.parentId,
+    listingCount: category._count.listings,
+  })));
+
   // Build flat + tree
   const flat: CategoryNode[] = allCats.map((c) => ({
     id: c.id,
@@ -52,7 +60,7 @@ export default async function AdminCategoriesPage() {
     showOnHome: c.showOnHome,
     sortOrder: c.sortOrder,
     level: c.level,
-    listingCount: c._count.listings,
+    listingCount: subtreeListingCounts.get(c.id) ?? 0,
     appIndustries: c.appIndustries.map((ai) => ai.applicationIndustry),
   }));
 

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { db } from "@/lib/db";
+import { toFa } from "@/lib/format";
 import {
   Megaphone,
   Building2,
@@ -48,7 +50,43 @@ const quickLinks = [
   { title: "تنظیمات", href: "/admin/settings", icon: Settings, color: "text-zinc-600" },
 ];
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
+  // A deliberately small live snapshot: one grouped Listing query plus two
+  // indexed catalog counts. This replaces the removed heavyweight dashboard
+  // snapshot while keeping the control-panel landing page data-backed.
+  const [listingGroups, totalBrandCount, activeBrandCount, activeCategoryCount] = await Promise.all([
+    db.listing.groupBy({
+      by: ["status", "featured"],
+      _count: { _all: true },
+      _sum: { viewCount: true },
+    }),
+    db.brand.count(),
+    db.brand.count({ where: { active: true, status: "ACTIVE" } }),
+    db.category.count({ where: { active: true } }),
+  ]);
+  const listingTotal = listingGroups.reduce((sum, row) => sum + row._count._all, 0);
+  const publishedTotal = listingGroups
+    .filter((row) => row.status === "PUBLISHED")
+    .reduce((sum, row) => sum + row._count._all, 0);
+  const featuredPublishedTotal = listingGroups
+    .filter((row) => row.status === "PUBLISHED" && row.featured)
+    .reduce((sum, row) => sum + row._count._all, 0);
+  const pendingTotal = listingGroups
+    .filter((row) => row.status === "PENDING")
+    .reduce((sum, row) => sum + row._count._all, 0);
+  const totalViews = listingGroups.reduce((sum, row) => sum + (row._sum.viewCount ?? 0), 0);
+
+  const liveStats = [
+    { label: "کل آگهی‌ها", value: listingTotal, href: "/admin/listings" },
+    { label: "منتشرشده", value: publishedTotal, href: "/admin/listings?status=PUBLISHED" },
+    { label: "آگهی ویژه فعال", value: featuredPublishedTotal, href: "/admin/listings?status=PUBLISHED&featured=true" },
+    { label: "در انتظار بررسی", value: pendingTotal, href: "/admin/listings?status=PENDING" },
+    { label: "کل برندها", value: totalBrandCount, href: "/admin/taxonomy/brands" },
+    { label: "برندهای فعال", value: activeBrandCount, href: "/admin/taxonomy/brands?status=ACTIVE" },
+    { label: "دسته‌های فعال (تمام سطوح)", value: activeCategoryCount, href: "/admin/categories" },
+    { label: "بازدید ثبت‌شده", value: totalViews, href: "/admin/listings?sort=viewCount" },
+  ];
+
   return (
     <div className="space-y-6">
       <header>
@@ -58,13 +96,21 @@ export default function DashboardPage() {
         </p>
       </header>
 
+      <section aria-label="آمار زنده سامانه" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+        {liveStats.map((stat) => (
+          <Link key={stat.label} href={stat.href} className="rounded-2xl border border-zinc-200 bg-white p-4 transition hover:border-orange-300 hover:bg-orange-50/40">
+            <div className="text-xs font-bold text-zinc-500">{stat.label}</div>
+            <div className="mt-2 text-2xl font-black tabular-nums text-zinc-900">{toFa(stat.value.toLocaleString("en-US"))}</div>
+          </Link>
+        ))}
+      </section>
+
       <section
         aria-label="وضعیت داشبورد"
         className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-900"
       >
-        برای پایدار ماندن ورود و نمایش کنترل‌پنل روی Cloudflare، بارگذاری سنگین
-        آمار از صفحه‌ی اولیه جدا شده است. آمار تفصیلی همچنان در بخش‌های مربوط
-        در دسترس است؛ این تغییر هیچ داده یا سطح دسترسی‌ای را تغییر نمی‌دهد.
+        نمای کلی بالا مستقیماً از آمار تجمیعی پایگاه داده خوانده می‌شود. گزارش‌ها و
+        فیلترهای جزئی‌تر نیز در بخش‌های مدیریتی مربوط در دسترس هستند.
       </section>
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">

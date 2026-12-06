@@ -19,7 +19,7 @@ describe("homepage machinery category query reuse contract", () => {
     expect(source).toContain("parentId === machinery.id");
     expect(source).toContain(".filter((category) => category.parentId === parentId)");
     expect(source).toContain(".slice(0, 12)");
-    expect(source).toContain("listingCount: c._count.listings");
+    expect(source).toContain("listingCount: getCategoryListingCount(c.id)");
   });
 
   it("retains the original scoped query for configured generation-two parents", () => {
