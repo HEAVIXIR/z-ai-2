@@ -88,6 +88,7 @@ export default async function TaxonomyBrandsPage({
       take: pageSize,
     }),
     db.brand.count({ where }),
+    db.brand.count(),
     db.industry.findMany({
       orderBy: { sortOrder: "asc" },
       select: { key: true, nameFa: true, nameEn: true },
@@ -188,6 +189,10 @@ export default async function TaxonomyBrandsPage({
   return (
     <div className="space-y-6">
       <BrandManagementNav active="brands" />
+      <BrandBulkFeatureControl
+        totalBrands={allBrandCount}
+        brandOptions={brands.map((brand) => ({ id: brand.id, name: brand.name }))}
+      />
       {/* Stats header — consolidated from the old /admin/brands hub */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
