@@ -104,7 +104,7 @@ export async function GET(req: Request) {
     ]);
 
     // Stats
-    const [totalListings, featuredCount, verifiedCount, publishedCount, soldCount, pendingCount, pausedCount, hiddenFromLatestCount, viewTotals] =
+    const [totalListings, featuredCount, verifiedCount, publishedCount, soldCount, pendingCount, draftCount, pausedCount, hiddenFromLatestCount, viewTotals] =
       await Promise.all([
         db.listing.count(),
         db.listing.count({ where: { featured: true } }),
@@ -112,6 +112,7 @@ export async function GET(req: Request) {
         db.listing.count({ where: { status: "PUBLISHED" } }),
         db.listing.count({ where: { status: "SOLD" } }),
         db.listing.count({ where: { status: "PENDING" } }),
+        db.listing.count({ where: { status: "DRAFT" } }),
         db.listing.count({ where: { status: "PAUSED" } }),
         db.listing.count({ where: { showInLatest: false } }),
         db.listing.aggregate({ _sum: { viewCount: true } }),
@@ -127,7 +128,7 @@ export async function GET(req: Request) {
         published: publishedCount,
         sold: soldCount,
         pending: pendingCount,
-        draft: pendingCount,
+        draft: draftCount,
         paused: pausedCount,
         hiddenFromLatest: hiddenFromLatestCount,
         totalViews: viewTotals._sum.viewCount ?? 0,
