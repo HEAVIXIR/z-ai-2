@@ -67,61 +67,50 @@ export async function GET(req: NextRequest) {
 
   // Keep the table page/filter separate from KPI aggregation. KPI cards and
   // filter badges always describe every lead owned by this seller.
-  const [
-    leads,
-    total,
-    allLeads,
-    calls,
-    messages,
-    favorites,
-    contacts,
-    views,
-    offers,
-    fresh,
-    contacted,
-    qualified,
-    closed,
-    lost,
-    listingsWithLeads,
-  ] = await Promise.all([
-    db.lead.findMany({
-      where: filteredWhere,
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      skip: offset,
-      take: limit,
-    }),
-    db.lead.count({ where: filteredWhere }),
-    db.lead.count({ where: sellerWhere }),
-    db.lead.count({ where: { ...sellerWhere, leadType: "CALL" } }),
-    db.lead.count({ where: { ...sellerWhere, leadType: "MESSAGE" } }),
-    db.lead.count({ where: { ...sellerWhere, leadType: "FAVORITE" } }),
-    db.lead.count({ where: { ...sellerWhere, leadType: "CONTACT" } }),
-    db.lead.count({ where: { ...sellerWhere, leadType: "VIEW" } }),
-    db.lead.count({ where: { ...sellerWhere, leadType: "OFFER" } }),
-    db.lead.count({ where: { ...sellerWhere, status: "NEW" } }),
-    db.lead.count({ where: { ...sellerWhere, status: "CONTACTED" } }),
-    db.lead.count({ where: { ...sellerWhere, status: "QUALIFIED" } }),
-    db.lead.count({ where: { ...sellerWhere, status: "CLOSED" } }),
-    db.lead.count({ where: { ...sellerWhere, status: "LOST" } }),
-    db.lead.groupBy({ by: ["listingId"], where: sellerWhere }),
-  ]);
+  const [leads, total, allLeads, byType, byStatus, listingsWithLeads] =
+    await Promise.all([
+      db.lead.findMany({
+        where: filteredWhere,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: offset,
+        take: limit,
+      }),
+      db.lead.count({ where: filteredWhere }),
+      db.lead.count({ where: sellerWhere }),
+      db.lead.groupBy({
+        by: ["leadType"],
+        where: sellerWhere,
+        _count: { _all: true },
+      }),
+      db.lead.groupBy({
+        by: ["status"],
+        where: sellerWhere,
+        _count: { _all: true },
+      }),
+      db.lead.groupBy({ by: ["listingId"], where: sellerWhere }),
+    ]);
+
+  const typeCount = (type: string) =>
+    byType.find((row) => row.leadType === type)?._count._all ?? 0;
+  const statusCount = (status: string) =>
+    byStatus.find((row) => row.status === status)?._count._all ?? 0;
 
   const stats = {
     total: allLeads,
     byType: {
-      CALL: calls,
-      MESSAGE: messages,
-      FAVORITE: favorites,
-      CONTACT: contacts,
-      VIEW: views,
-      OFFER: offers,
+      CALL: typeCount("CALL"),
+      MESSAGE: typeCount("MESSAGE"),
+      FAVORITE: typeCount("FAVORITE"),
+      CONTACT: typeCount("CONTACT"),
+      VIEW: typeCount("VIEW"),
+      OFFER: typeCount("OFFER"),
     },
     byStatus: {
-      NEW: fresh,
-      CONTACTED: contacted,
-      QUALIFIED: qualified,
-      CLOSED: closed,
-      LOST: lost,
+      NEW: statusCount("NEW"),
+      CONTACTED: statusCount("CONTACTED"),
+      QUALIFIED: statusCount("QUALIFIED"),
+      CLOSED: statusCount("CLOSED"),
+      LOST: statusCount("LOST"),
     },
     listingCount: listingsWithLeads.length,
   };
