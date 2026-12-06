@@ -14,6 +14,21 @@ import { can } from "@/lib/authorization";
  */
 const COMPANY_STAFF_ROLE_KEYS = ["ADMIN", "SUPPORT", "MODERATOR"];
 
+export async function hasInternalStaffRole(
+  userId: string | null | undefined,
+): Promise<boolean> {
+  if (!userId) return false;
+  const staffRole = await db.userRole.findFirst({
+    where: {
+      userId,
+      user: { status: "ACTIVE" },
+      role: { key: { in: COMPANY_STAFF_ROLE_KEYS } },
+    },
+    select: { id: true },
+  });
+  return Boolean(staffRole);
+}
+
 export async function requireCompanyStaffPermission(
   permission: string,
 ): Promise<[{ id: string } | null, NextResponse | null]> {
@@ -25,15 +40,7 @@ export async function requireCompanyStaffPermission(
     ];
   }
 
-  const staffRole = await db.userRole.findFirst({
-    where: {
-      userId: user.id,
-      user: { status: "ACTIVE" },
-      role: { key: { in: COMPANY_STAFF_ROLE_KEYS } },
-    },
-    select: { id: true },
-  });
-  if (!staffRole) {
+  if (!(await hasInternalStaffRole(user.id))) {
     return [
       null,
       NextResponse.json(
