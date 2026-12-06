@@ -80,7 +80,14 @@ export async function GET(req: Request) {
     const status = url.searchParams.get("status") || undefined;
     const method = url.searchParams.get("method") || undefined;
     const q = url.searchParams.get("q")?.trim() || undefined;
-    const limit = Math.min(200, Number(url.searchParams.get("limit")) || 100);
+    const requestedLimit = Number(url.searchParams.get("limit") ?? 50);
+    const requestedOffset = Number(url.searchParams.get("offset") ?? 0);
+    const limit = Number.isFinite(requestedLimit)
+      ? Math.min(200, Math.max(1, Math.floor(requestedLimit)))
+      : 50;
+    const offset = Number.isFinite(requestedOffset)
+      ? Math.max(0, Math.floor(requestedOffset))
+      : 0;
 
     const where: any = {};
     if (status) where.status = status;
@@ -98,6 +105,7 @@ export async function GET(req: Request) {
       storeDb.payment.findMany({
         where,
         orderBy: { createdAt: "desc" },
+        skip: offset,
         take: limit,
         include: {
           order: { select: { id: true, orderNumber: true, totalIrr: true, status: true } },
@@ -111,6 +119,8 @@ export async function GET(req: Request) {
       success: true,
       data: items.map(serialize),
       total,
+      offset,
+      limit,
     });
   } catch (e: any) {
     console.error("[store/payments GET] error:", e);
