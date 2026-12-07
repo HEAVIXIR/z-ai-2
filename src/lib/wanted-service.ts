@@ -689,7 +689,7 @@ export async function listWanted(params: {
  *
  * @throws WantedServiceError(404) when the request does not exist.
  */
-export async function getWanted(id: string): Promise<{
+export async function getWanted(id: string, options: { includeMatchCount?: boolean } = {}): Promise<{
   id: string;
   title: string;
   description: string | null;
@@ -794,16 +794,19 @@ export async function getWanted(id: string): Promise<{
     throw new WantedServiceError(404, "درخواست خرید یافت نشد");
   }
 
-  // Best-effort match count — never throws. If the matching
-  // engine errors (e.g. BuyRequest is not ACTIVE), matchCount=0.
+  // Best-effort match count is needed by API consumers that display it.
+  // Public detail pages can opt out to avoid an expensive matching query
+  // when they only need the privacy-safe request record.
   let matchCount = 0;
-  try {
-    const matches = await matchBuyRequest(id, null).catch(() => null);
-    if (matches && Array.isArray(matches.candidates)) {
-      matchCount = matches.candidates.length;
+  if (options.includeMatchCount !== false) {
+    try {
+      const matches = await matchBuyRequest(id, null).catch(() => null);
+      if (matches && Array.isArray(matches.candidates)) {
+        matchCount = matches.candidates.length;
+      }
+    } catch {
+      matchCount = 0;
     }
-  } catch {
-    matchCount = 0;
   }
 
   return {
