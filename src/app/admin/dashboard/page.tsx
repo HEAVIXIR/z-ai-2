@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { toFa } from "@/lib/format";
 import AdminQuickAccess from "@/components/admin/AdminQuickAccess";
@@ -92,10 +93,10 @@ export default async function DashboardPage() {
 
       <section aria-label="آمار زنده سامانه" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
         {liveStats.map((stat) => (
-          <a key={stat.label} href={stat.href} className="rounded-2xl border border-zinc-200 bg-white p-4 transition hover:border-orange-300 hover:bg-orange-50/40">
+          <Link key={stat.label} href={stat.href} className="rounded-2xl border border-zinc-200 bg-white p-4 transition hover:border-orange-300 hover:bg-orange-50/40">
             <div className="text-xs font-bold text-zinc-500">{stat.label}</div>
             <div className="mt-2 text-2xl font-black tabular-nums text-zinc-900">{toFa(stat.value.toLocaleString("en-US"))}</div>
-          </a>
+          </Link>
         ))}
       </section>
 
