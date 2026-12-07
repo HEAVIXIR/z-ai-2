@@ -174,6 +174,10 @@ export async function POST(req: NextRequest) {
 
   const sellerMobile = normalizeMobile(sellerMobileRaw);
 
+  if (!categoryId) {
+    return NextResponse.json({ error: "انتخاب دسته‌بندی دستگاه الزامی است." }, { status: 400 });
+  }
+
   // Sell7 technical attributes must use the same inherited taxonomy policy as
   // standard listings. Category is required so the submitted specs have scope.
   const cat = await db.category.findFirst({
