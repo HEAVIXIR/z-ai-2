@@ -155,6 +155,7 @@ describe("WANTED public privacy and lifecycle safety", () => {
     expect(detail).toContain("request.expiresAt.getTime() <= now");
     expect(detail).not.toContain("requesterPhone");
     expect(detail).not.toContain("requesterName");
+    expect(detail).toContain("getWanted(id, { includeMatchCount: false })");
   });
 
   it("requires CSRF validation and positive quote values for supplier responses", () => {
