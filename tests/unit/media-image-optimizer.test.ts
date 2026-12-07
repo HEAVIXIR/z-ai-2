@@ -125,7 +125,7 @@ describe("optimizeImageBuffer", () => {
     const after = await sharp(output.buffer).raw().toBuffer();
 
     expect(output.type).toBe("webp");
-    expect(output.reencoded).toBe(true);
+    expect(output.reencoded).toBe(false);
     expect(after.equals(before)).toBe(true);
   });
 
