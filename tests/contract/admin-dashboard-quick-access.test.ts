@@ -2,22 +2,24 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-const source = readFileSync(
-  path.resolve(process.cwd(), "src/app/admin/dashboard/page.tsx"),
+const root = process.cwd();
+const dashboard = readFileSync(
+  path.resolve(root, "src/app/admin/dashboard/page.tsx"),
   "utf8",
 );
-const quickLinksStart = source.indexOf("const quickLinks = [");
-const quickLinksEnd = source.indexOf("\n];", quickLinksStart);
-const quickLinksSource = source.slice(quickLinksStart, quickLinksEnd);
+const quickAccess = readFileSync(
+  path.resolve(root, "src/components/admin/AdminQuickAccess.tsx"),
+  "utf8",
+);
 
 describe("admin dashboard quick access", () => {
-  it("places Transactions first and exposes Sell in 7 Days", () => {
-    expect(quickLinksStart).toBeGreaterThanOrEqual(0);
-    expect(quickLinksEnd).toBeGreaterThan(quickLinksStart);
-    expect(quickLinksSource).toMatch(
-      /const quickLinks = \[\s*\{\s*title: "معاملات",\s*href: "\/admin\/resources\/deals"/,
-    );
-    expect(quickLinksSource).toContain('title: "فروش در ۷ روز"');
-    expect(quickLinksSource).toContain('href: "/admin/sell-in-7-days"');
+  it("renders a permission-filtered Transactions group with Sell in 7 Days inside it", () => {
+    expect(dashboard).toContain("<AdminQuickAccess quickLinks={quickLinks} />");
+    expect(quickAccess).toContain('fetch("/api/admin/navigation"');
+    expect(quickAccess).toContain('item.key === "transactions"');
+    expect(quickAccess).toContain("<details");
+    expect(quickAccess).toContain('"/admin/sell-in-7-days": Activity');
+    expect(dashboard).not.toContain('href: "/admin/resources/deals"');
+    expect(dashboard).not.toContain('href: "/admin/sell-in-7-days"');
   });
 });
