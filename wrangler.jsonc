@@ -26,6 +26,22 @@
     "B2_REGION": "us-east-005",
     "B2_S3_ENDPOINT": "https://s3.us-east-005.backblazeb2.com"
   },
+  "kv_namespaces": [
+    {
+      "binding": "NEXT_INC_CACHE_KV",
+      "id": "bd309326a2024fc68bf255fe4dfe165c"
+    },
+    {
+      "binding": "NEXT_TAG_CACHE_KV",
+      "id": "6aa86785c4d84c1eb1a0b521d63c4f32"
+    }
+  ],
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "heavix-preview"
+    }
+  ],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "observability": { "enabled": true },
   "previews": {
