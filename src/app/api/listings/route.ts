@@ -502,14 +502,16 @@ export async function POST(req: Request) {
             select: { id: true, key: true },
           })
         : Promise.resolve(null),
-      db.category.findFirst({
-        where: { id: String(body.categoryId), active: true },
-        select: {
-          id: true,
-          layer: true,
-          children: { where: { active: true }, select: { id: true }, take: 1 },
-        },
-      }),
+      body.categoryId
+        ? db.category.findFirst({
+            where: { id: String(body.categoryId), active: true },
+            select: {
+              id: true,
+              layer: true,
+              children: { where: { active: true }, select: { id: true }, take: 1 },
+            },
+          })
+        : Promise.resolve(null),
     ]);
     if (serviceTypeResult.status === "rejected") throw serviceTypeResult.reason;
     const selectedServiceType = serviceTypeResult.value;
@@ -518,16 +520,16 @@ export async function POST(req: Request) {
     }
     if (categoryResult.status === "rejected") throw categoryResult.reason;
     const category = categoryResult.value;
-    if (!category) {
+    if (body.categoryId && !category) {
       return NextResponse.json({ error: "دسته‌بندی انتخاب‌شده معتبر یا فعال نیست." }, { status: 400 });
     }
-    if (category.children.length > 0) {
+    if (category && category.children.length > 0) {
       return NextResponse.json(
         { error: "فقط انتخاب آخرین زیرشاخه برای ثبت آگهی مجاز است." },
         { status: 400 },
       );
     }
-    if (category.layer !== expectedLayer) {
+    if (category && category.layer !== expectedLayer) {
       return NextResponse.json(
         { error: "دسته‌بندی با نوع آگهی انتخاب‌شده سازگار نیست." },
         { status: 400 },
