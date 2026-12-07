@@ -15,7 +15,7 @@ import AttributeFields, {
   validateAttributeFields,
   getCachedAttributes,
 } from "@/components/listings/AttributeFields";
-import { toFa } from "@/lib/format";
+import { toFa, toEnDigits } from "@/lib/format";
 import { isRequestTransactionType } from "@/lib/transaction-type-routing";
 import { BRAND_STATUS_LABELS } from "@/lib/brand-labels";
 import type { ListingTaxonomyPayload } from "@/lib/listing-taxonomy";
@@ -39,6 +39,8 @@ import {
   Sliders,
   AlertTriangle,
 } from "lucide-react";
+
+const digitsOnly = (value: string | number | null | undefined) => toEnDigits(String(value ?? "")).replace(/[^\d]/g, "");
 
 const DeferredStepLoading = () => (
   <div role="status" aria-live="polite" className="rounded-xl border border-white/10 bg-black/20 px-4 py-6 text-center text-xs text-white/45">
@@ -603,8 +605,8 @@ export default function NewListingWizard({
         if (!serviceTypeId) return false;
         if (isServiceRequest) {
           const wq = Number(wanted.quantity);
-          const wmin = wanted.budgetMin ? BigInt(wanted.budgetMin.replace(/[^\d]/g, "")) : null;
-          const wmax = wanted.budgetMax ? BigInt(wanted.budgetMax.replace(/[^\d]/g, "")) : null;
+          const wmin = wanted.budgetMin ? BigInt(digitsOnly(wanted.budgetMin)) : null;
+          const wmax = wanted.budgetMax ? BigInt(digitsOnly(wanted.budgetMax)) : null;
           const exactPrice = form.price.trim();
           const hasExactPrice = exactPrice.length > 0;
           const exactPriceValid = !hasExactPrice || /^\d+$/.test(exactPrice);
@@ -622,8 +624,8 @@ export default function NewListingWizard({
       }
       if (transactionType === "QUOTE") {
         const quantity = Number(rfq.quantity);
-        const min = rfq.budgetMin ? BigInt(rfq.budgetMin.replace(/[^\d]/g, "")) : null;
-        const max = rfq.budgetMax ? BigInt(rfq.budgetMax.replace(/[^\d]/g, "")) : null;
+        const min = rfq.budgetMin ? BigInt(digitsOnly(rfq.budgetMin)) : null;
+        const max = rfq.budgetMax ? BigInt(digitsOnly(rfq.budgetMax)) : null;
         return Number.isInteger(quantity) && quantity >= 1 && quantity <= 10000 &&
           (min === null || min >= 0n) &&
           (max === null || max >= 0n) &&
@@ -651,7 +653,7 @@ export default function NewListingWizard({
         // P1 fix (H.2.4d): treat price "0" / non-digit as invalid client-side
         // (previously the string "0" was truthy and passed gating, only to be
         // rejected by the server at submit time).
-        const rentPriceOk = Boolean(form.price) && /^\d+$/.test(String(form.price).replace(/[^\d]/g, "")) && BigInt(String(form.price).replace(/[^\d]/g, "") || "0") > 0n;
+        const rentPriceOk = Boolean(form.price) && /^\d+$/.test(digitsOnly(form.price)) && BigInt(String(form.price).replace(/[^\d]/g, "") || "0") > 0n;
         return Boolean(rentPriceOk && form.rentalPeriod && images.length >= 1);
       }
       if (isAuction) {
@@ -661,10 +663,10 @@ export default function NewListingWizard({
         // inline feedback instead of a submit-time 400.
         if (!(form.price && auction.minIncrement && auction.startDate && auction.endDate && images.length >= 1)) return false;
         const startPrice = BigInt(String(form.price).replace(/[^\d]/g, "") || "0");
-        const minInc = BigInt(String(auction.minIncrement).replace(/[^\d]/g, "") || "0");
+        const minInc = BigInt(digitsOnly(auction.minIncrement) || "0");
         if (startPrice <= 0n || minInc <= 0n) return false;
         if (auction.reservePrice) {
-          const reserve = BigInt(String(auction.reservePrice).replace(/[^\d]/g, "") || "0");
+          const reserve = BigInt(digitsOnly(auction.reservePrice) || "0");
           if (reserve < startPrice) return false;
         }
         const s = new Date(auction.startDate);
@@ -772,7 +774,7 @@ export default function NewListingWizard({
       }
       if (isAuction) {
         body.auction = {
-          startPrice: form.price.replace(/[^\d]/g, ""),
+          startPrice: digitsOnly(form.price),
           reservePrice: auction.reservePrice || undefined,
           minIncrement: auction.minIncrement,
           startDate: new Date(auction.startDate).toISOString(),
@@ -782,7 +784,7 @@ export default function NewListingWizard({
 
       // P2-5b — Rental fields (sent only when transactionType=RENT).
       if (isRent) {
-        body.deposit = rental.deposit ? rental.deposit.replace(/[^\d]/g, "") : undefined;
+        body.deposit = rental.deposit ? digitsOnly(rental.deposit) : undefined;
         body.minimumRentalPeriod = rental.minimumRentalPeriod || undefined;
         body.operatorIncluded = rental.operatorIncluded;
         body.fuelIncluded = rental.fuelIncluded;
@@ -1535,7 +1537,7 @@ export default function NewListingWizard({
                             </div>
                             <div>
                               <label className={labelCls}>تعداد موردنیاز *</label>
-                              <input value={wanted.quantity} onChange={(e) => setWanted((v) => ({ ...v, quantity: e.target.value.replace(/[^\d]/g, "") }))} inputMode="numeric" dir="ltr" className={inputCls} />
+                              <input value={wanted.quantity} onChange={(e) => setWanted((v) => ({ ...v, quantity: digitsOnly(e.target.value) }))} inputMode="numeric" dir="ltr" className={inputCls} />
                             </div>
                             <div>
                               <label className={labelCls}>مهلت موردنیاز (اختیاری)</label>
@@ -1636,7 +1638,7 @@ export default function NewListingWizard({
                             </label>
                             <input
                               value={form.price}
-                              onChange={(e) => set("price", isRequestFlow ? e.target.value.replace(/[^\d]/g, "") : e.target.value)}
+                              onChange={(e) => set("price", digitsOnly(e.target.value))}
                               placeholder="مثلاً: 8500000000"
                               dir="ltr"
                               className={inputCls}
