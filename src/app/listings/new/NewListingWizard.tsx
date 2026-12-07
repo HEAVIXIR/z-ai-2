@@ -607,7 +607,7 @@ export default function NewListingWizard({
           const wq = Number(wanted.quantity);
           const wmin = wanted.budgetMin ? BigInt(digitsOnly(wanted.budgetMin)) : null;
           const wmax = wanted.budgetMax ? BigInt(digitsOnly(wanted.budgetMax)) : null;
-          const exactPrice = form.price.trim();
+          const exactPrice = digitsOnly(form.price);
           const hasExactPrice = exactPrice.length > 0;
           const exactPriceValid = !hasExactPrice || /^\d+$/.test(exactPrice);
           const exactPriceConflictsWithRange = hasExactPrice && (wmin !== null || wmax !== null);
@@ -633,9 +633,9 @@ export default function NewListingWizard({
       }
       if (transactionType === "WANTED") {
         const quantity = Number(wanted.quantity);
-        const min = wanted.budgetMin ? BigInt(wanted.budgetMin.replace(/[^\d]/g, "")) : null;
-        const max = wanted.budgetMax ? BigInt(wanted.budgetMax.replace(/[^\d]/g, "")) : null;
-        const exactPrice = form.price.trim();
+        const min = wanted.budgetMin ? BigInt(digitsOnly(wanted.budgetMin)) : null;
+        const max = wanted.budgetMax ? BigInt(digitsOnly(wanted.budgetMax)) : null;
+        const exactPrice = digitsOnly(form.price);
         const hasExactPrice = exactPrice.length > 0;
         const exactPriceValid = !hasExactPrice || /^\d+$/.test(exactPrice);
         const exactPriceConflictsWithRange = hasExactPrice && (min !== null || max !== null);
@@ -653,7 +653,7 @@ export default function NewListingWizard({
         // P1 fix (H.2.4d): treat price "0" / non-digit as invalid client-side
         // (previously the string "0" was truthy and passed gating, only to be
         // rejected by the server at submit time).
-        const rentPriceOk = Boolean(form.price) && /^\d+$/.test(digitsOnly(form.price)) && BigInt(String(form.price).replace(/[^\d]/g, "") || "0") > 0n;
+        const rentPriceOk = Boolean(form.price) && /^\d+$/.test(digitsOnly(form.price)) && BigInt(digitsOnly(form.price) || "0") > 0n;
         return Boolean(rentPriceOk && form.rentalPeriod && images.length >= 1);
       }
       if (isAuction) {
@@ -662,7 +662,7 @@ export default function NewListingWizard({
         // endDate>startDate, startDate not far in the past) so the user gets
         // inline feedback instead of a submit-time 400.
         if (!(form.price && auction.minIncrement && auction.startDate && auction.endDate && images.length >= 1)) return false;
-        const startPrice = BigInt(String(form.price).replace(/[^\d]/g, "") || "0");
+        const startPrice = BigInt(digitsOnly(form.price) || "0");
         const minInc = BigInt(digitsOnly(auction.minIncrement) || "0");
         if (startPrice <= 0n || minInc <= 0n) return false;
         if (auction.reservePrice) {
@@ -679,7 +679,7 @@ export default function NewListingWizard({
       }
       // SALE (default): price must be a positive integer string ("0" is not
       // a valid price). See H.2.4d for the rationale.
-      const salePriceOk = Boolean(form.price) && /^\d+$/.test(String(form.price).replace(/[^\d]/g, "")) && BigInt(String(form.price).replace(/[^\d]/g, "") || "0") > 0n;
+      const salePriceOk = Boolean(form.price) && /^\d+$/.test(digitsOnly(form.price)) && BigInt(digitsOnly(form.price) || "0") > 0n;
       return Boolean(salePriceOk && images.length >= 1);
     }
     return true;
@@ -718,7 +718,7 @@ export default function NewListingWizard({
         condition: form.condition,
         year: form.year ? Number(form.year) : undefined,
         workingHours: form.hours ? Number(form.hours) : undefined,
-        price: form.price ? String(form.price).replace(/[^\d]/g, "") : undefined,
+        price: form.price ? digitsOnly(form.price) : undefined,
         priceType: isAuction ? "AUCTION" : form.priceType,
         // Map V1.1 TransactionType.key → legacy Listing.listingType
         // (server stores listingType as String; we keep the key for compatibility).
