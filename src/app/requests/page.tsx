@@ -26,14 +26,20 @@ function intentLabel(intent: string | null, legacy: string): string {
 export default async function MarketRequestsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ intent?: string }>;
+  searchParams: Promise<{ intent?: string; page?: string }>;
 }) {
   const params = await searchParams;
   const selectedIntent = INTENTS.some((item) => item.value === params.intent) ? params.intent! : "ALL";
-  const { items, total } = await listWanted({ status: "ACTIVE", limit: 100 });
-  const requests = selectedIntent === "ALL"
-    ? items
-    : items.filter((item) => (item.intent || item.transaction).toUpperCase() === selectedIntent);
+  const pageSize = 24;
+  const parsedPage = Number(params.page);
+  const currentPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const { items: requests, total } = await listWanted({
+    status: "ACTIVE",
+    intent: selectedIntent === "ALL" ? null : selectedIntent,
+    limit: pageSize,
+    offset: (currentPage - 1) * pageSize,
+  });
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
   return (
     <main dir="rtl" className="min-h-screen bg-[#0b0b0b] px-4 py-12 text-white sm:px-8">
@@ -64,7 +70,7 @@ export default async function MarketRequestsPage({
           ))}
         </nav>
 
-        <p className="mb-4 text-xs text-white/40">{requests.length.toLocaleString("fa-IR")} درخواست در این فهرست · حداکثر ۱۰۰ مورد اخیر از {total.toLocaleString("fa-IR")} درخواست فعال</p>
+        <p className="mb-4 text-xs text-white/40">{total.toLocaleString("fa-IR")} درخواست فعال · صفحه {currentPage.toLocaleString("fa-IR")} از {pageCount.toLocaleString("fa-IR")}</p>
         {requests.length === 0 ? (
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-10 text-center">
             <h2 className="text-lg font-bold">درخواستی در این گروه منتشر نشده است</h2>
@@ -90,6 +96,16 @@ export default async function MarketRequestsPage({
               </Link>
             ))}
           </div>
+        )}
+        {pageCount > 1 && (
+          <nav aria-label="صفحه‌بندی درخواست‌ها" className="mt-8 flex items-center justify-center gap-3">
+            {currentPage > 1 && (
+              <Link href={`/requests?${selectedIntent === "ALL" ? "" : `intent=${selectedIntent}&`}page=${currentPage - 1}`} className="rounded-xl border border-white/10 px-4 py-2 text-sm text-white/70 hover:border-[#F58220]/40">صفحه قبل</Link>
+            )}
+            {currentPage < pageCount && (
+              <Link href={`/requests?${selectedIntent === "ALL" ? "" : `intent=${selectedIntent}&`}page=${currentPage + 1}`} className="rounded-xl border border-white/10 px-4 py-2 text-sm text-white/70 hover:border-[#F58220]/40">صفحه بعد</Link>
+            )}
+          </nav>
         )}
       </div>
     </main>
