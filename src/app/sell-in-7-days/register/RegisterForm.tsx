@@ -363,7 +363,13 @@ export default function SellIn7RegisterForm({
                   <select
                     className={inputCls}
                     value={form.categoryId}
-                    onChange={(e) => set("categoryId", e.target.value)}
+                    onChange={(e) => {
+                      set("categoryId", e.target.value);
+                      setAttributes({});
+                      setAttributeDefs([]);
+                      setAttributeErrors({});
+                      setAttributesLoaded(false);
+                    }}
                   >
                     <option value="">انتخاب دسته…</option>
                     {categoryOptions.map((category) => (
