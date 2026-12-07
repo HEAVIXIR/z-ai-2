@@ -25,7 +25,7 @@ export default async function SellIn7RegisterPage() {
       select: { id: true, name: true, slug: true, parentId: true, icon: true },
     }),
     db.brand.findMany({
-      where: { active: true },
+      where: { active: true, status: "ACTIVE" },
       orderBy: [{ featured: "desc" }, { name: "asc" }],
       select: {
         id: true,
