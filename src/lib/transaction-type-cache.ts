@@ -1,38 +1,14 @@
+import { unstable_cache, revalidateTag } from "next/cache";
 import { db } from "@/lib/db";
 
-type ActiveTransactionType = {
-  id: string;
-  key: string;
-  nameFa: string;
-  nameEn: string | null;
-  description: string | null;
-  icon: string | null;
-  active: boolean;
-  sortOrder: number;
-};
+export const ACTIVE_TRANSACTION_TYPES_CACHE_TAG = "active-transaction-types";
 
-// Keep this cache isolate-local and short-lived: it reduces repeated identical
-// reads without introducing shared infrastructure or durable stale state.
-const CACHE_TTL_MS = 8_000;
-let generation = 0;
-let cached: { generation: number; expiresAt: number; types: ActiveTransactionType[] } | null = null;
-let inFlight: { generation: number; promise: Promise<ActiveTransactionType[]> } | null = null;
-
-export function invalidateActiveTransactionTypesCache(): void {
-  generation += 1;
-  cached = null;
-  inFlight = null;
-}
-
-export async function getActiveTransactionTypes(): Promise<ActiveTransactionType[]> {
-  const currentGeneration = generation;
-  if (cached?.generation === currentGeneration && cached.expiresAt > Date.now()) {
-    return cached.types;
-  }
-  if (inFlight?.generation === currentGeneration) return inFlight.promise;
-
-  const promise = db.transactionType
-    .findMany({
+// Transaction types are read by the server-rendered listing wizard and the
+// public fallback API. Use the shared Next data cache instead of an 8-second
+// isolate-local cache so separate Worker isolates do not all hit PostgreSQL.
+const readActiveTransactionTypes = unstable_cache(
+  async () =>
+    db.transactionType.findMany({
       where: { active: true },
       orderBy: [{ sortOrder: "asc" }, { nameFa: "asc" }],
       select: {
@@ -45,18 +21,17 @@ export async function getActiveTransactionTypes(): Promise<ActiveTransactionType
         active: true,
         sortOrder: true,
       },
-    })
-    .then((types) => {
-      // An older read must never repopulate the cache after an admin mutation.
-      if (generation === currentGeneration) {
-        cached = { generation: currentGeneration, types, expiresAt: Date.now() + CACHE_TTL_MS };
-      }
-      return types;
-    })
-    .finally(() => {
-      if (inFlight?.promise === promise) inFlight = null;
-    });
+    }),
+  ["active-transaction-types-v1"],
+  { revalidate: 300, tags: [ACTIVE_TRANSACTION_TYPES_CACHE_TAG] },
+);
 
-  inFlight = { generation: currentGeneration, promise };
-  return promise;
+export async function getActiveTransactionTypes() {
+  return readActiveTransactionTypes();
+}
+
+// Called only after successful admin create/update/delete mutations. This
+// invalidates the shared cache for all isolates as well as future requests.
+export function invalidateActiveTransactionTypesCache(): void {
+  revalidateTag(ACTIVE_TRANSACTION_TYPES_CACHE_TAG, "default");
 }

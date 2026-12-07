@@ -7,7 +7,11 @@ export const metadata: Metadata = {
   alternates: { canonical: "/brands" },
   openGraph: { title: "برندهای ماشین‌آلات سنگین | هویکس", description: "فهرست کامل برندهای ماشین‌آلات سنگین.", type: "website", locale: "fa_IR" },
 };
-import { db } from "@/lib/db";
+import {
+  BRANDS_DIRECTORY_PAGE_SIZE,
+  getCachedBrandDirectoryFilters,
+  getCachedBrandDirectoryRows,
+} from "@/lib/brands-directory-cache";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import BrandLiveSearch from "./BrandLiveSearch";
@@ -22,14 +26,13 @@ import {
 import { toFa } from "@/lib/format";
 import {
   BRAND_TYPE_LABELS,
-  BRAND_UNAVAILABLE_STATUSES,
   VERIFICATION_LABELS,
   verificationBadgeClass,
 } from "@/lib/brand-labels";
 
 export const dynamic = "force-dynamic";
 
-const PAGE_SIZE = 200;
+const PAGE_SIZE = BRANDS_DIRECTORY_PAGE_SIZE;
 
 type BrandRow = {
   id: string;
@@ -56,49 +59,23 @@ export default async function BrandsDirectoryPage({
   const countryFilter =
     typeof sp.country === "string" ? sp.country : undefined;
   const typeFilter = typeof sp.type === "string" ? sp.type : undefined;
+  const requestedPage = typeof sp.page === "string" ? Number.parseInt(sp.page, 10) : 1;
+  const page = Number.isSafeInteger(requestedPage)
+    ? Math.min(100, Math.max(1, requestedPage))
+    : 1;
 
-  const where: any = { active: true, status: { notIn: [...BRAND_UNAVAILABLE_STATUSES] } };
-  if (industryFilter) where.industries = { some: { industry: industryFilter } };
-  if (countryFilter) where.country = countryFilter;
-  if (typeFilter) where.type = typeFilter;
-
-  const [brands, industries, countries, allTypes] = await Promise.all([
-    db.brand.findMany({
-      where,
-      take: PAGE_SIZE,
-      orderBy: [{ featured: "desc" }, { name: "asc" }],
-      select: {
-        id: true,
-        slug: true,
-        name: true,
-        nameEn: true,
-        country: true,
-        logoUrl: true,
-        type: true,
-        status: true,
-        verification: true,
-        featured: true,
-        _count: { select: { listings: { where: { status: "PUBLISHED" } } } },
-      },
-    }),
-    db.industry.findMany({
-      where: { active: true },
-      orderBy: [{ sortOrder: "asc" }, { nameFa: "asc" }],
-      select: { key: true, nameFa: true },
-    }),
-    db.brand.findMany({
-      where: { country: { not: null } },
-      distinct: ["country"],
-      select: { country: true },
-      orderBy: { country: "asc" },
-    }),
-    db.brand.findMany({
-      where: { type: { not: null } },
-      distinct: ["type"],
-      select: { type: true },
-      orderBy: { type: "asc" },
-    }),
+  const [brandsWithLookahead, filterOptions] = await Promise.all([
+    getCachedBrandDirectoryRows(
+      industryFilter ?? null,
+      countryFilter ?? null,
+      typeFilter ?? null,
+      page,
+    ),
+    getCachedBrandDirectoryFilters(),
   ]);
+  const hasNextPage = brandsWithLookahead.length > PAGE_SIZE;
+  const brands = brandsWithLookahead.slice(0, PAGE_SIZE);
+  const { industries, countries, allTypes } = filterOptions;
 
   const brandRows: BrandRow[] = brands.map((b) => ({
     id: b.id,
@@ -284,7 +261,7 @@ export default async function BrandsDirectoryPage({
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-white/50">
               <span className="font-bold text-white">{toFa(brandRows.length)}</span>{" "}
-              برند یافت شد
+              برند در این صفحه
               {(industryFilter || countryFilter || typeFilter) && (
                 <Link
                   href="/brands"
@@ -321,18 +298,46 @@ export default async function BrandsDirectoryPage({
             </div>
           )}
 
-          {/* Show-more notice (cap reached) */}
-          {brandRows.length === PAGE_SIZE && (
-            <p className="mt-6 text-center text-xs text-white/35">
-              نمایش {toFa(PAGE_SIZE)} برند اول. برای نتایج بیشتر از جستجوی بالا
-              استفاده کنید.
-            </p>
+          {(page > 1 || hasNextPage) && (
+            <nav aria-label="صفحه‌بندی برندها" className="mt-8 flex items-center justify-center gap-3">
+              {page > 1 && (
+                <Link
+                  href={buildBrandsPageHref(page - 1, industryFilter, countryFilter, typeFilter)}
+                  className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-bold text-white/70 transition hover:border-[#F58220]/40 hover:text-[#F58220]"
+                >
+                  صفحه قبل
+                </Link>
+              )}
+              <span className="text-xs text-white/45">صفحه {toFa(page)}</span>
+              {hasNextPage && (
+                <Link
+                  href={buildBrandsPageHref(page + 1, industryFilter, countryFilter, typeFilter)}
+                  className="rounded-full border border-[#F58220]/40 bg-[#F58220]/10 px-4 py-2 text-xs font-bold text-[#F58220] transition hover:bg-[#F58220]/20"
+                >
+                  صفحه بعد
+                </Link>
+              )}
+            </nav>
           )}
         </div>
       </main>
       <Footer settings={null} />
     </div>
   );
+}
+
+function buildBrandsPageHref(
+  page: number,
+  industry?: string,
+  country?: string,
+  type?: string,
+): string {
+  const params = new URLSearchParams();
+  if (industry) params.set("industry", industry);
+  if (country) params.set("country", country);
+  if (type) params.set("type", type);
+  params.set("page", String(page));
+  return "/brands?" + params.toString();
 }
 
 /* ── Brand card (server-rendered) ────────────────────────────────────── */
