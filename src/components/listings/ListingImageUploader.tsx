@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { describeCompression, prepareImageForUpload } from "@/lib/browser-image-optimization";
+import { settleWithConcurrency } from "@/lib/settled-concurrency";
 import {
   FREE_LISTING_IMAGE_POLICY,
   PRO_LISTING_IMAGE_POLICY,
@@ -95,13 +96,12 @@ export default function ListingImageUploader({
     setUploading(true);
     onUploadingChange?.(true);
     setProgress({ completed: 0, total: accepted.length });
-    const uploaded: string[] = [];
-    const uploadedAssets: UploadedMediaAsset[] = [];
-    const compressionNotes: string[] = [];
+    let successfulUploads = 0;
 
     try {
-      for (let index = 0; index < accepted.length; index++) {
-        const source = accepted[index];
+      // Two concurrent uploads reduce serial B2/network wait without opening
+      // an unbounded burst when a higher-tier account selects many images.
+      const results = await settleWithConcurrency(accepted, 2, async (source) => {
         if (!SUPPORTED_IMAGE_TYPES.has(source.type)) {
           throw new Error(`فرمت «${source.name}» پشتیبانی نمی‌شود. فقط JPG، PNG و WebP مجاز هستند.`);
         }
@@ -124,30 +124,54 @@ export default function ListingImageUploader({
           throw new Error(result?.error ?? `آپلود تصویر «${source.name}» ناموفق بود.`);
         }
 
-        uploaded.push(result.url);
-        uploadedAssets.push({ assetId: result.assetId, url: result.url });
-        const compression = describeCompression(prepared);
-        if (compression) compressionNotes.push(compression);
-        setProgress({ completed: index + 1, total: accepted.length });
+        successfulUploads += 1;
+        setProgress({ completed: successfulUploads, total: accepted.length });
+        return {
+          url: result.url as string,
+          asset: { assetId: result.assetId as string, url: result.url as string },
+          compression: describeCompression(prepared),
+        };
+      });
+
+      const uploaded: string[] = [];
+      const uploadedAssets: UploadedMediaAsset[] = [];
+      const compressionNotes: string[] = [];
+      let hasFailure = false;
+      let firstFailure: unknown;
+
+      // Promise results retain input order, so the primary image and gallery
+      // ordering stay deterministic even when network requests finish out of order.
+      for (const result of results) {
+        if (result.status === "fulfilled") {
+          uploaded.push(result.value.url);
+          uploadedAssets.push(result.value.asset);
+          if (result.value.compression) compressionNotes.push(result.value.compression);
+        } else if (!hasFailure) {
+          hasFailure = true;
+          firstFailure = result.reason;
+        }
       }
 
       if (uploaded.length) {
-        onChange([...images, ...uploaded]);
+        onChange([...images, ...uploaded].slice(0, maxImages));
         onAssetsChange?.(uploadedAssets);
       }
-      if (compressionNotes.length) {
+
+      if (hasFailure) {
+        const message =
+          firstFailure instanceof Error
+            ? firstFailure.message
+            : "آپلود تصویر با خطای غیرمنتظره مواجه شد.";
+        setError(`${message}${uploaded.length ? ` ${uploaded.length} تصویر با موفقیت آپلود شدند.` : ""}`);
+      } else if (compressionNotes.length) {
         setNotice(`${uploaded.length} تصویر با موفقیت آپلود شد. ${compressionNotes[0]}`);
       } else if (uploaded.length) {
         setNotice(`${uploaded.length} تصویر با موفقیت آپلود شد.`);
       }
     } catch (uploadError) {
-      if (uploaded.length) {
-        onChange([...images, ...uploaded].slice(0, maxImages));
-        onAssetsChange?.(uploadedAssets);
-      }
       setError(
         uploadError instanceof Error
-          ? `${uploadError.message}${uploaded.length ? ` ${uploaded.length} تصویر قبلی با موفقیت آپلود شدند.` : ""}`
+          ? uploadError.message
           : "آپلود تصویر با خطای غیرمنتظره مواجه شد.",
       );
     } finally {
