@@ -320,13 +320,27 @@ export async function PATCH(req: Request, { params }: Params) {
       }
     });
 
+    const moderationAuditFields = ["status", "publishedAt", "verified", "featured", "showInLatest"] as const;
+    const beforeModerationState = Object.fromEntries(
+      moderationAuditFields.map((field) => [field, existing[field]]),
+    );
+    const afterModerationState = Object.fromEntries(
+      moderationAuditFields.map((field) => [
+        field,
+        field in data ? data[field] : existing[field],
+      ]),
+    );
     await logAudit({
       actorId: user?.id ?? null,
       actorType: 'ADMIN',
       action: 'marketplace.listing.update',
       entityType: 'Listing',
       entityId: id,
-      after: { updated: true, fields: Object.keys(data || {}).length },
+      before: beforeModerationState,
+      after: {
+        ...afterModerationState,
+        updatedFields: Object.keys(data || {}),
+      },
     });
 
     // Image management
