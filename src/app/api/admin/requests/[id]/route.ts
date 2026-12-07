@@ -100,8 +100,8 @@ export async function PATCH(req: Request, { params }: Params) {
         data.intent = intent;
         data.transaction = intent;
       } else if (k === "requesterPhone") {
-        const phone = String(value ?? "").trim();
-        if (phone && !/^0\d{10}$/.test(normalizeDigits(phone).replace(/[^\d]/g, ""))) {
+        const phone = normalizeDigits(String(value ?? "").trim()).replace(/[^\d]/g, "");
+        if (phone && !/^0\d{10}$/.test(phone)) {
           return NextResponse.json({ error: "شماره تماس معتبر نیست." }, { status: 400 });
         }
         data[k] = phone || null;
