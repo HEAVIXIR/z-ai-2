@@ -45,6 +45,9 @@ import {
   getCachedBrandDisplayIds,
   getCachedFeaturedBrandIds,
   getCachedTrustedBrands,
+  getCachedBrandCount,
+  getCachedActiveCategoryCount,
+  getCachedListingStats,
 } from "@/lib/homepage-cached-queries";
 
 type TickerBrand = {
@@ -106,15 +109,11 @@ export default async function HomePage() {
       take: 10,
       include: listingInclude as any,
     })),
-    // One grouped read replaces the independent published + featured counts.
-    // The category count is derived from the already-fetched active catalog rows.
-    withHomepageQueryDiagnostics("listing.stats", () => db.listing.groupBy({
-      by: ["featured"],
-      where: { status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-      _count: { _all: true },
-    })),
-    withHomepageQueryDiagnostics("brand.active-count", () => db.brand.count({ where: { active: true, status: "ACTIVE" } })),
-    withHomepageQueryDiagnostics("category.active-count", () => db.category.count({ where: { active: true } })),
+    // T2 aggregate counts are cached for five minutes and invalidated by
+    // listing/brand/category mutations. Fresh listing cards remain uncached T3.
+    withHomepageQueryDiagnostics("listing.stats", getCachedListingStats),
+    withHomepageQueryDiagnostics("brand.active-count", getCachedBrandCount),
+    withHomepageQueryDiagnostics("category.active-count", getCachedActiveCategoryCount),
     withHomepageQueryDiagnostics("request.active", getCachedActiveRequests),
     withHomepageQueryDiagnostics("article.published", getCachedArticles),
     withHomepageQueryDiagnostics("search.hot", getCachedHotSearches),

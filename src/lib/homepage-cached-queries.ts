@@ -15,6 +15,7 @@
 
 import { unstable_cache } from 'next/cache';
 import { db } from '@/lib/db';
+import { SUPPLY_LISTING_TYPES } from '@/lib/transaction-type-routing';
 import { HOMEPAGE_CACHE_TAGS } from '@/lib/homepage-cache-tags';
 
 // ═══════════════════════════════════════════════════════════════
@@ -127,6 +128,20 @@ export const getCachedBrandCount = unstable_cache(
   { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.brands] },
 );
 
+// T2: aggregate counts are safe to cache independently of fresh listing cards.
+// Listing mutations invalidate home:listings; the card queries remain T3/fresh.
+export const getCachedListingStats = unstable_cache(
+  async () => {
+    return db.listing.groupBy({
+      by: ['featured'],
+      where: { status: 'PUBLISHED', listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+      _count: { _all: true },
+    });
+  },
+  ['listing', 'stats', 'published-supply'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.listings] },
+);
+
 // Q13: buyRequest.findMany({ where: { status: "ACTIVE" }, orderBy: [verified DESC, createdAt DESC], take: 6 })
 export const getCachedActiveRequests = unstable_cache(
   async () => {
@@ -224,6 +239,15 @@ export const getCachedCategoryCount = unstable_cache(
     return db.category.count({ where: { parentId: null, active: true } });
   },
   ['category', 'count', 'rootActive'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.categories] },
+);
+
+// Homepage KPI: count every active category, not only root categories.
+export const getCachedActiveCategoryCount = unstable_cache(
+  async () => {
+    return db.category.count({ where: { active: true } });
+  },
+  ['category', 'count', 'allActive'],
   { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.categories] },
 );
 

@@ -15,12 +15,15 @@ describe("public homepage renderer contracts", () => {
     expect(homepageSource).toContain('withHomepageQueryDiagnostics("request.active", getCachedActiveRequests)');
     expect(homepageSource).toContain('withHomepageQueryDiagnostics("article.published", getCachedArticles)');
     expect(homepageSource).toContain("db.listing.findMany");
-    expect(homepageSource).toContain('withHomepageQueryDiagnostics("listing.stats"');
-    expect(homepageSource).toContain('db.listing.groupBy({');
+    expect(homepageSource).toContain('withHomepageQueryDiagnostics("listing.stats", getCachedListingStats)');
+    expect(cachedQueriesSource).toContain('db.listing.groupBy({');
+    expect(homepageSource).toContain('withHomepageQueryDiagnostics("brand.active-count", getCachedBrandCount)');
+    expect(homepageSource).toContain('withHomepageQueryDiagnostics("category.active-count", getCachedActiveCategoryCount)');
+    expect(cachedQueriesSource).toContain("getCachedActiveCategoryCount");
     expect(homepageSource).not.toContain('withHomepageQueryDiagnostics("listing.published-count"');
     expect(homepageSource).not.toContain('withHomepageQueryDiagnostics("listing.featured-count"');
     expect(homepageSource).not.toContain('withHomepageQueryDiagnostics("category.root-count"');
-    expect(homepageSource).toContain('withHomepageQueryDiagnostics("category.active-count", () => db.category.count({ where: { active: true } }))');
+    expect(cachedQueriesSource).toContain("export const getCachedBrandCount = unstable_cache(");
     expect(homepageSource).toContain("getActiveStats");
 
     expect(cachedQueriesSource).toContain("db.homePageSection.findMany");
