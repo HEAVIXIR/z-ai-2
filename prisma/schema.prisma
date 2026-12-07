@@ -2322,6 +2322,7 @@ model SellIn7DaysApplication {
   updatedAt        DateTime @updatedAt
   @@index([status])
   @@index([sellerMobile])
+  @@index([listingId])
 }
 
 // ════════════════════════════════════════════════════════════
