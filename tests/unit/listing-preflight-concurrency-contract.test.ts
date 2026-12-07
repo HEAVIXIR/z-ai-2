@@ -35,6 +35,7 @@ describe("listing creation preflight concurrency contract", () => {
   });
 
   it("keeps the in-transaction attribute revalidation that protects against races", () => {
-    expect(postHandler).toContain("const currentAttributeValidation = await validateListingAttributeValues(tx,");
+    expect(postHandler).toContain("const currentAttributeValidation = await validateListingAttributeValues(");
+    expect(postHandler).toContain("      tx,");
   });
 });
