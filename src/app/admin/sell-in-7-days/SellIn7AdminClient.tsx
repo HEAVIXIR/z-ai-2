@@ -31,6 +31,13 @@ import Sell7SettingsCard from "./Sell7SettingsCard";
 
 type App = {
   id: string;
+  listingId?: string | null;
+  technicalAttributes?: Array<{
+    attributeId: string;
+    label: string;
+    value: string;
+    unit: string | null;
+  }>;
   trackingCode: string;
   sellerName: string;
   sellerMobile: string;
@@ -540,6 +547,22 @@ function EditModal({
               </div>
             </div>
           </div>
+
+          {app.technicalAttributes && app.technicalAttributes.length > 0 && (
+            <section className="rounded-xl border border-blue-100 bg-blue-50/50 p-3">
+              <h3 className="mb-2 text-xs font-black text-zinc-700">مشخصات فنی دستگاه</h3>
+              <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {app.technicalAttributes.map((item) => (
+                  <div key={item.attributeId} className="rounded-lg bg-white px-3 py-2">
+                    <dt className="text-[10px] text-zinc-400">{item.label}</dt>
+                    <dd className="mt-0.5 text-xs font-bold text-zinc-800">
+                      {item.value}{item.unit ? ` ${item.unit}` : ""}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
 
           {/* Editable fields */}
           <div>
