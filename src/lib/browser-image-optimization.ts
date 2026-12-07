@@ -189,9 +189,10 @@ function formatBytes(bytes: number): string {
 }
 
 /**
- * Compress only oversized static raster images before upload. Header dimensions
- * are checked before decoding; animated formats are rejected rather than
- * flattened. The server still performs independent magic-byte/decode checks.
+ * Normalize JPEG/PNG to metadata-free WebP and compress oversized static
+ * raster images before upload. Header dimensions are checked before decoding;
+ * animated formats are rejected rather than flattened. The server independently
+ * validates the WebP container and re-encodes any input that is not safe to pass through.
  */
 export async function prepareImageForUpload(
   file: File,
@@ -224,12 +225,18 @@ export async function prepareImageForUpload(
     throw new Error("ابعاد تصویر بیش از حد مجاز است.");
   }
 
-  const requiresResize =
+  // Normalize JPEG/PNG to metadata-free WebP in the browser even when the
+  // source is already small. The Worker can then validate the bounded WebP
+  // container and avoid an expensive second WASM decode/re-encode on Free CPU.
+  // Existing small WebP files pass through; the server only takes its fast
+  // path when the RIFF container is structurally valid and metadata-free.
+  const requiresNormalization =
+    file.type !== "image/webp" ||
     file.size > limit ||
     dimensions.width > MAX_OUTPUT_DIMENSION ||
     dimensions.height > MAX_OUTPUT_DIMENSION ||
     dimensions.width * dimensions.height > MAX_OUTPUT_PIXELS;
-  if (!requiresResize) {
+  if (!requiresNormalization) {
     return { file, originalBytes: file.size, uploadBytes: file.size, compressed: false };
   }
 
@@ -306,5 +313,8 @@ export async function prepareImageForUpload(
 
 export function describeCompression(result: PreparedImageUpload): string | null {
   if (!result.compressed) return null;
+  if (result.uploadBytes >= result.originalBytes) {
+    return "تصویر برای بارگذاری به فرمت WebP بهینه‌سازی شد.";
+  }
   return `حجم تصویر از ${formatBytes(result.originalBytes)} به ${formatBytes(result.uploadBytes)} کاهش یافت.`;
 }
