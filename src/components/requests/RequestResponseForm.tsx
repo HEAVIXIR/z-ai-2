@@ -24,7 +24,7 @@ export default function RequestResponseForm({ requestId }: { requestId: string }
     event.preventDefault();
     setError(null);
     setSuccess(false);
-    const normalizedPrice = price.replace(/[^\d]/g, "");
+    const normalizedPrice = normalizeDigits(price).replace(/[^\d]/g, "");
     if (!normalizedPrice || BigInt(normalizedPrice) <= 0n) {
       setError("مبلغ پیشنهادی باید بیشتر از صفر باشد.");
       return;
