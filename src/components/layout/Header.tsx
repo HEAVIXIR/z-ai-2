@@ -219,21 +219,21 @@ export default function Header({
 
               {/* P2-AUCTION-COMPANY-RENTAL — public entry points to
                   the auction / rental / companies pages. */}
-              <Link
+              <Link prefetch={false}
                 href="/rentals"
                 className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-white/70 transition-colors hover:text-[#F58220]"
               >
                 <Key className="h-3.5 w-3.5" />
                 اجاره
               </Link>
-              <Link
+              <Link prefetch={false}
                 href="/auctions"
                 className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-white/70 transition-colors hover:text-[#F58220]"
               >
                 <Gavel className="h-3.5 w-3.5" />
                 مزایده
               </Link>
-              <Link
+              <Link prefetch={false}
                 href="/companies"
                 className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-white/70 transition-colors hover:text-[#F58220]"
               >
@@ -241,7 +241,7 @@ export default function Header({
                 شرکت‌ها
               </Link>
 
-              <Link
+              <Link prefetch={false}
                 href="/store"
                 className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-white/70 transition-colors hover:text-[#F58220]"
               >
@@ -262,14 +262,14 @@ export default function Header({
                 <Search className="h-4 w-4" />
               </button>
               <NotificationBell />
-              <Link
+              <Link prefetch={false}
                 href="/login"
                 className="hidden h-10 items-center gap-1.5 rounded-full border border-white/10 px-4 text-[13px] font-bold text-white/80 transition hover:border-[#F58220]/40 hover:text-[#F58220] sm:flex"
               >
                 <LayoutDashboard className="h-3.5 w-3.5" />
                 ورود
               </Link>
-              <Link
+              <Link prefetch={false}
                 href="/listings/new"
                 className="hidden rounded-full bg-[#F58220] px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-orange-600/20 transition-all hover:bg-[#ff8c38] sm:inline-flex"
               >
@@ -316,7 +316,7 @@ function MobileDrawer({ roots, onClose }: { roots: TaxRoot[]; onClose: () => voi
         {/* Machinery root with 16 L1 groups, each expandable */}
         {machinery && (
           <div className="mb-1">
-            <Link
+            <Link prefetch={false}
               href={`/listings?category=machinery`}
               onClick={onClose}
               className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-black text-[#F58220] transition-colors hover:bg-[#F58220]/10"
@@ -331,7 +331,7 @@ function MobileDrawer({ roots, onClose }: { roots: TaxRoot[]; onClose: () => voi
                 return (
                   <div key={l1.id}>
                     <div className="flex items-stretch">
-                      <Link
+                      <Link prefetch={false}
                         href={`/listings?category=${l1.slug}`}
                         onClick={onClose}
                         className="flex-1 rounded-lg px-3 py-2 text-[12.5px] font-bold text-white/75 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
@@ -352,7 +352,7 @@ function MobileDrawer({ roots, onClose }: { roots: TaxRoot[]; onClose: () => voi
                     {isOpen && hasL2 && (
                       <div className="mr-3 space-y-0.5 border-r border-white/5 pr-2">
                         {l1.children!.map((l2) => (
-                          <Link
+                          <Link prefetch={false}
                             key={l2.id}
                             href={`/listings?category=${l2.slug}`}
                             onClick={onClose}
@@ -372,7 +372,7 @@ function MobileDrawer({ roots, onClose }: { roots: TaxRoot[]; onClose: () => voi
 
         {/* Other catalog roots — flat links */}
         {otherRoots.map((c) => (
-          <Link
+          <Link prefetch={false}
             key={c.id}
             href={`/listings?category=${c.slug}`}
             onClick={onClose}
@@ -385,7 +385,7 @@ function MobileDrawer({ roots, onClose }: { roots: TaxRoot[]; onClose: () => voi
 
         {/* P2-AUCTION-COMPANY-RENTAL — quick links */}
         <div className="my-1 border-t border-white/5" />
-        <Link
+        <Link prefetch={false}
           href="/rentals"
           onClick={onClose}
           className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
@@ -393,7 +393,7 @@ function MobileDrawer({ roots, onClose }: { roots: TaxRoot[]; onClose: () => voi
           <Key className="h-4 w-4 text-[#F58220]" />
           اجاره ماشین‌آلات
         </Link>
-        <Link
+        <Link prefetch={false}
           href="/auctions"
           onClick={onClose}
           className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
@@ -401,7 +401,7 @@ function MobileDrawer({ roots, onClose }: { roots: TaxRoot[]; onClose: () => voi
           <Gavel className="h-4 w-4 text-[#F58220]" />
           مزایده ماشین‌آلات
         </Link>
-        <Link
+        <Link prefetch={false}
           href="/companies"
           onClick={onClose}
           className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
@@ -410,7 +410,7 @@ function MobileDrawer({ roots, onClose }: { roots: TaxRoot[]; onClose: () => voi
           دایرکتوری شرکت‌ها
         </Link>
 
-        <Link
+        <Link prefetch={false}
           href="/store"
           onClick={onClose}
           className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
@@ -418,7 +418,7 @@ function MobileDrawer({ roots, onClose }: { roots: TaxRoot[]; onClose: () => voi
           <Store className="h-4 w-4" />
           فروشگاه
         </Link>
-        <Link
+        <Link prefetch={false}
           href="/login"
           onClick={onClose}
           className="rounded-lg px-3 py-2.5 text-sm font-medium text-white/80 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
@@ -426,7 +426,7 @@ function MobileDrawer({ roots, onClose }: { roots: TaxRoot[]; onClose: () => voi
           ورود به پنل مدیریت
         </Link>
       </nav>
-      <Link
+      <Link prefetch={false}
         href="/listings/new"
         onClick={onClose}
         className="mt-3 flex h-11 items-center justify-center rounded-xl bg-[#F58220] text-sm font-bold text-white"
@@ -475,7 +475,7 @@ function AnimatedLogo({
   const resolvedSrc = logoUrl || "/logos/heavix-logo.png";
 
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="هویکس">
+    <Link prefetch={false} href="/" className="flex shrink-0 items-center gap-2.5" aria-label="هویکس">
       <img
         key={`logo-${cycle}`}
         src={resolvedSrc}
@@ -543,7 +543,7 @@ function DropdownMega({
                 {machinery && (
                   <div className="min-w-0">
                     <div className="mb-3 flex items-center justify-between">
-                      <Link
+                      <Link prefetch={false}
                         href={`/listings?category=machinery`}
                         className="flex items-center gap-1.5 text-[13px] font-black text-[#F58220] hover:text-[#ff9a3c]"
                       >
@@ -558,7 +558,7 @@ function DropdownMega({
                       <div className="grid grid-cols-1 gap-x-5 gap-y-3 sm:grid-cols-2">
                         {machinery.children.map((l1) => (
                           <div key={l1.id} className="min-w-0">
-                            <Link
+                            <Link prefetch={false}
                               href={`/listings?category=${l1.slug}`}
                               className="block truncate rounded px-1 py-0.5 text-[12px] font-bold text-white/85 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
                             >
@@ -567,7 +567,7 @@ function DropdownMega({
                             {l1.children && l1.children.length > 0 && (
                               <div className="mt-0.5 space-y-0">
                                 {l1.children.map((l2) => (
-                                  <Link
+                                  <Link prefetch={false}
                                     key={l2.id}
                                     href={`/listings?category=${l2.slug}`}
                                     className="block truncate rounded px-1 py-0.5 text-[10.5px] text-white/55 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
@@ -589,7 +589,7 @@ function DropdownMega({
                   <p className="mb-2 text-[12px] font-black text-white/40">سایر دسته‌ها</p>
                   <div className="grid grid-cols-1 gap-0.5">
                     {otherRoots.map((cat) => (
-                      <Link
+                      <Link prefetch={false}
                         key={cat.id}
                         href={`/listings?category=${cat.slug}`}
                         className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[12px] font-bold text-white transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
@@ -604,7 +604,7 @@ function DropdownMega({
             )}
             <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 text-[10.5px] text-white/40">
               <span>HEAVIX INDUSTRIAL</span>
-              <Link href="/listings" className="font-bold text-[#F58220] hover:text-[#ff9a3c]">
+              <Link prefetch={false} href="/listings" className="font-bold text-[#F58220] hover:text-[#ff9a3c]">
                 مشاهده همه آگهی‌ها ←
               </Link>
             </div>
