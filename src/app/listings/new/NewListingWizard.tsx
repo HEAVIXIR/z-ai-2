@@ -1545,11 +1545,11 @@ export default function NewListingWizard({
                             </div>
                             <div>
                               <label className={labelCls}>حداقل بودجه (تومان)</label>
-                              <input value={wanted.budgetMin} onChange={(e) => setWanted((v) => ({ ...v, budgetMin: e.target.value.replace(/[^\d]/g, "") }))} inputMode="numeric" dir="ltr" className={inputCls} />
+                              <input value={wanted.budgetMin} onChange={(e) => setWanted((v) => ({ ...v, budgetMin: digitsOnly(e.target.value) }))} inputMode="numeric" dir="ltr" className={inputCls} />
                             </div>
                             <div>
                               <label className={labelCls}>حداکثر بودجه (تومان)</label>
-                              <input value={wanted.budgetMax} onChange={(e) => setWanted((v) => ({ ...v, budgetMax: e.target.value.replace(/[^\d]/g, "") }))} inputMode="numeric" dir="ltr" className={inputCls} />
+                              <input value={wanted.budgetMax} onChange={(e) => setWanted((v) => ({ ...v, budgetMax: digitsOnly(e.target.value) }))} inputMode="numeric" dir="ltr" className={inputCls} />
                             </div>
                           </div>
                           <p className="mt-3 text-xs text-white/55">تعداد، بودجه و مهلت در اطلاعات ساختاریافته درخواست ذخیره می‌شوند.</p>
@@ -1562,7 +1562,7 @@ export default function NewListingWizard({
                           <div className="grid gap-4 sm:grid-cols-2">
                             <div>
                               <label className={labelCls}>تعداد موردنیاز *</label>
-                              <input value={rfq.quantity} onChange={(e) => setRfq((v) => ({ ...v, quantity: e.target.value.replace(/[^\d]/g, "") }))} inputMode="numeric" dir="ltr" className={inputCls} />
+                              <input value={rfq.quantity} onChange={(e) => setRfq((v) => ({ ...v, quantity: digitsOnly(e.target.value) }))} inputMode="numeric" dir="ltr" className={inputCls} />
                             </div>
                             <div>
                               <label className={labelCls}>مهلت دریافت پیشنهاد</label>
@@ -1570,11 +1570,11 @@ export default function NewListingWizard({
                             </div>
                             <div>
                               <label className={labelCls}>حداقل بودجه (تومان)</label>
-                              <input value={rfq.budgetMin} onChange={(e) => setRfq((v) => ({ ...v, budgetMin: e.target.value.replace(/[^\d]/g, "") }))} inputMode="numeric" dir="ltr" className={inputCls} />
+                              <input value={rfq.budgetMin} onChange={(e) => setRfq((v) => ({ ...v, budgetMin: digitsOnly(e.target.value) }))} inputMode="numeric" dir="ltr" className={inputCls} />
                             </div>
                             <div>
                               <label className={labelCls}>حداکثر بودجه (تومان)</label>
-                              <input value={rfq.budgetMax} onChange={(e) => setRfq((v) => ({ ...v, budgetMax: e.target.value.replace(/[^\d]/g, "") }))} inputMode="numeric" dir="ltr" className={inputCls} />
+                              <input value={rfq.budgetMax} onChange={(e) => setRfq((v) => ({ ...v, budgetMax: digitsOnly(e.target.value) }))} inputMode="numeric" dir="ltr" className={inputCls} />
                             </div>
                           </div>
                           <div className="mt-4">
@@ -1591,11 +1591,11 @@ export default function NewListingWizard({
                           <div className="grid gap-4 sm:grid-cols-2">
                             <div>
                               <label className={labelCls}>قیمت ذخیره (اختیاری)</label>
-                              <input value={auction.reservePrice} onChange={(e) => setAuction((v) => ({ ...v, reservePrice: e.target.value.replace(/[^\d]/g, "") }))} inputMode="numeric" dir="ltr" className={inputCls} />
+                              <input value={auction.reservePrice} onChange={(e) => setAuction((v) => ({ ...v, reservePrice: digitsOnly(e.target.value) }))} inputMode="numeric" dir="ltr" className={inputCls} />
                             </div>
                             <div>
                               <label className={labelCls}>حداقل افزایش هر پیشنهاد *</label>
-                              <input value={auction.minIncrement} onChange={(e) => setAuction((v) => ({ ...v, minIncrement: e.target.value.replace(/[^\d]/g, "") }))} inputMode="numeric" dir="ltr" className={inputCls} />
+                              <input value={auction.minIncrement} onChange={(e) => setAuction((v) => ({ ...v, minIncrement: digitsOnly(e.target.value) }))} inputMode="numeric" dir="ltr" className={inputCls} />
                             </div>
                             <div>
                               <label className={labelCls}>تاریخ و ساعت شروع *</label>
@@ -1698,7 +1698,7 @@ export default function NewListingWizard({
                               <label className={labelCls}>ودیعه (تومان)</label>
                               <input
                                 value={rental.deposit}
-                                onChange={(e) => setRentalField("deposit", e.target.value.replace(/[^\d]/g, ""))}
+                                onChange={(e) => setRentalField("deposit", digitsOnly(e.target.value))}
                                 placeholder="مثلاً: 50000000"
                                 dir="ltr"
                                 className={inputCls}
@@ -1708,7 +1708,7 @@ export default function NewListingWizard({
                               <label className={labelCls}>حداقل مدت اجاره</label>
                               <input
                                 value={rental.minimumRentalPeriod}
-                                onChange={(e) => setRentalField("minimumRentalPeriod", e.target.value.replace(/[^\d]/g, ""))}
+                                onChange={(e) => setRentalField("minimumRentalPeriod", digitsOnly(e.target.value))}
                                 placeholder="مثلاً: 3 (به واحد دوره)"
                                 dir="ltr"
                                 className={inputCls}
