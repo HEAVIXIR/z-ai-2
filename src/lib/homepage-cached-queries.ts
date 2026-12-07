@@ -145,11 +145,34 @@ export const getCachedListingStats = unstable_cache(
 // Q13: buyRequest.findMany({ where: { status: "ACTIVE" }, orderBy: [verified DESC, createdAt DESC], take: 6 })
 export const getCachedActiveRequests = unstable_cache(
   async () => {
-    return db.buyRequest.findMany({
+    // unstable_cache persists results through JSON serialization. BuyRequest
+    // budget fields are Prisma BigInt values, which JSON.stringify cannot
+    // serialize; normalize them before the cached function returns.
+    const rows = await db.buyRequest.findMany({
       where: { status: 'ACTIVE' },
       orderBy: [{ verified: 'desc' }, { createdAt: 'desc' }],
       take: 6,
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        category: true,
+        brandPref: true,
+        transaction: true,
+        budgetMin: true,
+        budgetMax: true,
+        city: true,
+        deadline: true,
+        verified: true,
+        publishedAt: true,
+      },
     });
+
+    return rows.map((row) => ({
+      ...row,
+      budgetMin: row.budgetMin?.toString() ?? null,
+      budgetMax: row.budgetMax?.toString() ?? null,
+    }));
   },
   ['buyRequest', 'active', '6'],
   { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.requests] },
