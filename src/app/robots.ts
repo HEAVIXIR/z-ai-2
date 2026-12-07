@@ -13,13 +13,15 @@ export const runtime = "nodejs";
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [
-      {
-        userAgent: "*",
-        allow: "/",
-        disallow: ["/api/"],
-      },
-    ],
+    rules: IS_PREVIEW_DEPLOYMENT
+      ? [{ userAgent: "*", disallow: "/" }]
+      : [
+          {
+            userAgent: "*",
+            allow: "/",
+            disallow: ["/api/"],
+          },
+        ],
     ...(!IS_PREVIEW_DEPLOYMENT
       ? {
           sitemap: absoluteUrl("/sitemap.xml"),
