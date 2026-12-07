@@ -15,6 +15,12 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toFa, toEnDigits, formatFullPrice } from "@/lib/format";
+import AttributeFields, {
+  type AttributeDef,
+  type AttributeValue,
+  buildAttributePayload,
+  validateAttributeFields,
+} from "@/components/listings/AttributeFields";
 
 /* ============================================================
    SellIn7RegisterForm — client component for registering a
@@ -114,6 +120,10 @@ export default function SellIn7RegisterForm({
   brands: Brand[];
 }) {
   const [form, setForm] = useState({ ...EMPTY_FORM });
+  const [attributes, setAttributes] = useState<AttributeValue>({});
+  const [attributeDefs, setAttributeDefs] = useState<AttributeDef[]>([]);
+  const [attributesLoaded, setAttributesLoaded] = useState(false);
+  const [attributeErrors, setAttributeErrors] = useState<Record<string, string>>({});
   const [brandBoxOpen, setBrandBoxOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -121,11 +131,28 @@ export default function SellIn7RegisterForm({
     trackingCode: string;
   } | null>(null);
 
-  // Root categories for the select (only CATALOG roots as per spec).
-  const rootCategories = useMemo(
-    () => categories.filter((c) => !c.parentId),
-    [categories],
-  );
+  // Offer the full active taxonomy, not only roots. Selecting a child category
+  // lets the shared Attribute Engine compose inherited + leaf-specific fields.
+  const categoryOptions = useMemo(() => {
+    const byId = new Map(categories.map((category) => [category.id, category]));
+    const pathFor = (category: Category) => {
+      const parts = [category.name];
+      const seen = new Set([category.id]);
+      let parentId = category.parentId;
+      for (let depth = 0; parentId && depth < 16; depth += 1) {
+        if (seen.has(parentId)) break;
+        seen.add(parentId);
+        const parent = byId.get(parentId);
+        if (!parent) break;
+        parts.unshift(parent.name);
+        parentId = parent.parentId;
+      }
+      return parts.join(" / ");
+    };
+    return categories
+      .map((category) => ({ id: category.id, label: pathFor(category) }))
+      .sort((a, b) => a.label.localeCompare(b.label, "fa"));
+  }, [categories]);
 
   // Brand typeahead.
   const filteredBrands = useMemo(() => {
@@ -155,6 +182,20 @@ export default function SellIn7RegisterForm({
       setError("نام دستگاه الزامی است.");
       return;
     }
+    if (!form.categoryId) {
+      setError("انتخاب دسته‌بندی دقیق دستگاه الزامی است.");
+      return;
+    }
+    if (!attributesLoaded) {
+      setError("در حال دریافت مشخصات فنی دسته‌بندی هستیم؛ چند لحظه بعد دوباره تلاش کنید.");
+      return;
+    }
+    const fieldErrors = validateAttributeFields(attributeDefs, attributes);
+    setAttributeErrors(fieldErrors);
+    if (Object.keys(fieldErrors).length > 0) {
+      setError("لطفاً مشخصات فنی الزامی دستگاه را تکمیل کنید.");
+      return;
+    }
     if (!form.sellerName || form.sellerName.trim().length < 3) {
       setError("نام فروشنده الزامی است.");
       return;
@@ -168,7 +209,8 @@ export default function SellIn7RegisterForm({
     try {
       const payload = {
         deviceName: form.deviceName.trim(),
-        categoryId: form.categoryId || null,
+        categoryId: form.categoryId,
+        attributeValues: buildAttributePayload(attributeDefs, attributes),
         brandId: form.brandId || null,
         modelName: form.modelName.trim() || null,
         year: form.year ? Number(toEnDigits(form.year)) : null,
@@ -324,9 +366,9 @@ export default function SellIn7RegisterForm({
                     onChange={(e) => set("categoryId", e.target.value)}
                   >
                     <option value="">انتخاب دسته…</option>
-                    {rootCategories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
+                    {categoryOptions.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.label}
                       </option>
                     ))}
                   </select>
@@ -404,6 +446,28 @@ export default function SellIn7RegisterForm({
                     )}
                   </div>
                 </div>
+              </div>
+              <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+                <div className="mb-3 text-xs font-black text-white">مشخصات فنی اختصاصی دستگاه</div>
+                <AttributeFields
+                  categoryId={form.categoryId || null}
+                  modelId={null}
+                  values={attributes}
+                  onChange={(next) => {
+                    setAttributes(next);
+                    setAttributeErrors(validateAttributeFields(attributeDefs, next));
+                  }}
+                  errors={attributeErrors}
+                  onAttributesLoaded={(definitions) => {
+                    setAttributeDefs(definitions);
+                    setAttributesLoaded(true);
+                  }}
+                />
+                {form.categoryId && attributesLoaded && attributeDefs.length === 0 && (
+                  <p role="status" className="mt-3 text-xs leading-6 text-amber-200/80">
+                    برای این دسته هنوز ویژگی فنی فعالی تعریف نشده است. اطلاعات پایه دستگاه همچنان ثبت می‌شود.
+                  </p>
+                )}
               </div>
               <div className="grid gap-4 md:grid-cols-3">
                 <div>
