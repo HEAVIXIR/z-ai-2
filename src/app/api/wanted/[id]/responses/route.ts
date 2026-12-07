@@ -9,6 +9,13 @@ import { checkCsrf } from "@/lib/csrf";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function normalizeDigits(value: string): string {
+  return value
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+}
+
+
 /* GET /api/wanted/[id]/responses — get seller responses (quotes) for a wanted request.
  * Only the buyer can see all responses. Sellers can see their own.
  */
@@ -93,13 +100,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const body = await req.json().catch(() => ({}));
     const { price, currency, deliveryDays, notes, validityUntil } = body;
 
-    const normalizedPrice = String(price ?? "").replace(/[^\d]/g, "");
+    const normalizedPrice = normalizeDigits(String(price ?? "")).replace(/[^\d]/g, "");
     if (!/^\d+$/.test(normalizedPrice) || BigInt(normalizedPrice || "0") <= 0n) {
       return NextResponse.json({ error: "A positive price is required" }, { status: 400 });
     }
-    const normalizedDeliveryDays = deliveryDays === null || deliveryDays === undefined || deliveryDays === "" ? null : Number(deliveryDays);
+    const normalizedDeliveryDays = deliveryDays === null || deliveryDays === undefined || deliveryDays === "" ? null : Number(normalizeDigits(String(deliveryDays)));
     if (normalizedDeliveryDays !== null && (!Number.isInteger(normalizedDeliveryDays) || normalizedDeliveryDays < 1 || normalizedDeliveryDays > 3650)) {
       return NextResponse.json({ error: "deliveryDays must be an integer between 1 and 3650" }, { status: 400 });
+    }
+
+    const normalizedCurrency = String(currency || "IRR").toUpperCase();
+    if (!["IRR", "USD"].includes(normalizedCurrency)) {
+      return NextResponse.json({ error: "Unsupported currency" }, { status: 400 });
     }
 
     // Find or create an RFQ for this BuyRequest
@@ -118,7 +130,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         rfqId: rfq.id,
         sellerId: userId,
         price: BigInt(normalizedPrice),
-        currency: currency || "IRR",
+        currency: normalizedCurrency,
         deliveryDays: normalizedDeliveryDays,
         notes: notes ? String(notes).slice(0, 1000) : null,
         validityUntil: validityUntil ? new Date(validityUntil) : null,
