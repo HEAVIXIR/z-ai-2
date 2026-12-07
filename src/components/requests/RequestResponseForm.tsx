@@ -4,6 +4,12 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Send } from "lucide-react";
 
+function normalizeDigits(value: string): string {
+  return value
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+}
+
 export default function RequestResponseForm({ requestId }: { requestId: string }) {
   const router = useRouter();
   const [price, setPrice] = useState("");
@@ -23,7 +29,7 @@ export default function RequestResponseForm({ requestId }: { requestId: string }
       setError("مبلغ پیشنهادی باید بیشتر از صفر باشد.");
       return;
     }
-    const days = deliveryDays.trim() ? Number(deliveryDays) : null;
+    const days = deliveryDays.trim() ? Number(normalizeDigits(deliveryDays)) : null;
     if (days !== null && (!Number.isInteger(days) || days < 1 || days > 3650)) {
       setError("زمان تحویل باید عددی بین ۱ تا ۳۶۵۰ روز باشد.");
       return;
