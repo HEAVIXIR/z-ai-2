@@ -66,7 +66,28 @@
       "enabled": true,
       "logs": { "enabled": true, "persist": true, "head_sampling_rate": 1 },
       "traces": { "enabled": true, "persist": true, "head_sampling_rate": 1 }
-    }
+    },
+    // Worker Previews do not inherit top-level storage/service bindings.
+    // These are dedicated Preview-only cache resources, never Production DBs.
+    "kv_namespaces": [
+      {
+        "binding": "NEXT_INC_CACHE_KV",
+        "id": "bd309326a2024fc68bf255fe4dfe165c"
+      }
+    ],
+    "d1_databases": [
+      {
+        "binding": "NEXT_TAG_CACHE_D1",
+        "database_name": "heavix-preview-next-tags",
+        "database_id": "182f2792-e75e-499e-80dc-194eb9dd9b54"
+      }
+    ],
+    "services": [
+      {
+        "binding": "WORKER_SELF_REFERENCE",
+        "service": "heavix-preview"
+      }
+    ]
   },
   "secrets": {
     "required": [
