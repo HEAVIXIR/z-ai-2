@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowRight, Clock, MapPin, Package, Tag } from "lucide-react";
 import { getWanted } from "@/lib/wanted-service";
 import { formatCompactPrice } from "@/lib/format";
+import RequestResponseForm from "@/components/requests/RequestResponseForm";
 
 export const dynamic = "force-dynamic";
 
@@ -91,8 +92,8 @@ export default async function MarketRequestDetailPage({
 
           <div className="mt-8 rounded-2xl border border-white/10 bg-black/20 p-5">
             <h2 className="text-base font-bold">پاسخ به این درخواست</h2>
-            <p className="mt-2 text-sm leading-7 text-white/50">برای حفظ حریم خصوصی، اطلاعات تماس درخواست‌دهنده در صفحه عمومی نمایش داده نمی‌شود. ارتباط باید از مسیر امن حساب کاربری و سامانه پاسخ‌گویی انجام شود.</p>
-            <Link href="/login" className="mt-4 inline-flex h-11 items-center justify-center rounded-xl bg-[#F58220] px-6 text-sm font-bold text-white transition hover:bg-[#ff8c38]">ورود برای پیگیری درخواست</Link>
+            <p className="mt-2 text-sm leading-7 text-white/50">اطلاعات تماس درخواست‌دهنده عمومی نیست. فروشندگان واردشده می‌توانند پیشنهاد قیمت و زمان تحویل خود را از همین مسیر ارسال کنند.</p>
+            <RequestResponseForm requestId={request.id} />
           </div>
         </div>
       </article>
