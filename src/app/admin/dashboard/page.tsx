@@ -16,6 +16,8 @@ import {
   Settings,
   Activity,
   Sparkles,
+  Handshake,
+  Clock,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +33,8 @@ export const dynamic = "force-dynamic";
  * Detailed data remains available in the individual admin sections.
  */
 const quickLinks = [
+  { title: "معاملات", href: "/admin/resources/deals", icon: Handshake, color: "text-orange-600" },
+  { title: "فروش در ۷ روز", href: "/admin/sell-in-7-days", icon: Clock, color: "text-amber-600" },
   { title: "آگهی‌ها", href: "/admin/listings", icon: Megaphone, color: "text-orange-600" },
   { title: "برندها", href: "/admin/brands", icon: Building2, color: "text-violet-600" },
   { title: "دسته‌بندی‌ها", href: "/admin/categories", icon: FolderTree, color: "text-blue-600" },
