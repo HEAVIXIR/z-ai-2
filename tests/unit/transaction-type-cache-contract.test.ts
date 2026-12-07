@@ -23,7 +23,7 @@ describe("active transaction type read cache contract", () => {
     const itemRoute = read("src/app/api/transaction-types/[id]/route.ts");
     expect(cache).toContain("revalidateTag(ACTIVE_TRANSACTION_TYPES_CACHE_TAG");
     expect(collectionRoute).toContain("invalidateActiveTransactionTypesCache()");
-    expect(itemRoute.match(/invalidateActiveTransactionTypesCache\\(\\)/g)).toHaveLength(2);
+    expect(itemRoute.match(/invalidateActiveTransactionTypesCache\(\)/g)).toHaveLength(2);
   });
 
   it("preserves the public response shape and does not enable HTTP caching", () => {
