@@ -79,10 +79,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     const wanted = await db.buyRequest.findUnique({
       where: { id },
-      select: { status: true, publishedAt: true, expiresAt: true },
+      select: { userId: true, status: true, publishedAt: true, expiresAt: true },
     });
 
     if (!wanted) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (wanted.userId === userId) return NextResponse.json({ error: "You cannot respond to your own request" }, { status: 403 });
     const now = new Date();
     if (wanted.status !== "ACTIVE" || !wanted.publishedAt || wanted.publishedAt > now || (wanted.expiresAt && wanted.expiresAt <= now)) {
       return NextResponse.json({ error: "Request is not publicly available" }, { status: 404 });
