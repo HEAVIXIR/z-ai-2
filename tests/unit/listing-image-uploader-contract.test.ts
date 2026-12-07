@@ -15,6 +15,7 @@ describe("Listing image upload contract", () => {
     expect(source).not.toContain("placeholder-");
     expect(source).toContain('accept="image/jpeg,image/png,image/webp"');
     expect(source).toContain("SUPPORTED_IMAGE_TYPES.has(source.type)");
+    expect(source).toContain("settleWithConcurrency(accepted, 2");
   });
 
   it("renders actual uploaded image URLs and supports removal", () => {

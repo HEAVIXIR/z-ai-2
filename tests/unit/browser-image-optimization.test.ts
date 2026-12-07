@@ -19,9 +19,26 @@ function pngFile(size: number, width: number, height: number, animated = false):
   return new File([bytes], "large-image.png", { type: "image/png" });
 }
 
+function webpFile(size: number, width: number, height: number): File {
+  const bytes = new Uint8Array(size);
+  bytes.set([0x52, 0x49, 0x46, 0x46], 0);
+  new DataView(bytes.buffer).setUint32(4, size - 8, true);
+  bytes.set([0x57, 0x45, 0x42, 0x50], 8);
+  bytes.set([0x56, 0x50, 0x38, 0x58], 12); // VP8X
+  const encodedWidth = width - 1;
+  const encodedHeight = height - 1;
+  bytes[24] = encodedWidth & 0xff;
+  bytes[25] = (encodedWidth >> 8) & 0xff;
+  bytes[26] = (encodedWidth >> 16) & 0xff;
+  bytes[27] = encodedHeight & 0xff;
+  bytes[28] = (encodedHeight >> 8) & 0xff;
+  bytes[29] = (encodedHeight >> 16) & 0xff;
+  return new File([bytes], "small-image.webp", { type: "image/webp" });
+}
+
 describe("prepareImageForUpload", () => {
-  it("returns files already below the cap without decoding or changing them", async () => {
-    const file = pngFile(1024, 32, 32);
+  it("returns small WebP files below the cap without decoding or changing them", async () => {
+    const file = webpFile(1024, 32, 32);
     const decode = vi.fn();
     vi.stubGlobal("createImageBitmap", decode);
 
@@ -31,6 +48,18 @@ describe("prepareImageForUpload", () => {
     expect(result.compressed).toBe(false);
     expect(result.uploadBytes).toBe(file.size);
     expect(decode).not.toHaveBeenCalled();
+  });
+
+  it("passes through a bounded JPEG/PNG when the browser has no image decoder", async () => {
+    const file = pngFile(1024, 32, 32);
+    vi.stubGlobal("createImageBitmap", undefined);
+    vi.stubGlobal("Image", undefined);
+
+    const result = await prepareImageForUpload(file);
+
+    expect(result.file).toBe(file);
+    expect(result.compressed).toBe(false);
+    expect(result.uploadBytes).toBe(file.size);
   });
 
   it("downscales high-resolution photos even when their byte size is already below the plan cap", async () => {

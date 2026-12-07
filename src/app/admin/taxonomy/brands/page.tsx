@@ -2,6 +2,8 @@ import Link from "next/link";
 import BrandManagementNav from "@/components/admin/BrandManagementNav";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
+import { canAll } from "@/lib/rbac";
 import { toFa } from "@/lib/format";
 import {
   Building2,
@@ -40,6 +42,10 @@ export default async function TaxonomyBrandsPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
+  const sessionUser = await getCurrentUser();
+  const canManageBrandLogos = sessionUser
+    ? await canAll(sessionUser.id, ["brand.read", "brand.update"])
+    : false;
   const statusFilter = sp.status || "";
   const typeFilter = sp.type || "";
   const verificationFilter = sp.verification || "";
@@ -214,7 +220,7 @@ export default async function TaxonomyBrandsPage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <BatchLogoSearchButton />
+          {canManageBrandLogos && <BatchLogoSearchButton />}
           <Link
             href="/admin/brands/new"
             className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#F58220] px-6 text-sm font-bold text-white transition hover:bg-[#ff8c38]"
