@@ -873,6 +873,24 @@ export default function NewListingWizard({
   const inputCls =
     "h-11 w-full rounded-xl border border-white/10 bg-black/50 px-3 text-sm text-white outline-none transition focus:border-[#F58220] focus:shadow-[0_0_0_3px_rgba(245,130,32,.12)] placeholder:text-white/25";
   const labelCls = "mb-1.5 block text-xs font-bold text-white/60";
+  const step6BlockReason =
+    step !== 6 || canProceed()
+      ? null
+      : imagesUploading
+        ? "بارگذاری تصاویر هنوز تمام نشده است؛ پس از تکمیل آپلود ادامه دهید."
+        : isServiceFlow && !serviceTypeId
+          ? "ابتدا نوع خدمات موردنیاز را انتخاب کنید."
+          : !isRequestFlow && !isServiceFlow && images.length === 0
+            ? "برای ادامه حداقل یک تصویر معتبر اضافه کنید."
+            : !isRequestFlow && !isServiceFlow && BigInt(digitsOnly(form.price) || "0") <= 0n
+              ? "قیمت باید با عددی بزرگ‌تر از صفر وارد شود."
+              : isRent && !form.rentalPeriod
+                ? "دوره اجاره را انتخاب کنید."
+                : isAuction && !auction.minIncrement
+                  ? "حداقل افزایش هر پیشنهاد را وارد کنید."
+                  : isAuction && (!auction.startDate || !auction.endDate)
+                    ? "تاریخ شروع و پایان مزایده را تکمیل کنید."
+                    : "تعداد، بودجه، مهلت یا سایر اطلاعات الزامی این مرحله را بررسی کنید.";
 
   return (
     <div className="site-theme flex min-h-screen flex-col bg-[#0b0b0b]">
@@ -2023,6 +2041,12 @@ export default function NewListingWizard({
                     </button>
                   )}
                 </div>
+
+                {step6BlockReason && (
+                  <p role="status" className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3 text-xs leading-6 text-amber-300">
+                    {step6BlockReason}
+                  </p>
+                )}
 
                 {/* Submit error */}
                 {step === 7 && submitError && (
