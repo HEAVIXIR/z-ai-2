@@ -28,7 +28,7 @@ describe("Sell in 7 Days dynamic attributes contract", () => {
     expect(form).toContain("categoryOptions.map");
     expect(api).toContain("validateListingAttributeValues(");
     expect(api).toContain("rawAttributeValues");
-    expect(api).toContain("enforceRequired");
+    expect(api).toMatch(/rawAttributeValues,\s*false,\s*true,/);
   });
 
   it("persists validated technical attributes and allows a later canonical Listing link", () => {
