@@ -543,6 +543,7 @@ export async function listWanted(params: {
   status?: string | null;
   categoryId?: string | null;
   brandId?: string | null;
+  intent?: string | null;
   limit?: number | null;
   offset?: number | null;
 }): Promise<{
@@ -579,6 +580,7 @@ export async function listWanted(params: {
     status = "ACTIVE",
     categoryId = null,
     brandId = null,
+    intent = null,
     limit = 20,
     offset = 0,
   } = params;
@@ -596,10 +598,12 @@ export async function listWanted(params: {
     brandId?: string;
     publishedAt?: { lte: Date };
     OR?: Array<{ expiresAt: null } | { expiresAt: { gt: Date } }>;
+    AND?: Array<{ OR: Array<{ intent: string } | { intent: null; transaction: string }> }>;
   } = {};
   if (status) where.status = status;
   if (categoryId) where.categoryId = categoryId;
   if (brandId) where.brandId = brandId;
+  if (intent) where.AND = [{ OR: [{ intent }, { intent: null, transaction: intent }] }];
   if (status === STATUS_PUBLISHED) {
     // Public ACTIVE feed must not surface unpublished or expired requests.
     where.publishedAt = { lte: now };
