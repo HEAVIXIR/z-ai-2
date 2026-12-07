@@ -6,20 +6,24 @@ const read = (relativePath: string) =>
   readFileSync(path.join(process.cwd(), relativePath), "utf8");
 
 describe("active transaction type read cache contract", () => {
-  it("coalesces reads and bounds the isolate-local snapshot lifetime", () => {
+  it("uses a shared bounded Next data cache across Worker isolates", () => {
     const cache = read("src/lib/transaction-type-cache.ts");
-    expect(cache).toContain("const CACHE_TTL_MS = 8_000");
-    expect(cache).toContain("if (inFlight?.generation === currentGeneration) return inFlight.promise");
+    expect(cache).toContain("unstable_cache(");
+    expect(cache).toContain("{ revalidate: 300, tags: [ACTIVE_TRANSACTION_TYPES_CACHE_TAG] }");
     expect(cache).toContain("where: { active: true }");
     expect(cache).toContain('orderBy: [{ sortOrder: "asc" }, { nameFa: "asc" }]');
-    expect(cache).toContain("if (generation === currentGeneration)");
+    expect(cache).toContain("return readActiveTransactionTypes();");
+    expect(cache).not.toContain("CACHE_TTL_MS");
+    expect(cache).not.toContain("inFlight");
   });
 
-  it("invalidates the snapshot after create, update and delete mutations", () => {
+  it("invalidates the shared cache after create, update and delete mutations", () => {
+    const cache = read("src/lib/transaction-type-cache.ts");
     const collectionRoute = read("src/app/api/transaction-types/route.ts");
     const itemRoute = read("src/app/api/transaction-types/[id]/route.ts");
+    expect(cache).toContain("revalidateTag(ACTIVE_TRANSACTION_TYPES_CACHE_TAG");
     expect(collectionRoute).toContain("invalidateActiveTransactionTypesCache()");
-    expect(itemRoute.match(/invalidateActiveTransactionTypesCache\(\)/g)).toHaveLength(2);
+    expect(itemRoute.match(/invalidateActiveTransactionTypesCache\\(\\)/g)).toHaveLength(2);
   });
 
   it("preserves the public response shape and does not enable HTTP caching", () => {
