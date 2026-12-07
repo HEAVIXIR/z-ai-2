@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Activity,
   ArrowDown,
-  BookOpen,
   ClipboardCheck,
   FileText,
   Flag,
@@ -30,7 +29,6 @@ type NavigationItem = {
   key: string;
   titleFa: string;
   href: string;
-  icon?: string | null;
 };
 
 type Props = {
