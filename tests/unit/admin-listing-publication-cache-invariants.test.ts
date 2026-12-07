@@ -38,6 +38,13 @@ describe("admin listing publication/cache invariants", () => {
     expect(adminListingsSource).toContain('action(l.id, "", { status: nextStatus })');
   });
 
+  it("records before/after moderation state without storing user-entered values", () => {
+    expect(patchHandler).toContain("before: beforeModerationState");
+    expect(patchHandler).toContain("after: {");
+    expect(patchHandler).toContain("updatedFields: Object.keys(data || {})");
+    expect(patchHandler).toContain('["status", "publishedAt", "verified", "featured", "showInLatest"]');
+  });
+
   it("continues invalidating homepage listing caches after admin mutations", () => {
     expect(patchHandler).toContain("revalidateTag(HOMEPAGE_CACHE_TAGS.listings, 'default')");
     const deleteHandler = source.slice(source.indexOf("export async function DELETE"));
