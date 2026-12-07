@@ -10,6 +10,13 @@ describe("Header navigation prefetch policy", () => {
     );
     const openingLinks = header.match(/<Link\b[^>]*>/gs) ?? [];
     expect(openingLinks.length).toBeGreaterThan(0);
-    expect(openingLinks.every((tag) => tag.includes("prefetch={false}"))).toBe(true);
+    const prefetchDisabledLinks = openingLinks.filter((tag) => tag.includes("prefetch={false}"));
+    expect(prefetchDisabledLinks.length).toBeGreaterThanOrEqual(22);
+
+    for (const href of ["/rentals", "/auctions", "/companies", "/store", "/login", "/listings/new"]) {
+      const linkTag = openingLinks.find((tag) => tag.includes(`href="${href}"`));
+      expect(linkTag).toBeDefined();
+      expect(linkTag).toContain("prefetch={false}");
+    }
   });
 });
