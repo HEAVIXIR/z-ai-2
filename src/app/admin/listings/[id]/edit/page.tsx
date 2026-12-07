@@ -1,5 +1,7 @@
 // @ts-nocheck — HEAVIX Legacy: Owner=Migration, Scope=OldAdmin, Ticket=STEP-14.6-LEGACY
+import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
+import { logSafeAdminError } from "@/lib/safe-admin-error-diagnostics";
 import { db } from "@/lib/db";
 import ListingEditForm from "./ListingEditForm";
 
@@ -15,6 +17,8 @@ interface Args {
 ───────────────────────────────────────────────────────────── */
 export default async function AdminListingEditPage({ params }: Args) {
   const { id } = await params;
+  const requestId = randomUUID();
+  let stage = "listing.findUnique.fullInclude";
 
   // NOTE: P1-5/6 relations are additive. Defensive include — fall back to
   // legacy include if the running PrismaClient is stale.
@@ -42,13 +46,43 @@ export default async function AdminListingEditPage({ params }: Args) {
   try {
     listing = await db.listing.findUnique({ where: { id }, include: fullInclude });
   } catch (includeErr: any) {
-    if (
+    const isKnownCompatibilityError =
+      includeErr?.name === "PrismaClientValidationError" &&
       typeof includeErr?.message === "string" &&
-      includeErr.message.includes("Unknown field")
-    ) {
-      const { product: _p, transactionType: _t, country: _c, provinceRel: _pr, cityRel: _ci, ...legacyInclude } = fullInclude;
-      listing = await db.listing.findUnique({ where: { id }, include: legacyInclude });
+      /Unknown field [`'"]?(product|transactionType|country|provinceRel|cityRel)[`'"]? for include statement on model Listing/i.test(
+        includeErr.message,
+      );
+
+    if (isKnownCompatibilityError) {
+      stage = "listing.findUnique.legacyFallback";
+      const {
+        product: _p,
+        transactionType: _t,
+        country: _c,
+        provinceRel: _pr,
+        cityRel: _ci,
+        ...legacyInclude
+      } = fullInclude;
+      try {
+        listing = await db.listing.findUnique({ where: { id }, include: legacyInclude });
+      } catch (fallbackError) {
+        logSafeAdminError({
+          event: "admin.listing.edit.failed",
+          requestId,
+          resourceId: id,
+          stage,
+          error: fallbackError,
+        });
+        throw fallbackError;
+      }
     } else {
+      logSafeAdminError({
+        event: "admin.listing.edit.failed",
+        requestId,
+        resourceId: id,
+        stage,
+        error: includeErr,
+      });
       throw includeErr;
     }
   }
