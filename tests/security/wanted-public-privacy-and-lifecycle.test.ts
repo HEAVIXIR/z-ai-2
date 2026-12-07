@@ -146,7 +146,9 @@ describe("WANTED public privacy and lifecycle safety", () => {
   it("provides public request directory and hides non-public records on detail", () => {
     const directory = read("src/app/requests/page.tsx");
     const detail = read("src/app/requests/[id]/page.tsx");
-    expect(directory).toContain('listWanted({ status: "ACTIVE", limit: 100 })');
+    expect(directory).toContain('status: "ACTIVE"');
+    expect(directory).toContain("pageSize = 24");
+    expect(directory).toContain("selectedIntent ===");
     expect(directory).toContain("/requests/");
     expect(detail).toContain('request.status !== "ACTIVE"');
     expect(detail).toContain("request.publishedAt.getTime() > now");
@@ -162,6 +164,7 @@ describe("WANTED public privacy and lifecycle safety", () => {
     expect(route).toContain("expiresAt");
     expect(route).toContain("BigInt(normalizedPrice)");
     expect(route).toContain("normalizedDeliveryDays");
+    expect(route).toContain("wanted.userId === userId");
     expect(route).toContain('wanted.status !== "ACTIVE"');
   });
 
