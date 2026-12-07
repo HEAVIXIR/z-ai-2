@@ -6,6 +6,10 @@ const source = readFileSync(
   path.join(process.cwd(), "src/app/api/admin/listings/[id]/route.ts"),
   "utf8",
 );
+const adminListingsSource = readFileSync(
+  path.join(process.cwd(), "src/app/admin/listings/AdminListingsClient.tsx"),
+  "utf8",
+);
 
 const getHandler = source.slice(
   source.indexOf("export async function GET"),
@@ -26,6 +30,12 @@ describe("admin listing publication/cache invariants", () => {
     expect(patchHandler).toContain('const nextPublishedAt = "publishedAt" in data ? data.publishedAt : existing.publishedAt');
     expect(patchHandler).toContain('if (nextStatus === "PUBLISHED" && !nextPublishedAt)');
     expect(patchHandler).toContain("data.publishedAt = new Date()");
+  });
+
+  it("requires confirmation before a one-click publish from the admin list", () => {
+    expect(adminListingsSource).toContain('nextStatus === "PUBLISHED"');
+    expect(adminListingsSource).toContain('!confirm("با انتشار این آگهی، برای کاربران قابل مشاهده می‌شود. ادامه می‌دهید؟")');
+    expect(adminListingsSource).toContain('action(l.id, "", { status: nextStatus })');
   });
 
   it("continues invalidating homepage listing caches after admin mutations", () => {
