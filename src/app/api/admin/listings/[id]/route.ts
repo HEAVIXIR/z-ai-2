@@ -133,9 +133,7 @@ export async function GET(_req: Request, { params }: Params) {
       }
     }
     if (!l) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    // STEP 15-B.5.4-C.2-P3: Invalidate Homepage cache
-    try { revalidateTag(HOMEPAGE_CACHE_TAGS.listings, 'default'); } catch (e) { console.error('[admin/listings/id] revalidateTag failed:', e); }
-
+    // GET is read-only: do not invalidate homepage listing caches here.
     return NextResponse.json({ listing: serialize(l) });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message ?? "Server error" }, { status: 500 });
@@ -211,6 +209,15 @@ export async function PATCH(req: Request, { params }: Params) {
     }
     if ("price" in body) {
       data.price = parseBig(body.price);
+    }
+
+    // A PUBLISHED listing must always have a publication timestamp. The
+    // admin editor submits status on ordinary saves, and legacy rows may
+    // already be PUBLISHED with publishedAt=null; normalize both cases.
+    const nextStatus = data.status ?? existing.status;
+    const nextPublishedAt = "publishedAt" in data ? data.publishedAt : existing.publishedAt;
+    if (nextStatus === "PUBLISHED" && !nextPublishedAt) {
+      data.publishedAt = new Date();
     }
 
     // Slug re-sync if title changed
