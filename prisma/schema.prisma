@@ -582,6 +582,7 @@ model Listing {
   cityId         String?
   cityRel        City?     @relation("ListingCity", fields: [cityId], references: [id], onDelete: SetNull)
   // relations
+  sellIn7DaysApplications SellIn7DaysApplication[]
   images       ListingImage[]
   favorites    Favorite[]
   leads        Lead[]
@@ -2289,6 +2290,11 @@ model SiteStat {
 model SellIn7DaysApplication {
   id               String   @id @default(cuid())
   trackingCode     String   @unique
+  // Structured technical specs are validated against the shared Attribute Engine.
+  attributeValues  Json?
+  // Filled when the approved campaign asset is converted to a canonical listing.
+  listingId        String?
+  listing          Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
   sellerName       String
   sellerMobile     String
   sellerEmail      String?
@@ -2316,6 +2322,7 @@ model SellIn7DaysApplication {
   updatedAt        DateTime @updatedAt
   @@index([status])
   @@index([sellerMobile])
+  @@index([listingId])
 }
 
 // ════════════════════════════════════════════════════════════
