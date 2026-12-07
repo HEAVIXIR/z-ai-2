@@ -19,6 +19,7 @@ import { getClientIp } from "@/lib/request-context";
 import { trackEvent } from "@/lib/analytics";
 import { trackError } from "@/lib/error-tracking";
 import { getAsset, attachAsset } from "@/lib/media-service";
+import { attachAssetsConcurrently } from "@/lib/listing-media-attachment";
 import { validateListingAttributeValues } from "@/lib/listing-attributes";
 import { readBoundedJson } from "@/lib/read-bounded-json";
 import { rateLimit, retryAfterSeconds } from "@/lib/rate-limit";
@@ -624,8 +625,13 @@ export async function POST(req: Request) {
     if (new Set(imageAssetIds).size !== imageAssetIds.length) {
       return NextResponse.json({ error: "تصویر تکراری در فهرست ارسال شده است." }, { status: 400 });
     }
-    for (const assetId of imageAssetIds) {
-      const asset = await getAsset(assetId);
+    // Each asset sidecar is independent. Read them concurrently to avoid
+    // serial B2 round-trips when a seller submits multiple images. Promise.all
+    // preserves input order, so the primary-image ordering remains unchanged.
+    const assetResults = await Promise.all(
+      imageAssetIds.map(async (assetId) => ({ assetId, asset: await getAsset(assetId) })),
+    );
+    for (const { assetId, asset } of assetResults) {
       if (
         !asset ||
         asset.uploadedBy !== user.id ||
@@ -1172,25 +1178,22 @@ export async function POST(req: Request) {
       }
     }
 
-    const mediaPendingIds: string[] = [];
-    if (stagedAssets.length) {
-      // ListingImage is the durable relationship. A B2/sidecar failure must
-      // never turn a committed listing into an HTTP failure (which invites
-      // duplicate submissions); keep the staged asset discoverable for retry.
-      for (const asset of stagedAssets) {
-        try {
-          const attached = await attachAsset(asset.id, "Listing", listing.id, user.id);
-          if (!attached.ok) mediaPendingIds.push(asset.id);
-        } catch (mediaError) {
-          mediaPendingIds.push(asset.id);
-          console.error("[listings] media attachment deferred for retry", {
-            assetId: asset.id,
-            listingId: listing.id,
-            error: mediaError instanceof Error ? mediaError.message : "unknown",
-          });
-        }
-      }
-    }
+    // ListingImage is the durable relationship. A B2/sidecar failure must
+    // never turn a committed listing into an HTTP failure (which invites
+    // duplicate submissions); keep staged assets discoverable for retry.
+    // Each attachment is independent, so process images concurrently instead
+    // of serially waiting for B2 copy, sidecar, audit, and cleanup operations.
+    const mediaPendingIds = await attachAssetsConcurrently(
+      stagedAssets,
+      (asset) => attachAsset(asset.id, "Listing", listing.id, user.id),
+      (asset, mediaError) => {
+        console.error("[listings] media attachment deferred for retry", {
+          assetId: asset.id,
+          listingId: listing.id,
+          error: mediaError instanceof Error ? mediaError.message : "unknown",
+        });
+      },
+    );
 
     // P1-2 — track LISTING_CREATE (fire-and-forget).
     trackEvent({
