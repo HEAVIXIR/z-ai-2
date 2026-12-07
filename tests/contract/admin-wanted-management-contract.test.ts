@@ -24,11 +24,11 @@ describe("dedicated admin BuyRequest management", () => {
     expect(source).toContain('action(r.id, "fulfill")');
     expect(source).toContain("pageSize = 25");
     expect(source).toContain("setTotal(Number(json.total) || 0)");
-    expect(source).toContain("set("budgetMin"");
-    expect(source).toContain("set("budgetMax"");
-    expect(source).toContain("set("adminNotes"");
-    expect(source).toContain("set("quantity"");
-    expect(source).toContain("set("expiresAt"");
+    expect(source).toContain('set("budgetMin"');
+    expect(source).toContain('set("budgetMax"');
+    expect(source).toContain('set("adminNotes"');
+    expect(source).toContain('set("quantity"');
+    expect(source).toContain('set("expiresAt"');
   });
 
   it("persists validated admin-edited request metadata without allowing direct status writes", () => {
