@@ -6,6 +6,7 @@ import { checkCsrf } from "@/lib/csrf";
 import { rateLimit, retryAfterSeconds } from "@/lib/rate-limit";
 import { SELL_IN_7_DAYS_CREATE, SELL_IN_7_DAYS_TRACK } from "@/lib/rate-limit-presets";
 import { getClientIp, rateLimitKey } from "@/lib/request-context";
+import { validateListingAttributeValues } from "@/lib/listing-attributes";
 import {
   createSellIn7DaysTrackingCode,
   toPublicSellIn7DaysTracking,
