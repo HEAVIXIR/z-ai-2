@@ -116,33 +116,39 @@ function EditModal({ request, onClose, onSaved }: { request: BuyRequest; onClose
   const save = async () => {
     setSaving(true);
     try {
+      const intent = form.intent || form.transaction;
       const res = await fetch(`/api/admin/requests/${request.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({
           title: form.title,
           description: form.description,
           category: form.category,
           brandPref: form.brandPref,
-          transaction: form.transaction,
+          intent,
+          transaction: intent,
+          modelName: form.modelName,
+          quantity: form.quantity,
           budgetMin: form.budgetMin,
           budgetMax: form.budgetMax,
           city: form.city,
           deadline: form.deadline,
+          expiresAt: form.expiresAt || null,
           verified: form.verified,
           requesterName: form.requesterName,
           requesterPhone: form.requesterPhone,
           adminNotes: form.adminNotes,
         }),
       });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        alert(err?.error ?? "ذخیره ناموفق بود.");
-        return;
-      }
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result?.error ?? "ذخیره ناموفق بود.");
       onSaved();
-    } catch {}
-    setSaving(false);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "ذخیره ناموفق بود.");
+    } finally {
+      setSaving(false);
+    }
   };
   const inputCls = "h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-800 outline-none focus:border-[#F58220]";
   const labelCls = "mb-1.5 block text-xs font-bold text-zinc-500";
@@ -155,12 +161,14 @@ function EditModal({ request, onClose, onSaved }: { request: BuyRequest; onClose
           <div><label className={labelCls}>عنوان</label><input value={form.title || ""} onChange={(e) => set("title", e.target.value)} className={inputCls} /></div>
           <div><label className={labelCls}>توضیحات</label><textarea value={form.description || ""} onChange={(e) => set("description", e.target.value)} rows={3} className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-800 outline-none focus:border-[#F58220]" /></div>
           <div className="grid grid-cols-2 gap-3"><div><label className={labelCls}>دسته</label><input value={form.category || ""} onChange={(e) => set("category", e.target.value)} className={inputCls} /></div><div><label className={labelCls}>برند موردنظر</label><input value={form.brandPref || ""} onChange={(e) => set("brandPref", e.target.value)} className={inputCls} /></div></div>
+          <div className="grid grid-cols-2 gap-3"><div><label className={labelCls}>مدل</label><input value={form.modelName || ""} onChange={(e) => set("modelName", e.target.value)} className={inputCls} /></div><div><label className={labelCls}>تعداد</label><input type="number" min="1" max="10000" value={form.quantity ?? ""} onChange={(e) => set("quantity", e.target.value)} className={inputCls} dir="ltr" /></div></div>
           <div className="grid grid-cols-2 gap-3"><div><label className={labelCls}>بودجه حداقل</label><input value={form.budgetMin || ""} onChange={(e) => set("budgetMin", e.target.value)} className={inputCls} dir="ltr" /></div><div><label className={labelCls}>بودجه حداکثر</label><input value={form.budgetMax || ""} onChange={(e) => set("budgetMax", e.target.value)} className={inputCls} dir="ltr" /></div></div>
-          <div className="grid grid-cols-2 gap-3"><div><label className={labelCls}>شهر</label><input value={form.city || ""} onChange={(e) => set("city", e.target.value)} className={inputCls} /></div><div><label className={labelCls}>زمان</label><input value={form.deadline || ""} onChange={(e) => set("deadline", e.target.value)} className={inputCls} /></div></div>
+          <div className="grid grid-cols-2 gap-3"><div><label className={labelCls}>شهر</label><input value={form.city || ""} onChange={(e) => set("city", e.target.value)} className={inputCls} /></div><div><label className={labelCls}>مهلت پاسخ</label><input value={form.deadline || ""} onChange={(e) => set("deadline", e.target.value)} className={inputCls} /></div></div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className={labelCls}>نوع تقاضا</label><select value={form.transaction} onChange={(e) => set("transaction", e.target.value)} className={inputCls}><option value="SALE">خرید</option><option value="RENT">اجاره</option><option value="SALE_AND_RENT">خرید/اجاره</option><option value="SERVICE_REQUEST">خدمات</option></select></div>
-            <div><label className={labelCls}>وضعیت (تنها از طریق دکمه‌های عملیات)</label><div className={`flex h-10 items-center justify-center rounded-xl px-3 text-sm font-bold ${statusCfg.cls}`}>{statusCfg.label}</div></div>
+            <div><label className={labelCls}>نوع تقاضا</label><select value={form.intent || form.transaction} onChange={(e) => { set("intent", e.target.value); set("transaction", e.target.value); }} className={inputCls}><option value="SALE">خرید</option><option value="RENT">اجاره</option><option value="SALE_AND_RENT">خرید/اجاره</option><option value="SERVICE_REQUEST">خدمات</option></select></div>
+            <div><label className={labelCls}>انقضای انتشار</label><input type="date" value={String(form.expiresAt || "").slice(0, 10)} onChange={(e) => set("expiresAt", e.target.value ? new Date(`${e.target.value}T23:59:59`).toISOString() : null)} className={inputCls} /></div>
           </div>
+          <div><label className={labelCls}>وضعیت (تنها از طریق دکمه‌های عملیات)</label><div className={`flex h-10 items-center justify-center rounded-xl px-3 text-sm font-bold ${statusCfg.cls}`}>{statusCfg.label}</div></div>
           <div className="grid grid-cols-2 gap-3"><div><label className={labelCls}>نام درخواست‌کننده</label><input value={form.requesterName || ""} onChange={(e) => set("requesterName", e.target.value)} className={inputCls} /></div><div><label className={labelCls}>شماره تماس</label><input value={form.requesterPhone || ""} onChange={(e) => set("requesterPhone", e.target.value)} className={inputCls} dir="ltr" /></div></div>
           <div><label className={labelCls}>یادداشت مدیر</label><textarea value={form.adminNotes || ""} onChange={(e) => set("adminNotes", e.target.value)} rows={2} className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-800 outline-none focus:border-[#F58220]" /></div>
           <label className="flex items-center gap-2 text-sm font-bold text-zinc-600"><input type="checkbox" checked={form.verified} onChange={(e) => set("verified", e.target.checked)} className="h-4 w-4 accent-teal-500" /><Star className="h-4 w-4 text-teal-500" />درخواست تأییدشده</label>
