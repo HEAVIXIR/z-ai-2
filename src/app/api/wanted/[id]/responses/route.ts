@@ -92,8 +92,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const body = await req.json().catch(() => ({}));
     const { price, currency, deliveryDays, notes, validityUntil } = body;
 
-    const normalizedPrice = String(price ?? "").replace(/[^\\d]/g, "");
-    if (!/^\\d+$/.test(normalizedPrice) || BigInt(normalizedPrice || "0") <= 0n) {
+    const normalizedPrice = String(price ?? "").replace(/[^\d]/g, "");
+    if (!/^\d+$/.test(normalizedPrice) || BigInt(normalizedPrice || "0") <= 0n) {
       return NextResponse.json({ error: "A positive price is required" }, { status: 400 });
     }
     const normalizedDeliveryDays = deliveryDays === null || deliveryDays === undefined || deliveryDays === "" ? null : Number(deliveryDays);
@@ -116,7 +116,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       data: {
         rfqId: rfq.id,
         sellerId: userId,
-        price: BigInt(String(price).replace(/[^\d]/g, "")),
+        price: BigInt(normalizedPrice),
         currency: currency || "IRR",
         deliveryDays: normalizedDeliveryDays,
         notes: notes ? String(notes).slice(0, 1000) : null,
