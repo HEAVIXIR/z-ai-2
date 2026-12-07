@@ -484,70 +484,94 @@ export async function POST(req: Request) {
     }
 
     const isServiceTransaction = ["SERVICE_REQUEST", "SERVICE_OFFER"].includes(transactionType.key);
-    let selectedServiceType: { id: string; key: string } | null = null;
-    if (isServiceTransaction) {
-      if (!body.serviceTypeId) {
-        return NextResponse.json({ error: "انتخاب نوع خدمت الزامی است." }, { status: 400 });
-      }
-      selectedServiceType = await db.serviceType.findFirst({
-        where: { id: String(body.serviceTypeId), active: true },
-        select: { id: true, key: true },
-      });
-      if (!selectedServiceType) {
-        return NextResponse.json({ error: "نوع خدمت انتخاب‌شده معتبر یا فعال نیست." }, { status: 400 });
-      }
-    } else if (body.serviceTypeId) {
+    if (isServiceTransaction && !body.serviceTypeId) {
+      return NextResponse.json({ error: "انتخاب نوع خدمت الزامی است." }, { status: 400 });
+    }
+    if (!isServiceTransaction && body.serviceTypeId) {
       return NextResponse.json({ error: "نوع خدمت فقط برای ثبت خدمات قابل استفاده است." }, { status: 400 });
     }
 
-    if (body.categoryId) {
-      const expectedLayer = categoryLayerForTransactionType(transactionType.key);
-      const category = await db.category.findFirst({
+    // Service type and category are independent reads. Start both together,
+    // but inspect their settled results in the original validation order so
+    // invalid service/category input keeps its established HTTP response.
+    const expectedLayer = categoryLayerForTransactionType(transactionType.key);
+    const [serviceTypeResult, categoryResult] = await Promise.allSettled([
+      isServiceTransaction
+        ? db.serviceType.findFirst({
+            where: { id: String(body.serviceTypeId), active: true },
+            select: { id: true, key: true },
+          })
+        : Promise.resolve(null),
+      db.category.findFirst({
         where: { id: String(body.categoryId), active: true },
         select: {
           id: true,
           layer: true,
           children: { where: { active: true }, select: { id: true }, take: 1 },
         },
-      });
-      if (!category) {
-        return NextResponse.json({ error: "دسته‌بندی انتخاب‌شده معتبر یا فعال نیست." }, { status: 400 });
-      }
-      if (category.children.length > 0) {
-        return NextResponse.json(
-          { error: "فقط انتخاب آخرین زیرشاخه برای ثبت آگهی مجاز است." },
-          { status: 400 },
-        );
-      }
-      if (category.layer !== expectedLayer) {
-        return NextResponse.json(
-          { error: "دسته‌بندی با نوع آگهی انتخاب‌شده سازگار نیست." },
-          { status: 400 },
-        );
-      }
+      }),
+    ]);
+    if (serviceTypeResult.status === "rejected") throw serviceTypeResult.reason;
+    const selectedServiceType = serviceTypeResult.value;
+    if (isServiceTransaction && !selectedServiceType) {
+      return NextResponse.json({ error: "نوع خدمت انتخاب‌شده معتبر یا فعال نیست." }, { status: 400 });
+    }
+    if (categoryResult.status === "rejected") throw categoryResult.reason;
+    const category = categoryResult.value;
+    if (!category) {
+      return NextResponse.json({ error: "دسته‌بندی انتخاب‌شده معتبر یا فعال نیست." }, { status: 400 });
+    }
+    if (category.children.length > 0) {
+      return NextResponse.json(
+        { error: "فقط انتخاب آخرین زیرشاخه برای ثبت آگهی مجاز است." },
+        { status: 400 },
+      );
+    }
+    if (category.layer !== expectedLayer) {
+      return NextResponse.json(
+        { error: "دسته‌بندی با نوع آگهی انتخاب‌شده سازگار نیست." },
+        { status: 400 },
+      );
     }
 
-    if (body.brandId) {
-      const brand = await db.brand.findUnique({
-        where: { id: String(body.brandId) },
-        select: { id: true, active: true, status: true },
-      });
-      if (!isBrandSelectable(brand)) {
-        return NextResponse.json({ error: "برند انتخاب‌شده معتبر یا فعال نیست." }, { status: 400 });
-      }
+    // Image entitlements, brand/model validation, and the active-listing
+    // count are independent reads after the canonical category is validated.
+    // Run them together, then preserve the original error/validation order.
+    const activeListingWhere = {
+      sellerId: user.id,
+      listingType: { in: [...SUPPLY_LISTING_TYPES] },
+      status: { in: ["PENDING", "PUBLISHED", "SCHEDULED"] },
+    };
+    const [brandResult, modelResult, imagePolicyResult, activeCountResult] = await Promise.allSettled([
+      body.brandId
+        ? db.brand.findUnique({
+            where: { id: String(body.brandId) },
+            select: { id: true, active: true, status: true },
+          })
+        : Promise.resolve(null),
+      body.modelId
+        ? db.productModel.findUnique({
+            where: { id: String(body.modelId) },
+            select: {
+              id: true,
+              brandId: true,
+              categoryId: true,
+              status: true,
+              modelCategories: { select: { categoryId: true } },
+            },
+          })
+        : Promise.resolve(null),
+      getListingImagePolicy(user.id),
+      db.listing.count({ where: activeListingWhere }),
+    ]);
+    if (brandResult.status === "rejected") throw brandResult.reason;
+    const brand = brandResult.value;
+    if (body.brandId && !isBrandSelectable(brand)) {
+      return NextResponse.json({ error: "برند انتخاب‌شده معتبر یا فعال نیست." }, { status: 400 });
     }
-
+    if (modelResult.status === "rejected") throw modelResult.reason;
+    const model = modelResult.value;
     if (body.modelId) {
-      const model = await db.productModel.findUnique({
-        where: { id: String(body.modelId) },
-        select: {
-          id: true,
-          brandId: true,
-          categoryId: true,
-          status: true,
-          modelCategories: { select: { categoryId: true } },
-        },
-      });
       if (!model || model.status !== "ACTIVE") {
         return NextResponse.json({ error: "مدل انتخاب‌شده معتبر یا فعال نیست." }, { status: 400 });
       }
@@ -561,25 +585,15 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "مدل انتخاب‌شده به دسته‌بندی آگهی متصل نیست." }, { status: 400 });
       }
     }
-
-    // Image entitlements are resolved from the authenticated subscription.
-    // Never trust client tier fields or silently truncate a submitted list.
-    const imagePolicy = await getListingImagePolicy(user.id);
-    // Active listings include moderation-pending, published, and scheduled supply posts.
-    // WANTED requests are stored separately and never consume this Listing quota.
-    const activeListingWhere = {
-      sellerId: user.id,
-      listingType: { in: [...SUPPLY_LISTING_TYPES] },
-      status: { in: ["PENDING", "PUBLISHED", "SCHEDULED"] },
-    };
-    if (imagePolicy.maxListings > 0) {
-      const activeListingCount = await db.listing.count({ where: activeListingWhere });
-      if (activeListingCount >= imagePolicy.maxListings) {
-        return NextResponse.json(
-          { error: `سقف ${imagePolicy.maxListings} آگهی فعال پلن شما تکمیل شده است. برای ثبت آگهی جدید، ابتدا یکی از آگهی‌های فعال را ببندید یا پلن خود را ارتقا دهید.`, code: "ACTIVE_LISTING_LIMIT_REACHED", limit: imagePolicy.maxListings, current: activeListingCount },
-          { status: 403 },
-        );
-      }
+    if (imagePolicyResult.status === "rejected") throw imagePolicyResult.reason;
+    const imagePolicy = imagePolicyResult.value;
+    if (activeCountResult.status === "rejected") throw activeCountResult.reason;
+    const activeListingCount = activeCountResult.value;
+    if (imagePolicy.maxListings > 0 && activeListingCount >= imagePolicy.maxListings) {
+      return NextResponse.json(
+        { error: `سقف ${imagePolicy.maxListings} آگهی فعال پلن شما تکمیل شده است. برای ثبت آگهی جدید، ابتدا یکی از آگهی‌های فعال را ببندید یا پلن خود را ارتقا دهید.`, code: "ACTIVE_LISTING_LIMIT_REACHED", limit: imagePolicy.maxListings, current: activeListingCount },
+        { status: 403 },
+      );
     }
     const rawImages = Array.isArray(body.images) ? body.images : [];
     const rawAssetIds = Array.isArray(body.assetIds) ? body.assetIds : [];
@@ -660,26 +674,32 @@ export async function POST(req: Request) {
     const requestedCityId = body.cityId ? String(body.cityId) : null;
     const requestedCountryId = body.countryId ? String(body.countryId) : null;
 
-    const selectedCity = requestedCityId
-      ? await db.city.findUnique({
-          where: { id: requestedCityId },
-          select: {
-            id: true,
-            name: true,
-            province: { select: { id: true, name: true, countryId: true } },
-          },
-        })
-      : null;
+    const [cityResult, provinceResult] = await Promise.allSettled([
+      requestedCityId
+        ? db.city.findUnique({
+            where: { id: requestedCityId },
+            select: {
+              id: true,
+              name: true,
+              province: { select: { id: true, name: true, countryId: true } },
+            },
+          })
+        : Promise.resolve(null),
+      requestedProvinceId
+        ? db.province.findUnique({
+            where: { id: requestedProvinceId },
+            select: { id: true, name: true, countryId: true },
+          })
+        : Promise.resolve(null),
+    ]);
+    if (cityResult.status === "rejected") throw cityResult.reason;
+    const selectedCity = cityResult.value;
     if (requestedCityId && !selectedCity) {
       return NextResponse.json({ error: "شهر انتخاب‌شده معتبر نیست." }, { status: 400 });
     }
-
-    const selectedProvince = requestedProvinceId
-      ? await db.province.findUnique({
-          where: { id: requestedProvinceId },
-          select: { id: true, name: true, countryId: true },
-        })
-      : selectedCity?.province ?? null;
+    if (provinceResult.status === "rejected") throw provinceResult.reason;
+    const requestedProvince = provinceResult.value;
+    const selectedProvince = requestedProvince ?? selectedCity?.province ?? null;
     if (requestedProvinceId && !selectedProvince) {
       return NextResponse.json({ error: "استان انتخاب‌شده معتبر نیست." }, { status: 400 });
     }
@@ -728,48 +748,52 @@ export async function POST(req: Request) {
     if (requestedCountryId && selectedProvince && requestedCountryId !== selectedProvince.countryId) {
       return NextResponse.json({ error: "استان با کشور انتخاب‌شده مطابقت ندارد." }, { status: 400 });
     }
-    if (resolvedCountryId) {
-      const country = await db.country.findUnique({
-        where: { id: resolvedCountryId },
-        select: { id: true },
-      });
-      if (!country) {
-        return NextResponse.json({ error: "کشور انتخاب‌شده معتبر نیست." }, { status: 400 });
-      }
-    }
-
-    // A caller may associate a listing with a company only when that company
-    // is active and the authenticated user is actually linked to it.
+    // Country, company membership, and dynamic-attribute validation are
+    // independent once the canonical province/city hierarchy is resolved.
     const companyId = body.companyId ? String(body.companyId) : null;
-    if (companyId) {
-      const membership = await db.company.findFirst({
-        where: {
-          id: companyId,
-          status: "ACTIVE",
-          users: { some: { id: user.id } },
+    const [countryResult, membershipResult, attributeValidationResult] = await Promise.allSettled([
+      resolvedCountryId
+        ? db.country.findUnique({
+            where: { id: resolvedCountryId },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+      companyId
+        ? db.company.findFirst({
+            where: {
+              id: companyId,
+              status: "ACTIVE",
+              users: { some: { id: user.id } },
+            },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+      validateListingAttributeValues(
+        db,
+        {
+          categoryId: body.categoryId ? String(body.categoryId) : null,
+          modelId: body.modelId ? String(body.modelId) : null,
         },
-        select: { id: true },
-      });
-      if (!membership) {
-        return NextResponse.json({ error: "شما مجاز به ثبت آگهی برای این شرکت نیستید." }, { status: 403 });
-      }
+        Array.isArray(body.attributeValues) ? body.attributeValues : [],
+        false,
+        true,
+      ),
+    ]);
+    if (countryResult.status === "rejected") throw countryResult.reason;
+    if (resolvedCountryId && !countryResult.value) {
+      return NextResponse.json({ error: "کشور انتخاب‌شده معتبر نیست." }, { status: 400 });
     }
-
-    const serialNumber = String(body.serialNumber ?? "").trim();
-
-    const attributeValidation = await validateListingAttributeValues(
-      db,
-      {
-        categoryId: body.categoryId ? String(body.categoryId) : null,
-        modelId: body.modelId ? String(body.modelId) : null,
-      },
-      Array.isArray(body.attributeValues) ? body.attributeValues : [],
-      false,
-      true,
-    );
+    if (membershipResult.status === "rejected") throw membershipResult.reason;
+    if (companyId && !membershipResult.value) {
+      return NextResponse.json({ error: "شما مجاز به ثبت آگهی برای این شرکت نیستید." }, { status: 403 });
+    }
+    if (attributeValidationResult.status === "rejected") throw attributeValidationResult.reason;
+    const attributeValidation = attributeValidationResult.value;
     if (!attributeValidation.ok) {
       return NextResponse.json({ error: attributeValidation.error }, { status: 400 });
     }
+
+    const serialNumber = String(body.serialNumber ?? "").trim();
 
 
     // Domain-specific records are validated before opening the transaction and
