@@ -240,6 +240,16 @@ describe("Cloudflare Next build descriptor diagnostics", () => {
     expect(wrapper).toContain("preview-version-worker-gate");
   });
 
+  it("provides local-only OpenNext cache bindings to the credential-free runtime proof", () => {
+    const runner = read("scripts/run-opennext-runtime-proof.mjs");
+    expect(runner).toContain('binding: "NEXT_INC_CACHE_KV"');
+    expect(runner).toContain('binding: "NEXT_TAG_CACHE_D1"');
+    expect(runner).toContain('binding: "WORKER_SELF_REFERENCE"');
+    expect(runner).toContain("Wrangler locally");
+    expect(runner).toContain("without --remote or Cloudflare");
+    expect(runner).not.toContain('"--remote"');
+  });
+
   it("disables database backup execution in the Preview Worker", () => {
     const backup = read("src/app/api/admin/backup/route.ts");
     expect(backup).toContain("HEAVIX_BACKUP_EXECUTION_ENABLED");
