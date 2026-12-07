@@ -1,10 +1,10 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
-import { Flame, Search, Loader2, Star, Trash2, Pencil, X, Save, Phone, CheckCircle2, Rocket } from "lucide-react";
+import { Flame, Search, Loader2, Star, Trash2, Pencil, X, Save, Phone, CheckCircle2, Rocket, Ban, Lock, ChevronLeft, ChevronRight } from "lucide-react";
 import { toFa } from "@/lib/format";
 import Image from "next/image";
 
-type BuyRequest = { id: string; title: string; description: string | null; category: string | null; brandPref: string | null; transaction: string; budgetMin: string | null; budgetMax: string | null; city: string | null; deadline: string | null; status: string; verified: boolean; viewCount: number; requesterName: string | null; requesterPhone: string | null; adminNotes: string | null; createdAt: string; images?: Array<{ id: string; url: string; alt: string | null; isPrimary: boolean; sortOrder: number }> };
+type BuyRequest = { id: string; title: string; description: string | null; category: string | null; brandPref: string | null; transaction: string; intent?: string | null; modelName?: string | null; quantity?: number | null; budgetMin: string | null; budgetMax: string | null; city: string | null; deadline: string | null; expiresAt?: string | null; status: string; verified: boolean; viewCount: number; requesterName: string | null; requesterPhone: string | null; adminNotes: string | null; createdAt: string; images?: Array<{ id: string; url: string; alt: string | null; isPrimary: boolean; sortOrder: number }> };
 // P0-7: PENDING is now a first-class lifecycle state. The admin review
 // queue filters by it, the dashboard counts it, and the approve button
 // publishes PENDING rows.
@@ -13,8 +13,10 @@ const STATUS_CFG: Record<string,{label:string;cls:string}> = {
   ACTIVE: { label: "فعال", cls: "bg-emerald-100 text-emerald-700" },
   FULFILLED: { label: "برآورده‌شده", cls: "bg-blue-100 text-blue-700" },
   CLOSED: { label: "بسته‌شده", cls: "bg-zinc-100 text-zinc-500" },
+  REJECTED: { label: "ردشده", cls: "bg-red-100 text-red-700" },
+  EXPIRED: { label: "منقضی", cls: "bg-zinc-100 text-zinc-500" },
 };
-const STATUS_FILTERS = ["", "PENDING", "ACTIVE", "FULFILLED", "CLOSED"];
+const STATUS_FILTERS = ["", "PENDING", "ACTIVE", "FULFILLED", "CLOSED", "REJECTED", "EXPIRED"];
 
 export default function AdminRequestsPage() {
   const [requests, setRequests] = useState<BuyRequest[]>([]);
@@ -22,6 +24,9 @@ export default function AdminRequestsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const pageSize = 25;
   const [editing, setEditing] = useState<BuyRequest | null>(null);
   const [showModal, setShowModal] = useState(false);
 
@@ -31,12 +36,14 @@ export default function AdminRequestsPage() {
       const params = new URLSearchParams();
       if (search) params.set("q", search);
       if (statusFilter) params.set("status", statusFilter);
-      const res = await fetch(`/api/admin/requests?${params}`);
+      params.set("limit", String(pageSize));
+      params.set("offset", String((page - 1) * pageSize));
+      const res = await fetch(`/api/admin/requests?${params}`, { credentials: "same-origin" });
       const json = await res.json();
-      if (json.success) { setRequests(json.data || []); setStats(json.stats); }
+      if (json.success) { setRequests(json.data || []); setStats(json.stats); setTotal(Number(json.total) || 0); }
     } catch {}
     setLoading(false);
-  }, [search, statusFilter]);
+  }, [search, statusFilter, page]);
   useEffect(() => { load(); }, [load]);
 
   // P0-7: approve publishes a PENDING request via the canonical
@@ -45,21 +52,33 @@ export default function AdminRequestsPage() {
   // PENDING rows.
   const action = async (id: string, act: string) => {
     try {
-      const res = await fetch(`/api/admin/requests/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: act }) });
+      const res = await fetch(`/api/admin/requests/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ action: act }),
+      });
+      const result = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        alert(err?.error ?? "عملیات ناموفق بود.");
+        alert(result?.error ?? "عملیات ناموفق بود.");
+        return;
       }
-      load();
-    } catch {}
+      await load();
+    } catch {
+      alert("ارتباط با سامانه برقرار نشد. دوباره تلاش کنید.");
+    }
   };
-  const remove = async (id: string) => { if (!confirm("حذف این درخواست؟")) return; await fetch(`/api/admin/requests/${id}`, { method: "DELETE" }); load(); };
+  const remove = async (id: string) => {
+    if (!confirm("این درخواست بسته و از فهرست فعال خارج شود؟ سوابق آن حفظ خواهد شد.")) return;
+    await action(id, "close");
+  };
   const fmtPrice = (p: string | null) => { if (!p) return "—"; const n = Number(p); return isNaN(n) ? "—" : n.toLocaleString("fa-IR"); };
   const statusLabel = (s: string) => STATUS_CFG[s]?.label ?? s;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
   return (
     <div className="space-y-6">
-      <div><h1 className="flex items-center gap-2 text-2xl font-black text-zinc-900"><Flame className="h-6 w-6 text-[#F58220]" />درخواست‌های خرید (HEAVIX Wanted)</h1><p className="mt-1 text-sm text-zinc-500">{stats?.total ?? 0} درخواست کل</p></div>
+      <div><h1 className="flex items-center gap-2 text-2xl font-black text-zinc-900"><Flame className="h-6 w-6 text-[#F58220]" />درخواست‌های بازار (مدیریت تقاضا)</h1><p className="mt-1 text-sm text-zinc-500">{stats?.total ?? 0} درخواست کل</p></div>
       {stats && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
           <div className="rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm"><p className="text-xl font-black text-zinc-900">{toFa(stats.total)}</p><p className="text-[11px] text-zinc-500">کل</p></div>
@@ -76,9 +95,16 @@ export default function AdminRequestsPage() {
       </div>
       {loading ? <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-[#F58220]" /></div> : (
         <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
-          <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="border-b border-zinc-200 bg-zinc-50 text-zinc-500"><tr><th className="px-4 py-3 text-right font-bold">درخواست</th><th className="px-4 py-3 text-center font-bold">نوع</th><th className="px-4 py-3 text-right font-bold">بودجه</th><th className="px-4 py-3 text-center font-bold">تماس</th><th className="px-4 py-3 text-center font-bold">وضعیت</th><th className="px-4 py-3 text-center font-bold">عملیات</th></tr></thead><tbody className="divide-y divide-zinc-100">{requests.map((r) => { const sCfg = STATUS_CFG[r.status] ?? { label: r.status, cls: "bg-zinc-100 text-zinc-500" }; return (<tr key={r.id} className="transition hover:bg-zinc-50"><td className="px-4 py-3"><p className="flex items-center gap-1 font-bold text-zinc-800">{r.verified && <Star className="h-3 w-3 fill-teal-500 text-teal-500" />}{r.title}</p><p className="mt-0.5 truncate text-[11px] text-zinc-400">{r.category ?? "—"} · {r.brandPref ?? "—"} · {r.city ?? "—"}{r.deadline && ` · ${r.deadline}`}</p>{r.description && <p className="mt-1 line-clamp-1 text-[11px] text-zinc-300">{r.description}</p>}{!!r.images?.length && <div className="mt-2 flex flex-wrap gap-2" aria-label="تصاویر درخواست">{r.images.map((image) => <a key={image.id} href={image.url} target="_blank" rel="noreferrer" title={image.alt ?? "تصویر درخواست"} className="relative h-14 w-14 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100"><Image src={image.url} alt={image.alt ?? "تصویر درخواست"} fill sizes="56px" className="object-cover" unoptimized /></a>)}</div>}</td><td className="px-4 py-3 text-center"><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${r.transaction === "RENT" ? "bg-blue-100 text-blue-700" : r.transaction === "SALE_AND_RENT" ? "bg-purple-100 text-purple-700" : r.transaction === "SERVICE_REQUEST" ? "bg-sky-100 text-sky-700" : "bg-[#F58220]/10 text-[#F58220]"}`}>{r.transaction === "RENT" ? "اجاره" : r.transaction === "SALE_AND_RENT" ? "خرید/اجاره" : r.transaction === "SERVICE_REQUEST" ? "خدمات" : "خرید"}</span></td><td className="px-4 py-3 text-xs font-bold text-zinc-700">{r.budgetMin || r.budgetMax ? <span>{r.budgetMin && fmtPrice(r.budgetMin)}{r.budgetMin && r.budgetMax && " — "}{r.budgetMax && fmtPrice(r.budgetMax)}<span className="text-[10px] text-zinc-400"> ت</span></span> : "—"}</td><td className="px-4 py-3 text-center">{r.requesterPhone ? <a href={`tel:${r.requesterPhone}`} dir="ltr" className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2 py-0.5 text-[11px] font-mono font-bold text-zinc-700 hover:bg-[#F58220]/10 hover:text-[#F58220]"><Phone className="h-3 w-3" />{r.requesterPhone}</a> : <span className="text-zinc-300">—</span>}</td><td className="px-4 py-3 text-center"><span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${sCfg.cls}`}>{sCfg.label}</span></td><td className="px-4 py-3"><div className="flex items-center justify-center gap-1">{r.status === "PENDING" && (<button onClick={() => action(r.id, "approve")} className="flex h-7 w-7 items-center justify-center rounded-lg text-sky-500 transition hover:bg-sky-50" title="تأیید و انتشار"><Rocket className="h-3.5 w-3.5" /></button>)}<button onClick={() => action(r.id, r.verified ? "unverify" : "verify")} className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${r.verified ? "text-teal-500" : "text-zinc-300 hover:text-teal-500"}`} title={r.verified ? "حذف تأیید" : "تأیید درخواست"}><Star className="h-3.5 w-3.5" /></button><button onClick={() => action(r.id, "fulfill")} className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-blue-50 hover:text-blue-500" title="برآورده‌شده"><CheckCircle2 className="h-3.5 w-3.5" /></button><button onClick={() => { setEditing(r); setShowModal(true); }} className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-[#F58220]/10 hover:text-[#F58220]" title="ویرایش"><Pencil className="h-3.5 w-3.5" /></button><button onClick={() => remove(r.id)} className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-red-50 hover:text-red-500" title="حذف"><Trash2 className="h-3.5 w-3.5" /></button></div></td></tr>);})}{requests.length === 0 && <tr><td colSpan={6} className="px-4 py-16 text-center text-zinc-400">درخواستی یافت نشد.</td></tr>}</tbody></table></div>
+          <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="border-b border-zinc-200 bg-zinc-50 text-zinc-500"><tr><th className="px-4 py-3 text-right font-bold">درخواست</th><th className="px-4 py-3 text-center font-bold">نوع</th><th className="px-4 py-3 text-right font-bold">بودجه</th><th className="px-4 py-3 text-center font-bold">تماس</th><th className="px-4 py-3 text-center font-bold">وضعیت</th><th className="px-4 py-3 text-center font-bold">عملیات</th></tr></thead><tbody className="divide-y divide-zinc-100">{requests.map((r) => { const sCfg = STATUS_CFG[r.status] ?? { label: r.status, cls: "bg-zinc-100 text-zinc-500" }; return (<tr key={r.id} className="transition hover:bg-zinc-50"><td className="px-4 py-3"><p className="flex items-center gap-1 font-bold text-zinc-800">{r.verified && <Star className="h-3 w-3 fill-teal-500 text-teal-500" />}{r.title}</p><p className="mt-0.5 truncate text-[11px] text-zinc-400">{r.category ?? "—"} · {r.brandPref ?? "—"} · {r.city ?? "—"}{r.deadline && ` · ${r.deadline}`}</p>{r.description && <p className="mt-1 line-clamp-1 text-[11px] text-zinc-300">{r.description}</p>}{!!r.images?.length && <div className="mt-2 flex flex-wrap gap-2" aria-label="تصاویر درخواست">{r.images.map((image) => <a key={image.id} href={image.url} target="_blank" rel="noreferrer" title={image.alt ?? "تصویر درخواست"} className="relative h-14 w-14 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100"><Image src={image.url} alt={image.alt ?? "تصویر درخواست"} fill sizes="56px" className="object-cover" unoptimized /></a>)}</div>}</td><td className="px-4 py-3 text-center"><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${r.transaction === "RENT" ? "bg-blue-100 text-blue-700" : r.transaction === "SALE_AND_RENT" ? "bg-purple-100 text-purple-700" : r.transaction === "SERVICE_REQUEST" ? "bg-sky-100 text-sky-700" : "bg-[#F58220]/10 text-[#F58220]"}`}>{r.transaction === "RENT" ? "اجاره" : r.transaction === "SALE_AND_RENT" ? "خرید/اجاره" : r.transaction === "SERVICE_REQUEST" ? "خدمات" : "خرید"}</span></td><td className="px-4 py-3 text-xs font-bold text-zinc-700">{r.budgetMin || r.budgetMax ? <span>{r.budgetMin && fmtPrice(r.budgetMin)}{r.budgetMin && r.budgetMax && " — "}{r.budgetMax && fmtPrice(r.budgetMax)}<span className="text-[10px] text-zinc-400"> ت</span></span> : "—"}</td><td className="px-4 py-3 text-center">{r.requesterPhone ? <a href={`tel:${r.requesterPhone}`} dir="ltr" className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2 py-0.5 text-[11px] font-mono font-bold text-zinc-700 hover:bg-[#F58220]/10 hover:text-[#F58220]"><Phone className="h-3 w-3" />{r.requesterPhone}</a> : <span className="text-zinc-300">—</span>}</td><td className="px-4 py-3 text-center"><span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${sCfg.cls}`}>{sCfg.label}</span></td><td className="px-4 py-3"><div className="flex items-center justify-center gap-1">{r.status === "PENDING" && (<><button onClick={() => action(r.id, "approve")} className="flex h-7 w-7 items-center justify-center rounded-lg text-sky-500 transition hover:bg-sky-50" title="تأیید و انتشار"><Rocket className="h-3.5 w-3.5" /></button><button onClick={() => action(r.id, "reject")} className="flex h-7 w-7 items-center justify-center rounded-lg text-red-400 transition hover:bg-red-50 hover:text-red-600" title="رد درخواست"><Ban className="h-3.5 w-3.5" /></button></>)}{!["CLOSED", "FULFILLED", "REJECTED", "EXPIRED"].includes(r.status) && <button onClick={() => action(r.id, r.verified ? "unverify" : "verify")} className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${r.verified ? "text-teal-500" : "text-zinc-300 hover:text-teal-500"}`} title={r.verified ? "حذف تأیید" : "تأیید درخواست"}><Star className="h-3.5 w-3.5" /></button>}{r.status === "ACTIVE" && <><button onClick={() => action(r.id, "fulfill")} className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-blue-50 hover:text-blue-500" title="برآورده‌شده"><CheckCircle2 className="h-3.5 w-3.5" /></button><button onClick={() => action(r.id, "close")} className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700" title="بستن درخواست"><Lock className="h-3.5 w-3.5" /></button></>}{!["CLOSED", "FULFILLED", "REJECTED", "EXPIRED"].includes(r.status) && <button onClick={() => { setEditing(r); setShowModal(true); }} className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-[#F58220]/10 hover:text-[#F58220]" title="ویرایش"><Pencil className="h-3.5 w-3.5" /></button>}</div></td></tr>);})}{requests.length === 0 && <tr><td colSpan={6} className="px-4 py-16 text-center text-zinc-400">درخواستی یافت نشد.</td></tr>}</tbody></table></div>
         </div>
       )}
+      <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-white px-4 py-3 text-xs text-zinc-500">
+        <span>{toFa(total)} درخواست · صفحه {toFa(page)} از {toFa(pageCount)}</span>
+        <div className="flex items-center gap-2">
+          <button type="button" disabled={page <= 1 || loading} onClick={() => setPage((current) => Math.max(1, current - 1))} className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200 px-3 disabled:opacity-40"><ChevronRight className="h-3.5 w-3.5" />قبلی</button>
+          <button type="button" disabled={page >= pageCount || loading} onClick={() => setPage((current) => Math.min(pageCount, current + 1))} className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200 px-3 disabled:opacity-40">بعدی<ChevronLeft className="h-3.5 w-3.5" /></button>
+        </div>
+      </div>
       {showModal && editing && <EditModal request={editing} onClose={() => setShowModal(false)} onSaved={() => { setShowModal(false); load(); }} />}
     </div>
   );
