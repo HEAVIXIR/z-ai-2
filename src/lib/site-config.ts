@@ -32,7 +32,7 @@ const CLOUDFLARE_PREVIEW_ORIGIN = process.env.HEAVIX_PREVIEW_ORIGIN
 
 const PREVIEW_SITE_URL = IS_VERCEL_PREVIEW
   ? PREVIEW_HOST
-    ? \`https://\${PREVIEW_HOST}\`
+    ? "https://" + PREVIEW_HOST
     : "http://localhost:3000"
   : IS_CLOUDFLARE_PREVIEW
     ? CLOUDFLARE_PREVIEW_ORIGIN || "http://localhost:3000"
@@ -81,7 +81,7 @@ export const SITE_NAME = "هویکس";
 export function absoluteUrl(maybeRelative: string): string {
   if (!maybeRelative) return SITE_BASE_URL;
   if (/^https?:\/\//i.test(maybeRelative)) return maybeRelative;
-  if (maybeRelative.startsWith("//")) return \`https:\${maybeRelative}\`;
-  if (maybeRelative.startsWith("/")) return \`\${SITE_BASE_URL}\${maybeRelative}\`;
-  return \`\${SITE_BASE_URL}/\${maybeRelative}\`;
+  if (maybeRelative.startsWith("//")) return "https:" + maybeRelative;
+  if (maybeRelative.startsWith("/")) return SITE_BASE_URL + maybeRelative;
+  return SITE_BASE_URL + "/" + maybeRelative;
 }
