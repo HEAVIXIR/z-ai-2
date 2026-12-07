@@ -6,8 +6,10 @@ const read = (relativePath: string) =>
   readFileSync(path.join(process.cwd(), relativePath), "utf8");
 
 describe("active transaction type read cache contract", () => {
-  it("uses a shared bounded Next data cache across Worker isolates", () => {
+  it("uses a shared bounded Next data cache backed by the configured Preview KV store", () => {
     const cache = read("src/lib/transaction-type-cache.ts");
+    const openNext = read("open-next.config.ts");
+    const wrangler = read("wrangler.jsonc");
     expect(cache).toContain("unstable_cache(");
     expect(cache).toContain("{ revalidate: 300, tags: [ACTIVE_TRANSACTION_TYPES_CACHE_TAG] }");
     expect(cache).toContain("where: { active: true }");
@@ -15,6 +17,12 @@ describe("active transaction type read cache contract", () => {
     expect(cache).toContain("return readActiveTransactionTypes();");
     expect(cache).not.toContain("CACHE_TTL_MS");
     expect(cache).not.toContain("inFlight");
+    expect(openNext).toContain("incrementalCache: kvIncrementalCache");
+    expect(openNext).toContain("tagCache: kvNextTagCache");
+    expect(openNext).toContain("queue: memoryQueue");
+    expect(wrangler).toContain('"binding": "NEXT_INC_CACHE_KV"');
+    expect(wrangler).toContain('"binding": "NEXT_TAG_CACHE_KV"');
+    expect(wrangler).toContain('"binding": "WORKER_SELF_REFERENCE"');
   });
 
   it("invalidates the shared cache after create, update and delete mutations", () => {
