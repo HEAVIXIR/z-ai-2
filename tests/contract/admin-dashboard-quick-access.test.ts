@@ -14,8 +14,9 @@ describe("admin dashboard quick access", () => {
   it("places Transactions first and exposes Sell in 7 Days", () => {
     expect(quickLinksStart).toBeGreaterThanOrEqual(0);
     expect(quickLinksEnd).toBeGreaterThan(quickLinksStart);
-    expect(quickLinksSource.indexOf('title: "معاملات"')).toBe(quickLinksSource.indexOf("const quickLinks = [") + "const quickLinks = [\n  ".length);
-    expect(quickLinksSource).toContain('href: "/admin/resources/deals"');
+    expect(quickLinksSource).toMatch(
+      /const quickLinks = \[\s*\{\s*title: "معاملات",\s*href: "\/admin\/resources\/deals"/,
+    );
     expect(quickLinksSource).toContain('title: "فروش در ۷ روز"');
     expect(quickLinksSource).toContain('href: "/admin/sell-in-7-days"');
   });
