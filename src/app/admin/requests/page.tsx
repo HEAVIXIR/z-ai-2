@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
-import { Flame, Search, Loader2, Star, Trash2, Pencil, X, Save, Phone, CheckCircle2, Rocket, Ban, Lock, ChevronLeft, ChevronRight } from "lucide-react";
+import { Flame, Search, Loader2, Star, Pencil, X, Save, Phone, CheckCircle2, Rocket, Ban, Lock, ChevronLeft, ChevronRight } from "lucide-react";
 import { toFa } from "@/lib/format";
 import Image from "next/image";
 
@@ -16,7 +16,7 @@ const STATUS_CFG: Record<string,{label:string;cls:string}> = {
   REJECTED: { label: "ردشده", cls: "bg-red-100 text-red-700" },
   EXPIRED: { label: "منقضی", cls: "bg-zinc-100 text-zinc-500" },
 };
-const STATUS_FILTERS = ["", "PENDING", "ACTIVE", "FULFILLED", "CLOSED", "REJECTED", "EXPIRED"];
+const STATUS_FILTERS = ["", "PENDING", "ACTIVE", "FULFILLED", "CLOSED", "REJECTED", "EXPIRED", "CANCELLED"];
 
 export default function AdminRequestsPage() {
   const [requests, setRequests] = useState<BuyRequest[]>([]);
@@ -68,10 +68,6 @@ export default function AdminRequestsPage() {
       alert("ارتباط با سامانه برقرار نشد. دوباره تلاش کنید.");
     }
   };
-  const remove = async (id: string) => {
-    if (!confirm("این درخواست بسته و از فهرست فعال خارج شود؟ سوابق آن حفظ خواهد شد.")) return;
-    await action(id, "close");
-  };
   const fmtPrice = (p: string | null) => { if (!p) return "—"; const n = Number(p); return isNaN(n) ? "—" : n.toLocaleString("fa-IR"); };
   const statusLabel = (s: string) => STATUS_CFG[s]?.label ?? s;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -90,8 +86,8 @@ export default function AdminRequestsPage() {
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm">
-        <div className="relative flex-1 min-w-[200px]"><Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="جستجوی درخواست..." className="h-9 w-full rounded-xl border border-zinc-200 bg-zinc-50 pr-9 pl-3 text-sm text-zinc-800 outline-none focus:border-[#F58220] focus:bg-white" /></div>
-        <div className="flex flex-wrap gap-1 rounded-xl bg-zinc-100 p-1">{STATUS_FILTERS.map((s) => <button key={s} onClick={() => setStatusFilter(s)} className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${statusFilter === s ? "bg-white text-[#F58220] shadow-sm" : "text-zinc-500 hover:text-zinc-700"}`}>{s ? statusLabel(s) : "همه"}</button>)}</div>
+        <div className="relative flex-1 min-w-[200px]"><Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" /><input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="جستجوی درخواست..." className="h-9 w-full rounded-xl border border-zinc-200 bg-zinc-50 pr-9 pl-3 text-sm text-zinc-800 outline-none focus:border-[#F58220] focus:bg-white" /></div>
+        <div className="flex flex-wrap gap-1 rounded-xl bg-zinc-100 p-1">{STATUS_FILTERS.map((s) => <button key={s} onClick={() => { setStatusFilter(s); setPage(1); }} className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${statusFilter === s ? "bg-white text-[#F58220] shadow-sm" : "text-zinc-500 hover:text-zinc-700"}`}>{s ? statusLabel(s) : "همه"}</button>)}</div>
       </div>
       {loading ? <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-[#F58220]" /></div> : (
         <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
