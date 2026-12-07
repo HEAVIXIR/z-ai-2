@@ -25,7 +25,7 @@ export default async function MarketRequestDetailPage({
   const { id } = await params;
   let request;
   try {
-    request = await getWanted(id, { includeMatchCount: false });
+    request = await getWanted(id);
   } catch {
     notFound();
   }
