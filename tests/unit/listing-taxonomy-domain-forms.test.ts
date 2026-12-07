@@ -127,7 +127,10 @@ describe("HEAVIX listing taxonomy and domain-form contracts", () => {
     expect(route).toContain('"Cache-Control": "no-store, max-age=0"');
     expect(cache).toContain("where: { active: true }");
     expect(cache).toContain('orderBy: [{ sortOrder: "asc" }, { nameFa: "asc" }]');
-    expect(cache).toContain("const CACHE_TTL_MS = 8_000");
+    expect(cache).toContain("unstable_cache(");
+    expect(cache).toContain("{ revalidate: 300, tags: [ACTIVE_TRANSACTION_TYPES_CACHE_TAG] }");
+    expect(cache).toContain("revalidateTag(ACTIVE_TRANSACTION_TYPES_CACHE_TAG");
+    expect(cache).not.toContain("CACHE_TTL_MS");
     const picker = read("src/components/listings/TransactionTypePicker.tsx");
     expect(picker).toContain('fetch("/api/transaction-types"');
     expect(picker).toContain("setLoading(true);");
