@@ -13,6 +13,8 @@ describe("listing creation preflight concurrency contract", () => {
     expect(postHandler).toContain("const [serviceTypeResult, categoryResult] = await Promise.allSettled([");
     expect(postHandler).toContain("if (serviceTypeResult.status === \"rejected\") throw serviceTypeResult.reason");
     expect(postHandler).toContain("if (categoryResult.status === \"rejected\") throw categoryResult.reason");
+    expect(postHandler).toContain("body.categoryId");
+    expect(postHandler).toContain("if (body.categoryId && !category)");
   });
 
   it("loads brand, model, image policy, and active-listing count together", () => {
