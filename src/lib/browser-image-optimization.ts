@@ -240,6 +240,22 @@ export async function prepareImageForUpload(
     return { file, originalBytes: file.size, uploadBytes: file.size, compressed: false };
   }
 
+  // Older browsers without either ImageBitmap or HTMLImageElement decoding
+  // can still upload already-bounded static files. Oversized/high-resolution
+  // files still fail closed because they cannot be safely normalized here.
+  const browserCanDecode =
+    typeof createImageBitmap === "function" ||
+    (typeof Image !== "undefined" && typeof URL?.createObjectURL === "function");
+  if (
+    !browserCanDecode &&
+    file.size <= limit &&
+    dimensions.width <= MAX_OUTPUT_DIMENSION &&
+    dimensions.height <= MAX_OUTPUT_DIMENSION &&
+    dimensions.width * dimensions.height <= MAX_OUTPUT_PIXELS
+  ) {
+    return { file, originalBytes: file.size, uploadBytes: file.size, compressed: false };
+  }
+
   const decoded = await decodeImage(file);
   try {
     if (
