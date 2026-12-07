@@ -571,7 +571,14 @@ export default function AdminListingsClient() {
                         <div className="flex items-center justify-center gap-1">
                           {/* Publish/pause */}
                           <button
-                            onClick={() => action(l.id, "", { status: l.status === "PUBLISHED" ? "PAUSED" : "PUBLISHED" })}
+                            onClick={() => {
+                              const nextStatus = l.status === "PUBLISHED" ? "PAUSED" : "PUBLISHED";
+                              if (
+                                nextStatus === "PUBLISHED" &&
+                                !confirm("با انتشار این آگهی، برای کاربران قابل مشاهده می‌شود. ادامه می‌دهید؟")
+                              ) return;
+                              action(l.id, "", { status: nextStatus });
+                            }}
                             className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${l.status === "PUBLISHED" ? "text-emerald-500" : "text-zinc-300 hover:text-emerald-500"}`}
                             title={l.status === "PUBLISHED" ? "توقف انتشار" : "انتشار"}
                           >
