@@ -558,6 +558,7 @@ export async function listWanted(params: {
     budgetMax: string | null;
     city: string | null;
     province: string | null;
+    deadline: string | null;
     status: string;
     verified: boolean;
     createdAt: Date;
@@ -627,6 +628,7 @@ export async function listWanted(params: {
         budgetMax: true,
         city: true,
         province: true,
+        deadline: true,
         status: true,
         verified: true,
         createdAt: true,
@@ -661,6 +663,7 @@ export async function listWanted(params: {
       budgetMax: r.budgetMax ? r.budgetMax.toString() : null,
       city: r.city,
       province: r.province,
+      deadline: r.deadline,
       status: r.status,
       verified: r.verified,
       createdAt: r.createdAt,
@@ -689,7 +692,7 @@ export async function listWanted(params: {
  *
  * @throws WantedServiceError(404) when the request does not exist.
  */
-export async function getWanted(id: string, options: { includeMatchCount?: boolean } = {}): Promise<{
+export async function getWanted(id: string): Promise<{
   id: string;
   title: string;
   description: string | null;
@@ -794,19 +797,16 @@ export async function getWanted(id: string, options: { includeMatchCount?: boole
     throw new WantedServiceError(404, "درخواست خرید یافت نشد");
   }
 
-  // Best-effort match count is needed by API consumers that display it.
-  // Public detail pages can opt out to avoid an expensive matching query
-  // when they only need the privacy-safe request record.
+  // Best-effort match count — never throws. If the matching
+  // engine errors (e.g. BuyRequest is not ACTIVE), matchCount=0.
   let matchCount = 0;
-  if (options.includeMatchCount !== false) {
-    try {
-      const matches = await matchBuyRequest(id, null).catch(() => null);
-      if (matches && Array.isArray(matches.candidates)) {
-        matchCount = matches.candidates.length;
-      }
-    } catch {
-      matchCount = 0;
+  try {
+    const matches = await matchBuyRequest(id, null).catch(() => null);
+    if (matches && Array.isArray(matches.candidates)) {
+      matchCount = matches.candidates.length;
     }
+  } catch {
+    matchCount = 0;
   }
 
   return {
