@@ -45,7 +45,7 @@ export default async function PaymentReceiptPage({
         <dl className="mt-5 space-y-4 text-sm">
           <div className="flex justify-between gap-4"><dt className="text-zinc-500">شماره رسید</dt><dd className="break-all font-mono text-xs text-zinc-800">{payment.id}</dd></div>
           <div className="flex justify-between gap-4"><dt className="text-zinc-500">شرح</dt><dd className="font-bold text-zinc-800">{payment.type === "SUBSCRIPTION" ? "خرید اشتراک" : payment.type}</dd></div>
-          <div className="flex justify-between gap-4"><dt className="text-zinc-500">مبلغ</dt><dd className="font-black text-zinc-900">{formatFullPrice(payment.amount)} {payment.currency === "IRR" ? "تومان" : payment.currency}</dd></div>
+          <div className="flex justify-between gap-4"><dt className="text-zinc-500">مبلغ</dt><dd className="font-black text-zinc-900">{formatFullPrice(payment.amount)}</dd></div>
           <div className="flex justify-between gap-4"><dt className="text-zinc-500">درگاه</dt><dd className="text-zinc-800">{payment.gateway ?? "—"}</dd></div>
           <div className="flex justify-between gap-4"><dt className="text-zinc-500">زمان ایجاد</dt><dd className="text-zinc-800">{faDate(payment.createdAt)}</dd></div>
           <div className="flex justify-between gap-4"><dt className="text-zinc-500">زمان پرداخت</dt><dd className="text-zinc-800">{payment.paidAt ? faDate(payment.paidAt) : "—"}</dd></div>
