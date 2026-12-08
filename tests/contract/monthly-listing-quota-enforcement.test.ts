@@ -29,6 +29,15 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
     expect(previewSchema).toContain("monthlyOrdinaryListings Int");
   });
 
+  it("updates only quota fields on existing admin-managed plans", () => {
+    expect(seed).toContain("monthlyOrdinaryListings: plan.monthlyOrdinaryListings");
+    expect(seed).toContain("featuredCredits: plan.featuredCredits");
+    expect(seed).not.toContain('where: { code: plan.code }, data: plan as any');
+    expect(migration).toContain("WHEN 'PRO' THEN 2");
+    expect(migration).toContain("WHEN 'PRO' THEN 4");
+    expect(migration).toContain("WHEN 'PREMIUM' THEN 8");
+  });
+
   it("uses a durable quota ledger that is not cascaded when an ad is deleted", () => {
     expect(schema).toContain("model ListingQuotaUsage");
     expect(previewSchema).toContain("model ListingQuotaUsage");
