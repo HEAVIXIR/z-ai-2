@@ -127,6 +127,7 @@ export default async function ListingDetailPage({
       workingHours: true,
       status: true,
       featured: true,
+      featuredUntil: true,
       viewCount: true,
       favoriteCount: true,
       publishedAt: true,
