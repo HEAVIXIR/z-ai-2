@@ -12,12 +12,13 @@ describe("public listing detail lookup contract", () => {
 
   it("applies the canonical supply allowlist and published-state gate to page rendering", () => {
     expect(source).toContain("SUPPLY_LISTING_TYPES");
-    expect(source).toContain('listing.status !== "PUBLISHED"');
+    expect(source).toContain('status: "PUBLISHED" as const');
+    expect(source).toContain("listingType: { in: [...SUPPLY_LISTING_TYPES] }");
     expect(source).toContain('robots: { index: false, follow: false }');
   });
 
   it("does not make the detail lookup depend on optional seller/model joins", () => {
-    const pageLookup = source.split("db.listing.findUnique({")[1]?.split("db.category.findMany")[0] ?? "";
+    const pageLookup = source.split("where: publicListingWhere(slug)")[2]?.split("getCurrentUser()")[0] ?? "";
     expect(pageLookup).not.toContain("seller:");
     expect(pageLookup).not.toContain("model:");
     expect(source).toContain("listing.modelId");
