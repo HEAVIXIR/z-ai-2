@@ -217,6 +217,10 @@ export async function PATCH(req: Request, { params }: Params) {
     // already be PUBLISHED with publishedAt=null; normalize both cases.
     const nextStatus = data.status ?? existing.status;
     const nextPublishedAt = "publishedAt" in data ? data.publishedAt : existing.publishedAt;
+    if ("featured" in data && data.featured !== existing.featured) {
+      data.featuredSource = data.featured ? "ADMIN" : "NONE";
+      data.featuredUntil = null;
+    }
     if (nextStatus === "PUBLISHED" && !nextPublishedAt) {
       data.publishedAt = new Date();
     }
