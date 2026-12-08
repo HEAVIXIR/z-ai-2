@@ -363,33 +363,42 @@ jobs:
             echo "- Taxonomy contract: 14 roots / 6–7 transactions / 9 services / 16 industries"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Verify the reported public listing detail route
+      - name: Verify the reported public listing detail route (3 independent requests)
         shell: bash
         env:
           PREVIEW_URL: ${{ steps.preview.outputs.preview_url }}
         run: |
           set -euo pipefail
           listing_path="/listings/%D9%81%D8%B1%D9%88%D8%B4-%D9%88%DB%8C%DA%98%D9%87-%DA%A9%D8%A7%D9%85%DB%8C%D9%88%D9%86-%D9%88-%DA%A9%D8%B4%D9%86%D8%AF%D9%87"
-          listing_code="$(curl -sS --max-time 30 -o "$RUNNER_TEMP/heavix-reported-listing.html" -w '%{http_code}' "$PREVIEW_URL$listing_path" || true)"
-          echo "HEAVIX_PREVIEW_REPORTED_LISTING_HTTP=$listing_code"
-          if [ "$listing_code" != "200" ]; then
-            echo "::error::The reported published listing detail route must return HTTP 200 (received ${listing_code:-000})."
-            tail -c 2000 "$RUNNER_TEMP/heavix-reported-listing.html" 2>/dev/null || true
-            exit 1
-          fi
+          for attempt in 1 2 3; do
+            output="$RUNNER_TEMP/heavix-reported-listing-$attempt.html"
+            listing_code="$(curl -sS --max-time 30 -H "Cache-Control: no-cache" -o "$output" -w '%{http_code}' "$PREVIEW_URL$listing_path" || true)"
+            echo "HEAVIX_PREVIEW_REPORTED_LISTING_HTTP_ATTEMPT_$attempt=$listing_code"
+            if [ "$listing_code" != "200" ]; then
+              echo "::error::The reported published listing detail route must return HTTP 200 on all three independent requests (attempt $attempt returned ${listing_code:-000})."
+              tail -c 2000 "$output" 2>/dev/null || true
+              exit 1
+            fi
+          done
           node <<'NODE'
           const fs = require("node:fs");
-          const html = fs.readFileSync(process.env.RUNNER_TEMP + "/heavix-reported-listing.html", "utf8");
-          const hasListingTitle = html.includes("فروش ویژه کامیون و کشنده");
-          const isNotFound = html.includes("NEXT_HTTP_ERROR_FALLBACK;404") || html.includes("This page could not be found");
-          console.log(JSON.stringify({ hasListingTitle, isNotFound, bytes: Buffer.byteLength(html) }, null, 2));
-          if (!hasListingTitle || isNotFound) {
-            console.error("The reported listing route returned HTTP 200 without its expected listing content.");
+          const checks = [1, 2, 3].map((attempt) => {
+            const html = fs.readFileSync(process.env.RUNNER_TEMP + `/heavix-reported-listing-${attempt}.html`, "utf8");
+            return {
+              attempt,
+              hasListingTitle: html.includes("فروش ویژه کامیون و کشنده"),
+              isNotFound: html.includes("NEXT_HTTP_ERROR_FALLBACK;404") || html.includes("This page could not be found"),
+              bytes: Buffer.byteLength(html),
+            };
+          });
+          console.log(JSON.stringify(checks, null, 2));
+          if (checks.some((check) => !check.hasListingTitle || check.isNotFound)) {
+            console.error("One or more requests did not render the expected published listing.");
             process.exit(1);
           }
           NODE
-          echo "PASS: the reported published listing detail route renders its expected content."
-          echo "- Reported listing detail: HTTP 200; expected title present" >> "$GITHUB_STEP_SUMMARY"
+          echo "PASS: the reported published listing detail route rendered expected content on 3/3 independent requests."
+          echo "- Reported listing detail: HTTP 200 and expected title on 3/3 requests" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run one-object B2 PUT/GET/DELETE round-trip
         shell: bash
