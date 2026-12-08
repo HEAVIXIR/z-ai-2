@@ -246,7 +246,7 @@ export default function ListingEditForm({
     (async () => {
       try {
         const [catRes, txRes, locRes] = await Promise.all([
-          fetch("/api/taxonomy/categories?layer=CATALOG", { cache: "no-store" }),
+          fetch("/api/taxonomy/categories?layer=CATALOG&maxLevel=2&compact=1", { cache: "no-store" }),
           fetch("/api/transaction-types", { cache: "no-store" }),
           fetch("/api/locations?country=IR", { cache: "no-store" }),
         ]);

@@ -7,6 +7,7 @@ const read = (file: string) => readFileSync(join(process.cwd(), file), "utf8");
 describe("first-party country → province → city picker", () => {
   const picker = read("src/components/listings/LocationPicker.tsx");
   const api = read("src/app/api/locations/route.ts");
+  const cache = read("src/lib/location-cache.ts");
 
   it("loads each hierarchy level only from the HEAVIX locations endpoint", () => {
     // Initial load uses the combined endpoint to get countries + default-country
@@ -26,9 +27,13 @@ describe("first-party country → province → city picker", () => {
     expect(map).toContain("onPointerUp={handlePointerUp}");
     expect(map).toContain('data-map-marker="true"');
     expect(map).toContain("© OpenStreetMap");
-    expect(api).toContain("db.country.findMany");
-    expect(api).toContain("db.province.findMany");
-    expect(api).toContain("db.city.findMany");
+    expect(api).toContain("getCachedCountries()");
+    expect(api).toContain("getCachedProvinces(matchedCountry.id)");
+    expect(api).toContain("getCachedCities(matchedProvince.id)");
+    expect(cache).toContain("db.country.findMany");
+    expect(cache).toContain("db.province.findMany");
+    expect(cache).toContain("db.city.findMany");
+    expect(cache).toContain('LOCATION_CACHE_TAG = "locations"');
   });
 
   it("clears dependent selections and labels when a parent selection changes", () => {

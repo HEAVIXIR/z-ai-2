@@ -141,8 +141,8 @@ export default function AdminListingsClient() {
     fetch("/api/taxonomy/brands?pageSize=300").then((r) => r.json()).then((d) => {
       if (d.data) setBrands(d.data.map((b: any) => ({ id: b.id, name: b.name })));
     }).catch(() => {});
-    fetch("/api/taxonomy/categories").then((r) => r.json()).then((d) => {
-      if (d.data) setCategories(d.data);
+    fetch("/api/taxonomy/categories?compact=1").then((r) => r.json()).then((d) => {
+      setCategories(d.flat ?? d.categories ?? []);
     }).catch(() => {});
   }, []);
 

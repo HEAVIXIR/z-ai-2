@@ -1,4 +1,7 @@
+import { unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
+import { HOMEPAGE_CACHE_TAGS } from "@/lib/homepage-cache-tags";
+import { getActiveServiceTypes, SERVICE_TYPES_CACHE_TAG } from "@/lib/service-type-cache";
 
 export type ListingTaxonomyChild = {
   id: string;
@@ -44,7 +47,8 @@ export type ListingTaxonomyPayload = {
  * Used by the public API and by the Step 2 server render so category selection
  * does not depend on a post-hydration browser request.
  */
-export async function getListingTaxonomy(): Promise<ListingTaxonomyPayload> {
+const readListingTaxonomy = unstable_cache(
+  async (): Promise<ListingTaxonomyPayload> => {
   const [categories, serviceTypes] = await Promise.all([
     db.category.findMany({
       where: { active: true, level: { lte: 2 }, layer: { in: ["CATALOG", "SERVICE"] } },
@@ -62,11 +66,7 @@ export async function getListingTaxonomy(): Promise<ListingTaxonomyPayload> {
         sortOrder: true,
       },
     }),
-    db.serviceType.findMany({
-      where: { active: true },
-      orderBy: [{ sortOrder: "asc" }, { nameFa: "asc" }],
-      select: { id: true, key: true, nameFa: true, nameEn: true },
-    }),
+    getActiveServiceTypes(),
   ]);
 
   type Node = {
@@ -134,6 +134,16 @@ export async function getListingTaxonomy(): Promise<ListingTaxonomyPayload> {
     serviceRoots: byLayer("SERVICE"),
     serviceTypes,
   };
+  },
+  ["listing-taxonomy-v1"],
+  {
+    revalidate: 300,
+    tags: [HOMEPAGE_CACHE_TAGS.categories, SERVICE_TYPES_CACHE_TAG],
+  },
+);
+
+export async function getListingTaxonomy(): Promise<ListingTaxonomyPayload> {
+  return readListingTaxonomy();
 }
 
 

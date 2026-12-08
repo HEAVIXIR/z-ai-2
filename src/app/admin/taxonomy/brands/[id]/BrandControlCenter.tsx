@@ -143,7 +143,7 @@ export default function BrandControlCenter({ brandId, canManageBrandLogos = fals
       try {
         const [bRes, cRes, indRes, famRes, brandListRes] = await Promise.all([
           fetch(`/api/taxonomy/brands/${brandId}`, { cache: "no-store" }),
-          fetch("/api/taxonomy/categories", { cache: "no-store" }),
+          fetch("/api/taxonomy/categories?compact=1", { cache: "no-store" }),
           fetch("/api/industries", { cache: "no-store" }),
           fetch("/api/brand-families", { cache: "no-store" }),
           fetch("/api/taxonomy/brands?limit=500", { cache: "no-store" }),
@@ -155,7 +155,7 @@ export default function BrandControlCenter({ brandId, canManageBrandLogos = fals
         const bl = await brandListRes.json();
         const loadedBrand = b.brand ?? b;
         setBrand(loadedBrand);
-        setAllCategories(Array.isArray(c) ? c : c.categories ?? []);
+        setAllCategories(Array.isArray(c) ? c : c.flat ?? c.categories ?? []);
         setIndustries(ind.industries ?? []);
         setFamilies(fam.families ?? []);
         setBrandOptions((bl.brands ?? []).filter((x: any) => x.id !== brandId));
