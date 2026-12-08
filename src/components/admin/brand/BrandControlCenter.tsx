@@ -77,7 +77,7 @@ export default function BrandControlCenter({
         const b = await bRes.json();
         const c = await cRes.json();
         setBrand(b.brand ?? b);
-        setAllCategories(Array.isArray(c) ? c : c.categories ?? []);
+        setAllCategories(Array.isArray(c) ? c : c.flat ?? c.categories ?? []);
       } catch {
         setError("بارگذاری اطلاعات برند ناموفق بود.");
       } finally {
