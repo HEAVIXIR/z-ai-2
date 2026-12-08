@@ -363,6 +363,48 @@ jobs:
             echo "- Taxonomy contract: 14 roots / 6–7 transactions / 9 services / 16 industries"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Verify Preview DB binding and the reported listing record
+        shell: bash
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.preview_url }}
+          MAIN_PREVIEW_DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$MAIN_PREVIEW_DATABASE_URL" || {
+            echo "::error::MAIN_PREVIEW_DATABASE_URL secret is required for the Preview-only binding check."
+            exit 1
+          }
+          expected_hash="$(printf '%s' "$MAIN_PREVIEW_DATABASE_URL" | sha256sum | awk '{print $1}')"
+          echo "::add-mask::$expected_hash"
+          status="$(curl -sS --max-time 30 -o "$RUNNER_TEMP/heavix-preview-db-identity.json" -w '%{http_code}' \
+            -H "x-heavix-b2-token: $HEAVIX_B2_PROBE_TOKEN" \
+            -H "x-heavix-expected-db-url-sha256: $expected_hash" \
+            "$PREVIEW_URL/api/internal/diagnostics/listing-lookup" || true)"
+          echo "HEAVIX_PREVIEW_DB_BINDING_DIAGNOSTIC_HTTP=$status"
+          if [ "$status" != "200" ]; then
+            cat "$RUNNER_TEMP/heavix-preview-db-identity.json" 2>/dev/null || true
+            echo "::error::Preview DB binding diagnostic failed (HTTP ${status:-000})."
+            exit 1
+          fi
+          node <<'NODE'
+          const fs = require("node:fs");
+          const result = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/heavix-preview-db-identity.json", "utf8"));
+          const summary = {
+            databaseUrlMatchesExpected: result.databaseUrlMatchesExpected === true,
+            listingFound: result.listingFound === true,
+            status: result.status ?? null,
+            listingType: result.listingType ?? null,
+          };
+          console.log(JSON.stringify(summary, null, 2));
+          if (!summary.databaseUrlMatchesExpected || !summary.listingFound ||
+              summary.status !== "PUBLISHED" || summary.listingType !== "SALE") {
+            console.error("Preview Worker database binding or known listing record does not match the canonical App Preview database.");
+            process.exit(1);
+          }
+          NODE
+          echo "PASS: Preview Worker uses the canonical App Preview DATABASE_URL and can resolve the reported published SALE listing."
+          echo "- Preview DB binding: canonical App Preview URL verified without exposing the URL" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Verify the reported public listing detail route (3 independent requests)
         shell: bash
         env:
