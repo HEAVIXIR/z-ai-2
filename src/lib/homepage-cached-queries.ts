@@ -142,17 +142,54 @@ export const getCachedListingStats = unstable_cache(
   { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.listings] },
 );
 
-// Q13: buyRequest.findMany({ where: { status: "ACTIVE" }, orderBy: [verified DESC, createdAt DESC], take: 6 })
+// Public market demand feed: mirror listWanted's publication/expiry rules and
+// select only fields safe for the public homepage (never requester contact/admin data).
 export const getCachedActiveRequests = unstable_cache(
   async () => {
+    const now = new Date();
     return db.buyRequest.findMany({
-      where: { status: 'ACTIVE' },
-      orderBy: [{ verified: 'desc' }, { createdAt: 'desc' }],
+      where: {
+        status: "ACTIVE",
+        publishedAt: { lte: now },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+      orderBy: [
+        { verified: "desc" },
+        { publishedAt: { sort: "desc", nulls: "last" } },
+        { createdAt: "desc" },
+      ],
       take: 6,
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        category: true,
+        brandPref: true,
+        transaction: true,
+        intent: true,
+        quantity: true,
+        modelName: true,
+        budgetMin: true,
+        budgetMax: true,
+        city: true,
+        province: true,
+        deadline: true,
+        verified: true,
+        publishedAt: true,
+        categoryRef: { select: { name: true } },
+        brandRef: { select: { name: true } },
+        modelRef: { select: { name: true } },
+        serviceTypeRef: { select: { nameFa: true } },
+        images: {
+          orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
+          take: 1,
+          select: { url: true, alt: true },
+        },
+      },
     });
   },
-  ['buyRequest', 'active', '6'],
-  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.requests] },
+  ["buyRequest", "public-market-requests", "6", "v2"],
+  { revalidate: 60, tags: [HOMEPAGE_CACHE_TAGS.requests] },
 );
 
 // Q18: category.findFirst({ where: { slug: "machinery", active: true }, select: { id: true } })

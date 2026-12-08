@@ -10,6 +10,11 @@ type Params = { params: Promise<{ resource: string }> };
 export default async function ResourceCreatePage({ params }: Params) {
   const { resource: resourceKey } = await params;
   const config = registry.get(resourceKey);
+
+  // BuyRequest uses dedicated transactional APIs for moderation and edits.
+  // Route the resource shortcut to that canonical admin UI instead of the
+  // generic Universal endpoints that intentionally return 409 for mutations.
+  if (resourceKey === "buy-requests") redirect("/admin/requests");
   
   if (!config) {
     redirect('/admin/dashboard');

@@ -543,6 +543,7 @@ export async function listWanted(params: {
   status?: string | null;
   categoryId?: string | null;
   brandId?: string | null;
+  intent?: string | null;
   limit?: number | null;
   offset?: number | null;
 }): Promise<{
@@ -557,6 +558,7 @@ export async function listWanted(params: {
     budgetMax: string | null;
     city: string | null;
     province: string | null;
+    deadline: string | null;
     status: string;
     verified: boolean;
     createdAt: Date;
@@ -579,6 +581,7 @@ export async function listWanted(params: {
     status = "ACTIVE",
     categoryId = null,
     brandId = null,
+    intent = null,
     limit = 20,
     offset = 0,
   } = params;
@@ -596,10 +599,12 @@ export async function listWanted(params: {
     brandId?: string;
     publishedAt?: { lte: Date };
     OR?: Array<{ expiresAt: null } | { expiresAt: { gt: Date } }>;
+    AND?: Array<{ OR: Array<{ intent: string } | { intent: null; transaction: string }> }>;
   } = {};
   if (status) where.status = status;
   if (categoryId) where.categoryId = categoryId;
   if (brandId) where.brandId = brandId;
+  if (intent) where.AND = [{ OR: [{ intent }, { intent: null, transaction: intent }] }];
   if (status === STATUS_PUBLISHED) {
     // Public ACTIVE feed must not surface unpublished or expired requests.
     where.publishedAt = { lte: now };
@@ -623,6 +628,7 @@ export async function listWanted(params: {
         budgetMax: true,
         city: true,
         province: true,
+        deadline: true,
         status: true,
         verified: true,
         createdAt: true,
@@ -657,6 +663,7 @@ export async function listWanted(params: {
       budgetMax: r.budgetMax ? r.budgetMax.toString() : null,
       city: r.city,
       province: r.province,
+      deadline: r.deadline,
       status: r.status,
       verified: r.verified,
       createdAt: r.createdAt,

@@ -126,4 +126,46 @@ describe("WANTED public privacy and lifecycle safety", () => {
     expect(source).toContain("admin.buyRequests.closeMany");
     expect(source).not.toContain("db.buyRequest.deleteMany");
   });
+
+
+  it("keeps homepage market requests public-safe and aligned with publish/expiry lifecycle", () => {
+    const source = read("src/lib/homepage-cached-queries.ts");
+    const query = source.split("// Public market demand feed:")[1]?.split("// Q18:")[0] ?? "";
+    expect(query).toContain('status: "ACTIVE"');
+    expect(query).toContain("publishedAt: { lte: now }");
+    expect(query).toContain("{ expiresAt: null }");
+    expect(query).toContain("{ expiresAt: { gt: now } }");
+    expect(query).toContain("categoryRef:");
+    expect(query).toContain("serviceTypeRef:");
+    expect(query).not.toContain("requesterPhone");
+    expect(query).not.toContain("requesterName");
+    expect(query).not.toContain("adminNotes");
+    expect(query).not.toContain("userId: true");
+  });
+
+  it("provides public request directory and hides non-public records on detail", () => {
+    const directory = read("src/app/requests/page.tsx");
+    const detail = read("src/app/requests/[id]/page.tsx");
+    expect(directory).toContain('status: "ACTIVE"');
+    expect(directory).toContain("pageSize = 24");
+    expect(directory).toContain("selectedIntent ===");
+    expect(directory).toContain("/requests/");
+    expect(detail).toContain('request.status !== "ACTIVE"');
+    expect(detail).toContain("request.publishedAt.getTime() > now");
+    expect(detail).toContain("request.expiresAt.getTime() <= now");
+    expect(detail).not.toContain("requesterPhone");
+    expect(detail).not.toContain("requesterName");
+  });
+
+  it("requires CSRF validation and positive quote values for supplier responses", () => {
+    const route = read("src/app/api/wanted/[id]/responses/route.ts");
+    expect(route).toContain("checkCsrf(req)");
+    expect(route).toContain("publishedAt");
+    expect(route).toContain("expiresAt");
+    expect(route).toContain("BigInt(normalizedPrice)");
+    expect(route).toContain("normalizedDeliveryDays");
+    expect(route).toContain("wanted.userId === userId");
+    expect(route).toContain('wanted.status !== "ACTIVE"');
+  });
+
 });

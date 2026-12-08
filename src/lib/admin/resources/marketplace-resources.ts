@@ -697,12 +697,12 @@ export const disputeConfig: AdminResourceConfig = {
 
 export const buyRequestConfig: AdminResourceConfig = {
   key: 'buy-requests',
-  titleFa: 'درخواست‌های خرید',
-  titleEn: 'Buy Requests',
+  titleFa: 'درخواست‌های بازار',
+  titleEn: 'Market Requests',
   icon: 'ShoppingBag',
   model: 'buyRequest',
   apiBase: '/api/admin/requests',
-  adminPath: '/admin/resources/buy-requests',
+  adminPath: '/admin/requests',
 
   permissions: { read: 'request.read', create: 'request.manage', update: 'request.manage', delete: 'request.manage', export: 'request.read' },
 
@@ -776,16 +776,10 @@ export const buyRequestConfig: AdminResourceConfig = {
       validation: { pattern: '^0\\d{10}$', message: 'تماس باید ۱۱ رقم و با ۰ شروع شود (مثال: 09123456789)' } },
   ],
 
-  actions: [
-    { key: 'verify', label: 'تأیید', icon: 'ShieldCheck', permission: 'request.manage', type: 'confirm', apiPath: '/api/admin/resources/buy-requests', apiMethod: 'PATCH' },
-    { key: 'close', label: 'بستن', icon: 'Lock', permission: 'request.manage', type: 'confirm', apiPath: '/api/admin/resources/buy-requests', apiMethod: 'PATCH' },
-    { key: 'delete', label: 'حذف', icon: 'Trash2', permission: 'request.manage', type: 'confirm', variant: 'destructive', apiPath: '/api/admin/resources/buy-requests', apiMethod: 'DELETE' },
-  ],
-
-  bulkActions: [
-    { key: 'bulk-verify', label: 'تأیید گروهی', icon: 'ShieldCheck', permission: 'request.manage', type: 'confirm' },
-    { key: 'bulk-close', label: 'بستن گروهی', icon: 'Lock', permission: 'request.manage', type: 'confirm' },
-  ],
+  // BuyRequest moderation and edits are intentionally handled by the dedicated
+  // /admin/requests screen + /api/admin/requests state-machine endpoints.
+  // Do not expose generic Universal actions/bulk actions here: the universal
+  // mutation endpoints are fail-closed (409) for this resource by design.
 
   detailTabs: [
     { key: 'overview', label: 'مشاهده کلی', type: 'overview' },
