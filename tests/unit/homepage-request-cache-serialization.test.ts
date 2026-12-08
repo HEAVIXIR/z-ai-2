@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { serializeHomepageRequestForCache } from "@/lib/homepage-request-cache-serialization";
 
 describe("homepage request cache serialization", () => {
-  it("converts BigInt budgets and Date fields into JSON-safe values", () => {
+  it("converts BigInt budgets and already-string dates into JSON-safe values", () => {
     const serialized = serializeHomepageRequestForCache({
       id: "request-1",
       budgetMin: 1250000000n,
@@ -23,7 +23,7 @@ describe("homepage request cache serialization", () => {
     expect(() => JSON.stringify(serialized)).not.toThrow();
   });
 
-  it("serializes Date deadlines and preserves already-string deadlines", () => {
+  it("serializes Date deadlines and preserves already-string published dates", () => {
     const serialized = serializeHomepageRequestForCache({
       budgetMin: null,
       budgetMax: null,
@@ -34,7 +34,7 @@ describe("homepage request cache serialization", () => {
     expect(serialized.publishedAt).toBe("2026-12-08T10:30:00.000Z");
   });
 
-  it("preserves null budget and date fields", () =>
+  it("preserves null budget and date fields", () => {
     const serialized = serializeHomepageRequestForCache({
       id: "request-2",
       budgetMin: null,
