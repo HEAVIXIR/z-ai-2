@@ -10,7 +10,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
-import { requirePermission } from '@/lib/authorization';
+import { requirePermissionAndGetPermissions } from '@/lib/authorization';
 import { ADMIN_NAVIGATION_GROUPS, ADMIN_NAVIGATION_STANDALONES } from '@/lib/admin/navigation-defaults';
 
 export const dynamic = 'force-dynamic';
@@ -37,7 +37,7 @@ export async function GET() {
   try {
     // Reuse the permission set resolved by the canonical authorization gate.
     userPermissions = new Set(
-      await requirePermission(user.id, "admin.navigation.read"),
+      await requirePermissionAndGetPermissions(user.id, "admin.navigation.read"),
     );
   } catch {
     return NextResponse.json(
