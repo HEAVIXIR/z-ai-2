@@ -797,6 +797,8 @@ export default function ListingEditForm({
                       if (nextQuery.trim() !== selectedBrandName.trim()) {
                         setBrandId("");
                         setSelectedBrandName("");
+                        setBrandOpen(false);
+                        setBrandResults([]);
                         setModelId("");
                         setModels([]);
                       }
