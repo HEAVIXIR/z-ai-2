@@ -50,10 +50,10 @@ export default function BatchLogoSearchButton() {
     setRows((current) => current.map((row) => row.id === id ? { ...row, ...patch } : row));
   };
 
-  const runSelected = async (ids: string[] = selectedIds) => {
+  const runSelected = async (ids: string[] = selectedIds, includeFailed = false) => {
     if (status === "running" || status === "loading") return;
     const queue = rows.filter((row) =>
-      ids.includes(row.id) && ["pending", "paused"].includes(row.status),
+      ids.includes(row.id) && (["pending", "paused"].includes(row.status) || (includeFailed && ["error", "no-result", "review"].includes(row.status))),
     ).slice(0, MAX_BRANDS_PER_BATCH);
 
     if (queue.length === 0) {
@@ -153,8 +153,7 @@ export default function BatchLogoSearchButton() {
   const retryOne = async (id: string) => {
     const row = rows.find((item) => item.id === id);
     if (!row || status === "running" || status === "loading") return;
-    updateRow(id, { status: "pending", error: undefined });
-    await runSelected([id]);
+    await runSelected([id], true);
   };
 
   const toggleSelected = (id: string) => {
