@@ -19,7 +19,7 @@ import { useAdminNavigation } from "@/hooks/admin/use-navigation";
    AdminSidebarNav — Phase 12 DB-driven + permission-aware.
    Fetches navigation from /api/admin/navigation (which filters
    by the current user's RBAC permissions).
-   Falls back to a hard-coded minimal menu if the API fails.
+   Shared query cache avoids duplicate navigation API requests.
    ============================================================ */
 
 // Icon name → component mapper (DB stores icon as string)
@@ -34,15 +34,6 @@ function getIcon(name?: string | null): LucideIcon {
   if (!name) return LayoutDashboard;
   return ICON_MAP[name] ?? LayoutDashboard;
 }
-
-type NavItem = {
-  key: string;
-  titleFa: string;
-  titleEn?: string | null;
-  href: string;
-  icon?: string | null;
-  permissionKey?: string | null;
-};
 
 export default function AdminSidebarNav() {
   const pathname = usePathname();
