@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { getZAISDK } from "@/lib/ai-provider-router";
+import { searchZaiLogoCandidates } from "@/lib/zai-logo-search";
 import { hasPermission } from "@/lib/rbac";
 import { preflightAIRequest, recordAICost } from "@/lib/ai-policy";
 
 /* ============================================================
    POST /api/admin/brands/[id]/search-logo
    AI arm for Brand — searches the web for brand logo image
-   candidates via the z-ai-web-dev-sdk image search API.
+   candidates via the Workers-native ZAI image search adapter.
    Returns up to 5 candidates so the admin can pick one in a
    modal grid.
 
@@ -46,18 +46,14 @@ async function _doPost(
     "industrial brand";
   const query = userQuery || `${subject} official logo transparent png`;
 
-  // Search for logo candidates via SDK
+  // Search for logo candidates through the lightweight fetch adapter
   let rawResults: any[] = [];
   try {
-    const __sdkResult = getZAISDK();
-    if (!__sdkResult.ok) { throw new Error(__sdkResult.reason); }
-    const zai = __sdkResult.sdk;
-    const resp = await zai.images.search.create({
+    const resp = await searchZaiLogoCandidates({
       query,
       count: 5,
-      rank: true,
       signal: controller.signal,
-    } as any);
+    });
     rawResults = Array.isArray(resp?.results) ? resp.results : [];
   } catch (e: any) {
     return NextResponse.json(

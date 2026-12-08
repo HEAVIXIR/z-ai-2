@@ -17,6 +17,7 @@ import { unstable_cache } from 'next/cache';
 import { db } from '@/lib/db';
 import { SUPPLY_LISTING_TYPES } from '@/lib/transaction-type-routing';
 import { HOMEPAGE_CACHE_TAGS } from '@/lib/homepage-cache-tags';
+import { serializeHomepageRequestForCache } from '@/lib/homepage-request-cache-serialization';
 
 // ═══════════════════════════════════════════════════════════════
 // T1 QUERIES (TTL=3600s, nearly-constant data)
@@ -147,7 +148,7 @@ export const getCachedListingStats = unstable_cache(
 export const getCachedActiveRequests = unstable_cache(
   async () => {
     const now = new Date();
-    return db.buyRequest.findMany({
+    const rows = await db.buyRequest.findMany({
       where: {
         status: "ACTIVE",
         publishedAt: { lte: now },
@@ -187,6 +188,7 @@ export const getCachedActiveRequests = unstable_cache(
         },
       },
     });
+    return rows.map((request) => serializeHomepageRequestForCache(request));
   },
   ["buyRequest", "public-market-requests", "6", "v2"],
   { revalidate: 60, tags: [HOMEPAGE_CACHE_TAGS.requests] },
