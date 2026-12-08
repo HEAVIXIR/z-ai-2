@@ -12,6 +12,7 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
   const adminListingRoute = readFileSync("src/app/api/admin/listings/[id]/route.ts", "utf8");
   const publicPlansRoute = readFileSync("src/app/api/subscription-plans/route.ts", "utf8");
   const listingWizard = readFileSync("src/app/listings/new/NewListingWizard.tsx", "utf8");
+  const listingDetail = readFileSync("src/app/listings/[slug]/page.tsx", "utf8");
 
   it("sets the agreed monthly quotas without changing the existing active listing caps", () => {
     expect(seed).toContain("monthlyOrdinaryListings: 2");
@@ -45,6 +46,8 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
     expect(publicPlansRoute).toContain("featuredCredits: true");
     expect(listingWizard).toContain("آگهی عادی: {toFa(plan.monthlyOrdinaryListings)} در ماه");
     expect(listingWizard).toContain("آگهی ویژه: {toFa(plan.featuredCredits)} در ماه");
+    expect(listingDetail).toContain("featuredUntil: true");
+    expect(listingDetail).toContain("listing.featuredUntil.getTime() > Date.now()");
   });
 
   it("uses a durable quota ledger that is not cascaded when an ad is deleted", () => {
