@@ -19,7 +19,10 @@ describe("Admin dashboard Worker budget contract", () => {
     const sidebar = read("src/components/admin/AdminSidebarNav.tsx");
     const quickAccess = read("src/components/admin/AdminQuickAccess.tsx");
     const dashboardPage = read("src/app/admin/dashboard/page.tsx");
+    const navigationRoute = read("src/app/api/admin/navigation/route.ts");
 
+    expect(navigationRoute).toContain("getUserPermissions(user.id)");
+    expect(navigationRoute).not.toContain("requirePermission");
     expect(dashboardPage).toContain('iconKey: "Megaphone"');
     expect(dashboardPage).not.toContain("from \"lucide-react\"");
     expect(dashboardPage).not.toContain("icon: Megaphone");
