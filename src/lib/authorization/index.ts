@@ -86,17 +86,26 @@ export async function canAll(
  *
  *   await requirePermission(user.id, 'listing.publish');
  */
-export async function requirePermission(
+export async function requirePermissionAndGetPermissions(
   userId: string | null | undefined,
   permission: string,
 ): Promise<string[]> {
-  // Return the resolved set so callers that need to filter multiple resources
-  // can reuse it without running the same RBAC query a second time.
   const permissions = userId ? await getUserPermissions(userId) : [];
   if (!permissions.includes(permission)) {
     throw new AuthorizationError(permission);
   }
   return permissions;
+}
+
+/**
+ * Throws AuthorizationError (HTTP 403) if the user lacks the permission.
+ * Keeps the original Promise<void> contract for existing callers.
+ */
+export async function requirePermission(
+  userId: string | null | undefined,
+  permission: string,
+): Promise<void> {
+  await requirePermissionAndGetPermissions(userId, permission);
 }
 
 // ── requireAnyPermission(userId, permissions[]) ────────────
