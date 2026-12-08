@@ -10,7 +10,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
-import { getUserPermissions } from '@/lib/rbac';
+import { requirePermission } from '@/lib/authorization';
 import { ADMIN_NAVIGATION_GROUPS, ADMIN_NAVIGATION_STANDALONES } from '@/lib/admin/navigation-defaults';
 
 export const dynamic = 'force-dynamic';
@@ -40,6 +40,13 @@ export async function GET() {
       await requirePermission(user.id, "admin.navigation.read"),
     );
   } catch {
+    return NextResponse.json(
+      { ok: false, error: "Forbidden" },
+      { status: 403 },
+    );
+  }
+
+  if (!userPermissions.has("admin.navigation.read")) {
     return NextResponse.json(
       { ok: false, error: "Forbidden" },
       { status: 403 },
