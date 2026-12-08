@@ -96,7 +96,6 @@ export async function GET(_req: Request, { params }: Args) {
         winningBid: auction.winningBid ? auction.winningBid.toString() : null,
         winnerName: auction.winnerName,
         inspectionReport: auction.inspectionReport,
-        adminNotes: auction.adminNotes,
         currentBid: highestBid ? highestBid.toString() : auction.startPrice.toString(),
         minimumNextBid: nextMin.toString(),
         bidCount: auction._count.bids,
