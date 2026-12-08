@@ -19,8 +19,12 @@ describe("public listing detail lookup contract", () => {
     }
   });
 
-  it("uses an explicit select for the detail query, not findUnique with nested include", () => {
-    expect(detailLookup).toContain("db.listing.findFirst");
+  it("resolves the listing before parallel category and session queries", () => {
+    const listingLookupPosition = page.indexOf("const listing = await db.listing.findFirst");
+    const parallelQueriesPosition = page.indexOf("const [headerCats, currentUser] = await Promise.all");
+
+    expect(listingLookupPosition).toBeGreaterThan(-1);
+    expect(parallelQueriesPosition).toBeGreaterThan(listingLookupPosition);
     expect(detailLookup).toContain("select: {");
     expect(detailLookup).not.toContain("db.listing.findUnique");
     expect(detailLookup).not.toContain("include: {");
