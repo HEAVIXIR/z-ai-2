@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
+import { isSupplyListingType } from "@/lib/transaction-type-routing";
 import { trackEvent } from "@/lib/analytics";
 import {
   toFa,
@@ -51,10 +51,12 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const listing = await db.listing.findFirst({
-    where: { slug, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+  const listing = await db.listing.findUnique({
+    where: { slug },
     select: {
       id: true,
+      status: true,
+      listingType: true,
       title: true,
       shortDesc: true,
       description: true,
@@ -68,7 +70,7 @@ export async function generateMetadata({
       images: { take: 1, orderBy: [{ isPrimary: "desc" }] },
     },
   });
-  if (!listing) {
+  if (!listing || listing.status !== "PUBLISHED" || !isSupplyListingType(listing.listingType)) {
     return { title: "آگهی یافت نشد", robots: { index: false, follow: false } };
   }
   const seo = await getSEO("Listing", listing.id);
@@ -101,13 +103,11 @@ export default async function ListingDetailPage({
   const { slug } = await params;
 
   const [listing, headerCats, currentUser] = await Promise.all([
-    db.listing.findFirst({
-      where: { slug, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+    db.listing.findUnique({
+      where: { slug },
       include: {
         brand: { select: { name: true, nameEn: true, country: true } },
-        model: { select: { name: true, nameEn: true } },
         category: { select: { name: true, slug: true, icon: true } },
-        seller: { select: { id: true } },
         images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
       },
     }),
@@ -119,11 +119,11 @@ export default async function ListingDetailPage({
     getCurrentUser(),
   ]);
 
-  if (!listing || listing.status !== "PUBLISHED") notFound();
+  if (!listing || listing.status !== "PUBLISHED" || !isSupplyListingType(listing.listingType)) notFound();
 
   // Favorite state and technical attributes are independent once the listing
   // is known. Fetch them together to avoid adding serial database latency.
-  const [existingFav, attrRows] = await Promise.all([
+  const [existingFav, attrRows, listingModel] = await Promise.all([
     currentUser
       ? db.favorite.findUnique({
           where: {
@@ -146,6 +146,12 @@ export default async function ListingDetailPage({
         },
       },
     }),
+    listing.modelId
+      ? db.productModel.findUnique({
+          where: { id: listing.modelId },
+          select: { name: true, nameEn: true },
+        })
+      : Promise.resolve(null),
   ]);
   const isOwner = !!currentUser && !!listing.sellerId && currentUser.id === listing.sellerId;
 
@@ -225,10 +231,10 @@ export default async function ListingDetailPage({
 
   const specs = [
     listing.brand && { icon: Tag, label: "برند", value: listing.brand.name },
-    (listing.modelName?.trim() || listing.model?.name || listing.model?.nameEn) && {
+    (listing.modelName?.trim() || listingModel?.name || listingModel?.nameEn) && {
       icon: Tag,
       label: "مدل",
-      value: listing.modelName?.trim() || listing.model?.name || listing.model?.nameEn,
+      value: listing.modelName?.trim() || listingModel?.name || listingModel?.nameEn,
     },
     listing.year && { icon: Calendar, label: "سال ساخت", value: toFa(listing.year) },
     listing.workingHours != null && {
