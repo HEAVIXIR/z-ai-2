@@ -1933,6 +1933,7 @@ export default function NewListingWizard({
                     </div>
                     <div className="mt-4 rounded-xl border border-white/10 bg-black/20 p-4">
                       <p className="text-sm font-bold text-white">سهمیه ماهانه حساب فعلی</p>
+                      <p className="mt-1 text-[11px] leading-5 text-white/45">این سهمیه متعلق به اشتراک فعال فعلی شماست؛ اشتراکی که در همین فرم خریداری می‌کنید، پس از تأیید پرداخت برای ثبت آگهی‌های بعدی قابل استفاده خواهد بود.</p>
                       {quotaLoading ? (
                         <p className="mt-2 text-xs text-white/50">در حال بررسی سهمیه فعلی…</p>
                       ) : listingQuota ? (
