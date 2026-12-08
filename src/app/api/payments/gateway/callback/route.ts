@@ -101,7 +101,7 @@ export async function GET(req: Request) {
     const finalPayment = await db.payment.findUnique({ where: { id: payment.id }, select: { status: true } });
     return finalPayment?.status === "PAID" ? success() : fail();
   } catch (error) {
-    trackError(error, { endpoint: "GET /api/payments/gateway/callback", userId: null });
+    trackError(error, { endpoint: "GET /api/payments/gateway/callback" });
     return NextResponse.redirect(new URL("/account/payments?payment=pending", url.origin));
   }
 }
