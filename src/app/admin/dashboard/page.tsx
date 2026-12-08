@@ -79,7 +79,7 @@ export default async function DashboardPage() {
           <ul className="mt-3 space-y-2">
             {snapshot.recentListings.map((item) => (
               <li key={item.id} className="flex items-center justify-between gap-3 text-sm">
-                <Link href={`/listings/${item.id}`} className="min-w-0 truncate text-zinc-700 hover:text-orange-600">{item.title}</Link>
+                <Link href="/admin/listings" className="min-w-0 truncate text-zinc-700 hover:text-orange-600">{item.title}</Link>
                 <span className="shrink-0 text-xs text-zinc-400">{toFa(item.viewCount)}</span>
               </li>
             ))}
