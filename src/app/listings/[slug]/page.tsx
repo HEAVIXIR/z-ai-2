@@ -127,6 +127,7 @@ export default async function ListingDetailPage({
       workingHours: true,
       status: true,
       featured: true,
+      featuredUntil: true,
       viewCount: true,
       favoriteCount: true,
       publishedAt: true,
@@ -337,7 +338,7 @@ export default async function ListingDetailPage({
                       </span>
                     </div>
                   )}
-                  {listing.featured && (
+                  {listing.featured && (!listing.featuredUntil || listing.featuredUntil.getTime() > Date.now()) && (
                     <div className="absolute right-5 top-5 inline-flex items-center gap-1.5 rounded-full bg-[#F58220] px-4 py-2 text-sm font-bold text-white shadow-lg">
                       <Star className="h-4 w-4 fill-current" />
                       آگهی ویژه

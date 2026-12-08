@@ -65,6 +65,16 @@ export default function ListingImageUploader({
                   : FREE_LISTING_IMAGE_POLICY.maxListings,
             maxImages: Math.min(8, Math.max(1, next.maxImages)),
             maxImageBytes: Math.min(2 * 1024 * 1024, Math.max(1, next.maxImageBytes)),
+            monthlyOrdinaryListings: Math.max(0, Number(next.monthlyOrdinaryListings ?? (
+              next.tier === "PREMIUM" ? PREMIUM_LISTING_IMAGE_POLICY.monthlyOrdinaryListings :
+              next.tier === "PRO" ? PRO_LISTING_IMAGE_POLICY.monthlyOrdinaryListings :
+              FREE_LISTING_IMAGE_POLICY.monthlyOrdinaryListings
+            ))),
+            monthlyFeaturedListings: Math.max(0, Number(next.monthlyFeaturedListings ?? (
+              next.tier === "PREMIUM" ? PREMIUM_LISTING_IMAGE_POLICY.monthlyFeaturedListings :
+              next.tier === "PRO" ? PRO_LISTING_IMAGE_POLICY.monthlyFeaturedListings :
+              FREE_LISTING_IMAGE_POLICY.monthlyFeaturedListings
+            ))),
           });
         }
       })

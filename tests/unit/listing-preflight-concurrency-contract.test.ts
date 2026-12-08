@@ -18,7 +18,7 @@ describe("listing creation preflight concurrency contract", () => {
   });
 
   it("loads brand, model, image policy, and active-listing count together", () => {
-    expect(postHandler).toContain("const [brandResult, modelResult, imagePolicyResult, activeCountResult] = await Promise.allSettled([");
+    expect(postHandler).toContain("const [brandResult, modelResult, imagePolicyResult, activeCountResult, ordinaryQuotaCountResult, featuredQuotaCountResult] = await Promise.allSettled([");
     expect(postHandler).toContain("getListingImagePolicy(user.id)");
     expect(postHandler).toContain("db.listing.count({ where: activeListingWhere })");
   });

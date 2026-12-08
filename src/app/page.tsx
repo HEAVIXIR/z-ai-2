@@ -98,7 +98,7 @@ export default async function HomePage() {
     withHomepageQueryDiagnostics("config.home-category", getCachedHomeCategoryConfig),
     withHomepageQueryDiagnostics("config.site-settings", getCachedSiteSettings),
     withHomepageQueryDiagnostics("listing.featured", () => db.listing.findMany({
-      where: { status: "PUBLISHED", featured: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+      where: { status: "PUBLISHED", featured: true, OR: [{ featuredUntil: null }, { featuredUntil: { gt: new Date() } }], listingType: { in: [...SUPPLY_LISTING_TYPES] } },
       orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
       take: 8,
       include: listingInclude,

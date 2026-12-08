@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { checkCsrf } from "@/lib/csrf";
+import { addOneCalendarMonth } from "@/lib/listing-featured-expiry";
 import { logAudit } from "@/lib/audit";
 import { hasPermission } from "@/lib/rbac";
 import { isAdmin } from "@/lib/authorization";
@@ -216,8 +217,17 @@ export async function PATCH(req: Request, { params }: Params) {
     // already be PUBLISHED with publishedAt=null; normalize both cases.
     const nextStatus = data.status ?? existing.status;
     const nextPublishedAt = "publishedAt" in data ? data.publishedAt : existing.publishedAt;
+    if ("featured" in data && data.featured !== existing.featured) {
+      data.featuredSource = data.featured ? "ADMIN" : "NONE";
+      data.featuredUntil = null;
+    }
     if (nextStatus === "PUBLISHED" && !nextPublishedAt) {
       data.publishedAt = new Date();
+    }
+    // Subscription-featured placement starts its one-month clock when the
+    // listing first becomes public, not while it waits in moderation.
+    if (nextStatus === "PUBLISHED" && existing.featured && existing.featuredSource === "SUBSCRIPTION" && !existing.featuredUntil) {
+      data.featuredUntil = addOneCalendarMonth(new Date());
     }
 
     // Slug re-sync if title changed
@@ -240,6 +250,8 @@ export async function PATCH(req: Request, { params }: Params) {
       }
     } else if (action === "toggleFeatured") {
       data.featured = !existing.featured;
+      data.featuredSource = data.featured ? "ADMIN" : "NONE";
+      data.featuredUntil = null;
     } else if (action === "toggleVerified") {
       data.verified = !existing.verified;
     } else if (action === "toggleShowInLatest") {

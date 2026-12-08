@@ -7,7 +7,7 @@ export type SubscriptionPlanInput = Record<string, unknown>;
 
 const ALLOWED = new Set([
   "code", "nameFa", "nameEn", "description", "priceMonthly", "priceYearly",
-  "currency", "featuredCredits", "analyticsAccess", "aiAssistantAccess",
+  "currency", "featuredCredits", "monthlyOrdinaryListings", "analyticsAccess", "aiAssistantAccess",
   "priorityLeads", "companyPage", "maxListings", "maxImages", "verifiedBadge",
   "supportLevel", "sortOrder", "active", "popular", "featuresJson",
 ]);
@@ -113,7 +113,7 @@ export function parseSubscriptionPlanInput(
   }
 
   const integerFields: Array<[string, number]> = [
-    ["featuredCredits", 1000000], ["maxListings", MAX_I32],
+    ["featuredCredits", 1000000], ["monthlyOrdinaryListings", MAX_I32], ["maxListings", MAX_I32],
     ["maxImages", 100], ["sortOrder", MAX_I32],
   ];
   for (const [field, max] of integerFields) {

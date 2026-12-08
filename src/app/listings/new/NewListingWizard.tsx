@@ -134,11 +134,31 @@ export default function NewListingWizard({
   initialCategoryId?: string;
 }) {
   const [step, setStep] = useState(initialStep);
-  const [subscriptionPlans, setSubscriptionPlans] = useState<Array<{ id: string; code: string; nameFa: string; description: string | null; priceMonthly: string; priceYearly: string | null; currency: string; featuresJson: string | null; popular: boolean }>>([]);
+  const [subscriptionPlans, setSubscriptionPlans] = useState<Array<{ id: string; code: string; nameFa: string; description: string | null; priceMonthly: string; priceYearly: string | null; currency: string; featuresJson: string | null; monthlyOrdinaryListings: number; featuredCredits: number; maxListings: number; popular: boolean }>>([]);
   const [plansLoading, setPlansLoading] = useState(false);
   const [plansLoaded, setPlansLoaded] = useState(false);
   const [selectedPlanCode, setSelectedPlanCode] = useState("BASIC");
+  const [listingQuota, setListingQuota] = useState<{ quotas: { ordinary: { limit: number; used: number; remaining: number }; featured: { limit: number; used: number; remaining: number; durationMonths: number } } } | null>(null);
+  const [quotaLoading, setQuotaLoading] = useState(true);
+  const [featuredListing, setFeaturedListing] = useState(false);
   const [billingPeriod, setBillingPeriod] = useState<"MONTHLY" | "YEARLY">("MONTHLY");
+  useEffect(() => {
+    let active = true;
+    fetch("/api/listings/quota", { cache: "no-store" })
+      .then(async (response) => response.ok ? response.json() : null)
+      .then((payload) => {
+        if (!active || !payload?.success) return;
+        setListingQuota(payload);
+        if (payload.quotas?.featured?.remaining <= 0) setFeaturedListing(false);
+      })
+      .catch(() => {
+        if (active) setListingQuota(null);
+      })
+      .finally(() => {
+        if (active) setQuotaLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
   const [submitted, setSubmitted] = useState(false);
   // P0-B: capture the created listing/request id + slug so the success
   // screen can link to it (previously discarded when mediaStatus !== PENDING).
@@ -731,6 +751,7 @@ export default function NewListingWizard({
         // (server stores listingType as String; we keep the key for compatibility).
         listingType: transactionType,
         transactionType,
+        featured: transactionType === "WANTED" || transactionType === "SERVICE_REQUEST" ? undefined : featuredListing,
         rentalPeriod: isRent ? form.rentalPeriod : undefined,
         province: location.provinceId || undefined,
         city: location.cityId || undefined,
@@ -1910,6 +1931,43 @@ export default function NewListingWizard({
                     <div className="mt-5 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-xs leading-6 text-white/55">
                       ثبت آگهی عادی رایگان است. اشتراک‌های حرفه‌ای و ویژه امکانات و سهمیه‌های حساب را فعال می‌کنند؛ مبلغ پرداخت از کاتالوگ معتبر سرور دریافت می‌شود.
                     </div>
+                    <div className="mt-4 rounded-xl border border-white/10 bg-black/20 p-4">
+                      <p className="text-sm font-bold text-white">سهمیه ماهانه حساب فعلی</p>
+                      <p className="mt-1 text-[11px] leading-5 text-white/45">این سهمیه متعلق به اشتراک فعال فعلی شماست؛ اشتراکی که در همین فرم خریداری می‌کنید، پس از تأیید پرداخت برای ثبت آگهی‌های بعدی قابل استفاده خواهد بود.</p>
+                      {quotaLoading ? (
+                        <p className="mt-2 text-xs text-white/50">در حال بررسی سهمیه فعلی…</p>
+                      ) : listingQuota ? (
+                        <>
+                          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                            <div className="rounded-lg bg-white/[0.04] p-3 text-xs text-white/65">
+                              آگهی عادی: <strong className="text-white">{toFa(listingQuota.quotas.ordinary.remaining)}</strong> از {toFa(listingQuota.quotas.ordinary.limit)} باقی‌مانده
+                            </div>
+                            <div className="rounded-lg bg-white/[0.04] p-3 text-xs text-white/65">
+                              آگهی ویژه: <strong className="text-white">{toFa(listingQuota.quotas.featured.remaining)}</strong> از {toFa(listingQuota.quotas.featured.limit)} باقی‌مانده
+                            </div>
+                          </div>
+                          {listingQuota.quotas.featured.remaining > 0 && transactionType !== "WANTED" && transactionType !== "SERVICE_REQUEST" && (
+                            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-[#F58220]/25 bg-[#F58220]/[0.06] p-3">
+                              <input
+                                type="checkbox"
+                                checked={featuredListing}
+                                onChange={(event) => setFeaturedListing(event.target.checked)}
+                                className="mt-1 h-4 w-4 accent-[#F58220]"
+                              />
+                              <span>
+                                <span className="block text-sm font-bold text-white">استفاده از سهمیه آگهی ویژه</span>
+                                <span className="mt-1 block text-xs leading-5 text-white/55">این آگهی به مدت یک ماه ویژه نمایش داده می‌شود و یک سهمیه ویژه از ماه جاری مصرف می‌کند.</span>
+                              </span>
+                            </label>
+                          )}
+                          {listingQuota.quotas.featured.remaining <= 0 && (
+                            <p className="mt-3 text-xs text-white/45">سهمیه ویژه این ماه تکمیل شده است. با فعال‌شدن اشتراک واجد شرایط، سهمیه دوره بعد در دسترس خواهد بود.</p>
+                          )}
+                        </>
+                      ) : (
+                        <p className="mt-2 text-xs text-amber-200">سهمیه فعلی قابل دریافت نیست؛ ثبت آگهی عادی همچنان امکان‌پذیر است.</p>
+                      )}
+                    </div>
                     <div className="mt-6 grid gap-3 md:grid-cols-3">
                       {plansLoading && <p className="col-span-full text-sm text-white/60">در حال دریافت قیمت‌های به‌روز…</p>}
                       {subscriptionPlans.map((plan) => {
@@ -1930,6 +1988,11 @@ export default function NewListingWizard({
                             </div>
                             <p className="mt-2 text-sm font-bold text-[#F5A15D]">{monthly === 0n ? "رایگان" : amount === null ? "قیمت سالانه ثبت نشده" : `${toFa(Number(amount).toLocaleString("en-US"))} تومان`}</p>
                             <p className="mt-1 text-[11px] leading-5 text-white/45">{plan.description ?? ""}</p>
+                            <div className="mt-3 space-y-1 text-[11px] text-white/60">
+                              <p>آگهی عادی: {toFa(plan.monthlyOrdinaryListings)} در ماه</p>
+                              <p>آگهی ویژه: {toFa(plan.featuredCredits)} در ماه</p>
+                              <p>سقف آگهی فعال هم‌زمان: {toFa(plan.maxListings)}</p>
+                            </div>
                             {selected && <p className="mt-3 text-[11px] font-bold text-[#F58220]">انتخاب شده</p>}
                           </button>
                         );

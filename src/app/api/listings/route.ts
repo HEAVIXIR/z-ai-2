@@ -536,15 +536,22 @@ export async function POST(req: Request) {
       );
     }
 
+    if (body.featured !== undefined && typeof body.featured !== "boolean") {
+      return NextResponse.json({ error: "وضعیت آگهی ویژه معتبر نیست." }, { status: 400 });
+    }
+    const wantsFeatured = body.featured === true;
+
     // Image entitlements, brand/model validation, and the active-listing
     // count are independent reads after the canonical category is validated.
     // Run them together, then preserve the original error/validation order.
+    const quotaNow = new Date();
+    const quotaPeriodStart = new Date(Date.UTC(quotaNow.getUTCFullYear(), quotaNow.getUTCMonth(), 1));
     const activeListingWhere = {
       sellerId: user.id,
       listingType: { in: [...SUPPLY_LISTING_TYPES] },
       status: { in: ["PENDING", "PUBLISHED", "SCHEDULED"] },
     };
-    const [brandResult, modelResult, imagePolicyResult, activeCountResult] = await Promise.allSettled([
+    const [brandResult, modelResult, imagePolicyResult, activeCountResult, ordinaryQuotaCountResult, featuredQuotaCountResult] = await Promise.allSettled([
       body.brandId
         ? db.brand.findUnique({
             where: { id: String(body.brandId) },
@@ -565,6 +572,8 @@ export async function POST(req: Request) {
         : Promise.resolve(null),
       getListingImagePolicy(user.id),
       db.listing.count({ where: activeListingWhere }),
+      db.listingQuotaUsage.count({ where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: "ORDINARY" } }),
+      db.listingQuotaUsage.count({ where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: "FEATURED" } }),
     ]);
     if (brandResult.status === "rejected") throw brandResult.reason;
     const brand = brandResult.value;
@@ -590,13 +599,24 @@ export async function POST(req: Request) {
     if (imagePolicyResult.status === "rejected") throw imagePolicyResult.reason;
     const imagePolicy = imagePolicyResult.value;
     if (activeCountResult.status === "rejected") throw activeCountResult.reason;
+    if (ordinaryQuotaCountResult.status === "rejected") throw ordinaryQuotaCountResult.reason;
+    if (featuredQuotaCountResult.status === "rejected") throw featuredQuotaCountResult.reason;
     const activeListingCount = activeCountResult.value;
+    const ordinaryQuotaCount = ordinaryQuotaCountResult.value;
+    const featuredQuotaCount = featuredQuotaCountResult.value;
     if (imagePolicy.maxListings > 0 && activeListingCount >= imagePolicy.maxListings) {
       return NextResponse.json(
         { error: `سقف ${imagePolicy.maxListings} آگهی فعال پلن شما تکمیل شده است. برای ثبت آگهی جدید، ابتدا یکی از آگهی‌های فعال را ببندید یا پلن خود را ارتقا دهید.`, code: "ACTIVE_LISTING_LIMIT_REACHED", limit: imagePolicy.maxListings, current: activeListingCount },
         { status: 403 },
       );
     }
+    const selectedQuotaLimit = wantsFeatured ? imagePolicy.monthlyFeaturedListings : imagePolicy.monthlyOrdinaryListings;
+    const selectedQuotaCount = wantsFeatured ? featuredQuotaCount : ordinaryQuotaCount;
+    if (selectedQuotaCount >= selectedQuotaLimit) {
+      const quotaName = wantsFeatured ? "ویژه" : "عادی";
+      return NextResponse.json({ error: `سهمیه ماهانه آگهی ${quotaName} شما تکمیل شده است.`, code: wantsFeatured ? "MONTHLY_FEATURED_QUOTA_REACHED" : "MONTHLY_ORDINARY_QUOTA_REACHED", limit: selectedQuotaLimit, current: selectedQuotaCount, periodStart: quotaPeriodStart.toISOString() }, { status: 403 });
+    }
+
     const rawImages = Array.isArray(body.images) ? body.images : [];
     const rawAssetIds = Array.isArray(body.assetIds) ? body.assetIds : [];
     if (
@@ -950,7 +970,9 @@ export async function POST(req: Request) {
       year: body.year ? parseNumber(body.year) : null,
       workingHours: body.workingHours ? parseNumber(body.workingHours) : null,
       status: "PENDING",
-      featured: false,
+      featured: wantsFeatured,
+      featuredUntil: null,
+      featuredSource: wantsFeatured ? "SUBSCRIPTION" : "NONE",
       verified: false,
       showInLatest: true,
       sellerPhone: body.sellerPhone ?? null,
@@ -1024,6 +1046,7 @@ export async function POST(req: Request) {
 
     // Listing, optional machine passport, and image rows commit together.
     // This prevents orphan listings when nested media-row creation fails.
+    let monthlyQuotaExceeded: "ORDINARY" | "FEATURED" | null = null;
     const listingResult = await db.$transaction(async (tx) => {
       // Re-read the current category/model policy inside the same serializable
       // transaction as the listing write. The earlier validation provides a
@@ -1050,6 +1073,14 @@ export async function POST(req: Request) {
         const currentActiveCount = await tx.listing.count({ where: activeListingWhere });
         if (currentActiveCount >= imagePolicy.maxListings) return null;
       }
+      const currentQuotaCount = await tx.listingQuotaUsage.count({
+        where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: wantsFeatured ? "FEATURED" : "ORDINARY" },
+      });
+      if (currentQuotaCount >= selectedQuotaLimit) {
+        monthlyQuotaExceeded = wantsFeatured ? "FEATURED" : "ORDINARY";
+        return null;
+      }
+
       // Deterministic duplicate signal: an exact machine serial match against
       // an existing non-terminal listing is never auto-rejected or merged.
       // It is recorded for human moderation so shared/fleet serial formats
@@ -1097,6 +1128,15 @@ export async function POST(req: Request) {
         },
       });
 
+      await tx.listingQuotaUsage.create({
+        data: {
+          sellerId: user.id,
+          listingId: created.id,
+          quotaType: wantsFeatured ? "FEATURED" : "ORDINARY",
+          periodStart: quotaPeriodStart,
+        },
+      });
+
       // createMany uses scalar foreign keys and stays inside this same
       // transaction, so an attribute write failure rolls the listing back.
       if (currentAttributeValidation.values.length) {
@@ -1140,6 +1180,11 @@ export async function POST(req: Request) {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     if (!listingResult) {
+      if (monthlyQuotaExceeded) {
+        const featuredQuota = monthlyQuotaExceeded === "FEATURED";
+        const limit = featuredQuota ? imagePolicy.monthlyFeaturedListings : imagePolicy.monthlyOrdinaryListings;
+        return NextResponse.json({ error: `سهمیه ماهانه آگهی ${featuredQuota ? "ویژه" : "عادی"} شما تکمیل شده است.`, code: featuredQuota ? "MONTHLY_FEATURED_QUOTA_REACHED" : "MONTHLY_ORDINARY_QUOTA_REACHED", limit }, { status: 403 });
+      }
       return NextResponse.json(
         { error: `سقف ${imagePolicy.maxListings} آگهی فعال پلن شما تکمیل شده است.`, code: "ACTIVE_LISTING_LIMIT_REACHED", limit: imagePolicy.maxListings },
         { status: 403 },
