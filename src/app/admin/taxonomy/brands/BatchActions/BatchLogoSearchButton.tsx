@@ -29,7 +29,7 @@ const MAX_BRANDS_PER_BATCH = 10;
 type RowState = {
   id: string;
   name: string;
-  status: "pending" | "searching" | "saved" | "no-result" | "error" | "paused";
+  status: "pending" | "searching" | "saved" | "no-result" | "error" | "paused" | "review";
   error?: string;
 };
 
@@ -69,6 +69,7 @@ export default function BatchLogoSearchButton() {
 
       let saved = 0;
       let noResult = 0;
+      let review = 0;
       let errors = 0;
       let stoppedByWorkerLimit = false;
 
@@ -118,6 +119,17 @@ export default function BatchLogoSearchButton() {
             );
             continue;
           }
+          if (firstUrl.includes("google.com/s2/favicons")) {
+            review++;
+            setRows((prev) =>
+              prev.map((r, idx) =>
+                idx === i
+                  ? { ...r, status: "review", error: "Only a site favicon was found; manual approval is required." }
+                  : r,
+              ),
+            );
+            continue;
+          }
           const putRes = await fetch(`/api/admin/brands/${b.id}/logo`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
@@ -155,7 +167,7 @@ export default function BatchLogoSearchButton() {
       setStatus("done");
       toast({
         title: "پایان جستجوی لوگو",
-        description: `${saved} ذخیره شد، ${noResult} نتیجه‌ای نداشت، ${errors} خطا.${stoppedByWorkerLimit ? " ادامه به‌دلیل محدودیت CPU در Cloudflare متوقف شد؛ موارد باقی‌مانده اجرا نشدند." : ""}`,
+        description: `${saved} ذخیره شد، ${noResult} بدون نتیجه، ${review} نیازمند تأیید دستی، ${errors} خطا.${stoppedByWorkerLimit ? " ادامه به‌دلیل محدودیت CPU در Cloudflare متوقف شد؛ موارد باقی‌مانده اجرا نشدند." : ""}`,
       });
     } catch (e: any) {
       setStatus("idle");
@@ -169,9 +181,10 @@ export default function BatchLogoSearchButton() {
 
   const savedCount = rows.filter((r) => r.status === "saved").length;
   const noResultCount = rows.filter((r) => r.status === "no-result").length;
+  const reviewCount = rows.filter((r) => r.status === "review").length;
   const errorCount = rows.filter((r) => r.status === "error").length;
   const pausedCount = rows.filter((r) => r.status === "paused").length;
-  const doneCount = savedCount + noResultCount + errorCount + pausedCount;
+  const doneCount = savedCount + noResultCount + reviewCount + errorCount + pausedCount;
 
   return (
     <>
@@ -220,6 +233,7 @@ export default function BatchLogoSearchButton() {
               پیشرفت: {doneCount} از {totalCount} ·{" "}
               <span className="text-emerald-600">{savedCount} ذخیره</span> ·{" "}
               <span className="text-amber-600">{noResultCount} بدون نتیجه</span> ·{" "}
+              <span className="text-amber-600">{reviewCount} نیازمند تأیید</span> ·{" "}
               <span className="text-red-600">{errorCount} خطا</span> ·{" "}
               <span className="text-zinc-500">{pausedCount} متوقف</span>
             </div>
@@ -256,6 +270,9 @@ export default function BatchLogoSearchButton() {
                     )}
                     {r.status === "paused" && (
                       <span className="text-zinc-500">متوقف‌شده</span>
+                    )}
+                    {r.status === "review" && (
+                      <span className="text-amber-600" title={r.error}>نیازمند تأیید دستی</span>
                     )}
                   </li>
                 ))}
