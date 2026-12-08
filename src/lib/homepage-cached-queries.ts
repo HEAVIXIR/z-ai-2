@@ -188,7 +188,7 @@ export const getCachedActiveRequests = unstable_cache(
         },
       },
     });
-    return rows.map(serializeHomepageRequestForCache);
+    return rows.map((request) => serializeHomepageRequestForCache(request));
   },
   ["buyRequest", "public-market-requests", "6", "v2"],
   { revalidate: 60, tags: [HOMEPAGE_CACHE_TAGS.requests] },
