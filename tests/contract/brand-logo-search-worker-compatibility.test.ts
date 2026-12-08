@@ -8,9 +8,9 @@ const route = readFileSync(
 );
 
 describe("brand logo search Worker compatibility contract", () => {
-  it("uses the lightweight Workers-native fetch adapter instead of the Node SDK", () => {
-    expect(route).toContain('import { searchZaiImages } from "@/lib/zai-image-search";');
-    expect(route).toContain("await searchZaiImages({");
+  it("uses the lightweight Workers-native web search adapter instead of the Node SDK", () => {
+    expect(route).toContain('import { searchZaiLogoCandidates } from "@/lib/zai-logo-search";');
+    expect(route).toContain("await searchZaiLogoCandidates({");
     expect(route).not.toContain("getZAISDK");
     expect(route).not.toContain("zai.images.search.create");
   });
