@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { faDate, formatFullPrice } from "@/lib/format";
+import DashboardNav from "@/components/dashboard/DashboardNav";
 
 export const dynamic = "force-dynamic";
 
