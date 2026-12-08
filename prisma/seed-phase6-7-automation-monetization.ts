@@ -194,7 +194,16 @@ async function main() {
       await db.subscriptionPlan.create({ data: plan as any });
       planCount++;
     } else {
-      await db.subscriptionPlan.update({ where: { code: plan.code }, data: plan as any });
+      // Existing plans are admin-managed. The monetization seed must not
+      // overwrite prices, image limits, feature flags, support, or custom
+      // feature copy when refreshing the approved monthly quota values.
+      await db.subscriptionPlan.update({
+        where: { code: plan.code },
+        data: {
+          monthlyOrdinaryListings: plan.monthlyOrdinaryListings,
+          featuredCredits: plan.featuredCredits,
+        },
+      });
       planCount++;
     }
   }
