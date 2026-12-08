@@ -286,13 +286,13 @@ export default async function HomePage() {
     transaction: r.transaction,
     intent: r.intent,
     quantity: r.quantity,
-    budgetMin: r.budgetMin ? r.budgetMin.toString() : null,
-    budgetMax: r.budgetMax ? r.budgetMax.toString() : null,
+    budgetMin: r.budgetMin ?? null,
+    budgetMax: r.budgetMax ?? null,
     city: r.city,
     province: r.province,
-    deadline: r.deadline,
+    deadline: r.deadline ?? null,
     verified: r.verified,
-    publishedAt: r.publishedAt?.toISOString() ?? null,
+    publishedAt: r.publishedAt ?? null,
     image: r.images[0] ?? null,
   }));
 
