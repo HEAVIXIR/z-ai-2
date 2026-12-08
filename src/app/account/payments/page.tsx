@@ -81,7 +81,7 @@ export default async function AccountPaymentsPage({
                     {payment.type === "SUBSCRIPTION" ? "خرید اشتراک" : payment.type}
                   </td>
                   <td className="px-4 py-3 font-bold text-zinc-900">
-                    {formatFullPrice(payment.amount)} {payment.currency === "IRR" ? "تومان" : payment.currency}
+                    {formatFullPrice(payment.amount)}
                   </td>
                   <td className="px-4 py-3">
                     <span className={payment.status === "PAID" ? "text-emerald-700" : payment.status === "FAILED" ? "text-rose-700" : "text-amber-700"}>
