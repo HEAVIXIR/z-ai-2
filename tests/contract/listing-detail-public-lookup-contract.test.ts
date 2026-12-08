@@ -5,8 +5,8 @@ const source = fs.readFileSync("src/app/listings/[slug]/page.tsx", "utf8");
 
 describe("public listing detail lookup contract", () => {
   it("uses the same published-supply slug predicate for metadata and page rendering", () => {
-    expect((source.match(/db\\.listing\\.findFirst\\(/g) ?? []).length).toBe(2);
-    expect((source.match(/where: publicListingWhere\\(slug\\)/g) ?? []).length).toBe(2);
+    expect((source.match(/db\.listing\.findFirst\(/g) ?? []).length).toBe(2);
+    expect((source.match(/where: publicListingWhere\(slug\)/g) ?? []).length).toBe(2);
     expect(source).toContain("function publicListingWhere(slug: string)");
     expect(source).not.toContain("db.listing.findUnique({");
   });
