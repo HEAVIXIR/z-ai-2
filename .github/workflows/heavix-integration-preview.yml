@@ -363,6 +363,44 @@ jobs:
             echo "- Taxonomy contract: 14 roots / 6–7 transactions / 9 services / 16 industries"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Verify Preview database cluster and the reported listing record
+        shell: bash
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.preview_url }}
+          HEAVIX_EXPECTED_SYSTEM_IDENTIFIER: ${{ secrets.HEAVIX_EXPECTED_SYSTEM_IDENTIFIER }}
+        run: |
+          set -euo pipefail
+          test -n "$HEAVIX_EXPECTED_SYSTEM_IDENTIFIER" || {
+            echo "::error::HEAVIX_EXPECTED_SYSTEM_IDENTIFIER secret is required for the Preview-only cluster check."
+            exit 1
+          }
+          echo "::add-mask::$HEAVIX_EXPECTED_SYSTEM_IDENTIFIER"
+          status="$(curl -sS --max-time 30 -o "$RUNNER_TEMP/heavix-preview-db-identity.json" -w "%{http_code}" -H "x-heavix-b2-token: $HEAVIX_B2_PROBE_TOKEN" "$PREVIEW_URL/api/internal/diagnostics/listing-lookup" || true)"
+          echo "HEAVIX_PREVIEW_DB_IDENTITY_HTTP=$status"
+          if [ "$status" != "200" ]; then
+            cat "$RUNNER_TEMP/heavix-preview-db-identity.json" 2>/dev/null || true
+            echo "::error::Preview database identity diagnostic failed (HTTP ${status:-000})."
+            exit 1
+          fi
+          node <<'NODE'
+          const fs = require("node:fs");
+          const result = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/heavix-preview-db-identity.json", "utf8"));
+          const summary = {
+            systemIdentifierMatchesExpected: result.systemIdentifier === process.env.HEAVIX_EXPECTED_SYSTEM_IDENTIFIER,
+            listingFound: result.listingFound === true,
+            status: result.status ?? null,
+            listingType: result.listingType ?? null,
+          };
+          console.log(JSON.stringify(summary, null, 2));
+          if (!summary.systemIdentifierMatchesExpected || !summary.listingFound ||
+              summary.status !== "PUBLISHED" || summary.listingType !== "SALE") {
+            console.error("Preview Worker database cluster or known listing record does not match the canonical App Preview database.");
+            process.exit(1);
+          }
+          NODE
+          echo "PASS: Preview Worker is connected to the canonical App Preview Postgres cluster and resolves the published SALE listing."
+          echo "- Preview DB identity: canonical App Preview cluster and listing record verified" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Verify the reported public listing detail route (3 independent requests)
         shell: bash
         env:
