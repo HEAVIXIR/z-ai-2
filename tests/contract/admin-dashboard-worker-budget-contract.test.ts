@@ -21,7 +21,7 @@ describe("Admin dashboard Worker budget contract", () => {
     const dashboardPage = read("src/app/admin/dashboard/page.tsx");
     const navigationRoute = read("src/app/api/admin/navigation/route.ts");
 
-    expect(navigationRoute).toContain('requirePermission(user.id, "admin.navigation.read")');
+    expect(navigationRoute).toContain('requirePermissionAndGetPermissions(user.id, "admin.navigation.read")');
     expect(navigationRoute).not.toContain("getUserPermissions(user.id)");
     expect(dashboardPage).toContain('iconKey: "Megaphone"');
     expect(dashboardPage).not.toContain("from \"lucide-react\"");
