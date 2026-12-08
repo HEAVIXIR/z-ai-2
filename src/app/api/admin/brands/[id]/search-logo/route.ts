@@ -8,7 +8,7 @@ import { preflightAIRequest, recordAICost } from "@/lib/ai-policy";
 /* ============================================================
    POST /api/admin/brands/[id]/search-logo
    AI arm for Brand — searches the web for brand logo image
-   candidates via the z-ai-web-dev-sdk image search API.
+   candidates via the Workers-native ZAI image search adapter.
    Returns up to 5 candidates so the admin can pick one in a
    modal grid.
 
@@ -46,7 +46,7 @@ async function _doPost(
     "industrial brand";
   const query = userQuery || `${subject} official logo transparent png`;
 
-  // Search for logo candidates via SDK
+  // Search for logo candidates through the lightweight fetch adapter
   let rawResults: any[] = [];
   try {
     const resp = await searchZaiImages({
