@@ -54,7 +54,7 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
     expect(schema).toContain("model ListingQuotaUsage");
     expect(previewSchema).toContain("model ListingQuotaUsage");
     expect(migration).toContain('CREATE TABLE "ListingQuotaUsage"');
-    expect(migration).toContain("Deliberately no cascading Listing FK");
+    expect(migration).toContain("Usage rows intentionally survive listing deletion");
   });
 
   it("enforces ordinary and featured quotas in the serializable listing transaction", () => {
