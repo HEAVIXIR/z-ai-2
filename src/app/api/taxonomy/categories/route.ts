@@ -10,11 +10,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /* GET /api/taxonomy/categories
-   Query params (all optional, public):
-     - layer=CATALOG|MARKETPLACE|SERVICE|FALLBACK  → filter by layer
-     - root=true                                   → only level-0 categories
-   Response: { categories: tree, flat: allRows }
-   Each node includes: layer, taxPath, appIndustries[]
+   Public, cached taxonomy endpoint. Use compact=1 for pickers and forms.
+   Full mode retains counts and ApplicationIndustry relations for admin tools.
 */
 function categoryWhere(layer: string | null, rootOnly: boolean, maxLevel: number | null) {
   const where: any = { active: true };
@@ -131,7 +128,7 @@ export async function GET(req: Request) {
       { categories: roots, flat },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
         },
       },
     );
