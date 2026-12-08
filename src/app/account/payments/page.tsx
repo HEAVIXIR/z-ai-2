@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { faDate, formatFullPrice } from "@/lib/format";
+import DashboardNav from "@/components/dashboard/DashboardNav";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,9 @@ export default async function AccountPaymentsPage({
   });
 
   return (
-    <main className="mx-auto min-h-screen max-w-5xl px-4 py-10" dir="rtl">
+    <>
+      <DashboardNav />
+      <main className="mx-auto min-h-screen max-w-5xl px-4 py-10" dir="rtl">
       <div className="mb-6">
         <h1 className="text-2xl font-black text-zinc-900">پرداخت‌ها و صورتحساب‌ها</h1>
         <p className="mt-2 text-sm text-zinc-500">سوابق پرداخت و رسیدهای حساب شما</p>
@@ -103,6 +106,7 @@ export default async function AccountPaymentsPage({
           </table>
         </div>
       </div>
-    </main>
+      </main>
+    </>
   );
 }
