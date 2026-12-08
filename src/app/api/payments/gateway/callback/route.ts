@@ -12,12 +12,13 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: Request) {
   const url = new URL(req.url);
+  const publicOrigin = new URL(process.env.NEXT_PUBLIC_SITE_URL || req.url).origin;
   const paymentId = url.searchParams.get("paymentId") ?? "";
   const authority = url.searchParams.get("Authority") ?? "";
   const status = url.searchParams.get("Status") ?? "";
   const isMock = url.searchParams.get("payment") === "mock";
-  const fail = () => NextResponse.redirect(new URL("/account/payments?payment=failed", url.origin));
-  const success = () => NextResponse.redirect(new URL("/account/payments?payment=success", url.origin));
+  const fail = () => NextResponse.redirect(new URL("/account/payments?payment=failed", publicOrigin));
+  const success = () => NextResponse.redirect(new URL("/account/payments?payment=success", publicOrigin));
 
   if (!paymentId || paymentId.length > 128 || !authority || authority.length > 100) return fail();
 
@@ -102,6 +103,6 @@ export async function GET(req: Request) {
     return finalPayment?.status === "PAID" ? success() : fail();
   } catch (error) {
     trackError(error, { endpoint: "GET /api/payments/gateway/callback" });
-    return NextResponse.redirect(new URL("/account/payments?payment=pending", url.origin));
+    return NextResponse.redirect(new URL("/account/payments?payment=pending", publicOrigin));
   }
 }
