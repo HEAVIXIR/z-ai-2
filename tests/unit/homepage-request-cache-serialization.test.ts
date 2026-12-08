@@ -7,7 +7,7 @@ describe("homepage request cache serialization", () => {
       id: "request-1",
       budgetMin: 1250000000n,
       budgetMax: 2500000000n,
-      deadline: new Date("2026-12-31T12:00:00.000Z"),
+      deadline: "2026-12-31T12:00:00.000Z",
       publishedAt: new Date("2026-12-08T10:30:00.000Z"),
       title: "لودر",
     });
@@ -23,7 +23,18 @@ describe("homepage request cache serialization", () => {
     expect(() => JSON.stringify(serialized)).not.toThrow();
   });
 
-  it("preserves null budget and date fields", () => {
+  it("serializes Date deadlines and preserves already-string deadlines", () => {
+    const serialized = serializeHomepageRequestForCache({
+      budgetMin: null,
+      budgetMax: null,
+      deadline: new Date("2026-12-31T12:00:00.000Z"),
+      publishedAt: "2026-12-08T10:30:00.000Z",
+    });
+    expect(serialized.deadline).toBe("2026-12-31T12:00:00.000Z");
+    expect(serialized.publishedAt).toBe("2026-12-08T10:30:00.000Z");
+  });
+
+  it("preserves null budget and date fields", () =>
     const serialized = serializeHomepageRequestForCache({
       id: "request-2",
       budgetMin: null,
