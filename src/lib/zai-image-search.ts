@@ -31,7 +31,7 @@ export async function searchZaiImages(
     throw new Error("ZAI image search is unavailable for the selected AI provider.");
   }
 
-  const baseUrl = process.env.ZAI_BASE_URL?.trim().replace(/\\/+$/, "");
+  const baseUrl = process.env.ZAI_BASE_URL?.trim().replace(/\/+$/, "");
   const apiKey = process.env.ZAI_API_KEY?.trim();
   if (!baseUrl || !apiKey) {
     throw new Error("ZAI image search is not configured.");
