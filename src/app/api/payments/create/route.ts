@@ -58,7 +58,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "واحد پول یا مبلغ این طرح برای درگاه پشتیبانی نمی‌شود" }, { status: 422 });
     }
 
-    const origin = new URL(req.url).origin;
+    const origin = new URL(process.env.NEXT_PUBLIC_SITE_URL || req.url).origin;
     const existing = await db.payment.findUnique({ where: { idempotencyKey } });
     if (existing) {
       if (existing.userId !== user.id) return NextResponse.json({ error: "Idempotency key conflict" }, { status: 409 });
