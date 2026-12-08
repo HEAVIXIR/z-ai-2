@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdminPermission } from "@/lib/auth-helpers/require-admin";
 import { checkCsrf } from "@/lib/csrf";
+import { invalidateServiceTypesCache } from "@/lib/service-type-cache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,6 +52,7 @@ export async function PATCH(req: Request, { params }: Args) {
       data.key = String(body.key).trim().toUpperCase();
     }
     const type = await db.serviceType.update({ where: { id }, data });
+    invalidateServiceTypesCache();
     return NextResponse.json({ ok: true, type });
   } catch (err: any) {
     return NextResponse.json(
@@ -67,6 +69,7 @@ export async function DELETE(req: Request, { params }: Args) {
   try {
     const { id } = await params;
     await db.serviceType.delete({ where: { id } });
+    invalidateServiceTypesCache();
     return NextResponse.json({ ok: true });
   } catch (err: any) {
     return NextResponse.json(
