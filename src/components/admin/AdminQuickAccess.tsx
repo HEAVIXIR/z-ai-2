@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useAdminNavigation } from "@/hooks/admin/use-navigation";
 import Link from "next/link";
 import {
   Activity,
@@ -25,12 +25,6 @@ type QuickLink = {
   color: string;
 };
 
-type NavigationItem = {
-  key: string;
-  titleFa: string;
-  href: string;
-};
-
 type Props = {
   quickLinks: QuickLink[];
 };
@@ -48,39 +42,13 @@ const TRANSACTION_ICONS: Record<string, LucideIcon> = {
 };
 
 export default function AdminQuickAccess({ quickLinks }: Props) {
-  const [transactionItems, setTransactionItems] = useState<NavigationItem[]>([]);
-  const [loadingTransactions, setLoadingTransactions] = useState(true);
-  const [navigationError, setNavigationError] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-
-    fetch("/api/admin/navigation", { credentials: "include" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.json();
-      })
-      .then((payload) => {
-        if (!active) return;
-        if (!payload?.ok || !Array.isArray(payload?.data?.groups)) {
-          throw new Error("Invalid navigation response");
-        }
-        const group = payload.data.groups.find(
-          (item: { key?: string }) => item.key === "transactions",
-        );
-        setTransactionItems(Array.isArray(group?.items) ? group.items : []);
-      })
-      .catch(() => {
-        if (active) setNavigationError(true);
-      })
-      .finally(() => {
-        if (active) setLoadingTransactions(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
+  const {
+    data: navigation,
+    isLoading: loadingTransactions,
+    isError: navigationError,
+  } = useAdminNavigation();
+  const transactionItems =
+    navigation?.groups.find((item) => item.key === "transactions")?.items ?? [];
 
   return (
     <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
