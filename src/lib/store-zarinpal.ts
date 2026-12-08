@@ -29,6 +29,8 @@ export interface GatewayRequest {
   callbackUrl: string;
   mobile?: string;
   orderNumber?: string;
+  /** Use the supplied callback URL for the non-production mock checkout. */
+  sandboxCallback?: boolean;
 }
 
 export interface GatewayRequestResult {
@@ -56,7 +58,14 @@ export async function requestPayment(opts: GatewayRequest): Promise<GatewayReque
   if (SANDBOX) {
     // Mock: use a cryptographically random authority in non-production only.
     const authority = `MOCK-${Date.now()}-${randomBytes(16).toString("hex")}`;
-    const gatewayUrl = `/store?payment=mock&Authority=${authority}&Amount=${opts.amountIrr}`;
+    let gatewayUrl = `/store?payment=mock&Authority=${authority}&Amount=${opts.amountIrr}`;
+    if (opts.sandboxCallback) {
+      const callback = new URL(opts.callbackUrl);
+      callback.searchParams.set("payment", "mock");
+      callback.searchParams.set("Authority", authority);
+      callback.searchParams.set("Status", "OK");
+      gatewayUrl = callback.toString();
+    }
     return { authority, gatewayUrl, method: "MOCK" };
   }
 
