@@ -10,6 +10,10 @@ const workflow = readFileSync(
   path.join(process.cwd(), ".github/workflows/heavix-integration-preview.yml"),
   "utf8",
 );
+const listingPage = readFileSync(
+  path.join(process.cwd(), "src/app/listings/[slug]/page.tsx"),
+  "utf8",
+);
 
 describe("Preview listing database identity diagnostic contract", () => {
   it("requires the one-run diagnostic token and does not expose a connection string", () => {
@@ -18,6 +22,10 @@ describe("Preview listing database identity diagnostic contract", () => {
     expect(route).toContain("systemIdentifier");
     expect(route).not.toContain("DATABASE_URL");
     expect(route).not.toContain("connectionString");
+  });
+
+  it("normalizes the slug for both metadata and the rendered page", () => {
+    expect(listingPage.match(/normalizeListingSlug\\(\\(await params\\)\\.slug\\)/g)).toHaveLength(2);
   });
 
   it("compares the Worker cluster to the canonical Preview system identifier and checks the published listing", () => {
