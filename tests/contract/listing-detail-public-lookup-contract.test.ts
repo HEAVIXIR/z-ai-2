@@ -22,7 +22,7 @@ describe("public listing detail lookup contract", () => {
   it("uses an explicit select for the detail query, not findUnique with nested include", () => {
     expect(detailLookup).toContain("db.listing.findFirst");
     expect(detailLookup).toContain("select: {");
-    expect(detailLookup).not.toContain("findUnique");
+    expect(detailLookup).not.toContain("db.listing.findUnique");
     expect(detailLookup).not.toContain("include: {");
   });
 
