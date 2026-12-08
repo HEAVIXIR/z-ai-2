@@ -3,20 +3,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const {
   getCurrentUser,
   requirePermission,
-  getUserPermissions,
   findGroups,
   findStandalone,
 } = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
   requirePermission: vi.fn(),
-  getUserPermissions: vi.fn(),
   findGroups: vi.fn(),
   findStandalone: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({ getCurrentUser }));
 vi.mock("@/lib/authorization", () => ({ requirePermission }));
-vi.mock("@/lib/rbac", () => ({ getUserPermissions }));
 vi.mock("@/lib/db", () => ({
   db: {
     adminNavigationGroup: { findMany: findGroups },
@@ -30,8 +27,7 @@ describe("GET /api/admin/navigation — canonical RBAC", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getCurrentUser.mockResolvedValue({ id: "admin-1" });
-    requirePermission.mockResolvedValue(undefined);
-    getUserPermissions.mockResolvedValue(["admin.navigation.read", "order.read"]);
+    requirePermission.mockResolvedValue(["admin.navigation.read", "order.read"]);
     findGroups.mockResolvedValue([
       {
         key: "store",
@@ -84,7 +80,7 @@ describe("GET /api/admin/navigation — canonical RBAC", () => {
   });
 
   it("denies users with no permissions", async () => {
-    getUserPermissions.mockResolvedValue([]);
+    requirePermission.mockResolvedValue([]);
 
     const response = await GET();
 
