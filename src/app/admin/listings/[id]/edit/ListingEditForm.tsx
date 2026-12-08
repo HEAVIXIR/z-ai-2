@@ -682,7 +682,7 @@ export default function ListingEditForm({
             تمدید آگهی
           </button>
           <a
-            href={`/admin/reels?listing=${listing.id}`}
+            href={`/admin/reels?listing=${initial.id}`}
             className="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-4 py-2 text-xs font-bold text-purple-700 transition hover:bg-purple-100"
           >
             <Film className="h-3.5 w-3.5" />
