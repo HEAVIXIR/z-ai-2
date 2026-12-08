@@ -1,5 +1,5 @@
 import { HOMEPAGE_CACHE_TAGS } from '@/lib/homepage-cache-tags';
-import { revalidateTag } from 'next/cache';
+import { revalidateTag, unstable_cache } from 'next/cache';
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdminPermission } from "@/lib/auth-helpers/require-admin";
