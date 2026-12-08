@@ -6,6 +6,16 @@ import { normalizeListingSlug } from "@/lib/listing-slug";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function readWorkerBinding(name: string): string {
+  let value = process.env[name] ?? "";
+  try {
+    const env = getCloudflareContext().env as unknown as Record<string, unknown>;
+    if (typeof env[name] === "string") value = env[name] as string;
+  } catch {
+    // Node/Vercel test contexts use process.env.
+  }
+  return value;
+}
 function constantTimeEqual(left: string, right: string): boolean {
   if (!left || left.length !== right.length) return false;
   let difference = 0;
@@ -14,6 +24,7 @@ function constantTimeEqual(left: string, right: string): boolean {
   }
   return difference === 0;
 }
+
 /**
  * One-run, token-protected Preview diagnostic.
  * Reads the Worker Postgres cluster identity and verifies the known
