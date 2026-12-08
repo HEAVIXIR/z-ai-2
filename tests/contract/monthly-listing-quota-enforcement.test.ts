@@ -42,6 +42,6 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
 
   it("assigns subscription featured placement a one-calendar-month expiry", () => {
     expect(createRoute).toContain('featuredSource: wantsFeatured ? "SUBSCRIPTION" : "NONE"');
-    expect(createRoute).toContain("featuredUntil: wantsFeatured ? addOneCalendarMonth(quotaNow) : null");
+    expect(createRoute).toContain("featuredUntil: wantsFeatured ? addOneCalendarMonth(new Date()) : null");
   });
 });
