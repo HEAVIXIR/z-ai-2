@@ -134,7 +134,7 @@ export default function NewListingWizard({
   initialCategoryId?: string;
 }) {
   const [step, setStep] = useState(initialStep);
-  const [subscriptionPlans, setSubscriptionPlans] = useState<Array<{ id: string; code: string; nameFa: string; description: string | null; priceMonthly: string; priceYearly: string | null; currency: string; featuresJson: string | null; popular: boolean }>>([]);
+  const [subscriptionPlans, setSubscriptionPlans] = useState<Array<{ id: string; code: string; nameFa: string; description: string | null; priceMonthly: string; priceYearly: string | null; currency: string; featuresJson: string | null; monthlyOrdinaryListings: number; featuredCredits: number; maxListings: number; popular: boolean }>>([]);
   const [plansLoading, setPlansLoading] = useState(false);
   const [plansLoaded, setPlansLoaded] = useState(false);
   const [selectedPlanCode, setSelectedPlanCode] = useState("BASIC");
@@ -1988,6 +1988,11 @@ export default function NewListingWizard({
                             </div>
                             <p className="mt-2 text-sm font-bold text-[#F5A15D]">{monthly === 0n ? "رایگان" : amount === null ? "قیمت سالانه ثبت نشده" : `${toFa(Number(amount).toLocaleString("en-US"))} تومان`}</p>
                             <p className="mt-1 text-[11px] leading-5 text-white/45">{plan.description ?? ""}</p>
+                            <div className="mt-3 space-y-1 text-[11px] text-white/60">
+                              <p>آگهی عادی: {toFa(plan.monthlyOrdinaryListings)} در ماه</p>
+                              <p>آگهی ویژه: {toFa(plan.featuredCredits)} در ماه</p>
+                              <p>سقف آگهی فعال هم‌زمان: {toFa(plan.maxListings)}</p>
+                            </div>
                             {selected && <p className="mt-3 text-[11px] font-bold text-[#F58220]">انتخاب شده</p>}
                           </button>
                         );
