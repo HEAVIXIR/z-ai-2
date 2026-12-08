@@ -29,7 +29,7 @@ describe("Preview listing database identity diagnostic contract", () => {
   });
 
   it("compares the Worker cluster to the canonical Preview system identifier and checks the published listing", () => {
-    expect(workflow).toContain("HEAVIX_EXPECTED_SYSTEM_IDENTIFIER: "7701427422680793119"");
+    expect(workflow).toContain('HEAVIX_EXPECTED_SYSTEM_IDENTIFIER: "7701427422680793119"');
     expect(workflow).toContain("systemIdentifierMatchesExpected");
     expect(workflow).toContain("listingFound");
     expect(workflow).toContain("status !== \"PUBLISHED\"");
