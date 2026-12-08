@@ -22,8 +22,6 @@ const PLAN_FEATURES = [
     color: "text-zinc-700",
     bg: "bg-zinc-100",
     features: [
-      "۲ آگهی عادی در ماه",
-      "تا ۴ آگهی فعال هم‌زمان",
       "نمایش استاندارد در نتایج",
       "پشتیبانی ایمیلی",
       "داشبورد پایه",
@@ -36,8 +34,6 @@ const PLAN_FEATURES = [
     color: "text-[#F58220]",
     bg: "bg-[#F58220]/10",
     features: [
-      "تا ۱۰ آگهی فعال",
-      "۲ آگهی عادی + ۴ آگهی ویژه در ماه",
       "دسترسی به تحلیل بازار",
       "اولویت در نتایج جستجو",
       "پشتیبانی تلفنی",
@@ -50,8 +46,6 @@ const PLAN_FEATURES = [
     color: "text-amber-600",
     bg: "bg-amber-100",
     features: [
-      "تا ۲۰ آگهی فعال",
-      "۴ آگهی عادی + ۸ آگهی ویژه در ماه",
       "دسترسی به تحلیل بازار",
       "اولویت در نتایج جستجو",
       "دسترسی به هوش مصنوعی",
@@ -103,10 +97,11 @@ export default async function SubscriptionsPage() {
     })),
     db.subscriptionPlan.findMany({
       where: { code: { in: ["BASIC", "PRO", "PREMIUM"] } },
-      select: { code: true, priceMonthly: true },
+      select: { code: true, priceMonthly: true, maxListings: true, monthlyOrdinaryListings: true, featuredCredits: true },
     }),
   ]);
   const planPriceByCode = new Map(planCatalog.map((plan) => [plan.code, plan.priceMonthly]));
+  const planSettingsByCode = new Map(planCatalog.map((plan) => [plan.code, plan]));
 
   await logAudit({
     actorId: user.id,
@@ -196,6 +191,22 @@ export default async function SubscriptionsPage() {
               <h3 className="text-lg font-black text-zinc-900">{p.label}</h3>
               <p className="mt-1 text-sm font-bold text-zinc-700">{p.name === "BASIC" ? "رایگان" : planPriceByCode.has(p.name) ? `${formatCompactPrice(planPriceByCode.get(p.name)!)} تومان / ماه` : "قیمت ثبت نشده"}</p>
               <ul className="mt-4 space-y-2">
+                {planSettingsByCode.has(p.name) && (
+                  <>
+                    <li className="flex items-start gap-2 text-xs text-zinc-600">
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                      تا {toFa(planSettingsByCode.get(p.name)!.maxListings)} آگهی فعال هم‌زمان
+                    </li>
+                    <li className="flex items-start gap-2 text-xs text-zinc-600">
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                      {toFa(planSettingsByCode.get(p.name)!.monthlyOrdinaryListings)} آگهی عادی در ماه
+                    </li>
+                    <li className="flex items-start gap-2 text-xs text-zinc-600">
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                      {toFa(planSettingsByCode.get(p.name)!.featuredCredits)} آگهی ویژه در ماه
+                    </li>
+                  </>
+                )}
                 {p.features.map((f) => (
                   <li key={f} className="flex items-start gap-2 text-xs text-zinc-600">
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
