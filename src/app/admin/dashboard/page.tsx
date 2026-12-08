@@ -5,10 +5,8 @@ import {
   BookMarked,
   Brain,
   Building2,
-  ClipboardList,
   Flag,
   FolderTree,
-  Gavel,
   HeartPulse,
   Megaphone,
   Settings,
@@ -25,12 +23,14 @@ export const dynamic = "force-dynamic";
  * database aggregation. Metrics belong in dedicated analytics/report pages;
  * this route must remain a cheap, reliable navigation entry point on Workers.
  *
+ * Transaction destinations (requests, offers, RFQ, auctions, deal rooms, etc.)
+ * remain exclusively in the permission-filtered Transactions quick-access
+ * group, not duplicated here.
+ *
  * Authorization is enforced by src/app/admin/layout.tsx.
  */
 const quickLinks = [
   { title: "آگهی‌ها", href: "/admin/listings", icon: Megaphone, color: "text-orange-600" },
-  { title: "درخواست‌های خرید و تأمین", href: "/admin/requests", icon: ClipboardList, color: "text-blue-600" },
-  { title: "مزایده‌ها", href: "/admin/auctions", icon: Gavel, color: "text-amber-600" },
   { title: "خدمات", href: "/admin/services", icon: Wrench, color: "text-emerald-600" },
   { title: "برندها", href: "/admin/brands", icon: Building2, color: "text-violet-600" },
   { title: "دسته‌بندی‌ها", href: "/admin/categories", icon: FolderTree, color: "text-blue-600" },
@@ -66,13 +66,7 @@ export default function DashboardPage() {
 
       <AdminQuickAccess quickLinks={quickLinks} />
 
-      <nav aria-label="دسترسی‌های اصلی بازار" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Link href="/admin/requests" className="rounded-2xl border border-zinc-200 bg-white p-4 font-bold text-zinc-800 transition hover:border-blue-300">
-          مدیریت درخواست‌های خرید و تأمین
-        </Link>
-        <Link href="/admin/auctions" className="rounded-2xl border border-zinc-200 bg-white p-4 font-bold text-zinc-800 transition hover:border-amber-300">
-          مدیریت مزایده‌ها
-        </Link>
+      <nav aria-label="دسترسی‌های مدیریتی" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Link href="/admin/services" className="rounded-2xl border border-zinc-200 bg-white p-4 font-bold text-zinc-800 transition hover:border-emerald-300">
           مدیریت خدمات
         </Link>
