@@ -11,19 +11,20 @@ const workflow = readFileSync(
   "utf8",
 );
 
-describe("Preview listing database binding diagnostic contract", () => {
-  it("requires the one-run diagnostic token and never returns the database URL or hash", () => {
+describe("Preview listing database identity diagnostic contract", () => {
+  it("requires the one-run diagnostic token and does not expose a connection string", () => {
     expect(route).toContain('request.headers.get("x-heavix-b2-token")');
-    expect(route).toContain('readWorkerBinding("DATABASE_URL")');
-    expect(route).toContain("databaseUrlMatchesExpected");
-    expect(route).not.toContain("return Response.json({ databaseUrl");
-    expect(route).not.toContain("return Response.json({ databaseUrl,");
+    expect(route).toContain("system_identifier::text");
+    expect(route).toContain("systemIdentifier");
+    expect(route).not.toContain("DATABASE_URL");
+    expect(route).not.toContain("connectionString");
   });
 
-  it("compares the Worker binding with the canonical Preview URL and checks the published listing", () => {
-    expect(workflow).toContain("MAIN_PREVIEW_DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}");
-    expect(workflow).toContain("x-heavix-expected-db-url-sha256");
-    expect(workflow).toContain("databaseUrlMatchesExpected");
+  it("compares the Worker cluster to the canonical Preview system identifier and checks the published listing", () => {
+    expect(workflow).toContain("HEAVIX_EXPECTED_SYSTEM_IDENTIFIER: ${{ secrets.HEAVIX_EXPECTED_SYSTEM_IDENTIFIER }}");
+    expect(workflow).toContain("systemIdentifierMatchesExpected");
     expect(workflow).toContain("listingFound");
+    expect(workflow).toContain("status !== \"PUBLISHED\"");
+    expect(workflow).toContain('listingType !== "SALE"');
   });
 });
