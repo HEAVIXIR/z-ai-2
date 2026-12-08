@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { toFa } from "@/lib/format";
 import AdminQuickAccess from "@/components/admin/AdminQuickAccess";
+import { getAdminDashboardSnapshot } from "@/lib/admin/dashboard-snapshot";
 import {
   Activity,
   BookMarked,
@@ -19,13 +21,9 @@ import {
 export const dynamic = "force-dynamic";
 
 /**
- * Keep the first authenticated Admin landing request independent from
- * database aggregation. Metrics belong in dedicated analytics/report pages;
- * this route must remain a cheap, reliable navigation entry point on Workers.
- *
- * Transaction destinations (requests, offers, RFQ, auctions, deal rooms, etc.)
- * remain exclusively in the permission-filtered Transactions quick-access
- * group, not duplicated here.
+ * The dashboard uses one bounded PostgreSQL snapshot instead of issuing
+ * separate Prisma aggregate/count queries. Transaction destinations remain
+ * exclusively in the permission-filtered Transactions quick-access group.
  *
  * Authorization is enforced by src/app/admin/layout.tsx.
  */
@@ -46,7 +44,17 @@ const quickLinks = [
   { title: "تنظیمات", href: "/admin/settings", icon: Settings, color: "text-zinc-600" },
 ];
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
+  const snapshot = await getAdminDashboardSnapshot();
+  const liveStats = [
+    { label: "کل آگهی‌ها", value: snapshot.totalListings, href: "/admin/listings" },
+    { label: "منتشرشده", value: snapshot.publishedListings, href: "/admin/listings?status=PUBLISHED" },
+    { label: "آگهی ویژه فعال", value: snapshot.featuredListings, href: "/admin/listings?status=PUBLISHED&featured=true" },
+    { label: "کل برندها", value: snapshot.totalBrands, href: "/admin/taxonomy/brands" },
+    { label: "دسته‌های ریشه", value: snapshot.totalCategories, href: "/admin/categories" },
+    { label: "بازدید ثبت‌شده", value: snapshot.totalViews._sum.viewCount, href: "/admin/listings?sort=viewCount" },
+  ];
+
   return (
     <div className="space-y-6">
       <header>
@@ -56,17 +64,44 @@ export default function DashboardPage() {
         </p>
       </header>
 
-      <section
-        aria-label="وضعیت داشبورد"
-        className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm leading-7 text-zinc-600"
-      >
-        برای جلوگیری از فشار غیرضروری بر Worker، آمار تجمیعی در صفحهٔ ورود مدیریت
-        اجرا نمی‌شود. گزارش‌ها و آمار تفصیلی باید از بخش تحلیل و گزارش‌گیری باز شوند.
+      <section aria-label="آمار سامانه" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-3">
+        {liveStats.map((stat) => (
+          <Link key={stat.label} href={stat.href} className="rounded-2xl border border-zinc-200 bg-white p-4 transition hover:border-orange-300 hover:bg-orange-50/40">
+            <div className="text-xs font-bold text-zinc-500">{stat.label}</div>
+            <div className="mt-2 text-2xl font-black tabular-nums text-zinc-900">{toFa(stat.value.toLocaleString("en-US"))}</div>
+          </Link>
+        ))}
+      </section>
+
+      <section aria-label="فعالیت‌های اخیر" className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+          <h2 className="font-bold text-zinc-900">آخرین آگهی‌ها</h2>
+          <ul className="mt-3 space-y-2">
+            {snapshot.recentListings.map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-3 text-sm">
+                <Link href={`/listings/${item.id}`} className="min-w-0 truncate text-zinc-700 hover:text-orange-600">{item.title}</Link>
+                <span className="shrink-0 text-xs text-zinc-400">{toFa(item.viewCount)}</span>
+              </li>
+            ))}
+            {snapshot.recentListings.length === 0 && <li className="text-sm text-zinc-400">موردی ثبت نشده است.</li>}
+          </ul>
+        </div>
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+          <h2 className="font-bold text-zinc-900">آخرین درخواست‌های خرید و تأمین</h2>
+          <ul className="mt-3 space-y-2">
+            {snapshot.recentRequests.map((item) => (
+              <li key={item.id} className="text-sm">
+                <Link href={`/requests/${item.id}`} className="block truncate text-zinc-700 hover:text-orange-600">{item.title}</Link>
+              </li>
+            ))}
+            {snapshot.recentRequests.length === 0 && <li className="text-sm text-zinc-400">درخواستی ثبت نشده است.</li>}
+          </ul>
+        </div>
       </section>
 
       <AdminQuickAccess quickLinks={quickLinks} />
 
-      <nav aria-label="دسترسی‌های مدیریتی" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <nav aria-label="دسترسی‌های مدیریتی" className="grid gap-3 sm:grid-cols-2">
         <Link href="/admin/services" className="rounded-2xl border border-zinc-200 bg-white p-4 font-bold text-zinc-800 transition hover:border-emerald-300">
           مدیریت خدمات
         </Link>
