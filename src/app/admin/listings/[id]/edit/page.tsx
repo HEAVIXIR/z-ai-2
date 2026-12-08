@@ -114,6 +114,7 @@ export default async function AdminListingEditPage({ params }: Args) {
     brandId: listing.brandId ?? "",
     brandName: listing.brand?.name ?? "",
     categoryId: listing.categoryId ?? "",
+    categoryName: listing.category?.name ?? "",
     modelId: listing.modelId ?? "",
     publishedAt: listing.publishedAt ? listing.publishedAt.toISOString() : null,
     expiresAt: listing.expiresAt ? listing.expiresAt.toISOString() : null,
