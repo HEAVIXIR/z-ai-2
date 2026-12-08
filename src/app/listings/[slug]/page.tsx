@@ -101,12 +101,46 @@ export default async function ListingDetailPage({
   const { slug } = await params;
 
   const [listing, headerCats, currentUser] = await Promise.all([
-    db.listing.findUnique({
-      where: { slug },
-      include: {
+    db.listing.findFirst({
+      // Keep the detail-page lookup aligned with generateMetadata. In the
+      // Worker runtime, findUnique + nested include returned null for this
+      // published Unicode slug while the equivalent public findFirst query
+      // used by metadata resolved it.
+      where: {
+        slug,
+        status: "PUBLISHED",
+        listingType: { in: [...SUPPLY_LISTING_TYPES] },
+      },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        description: true,
+        shortDesc: true,
+        price: true,
+        priceType: true,
+        listingType: true,
+        condition: true,
+        province: true,
+        city: true,
+        year: true,
+        workingHours: true,
+        status: true,
+        featured: true,
+        viewCount: true,
+        favoriteCount: true,
+        publishedAt: true,
+        brandId: true,
+        categoryId: true,
+        modelId: true,
+        modelName: true,
+        sellerId: true,
         brand: { select: { name: true, nameEn: true, country: true } },
         category: { select: { name: true, slug: true, icon: true } },
-        images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
+        images: {
+          select: { id: true, url: true, alt: true },
+          orderBy: [{ isPrimary: "desc" }],
+        },
       },
     }),
     db.category.findMany({
@@ -117,11 +151,7 @@ export default async function ListingDetailPage({
     getCurrentUser(),
   ]);
 
-  if (
-    !listing ||
-    listing.status !== "PUBLISHED" ||
-    !(SUPPLY_LISTING_TYPES as readonly string[]).includes(listing.listingType.trim().toUpperCase())
-  ) {
+  if (!listing) {
     notFound();
   }
 
