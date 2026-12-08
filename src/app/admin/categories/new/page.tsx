@@ -62,7 +62,7 @@ export default function NewCategoryPage() {
   const [createdId, setCreatedId] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/taxonomy/categories?root=true")
+    fetch("/api/taxonomy/categories?root=true&compact=1")
       .then((r) => r.json())
       .then((d) => {
         const list: RootCategory[] = d.categories || d.flat || [];
