@@ -44,6 +44,16 @@ import { getSEO } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
+// Keep the metadata and rendered page on one canonical public-listing predicate.
+// A published supply listing must resolve identically in both route phases.
+function publicListingWhere(slug: string) {
+  return {
+    slug,
+    status: "PUBLISHED" as const,
+    listingType: { in: [...SUPPLY_LISTING_TYPES] },
+  };
+}
+
 // W-05 SEO: generate per-listing metadata for social sharing + SEO.
 export async function generateMetadata({
   params,
@@ -52,7 +62,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const listing = await db.listing.findFirst({
-    where: { slug, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+    where: publicListingWhere(slug),
     select: {
       id: true,
       title: true,
@@ -101,8 +111,8 @@ export default async function ListingDetailPage({
   const { slug } = await params;
 
   const [listing, headerCats, currentUser] = await Promise.all([
-    db.listing.findUnique({
-      where: { slug },
+    db.listing.findFirst({
+      where: publicListingWhere(slug),
       include: {
         brand: { select: { name: true, nameEn: true, country: true } },
         category: { select: { name: true, slug: true, icon: true } },
@@ -117,11 +127,7 @@ export default async function ListingDetailPage({
     getCurrentUser(),
   ]);
 
-  if (
-    !listing ||
-    listing.status !== "PUBLISHED" ||
-    !(SUPPLY_LISTING_TYPES as readonly string[]).includes(listing.listingType.trim().toUpperCase())
-  ) {
+  if (!listing) {
     notFound();
   }
 
