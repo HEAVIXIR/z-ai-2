@@ -32,7 +32,7 @@ describe("brand logo batch workflow contract", () => {
     expect(component).toContain("searchResponse.status === 503");
     expect(component).toContain("google.com/s2/favicons");
     expect(component).toContain('status: "review"');
-    expect(search).toContain("google.com/s2/favicons");
-    expect(search).toContain("do not auto-save favicon-only fallback");
+    expect(search).toContain("searchZaiLogoCandidates");
+    expect(search).toContain("count: 5");
   });
 });
