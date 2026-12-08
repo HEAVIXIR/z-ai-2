@@ -10,6 +10,8 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
   const entitlementPolicy = readFileSync("src/lib/listing-image-policy.ts", "utf8");
   const migration = readFileSync("prisma/migrations/20261208190000_monthly_listing_quotas_and_featured_expiry/migration.sql", "utf8");
   const adminListingRoute = readFileSync("src/app/api/admin/listings/[id]/route.ts", "utf8");
+  const publicPlansRoute = readFileSync("src/app/api/subscription-plans/route.ts", "utf8");
+  const listingWizard = readFileSync("src/app/listings/new/NewListingWizard.tsx", "utf8");
 
   it("sets the agreed monthly quotas without changing the existing active listing caps", () => {
     expect(seed).toContain("monthlyOrdinaryListings: 2");
@@ -36,6 +38,13 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
     expect(migration).toContain("WHEN 'PRO' THEN 2");
     expect(migration).toContain("WHEN 'PRO' THEN 4");
     expect(migration).toContain("WHEN 'PREMIUM' THEN 8");
+  });
+
+  it("shows the live plan quotas in public plan selection", () => {
+    expect(publicPlansRoute).toContain("monthlyOrdinaryListings: true");
+    expect(publicPlansRoute).toContain("featuredCredits: true");
+    expect(listingWizard).toContain("آگهی عادی: {toFa(plan.monthlyOrdinaryListings)} در ماه");
+    expect(listingWizard).toContain("آگهی ویژه: {toFa(plan.featuredCredits)} در ماه");
   });
 
   it("uses a durable quota ledger that is not cascaded when an ad is deleted", () => {
