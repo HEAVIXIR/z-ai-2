@@ -837,12 +837,14 @@ export default function NewListingWizard({
           body: JSON.stringify({ planCode: selectedPlanCode, billingPeriod }),
         });
         const paymentData = await paymentResponse.json().catch(() => ({}));
-        if (!paymentResponse.ok || !paymentData.gatewayUrl) {
+        if (!paymentResponse.ok || (!paymentData.gatewayUrl && !paymentData.paid)) {
           setSubmitError(paymentData.error ?? "ایجاد پرداخت اشتراک ناموفق بود. آگهی ذخیره شده است؛ دوباره تلاش کنید.");
           return;
         }
-        window.location.assign(paymentData.gatewayUrl);
-        return;
+        if (paymentData.gatewayUrl) {
+          window.location.assign(paymentData.gatewayUrl);
+          return;
+        }
       }
 
       if (data.mediaStatus === "PENDING" && data.id) {
@@ -1919,14 +1921,14 @@ export default function NewListingWizard({
                           <button
                             type="button"
                             key={plan.id}
-                            onClick={() => { setSelectedPlanCode(plan.code); paymentIdempotencyKeyRef.current = null; }}
+                            onClick={() => { setSelectedPlanCode(plan.code); if (!plan.priceYearly) setBillingPeriod("MONTHLY"); paymentIdempotencyKeyRef.current = null; }}
                             className={`rounded-2xl border p-4 text-right transition ${selected ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10 bg-black/20 hover:border-white/25"}`}
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-black text-white">{plan.nameFa}</span>
                               {plan.popular && <span className="rounded-full bg-[#F58220]/20 px-2 py-1 text-[10px] font-bold text-[#F58220]">محبوب</span>}
                             </div>
-                            <p className="mt-2 text-sm font-bold text-[#F5A15D]">{monthly === 0n ? "رایگان" : `${toFa(Number(amount ?? monthly).toLocaleString("en-US"))} تومان`}</p>
+                            <p className="mt-2 text-sm font-bold text-[#F5A15D]">{monthly === 0n ? "رایگان" : amount === null ? "قیمت سالانه ثبت نشده" : `${toFa(Number(amount).toLocaleString("en-US"))} تومان`}</p>
                             <p className="mt-1 text-[11px] leading-5 text-white/45">{plan.description ?? ""}</p>
                             {selected && <p className="mt-3 text-[11px] font-bold text-[#F58220]">انتخاب شده</p>}
                           </button>
@@ -1943,7 +1945,7 @@ export default function NewListingWizard({
                         <p className="mb-3 text-sm font-bold text-white">دوره پرداخت</p>
                         <div className="flex flex-wrap gap-2">
                           <button type="button" onClick={() => { setBillingPeriod("MONTHLY"); paymentIdempotencyKeyRef.current = null; }} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "MONTHLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"}`}>ماهانه</button>
-                          <button type="button" onClick={() => { setBillingPeriod("YEARLY"); paymentIdempotencyKeyRef.current = null; }} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "YEARLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"}`}>سالانه</button>
+                          <button type="button" onClick={() => { setBillingPeriod("YEARLY"); paymentIdempotencyKeyRef.current = null; }} disabled={!subscriptionPlans.find((plan) => plan.code === selectedPlanCode)?.priceYearly} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "YEARLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"} disabled:cursor-not-allowed disabled:opacity-40`}>سالانه</button>
                         </div>
                       </div>
                     )}
