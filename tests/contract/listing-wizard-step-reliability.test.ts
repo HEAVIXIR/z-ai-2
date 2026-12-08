@@ -11,10 +11,10 @@ const location = read("src/components/listings/LocationPicker.tsx");
 const media = read("src/components/listings/ListingImageUploader.tsx");
 const createListingApi = read("src/app/api/listings/route.ts");
 
-describe("Listing wizard seven-step source contract", () => {
+describe("Listing wizard eight-step source contract", () => {
   it("keeps the seven user-facing sections in the declared order", () => {
     expect(wizard).toContain('const STEP_LABELS = [');
-    for (const label of ["نوع معامله", "دسته‌بندی", "اطلاعات پایه", "مشخصات تخصصی", "موقعیت", "جزئیات", "تکمیل"]) {
+    for (const label of ["نوع معامله", "دسته‌بندی", "اطلاعات پایه", "مشخصات تخصصی", "موقعیت", "جزئیات", "تکمیل", "اشتراک و پرداخت"]) {
       expect(wizard).toContain(`"${label}"`);
     }
   });
