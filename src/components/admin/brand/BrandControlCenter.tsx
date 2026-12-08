@@ -72,7 +72,7 @@ export default function BrandControlCenter({
       try {
         const [bRes, cRes] = await Promise.all([
           fetch(`/api/taxonomy/brands/${brandId}`, { cache: "no-store" }),
-          fetch("/api/taxonomy/categories", { cache: "no-store" }),
+          fetch("/api/taxonomy/categories?compact=1", { cache: "no-store" }),
         ]);
         const b = await bRes.json();
         const c = await cRes.json();
