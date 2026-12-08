@@ -6,17 +6,6 @@ import { normalizeListingSlug } from "@/lib/listing-slug";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function readWorkerBinding(name: string): string {
-  let value = process.env[name] ?? "";
-  try {
-    const env = getCloudflareContext().env as unknown as Record<string, unknown>;
-    if (typeof env[name] === "string") value = env[name] as string;
-  } catch {
-    // Node/Vercel test contexts use process.env.
-  }
-  return value;
-}
-
 function constantTimeEqual(left: string, right: string): boolean {
   if (!left || left.length !== right.length) return false;
   let difference = 0;
@@ -25,22 +14,10 @@ function constantTimeEqual(left: string, right: string): boolean {
   }
   return difference === 0;
 }
-
-async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(value),
-  );
-  return Array.from(new Uint8Array(digest))
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-}
-
 /**
  * One-run, token-protected Preview diagnostic.
- * Compares the Worker DATABASE_URL to the canonical App Preview URL without
- * returning either URL or hash, then verifies the known published listing
- * exists in the same database used by the Worker.
+ * Reads the Worker Postgres cluster identity and verifies the known
+ * published listing exists in the same database used by the Worker.
  */
 export async function GET(request: Request) {
   const tokenName = ["HEAVIX", "B2", "DIAGNOSTIC", "TOKEN"].join("_");
@@ -53,21 +30,12 @@ export async function GET(request: Request) {
     );
   }
 
-  const databaseUrl = readWorkerBinding("DATABASE_URL");
-  const expectedHash = request.headers.get("x-heavix-expected-db-url-sha256") ?? "";
-  if (!databaseUrl || !/^[a-f0-9]{64}$/i.test(expectedHash)) {
-    return Response.json(
-      { ok: false, code: "DIAGNOSTIC_INPUT_MISSING" },
-      { status: 503, headers: { "Cache-Control": "no-store" } },
-    );
-  }
-
   try {
-    const actualHash = await sha256Hex(databaseUrl);
-    const databaseUrlMatchesExpected = constantTimeEqual(
-      actualHash.toLowerCase(),
-      expectedHash.toLowerCase(),
-    );
+    const identityRows = await db.$queryRaw<Array<{ systemIdentifier: string }>>`
+      SELECT system_identifier::text AS "systemIdentifier"
+      FROM pg_control_system()
+    `;
+    const systemIdentifier = identityRows[0]?.systemIdentifier ?? null;
     const slug = normalizeListingSlug("فروش-ویژه-کامیون-و-کشنده");
     const listing = await db.listing.findFirst({
       where: {
@@ -81,7 +49,7 @@ export async function GET(request: Request) {
     return Response.json(
       {
         ok: true,
-        databaseUrlMatchesExpected,
+        systemIdentifier,
         listingFound: Boolean(listing),
         status: listing?.status ?? null,
         listingType: listing?.listingType ?? null,
