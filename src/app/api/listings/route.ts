@@ -972,7 +972,7 @@ export async function POST(req: Request) {
       workingHours: body.workingHours ? parseNumber(body.workingHours) : null,
       status: "PENDING",
       featured: wantsFeatured,
-      featuredUntil: wantsFeatured ? addOneCalendarMonth(new Date()) : null,
+      featuredUntil: null,
       featuredSource: wantsFeatured ? "SUBSCRIPTION" : "NONE",
       verified: false,
       showInLatest: true,
