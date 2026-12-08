@@ -8,6 +8,7 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
   const createRoute = readFileSync("src/app/api/listings/route.ts", "utf8");
   const policyInput = readFileSync("src/lib/admin/subscription-plan-input.ts", "utf8");
   const migration = readFileSync("prisma/migrations/20261208190000_monthly_listing_quotas_and_featured_expiry/migration.sql", "utf8");
+  const adminListingRoute = readFileSync("src/app/api/admin/listings/[id]/route.ts", "utf8");
 
   it("sets the agreed monthly quotas without changing the existing active listing caps", () => {
     expect(seed).toContain("monthlyOrdinaryListings: 2");
@@ -42,6 +43,8 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
 
   it("assigns subscription featured placement a one-calendar-month expiry", () => {
     expect(createRoute).toContain('featuredSource: wantsFeatured ? "SUBSCRIPTION" : "NONE"');
-    expect(createRoute).toContain("featuredUntil: wantsFeatured ? addOneCalendarMonth(new Date()) : null");
+    expect(createRoute).toContain("featuredUntil: null");
+    expect(adminListingRoute).toContain("featuredUntil = addOneCalendarMonth(new Date())");
+    expect(adminListingRoute).toContain('existing.featuredSource === "SUBSCRIPTION"');
   });
 });
