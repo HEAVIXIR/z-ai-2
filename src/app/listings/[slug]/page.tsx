@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { isSupplyListingType } from "@/lib/transaction-type-routing";
+import { SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
 import { trackEvent } from "@/lib/analytics";
 import {
   toFa,
@@ -51,12 +51,10 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const listing = await db.listing.findUnique({
-    where: { slug },
+  const listing = await db.listing.findFirst({
+    where: { slug, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
     select: {
       id: true,
-      status: true,
-      listingType: true,
       title: true,
       shortDesc: true,
       description: true,
@@ -70,7 +68,7 @@ export async function generateMetadata({
       images: { take: 1, orderBy: [{ isPrimary: "desc" }] },
     },
   });
-  if (!listing || listing.status !== "PUBLISHED" || !isSupplyListingType(listing.listingType)) {
+  if (!listing) {
     return { title: "آگهی یافت نشد", robots: { index: false, follow: false } };
   }
   const seo = await getSEO("Listing", listing.id);
@@ -119,7 +117,13 @@ export default async function ListingDetailPage({
     getCurrentUser(),
   ]);
 
-  if (!listing || listing.status !== "PUBLISHED" || !isSupplyListingType(listing.listingType)) notFound();
+  if (
+    !listing ||
+    listing.status !== "PUBLISHED" ||
+    !(SUPPLY_LISTING_TYPES as readonly string[]).includes(listing.listingType.trim().toUpperCase())
+  ) {
+    notFound();
+  }
 
   // Favorite state and technical attributes are independent once the listing
   // is known. Fetch them together to avoid adding serial database latency.
