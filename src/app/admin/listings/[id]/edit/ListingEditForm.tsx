@@ -71,6 +71,7 @@ export type InitialListing = {
   brandId: string;
   brandName: string;
   categoryId: string;
+  categoryName: string;
   modelId: string;
   publishedAt: string | null;
   expiresAt: string | null;
@@ -642,7 +643,20 @@ export default function ListingEditForm({
     "h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-800 outline-none transition focus:border-[#F58220] focus:bg-white";
   const labelCls = "mb-1.5 block text-xs font-bold text-zinc-600";
 
-  const rootCategories = categories.filter((c) => !c.parentId);
+  const categoryById = new Map<string, CategoryOption>(
+    categories.map((category) => [category.id, category] as const),
+  );
+  const getCategoryLabel = (category: CategoryOption) => {
+    const names: string[] = [];
+    const visited = new Set<string>();
+    let current: CategoryOption | undefined = category;
+    while (current && !visited.has(current.id)) {
+      visited.add(current.id);
+      names.unshift(current.name);
+      current = current.parentId ? categoryById.get(current.parentId) : undefined;
+    }
+    return names.join(" › ");
+  };
 
   return (
     <div className="space-y-6">
@@ -755,18 +769,16 @@ export default function ListingEditForm({
                   className={inputCls}
                 >
                   <option value="">— انتخاب کنید —</option>
-                  {rootCategories.map((c) => (
-                    <optgroup key={c.id} label={c.name}>
-                      <option value={c.id}>{c.name} (ریشه)</option>
-                      {categories
-                        .filter((ch) => ch.parentId === c.id)
-                        .map((ch) => (
-                          <option key={ch.id} value={ch.id}>
-                            {c.name} › {ch.name}
-                          </option>
-                        ))}
-                    </optgroup>
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {getCategoryLabel(category)}
+                    </option>
                   ))}
+                  {categoryId && !categories.some((category) => category.id === categoryId) && (
+                    <option value={categoryId}>
+                      {initial.categoryName || "دسته ذخیره‌شده (در فهرست فعلی موجود نیست)"}
+                    </option>
+                  )}
                 </select>
               </div>
 
@@ -787,6 +799,12 @@ export default function ListingEditForm({
                     dir="rtl"
                   />
                 </div>
+                {brandId && brandQuery && (
+                  <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700" role="status">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    برند ذخیره‌شده: {brandQuery}
+                  </div>
+                )}
                 {brandOpen && brandResults.length > 0 && (
                   <div className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-xl border border-zinc-200 bg-white shadow-xl">
                     {brandResults.map((b) => (
