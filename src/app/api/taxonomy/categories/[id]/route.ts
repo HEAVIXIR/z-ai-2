@@ -15,12 +15,9 @@ interface Params {
 
 const VALID_LAYERS = ["CATALOG", "MARKETPLACE", "SERVICE", "FALLBACK"];
 
-/* GET /api/taxonomy/categories/[id] — public category detail with children.
-   Used by the listing wizard's cascading picker to resolve grandchildren. */
-export async function GET(_req: Request, { params }: Params) {
-  try {
-    const { id } = await params;
-    const category = await db.category.findUnique({
+const readCategoryDetail = unstable_cache(
+  async (id: string) =>
+    db.category.findUnique({
       where: { id },
       include: {
         children: {
@@ -30,11 +27,21 @@ export async function GET(_req: Request, { params }: Params) {
         },
         parent: { select: { id: true, name: true, slug: true } },
       },
-    });
+    }),
+  ["taxonomy-category-detail-v1"],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.categories] },
+);
+
+/* GET /api/taxonomy/categories/[id] — public category detail with children.
+   Used by the listing wizard's cascading picker to resolve grandchildren. */
+export async function GET(_req: Request, { params }: Params) {
+  try {
+    const { id } = await params;
+    const category = await readCategoryDetail(id);
     if (!category) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
-    return NextResponse.json({ category });
+    return NextResponse.json({ category }, { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" } });
   } catch (err: any) {
     return NextResponse.json(
       { error: err?.message ?? "Server error" },
