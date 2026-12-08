@@ -93,7 +93,7 @@ export async function GET(req: Request) {
         ? parsedMaxLevel
         : null;
 
-    const all = compact
+    const all: any[] = compact
       ? await readCompactCategoryRows(layer, rootOnly, maxLevel)
       : await readFullCategoryRows(layer, rootOnly, maxLevel);
 
