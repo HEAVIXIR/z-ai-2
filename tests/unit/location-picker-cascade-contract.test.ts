@@ -8,7 +8,6 @@ describe("first-party country → province → city picker", () => {
   const picker = read("src/components/listings/LocationPicker.tsx");
   const api = read("src/app/api/locations/route.ts");
   const cache = read("src/lib/location-cache.ts");
-  const cache = read("src/lib/location-cache.ts");
 
   it("loads each hierarchy level only from the HEAVIX locations endpoint", () => {
     // Initial load uses the combined endpoint to get countries + default-country
