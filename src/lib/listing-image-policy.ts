@@ -31,7 +31,7 @@ export async function getListingImagePolicy(userId: string): Promise<ListingImag
   if (planCode !== "PRO" && planCode !== "PREMIUM") return FREE_LISTING_IMAGE_POLICY;
   const plan = await db.subscriptionPlan.findUnique({
     where: { code: planCode },
-    select: { active: true, priceMonthly: true, priceYearly: true, maxImages: true },
+    select: { active: true, priceMonthly: true, priceYearly: true, maxImages: true, monthlyOrdinaryListings: true, featuredCredits: true },
   });
 
   const isPaidPlan = Boolean(
@@ -55,5 +55,7 @@ export async function getListingImagePolicy(userId: string): Promise<ListingImag
     maxImages: configuredMaxImages > 0
       ? Math.min(configuredMaxImages, tierPolicy.maxImages)
       : tierPolicy.maxImages,
+    monthlyOrdinaryListings: Math.max(0, Number(plan?.monthlyOrdinaryListings ?? 0)),
+    monthlyFeaturedListings: Math.max(0, Number(plan?.featuredCredits ?? 0)),
   };
 }
