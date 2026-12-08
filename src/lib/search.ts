@@ -398,7 +398,7 @@ export async function searchListings(
     city: l.city,
     year: l.year,
     workingHours: l.workingHours,
-    featured: l.featured,
+    featured: l.featured && (!l.featuredUntil || l.featuredUntil.getTime() > Date.now()),
     verified: l.verified,
     publishedAt: l.publishedAt ? l.publishedAt.toISOString() : null,
     brand: l.brand
