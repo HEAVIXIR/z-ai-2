@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdminPermission } from "@/lib/auth-helpers/require-admin";
 import { checkCsrf } from "@/lib/csrf";
+import { getActiveServiceTypes, invalidateServiceTypesCache } from "@/lib/service-type-cache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,25 +10,15 @@ export const dynamic = "force-dynamic";
 /* GET /api/service-types — public, ordered by sortOrder. */
 export async function GET() {
   try {
-    const types = await db.serviceType.findMany({
-      where: { active: true },
-      orderBy: [{ sortOrder: "asc" }, { nameFa: "asc" }],
-      select: {
-        id: true,
-        key: true,
-        nameFa: true,
-        nameEn: true,
-        description: true,
-        icon: true,
-        active: true,
-        sortOrder: true,
-      },
-    });
-    return NextResponse.json({ types });
+    const types = await getActiveServiceTypes();
+    return NextResponse.json(
+      { types },
+      { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" } },
+    );
   } catch (err: any) {
     return NextResponse.json(
       { error: err?.message ?? "Server error" },
-      { status: 500 },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
     );
   }
 }
@@ -64,6 +55,7 @@ export async function POST(req: Request) {
         sortOrder: Number.isInteger(Number(body.sortOrder)) ? Number(body.sortOrder) : 0,
       },
     });
+    invalidateServiceTypesCache();
     return NextResponse.json({ ok: true, type });
   } catch (err: any) {
     return NextResponse.json(
