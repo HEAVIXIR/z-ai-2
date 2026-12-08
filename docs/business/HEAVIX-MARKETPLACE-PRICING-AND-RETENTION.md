@@ -12,6 +12,25 @@ All prices below are in Iranian toman. Subscription prices are recurring catalog
 
 The annual prices are an initial proposal derived from the approved monthly prices and a 10% annual commitment discount. Do not silently change these prices in the admin catalogue.
 
+## Monthly listing quotas (owner proposal)
+
+| Account tier | Ordinary listings per calendar month | Featured listings per calendar month |
+|---|---:|---:|
+| BASIC | 2 | 0 |
+| PRO | 2 | 4 |
+| PREMIUM | 4 | 8 |
+
+Quota rules:
+- Ordinary and featured usage are separate buckets; a featured listing consumes only the featured bucket, and an ordinary listing consumes only the ordinary bucket.
+- Usage is counted by listing creation time in the calendar month, using the service's configured timezone. Deleting, unpublishing, rejecting, or archiving a listing does not restore that month's quota.
+- A new calendar month resets both counters. Unused quota does not roll over.
+- The subscription tier must be resolved from the authenticated user's active, unexpired server-side subscription. Never accept a plan, quota, or listing class from the client as authoritative.
+- Failed validation or failed database transactions must not consume quota. Concurrent creates must not exceed either bucket.
+- The UI must show both remaining counters before submission and return a clear upgrade/limit response when a bucket is exhausted.
+- Paid one-off featured promotion (below) is a separate purchase and must not silently consume or mint subscription quota.
+
+**Implementation status: specified, not yet enforced.** The current schema/API has a single active-listing cap (SubscriptionPlan.maxListings) and a permanent Listing.featured boolean; it does not yet provide separate monthly ordinary/featured counters or a time-bounded featured entitlement. Do not advertise these monthly quotas as live until the database model, server-side transactional enforcement, and UI counters are implemented and tested. A schema migration and a defined featured-placement duration/expiry are required before activation.
+
 ## Listing promotion
 
 - One-time Featured Listing: 100,000 per listing, independent of subscription.
@@ -26,8 +45,8 @@ The annual prices are an initial proposal derived from the approved monthly pric
 |---|---:|---|
 | Priority placement / first-row slot | 150,000 | per listing, 7 days |
 | Selected listings section | 200,000 | per listing, 7 days |
-| Advanced listing analytics | 75,000 | per seller | month |
-| Priority lead notifications | 150,000 | per seller | month |
+| Advanced listing analytics | 75,000 | per seller / month |
+| Priority lead notifications | 150,000 | per seller / month |
 | Professional seller profile badge | Included in PRO/PREMIUM | while subscription active |
 | Verified seller badge | Not purchasable | awarded only after verification |
 
