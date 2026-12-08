@@ -18,13 +18,23 @@ export async function getListingImagePolicy(userId: string): Promise<ListingImag
     select: { plan: true, status: true, expiresAt: true },
   });
 
-  if (
+  const isBasicEntitlement =
     !subscription ||
     subscription.status !== "ACTIVE" ||
     subscription.plan.trim().toUpperCase() === "BASIC" ||
-    (subscription.expiresAt !== null && subscription.expiresAt.getTime() <= now.getTime())
-  ) {
-    return FREE_LISTING_IMAGE_POLICY;
+    (subscription.expiresAt !== null && subscription.expiresAt.getTime() <= now.getTime());
+
+  if (isBasicEntitlement) {
+    const basicPlan = await db.subscriptionPlan.findUnique({
+      where: { code: "BASIC" },
+      select: { active: true, monthlyOrdinaryListings: true, featuredCredits: true },
+    });
+    if (!basicPlan?.active) return FREE_LISTING_IMAGE_POLICY;
+    return {
+      ...FREE_LISTING_IMAGE_POLICY,
+      monthlyOrdinaryListings: Math.max(0, Number(basicPlan.monthlyOrdinaryListings)),
+      monthlyFeaturedListings: Math.max(0, Number(basicPlan.featuredCredits)),
+    };
   }
 
   const planCode = subscription.plan.trim().toUpperCase();
