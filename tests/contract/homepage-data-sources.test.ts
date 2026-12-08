@@ -39,7 +39,7 @@ describe("public homepage renderer contracts", () => {
     expect(featured?.permissions).toEqual([]);
 
     const categories = getDataSource("taxonomy.categories");
-    expect(categories?.apiPath).toBe("/api/taxonomy/categories?root=true&layer=CATALOG");
+    expect(categories?.apiPath).toBe("/api/taxonomy/categories?root=true&layer=CATALOG&compact=1");
     expect(categories?.permissions).toEqual([]);
     expect(getWidget("category-grid")?.defaultDataSource).toBe("taxonomy.categories");
   });
