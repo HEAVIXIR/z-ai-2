@@ -13,10 +13,6 @@ const readActiveServiceTypes = unstable_cache(
         key: true,
         nameFa: true,
         nameEn: true,
-        description: true,
-        icon: true,
-        active: true,
-        sortOrder: true,
       },
     }),
   ["active-service-types-v1"],
@@ -28,5 +24,9 @@ export function getActiveServiceTypes() {
 }
 
 export function invalidateServiceTypesCache(): void {
-  revalidateTag(SERVICE_TYPES_CACHE_TAG, "default");
+  try {
+    revalidateTag(SERVICE_TYPES_CACHE_TAG, "default");
+  } catch (error) {
+    console.error("[service-types] cache invalidation failed:", error);
+  }
 }
