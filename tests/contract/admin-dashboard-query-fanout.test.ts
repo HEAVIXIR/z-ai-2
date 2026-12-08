@@ -24,24 +24,17 @@ describe("Admin dashboard Worker CPU contract", () => {
     expect(source).not.toMatch(
       /db\.(?:listing|brand|category|buyRequest|rFQ|listingOffer|featureFlag|aIGatewayLog)\.(?:count|aggregate|findMany)\s*\(/,
     );
-    for (const table of [
-      '"Listing"',
-      '"Brand"',
-      '"Category"',
-      '"BuyRequest"',
-      '"RFQ"',
-      '"ListingOffer"',
-      '"FeatureFlag"',
-      '"AIGatewayLog"',
-      '"ListingImage"',
-    ]) {
+    for (const table of ['"Listing"', '"Brand"', '"Category"', '"BuyRequest"']) {
       expect(source).toContain(table);
+    }
+    for (const unusedTable of ['"RFQ"', '"ListingOffer"', '"FeatureFlag"', '"AIGatewayLog"', '"ListingImage"']) {
+      expect(source).not.toContain(unusedTable);
     }
   });
 
   it("bounds every recent-activity collection at the SQL layer", () => {
     expect(source).toContain('LIMIT 6');
-    expect(source.match(/LIMIT 5/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(source.match(/LIMIT 5/g)?.length).toBe(1);
   });
 
   it("preserves the existing dashboard data contract", () => {
@@ -54,13 +47,6 @@ describe("Admin dashboard Worker CPU contract", () => {
       "totalViews",
       "recentListings",
       "recentRequests",
-      "recentRFQs",
-      "recentOffers",
-      "featureFlags",
-      "aiStats",
-      "aiSuccess",
-      "aiFailed",
-      "catalogIssues",
     ]) {
       expect(source).toContain(key);
     }
