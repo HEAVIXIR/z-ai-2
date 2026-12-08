@@ -29,21 +29,12 @@ import { extractIdempotencyKey, findIdempotentResult } from "@/lib/idempotency";
 import { createHash } from "node:crypto";
 import { getListingImagePolicy } from "@/lib/listing-image-policy";
 import { isBrandSelectable } from "@/lib/brand-labels";
+import { addOneCalendarMonth } from "@/lib/listing-featured-expiry";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_LISTING_REQUEST_BODY_BYTES = 512 * 1024;
-
-function addOneCalendarMonth(from: Date): Date {
-  const result = new Date(from);
-  const day = result.getUTCDate();
-  result.setUTCDate(1);
-  result.setUTCMonth(result.getUTCMonth() + 1);
-  const lastDay = new Date(Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0)).getUTCDate();
-  result.setUTCDate(Math.min(day, lastDay));
-  return result;
-}
 
 /* GET /api/listings — PUBLIC listing search. No auth required.
    Query:
