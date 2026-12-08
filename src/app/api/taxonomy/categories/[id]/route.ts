@@ -41,7 +41,7 @@ export async function GET(_req: Request, { params }: Params) {
     if (!category) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
-    return NextResponse.json({ category }, { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" } });
+    return NextResponse.json({ category }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } });
   } catch (err: any) {
     return NextResponse.json(
       { error: err?.message ?? "Server error" },
