@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { usePreferences } from "@/hooks/admin/use-preferences";
+import { useAdminNavigation } from "@/hooks/admin/use-navigation";
 
 /* ============================================================
    AdminSidebarNav — Phase 12 DB-driven + permission-aware.
@@ -43,26 +44,13 @@ type NavItem = {
   permissionKey?: string | null;
 };
 
-type NavGroup = {
-  key: string;
-  titleFa: string;
-  titleEn?: string | null;
-  icon?: string | null;
-  sortOrder: number;
-  items: NavItem[];
-};
-
-type NavResponse = {
-  groups: NavGroup[];
-  standalone: NavItem[];
-  mode: string;
-};
-
 export default function AdminSidebarNav() {
   const pathname = usePathname();
-  const [nav, setNav] = useState<NavResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    data: nav,
+    isLoading: loading,
+    error: navigationError,
+  } = useAdminNavigation();
 
   // Track which groups are open (by key)
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
@@ -106,31 +94,6 @@ export default function AdminSidebarNav() {
     updatePrefs({ sidebarCollapsed: !prefs.sidebarCollapsed });
   }
 
-  useEffect(() => {
-    fetch("/api/admin/navigation", { credentials: "include" })
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      })
-      .then((d) => {
-        if (d.ok) {
-          setNav(d.data);
-          // Auto-open groups that contain the active route
-          const activeGroups = new Set<string>();
-          for (const g of d.data.groups) {
-            if (g.items.some((i: NavItem) => pathname === i.href || pathname.startsWith(i.href + "/"))) {
-              activeGroups.add(g.key);
-            }
-          }
-          setOpenGroups(activeGroups);
-        } else {
-          throw new Error(d.error || "Failed to load navigation");
-        }
-      })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
   // Auto-open group when pathname changes (navigating to a child route)
   useEffect(() => {
     if (!nav) return;
@@ -162,10 +125,10 @@ export default function AdminSidebarNav() {
     );
   }
 
-  if (error) {
+  if (navigationError) {
     return (
       <div className="p-4 text-center text-xs text-rose-400">
-        خطا در بارگذاری منو: {error}
+        خطا در بارگذاری منو: {navigationError instanceof Error ? navigationError.message : "خطای نامشخص"}
       </div>
     );
   }
