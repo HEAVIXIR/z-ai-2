@@ -35,18 +35,11 @@ export async function GET() {
 
   let userPermissions: Set<string>;
   try {
-    // Resolve the user's permission set once. The previous implementation
-    // called requirePermission() (which loads the same set) and then loaded it
-    // again to filter the navigation tree.
-    userPermissions = new Set(await getUserPermissions(user.id));
-  } catch {
-    return NextResponse.json(
-      { ok: false, error: "Forbidden" },
-      { status: 403 },
+    // Reuse the permission set resolved by the canonical authorization gate.
+    userPermissions = new Set(
+      await requirePermission(user.id, "admin.navigation.read"),
     );
-  }
-
-  if (!userPermissions.has("admin.navigation.read")) {
+  } catch {
     return NextResponse.json(
       { ok: false, error: "Forbidden" },
       { status: 403 },
