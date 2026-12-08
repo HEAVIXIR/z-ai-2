@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import { getSEO } from "@/lib/seo";
+import { normalizeListingSlug } from "@/lib/listing-slug";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +51,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
-  const { slug } = await params;
+  const slug = normalizeListingSlug((await params).slug);
   const listing = await db.listing.findFirst({
     where: { slug, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
     select: {
@@ -98,7 +99,7 @@ export default async function ListingDetailPage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
-  const { slug } = await params;
+  const slug = normalizeListingSlug((await params).slug);
 
   // Resolve the public listing before starting other Prisma operations.
   // This keeps the critical slug lookup independent of concurrent category
