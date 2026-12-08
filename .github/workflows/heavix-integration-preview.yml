@@ -367,11 +367,11 @@ jobs:
         shell: bash
         env:
           PREVIEW_URL: ${{ steps.preview.outputs.preview_url }}
-          HEAVIX_EXPECTED_SYSTEM_IDENTIFIER: ${{ secrets.HEAVIX_EXPECTED_SYSTEM_IDENTIFIER }}
+          HEAVIX_EXPECTED_SYSTEM_IDENTIFIER: "7701427422680793119"
         run: |
           set -euo pipefail
           test -n "$HEAVIX_EXPECTED_SYSTEM_IDENTIFIER" || {
-            echo "::error::HEAVIX_EXPECTED_SYSTEM_IDENTIFIER secret is required for the Preview-only cluster check."
+            echo "::error::canonical Preview Postgres system identifier is required for the Preview-only cluster check."
             exit 1
           }
           echo "::add-mask::$HEAVIX_EXPECTED_SYSTEM_IDENTIFIER"
