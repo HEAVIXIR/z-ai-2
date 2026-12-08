@@ -2,9 +2,18 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdminPermission } from "@/lib/auth-helpers/require-admin";
 import { checkCsrf } from "@/lib/csrf";
+import { invalidateLocationCache } from "@/lib/location-cache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+function safelyInvalidateLocationCache(): void {
+  try {
+    invalidateLocationCache();
+  } catch (error) {
+    console.error("[locations/id] cache invalidation failed:", error);
+  }
+}
+
 
 interface Args {
   params: Promise<{ id: string }>;
@@ -31,6 +40,7 @@ export async function PATCH(req: Request, { params }: Args) {
       if ("phoneCode" in body) data.phoneCode = body.phoneCode ?? null;
       if ("sortOrder" in body) data.sortOrder = Number(body.sortOrder) || 0;
       const country = await db.country.update({ where: { id }, data });
+      safelyInvalidateLocationCache();
       return NextResponse.json({ ok: true, country });
     }
 
@@ -41,6 +51,7 @@ export async function PATCH(req: Request, { params }: Args) {
       if ("code" in body) data.code = body.code ?? null;
       if ("sortOrder" in body) data.sortOrder = Number(body.sortOrder) || 0;
       const province = await db.province.update({ where: { id }, data });
+      safelyInvalidateLocationCache();
       return NextResponse.json({ ok: true, province });
     }
 
@@ -70,6 +81,7 @@ export async function PATCH(req: Request, { params }: Args) {
       }
       if ("sortOrder" in body) data.sortOrder = Number(body.sortOrder) || 0;
       const city = await db.city.update({ where: { id }, data });
+      safelyInvalidateLocationCache();
       return NextResponse.json({ ok: true, city });
     }
 
@@ -106,6 +118,7 @@ export async function DELETE(req: Request, { params }: Args) {
         { status: 400 },
       );
     }
+    safelyInvalidateLocationCache();
     return NextResponse.json({ ok: true });
   } catch (err: any) {
     return NextResponse.json(
