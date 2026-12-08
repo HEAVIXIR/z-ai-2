@@ -11,11 +11,16 @@ const quickAccess = readFileSync(
   path.resolve(root, "src/components/admin/AdminQuickAccess.tsx"),
   "utf8",
 );
+const navigationHook = readFileSync(
+  path.resolve(root, "src/hooks/admin/use-navigation.ts"),
+  "utf8",
+);
 
 describe("admin dashboard quick access", () => {
   it("renders a permission-filtered Transactions group with Sell in 7 Days inside it", () => {
     expect(dashboard).toContain("<AdminQuickAccess quickLinks={quickLinks} />");
-    expect(quickAccess).toContain('fetch("/api/admin/navigation"');
+    expect(quickAccess).toContain("useAdminNavigation()");
+    expect(navigationHook).toContain('fetch("/api/admin/navigation"');
     expect(quickAccess).toContain('item.key === "transactions"');
     expect(quickAccess).toContain("<details");
     expect(quickAccess).toContain('"/admin/sell-in-7-days": Activity');
