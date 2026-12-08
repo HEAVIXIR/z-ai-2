@@ -7,8 +7,18 @@ const source = fs.readFileSync(
   path.join(ROOT, "src/lib/admin/dashboard-snapshot.ts"),
   "utf8",
 );
+const page = fs.readFileSync(
+  path.join(ROOT, "src/app/admin/dashboard/page.tsx"),
+  "utf8",
+);
 
 describe("Admin dashboard Worker CPU contract", () => {
+  it("wires the dashboard route to the bounded snapshot without direct Prisma access", () => {
+    expect(page).toContain("getAdminDashboardSnapshot()");
+    expect(page).toContain("@/lib/admin/dashboard-snapshot");
+    expect(page).not.toMatch(/from ["']@\/lib\/db["']/);
+  });
+
   it("uses one bounded PostgreSQL snapshot instead of Prisma query fan-out", () => {
     expect((source.match(/db\.\$queryRaw/g) ?? []).length).toBe(1);
     expect(source).not.toMatch(

@@ -1,36 +1,35 @@
 import Link from "next/link";
-import { db } from "@/lib/db";
 import { toFa } from "@/lib/format";
 import AdminQuickAccess from "@/components/admin/AdminQuickAccess";
+import { getAdminDashboardSnapshot } from "@/lib/admin/dashboard-snapshot";
 import {
-  Megaphone,
-  Building2,
-  FolderTree,
-  Users,
-  Flag,
+  Activity,
   BookMarked,
   Brain,
+  Building2,
+  Flag,
+  FolderTree,
   HeartPulse,
-  TrendingUp,
+  Megaphone,
   Settings,
-  Activity,
   Sparkles,
+  TrendingUp,
+  Users,
+  Wrench,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Lightweight Admin landing page.
+ * The dashboard uses one bounded PostgreSQL snapshot instead of issuing
+ * separate Prisma aggregate/count queries. Transaction destinations remain
+ * exclusively in the permission-filtered Transactions quick-access group.
  *
- * Keep the first authenticated navigation independent from the expensive
- * dashboard snapshot query. Cloudflare telemetry recorded repeated 503 /
- * exceededCpu failures on GET /admin/dashboard.
- *
- * Admin authorization remains enforced by src/app/admin/layout.tsx.
- * Detailed data remains available in the individual admin sections.
+ * Authorization is enforced by src/app/admin/layout.tsx.
  */
 const quickLinks = [
   { title: "آگهی‌ها", href: "/admin/listings", icon: Megaphone, color: "text-orange-600" },
+  { title: "خدمات", href: "/admin/services", icon: Wrench, color: "text-emerald-600" },
   { title: "برندها", href: "/admin/brands", icon: Building2, color: "text-violet-600" },
   { title: "دسته‌بندی‌ها", href: "/admin/categories", icon: FolderTree, color: "text-blue-600" },
   { title: "پرچم‌های ویژگی", href: "/admin/feature-flags", icon: Flag, color: "text-orange-600" },
@@ -46,40 +45,14 @@ const quickLinks = [
 ];
 
 export default async function DashboardPage() {
-  // A deliberately small live snapshot: one grouped Listing query plus two
-  // indexed catalog counts. This replaces the removed heavyweight dashboard
-  // snapshot while keeping the control-panel landing page data-backed.
-  const [listingGroups, totalBrandCount, activeBrandCount, activeCategoryCount] = await Promise.all([
-    db.listing.groupBy({
-      by: ["status", "featured"],
-      _count: { _all: true },
-      _sum: { viewCount: true },
-    }),
-    db.brand.count(),
-    db.brand.count({ where: { active: true, status: "ACTIVE" } }),
-    db.category.count({ where: { active: true } }),
-  ]);
-  const listingTotal = listingGroups.reduce((sum, row) => sum + row._count._all, 0);
-  const publishedTotal = listingGroups
-    .filter((row) => row.status === "PUBLISHED")
-    .reduce((sum, row) => sum + row._count._all, 0);
-  const featuredPublishedTotal = listingGroups
-    .filter((row) => row.status === "PUBLISHED" && row.featured)
-    .reduce((sum, row) => sum + row._count._all, 0);
-  const pendingTotal = listingGroups
-    .filter((row) => row.status === "PENDING")
-    .reduce((sum, row) => sum + row._count._all, 0);
-  const totalViews = listingGroups.reduce((sum, row) => sum + (row._sum.viewCount ?? 0), 0);
-
+  const snapshot = await getAdminDashboardSnapshot();
   const liveStats = [
-    { label: "کل آگهی‌ها", value: listingTotal, href: "/admin/listings" },
-    { label: "منتشرشده", value: publishedTotal, href: "/admin/listings?status=PUBLISHED" },
-    { label: "آگهی ویژه فعال", value: featuredPublishedTotal, href: "/admin/listings?status=PUBLISHED&featured=true" },
-    { label: "در انتظار بررسی", value: pendingTotal, href: "/admin/listings?status=PENDING" },
-    { label: "کل برندها", value: totalBrandCount, href: "/admin/taxonomy/brands" },
-    { label: "برندهای فعال", value: activeBrandCount, href: "/admin/taxonomy/brands?status=ACTIVE" },
-    { label: "دسته‌های فعال (تمام سطوح)", value: activeCategoryCount, href: "/admin/categories" },
-    { label: "بازدید ثبت‌شده", value: totalViews, href: "/admin/listings?sort=viewCount" },
+    { label: "کل آگهی‌ها", value: snapshot.totalListings, href: "/admin/listings" },
+    { label: "منتشرشده", value: snapshot.publishedListings, href: "/admin/listings?status=PUBLISHED" },
+    { label: "آگهی ویژه فعال", value: snapshot.featuredListings, href: "/admin/listings?status=PUBLISHED&featured=true" },
+    { label: "کل برندها", value: snapshot.totalBrands, href: "/admin/taxonomy/brands" },
+    { label: "دسته‌های ریشه", value: snapshot.totalCategories, href: "/admin/categories" },
+    { label: "بازدید ثبت‌شده", value: snapshot.totalViews._sum.viewCount, href: "/admin/listings?sort=viewCount" },
   ];
 
   return (
@@ -91,7 +64,7 @@ export default async function DashboardPage() {
         </p>
       </header>
 
-      <section aria-label="آمار زنده سامانه" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+      <section aria-label="آمار سامانه" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-3">
         {liveStats.map((stat) => (
           <Link key={stat.label} href={stat.href} className="rounded-2xl border border-zinc-200 bg-white p-4 transition hover:border-orange-300 hover:bg-orange-50/40">
             <div className="text-xs font-bold text-zinc-500">{stat.label}</div>
@@ -100,15 +73,42 @@ export default async function DashboardPage() {
         ))}
       </section>
 
-      <section
-        aria-label="وضعیت داشبورد"
-        className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-900"
-      >
-        نمای کلی بالا مستقیماً از آمار تجمیعی پایگاه داده خوانده می‌شود. گزارش‌ها و
-        فیلترهای جزئی‌تر نیز در بخش‌های مدیریتی مربوط در دسترس هستند.
+      <section aria-label="فعالیت‌های اخیر" className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+          <h2 className="font-bold text-zinc-900">آخرین آگهی‌ها</h2>
+          <ul className="mt-3 space-y-2">
+            {snapshot.recentListings.map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-3 text-sm">
+                <Link href="/admin/listings" className="min-w-0 truncate text-zinc-700 hover:text-orange-600">{item.title}</Link>
+                <span className="shrink-0 text-xs text-zinc-400">{toFa(item.viewCount)}</span>
+              </li>
+            ))}
+            {snapshot.recentListings.length === 0 && <li className="text-sm text-zinc-400">موردی ثبت نشده است.</li>}
+          </ul>
+        </div>
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+          <h2 className="font-bold text-zinc-900">آخرین درخواست‌های خرید و تأمین</h2>
+          <ul className="mt-3 space-y-2">
+            {snapshot.recentRequests.map((item) => (
+              <li key={item.id} className="text-sm">
+                <Link href={`/requests/${item.id}`} className="block truncate text-zinc-700 hover:text-orange-600">{item.title}</Link>
+              </li>
+            ))}
+            {snapshot.recentRequests.length === 0 && <li className="text-sm text-zinc-400">درخواستی ثبت نشده است.</li>}
+          </ul>
+        </div>
       </section>
 
       <AdminQuickAccess quickLinks={quickLinks} />
+
+      <nav aria-label="دسترسی‌های مدیریتی" className="grid gap-3 sm:grid-cols-2">
+        <Link href="/admin/services" className="rounded-2xl border border-zinc-200 bg-white p-4 font-bold text-zinc-800 transition hover:border-emerald-300">
+          مدیریت خدمات
+        </Link>
+        <Link href="/admin/analytics" className="rounded-2xl border border-zinc-200 bg-white p-4 font-bold text-zinc-800 transition hover:border-violet-300">
+          تحلیل و گزارش‌گیری
+        </Link>
+      </nav>
     </div>
   );
 }
