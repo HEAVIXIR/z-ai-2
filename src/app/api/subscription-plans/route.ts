@@ -19,6 +19,7 @@ export async function GET() {
         priceYearly: true,
         currency: true,
         featuredCredits: true,
+        monthlyOrdinaryListings: true,
         maxListings: true,
         maxImages: true,
         featuresJson: true,
