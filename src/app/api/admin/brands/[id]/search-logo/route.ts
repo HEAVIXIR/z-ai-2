@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { getZAISDK } from "@/lib/ai-provider-router";
+import { searchZaiImages } from "@/lib/zai-image-search";
 import { hasPermission } from "@/lib/rbac";
 import { preflightAIRequest, recordAICost } from "@/lib/ai-policy";
 
@@ -49,15 +49,12 @@ async function _doPost(
   // Search for logo candidates via SDK
   let rawResults: any[] = [];
   try {
-    const __sdkResult = getZAISDK();
-    if (!__sdkResult.ok) { throw new Error(__sdkResult.reason); }
-    const zai = __sdkResult.sdk;
-    const resp = await zai.images.search.create({
+    const resp = await searchZaiImages({
       query,
       count: 5,
       rank: true,
       signal: controller.signal,
-    } as any);
+    });
     rawResults = Array.isArray(resp?.results) ? resp.results : [];
   } catch (e: any) {
     return NextResponse.json(
