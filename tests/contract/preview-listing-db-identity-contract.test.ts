@@ -25,7 +25,7 @@ describe("Preview listing database identity diagnostic contract", () => {
   });
 
   it("normalizes the slug for both metadata and the rendered page", () => {
-    expect(listingPage.match(/normalizeListingSlug\\(\\(await params\\)\\.slug\\)/g)).toHaveLength(2);
+    expect(listingPage.match(/normalizeListingSlug\(\(await params\)\.slug\)/g)).toHaveLength(2);
   });
 
   it("compares the Worker cluster to the canonical Preview system identifier and checks the published listing", () => {
