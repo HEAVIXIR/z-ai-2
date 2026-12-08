@@ -10,7 +10,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
-import { requirePermission } from '@/lib/authorization';
 import { getUserPermissions } from '@/lib/rbac';
 import { ADMIN_NAVIGATION_GROUPS, ADMIN_NAVIGATION_STANDALONES } from '@/lib/admin/navigation-defaults';
 
@@ -34,8 +33,12 @@ export async function GET() {
     );
   }
 
+  let userPermissions: Set<string>;
   try {
-    await requirePermission(user.id, "admin.navigation.read");
+    // Resolve the user's permission set once. The previous implementation
+    // called requirePermission() (which loads the same set) and then loaded it
+    // again to filter the navigation tree.
+    userPermissions = new Set(await getUserPermissions(user.id));
   } catch {
     return NextResponse.json(
       { ok: false, error: "Forbidden" },
@@ -43,10 +46,9 @@ export async function GET() {
     );
   }
 
-  const userPermissions = new Set(await getUserPermissions(user.id));
-  if (userPermissions.size === 0) {
+  if (!userPermissions.has("admin.navigation.read")) {
     return NextResponse.json(
-      { ok: false, error: "No permissions" },
+      { ok: false, error: "Forbidden" },
       { status: 403 },
     );
   }
