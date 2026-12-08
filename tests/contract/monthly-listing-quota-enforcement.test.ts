@@ -7,6 +7,7 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
   const seed = readFileSync("prisma/seed-phase6-7-automation-monetization.ts", "utf8");
   const createRoute = readFileSync("src/app/api/listings/route.ts", "utf8");
   const policyInput = readFileSync("src/lib/admin/subscription-plan-input.ts", "utf8");
+  const entitlementPolicy = readFileSync("src/lib/listing-image-policy.ts", "utf8");
   const migration = readFileSync("prisma/migrations/20261208190000_monthly_listing_quotas_and_featured_expiry/migration.sql", "utf8");
   const adminListingRoute = readFileSync("src/app/api/admin/listings/[id]/route.ts", "utf8");
 
@@ -22,6 +23,8 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
 
   it("keeps plan quotas editable in the admin plan API", () => {
     expect(policyInput).toContain('"monthlyOrdinaryListings"');
+    expect(entitlementPolicy).toContain('where: { code: "BASIC" }');
+    expect(entitlementPolicy).toContain("monthlyOrdinaryListings: Math.max(0, Number(basicPlan.monthlyOrdinaryListings))");
     expect(schema).toContain("monthlyOrdinaryListings Int");
     expect(previewSchema).toContain("monthlyOrdinaryListings Int");
   });
