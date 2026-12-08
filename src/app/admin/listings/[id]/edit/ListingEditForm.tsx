@@ -606,7 +606,9 @@ export default function ListingEditForm({
     "h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-800 outline-none transition focus:border-[#F58220] focus:bg-white";
   const labelCls = "mb-1.5 block text-xs font-bold text-zinc-600";
 
-  const categoryById = new Map(categories.map((category) => [category.id, category]));
+  const categoryById = new Map<string, CategoryOption>(
+    categories.map((category) => [category.id, category] as const),
+  );
   const getCategoryLabel = (category: CategoryOption) => {
     const names: string[] = [];
     const visited = new Set<string>();
