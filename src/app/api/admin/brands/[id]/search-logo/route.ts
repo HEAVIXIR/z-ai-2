@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { searchZaiImages } from "@/lib/zai-image-search";
+import { searchZaiLogoCandidates } from "@/lib/zai-logo-search";
 import { hasPermission } from "@/lib/rbac";
 import { preflightAIRequest, recordAICost } from "@/lib/ai-policy";
 
@@ -49,10 +49,9 @@ async function _doPost(
   // Search for logo candidates through the lightweight fetch adapter
   let rawResults: any[] = [];
   try {
-    const resp = await searchZaiImages({
+    const resp = await searchZaiLogoCandidates({
       query,
       count: 5,
-      rank: true,
       signal: controller.signal,
     });
     rawResults = Array.isArray(resp?.results) ? resp.results : [];
