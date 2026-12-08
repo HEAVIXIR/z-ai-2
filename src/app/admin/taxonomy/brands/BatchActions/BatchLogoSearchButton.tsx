@@ -52,6 +52,7 @@ export default function BatchLogoSearchButton() {
 
   const runSelected = async (ids: string[] = selectedIds, includeFailed = false) => {
     if (status === "running" || status === "loading") return;
+    const isPrimaryBatch = ids === selectedIds;
     const queue = rows.filter((row) =>
       ids.includes(row.id) && (["pending", "paused"].includes(row.status) || (includeFailed && ["error", "no-result", "review"].includes(row.status))),
     ).slice(0, MAX_BRANDS_PER_BATCH);
@@ -144,6 +145,7 @@ export default function BatchLogoSearchButton() {
 
     const paused = workerPaused || pauseRequested.current;
     setStatus(paused ? "paused" : "done");
+    if (!paused && isPrimaryBatch) setSelectedIds([]);
     toast({
       title: paused ? "پردازش مکث شد" : "پایان این نوبت",
       description: `${saved} لوگو ذخیره شد، ${noResult} بدون نتیجه، ${review} نیازمند بررسی دستی، ${errors} خطا. هر برند مستقل قابل تکرار است.`,
@@ -176,7 +178,13 @@ export default function BatchLogoSearchButton() {
     <>
       <button
         type="button"
-        onClick={loadBrands}
+        onClick={() => {
+          if (rows.length > 0 && (status === "paused" || status === "done")) {
+            setModalOpen(true);
+            return;
+          }
+          void loadBrands();
+        }}
         disabled={isBusy}
         className="inline-flex items-center gap-2 rounded-xl border border-purple-300 bg-purple-50 px-4 py-2.5 text-sm font-bold text-purple-700 transition hover:bg-purple-100 disabled:opacity-50"
       >
