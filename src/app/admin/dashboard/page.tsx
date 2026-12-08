@@ -1,36 +1,37 @@
 import Link from "next/link";
-import { db } from "@/lib/db";
-import { toFa } from "@/lib/format";
 import AdminQuickAccess from "@/components/admin/AdminQuickAccess";
 import {
-  Megaphone,
-  Building2,
-  FolderTree,
-  Users,
-  Flag,
+  Activity,
   BookMarked,
   Brain,
+  Building2,
+  ClipboardList,
+  Flag,
+  FolderTree,
+  Gavel,
   HeartPulse,
-  TrendingUp,
+  Megaphone,
   Settings,
-  Activity,
   Sparkles,
+  TrendingUp,
+  Users,
+  Wrench,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Lightweight Admin landing page.
+ * Keep the first authenticated Admin landing request independent from
+ * database aggregation. Metrics belong in dedicated analytics/report pages;
+ * this route must remain a cheap, reliable navigation entry point on Workers.
  *
- * Keep the first authenticated navigation independent from the expensive
- * dashboard snapshot query. Cloudflare telemetry recorded repeated 503 /
- * exceededCpu failures on GET /admin/dashboard.
- *
- * Admin authorization remains enforced by src/app/admin/layout.tsx.
- * Detailed data remains available in the individual admin sections.
+ * Authorization is enforced by src/app/admin/layout.tsx.
  */
 const quickLinks = [
   { title: "آگهی‌ها", href: "/admin/listings", icon: Megaphone, color: "text-orange-600" },
+  { title: "درخواست‌های خرید و تأمین", href: "/admin/requests", icon: ClipboardList, color: "text-blue-600" },
+  { title: "مزایده‌ها", href: "/admin/auctions", icon: Gavel, color: "text-amber-600" },
+  { title: "خدمات", href: "/admin/services", icon: Wrench, color: "text-emerald-600" },
   { title: "برندها", href: "/admin/brands", icon: Building2, color: "text-violet-600" },
   { title: "دسته‌بندی‌ها", href: "/admin/categories", icon: FolderTree, color: "text-blue-600" },
   { title: "پرچم‌های ویژگی", href: "/admin/feature-flags", icon: Flag, color: "text-orange-600" },
@@ -45,43 +46,7 @@ const quickLinks = [
   { title: "تنظیمات", href: "/admin/settings", icon: Settings, color: "text-zinc-600" },
 ];
 
-export default async function DashboardPage() {
-  // A deliberately small live snapshot: one grouped Listing query plus two
-  // indexed catalog counts. This replaces the removed heavyweight dashboard
-  // snapshot while keeping the control-panel landing page data-backed.
-  const [listingGroups, totalBrandCount, activeBrandCount, activeCategoryCount] = await Promise.all([
-    db.listing.groupBy({
-      by: ["status", "featured"],
-      _count: { _all: true },
-      _sum: { viewCount: true },
-    }),
-    db.brand.count(),
-    db.brand.count({ where: { active: true, status: "ACTIVE" } }),
-    db.category.count({ where: { active: true } }),
-  ]);
-  const listingTotal = listingGroups.reduce((sum, row) => sum + row._count._all, 0);
-  const publishedTotal = listingGroups
-    .filter((row) => row.status === "PUBLISHED")
-    .reduce((sum, row) => sum + row._count._all, 0);
-  const featuredPublishedTotal = listingGroups
-    .filter((row) => row.status === "PUBLISHED" && row.featured)
-    .reduce((sum, row) => sum + row._count._all, 0);
-  const pendingTotal = listingGroups
-    .filter((row) => row.status === "PENDING")
-    .reduce((sum, row) => sum + row._count._all, 0);
-  const totalViews = listingGroups.reduce((sum, row) => sum + (row._sum.viewCount ?? 0), 0);
-
-  const liveStats = [
-    { label: "کل آگهی‌ها", value: listingTotal, href: "/admin/listings" },
-    { label: "منتشرشده", value: publishedTotal, href: "/admin/listings?status=PUBLISHED" },
-    { label: "آگهی ویژه فعال", value: featuredPublishedTotal, href: "/admin/listings?status=PUBLISHED&featured=true" },
-    { label: "در انتظار بررسی", value: pendingTotal, href: "/admin/listings?status=PENDING" },
-    { label: "کل برندها", value: totalBrandCount, href: "/admin/taxonomy/brands" },
-    { label: "برندهای فعال", value: activeBrandCount, href: "/admin/taxonomy/brands?status=ACTIVE" },
-    { label: "دسته‌های فعال (تمام سطوح)", value: activeCategoryCount, href: "/admin/categories" },
-    { label: "بازدید ثبت‌شده", value: totalViews, href: "/admin/listings?sort=viewCount" },
-  ];
-
+export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <header>
@@ -91,24 +56,30 @@ export default async function DashboardPage() {
         </p>
       </header>
 
-      <section aria-label="آمار زنده سامانه" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-        {liveStats.map((stat) => (
-          <Link key={stat.label} href={stat.href} className="rounded-2xl border border-zinc-200 bg-white p-4 transition hover:border-orange-300 hover:bg-orange-50/40">
-            <div className="text-xs font-bold text-zinc-500">{stat.label}</div>
-            <div className="mt-2 text-2xl font-black tabular-nums text-zinc-900">{toFa(stat.value.toLocaleString("en-US"))}</div>
-          </Link>
-        ))}
-      </section>
-
       <section
         aria-label="وضعیت داشبورد"
-        className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-900"
+        className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm leading-7 text-zinc-600"
       >
-        نمای کلی بالا مستقیماً از آمار تجمیعی پایگاه داده خوانده می‌شود. گزارش‌ها و
-        فیلترهای جزئی‌تر نیز در بخش‌های مدیریتی مربوط در دسترس هستند.
+        برای جلوگیری از فشار غیرضروری بر Worker، آمار تجمیعی در صفحهٔ ورود مدیریت
+        اجرا نمی‌شود. گزارش‌ها و آمار تفصیلی باید از بخش تحلیل و گزارش‌گیری باز شوند.
       </section>
 
       <AdminQuickAccess quickLinks={quickLinks} />
+
+      <nav aria-label="دسترسی‌های اصلی بازار" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Link href="/admin/requests" className="rounded-2xl border border-zinc-200 bg-white p-4 font-bold text-zinc-800 transition hover:border-blue-300">
+          مدیریت درخواست‌های خرید و تأمین
+        </Link>
+        <Link href="/admin/auctions" className="rounded-2xl border border-zinc-200 bg-white p-4 font-bold text-zinc-800 transition hover:border-amber-300">
+          مدیریت مزایده‌ها
+        </Link>
+        <Link href="/admin/services" className="rounded-2xl border border-zinc-200 bg-white p-4 font-bold text-zinc-800 transition hover:border-emerald-300">
+          مدیریت خدمات
+        </Link>
+        <Link href="/admin/analytics" className="rounded-2xl border border-zinc-200 bg-white p-4 font-bold text-zinc-800 transition hover:border-violet-300">
+          تحلیل و گزارش‌گیری
+        </Link>
+      </nav>
     </div>
   );
 }
