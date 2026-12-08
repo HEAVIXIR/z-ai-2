@@ -100,49 +100,54 @@ export default async function ListingDetailPage({
 }) {
   const { slug } = await params;
 
-  const [listing, headerCats, currentUser] = await Promise.all([
-    db.listing.findFirst({
-      // Keep the detail-page lookup aligned with generateMetadata. In the
-      // Worker runtime, findUnique + nested include returned null for this
-      // published Unicode slug while the equivalent public findFirst query
-      // used by metadata resolved it.
-      where: {
-        slug,
-        status: "PUBLISHED",
-        listingType: { in: [...SUPPLY_LISTING_TYPES] },
+  // Resolve the public listing before starting other Prisma operations.
+  // This keeps the critical slug lookup independent of concurrent category
+  // and session queries in the Cloudflare Worker request context.
+  const listing = await db.listing.findFirst({
+    // Keep the detail-page lookup aligned with generateMetadata.
+    where: {
+      slug,
+      status: "PUBLISHED",
+      listingType: { in: [...SUPPLY_LISTING_TYPES] },
+    },
+    select: {
+      id: true,
+      slug: true,
+      title: true,
+      description: true,
+      shortDesc: true,
+      price: true,
+      priceType: true,
+      listingType: true,
+      condition: true,
+      province: true,
+      city: true,
+      year: true,
+      workingHours: true,
+      status: true,
+      featured: true,
+      viewCount: true,
+      favoriteCount: true,
+      publishedAt: true,
+      brandId: true,
+      categoryId: true,
+      modelId: true,
+      modelName: true,
+      sellerId: true,
+      brand: { select: { name: true, nameEn: true, country: true } },
+      category: { select: { name: true, slug: true, icon: true } },
+      images: {
+        select: { id: true, url: true, alt: true },
+        orderBy: [{ isPrimary: "desc" }],
       },
-      select: {
-        id: true,
-        slug: true,
-        title: true,
-        description: true,
-        shortDesc: true,
-        price: true,
-        priceType: true,
-        listingType: true,
-        condition: true,
-        province: true,
-        city: true,
-        year: true,
-        workingHours: true,
-        status: true,
-        featured: true,
-        viewCount: true,
-        favoriteCount: true,
-        publishedAt: true,
-        brandId: true,
-        categoryId: true,
-        modelId: true,
-        modelName: true,
-        sellerId: true,
-        brand: { select: { name: true, nameEn: true, country: true } },
-        category: { select: { name: true, slug: true, icon: true } },
-        images: {
-          select: { id: true, url: true, alt: true },
-          orderBy: [{ isPrimary: "desc" }],
-        },
-      },
-    }),
+    },
+  });
+
+  if (!listing) {
+    notFound();
+  }
+
+  const [headerCats, currentUser] = await Promise.all([
     db.category.findMany({
       where: { active: true },
       orderBy: { sortOrder: "asc" },
@@ -150,10 +155,6 @@ export default async function ListingDetailPage({
     }),
     getCurrentUser(),
   ]);
-
-  if (!listing) {
-    notFound();
-  }
 
   // Favorite state and technical attributes are independent once the listing
   // is known. Fetch them together to avoid adding serial database latency.
