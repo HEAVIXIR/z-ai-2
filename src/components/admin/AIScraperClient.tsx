@@ -70,7 +70,7 @@ export default function AIScraperClient() {
   useEffect(() => {
     let cancelled = false;
     Promise.all([
-      fetch("/api/taxonomy/categories").then((r) => r.ok ? r.json() : Promise.reject(new Error("دریافت دسته‌بندی‌ها ناموفق بود."))),
+      fetch("/api/taxonomy/categories?compact=1").then((r) => r.ok ? r.json() : Promise.reject(new Error("دریافت دسته‌بندی‌ها ناموفق بود."))),
       fetch("/api/taxonomy").then((r) => r.ok ? r.json() : Promise.reject(new Error("دریافت خدمات ناموفق بود."))),
     ]).then(([categoryData, taxonomyData]) => {
       if (cancelled) return;
