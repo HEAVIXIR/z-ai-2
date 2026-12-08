@@ -751,7 +751,7 @@ export default function NewListingWizard({
         // (server stores listingType as String; we keep the key for compatibility).
         listingType: transactionType,
         transactionType,
-        featured: isDemandSubmission ? undefined : featuredListing,
+        featured: transactionType === "WANTED" || transactionType === "SERVICE_REQUEST" ? undefined : featuredListing,
         rentalPeriod: isRent ? form.rentalPeriod : undefined,
         province: location.provinceId || undefined,
         city: location.cityId || undefined,
@@ -1945,7 +1945,7 @@ export default function NewListingWizard({
                               آگهی ویژه: <strong className="text-white">{toFa(listingQuota.quotas.featured.remaining)}</strong> از {toFa(listingQuota.quotas.featured.limit)} باقی‌مانده
                             </div>
                           </div>
-                          {listingQuota.quotas.featured.remaining > 0 && !isDemandSubmission && (
+                          {listingQuota.quotas.featured.remaining > 0 && transactionType !== "WANTED" && transactionType !== "SERVICE_REQUEST" && (
                             <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-[#F58220]/25 bg-[#F58220]/[0.06] p-3">
                               <input
                                 type="checkbox"
