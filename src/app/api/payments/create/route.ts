@@ -1,45 +1,135 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getCurrentUserId } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
+import { checkCsrf } from "@/lib/csrf";
+import { requestPayment } from "@/lib/store-zarinpal";
 import { trackError } from "@/lib/error-tracking";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/* POST /api/payments/create
-   --------------------------------
-   Auth-required. Creates a PENDING Payment row for the current
-   user. Body:
-     {
-       amount:        string|number  (IRR — required)
-       type:          "SUBSCRIPTION" | "FEATURED_LISTING" | "PROMOTION" | "LEAD_FEE" | "INSPECTION_FEE"
-       subscriptionId?: string
-       gateway?:      "ZARINPAL" | "PAYIR" | "MANUAL"  (default "ZARINPAL")
-       trackingCode?: string
-       currency?:     string (default "IRR")
-     }
-
-   Returns the created payment row (amount serialized as string
-   because BigInt isn't JSON-serializable). The actual gateway
-   redirect / callback handling is out of scope for FIX-GAPS-2 —
-   this endpoint just opens the ledger row. A real integration
-   would call the gateway's `createPayment` API here and store
-   the gateway-side authority code in `trackingCode`. */
-export async function POST(_req: Request) {
-  const userId = await getCurrentUserId();
-  if (!userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+/**
+ * POST /api/payments/create
+ * Server-priced Marketplace subscription checkout.
+ * The client may select only an active plan and billing term; amount and
+ * entitlements are always read from SubscriptionPlan on the server.
+ */
+export async function POST(req: Request) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!checkCsrf(req)) return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
+  if (!req.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
+    return NextResponse.json({ error: "Content-Type must be application/json" }, { status: 415 });
   }
 
-  // This legacy endpoint only created a PENDING ledger row from
-  // client-supplied amount/type and never contacted a payment provider.
-  // Fail closed until a server-priced, idempotent marketplace gateway
-  // intent + verified callback flow is implemented.
-  return NextResponse.json(
-    {
-      error: "Marketplace online checkout is not configured. No payment was created.",
-      code: "MARKETPLACE_PAYMENT_UNAVAILABLE",
-    },
-    { status: 503 },
-  );
+  try {
+    const raw = await req.text();
+    if (new TextEncoder().encode(raw).byteLength > 8 * 1024) {
+      return NextResponse.json({ error: "Request body too large" }, { status: 413 });
+    }
+    const body: unknown = JSON.parse(raw);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Request body must be an object" }, { status: 400 });
+    }
+    const input = body as Record<string, unknown>;
+    if (Object.keys(input).some((key) => !["planCode", "billingPeriod"].includes(key))) {
+      return NextResponse.json({ error: "Unknown checkout field" }, { status: 400 });
+    }
+
+    const planCode = typeof input.planCode === "string" ? input.planCode.trim().toUpperCase() : "";
+    const billingPeriod = typeof input.billingPeriod === "string" ? input.billingPeriod.toUpperCase() : "";
+    if (!/^[A-Z0-9_-]{2,40}$/.test(planCode) || !["MONTHLY", "YEARLY"].includes(billingPeriod)) {
+      return NextResponse.json({ error: "Invalid plan or billing period" }, { status: 400 });
+    }
+    const idempotencyKey = req.headers.get("Idempotency-Key")?.trim() ?? "";
+    if (idempotencyKey.length < 16 || idempotencyKey.length > 128) {
+      return NextResponse.json({ error: "A valid Idempotency-Key header is required" }, { status: 400 });
+    }
+
+    const plan = await db.subscriptionPlan.findFirst({
+      where: { code: planCode, active: true },
+    });
+    if (!plan) return NextResponse.json({ error: "طرح انتخاب‌شده فعال نیست" }, { status: 404 });
+    const amount = billingPeriod === "YEARLY" ? plan.priceYearly : plan.priceMonthly;
+    if (amount === null || amount <= 0n) {
+      return NextResponse.json({ error: "این طرح نیاز به پرداخت آنلاین ندارد" }, { status: 400 });
+    }
+    if (plan.currency !== "IRR" || amount > BigInt(Number.MAX_SAFE_INTEGER)) {
+      return NextResponse.json({ error: "واحد پول یا مبلغ این طرح برای درگاه پشتیبانی نمی‌شود" }, { status: 422 });
+    }
+
+    const origin = new URL(process.env.NEXT_PUBLIC_SITE_URL || req.url).origin;
+    const existing = await db.payment.findUnique({ where: { idempotencyKey } });
+    if (existing) {
+      if (existing.userId !== user.id) return NextResponse.json({ error: "Idempotency key conflict" }, { status: 409 });
+      if (existing.status === "PAID") {
+        return NextResponse.json({ ok: true, paid: true, paymentId: existing.id });
+      }
+      if (existing.status !== "PENDING" || !existing.providerReference) {
+        return NextResponse.json({ error: "درخواست پرداخت قبلی قابل ادامه نیست؛ دوباره تلاش کنید." }, { status: 409 });
+      }
+      const authority = existing.providerReference;
+      const gatewayUrl = existing.gateway === "MOCK"
+        ? buildMockCallback(origin, existing.id, authority)
+        : `https://www.zarinpal.com/pg/StartPay/${encodeURIComponent(authority)}`;
+      return NextResponse.json({ ok: true, paymentId: existing.id, gatewayUrl, amount: existing.amount.toString() });
+    }
+
+    const payment = await db.payment.create({
+      data: {
+        userId: user.id,
+        subscriptionId: `PLAN:${plan.id}:${billingPeriod}`,
+        amount,
+        currency: plan.currency,
+        type: "SUBSCRIPTION",
+        status: "PENDING",
+        gateway: "ZARINPAL",
+        idempotencyKey,
+      },
+    });
+
+    try {
+      const callback = new URL("/api/payments/gateway/callback", origin);
+      callback.searchParams.set("paymentId", payment.id);
+      const gateway = await requestPayment({
+        amountIrr: Number(amount),
+        description: `اشتراک ${plan.nameFa} هویکس - ${billingPeriod === "YEARLY" ? "سالانه" : "ماهانه"}`,
+        callbackUrl: callback.toString(),
+        mobile: user.mobile ?? undefined,
+        sandboxCallback: true,
+      });
+      await db.payment.update({
+        where: { id: payment.id },
+        data: { gateway: gateway.method, providerReference: gateway.authority },
+      });
+      return NextResponse.json({
+        ok: true,
+        paymentId: payment.id,
+        gatewayUrl: gateway.gatewayUrl,
+        amount: amount.toString(),
+        currency: plan.currency,
+      });
+    } catch (error) {
+      await db.payment.updateMany({
+        where: { id: payment.id, status: "PENDING" },
+        data: { status: "FAILED" },
+      });
+      throw error;
+    }
+  } catch (error) {
+    trackError(error, { endpoint: "POST /api/payments/create", userId: user.id });
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "ایجاد درخواست پرداخت ناموفق بود." },
+      { status: 502 },
+    );
+  }
+}
+
+function buildMockCallback(origin: string, paymentId: string, authority: string) {
+  const callback = new URL("/api/payments/gateway/callback", origin);
+  callback.searchParams.set("paymentId", paymentId);
+  callback.searchParams.set("payment", "mock");
+  callback.searchParams.set("Authority", authority);
+  callback.searchParams.set("Status", "OK");
+  return callback.toString();
 }

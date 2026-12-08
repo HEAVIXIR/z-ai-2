@@ -1,0 +1,108 @@
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { verifyPayment } from "@/lib/store-zarinpal";
+import { trackError } from "@/lib/error-tracking";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/**
+ * Public provider callback. Authority must match a pending server-created
+ * Payment row; price and subscription entitlements are loaded from the DB.
+ */
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const publicOrigin = new URL(process.env.NEXT_PUBLIC_SITE_URL || req.url).origin;
+  const paymentId = url.searchParams.get("paymentId") ?? "";
+  const authority = url.searchParams.get("Authority") ?? "";
+  const status = url.searchParams.get("Status") ?? "";
+  const isMock = url.searchParams.get("payment") === "mock";
+  const fail = () => NextResponse.redirect(new URL("/account/payments?payment=failed", publicOrigin));
+  const success = () => NextResponse.redirect(new URL("/account/payments?payment=success", publicOrigin));
+
+  if (!paymentId || paymentId.length > 128 || !authority || authority.length > 100) return fail();
+
+  try {
+    const payment = await db.payment.findUnique({ where: { id: paymentId } });
+    if (!payment || payment.type !== "SUBSCRIPTION" || payment.providerReference !== authority) return fail();
+    if (payment.status === "PAID") return success();
+    if (payment.status !== "PENDING") return fail();
+    if (payment.gateway === "MOCK" && !isMock) return fail();
+    if (payment.gateway !== "MOCK" && isMock) return fail();
+
+    const [marker, planId, period] = (payment.subscriptionId ?? "").split(":");
+    if (marker !== "PLAN" || !planId || !["MONTHLY", "YEARLY"].includes(period)) return fail();
+    const plan = await db.subscriptionPlan.findUnique({ where: { id: planId } });
+    if (!plan || !plan.active || payment.amount <= 0n) return fail();
+
+    if (status !== "OK") {
+      await db.payment.updateMany({
+        where: { id: payment.id, status: "PENDING", providerReference: authority },
+        data: { status: "FAILED" },
+      });
+      return fail();
+    }
+
+    const amount = Number(payment.amount);
+    if (!Number.isSafeInteger(amount) || amount <= 0) return fail();
+    const verified = await verifyPayment({ authority, status, amountIrr: amount });
+    if (!verified.success || !verified.refId) return fail();
+
+    const now = new Date();
+    await db.$transaction(async (tx) => {
+      const transitioned = await tx.payment.updateMany({
+        where: {
+          id: payment.id,
+          status: "PENDING",
+          providerReference: authority,
+          type: "SUBSCRIPTION",
+        },
+        data: { status: "PAID", paidAt: now, trackingCode: verified.refId },
+      });
+      if (transitioned.count !== 1) return;
+
+      const current = await tx.premiumSubscription.findUnique({ where: { userId: payment.userId } });
+      const canExtend = current?.status === "ACTIVE" && current.plan === plan.code &&
+        current.expiresAt !== null && current.expiresAt.getTime() > now.getTime();
+      const startsAt = canExtend ? current!.expiresAt! : now;
+      const expiresAt = new Date(startsAt.getTime() + (period === "YEARLY" ? 365 : 30) * 24 * 60 * 60 * 1000);
+
+      await tx.premiumSubscription.upsert({
+        where: { userId: payment.userId },
+        create: {
+          userId: payment.userId,
+          plan: plan.code,
+          status: "ACTIVE",
+          startedAt: now,
+          expiresAt,
+          featuredCredits: plan.featuredCredits,
+          analyticsAccess: plan.analyticsAccess,
+          aiAssistantAccess: plan.aiAssistantAccess,
+          priorityLeads: plan.priorityLeads,
+          companyPage: plan.companyPage,
+          amount: payment.amount,
+          paymentRef: payment.id,
+        },
+        update: {
+          plan: plan.code,
+          status: "ACTIVE",
+          startedAt: canExtend ? current!.startedAt : now,
+          expiresAt,
+          featuredCredits: plan.featuredCredits,
+          analyticsAccess: plan.analyticsAccess,
+          aiAssistantAccess: plan.aiAssistantAccess,
+          priorityLeads: plan.priorityLeads,
+          companyPage: plan.companyPage,
+          amount: payment.amount,
+          paymentRef: payment.id,
+        },
+      });
+    });
+
+    const finalPayment = await db.payment.findUnique({ where: { id: payment.id }, select: { status: true } });
+    return finalPayment?.status === "PAID" ? success() : fail();
+  } catch (error) {
+    trackError(error, { endpoint: "GET /api/payments/gateway/callback" });
+    return NextResponse.redirect(new URL("/account/payments?payment=pending", publicOrigin));
+  }
+}

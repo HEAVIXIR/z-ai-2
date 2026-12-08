@@ -9,17 +9,19 @@ import { randomBytes } from "node:crypto";
  *   3) Callback with ?Authority=...&Status=OK
  *   4) POST /pg/v4/payment/verify.json → { ref_id }
  *
- * When ZARINPAL_MERCHANT_ID is NOT set (sandbox), we use a local mock
- * gateway callback URL so the full UX is demoable end-to-end.
+ * When ZARINPAL_MERCHANT_ID is NOT set, mock mode is permitted only in
+ * local development or the explicitly marked HEAVIX_ENV=preview environment.
+ * Production always fails closed without a merchant ID.
  */
 
 const MERCHANT_ID = process.env.ZARINPAL_MERCHANT_ID || "";
 // Mock payment is strictly development/test-only. A missing production
 // merchant ID must fail closed; it must never turn a real checkout into
 // a free successful mock payment.
-const SANDBOX = !MERCHANT_ID && process.env.NODE_ENV !== "production";
+const PREVIEW_SANDBOX = process.env.HEAVIX_ENV === "preview";
+const SANDBOX = !MERCHANT_ID && (process.env.NODE_ENV !== "production" || PREVIEW_SANDBOX);
 const MISSING_PRODUCTION_CONFIG =
-  !MERCHANT_ID && process.env.NODE_ENV === "production";
+  !MERCHANT_ID && process.env.NODE_ENV === "production" && !PREVIEW_SANDBOX;
 const API_BASE = "https://api.zarinpal.com/pg/v4/payment";
 const START_PAY = "https://www.zarinpal.com/pg/StartPay/";
 
@@ -29,6 +31,8 @@ export interface GatewayRequest {
   callbackUrl: string;
   mobile?: string;
   orderNumber?: string;
+  /** Use the supplied callback URL for the non-production mock checkout. */
+  sandboxCallback?: boolean;
 }
 
 export interface GatewayRequestResult {
@@ -56,7 +60,14 @@ export async function requestPayment(opts: GatewayRequest): Promise<GatewayReque
   if (SANDBOX) {
     // Mock: use a cryptographically random authority in non-production only.
     const authority = `MOCK-${Date.now()}-${randomBytes(16).toString("hex")}`;
-    const gatewayUrl = `/store?payment=mock&Authority=${authority}&Amount=${opts.amountIrr}`;
+    let gatewayUrl = `/store?payment=mock&Authority=${authority}&Amount=${opts.amountIrr}`;
+    if (opts.sandboxCallback) {
+      const callback = new URL(opts.callbackUrl);
+      callback.searchParams.set("payment", "mock");
+      callback.searchParams.set("Authority", authority);
+      callback.searchParams.set("Status", "OK");
+      gatewayUrl = callback.toString();
+    }
     return { authority, gatewayUrl, method: "MOCK" };
   }
 
