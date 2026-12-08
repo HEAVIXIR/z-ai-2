@@ -136,6 +136,7 @@ export default function NewListingWizard({
   const [step, setStep] = useState(initialStep);
   const [subscriptionPlans, setSubscriptionPlans] = useState<Array<{ id: string; code: string; nameFa: string; description: string | null; priceMonthly: string; priceYearly: string | null; currency: string; featuresJson: string | null; popular: boolean }>>([]);
   const [plansLoading, setPlansLoading] = useState(false);
+  const [plansLoaded, setPlansLoaded] = useState(false);
   const [selectedPlanCode, setSelectedPlanCode] = useState("BASIC");
   const [billingPeriod, setBillingPeriod] = useState<"MONTHLY" | "YEARLY">("MONTHLY");
   const [submitted, setSubmitted] = useState(false);
@@ -900,7 +901,7 @@ export default function NewListingWizard({
   };
 
   useEffect(() => {
-    if (step !== 8 || subscriptionPlans.length > 0 || plansLoading) return;
+    if (step !== 8 || plansLoaded || plansLoading) return;
     let cancelled = false;
     setPlansLoading(true);
     fetch("/api/subscription-plans", { cache: "no-store" })
@@ -910,9 +911,9 @@ export default function NewListingWizard({
         if (!cancelled) setSubscriptionPlans(Array.isArray(data.plans) ? data.plans : []);
       })
       .catch(() => { if (!cancelled) setSubscriptionPlans([]); })
-      .finally(() => { if (!cancelled) setPlansLoading(false); });
+      .finally(() => { if (!cancelled) { setPlansLoading(false); setPlansLoaded(true); } });
     return () => { cancelled = true; };
-  }, [step, subscriptionPlans.length, plansLoading]);
+  }, [step, plansLoaded, plansLoading]);
 
   const inputCls =
     "h-11 w-full rounded-xl border border-white/10 bg-black/50 px-3 text-sm text-white outline-none transition focus:border-[#F58220] focus:shadow-[0_0_0_3px_rgba(245,130,32,.12)] placeholder:text-white/25";
