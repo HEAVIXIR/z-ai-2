@@ -194,6 +194,7 @@ export default function ListingEditForm({
   // ── Brand typeahead ──
   const [brandId, setBrandId] = useState(initial.brandId);
   const [brandQuery, setBrandQuery] = useState(initial.brandName);
+  const [selectedBrandName, setSelectedBrandName] = useState(initial.brandName);
   const [brandResults, setBrandResults] = useState<BrandSuggestion[]>([]);
   const [brandOpen, setBrandOpen] = useState(false);
   const brandWrapRef = useRef<HTMLDivElement>(null);
@@ -335,6 +336,7 @@ export default function ListingEditForm({
   const pickBrand = (b: BrandSuggestion) => {
     setBrandId(b.id);
     setBrandQuery(b.name);
+    setSelectedBrandName(b.name);
     setBrandOpen(false);
     setModelId("");
     setModels([]);
@@ -790,8 +792,18 @@ export default function ListingEditForm({
                   <input
                     value={brandQuery}
                     onChange={(e) => {
-                      setBrandQuery(e.target.value);
-                      if (!e.target.value.trim()) setBrandId("");
+                      const nextQuery = e.target.value;
+                      setBrandQuery(nextQuery);
+                      if (nextQuery.trim() !== selectedBrandName.trim()) {
+                        setBrandId("");
+                        setSelectedBrandName("");
+                        setModelId("");
+                        setModels([]);
+                      }
+                      if (!nextQuery.trim()) {
+                        setBrandOpen(false);
+                        setBrandResults([]);
+                      }
                     }}
                     onFocus={() => brandResults.length > 0 && setBrandOpen(true)}
                     className={`${inputCls} pr-9`}
@@ -799,10 +811,10 @@ export default function ListingEditForm({
                     dir="rtl"
                   />
                 </div>
-                {brandId && brandQuery && (
+                {brandId && selectedBrandName && (
                   <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700" role="status">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    برند ذخیره‌شده: {brandQuery}
+                    برند ذخیره‌شده: {selectedBrandName}
                   </div>
                 )}
                 {brandOpen && brandResults.length > 0 && (
