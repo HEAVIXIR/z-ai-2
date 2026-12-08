@@ -1,0 +1,47 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+describe("HEAVIX monthly listing quota enforcement contract", () => {
+  const schema = readFileSync("prisma/schema.prisma", "utf8");
+  const previewSchema = readFileSync("prisma/preview-schema.prisma", "utf8");
+  const seed = readFileSync("prisma/seed-phase6-7-automation-monetization.ts", "utf8");
+  const createRoute = readFileSync("src/app/api/listings/route.ts", "utf8");
+  const policyInput = readFileSync("src/lib/admin/subscription-plan-input.ts", "utf8");
+  const migration = readFileSync("prisma/migrations/20261208190000_monthly_listing_quotas_and_featured_expiry/migration.sql", "utf8");
+
+  it("sets the agreed monthly quotas without changing the existing active listing caps", () => {
+    expect(seed).toContain("monthlyOrdinaryListings: 2");
+    expect(seed).toContain("monthlyOrdinaryListings: 4");
+    expect(seed).toContain("featuredCredits: 4");
+    expect(seed).toContain("featuredCredits: 8");
+    expect(seed).toContain("maxListings: 4");
+    expect(seed).toContain("maxListings: 10");
+    expect(seed).toContain("maxListings: 20");
+  });
+
+  it("keeps plan quotas editable in the admin plan API", () => {
+    expect(policyInput).toContain('"monthlyOrdinaryListings"');
+    expect(schema).toContain("monthlyOrdinaryListings Int");
+    expect(previewSchema).toContain("monthlyOrdinaryListings Int");
+  });
+
+  it("uses a durable quota ledger that is not cascaded when an ad is deleted", () => {
+    expect(schema).toContain("model ListingQuotaUsage");
+    expect(previewSchema).toContain("model ListingQuotaUsage");
+    expect(migration).toContain('CREATE TABLE "ListingQuotaUsage"');
+    expect(migration).toContain("Deliberately no cascading Listing FK");
+  });
+
+  it("enforces ordinary and featured quotas in the serializable listing transaction", () => {
+    expect(createRoute).toContain("tx.listingQuotaUsage.count");
+    expect(createRoute).toContain("tx.listingQuotaUsage.create");
+    expect(createRoute).toContain("Prisma.TransactionIsolationLevel.Serializable");
+    expect(createRoute).toContain("MONTHLY_FEATURED_QUOTA_REACHED");
+    expect(createRoute).toContain("MONTHLY_ORDINARY_QUOTA_REACHED");
+  });
+
+  it("assigns subscription featured placement a one-calendar-month expiry", () => {
+    expect(createRoute).toContain('featuredSource: wantsFeatured ? "SUBSCRIPTION" : "NONE"');
+    expect(createRoute).toContain("featuredUntil: wantsFeatured ? addOneCalendarMonth(quotaNow) : null");
+  });
+});
