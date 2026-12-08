@@ -155,7 +155,7 @@ export default function BrandControlCenter({ brandId, canManageBrandLogos = fals
         const bl = await brandListRes.json();
         const loadedBrand = b.brand ?? b;
         setBrand(loadedBrand);
-        setAllCategories(Array.isArray(c) ? c : c.categories ?? []);
+        setAllCategories(Array.isArray(c) ? c : c.flat ?? c.categories ?? []);
         setIndustries(ind.industries ?? []);
         setFamilies(fam.families ?? []);
         setBrandOptions((bl.brands ?? []).filter((x: any) => x.id !== brandId));
