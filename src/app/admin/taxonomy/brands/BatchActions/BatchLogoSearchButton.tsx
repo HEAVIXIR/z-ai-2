@@ -24,11 +24,12 @@ import { useToast } from "@/hooks/use-toast";
    ============================================================ */
 
 type Status = "idle" | "loading" | "running" | "done";
+const MAX_BRANDS_PER_BATCH = 10;
 
 type RowState = {
   id: string;
   name: string;
-  status: "pending" | "searching" | "saved" | "no-result" | "error";
+  status: "pending" | "searching" | "saved" | "no-result" | "error" | "paused";
   error?: string;
 };
 
@@ -36,21 +37,23 @@ export default function BatchLogoSearchButton() {
   const [status, setStatus] = useState<Status>("idle");
   const [rows, setRows] = useState<RowState[]>([]);
   const [totalCount, setTotalCount] = useState(0);
+  const [haltReason, setHaltReason] = useState<string | null>(null);
   const { toast } = useToast();
 
   const run = async () => {
     if (status === "running" || status === "loading") return;
     if (
       !confirm(
-        "جستجوی لوگو با AI برای همه برندهای بدون لوگو؟ هر برند ۳-۱۰ ثانیه طول می‌کشد. ممکن است چند دقیقه طول بکشد.",
+        "جستجوی لوگو با AI برای حداکثر ۱۰ برند بدون لوگو؟ اگر Worker با خطای 503/محدودیت CPU مواجه شود، ادامه به‌صورت خودکار متوقف می‌شود.",
       )
     ) {
       return;
     }
     setStatus("loading");
     setRows([]);
+    setHaltReason(null);
     try {
-      const res = await fetch("/api/admin/brands/without-logos?limit=50", {
+      const res = await fetch(`/api/admin/brands/without-logos?limit=${MAX_BRANDS_PER_BATCH}`, {
         cache: "no-store",
       });
       const json = await res.json();
@@ -69,12 +72,14 @@ export default function BatchLogoSearchButton() {
       let saved = 0;
       let noResult = 0;
       let errors = 0;
+      let stoppedByWorkerLimit = false;
 
       for (let i = 0; i < brands.length; i++) {
         const b = brands[i];
         setRows((prev) =>
           prev.map((r, idx) => (idx === i ? { ...r, status: "searching" } : r)),
         );
+        let stopOnWorkerLimit = false;
         try {
           const searchRes = await fetch(
             `/api/admin/brands/${b.id}/search-logo`,
@@ -85,6 +90,10 @@ export default function BatchLogoSearchButton() {
             },
           );
           const searchData = await searchRes.json().catch(() => null);
+          if (searchRes.status === 503) {
+            stopOnWorkerLimit = true;
+            throw new Error("Worker CPU limit reached (503); remaining logo searches paused.");
+          }
           if (!searchRes.ok || !searchData?.ok) {
             throw new Error(searchData?.error ?? "search failed");
           }
@@ -133,13 +142,23 @@ export default function BatchLogoSearchButton() {
                 : r,
             ),
           );
+          if (stopOnWorkerLimit) {
+            stoppedByWorkerLimit = true;
+            setHaltReason("worker-cpu-limit");
+            setRows((prev) =>
+              prev.map((r, idx) =>
+                idx > i && r.status === "pending" ? { ...r, status: "paused" } : r,
+              ),
+            );
+            break;
+          }
         }
       }
 
       setStatus("done");
       toast({
         title: "پایان جستجوی لوگو",
-        description: `${saved} ذخیره شد، ${noResult} نتیجه‌ای نداشت، ${errors} خطا.`,
+        description: `${saved} ذخیره شد، ${noResult} نتیجه‌ای نداشت، ${errors} خطا.${stoppedByWorkerLimit ? " ادامه به‌دلیل محدودیت CPU در Cloudflare متوقف شد؛ موارد باقی‌مانده اجرا نشدند." : ""}`,
       });
     } catch (e: any) {
       setStatus("idle");
@@ -154,7 +173,8 @@ export default function BatchLogoSearchButton() {
   const savedCount = rows.filter((r) => r.status === "saved").length;
   const noResultCount = rows.filter((r) => r.status === "no-result").length;
   const errorCount = rows.filter((r) => r.status === "error").length;
-  const doneCount = savedCount + noResultCount + errorCount;
+  const pausedCount = rows.filter((r) => r.status === "paused").length;
+  const doneCount = savedCount + noResultCount + errorCount + pausedCount;
 
   return (
     <>
@@ -170,7 +190,7 @@ export default function BatchLogoSearchButton() {
         )}
         {status === "running"
           ? `در حال پردازش… (${doneCount}/${totalCount})`
-          : "جستجوی لوگو با AI برای همه برندهای بدون لوگو"}
+          : `جستجوی لوگو با AI (حداکثر ${MAX_BRANDS_PER_BATCH} برند)`}
       </button>
 
       {(status === "running" || status === "done") && (
@@ -203,7 +223,8 @@ export default function BatchLogoSearchButton() {
               پیشرفت: {doneCount} از {totalCount} ·{" "}
               <span className="text-emerald-600">{savedCount} ذخیره</span> ·{" "}
               <span className="text-amber-600">{noResultCount} بدون نتیجه</span> ·{" "}
-              <span className="text-red-600">{errorCount} خطا</span>
+              <span className="text-red-600">{errorCount} خطا</span> ·{" "}
+              <span className="text-zinc-500">{pausedCount} متوقف</span>
             </div>
             <div className="max-h-[60vh] overflow-y-auto px-6 py-3">
               <ul className="space-y-1">
@@ -235,6 +256,9 @@ export default function BatchLogoSearchButton() {
                       >
                         <AlertCircle className="h-3.5 w-3.5" /> خطا
                       </span>
+                    )}
+                    {r.status === "paused" && (
+                      <span className="text-zinc-500">متوقف‌شده</span>
                     )}
                   </li>
                 ))}
