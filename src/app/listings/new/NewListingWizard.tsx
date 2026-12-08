@@ -79,7 +79,8 @@ const STEP_LABELS = [
   "مشخصات تخصصی",
   "موقعیت",
   "جزئیات",
-  "تکمیل",
+  "بازبینی",
+  "اشتراک و پرداخت",
 ];
 
 // Hard-coded rental periods (used when transactionType === RENT)
@@ -133,6 +134,10 @@ export default function NewListingWizard({
   initialCategoryId?: string;
 }) {
   const [step, setStep] = useState(initialStep);
+  const [subscriptionPlans, setSubscriptionPlans] = useState<Array<{ id: string; code: string; nameFa: string; description: string | null; priceMonthly: string; priceYearly: string | null; currency: string; featuresJson: string | null; popular: boolean }>>([]);
+  const [plansLoading, setPlansLoading] = useState(false);
+  const [selectedPlanCode, setSelectedPlanCode] = useState("BASIC");
+  const [billingPeriod, setBillingPeriod] = useState<"MONTHLY" | "YEARLY">("MONTHLY");
   const [submitted, setSubmitted] = useState(false);
   // P0-B: capture the created listing/request id + slug so the success
   // screen can link to it (previously discarded when mediaStatus !== PENDING).
@@ -685,7 +690,7 @@ export default function NewListingWizard({
     return true;
   };
 
-  const next = () => canProceed() && setStep((s) => Math.min(7, s + 1));
+  const next = () => canProceed() && setStep((s) => Math.min(8, s + 1));
   const back = () => setStep((s) => Math.max(1, s - 1));
 
   // H.2.4e: stable idempotency key for the current submission attempt.
@@ -696,6 +701,7 @@ export default function NewListingWizard({
   // NOT clear the key — but no audit row was written, so the next attempt
   // is still a fresh create (findIdempotentResult returns null).
   const idempotencyKeyRef = useRef<string | null>(null);
+  const paymentIdempotencyKeyRef = useRef<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -815,6 +821,29 @@ export default function NewListingWizard({
         return;
       }
 
+      if (selectedPlanCode !== "BASIC") {
+        if (!paymentIdempotencyKeyRef.current) {
+          paymentIdempotencyKeyRef.current = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : `p${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+        }
+        const paymentResponse = await fetch("/api/payments/create", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": paymentIdempotencyKeyRef.current,
+          },
+          body: JSON.stringify({ planCode: selectedPlanCode, billingPeriod }),
+        });
+        const paymentData = await paymentResponse.json().catch(() => ({}));
+        if (!paymentResponse.ok || !paymentData.gatewayUrl) {
+          setSubmitError(paymentData.error ?? "ایجاد پرداخت اشتراک ناموفق بود. آگهی ذخیره شده است؛ دوباره تلاش کنید.");
+          return;
+        }
+        window.location.assign(paymentData.gatewayUrl);
+        return;
+      }
+
       if (data.mediaStatus === "PENDING" && data.id) {
         setMediaRepairEntityId(String(data.id));
         const mediaEntityLabel = isDemandSubmission ? "درخواست" : "آگهی";
@@ -869,6 +898,21 @@ export default function NewListingWizard({
       setMediaRepairing(false);
     }
   };
+
+  useEffect(() => {
+    if (step !== 8 || subscriptionPlans.length > 0 || plansLoading) return;
+    let cancelled = false;
+    setPlansLoading(true);
+    fetch("/api/subscription-plans", { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok) throw new Error(data.error ?? "بارگذاری طرح‌ها ناموفق بود.");
+        if (!cancelled) setSubscriptionPlans(Array.isArray(data.plans) ? data.plans : []);
+      })
+      .catch(() => { if (!cancelled) setSubscriptionPlans([]); })
+      .finally(() => { if (!cancelled) setPlansLoading(false); });
+    return () => { cancelled = true; };
+  }, [step, subscriptionPlans.length, plansLoading]);
 
   const inputCls =
     "h-11 w-full rounded-xl border border-white/10 bg-black/50 px-3 text-sm text-white outline-none transition focus:border-[#F58220] focus:shadow-[0_0_0_3px_rgba(245,130,32,.12)] placeholder:text-white/25";
@@ -1053,7 +1097,7 @@ export default function NewListingWizard({
               <form
                 action="/listings/new"
                 method="get"
-                onSubmit={step === 7 ? submit : undefined}
+                onSubmit={step === 8 ? submit : undefined}
                 className="rounded-3xl border border-white/10 bg-[#111] p-6 lg:p-8"
               >
                 {step === 1 && <input type="hidden" name="wantedIntent" value={wanted.intent} />}
@@ -1852,6 +1896,62 @@ export default function NewListingWizard({
                   </div>
                 )}
 
+                {/* ───── STEP 8: SUBSCRIPTION & PAYMENT ───── */}
+                {step === 8 && (
+                  <div>
+                    <SectionTitle
+                      icon={<ShieldCheck className="h-5 w-5" />}
+                      title="انتخاب اشتراک و پرداخت"
+                      subtitle="می‌توانید آگهی را رایگان ثبت کنید یا امکانات حساب خود را با خرید اشتراک ارتقا دهید."
+                    />
+                    <div className="mt-5 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-xs leading-6 text-white/55">
+                      ثبت آگهی عادی رایگان است. اشتراک‌های حرفه‌ای و ویژه امکانات و سهمیه‌های حساب را فعال می‌کنند؛ مبلغ پرداخت از کاتالوگ معتبر سرور دریافت می‌شود.
+                    </div>
+                    <div className="mt-6 grid gap-3 md:grid-cols-3">
+                      {plansLoading && <p className="col-span-full text-sm text-white/60">در حال دریافت قیمت‌های به‌روز…</p>}
+                      {subscriptionPlans.map((plan) => {
+                        const selected = selectedPlanCode === plan.code;
+                        const monthly = BigInt(plan.priceMonthly || "0");
+                        const yearly = plan.priceYearly ? BigInt(plan.priceYearly) : null;
+                        const amount = billingPeriod === "YEARLY" ? yearly : monthly;
+                        return (
+                          <button
+                            type="button"
+                            key={plan.id}
+                            onClick={() => { setSelectedPlanCode(plan.code); paymentIdempotencyKeyRef.current = null; }}
+                            className={`rounded-2xl border p-4 text-right transition ${selected ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10 bg-black/20 hover:border-white/25"}`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-black text-white">{plan.nameFa}</span>
+                              {plan.popular && <span className="rounded-full bg-[#F58220]/20 px-2 py-1 text-[10px] font-bold text-[#F58220]">محبوب</span>}
+                            </div>
+                            <p className="mt-2 text-sm font-bold text-[#F5A15D]">{monthly === 0n ? "رایگان" : `${toFa(Number(amount ?? monthly).toLocaleString("en-US"))} تومان`}</p>
+                            <p className="mt-1 text-[11px] leading-5 text-white/45">{plan.description ?? ""}</p>
+                            {selected && <p className="mt-3 text-[11px] font-bold text-[#F58220]">انتخاب شده</p>}
+                          </button>
+                        );
+                      })}
+                      {!plansLoading && subscriptionPlans.length === 0 && (
+                        <div className="col-span-full rounded-xl border border-amber-500/20 bg-amber-500/[0.06] p-4 text-sm text-amber-200">
+                          فهرست قیمت‌ها در دسترس نیست. می‌توانید ثبت رایگان را ادامه دهید.
+                        </div>
+                      )}
+                    </div>
+                    {selectedPlanCode !== "BASIC" && (
+                      <div className="mt-5 rounded-xl border border-white/10 p-4">
+                        <p className="mb-3 text-sm font-bold text-white">دوره پرداخت</p>
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" onClick={() => { setBillingPeriod("MONTHLY"); paymentIdempotencyKeyRef.current = null; }} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "MONTHLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"}`}>ماهانه</button>
+                          <button type="button" onClick={() => { setBillingPeriod("YEARLY"); paymentIdempotencyKeyRef.current = null; }} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "YEARLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"}`}>سالانه</button>
+                        </div>
+                      </div>
+                    )}
+                    <p className="mt-4 text-[11px] leading-6 text-white/40">
+                      پس از بازگشت تأییدشده از درگاه، اشتراک فعال و رسید پرداخت در بخش «پرداخت‌ها و صورتحساب‌ها» ثبت می‌شود. در محیط آزمایشی، درگاه شبیه‌سازی‌شده است.
+                    </p>
+                  </div>
+                )}
+
                 {/* ───── STEP 7: REVIEW ───── */}
                 {step === 7 && (
                   <div>
@@ -2011,7 +2111,7 @@ export default function NewListingWizard({
                     مرحله قبل
                   </button>
 
-                  {step < 7 ? (
+                  {step < 8 ? (
                     <button
                       type={step <= 2 ? "submit" : "button"}
                       name={step <= 2 ? "step" : undefined}
@@ -2049,7 +2149,7 @@ export default function NewListingWizard({
                 )}
 
                 {/* Submit error */}
-                {step === 7 && submitError && (
+                {step === 8 && submitError && (
                   <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/[0.07] px-4 py-3 text-sm font-bold text-red-400">
                     ⚠ {submitError}
                   </div>
