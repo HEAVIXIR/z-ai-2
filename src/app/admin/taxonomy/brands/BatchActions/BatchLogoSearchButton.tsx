@@ -37,7 +37,6 @@ export default function BatchLogoSearchButton() {
   const [status, setStatus] = useState<Status>("idle");
   const [rows, setRows] = useState<RowState[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [haltReason, setHaltReason] = useState<string | null>(null);
   const { toast } = useToast();
 
   const run = async () => {
@@ -51,7 +50,6 @@ export default function BatchLogoSearchButton() {
     }
     setStatus("loading");
     setRows([]);
-    setHaltReason(null);
     try {
       const res = await fetch(`/api/admin/brands/without-logos?limit=${MAX_BRANDS_PER_BATCH}`, {
         cache: "no-store",
@@ -144,7 +142,6 @@ export default function BatchLogoSearchButton() {
           );
           if (stopOnWorkerLimit) {
             stoppedByWorkerLimit = true;
-            setHaltReason("worker-cpu-limit");
             setRows((prev) =>
               prev.map((r, idx) =>
                 idx > i && r.status === "pending" ? { ...r, status: "paused" } : r,
