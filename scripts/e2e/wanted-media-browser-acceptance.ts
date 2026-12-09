@@ -256,10 +256,14 @@ async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; de
       const catalogRoot = (taxonomy.catalogRoots || []).find(item => item.name === "HEAVIX Browser E2E Machine");
       const serviceRoot = (taxonomy.serviceRoots || []).find(item => item.name === "HEAVIX Browser E2E Service");
       if (!catalogRoot || !serviceRoot) throw new Error("isolated catalog/service taxonomy fixtures are missing");
-      const rootButton = Array.from(document.querySelectorAll("button")).find(item => (item.textContent || "").replace(/\\s+/g, " ").trim() === catalogRoot.name);
+      const rootButton = Array.from(document.querySelectorAll("button[data-category-name]")).find(item => item.getAttribute("data-category-name") === catalogRoot.name);
       if (!rootButton) throw new Error("marketplace root is not rendered: " + catalogRoot.name);
       rootButton.click();
       await waitFor(() => document.body.innerText.includes(catalogRoot.name), "selected marketplace root");
+      await waitFor(() => {
+        const nextStep = document.querySelector('button[name="step"]');
+        return !!nextStep && !nextStep.disabled;
+      }, "terminal category selected and next step enabled");
       return { ok: true, detail: "Catalog root selected: " + catalogRoot.name };
     } catch (error) { return { ok: false, detail: error instanceof Error ? error.message : String(error) }; }
   })()`, null);
