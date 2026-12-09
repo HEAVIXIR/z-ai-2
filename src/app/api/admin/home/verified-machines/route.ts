@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
+import { HOMEPAGE_CACHE_TAGS } from "@/lib/homepage-cache-tags";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/lib/authorization";
@@ -99,7 +101,10 @@ export async function PUT(req: Request) {
       entityId: updated.id,
       after: { verifiedSectionTitle: updated.verifiedSectionTitle, verifiedSectionLimit: updated.verifiedSectionLimit, verifiedSectionAnimation: updated.verifiedSectionAnimation, verifiedSectionVerifiedOnly: updated.verifiedSectionVerifiedOnly },
       reason: "via admin API",
-    });
+    }); 
+    try { revalidateTag(HOMEPAGE_CACHE_TAGS.settings, "default"); } catch (error) {
+      console.error("[verified-machines] revalidateTag failed:", error);
+    }
 
     return NextResponse.json({
       ok: true,
