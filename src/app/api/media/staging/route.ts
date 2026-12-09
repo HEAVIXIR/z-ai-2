@@ -22,8 +22,18 @@ export async function GET() {
   try {
     const policy = await getListingImagePolicy(user.id);
     return NextResponse.json({ policy }, { headers: { "Cache-Control": "private, no-store" } });
-  } catch {
-    return NextResponse.json({ error: "بررسی سطح اشتراک ناموفق بود." }, { status: 503 });
+  } catch (error) {
+    console.error("[media-staging] image policy lookup failed", {
+      errorName: error instanceof Error ? error.name.slice(0, 80) : "UnknownError",
+      errorMessage: error instanceof Error ? error.message.slice(0, 240) : "unknown",
+    });
+    return NextResponse.json(
+      {
+        error: "دریافت محدودیت تصاویر در این محیط در دسترس نیست؛ لطفاً پس از آماده‌شدن زیرساخت دوباره تلاش کنید.",
+        code: "LISTING_IMAGE_POLICY_UNAVAILABLE",
+      },
+      { status: 503, headers: { "Cache-Control": "private, no-store" } },
+    );
   }
 }
 
@@ -115,6 +125,15 @@ export async function POST(request: Request) {
       errorName: error instanceof Error ? error.name.slice(0, 80) : "UnknownError",
       errorMessage: error instanceof Error ? error.message.slice(0, 240) : "unknown",
     });
+    if (uploadStage === "listing-image-policy") {
+      return NextResponse.json(
+        {
+          error: "بررسی محدودیت تصاویر در دسترس نیست؛ بارگذاری تا آماده‌شدن زیرساخت متوقف شد.",
+          code: "LISTING_IMAGE_POLICY_UNAVAILABLE",
+        },
+        { status: 503, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
     return NextResponse.json(
       { error: "خطای داخلی هنگام بارگذاری تصویر.", code: "MEDIA_UPLOAD_INTERNAL_ERROR" },
       { status: 500 },
