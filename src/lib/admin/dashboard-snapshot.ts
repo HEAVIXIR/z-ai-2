@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
 
 type RecentListing = {
@@ -5,7 +6,6 @@ type RecentListing = {
   title: string;
   viewCount: number;
   featured: boolean;
-  createdAt: string;
   brand: { name: string } | null;
   category: { icon: string | null } | null;
 };
@@ -13,20 +13,6 @@ type RecentListing = {
 type RecentRequest = {
   id: string;
   title: string;
-  category: string | null;
-  city: string | null;
-  createdAt: string;
-};
-
-type DashboardJson = {
-  totalListings: number;
-  publishedListings: number;
-  featuredListings: number;
-  totalBrands: number;
-  totalCategories: number;
-  totalViews: number;
-  recentListings: RecentListing[];
-  recentRequests: RecentRequest[];
 };
 
 export interface AdminDashboardSnapshot {
@@ -41,89 +27,68 @@ export interface AdminDashboardSnapshot {
 }
 
 /**
- * Minimal Admin Command Center snapshot.
+ * Shared, short-lived snapshot for the admin command center.
  *
- * Only select values rendered by /admin/dashboard are queried. Earlier
- * revisions also aggregated AI logs, catalog issues, RFQs, offers and every
- * feature flag even though the page did not render those fields. Those
- * unconsumed aggregates increased database work and Worker JSON processing
- * on a CPU-constrained runtime.
+ * The previous single raw-SQL statement scanned Listing and joined several
+ * tables on every request. It also made the entire dashboard fail if any
+ * optional recent-request relation/table was temporarily out of sync.
+ *
+ * The aggregate reads are now issued concurrently and cached for 30 seconds.
+ * Only the fields rendered by the page are selected. No user/session data is
+ * part of this cache, so it is safe to share between authorized admins.
  */
+const getCachedAdminDashboardSnapshot = unstable_cache(
+  async (): Promise<AdminDashboardSnapshot> => {
+    const [
+      totalListings,
+      publishedListings,
+      featuredListings,
+      totalBrands,
+      totalCategories,
+      views,
+      recentListings,
+      recentRequests,
+    ] = await Promise.all([
+      db.listing.count(),
+      db.listing.count({ where: { status: "PUBLISHED" } }),
+      db.listing.count({ where: { status: "PUBLISHED", featured: true } }),
+      db.brand.count(),
+      db.category.count({ where: { parentId: null } }),
+      db.listing.aggregate({ _sum: { viewCount: true } }),
+      db.listing.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 6,
+        select: {
+          id: true,
+          title: true,
+          viewCount: true,
+          featured: true,
+          brand: { select: { name: true } },
+          category: { select: { icon: true } },
+        },
+      }),
+      db.buyRequest.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 5,
+        select: { id: true, title: true },
+      }),
+    ]);
+
+    return {
+      totalListings,
+      publishedListings,
+      featuredListings,
+      totalBrands,
+      totalCategories,
+      totalViews: { _sum: { viewCount: views._sum.viewCount ?? 0 } },
+      recentListings: recentListings as RecentListing[],
+      recentRequests: recentRequests as RecentRequest[],
+    };
+  },
+  ["admin-dashboard-snapshot-v3"],
+  { revalidate: 30 },
+);
+
 export async function getAdminDashboardSnapshot(): Promise<AdminDashboardSnapshot> {
-  const rows = await db.$queryRaw<Array<{ dashboard: unknown }>>`
-    WITH listing_stats AS (
-      SELECT
-        COUNT(*)::int AS total_listings,
-        COUNT(*) FILTER (WHERE status = 'PUBLISHED')::int AS published_listings,
-        COUNT(*) FILTER (WHERE status = 'PUBLISHED' AND featured = true)::int AS featured_listings,
-        COALESCE(SUM("viewCount"), 0)::double precision AS total_views
-      FROM "Listing"
-    )
-    SELECT jsonb_build_object(
-      'totalListings', listing_stats.total_listings,
-      'publishedListings', listing_stats.published_listings,
-      'featuredListings', listing_stats.featured_listings,
-      'totalBrands', (SELECT COUNT(*)::int FROM "Brand"),
-      'totalCategories', (SELECT COUNT(*)::int FROM "Category" WHERE "parentId" IS NULL),
-      'totalViews', listing_stats.total_views,
-      'recentListings', COALESCE((
-        SELECT jsonb_agg(jsonb_build_object(
-          'id', recent.id,
-          'title', recent.title,
-          'viewCount', recent."viewCount",
-          'featured', recent.featured,
-          'createdAt', recent."createdAt",
-          'brand', CASE
-            WHEN recent.brand_name IS NULL THEN NULL
-            ELSE jsonb_build_object('name', recent.brand_name)
-          END,
-          'category', CASE
-            WHEN recent.category_icon IS NULL THEN NULL
-            ELSE jsonb_build_object('icon', recent.category_icon)
-          END
-        ) ORDER BY recent."createdAt" DESC)
-        FROM (
-          SELECT
-            listing.id,
-            listing.title,
-            listing."viewCount",
-            listing.featured,
-            listing."createdAt",
-            brand.name AS brand_name,
-            category.icon AS category_icon
-          FROM "Listing" listing
-          LEFT JOIN "Brand" brand ON brand.id = listing."brandId"
-          LEFT JOIN "Category" category ON category.id = listing."categoryId"
-          ORDER BY listing."createdAt" DESC
-          LIMIT 6
-        ) recent
-      ), '[]'::jsonb),
-      'recentRequests', COALESCE((
-        SELECT jsonb_agg(jsonb_build_object(
-          'id', recent.id,
-          'title', recent.title,
-          'category', recent.category,
-          'city', recent.city,
-          'createdAt', recent."createdAt"
-        ) ORDER BY recent."createdAt" DESC)
-        FROM (
-          SELECT id, title, category, city, "createdAt"
-          FROM "BuyRequest"
-          ORDER BY "createdAt" DESC
-          LIMIT 5
-        ) recent
-      ), '[]'::jsonb)
-    ) AS dashboard
-    FROM listing_stats
-  `;
-
-  const dashboard = rows[0]?.dashboard as DashboardJson | undefined;
-  if (!dashboard) {
-    throw new Error("Admin dashboard snapshot query returned no row.");
-  }
-
-  return {
-    ...dashboard,
-    totalViews: { _sum: { viewCount: Number(dashboard.totalViews) } },
-  };
+  return getCachedAdminDashboardSnapshot();
 }
