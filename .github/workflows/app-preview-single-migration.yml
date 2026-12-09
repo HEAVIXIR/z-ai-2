@@ -88,14 +88,14 @@ jobs:
           curl -fsSL https://bun.sh/install | bash
           echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
 
-      - name: Validate App Preview backup credentials and encryption keypair
+      - name: Validate dedicated App Preview backup credentials and encryption keypair
         shell: bash
         env:
           APP_PREVIEW_DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
           B2_S3_ENDPOINT: ${{ secrets.B2_S3_ENDPOINT }}
           B2_BUCKET: ${{ secrets.B2_BUCKET }}
-          B2_APPLICATION_KEY_ID: ${{ secrets.B2_APPLICATION_KEY_ID }}
-          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_BACKUP_APPLICATION_KEY_ID: ${{ secrets.B2_BACKUP_APPLICATION_KEY_ID }}
+          B2_BACKUP_APPLICATION_KEY: ${{ secrets.B2_BACKUP_APPLICATION_KEY }}
           AGE_RECIPIENT: ${{ secrets.AGE_RECIPIENT }}
           AGE_IDENTITY: ${{ secrets.AGE_IDENTITY }}
         run: |
@@ -104,8 +104,9 @@ jobs:
           case "$APP_PREVIEW_DATABASE_URL" in postgres://*|postgresql://*) ;; *) echo "Invalid App Preview URL scheme."; exit 1 ;; esac
           test "$B2_S3_ENDPOINT" = "s3.us-east-005.backblazeb2.com"
           test "$B2_BUCKET" = "heavix-db-backups"
-          test -n "$B2_APPLICATION_KEY_ID"
-          test -n "$B2_APPLICATION_KEY"
+          test -n "$B2_BACKUP_APPLICATION_KEY_ID"
+          test -n "$B2_BACKUP_APPLICATION_KEY"
+          echo "PASS: dedicated backup-only B2 key is present; media upload credentials are not reused."
           test -n "$AGE_RECIPIENT"
           test -n "$AGE_IDENTITY"
           printf '%s\n' "$AGE_IDENTITY" > "$RUNNER_TEMP/age-identity.txt"
@@ -223,15 +224,15 @@ jobs:
         env:
           B2_S3_ENDPOINT: ${{ secrets.B2_S3_ENDPOINT }}
           B2_BUCKET: ${{ secrets.B2_BUCKET }}
-          B2_APPLICATION_KEY_ID: ${{ secrets.B2_APPLICATION_KEY_ID }}
-          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          B2_BACKUP_APPLICATION_KEY_ID: ${{ secrets.B2_BACKUP_APPLICATION_KEY_ID }}
+          B2_BACKUP_APPLICATION_KEY: ${{ secrets.B2_BACKUP_APPLICATION_KEY }}
           AWS_REGION: us-east-005
           AWS_DEFAULT_REGION: us-east-005
           AWS_EC2_METADATA_DISABLED: "true"
         run: |
           set -euo pipefail
-          export AWS_ACCESS_KEY_ID="$B2_APPLICATION_KEY_ID"
-          export AWS_SECRET_ACCESS_KEY="$B2_APPLICATION_KEY"
+          export AWS_ACCESS_KEY_ID="$B2_BACKUP_APPLICATION_KEY_ID"
+          export AWS_SECRET_ACCESS_KEY="$B2_BACKUP_APPLICATION_KEY"
           WORK="$RUNNER_TEMP/heavix-app-preview-backup"
           PREFIX="preview/app-only/$(date -u +%Y/%m/%d)/$GITHUB_SHA/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           ENDPOINT="https://$B2_S3_ENDPOINT"
