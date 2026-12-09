@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import { HOMEPAGE_CACHE_TAGS } from "@/lib/homepage-cache-tags";
 import { db } from "@/lib/db";
 import { SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
 import type { Prisma } from "@prisma/client";
@@ -102,7 +103,7 @@ const getCachedHomepageFeaturedRows = unstable_cache(
     select: listingSelect,
   }),
   ["homepage-featured-listings-v2"],
-  { revalidate: 30 },
+  { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
 );
 
 const getCachedHomepageLatestRows = unstable_cache(
@@ -113,7 +114,7 @@ const getCachedHomepageLatestRows = unstable_cache(
     select: listingSelect,
   }),
   ["homepage-latest-listings-v2"],
-  { revalidate: 30 },
+  { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
 );
 
 const getCachedHomepageVerifiedRows = unstable_cache(
@@ -128,7 +129,7 @@ const getCachedHomepageVerifiedRows = unstable_cache(
     select: listingSelect,
   }),
   ["homepage-verified-listings-v2"],
-  { revalidate: 30 },
+  { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
 );
 
 const getCachedHomepageHeroRows = unstable_cache(
@@ -147,7 +148,7 @@ const getCachedHomepageHeroRows = unstable_cache(
       })
     : [],
   ["homepage-hero-listings-v2"],
-  { revalidate: 30 },
+  { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
 );
 
 export default async function HomePage() {
