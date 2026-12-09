@@ -231,6 +231,10 @@ async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; de
       await pause();
     };
     try {
+      await waitFor(
+        () => !!document.querySelector('[data-transaction-type-picker-hydrated="true"]'),
+        "hydrated transaction type picker",
+      );
       const typeResponse = await fetch("/api/transaction-types", { cache: "no-store" });
       if (!typeResponse.ok) throw new Error("transaction types API failed");
       const typePayload = await typeResponse.json();
@@ -342,6 +346,7 @@ async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; de
           label: radio.closest("label")?.textContent?.replace(/\\s+/g, " ").trim() ?? null,
         })),
         hasWantedIntentSelector: (document.body.innerText || "").includes("نوع تقاضا"),
+        pickerHydrated: !!document.querySelector('[data-transaction-type-picker-hydrated="true"]'),
       };
       return {
         ok: false,
