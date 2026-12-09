@@ -94,8 +94,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
-  const rawSlug = (await params).slug;
-  const slug = normalizeListingSlug(rawSlug);
+  const slug = normalizeListingSlug((await params).slug);
   const listing = await db.listing.findUnique({
     where: { slug },
     select: {
@@ -145,7 +144,8 @@ export default async function ListingDetailPage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
-  const slug = normalizeListingSlug((await params).slug);
+  const rawSlug = (await params).slug;
+  const slug = normalizeListingSlug(rawSlug);
 
   // Resolve the public listing before starting other Prisma operations.
   // This keeps the critical slug lookup independent of concurrent category
