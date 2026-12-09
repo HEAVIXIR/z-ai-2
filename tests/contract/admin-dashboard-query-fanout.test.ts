@@ -11,6 +11,10 @@ const page = fs.readFileSync(
   path.join(ROOT, "src/app/admin/dashboard/page.tsx"),
   "utf8",
 );
+const quickAccess = fs.readFileSync(
+  path.join(ROOT, "src/components/admin/AdminQuickAccess.tsx"),
+  "utf8",
+);
 
 describe("Admin dashboard Worker CPU contract", () => {
   it("wires the dashboard route to the bounded snapshot without direct Prisma access", () => {
@@ -35,6 +39,13 @@ describe("Admin dashboard Worker CPU contract", () => {
   it("bounds every recent-activity collection at the SQL layer", () => {
     expect(source).toContain('LIMIT 6');
     expect(source.match(/LIMIT 5/g)?.length).toBe(1);
+  });
+
+  it("passes serializable icon keys across the Server-to-Client boundary", () => {
+    expect(page).not.toMatch(/icon:\\s*[A-Z][A-Za-z0-9_]*/);
+    expect(page).toContain('icon: "bookMarked"');
+    expect(quickAccess).toContain("QUICK_LINK_ICONS");
+    expect(quickAccess).toContain("QUICK_LINK_ICONS[item.icon]");
   });
 
   it("preserves the existing dashboard data contract", () => {

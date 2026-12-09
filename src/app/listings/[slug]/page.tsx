@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
+import type { Prisma } from "@prisma/client";
+import { markFeaturedExpiryColumnUnavailable, sanitizeHomepageQueryError, shouldSkipFeaturedExpiryColumnQuery, withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
 import { SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
 import { trackEvent } from "@/lib/analytics";
 import {
@@ -44,6 +46,47 @@ import { getSEO } from "@/lib/seo";
 import { normalizeListingSlug } from "@/lib/listing-slug";
 
 export const dynamic = "force-dynamic";
+
+const listingDetailSelectBase = {
+  id: true,
+  slug: true,
+  title: true,
+  description: true,
+  shortDesc: true,
+  price: true,
+  priceType: true,
+  listingType: true,
+  condition: true,
+  province: true,
+  city: true,
+  year: true,
+  workingHours: true,
+  status: true,
+  featured: true,
+  viewCount: true,
+  favoriteCount: true,
+  publishedAt: true,
+  brandId: true,
+  categoryId: true,
+  modelId: true,
+  modelName: true,
+  sellerId: true,
+  brand: { select: { name: true, nameEn: true, country: true } },
+  category: { select: { name: true, slug: true, icon: true } },
+  images: {
+    select: { id: true, url: true, alt: true },
+    orderBy: [{ isPrimary: "desc" }],
+  },
+} satisfies Prisma.ListingSelect;
+
+const listingDetailSelectWithExpiry = {
+  ...listingDetailSelectBase,
+  featuredUntil: true,
+} satisfies Prisma.ListingSelect;
+
+type ListingDetailRecord = Prisma.ListingGetPayload<{
+  select: typeof listingDetailSelectWithExpiry;
+}>;
 
 // W-05 SEO: generate per-listing metadata for social sharing + SEO.
 export async function generateMetadata({
@@ -106,42 +149,43 @@ export default async function ListingDetailPage({
   // Resolve the public listing before starting other Prisma operations.
   // This keeps the critical slug lookup independent of concurrent category
   // and session queries in the Cloudflare Worker request context.
-  const listing = await db.listing.findUnique({
-    // slug is unique; enforce public visibility after the unique lookup.
-    where: { slug },
-    select: {
-      id: true,
-      slug: true,
-      title: true,
-      description: true,
-      shortDesc: true,
-      price: true,
-      priceType: true,
-      listingType: true,
-      condition: true,
-      province: true,
-      city: true,
-      year: true,
-      workingHours: true,
-      status: true,
-      featured: true,
-      featuredUntil: true,
-      viewCount: true,
-      favoriteCount: true,
-      publishedAt: true,
-      brandId: true,
-      categoryId: true,
-      modelId: true,
-      modelName: true,
-      sellerId: true,
-      brand: { select: { name: true, nameEn: true, country: true } },
-      category: { select: { name: true, slug: true, icon: true } },
-      images: {
-        select: { id: true, url: true, alt: true },
-        orderBy: [{ isPrimary: "desc" }],
-      },
-    },
-  });
+  const loadListingWithoutExpiry = async (): Promise<ListingDetailRecord | null> => {
+    const fallbackListing = await withHomepageQueryDiagnostics("listing.detail-no-expiry", () =>
+      db.listing.findUnique({
+        where: { slug },
+        select: listingDetailSelectBase,
+      }),
+    );
+    return fallbackListing
+      ? ({ ...fallbackListing, featuredUntil: null } as ListingDetailRecord)
+      : null;
+  };
+
+  let featuredExpiryKnown = !shouldSkipFeaturedExpiryColumnQuery();
+  let listing: ListingDetailRecord | null;
+  if (!featuredExpiryKnown) {
+    listing = await loadListingWithoutExpiry();
+  } else {
+    try {
+      listing = await withHomepageQueryDiagnostics("listing.detail", () => db.listing.findUnique({
+        // slug is unique; enforce public visibility after the unique lookup.
+        where: { slug },
+        select: listingDetailSelectWithExpiry,
+      }));
+    } catch (error) {
+      const diagnostic = sanitizeHomepageQueryError("listing.detail", error);
+      if (diagnostic.databaseCode !== "42703" || diagnostic.column !== "Listing.featuredUntil") {
+        throw error;
+      }
+
+      // Preview may lag the Prisma schema. Retry without the expiry column and
+      // back off future requests; the featured badge stays hidden until expiry
+      // can be validated again.
+      markFeaturedExpiryColumnUnavailable();
+      featuredExpiryKnown = false;
+      listing = await loadListingWithoutExpiry();
+    }
+  }
 
   if (!listing || listing.status !== "PUBLISHED" || !SUPPLY_LISTING_TYPES.includes(listing.listingType as (typeof SUPPLY_LISTING_TYPES)[number])) {
     notFound();
@@ -336,7 +380,7 @@ export default async function ListingDetailPage({
                       </span>
                     </div>
                   )}
-                  {listing.featured && (!listing.featuredUntil || listing.featuredUntil.getTime() > Date.now()) && (
+                  {listing.featured && featuredExpiryKnown && (!listing.featuredUntil || listing.featuredUntil.getTime() > Date.now()) && (
                     <div className="absolute right-5 top-5 inline-flex items-center gap-1.5 rounded-full bg-[#F58220] px-4 py-2 text-sm font-bold text-white shadow-lg">
                       <Star className="h-4 w-4 fill-current" />
                       آگهی ویژه

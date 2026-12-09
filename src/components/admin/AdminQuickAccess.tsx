@@ -5,23 +5,48 @@ import Link from "next/link";
 import {
   Activity,
   ArrowDown,
+  BookMarked,
+  Brain,
+  Building2,
   ClipboardCheck,
   FileText,
   Flag,
   FolderTree,
   Gavel,
   Handshake,
+  HeartPulse,
   Loader2,
+  Megaphone,
   PackageSearch,
+  Settings,
+  Sparkles,
+  TrendingUp,
   Truck,
   Users,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
+
+const QUICK_LINK_ICONS: Record<string, LucideIcon> = {
+  megaphone: Megaphone,
+  wrench: Wrench,
+  building: Building2,
+  folderTree: FolderTree,
+  flag: Flag,
+  bookMarked: BookMarked,
+  brain: Brain,
+  sparkles: Sparkles,
+  heartPulse: HeartPulse,
+  trendingUp: TrendingUp,
+  activity: Activity,
+  users: Users,
+  settings: Settings,
+};
 
 type QuickLink = {
   title: string;
   href: string;
-  icon: LucideIcon;
+  icon: keyof typeof QUICK_LINK_ICONS;
   color: string;
 };
 
@@ -92,18 +117,21 @@ export default function AdminQuickAccess({ quickLinks }: Props) {
           </details>
         )}
 
-        {quickLinks.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className="group flex min-h-24 flex-col items-center justify-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-center transition hover:border-orange-400 hover:bg-orange-50"
-          >
-            <item.icon className={`h-6 w-6 ${item.color}`} />
-            <span className="text-xs font-bold text-zinc-700 group-hover:text-orange-700">
-              {item.title}
-            </span>
-          </Link>
-        ))}
+        {quickLinks.map((item) => {
+          const Icon = QUICK_LINK_ICONS[item.icon] ?? FolderTree;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="group flex min-h-24 flex-col items-center justify-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-center transition hover:border-orange-400 hover:bg-orange-50"
+            >
+              <Icon className={`h-6 w-6 ${item.color}`} />
+              <span className="text-xs font-bold text-zinc-700 group-hover:text-orange-700">
+                {item.title}
+              </span>
+            </Link>
+          );
+        })}
       </div>
     </section>
   );

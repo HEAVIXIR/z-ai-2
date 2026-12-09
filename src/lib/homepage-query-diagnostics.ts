@@ -10,7 +10,7 @@ const SENSITIVE_PROPERTY_NAME = /(password|secret|token|url|sql|query|body|heade
 // lives in a server utility module, not inside a React render function.
 let featuredExpiryUnavailableUntil = 0;
 
-export function shouldSkipFeaturedListingsQuery(): boolean {
+export function shouldSkipFeaturedExpiryColumnQuery(): boolean {
   return Date.now() < featuredExpiryUnavailableUntil;
 }
 

@@ -24,10 +24,13 @@ describe("Admin dashboard Worker budget contract", () => {
     expect(navigationRoute).toContain("getUserPermissions(user.id)");
     expect(navigationRoute).toContain('userPermissions.has("admin.navigation.read")');
     expect(navigationRoute).not.toContain("requirePermissionAndGetPermissions");
-    expect(dashboardPage).toContain("icon: Megaphone");
-    expect(dashboardPage).toContain('from "lucide-react"');
+    expect(dashboardPage).toContain('icon: "megaphone"');
+    expect(dashboardPage).toContain('icon: "settings"');
+    expect(dashboardPage).not.toContain("icon: Megaphone");
+    expect(dashboardPage).not.toContain('from "lucide-react"');
     expect(dashboardPage).not.toContain("iconKey:");
-    expect(quickAccess).toContain("<item.icon");
+    expect(quickAccess).toContain("QUICK_LINK_ICONS[item.icon]");
+    expect(quickAccess).not.toContain("<item.icon");
     expect(provider).toContain('fetch("/api/admin/navigation"');
     expect(provider).toContain("cache: \"no-store\"");
     expect(sidebar).toContain("useAdminNavigation()");
