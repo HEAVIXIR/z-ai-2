@@ -24,9 +24,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function serialize(l: any) {
+  const { _count, ...listing } = l;
   return {
-    ...l,
-    price: l.price ? l.price.toString() : null,
+    ...listing,
+    price: l.price != null ? l.price.toString() : null,
+    imageCount: Number(_count?.images ?? l.images?.length ?? 0),
     images: (l.images ?? []).map((i: any) => ({ ...i })),
   };
 }
@@ -125,9 +127,10 @@ export async function GET(req: Request) {
           createdAt: true,
           brand: { select: { id: true, name: true } },
           category: { select: { id: true, name: true, icon: true } },
+          _count: { select: { images: true } },
           images: {
             orderBy: { sortOrder: "asc" },
-            take: 2,
+            take: 1,
             select: { id: true, url: true, isPrimary: true, sortOrder: true },
           },
         },
