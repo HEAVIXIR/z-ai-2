@@ -1,4 +1,4 @@
-name: HEAVIX Preview read-only paired migration diagnostics # Triggered read-only verification 2026-12-09
+name: HEAVIX Preview read-only paired migration diagnostics — transaction and listing inventory
 
 on:
   workflow_dispatch:
