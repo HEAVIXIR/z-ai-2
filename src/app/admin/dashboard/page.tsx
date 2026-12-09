@@ -26,7 +26,7 @@ const quickLinks = [
   { title: "موتور رشد", href: "/admin/growth-engine", icon: "trendingUp", color: "text-emerald-600" },
   { title: "فازهای راه‌اندازی", href: "/admin/launch-phases", icon: "activity", color: "text-blue-600" },
   { title: "کاربران", href: "/admin/users", icon: "users", color: "text-zinc-600" },
-  { title: "مقالات", href: "/admin/articles", icon: BookMarked, color: "text-purple-600" },
+  { title: "مقالات", href: "/admin/articles", icon: "bookMarked", color: "text-purple-600" },
   { title: "تنظیمات", href: "/admin/settings", icon: "settings", color: "text-zinc-600" },
 ];
 
