@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { unstable_cache } from "next/cache";
 import { withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
 
 type RecentListing = {
@@ -132,32 +133,18 @@ async function queryAdminDashboardSnapshot(): Promise<AdminDashboardSnapshot> {
   };
 }
 
-// Module-local cache for the same global, non-user-specific admin snapshot.
-// A short TTL reduces repeat Postgres Gateway calls and coalesces concurrent
-// dashboard opens without introducing a second query or a Next cache runtime
-// dependency. Tests bypass it to keep each assertion isolated.
-let cachedDashboardSnapshot: AdminDashboardSnapshot | null = null;
-let cachedDashboardSnapshotAt = 0;
-let dashboardSnapshotInFlight: Promise<AdminDashboardSnapshot> | null = null;
+// This snapshot is global and non-user-specific: the admin layout enforces
+// access before the page is rendered. Use Next's shared data cache so separate
+// Cloudflare Worker isolates do not each pay for the same PostgreSQL snapshot.
+const getSharedAdminDashboardSnapshot = unstable_cache(
+  queryAdminDashboardSnapshot,
+  ["admin-dashboard-snapshot-v1"],
+  { revalidate: 30, tags: ["admin:dashboard-snapshot"] },
+);
 
 export async function getAdminDashboardSnapshot(): Promise<AdminDashboardSnapshot> {
   if (process.env.NODE_ENV === "test" || process.env.VITEST) {
     return queryAdminDashboardSnapshot();
   }
-
-  const now = Date.now();
-  if (cachedDashboardSnapshot && now - cachedDashboardSnapshotAt < 30_000) {
-    return cachedDashboardSnapshot;
-  }
-  if (dashboardSnapshotInFlight) return dashboardSnapshotInFlight;
-
-  dashboardSnapshotInFlight = queryAdminDashboardSnapshot();
-  try {
-    const snapshot = await dashboardSnapshotInFlight;
-    cachedDashboardSnapshot = snapshot;
-    cachedDashboardSnapshotAt = Date.now();
-    return snapshot;
-  } finally {
-    dashboardSnapshotInFlight = null;
-  }
+  return getSharedAdminDashboardSnapshot();
 }
