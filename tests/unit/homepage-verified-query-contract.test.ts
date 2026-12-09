@@ -15,9 +15,16 @@ describe("homepage verified listing query contract", () => {
     expect(source).not.toContain("selectVerifiedListings(");
   });
 
-  it("preserves the default verified-only policy and the eight-row cap", () => {
+  it("preserves the default verified-only policy and the eight-row cap in the cached query", () => {
     expect(source).toContain("const verifiedOnlyFlag = siteSettings?.verifiedSectionVerifiedOnly ?? true");
-    expect(source).toContain("...(verifiedOnlyFlag ? { verified: true } : {})");
-    expect(source).toContain("take: 8");
+    // The verified-only filter and take:8 now live in getCachedVerifiedListings
+    // in homepage-cached-queries.ts, invoked with the verifiedOnlyFlag argument.
+    expect(source).toContain("getCachedVerifiedListings(verifiedOnlyFlag)");
+    const cacheSource = readFileSync(
+      path.join(process.cwd(), "src/lib/homepage-cached-queries.ts"),
+      "utf8",
+    );
+    expect(cacheSource).toContain("...(verifiedOnly ? { verified: true } : {})");
+    expect(cacheSource).toContain("take: 8");
   });
 });

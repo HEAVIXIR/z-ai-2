@@ -300,9 +300,115 @@ export const getCachedProvinceCount = unstable_cache(
 );
 
 // ═══════════════════════════════════════════════════════════════
+// T3-TURNED-T2.5 QUERIES — short-TTL cached listing reads (30s)
+// ═══════════════════════════════════════════════════════════════
+// Previously these were deliberately un-cached (T3/fresh). On Cloudflare
+// Workers Preview, each un-cached Prisma round-trip costs ~3s due to
+// the Prisma Postgres Gateway adapter. A 30s TTL preserves near-fresh
+// data (listings don't change more than once per 30s in normal use)
+// while eliminating the DB round-trip on >99% of requests.
+// The `home:listings` tag invalidates these on any listing mutation.
+
+export const getCachedFeaturedListings = unstable_cache(
+  async () => {
+    return db.listing.findMany({
+      where: {
+        status: 'PUBLISHED',
+        featured: true,
+        OR: [{ featuredUntil: null }, { featuredUntil: { gt: new Date() } }],
+        listingType: { in: [...SUPPLY_LISTING_TYPES] },
+      },
+      orderBy: [{ publishedAt: { sort: 'desc', nulls: 'last' } }],
+      take: 8,
+      include: {
+        brand: { select: { name: true } },
+        category: { select: { icon: true } },
+        images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }], take: 1 },
+      },
+    });
+  },
+  ['listing', 'featured', '8', 'v1'],
+  { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
+);
+
+export const getCachedLatestListings = unstable_cache(
+  async () => {
+    return db.listing.findMany({
+      where: {
+        status: 'PUBLISHED',
+        showInLatest: true,
+        listingType: { in: [...SUPPLY_LISTING_TYPES] },
+      },
+      orderBy: [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
+      take: 10,
+      include: {
+        brand: { select: { name: true } },
+        category: { select: { icon: true } },
+        images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }], take: 1 },
+      },
+    });
+  },
+  ['listing', 'latest', '10', 'v1'],
+  { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
+);
+
+// verifiedOnlyFlag is DYNAMIC — included in keyParts via the argument.
+export const getCachedVerifiedListings = unstable_cache(
+  async (verifiedOnly: boolean) => {
+    return db.listing.findMany({
+      where: {
+        status: 'PUBLISHED',
+        ...(verifiedOnly ? { verified: true } : {}),
+        listingType: { in: [...SUPPLY_LISTING_TYPES] },
+      },
+      orderBy: [{ publishedAt: { sort: 'desc', nulls: 'last' } }],
+      take: 8,
+      include: {
+        brand: { select: { name: true } },
+        category: { select: { icon: true } },
+        images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }], take: 1 },
+      },
+    });
+  },
+  ['listing', 'verified-section', '8', 'v1'],
+  { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
+);
+
+// Cached metric counts for site-stats — eliminates N+1 when admin
+// configures non-default stat metrics (models, companies, users, etc.)
+export const getCachedModelsCount = unstable_cache(
+  async () => db.productModel.count(),
+  ['productModel', 'count'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.stats] },
+);
+
+export const getCachedCompaniesCount = unstable_cache(
+  async () => db.company.count(),
+  ['company', 'count'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.stats] },
+);
+
+export const getCachedUsersCount = unstable_cache(
+  async () => db.user.count(),
+  ['user', 'count'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.stats] },
+);
+
+export const getCachedActiveAuctionsCount = unstable_cache(
+  async () => db.auction.count({ where: { status: 'LIVE' } }),
+  ['auction', 'count', 'live'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.stats] },
+);
+
+export const getCachedOpenRfqCount = unstable_cache(
+  async () => db.rFQ.count({ where: { status: 'OPEN' } }),
+  ['rfq', 'count', 'open'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.stats] },
+);
+
+// ═══════════════════════════════════════════════════════════════
 // T3 QUERIES — NOT CACHED (deliberately excluded)
 // ═══════════════════════════════════════════════════════════════
-// Q5, Q6, Q7 (listing findMany), Q8 (listing count), Q11 (featured count),
-// Q12 (verified count — DEAD CODE), Q27 (hero card listings — conditional)
-// remain inline in page.tsx — fresh on every request.
+// Q27 (hero card listings — conditional) remains inline in page.tsx
+// — fresh on every request because it depends on admin-configured IDs.
 // ═══════════════════════════════════════════════════════════════

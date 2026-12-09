@@ -48,6 +48,9 @@ import {
   getCachedBrandCount,
   getCachedActiveCategoryCount,
   getCachedListingStats,
+  getCachedFeaturedListings,
+  getCachedLatestListings,
+  getCachedVerifiedListings,
 } from "@/lib/homepage-cached-queries";
 
 type TickerBrand = {
@@ -97,18 +100,8 @@ export default async function HomePage() {
     withHomepageQueryDiagnostics("category.catalog", getCachedCatalogCategories),
     withHomepageQueryDiagnostics("config.home-category", getCachedHomeCategoryConfig),
     withHomepageQueryDiagnostics("config.site-settings", getCachedSiteSettings),
-    withHomepageQueryDiagnostics("listing.featured", () => db.listing.findMany({
-      where: { status: "PUBLISHED", featured: true, OR: [{ featuredUntil: null }, { featuredUntil: { gt: new Date() } }], listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
-      take: 8,
-      include: listingInclude,
-    })),
-    withHomepageQueryDiagnostics("listing.latest", () => db.listing.findMany({
-      where: { status: "PUBLISHED", showInLatest: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
-      take: 10,
-      include: listingInclude as any,
-    })),
+    withHomepageQueryDiagnostics("listing.featured", getCachedFeaturedListings),
+    withHomepageQueryDiagnostics("listing.latest", getCachedLatestListings),
     // T2 aggregate counts are cached for five minutes and invalidated by
     // listing/brand/category mutations. Fresh listing cards remain uncached T3.
     withHomepageQueryDiagnostics("listing.stats", getCachedListingStats),
@@ -209,16 +202,7 @@ export default async function HomePage() {
     // Fetch only the verified-section variant selected by the admin setting.
     // This replaces two parallel listing reads with one read in the existing
     // dependent batch, preserving the same result and the same two-batch flow.
-    withHomepageQueryDiagnostics("listing.verified-section", () => db.listing.findMany({
-      where: {
-        status: "PUBLISHED",
-        ...(verifiedOnlyFlag ? { verified: true } : {}),
-        listingType: { in: [...SUPPLY_LISTING_TYPES] },
-      },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
-      take: 8,
-      include: listingInclude as any,
-    })),
+    withHomepageQueryDiagnostics("listing.verified-section", () => getCachedVerifiedListings(verifiedOnlyFlag)),
   ]);
   stageTimer.mark("batch2");
   const trustedBrands: TrustedBrand[] = trustedBrandRows.map((b) => ({

@@ -4,6 +4,11 @@ import { METRIC_OPTIONS, type StatMetric } from "@/lib/site-stats-metrics";
 import {
   getCachedSiteStats,
   getCachedProvinceCount,
+  getCachedModelsCount,
+  getCachedCompaniesCount,
+  getCachedUsersCount,
+  getCachedActiveAuctionsCount,
+  getCachedOpenRfqCount,
 } from "@/lib/homepage-cached-queries";
 
 // Re-export for server-side convenience (API route imports from here).
@@ -73,16 +78,16 @@ export async function computeMetricCount(
     case "provinces":
       return getCachedProvinceCount();
     case "models":
-      return db.productModel.count();
+      return getCachedModelsCount();
     case "companies":
-      return db.company.count();
+      return getCachedCompaniesCount();
     case "users":
-      return db.user.count();
+      return getCachedUsersCount();
     case "auctions_active":
       // Auction.status: SCHEDULED | LIVE | ENDED | CANCELLED → "active" = LIVE
-      return db.auction.count({ where: { status: "LIVE" } });
+      return getCachedActiveAuctionsCount();
     case "rfq_open":
-      return db.rFQ.count({ where: { status: "OPEN" } });
+      return getCachedOpenRfqCount();
     case "custom_value":
     default:
       return null;

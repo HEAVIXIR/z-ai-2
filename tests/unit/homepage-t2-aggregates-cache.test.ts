@@ -27,10 +27,18 @@ describe("homepage T2 aggregate cache contract", () => {
     expect(pageSource).toContain('withHomepageQueryDiagnostics("category.active-count", getCachedActiveCategoryCount)');
   });
 
-  it("keeps the page dynamic and all freshness-sensitive listing cards uncached", () => {
+  it("caches freshness-sensitive listing cards with short TTL (30s) and listing invalidation tag", () => {
     expect(pageSource).toContain('export const dynamic = "force-dynamic"');
-    expect(pageSource).toContain('withHomepageQueryDiagnostics("listing.featured", () => db.listing.findMany(');
-    expect(pageSource).toContain('withHomepageQueryDiagnostics("listing.latest", () => db.listing.findMany(');
-    expect(pageSource).toContain('withHomepageQueryDiagnostics("listing.verified-section", () => db.listing.findMany(');
+    // Listing cards are now cached with a 30s TTL to eliminate PPG round-trips
+    // on >99% of requests while preserving near-fresh data.
+    expect(pageSource).toContain('withHomepageQueryDiagnostics("listing.featured", getCachedFeaturedListings)');
+    expect(pageSource).toContain('withHomepageQueryDiagnostics("listing.latest", getCachedLatestListings)');
+    expect(pageSource).toContain('getCachedVerifiedListings');
+    // Verify the cached query wrappers exist with 30s TTL + home:listings tag
+    expect(cacheSource).toContain('getCachedFeaturedListings');
+    expect(cacheSource).toContain('getCachedLatestListings');
+    expect(cacheSource).toContain('getCachedVerifiedListings');
+    expect(cacheSource).toContain("revalidate: 30");
+    expect(cacheSource).toContain("HOMEPAGE_CACHE_TAGS.listings");
   });
 });
