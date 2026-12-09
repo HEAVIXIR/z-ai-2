@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { checkCsrf } from "@/lib/csrf";
 import { requestPayment } from "@/lib/store-zarinpal";
 import { trackError } from "@/lib/error-tracking";
+import { SUBSCRIPTION_CHECKOUT_DISABLED_MESSAGE, SUBSCRIPTION_CHECKOUT_ENABLED } from "@/lib/subscription-billing-readiness";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +21,15 @@ export async function POST(req: Request) {
   if (!checkCsrf(req)) return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
   if (!req.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
     return NextResponse.json({ error: "Content-Type must be application/json" }, { status: 415 });
+  }
+
+  // Fail closed until plan currency and immutable purchase/settlement snapshots
+  // are agreed and verified. This runs before any Payment row or gateway call.
+  if (!SUBSCRIPTION_CHECKOUT_ENABLED) {
+    return NextResponse.json({
+      error: SUBSCRIPTION_CHECKOUT_DISABLED_MESSAGE,
+      code: "SUBSCRIPTION_CHECKOUT_DISABLED",
+    }, { status: 503 });
   }
 
   try {
