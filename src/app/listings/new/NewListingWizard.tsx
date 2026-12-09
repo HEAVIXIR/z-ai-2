@@ -151,6 +151,7 @@ export default function NewListingWizard({
   const [quotaRetryKey, setQuotaRetryKey] = useState(0);
   const [featuredListing, setFeaturedListing] = useState(false);
   const [billingPeriod, setBillingPeriod] = useState<"MONTHLY" | "YEARLY">("MONTHLY");
+  const [transactionType, setTransactionType] = useState<string>(initialTransactionType);
   useEffect(() => {
     let active = true;
     if (!transactionType) {
@@ -240,7 +241,6 @@ export default function NewListingWizard({
 
   // Form state — V1.1
   // The first step is valid only after an active transaction type is loaded and selected.
-  const [transactionType, setTransactionType] = useState<string>(initialTransactionType);
   const [serviceTypes, setServiceTypes] = useState<ServiceTypeOption[]>(initialTaxonomy?.serviceTypes ?? []);
   const [transactionTypes, setTransactionTypes] = useState<TransactionTypeOption[] | null>(initialTransactionTypes);
   const [serviceTypeId, setServiceTypeId] = useState("");
