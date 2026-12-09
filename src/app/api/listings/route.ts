@@ -3,6 +3,7 @@ import { revalidateTag } from 'next/cache';
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { isListingQuotaSchemaUnavailable } from "@/lib/listing-quota-schema";
 import { checkCsrf } from "@/lib/csrf";
 import { logAudit, logAuditStrict } from "@/lib/audit";
 import { categoryLayerForTransactionType, isRequestTransactionType, requiresListingImage, requiresListingPrice, SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
@@ -1291,6 +1292,16 @@ export async function POST(req: Request) {
       rfqId: listing.rfq?.id ?? null,
     });
   } catch (err: any) {
+    if (isListingQuotaSchemaUnavailable(err)) {
+      trackError(err, { endpoint: "POST /api/listings", code: "LISTING_QUOTA_SCHEMA_UNAVAILABLE" });
+      return NextResponse.json(
+        {
+          error: "سامانه سهمیه‌بندی آگهی هنوز در این محیط همگام نشده است. اطلاعات شما ثبت نشده؛ لطفاً پس از آماده‌شدن زیرساخت دوباره تلاش کنید.",
+          code: "LISTING_QUOTA_SCHEMA_UNAVAILABLE",
+        },
+        { status: 503 },
+      );
+    }
     if (err?.code === "LISTING_ATTRIBUTE_POLICY_INVALID") {
       return NextResponse.json({ error: err.message }, { status: 400 });
     }
