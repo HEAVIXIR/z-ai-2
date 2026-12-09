@@ -80,8 +80,14 @@ export async function GET(req: Request) {
     const emailVerified = url.searchParams.get("emailVerified");
     const mobileVerified = url.searchParams.get("mobileVerified");
     const sort = url.searchParams.get("sort") ?? "createdAt";
-    const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit")) || 50));
-    const offset = Math.max(0, Number(url.searchParams.get("offset")) || 0);
+    const requestedLimit = Number(url.searchParams.get("limit") ?? 50);
+    const requestedOffset = Number(url.searchParams.get("offset") ?? 0);
+    const limit = Number.isFinite(requestedLimit)
+      ? Math.min(200, Math.max(1, Math.floor(requestedLimit)))
+      : 50;
+    const offset = Number.isFinite(requestedOffset)
+      ? Math.max(0, Math.floor(requestedOffset))
+      : 0;
 
     const where: any = {};
     if (q) {
@@ -102,50 +108,49 @@ export async function GET(req: Request) {
 
     const orderBy: any =
       sort === "name"
-        ? [{ firstName: "asc" }, { lastName: "asc" }]
+        ? [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }]
         : sort === "lastLoginAt"
-          ? { lastLoginAt: "desc" }
+          ? [{ lastLoginAt: "desc" }, { id: "asc" }]
           : sort === "listings"
-            ? { listings: { _count: "desc" } }
-            : { createdAt: "desc" };
+            ? [{ listings: { _count: "desc" } }, { id: "asc" }]
+            : [{ createdAt: "desc" }, { id: "asc" }];
 
-    // SQLite doesn't support relation-based orderBy sugar for some operations;
-    // if "listings" sort was requested, fall back to in-memory sort.
-    let users: any[];
-    let total: number;
-    if (sort === "listings") {
-      total = await db.user.count({ where });
-      users = await db.user.findMany({
+    // Global cards deliberately ignore the active table filters and pagination.
+    // The table's total below remains scoped to the current search/filter query.
+    const [users, total, stats] = await Promise.all([
+      db.user.findMany({
         where,
+        orderBy,
+        skip: offset,
+        take: limit,
         include: {
           _count: { select: { listings: true, offers: true, requests: true } },
         },
-        take: 1000, // fetch then sort in-memory
-      });
-      users.sort(
-        (a, b) =>
-          (b._count?.listings ?? 0) - (a._count?.listings ?? 0) ||
-          a.firstName.localeCompare(b.firstName, "fa"),
-      );
-      users = users.slice(offset, offset + limit);
-    } else {
-      [users, total] = await Promise.all([
-        db.user.findMany({
-          where,
-          orderBy,
-          skip: offset,
-          take: limit,
-          include: {
-            _count: { select: { listings: true, offers: true, requests: true } },
-          },
-        }),
-        db.user.count({ where }),
-      ]);
-    }
+      }),
+      db.user.count({ where }),
+      Promise.all([
+        db.user.count(),
+        db.user.count({ where: { status: "ACTIVE" } }),
+        db.user.count({ where: { status: "PENDING" } }),
+        db.user.count({ where: { emailVerified: true } }),
+        db.user.count({ where: { mobileVerified: true } }),
+        db.user.count({ where: { userType: "SELLER" } }),
+      ]).then(([all, active, pending, emailVerified, mobileVerified, sellers]) => ({
+        total: all,
+        active,
+        pending,
+        emailVerified,
+        mobileVerified,
+        sellers,
+      })),
+    ]);
 
     return NextResponse.json({
       success: true,
       total,
+      offset,
+      limit,
+      stats,
       data: users.map(serialize),
     });
   } catch (err: any) {

@@ -86,14 +86,26 @@ export async function canAll(
  *
  *   await requirePermission(user.id, 'listing.publish');
  */
+export async function requirePermissionAndGetPermissions(
+  userId: string | null | undefined,
+  permission: string,
+): Promise<string[]> {
+  const permissions = userId ? await getUserPermissions(userId) : [];
+  if (!permissions.includes(permission)) {
+    throw new AuthorizationError(permission);
+  }
+  return permissions;
+}
+
+/**
+ * Throws AuthorizationError (HTTP 403) if the user lacks the permission.
+ * Keeps the original Promise<void> contract for existing callers.
+ */
 export async function requirePermission(
   userId: string | null | undefined,
   permission: string,
 ): Promise<void> {
-  const ok = await can(userId, permission);
-  if (!ok) {
-    throw new AuthorizationError(permission);
-  }
+  await requirePermissionAndGetPermissions(userId, permission);
 }
 
 // ── requireAnyPermission(userId, permissions[]) ────────────

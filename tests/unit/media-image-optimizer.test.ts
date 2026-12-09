@@ -108,6 +108,31 @@ describe("optimizeImageBuffer", () => {
     expect(output.mime).toBe(output.type === "png" ? "image/png" : "image/webp");
   });
 
+  it("validates bounded metadata-free WebP with only the decoder and skips re-encoding", async () => {
+    const input = await sharp({
+      create: {
+        width: 40,
+        height: 24,
+        channels: 3,
+        background: { r: 12, g: 140, b: 210 },
+      },
+    }).webp().toBuffer();
+
+    const registry = globalThis.__HEAVIX_WASM_MODULES__;
+    globalThis.__HEAVIX_WASM_MODULES__ = {
+      WEBP_DEC_WASM: registry!.WEBP_DEC_WASM,
+    } as unknown as NonNullable<typeof registry>;
+    try {
+      const output = await optimizeImageBuffer(input, "webp", 256 * 1024);
+      expect(output.buffer).toBe(input);
+      expect(output.type).toBe("webp");
+      expect(output.reencoded).toBe(false);
+      expect(output.buffer.length).toBeLessThanOrEqual(256 * 1024);
+    } finally {
+      globalThis.__HEAVIX_WASM_MODULES__ = registry;
+    }
+  });
+
   it("does not add another lossy generation when normalizing WebP", async () => {
     const input = await sharp({
       create: {
@@ -125,7 +150,7 @@ describe("optimizeImageBuffer", () => {
     const after = await sharp(output.buffer).raw().toBuffer();
 
     expect(output.type).toBe("webp");
-    expect(output.reencoded).toBe(true);
+    expect(output.reencoded).toBe(false);
     expect(after.equals(before)).toBe(true);
   });
 

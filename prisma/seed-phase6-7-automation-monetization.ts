@@ -129,26 +129,32 @@ async function main() {
       code: "BASIC",
       nameFa: "پایه",
       nameEn: "Basic",
+      currency: "IRT",
       description: "مناسب فروشگاه‌های فردی و تازه‌کار",
       priceMonthly: 0n,
       priceYearly: 0n,
+      currency: "IRT",
       featuredCredits: 0,
+      monthlyOrdinaryListings: 2,
       maxListings: 4,
       maxImages: 4,
       supportLevel: "BASIC",
       sortOrder: 1,
       active: true,
       popular: false,
-      featuresJson: JSON.stringify(["۴ آگهی فعال", "۴ تصویر برای هر آگهی", "نمایش استاندارد در نتایج", "پشتیبانی ایمیلی", "داشبورد پایه"]),
+      featuresJson: JSON.stringify(["۲ آگهی عادی در ماه", "۴ آگهی فعال هم‌زمان", "۴ تصویر برای هر آگهی", "نمایش استاندارد در نتایج", "پشتیبانی ایمیلی", "داشبورد پایه"]),
     },
     {
       code: "PRO",
       nameFa: "حرفه‌ای",
       nameEn: "Pro",
+      currency: "IRT",
       description: "برترین انتخاب شرکت‌های متوسط و نمایندگی‌ها",
-      priceMonthly: 2900000n,
-      priceYearly: 29000000n,
-      featuredCredits: 2,
+      priceMonthly: 500000n,
+      priceYearly: 5400000n,
+      currency: "IRT",
+      featuredCredits: 4,
+      monthlyOrdinaryListings: 2,
       analyticsAccess: true,
       aiAssistantAccess: false,
       priorityLeads: false,
@@ -159,16 +165,19 @@ async function main() {
       sortOrder: 2,
       active: true,
       popular: true,
-      featuresJson: JSON.stringify(["۱۰ آگهی فعال", "۸ تصویر برای هر آگهی", "۲ آگهی ویژه ماهانه", "دسترسی به تحلیل بازار", "اولویت در نتایج جستجو", "نشان تأییدشده", "پشتیبانی تلفنی"]),
+      featuresJson: JSON.stringify(["۱۰ آگهی فعال", "۸ تصویر برای هر آگهی", "۲ آگهی عادی ماهانه", "۴ آگهی ویژه ماهانه", "دسترسی به تحلیل بازار", "اولویت در نتایج جستجو", "نشان تأییدشده", "پشتیبانی تلفنی"]),
     },
     {
       code: "PREMIUM",
       nameFa: "ویژه",
       nameEn: "Premium",
+      currency: "IRT",
       description: "راهکار کامل برای نمایندگی‌های رسمی و شرکت‌های بزرگ",
-      priceMonthly: 8900000n,
-      priceYearly: 89000000n,
-      featuredCredits: 5,
+      priceMonthly: 1000000n,
+      priceYearly: 10800000n,
+      currency: "IRT",
+      featuredCredits: 8,
+      monthlyOrdinaryListings: 4,
       analyticsAccess: true,
       aiAssistantAccess: true,
       priorityLeads: true,
@@ -180,7 +189,7 @@ async function main() {
       sortOrder: 3,
       active: true,
       popular: false,
-      featuresJson: JSON.stringify(["۲۰ آگهی فعال", "۸ تصویر برای هر آگهی", "۵ آگهی ویژه ماهانه", "دسترسی به تحلیل بازار", "اولویت در نتایج جستجو", "دسترسی به هوش مصنوعی", "صفحه اشتراک اختصاصی", "سرنخ‌های اولویت‌دار", "نشان تأییدشده طلایی", "پشتیبانی اختصاصی ۲۴ ساعته"]),
+      featuresJson: JSON.stringify(["۲۰ آگهی فعال", "۸ تصویر برای هر آگهی", "۴ آگهی عادی ماهانه", "۸ آگهی ویژه ماهانه", "دسترسی به تحلیل بازار", "اولویت در نتایج جستجو", "دسترسی به هوش مصنوعی", "صفحه اشتراک اختصاصی", "سرنخ‌های اولویت‌دار", "نشان تأییدشده طلایی", "پشتیبانی اختصاصی ۲۴ ساعته"]),
     },
   ];
 
@@ -191,7 +200,22 @@ async function main() {
       await db.subscriptionPlan.create({ data: plan as any });
       planCount++;
     } else {
-      await db.subscriptionPlan.update({ where: { code: plan.code }, data: plan as any });
+      // Existing plans are admin-managed. The monetization seed must not
+      // overwrite prices, image limits, feature flags, support, or custom
+      // feature copy when refreshing the approved monthly quota values.
+      await db.subscriptionPlan.update({
+        where: { code: plan.code },
+        data: {
+          // Explicitly approved catalogue prices and quotas only. Preserve all
+          // other admin-managed plan entitlements and custom feature settings.
+          currency: plan.currency,
+          priceMonthly: plan.priceMonthly,
+          priceYearly: plan.priceYearly,
+          currency: plan.currency,
+          monthlyOrdinaryListings: plan.monthlyOrdinaryListings,
+          featuredCredits: plan.featuredCredits,
+        },
+      });
       planCount++;
     }
   }

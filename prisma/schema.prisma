@@ -533,6 +533,8 @@ model Listing {
   workingHours Int?
   status       String         @default("PUBLISHED")
   featured     Boolean        @default(false)
+  featuredUntil DateTime? // Subscription/paid promotion expires one calendar month after activation
+  featuredSource String         @default("NONE") // NONE | SUBSCRIPTION | PURCHASE | ADMIN | EXPIRED
   verified     Boolean        @default(false)
   showInLatest Boolean        @default(true)
   viewCount    Int            @default(0)
@@ -582,6 +584,7 @@ model Listing {
   cityId         String?
   cityRel        City?     @relation("ListingCity", fields: [cityId], references: [id], onDelete: SetNull)
   // relations
+  sellIn7DaysApplications SellIn7DaysApplication[]
   images       ListingImage[]
   favorites    Favorite[]
   leads        Lead[]
@@ -1341,6 +1344,18 @@ model FoundingSeller {
 // ════════════════════════════════════════════════════════════
 
 // PHASE-7: Editable subscription plans (replaces hardcoded constants)
+model ListingQuotaUsage {
+  id          String   @id @default(cuid())
+  sellerId    String
+  listingId   String?
+  quotaType   String   // ORDINARY | FEATURED
+  periodStart DateTime // UTC first instant of the calendar month
+  createdAt   DateTime @default(now())
+  // Deliberately no cascading Listing FK: deleting an ad must not refund monthly quota.
+  @@index([sellerId, periodStart, quotaType])
+  @@index([listingId])
+}
+
 model SubscriptionPlan {
   id              String   @id @default(cuid())
   code            String   @unique // BASIC | PRO | PREMIUM | custom
@@ -1351,6 +1366,7 @@ model SubscriptionPlan {
   priceYearly     BigInt?  // Tomans
   currency        String   @default("IRR")
   featuredCredits Int      @default(0)
+  monthlyOrdinaryListings Int @default(0) // Monthly ordinary listing quota; featured quota remains featuredCredits
   analyticsAccess Boolean  @default(false)
   aiAssistantAccess Boolean @default(false)
   priorityLeads   Boolean  @default(false)
@@ -2289,6 +2305,11 @@ model SiteStat {
 model SellIn7DaysApplication {
   id               String   @id @default(cuid())
   trackingCode     String   @unique
+  // Structured technical specs are validated against the shared Attribute Engine.
+  attributeValues  Json?
+  // Filled when the approved campaign asset is converted to a canonical listing.
+  listingId        String?
+  listing          Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
   sellerName       String
   sellerMobile     String
   sellerEmail      String?
@@ -2316,6 +2337,7 @@ model SellIn7DaysApplication {
   updatedAt        DateTime @updatedAt
   @@index([status])
   @@index([sellerMobile])
+  @@index([listingId])
 }
 
 // ════════════════════════════════════════════════════════════

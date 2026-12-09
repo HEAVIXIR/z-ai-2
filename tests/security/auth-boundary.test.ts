@@ -154,7 +154,7 @@ describe("Auth boundary — in-scope admin API routes guard with an auth helper"
     const full = path.join(ROOT, rel);
     if (!fs.existsSync(full)) return; // tolerate routes renamed upstream
     const content = read(full);
-    expect(content).toMatch(/isAuthenticated|getCurrentUser|requireAdmin|getCurrentUserId/);
+    expect(content).toMatch(/isAuthenticated|getCurrentUser|requireAdmin|getCurrentUserId|requireCompanyStaffPermission/);
   });
 });
 

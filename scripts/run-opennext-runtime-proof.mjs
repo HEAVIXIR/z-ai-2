@@ -89,13 +89,30 @@ try {
   const port = await reservePort();
   const baseUrl = `http://127.0.0.1:${port}`;
   const configPath = resolve(tempRoot, "wrangler.jsonc");
+  const proofWorkerName = `heavix-opennext-proof-${process.pid}`;
+  // The actual OpenNext cache adapters require these bindings at preview
+  // startup. This proof runs Wrangler locally (without --remote or Cloudflare
+  // credentials), so KV/D1 use local emulators and cannot touch Preview data.
   await writeFile(configPath, JSON.stringify({
     $schema: "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
-    name: `heavix-opennext-proof-${process.pid}`,
+    name: proofWorkerName,
     main: resolve(root, "scripts/preview-version-worker.mjs"),
     compatibility_date: "2026-10-28",
     compatibility_flags: ["nodejs_compat", "nodejs_compat_populate_process_env"],
     assets: { directory: resolve(root, ".open-next/assets"), binding: "ASSETS" },
+    kv_namespaces: [
+      { binding: "NEXT_INC_CACHE_KV", id: "bd309326a2024fc68bf255fe4dfe165c" },
+    ],
+    d1_databases: [
+      {
+        binding: "NEXT_TAG_CACHE_D1",
+        database_name: "heavix-preview-next-tags",
+        database_id: "182f2792-e75e-499e-80dc-194eb9dd9b54",
+      },
+    ],
+    services: [
+      { binding: "WORKER_SELF_REFERENCE", service: proofWorkerName },
+    ],
     vars: {
       HEAVIX_OPENNEXT_PROOF_MODE: "SMOKE_ONLY",
       HEAVIX_PREVIEW_PROOF_GATE_TOKEN: proofGateToken,

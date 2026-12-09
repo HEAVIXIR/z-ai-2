@@ -8,6 +8,25 @@ const LISTING_CREATE_PATH = "/listings/new";
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  const isBrandDirectory = pathname === "/brands" || pathname.startsWith("/brands/");
+  const userAgent = req.headers.get("user-agent") ?? "";
+  const isPreviewCrawler =
+    process.env.HEAVIX_ENV === "preview" &&
+    /bot|crawler|spider|slurp|facebookexternalhit|meta-externalagent/i.test(userAgent);
+
+  // Preview is explicitly noindex. Some social/AI crawlers ignore robots.txt
+  // and repeatedly trigger expensive dynamic brand-directory renders.
+  // Return a cheap 404 only for crawlers on Preview; Production is untouched.
+  if (isBrandDirectory && isPreviewCrawler) {
+    return new NextResponse(null, {
+      status: 404,
+      headers: {
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
+  }
+
   const isAdminPage = pathname === ADMIN_PAGE_PREFIX || pathname.startsWith(`${ADMIN_PAGE_PREFIX}/`);
   const isAdminApi = pathname.startsWith(`${ADMIN_API_PREFIX}/`);
   const isListingCreate = pathname === LISTING_CREATE_PATH || pathname.startsWith(`${LISTING_CREATE_PATH}/`);
@@ -33,4 +52,4 @@ export function middleware(req: NextRequest) {
   return NextResponse.redirect(loginUrl, 307);
 }
 
-export const config = { matcher: ["/admin/:path*", "/api/admin/:path*", "/listings/new/:path*"] };
+export const config = { matcher: ["/admin/:path*", "/api/admin/:path*", "/listings/new/:path*", "/brands/:path*"] };

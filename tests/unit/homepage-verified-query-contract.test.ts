@@ -17,7 +17,9 @@ describe("homepage verified listing query contract", () => {
 
   it("preserves the default verified-only policy and the eight-row cap", () => {
     expect(source).toContain("const verifiedOnlyFlag = siteSettings?.verifiedSectionVerifiedOnly ?? true");
-    expect(source).toContain("...(verifiedOnlyFlag ? { verified: true } : {})");
+    expect(source).toContain("getCachedVerifiedHomepageRows(verifiedOnlyFlag)");
+    expect(source).toContain("async (verifiedOnly: boolean)");
+    expect(source).toContain("...(verifiedOnly ? { verified: true } : {})");
     expect(source).toContain("take: 8");
   });
 });

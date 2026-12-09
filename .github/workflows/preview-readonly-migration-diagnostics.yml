@@ -1,4 +1,4 @@
-name: HEAVIX Preview read-only paired migration diagnostics
+name: HEAVIX Preview read-only paired migration diagnostics — transaction and listing inventory
 
 on:
   workflow_dispatch:
@@ -7,6 +7,8 @@ on:
       - integration/preview-readiness-workerd-2026-11-15
     paths:
       - ".github/workflows/preview-readonly-migration-diagnostics.yml"
+      - "prisma/migrations/20261208190000_monthly_listing_quotas_and_featured_expiry/**"
+      - "prisma/schema.prisma"
       - "prisma/seed-machine-taxonomy.ts"
 
 permissions:
@@ -201,6 +203,17 @@ jobs:
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT migration_name, finished_at IS NOT NULL AND rolled_back_at IS NULL AS successfully_applied, finished_at, rolled_back_at FROM public._prisma_migrations WHERE migration_name IN ('20261119160000_wanted_structural_storage','20261119190000_first_party_geospatial_foundation','20261120113000_location_source_codes','20261120130000_category_attribute_active_policy','20261120150000_buy_request_images') ORDER BY migration_name"
           echo "### App Preview WANTED/geospatial schema markers"
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT marker, present FROM (VALUES ('BuyRequest.quantity', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='BuyRequest' AND column_name='quantity')), ('BuyRequest.countryId', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='BuyRequest' AND column_name='countryId')), ('Listing.locationLatitude', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name='locationLatitude')), ('Province.sourceCode', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Province' AND column_name='sourceCode')), ('City.sourceCode', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='City' AND column_name='sourceCode')), ('CategoryAttribute.active', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='CategoryAttribute' AND column_name='active')), ('GeoZone table', to_regclass('public.\"GeoZone\"') IS NOT NULL), ('BuyRequestImage table', to_regclass('public.\"BuyRequestImage\"') IS NOT NULL), ('BuyRequestAttributeValue table', to_regclass('public.\"BuyRequestAttributeValue\"') IS NOT NULL), ('BuyRequestAttributeOption table', to_regclass('public.\"BuyRequestAttributeOption\"') IS NOT NULL)) AS markers(marker,present) ORDER BY marker"
+
+          echo "### App Preview monthly listing quota migration and schema (read-only)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT migration_name, finished_at IS NOT NULL AND rolled_back_at IS NULL AS successfully_applied, finished_at, rolled_back_at FROM public.\"_prisma_migrations\" WHERE migration_name='20261208190000_monthly_listing_quotas_and_featured_expiry'"
+          quota_schema="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT (SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SubscriptionPlan' AND column_name='monthlyOrdinaryListings')) || '|' || (SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name='featuredUntil')) || '|' || (SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name='featuredSource')) || '|' || (SELECT to_regclass('public.\"ListingQuotaUsage\"') IS NOT NULL)")"
+          echo "Quota schema markers (monthlyOrdinaryListings|featuredUntil|featuredSource|ListingQuotaUsage): $quota_schema"
+          if [[ "$quota_schema" == "t|t|t|t" ]]; then
+            psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT code, \"priceMonthly\", \"priceYearly\", \"monthlyOrdinaryListings\", \"featuredCredits\", \"maxListings\", \"maxImages\", active FROM public.\"SubscriptionPlan\" WHERE code IN ('BASIC','PRO','PREMIUM') ORDER BY code"
+            echo "PASS: Preview quota schema and persisted plan allowances are readable."
+          else
+            echo "::warning::Preview monthly listing quota migration/schema is not fully applied; no write or migration was attempted."
+          fi
 
           echo "### App Preview exact BrandAlias cross-brand collision details (read-only)"
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT ba.\"normalizedValue\" AS normalized_value, count(DISTINCT ba.\"brandId\") AS distinct_brands, string_agg(DISTINCT b.slug, ', ' ORDER BY b.slug) AS brand_slugs, string_agg(DISTINCT ba.value, ' | ' ORDER BY ba.value) AS alias_values FROM public.\"BrandAlias\" ba JOIN public.\"Brand\" b ON b.id=ba.\"brandId\" GROUP BY ba.\"normalizedValue\" HAVING count(DISTINCT ba.\"brandId\") > 1 ORDER BY ba.\"normalizedValue\""

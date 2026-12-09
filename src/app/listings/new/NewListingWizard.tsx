@@ -15,7 +15,7 @@ import AttributeFields, {
   validateAttributeFields,
   getCachedAttributes,
 } from "@/components/listings/AttributeFields";
-import { toFa } from "@/lib/format";
+import { toFa, toEnDigits } from "@/lib/format";
 import { isRequestTransactionType } from "@/lib/transaction-type-routing";
 import { BRAND_STATUS_LABELS } from "@/lib/brand-labels";
 import type { ListingTaxonomyPayload } from "@/lib/listing-taxonomy";
@@ -40,6 +40,8 @@ import {
   AlertTriangle,
 } from "lucide-react";
 
+const digitsOnly = (value: string | number | null | undefined) => toEnDigits(String(value ?? "")).replace(/[^\d]/g, "");
+
 const DeferredStepLoading = () => (
   <div role="status" aria-live="polite" className="rounded-xl border border-white/10 bg-black/20 px-4 py-6 text-center text-xs text-white/45">
     در حال آماده‌سازی این بخش…
@@ -56,6 +58,11 @@ const LocationPicker = dynamic(
   () => import("@/components/listings/LocationPicker"),
   { ssr: false, loading: DeferredStepLoading },
 );
+
+// CascadingCategoryPicker is imported normally (not dynamic) so it renders
+// in the server HTML. This enables category selection without JavaScript —
+// the native form fallback links work before hydration. Heavy components
+// below remain dynamically imported to keep the Step 1 bundle small.
 
 /* ============================================================
    /listings/new — HBR Taxonomy V1.1 listing wizard.
@@ -78,6 +85,7 @@ const STEP_LABELS = [
   "موقعیت",
   "جزئیات",
   "تکمیل",
+  "اشتراک و پرداخت",
 ];
 
 // Hard-coded rental periods (used when transactionType === RENT)
@@ -131,6 +139,80 @@ export default function NewListingWizard({
   initialCategoryId?: string;
 }) {
   const [step, setStep] = useState(initialStep);
+  const [subscriptionPlans, setSubscriptionPlans] = useState<Array<{ id: string; code: string; nameFa: string; description: string | null; priceMonthly: string; priceYearly: string | null; currency: string; featuresJson: string | null; monthlyOrdinaryListings: number; featuredCredits: number; maxListings: number; popular: boolean }>>([]);
+  const [plansLoading, setPlansLoading] = useState(false);
+  const [plansLoaded, setPlansLoaded] = useState(false);
+  const [plansError, setPlansError] = useState<string | null>(null);
+  const [subscriptionCheckoutEnabled, setSubscriptionCheckoutEnabled] = useState(false);
+  const [selectedPlanCode, setSelectedPlanCode] = useState("BASIC");
+  const [listingQuota, setListingQuota] = useState<{ quotas: { ordinary: { limit: number; used: number; remaining: number }; featured: { limit: number; used: number; remaining: number; durationMonths: number } } } | null>(null);
+  const [quotaLoading, setQuotaLoading] = useState(true);
+  const [quotaLoadError, setQuotaLoadError] = useState<string | null>(null);
+  const [quotaRetryKey, setQuotaRetryKey] = useState(0);
+  const [featuredListing, setFeaturedListing] = useState(false);
+  const [billingPeriod, setBillingPeriod] = useState<"MONTHLY" | "YEARLY">("MONTHLY");
+  const [transactionType, setTransactionType] = useState<string>(initialTransactionType);
+  useEffect(() => {
+    let active = true;
+    if (!transactionType) {
+      setListingQuota(null);
+      setQuotaLoadError(null);
+      setQuotaLoading(false);
+      return () => { active = false; };
+    }
+    const demandOnly = transactionType === "WANTED" || transactionType === "SERVICE_REQUEST";
+    if (demandOnly) {
+      setListingQuota(null);
+      setQuotaLoadError(null);
+      setQuotaLoading(false);
+      setFeaturedListing(false);
+      return () => { active = false; };
+    }
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8_000);
+    setQuotaLoading(true);
+    setQuotaLoadError(null);
+    fetch("/api/listings/quota", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !payload?.success) {
+          const error = new Error(typeof payload?.error === "string" ? payload.error : "دریافت سهمیه آگهی‌ها ناموفق بود.");
+          (error as Error & { code?: string }).code = typeof payload?.code === "string" ? payload.code : undefined;
+          throw error;
+        }
+        return payload;
+      })
+      .then((payload) => {
+        if (!active) return;
+        setListingQuota(payload);
+        setQuotaLoadError(null);
+        if (payload.quotas?.featured?.remaining <= 0) setFeaturedListing(false);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setListingQuota(null);
+        const code = error instanceof Error ? (error as Error & { code?: string }).code : undefined;
+        setQuotaLoadError(
+          code === "LISTING_QUOTA_SCHEMA_UNAVAILABLE"
+            ? "زیرساخت سهمیه‌بندی آگهی هنوز در این محیط همگام نشده است؛ ثبت آگهی عرضه تا آماده‌شدن دیتابیس متوقف می‌شود."
+            : error instanceof Error && error.name === "AbortError"
+              ? "دریافت سهمیه بیش از حد طول کشید. دوباره تلاش کنید."
+              : error instanceof Error
+                ? error.message
+                : "دریافت سهمیه آگهی‌ها ناموفق بود.",
+        );
+      })
+      .finally(() => {
+        window.clearTimeout(timeoutId);
+        if (active) setQuotaLoading(false);
+      });
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [transactionType, quotaRetryKey]);
   const [submitted, setSubmitted] = useState(false);
   // P0-B: capture the created listing/request id + slug so the success
   // screen can link to it (previously discarded when mediaStatus !== PENDING).
@@ -159,7 +241,6 @@ export default function NewListingWizard({
 
   // Form state — V1.1
   // The first step is valid only after an active transaction type is loaded and selected.
-  const [transactionType, setTransactionType] = useState<string>(initialTransactionType);
   const [serviceTypes, setServiceTypes] = useState<ServiceTypeOption[]>(initialTaxonomy?.serviceTypes ?? []);
   const [transactionTypes, setTransactionTypes] = useState<TransactionTypeOption[] | null>(initialTransactionTypes);
   const [serviceTypeId, setServiceTypeId] = useState("");
@@ -457,6 +538,7 @@ export default function NewListingWizard({
   // They must never be nested under WANTED, which is reserved for equipment demand.
   const isServiceFlow = isServiceRequest || isServiceOffer;
   const isRequestFlow = isRequestTransactionType(transactionType);
+  const isDemandSubmission = transactionType === "WANTED" || isServiceRequest;
   // Category identifies the underlying asset/service; SALE, RENT, AUCTION and WANTED are transaction intents.
   // Therefore every non-service flow selects from the canonical CATALOG tree, never the empty/vertical RENT root.
   const categoryRoots = isServiceFlow ? serviceRoots : catalogRoots;
@@ -603,9 +685,9 @@ export default function NewListingWizard({
         if (!serviceTypeId) return false;
         if (isServiceRequest) {
           const wq = Number(wanted.quantity);
-          const wmin = wanted.budgetMin ? BigInt(wanted.budgetMin.replace(/[^\d]/g, "")) : null;
-          const wmax = wanted.budgetMax ? BigInt(wanted.budgetMax.replace(/[^\d]/g, "")) : null;
-          const exactPrice = form.price.trim();
+          const wmin = wanted.budgetMin ? BigInt(digitsOnly(wanted.budgetMin)) : null;
+          const wmax = wanted.budgetMax ? BigInt(digitsOnly(wanted.budgetMax)) : null;
+          const exactPrice = digitsOnly(form.price);
           const hasExactPrice = exactPrice.length > 0;
           const exactPriceValid = !hasExactPrice || /^\d+$/.test(exactPrice);
           const exactPriceConflictsWithRange = hasExactPrice && (wmin !== null || wmax !== null);
@@ -622,8 +704,8 @@ export default function NewListingWizard({
       }
       if (transactionType === "QUOTE") {
         const quantity = Number(rfq.quantity);
-        const min = rfq.budgetMin ? BigInt(rfq.budgetMin.replace(/[^\d]/g, "")) : null;
-        const max = rfq.budgetMax ? BigInt(rfq.budgetMax.replace(/[^\d]/g, "")) : null;
+        const min = rfq.budgetMin ? BigInt(digitsOnly(rfq.budgetMin)) : null;
+        const max = rfq.budgetMax ? BigInt(digitsOnly(rfq.budgetMax)) : null;
         return Number.isInteger(quantity) && quantity >= 1 && quantity <= 10000 &&
           (min === null || min >= 0n) &&
           (max === null || max >= 0n) &&
@@ -631,9 +713,9 @@ export default function NewListingWizard({
       }
       if (transactionType === "WANTED") {
         const quantity = Number(wanted.quantity);
-        const min = wanted.budgetMin ? BigInt(wanted.budgetMin.replace(/[^\d]/g, "")) : null;
-        const max = wanted.budgetMax ? BigInt(wanted.budgetMax.replace(/[^\d]/g, "")) : null;
-        const exactPrice = form.price.trim();
+        const min = wanted.budgetMin ? BigInt(digitsOnly(wanted.budgetMin)) : null;
+        const max = wanted.budgetMax ? BigInt(digitsOnly(wanted.budgetMax)) : null;
+        const exactPrice = digitsOnly(form.price);
         const hasExactPrice = exactPrice.length > 0;
         const exactPriceValid = !hasExactPrice || /^\d+$/.test(exactPrice);
         const exactPriceConflictsWithRange = hasExactPrice && (min !== null || max !== null);
@@ -651,7 +733,7 @@ export default function NewListingWizard({
         // P1 fix (H.2.4d): treat price "0" / non-digit as invalid client-side
         // (previously the string "0" was truthy and passed gating, only to be
         // rejected by the server at submit time).
-        const rentPriceOk = Boolean(form.price) && /^\d+$/.test(String(form.price).replace(/[^\d]/g, "")) && BigInt(String(form.price).replace(/[^\d]/g, "") || "0") > 0n;
+        const rentPriceOk = Boolean(form.price) && /^\d+$/.test(digitsOnly(form.price)) && BigInt(digitsOnly(form.price) || "0") > 0n;
         return Boolean(rentPriceOk && form.rentalPeriod && images.length >= 1);
       }
       if (isAuction) {
@@ -660,11 +742,11 @@ export default function NewListingWizard({
         // endDate>startDate, startDate not far in the past) so the user gets
         // inline feedback instead of a submit-time 400.
         if (!(form.price && auction.minIncrement && auction.startDate && auction.endDate && images.length >= 1)) return false;
-        const startPrice = BigInt(String(form.price).replace(/[^\d]/g, "") || "0");
-        const minInc = BigInt(String(auction.minIncrement).replace(/[^\d]/g, "") || "0");
+        const startPrice = BigInt(digitsOnly(form.price) || "0");
+        const minInc = BigInt(digitsOnly(auction.minIncrement) || "0");
         if (startPrice <= 0n || minInc <= 0n) return false;
         if (auction.reservePrice) {
-          const reserve = BigInt(String(auction.reservePrice).replace(/[^\d]/g, "") || "0");
+          const reserve = BigInt(digitsOnly(auction.reservePrice) || "0");
           if (reserve < startPrice) return false;
         }
         const s = new Date(auction.startDate);
@@ -677,13 +759,13 @@ export default function NewListingWizard({
       }
       // SALE (default): price must be a positive integer string ("0" is not
       // a valid price). See H.2.4d for the rationale.
-      const salePriceOk = Boolean(form.price) && /^\d+$/.test(String(form.price).replace(/[^\d]/g, "")) && BigInt(String(form.price).replace(/[^\d]/g, "") || "0") > 0n;
+      const salePriceOk = Boolean(form.price) && /^\d+$/.test(digitsOnly(form.price)) && BigInt(digitsOnly(form.price) || "0") > 0n;
       return Boolean(salePriceOk && images.length >= 1);
     }
     return true;
   };
 
-  const next = () => canProceed() && setStep((s) => Math.min(7, s + 1));
+  const next = () => canProceed() && setStep((s) => Math.min(8, s + 1));
   const back = () => setStep((s) => Math.max(1, s - 1));
 
   // H.2.4e: stable idempotency key for the current submission attempt.
@@ -694,11 +776,27 @@ export default function NewListingWizard({
   // NOT clear the key — but no audit row was written, so the next attempt
   // is still a fresh create (findIdempotentResult returns null).
   const idempotencyKeyRef = useRef<string | null>(null);
+  const paymentIdempotencyKeyRef = useRef<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
     setAttributeWarning(null);
+    if (!isDemandSubmission) {
+      if (quotaLoading || !listingQuota) {
+        setSubmitError(quotaLoadError ?? "برای ثبت آگهی عرضه، ابتدا باید سهمیه ماهانه از سرور تأیید شود.");
+        return;
+      }
+      const remaining = featuredListing
+        ? listingQuota.quotas.featured.remaining
+        : listingQuota.quotas.ordinary.remaining;
+      if (remaining <= 0) {
+        setSubmitError(featuredListing
+          ? "سهمیه آگهی ویژه این ماه تمام شده است."
+          : "سهمیه آگهی عادی این ماه تمام شده است. ثبت نهایی انجام نشد.");
+        return;
+      }
+    }
     setSubmitting(true);
     try {
       // Build the typed attribute payload before creating the listing. The
@@ -716,12 +814,13 @@ export default function NewListingWizard({
         condition: form.condition,
         year: form.year ? Number(form.year) : undefined,
         workingHours: form.hours ? Number(form.hours) : undefined,
-        price: form.price ? String(form.price).replace(/[^\d]/g, "") : undefined,
+        price: form.price ? digitsOnly(form.price) : undefined,
         priceType: isAuction ? "AUCTION" : form.priceType,
         // Map V1.1 TransactionType.key → legacy Listing.listingType
         // (server stores listingType as String; we keep the key for compatibility).
         listingType: transactionType,
         transactionType,
+        featured: transactionType === "WANTED" || transactionType === "SERVICE_REQUEST" ? undefined : featuredListing,
         rentalPeriod: isRent ? form.rentalPeriod : undefined,
         province: location.provinceId || undefined,
         city: location.cityId || undefined,
@@ -744,15 +843,14 @@ export default function NewListingWizard({
       };
 
 
-      const isDemandSubmission = transactionType === "WANTED" || transactionType === "SERVICE_REQUEST";
       if (isDemandSubmission) {
         // Demand media is persisted from the server-owned staging manifest;
         // never send client URLs as the canonical BuyRequest image record.
         body.assetIds = stagedMediaAssets.map((asset) => asset.assetId);
         // BuyRequest has one canonical description field; preserve the wizard summary too.
         body.description = [form.shortDesc.trim(), form.description.trim()].filter(Boolean).join("\n\n") || undefined;
-        body.listingType = "WANTED";
-        body.transactionType = "WANTED";
+        body.listingType = transactionType;
+        body.transactionType = transactionType;
         body.intent = transactionType === "SERVICE_REQUEST" ? "SERVICE_REQUEST" : wanted.intent;
         body.quantity = Number(wanted.quantity);
         body.budgetMin = wanted.budgetMin || undefined;
@@ -772,7 +870,7 @@ export default function NewListingWizard({
       }
       if (isAuction) {
         body.auction = {
-          startPrice: form.price.replace(/[^\d]/g, ""),
+          startPrice: digitsOnly(form.price),
           reservePrice: auction.reservePrice || undefined,
           minIncrement: auction.minIncrement,
           startDate: new Date(auction.startDate).toISOString(),
@@ -782,7 +880,7 @@ export default function NewListingWizard({
 
       // P2-5b — Rental fields (sent only when transactionType=RENT).
       if (isRent) {
-        body.deposit = rental.deposit ? rental.deposit.replace(/[^\d]/g, "") : undefined;
+        body.deposit = rental.deposit ? digitsOnly(rental.deposit) : undefined;
         body.minimumRentalPeriod = rental.minimumRentalPeriod || undefined;
         body.operatorIncluded = rental.operatorIncluded;
         body.fuelIncluded = rental.fuelIncluded;
@@ -811,6 +909,32 @@ export default function NewListingWizard({
       if (!res.ok || !(data.ok || data.success)) {
         setSubmitError(data.error ?? "ثبت آگهی ناموفق بود. لطفاً دوباره تلاش کنید.");
         return;
+      }
+
+      if (selectedPlanCode !== "BASIC") {
+        if (!paymentIdempotencyKeyRef.current) {
+          paymentIdempotencyKeyRef.current = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : `p${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+        }
+        const paymentResponse = await fetch("/api/payments/create", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": paymentIdempotencyKeyRef.current,
+          },
+          body: JSON.stringify({ planCode: selectedPlanCode, billingPeriod }),
+        });
+        const paymentData = await paymentResponse.json().catch(() => ({}));
+        if (!paymentResponse.ok || (!paymentData.gatewayUrl && !paymentData.paid)) {
+          if (paymentData.retryable === true) paymentIdempotencyKeyRef.current = null;
+          setSubmitError(paymentData.error ?? "ایجاد پرداخت اشتراک ناموفق بود. آگهی ذخیره شده است؛ دوباره تلاش کنید.");
+          return;
+        }
+        if (paymentData.gatewayUrl) {
+          window.location.assign(paymentData.gatewayUrl);
+          return;
+        }
       }
 
       if (data.mediaStatus === "PENDING" && data.id) {
@@ -868,9 +992,52 @@ export default function NewListingWizard({
     }
   };
 
+  useEffect(() => {
+    if (step !== 8 || plansLoaded || plansLoading) return;
+    let cancelled = false;
+    setPlansLoading(true);
+    setPlansError(null);
+    fetch("/api/subscription-plans", { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok) throw new Error(data.error ?? "بارگذاری طرح‌ها ناموفق بود.");
+        if (!cancelled) {
+          setSubscriptionPlans(Array.isArray(data.plans) ? data.plans : []);
+          setSubscriptionCheckoutEnabled(data.checkoutEnabled === true);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setSubscriptionPlans([]);
+          setSubscriptionCheckoutEnabled(false);
+          setPlansError(error instanceof Error ? error.message : "بارگذاری طرح‌های اشتراک ناموفق بود.");
+        }
+      })
+      .finally(() => { if (!cancelled) { setPlansLoading(false); setPlansLoaded(true); } });
+    return () => { cancelled = true; };
+  }, [step, plansLoaded, plansLoading]);
+
   const inputCls =
     "h-11 w-full rounded-xl border border-white/10 bg-black/50 px-3 text-sm text-white outline-none transition focus:border-[#F58220] focus:shadow-[0_0_0_3px_rgba(245,130,32,.12)] placeholder:text-white/25";
   const labelCls = "mb-1.5 block text-xs font-bold text-white/60";
+  const step6BlockReason =
+    step !== 6 || canProceed()
+      ? null
+      : imagesUploading
+        ? "بارگذاری تصاویر هنوز تمام نشده است؛ پس از تکمیل آپلود ادامه دهید."
+        : isServiceFlow && !serviceTypeId
+          ? "ابتدا نوع خدمات موردنیاز را انتخاب کنید."
+          : !isRequestFlow && !isServiceFlow && images.length === 0
+            ? "برای ادامه حداقل یک تصویر معتبر اضافه کنید."
+            : !isRequestFlow && !isServiceFlow && BigInt(digitsOnly(form.price) || "0") <= 0n
+              ? "قیمت باید با عددی بزرگ‌تر از صفر وارد شود."
+              : isRent && !form.rentalPeriod
+                ? "دوره اجاره را انتخاب کنید."
+                : isAuction && !auction.minIncrement
+                  ? "حداقل افزایش هر پیشنهاد را وارد کنید."
+                  : isAuction && (!auction.startDate || !auction.endDate)
+                    ? "تاریخ شروع و پایان مزایده را تکمیل کنید."
+                    : "تعداد، بودجه، مهلت یا سایر اطلاعات الزامی این مرحله را بررسی کنید.";
 
   return (
     <div className="site-theme flex min-h-screen flex-col bg-[#0b0b0b]">
@@ -974,7 +1141,7 @@ export default function NewListingWizard({
                   </span>
                   <h1 className="text-3xl font-black text-white lg:text-4xl">ثبت آگهی در بازار صنعتی HEAVIX</h1>
                   <p className="mt-2 max-w-xl text-sm leading-7 text-white/45">
-                    در ۷ مرحله، کالا، مواد معدنی، خدمات یا فرصت صنعتی خود را معرفی کنید.
+                    در ۸ مرحله، کالا، مواد معدنی، خدمات یا فرصت صنعتی خود را معرفی کنید.
                     نوع فعالیت، موضوع، مشخصات و موقعیت را متناسب با نیازتان ثبت کنید.
                   </p>
                 </div>
@@ -1033,7 +1200,7 @@ export default function NewListingWizard({
               <form
                 action="/listings/new"
                 method="get"
-                onSubmit={step === 7 ? submit : undefined}
+                onSubmit={step === 8 ? submit : undefined}
                 className="rounded-3xl border border-white/10 bg-[#111] p-6 lg:p-8"
               >
                 {step === 1 && <input type="hidden" name="wantedIntent" value={wanted.intent} />}
@@ -1131,6 +1298,8 @@ export default function NewListingWizard({
                         <CascadingCategoryPicker
                           roots={categoryRoots}
                           value={categoryId}
+                          transactionType={transactionType}
+                          wantedIntent={transactionType === "WANTED" ? wanted.intent : undefined}
                           selectedPath={categoryPath}
                           onChange={(id, selectedPath) => {
                             setCategoryId(id);
@@ -1535,7 +1704,7 @@ export default function NewListingWizard({
                             </div>
                             <div>
                               <label className={labelCls}>تعداد موردنیاز *</label>
-                              <input value={wanted.quantity} onChange={(e) => setWanted((v) => ({ ...v, quantity: e.target.value.replace(/[^\d]/g, "") }))} inputMode="numeric" dir="ltr" className={inputCls} />
+                              <input value={wanted.quantity} onChange={(e) => setWanted((v) => ({ ...v, quantity: digitsOnly(e.target.value) }))} inputMode="numeric" dir="ltr" className={inputCls} />
                             </div>
                             <div>
                               <label className={labelCls}>مهلت موردنیاز (اختیاری)</label>
@@ -1543,11 +1712,11 @@ export default function NewListingWizard({
                             </div>
                             <div>
                               <label className={labelCls}>حداقل بودجه (تومان)</label>
-                              <input value={wanted.budgetMin} onChange={(e) => setWanted((v) => ({ ...v, budgetMin: e.target.value.replace(/[^\d]/g, "") }))} inputMode="numeric" dir="ltr" className={inputCls} />
+                              <input value={wanted.budgetMin} onChange={(e) => setWanted((v) => ({ ...v, budgetMin: digitsOnly(e.target.value) }))} inputMode="numeric" dir="ltr" className={inputCls} />
                             </div>
                             <div>
                               <label className={labelCls}>حداکثر بودجه (تومان)</label>
-                              <input value={wanted.budgetMax} onChange={(e) => setWanted((v) => ({ ...v, budgetMax: e.target.value.replace(/[^\d]/g, "") }))} inputMode="numeric" dir="ltr" className={inputCls} />
+                              <input value={wanted.budgetMax} onChange={(e) => setWanted((v) => ({ ...v, budgetMax: digitsOnly(e.target.value) }))} inputMode="numeric" dir="ltr" className={inputCls} />
                             </div>
                           </div>
                           <p className="mt-3 text-xs text-white/55">تعداد، بودجه و مهلت در اطلاعات ساختاریافته درخواست ذخیره می‌شوند.</p>
@@ -1560,7 +1729,7 @@ export default function NewListingWizard({
                           <div className="grid gap-4 sm:grid-cols-2">
                             <div>
                               <label className={labelCls}>تعداد موردنیاز *</label>
-                              <input value={rfq.quantity} onChange={(e) => setRfq((v) => ({ ...v, quantity: e.target.value.replace(/[^\d]/g, "") }))} inputMode="numeric" dir="ltr" className={inputCls} />
+                              <input value={rfq.quantity} onChange={(e) => setRfq((v) => ({ ...v, quantity: digitsOnly(e.target.value) }))} inputMode="numeric" dir="ltr" className={inputCls} />
                             </div>
                             <div>
                               <label className={labelCls}>مهلت دریافت پیشنهاد</label>
@@ -1568,11 +1737,11 @@ export default function NewListingWizard({
                             </div>
                             <div>
                               <label className={labelCls}>حداقل بودجه (تومان)</label>
-                              <input value={rfq.budgetMin} onChange={(e) => setRfq((v) => ({ ...v, budgetMin: e.target.value.replace(/[^\d]/g, "") }))} inputMode="numeric" dir="ltr" className={inputCls} />
+                              <input value={rfq.budgetMin} onChange={(e) => setRfq((v) => ({ ...v, budgetMin: digitsOnly(e.target.value) }))} inputMode="numeric" dir="ltr" className={inputCls} />
                             </div>
                             <div>
                               <label className={labelCls}>حداکثر بودجه (تومان)</label>
-                              <input value={rfq.budgetMax} onChange={(e) => setRfq((v) => ({ ...v, budgetMax: e.target.value.replace(/[^\d]/g, "") }))} inputMode="numeric" dir="ltr" className={inputCls} />
+                              <input value={rfq.budgetMax} onChange={(e) => setRfq((v) => ({ ...v, budgetMax: digitsOnly(e.target.value) }))} inputMode="numeric" dir="ltr" className={inputCls} />
                             </div>
                           </div>
                           <div className="mt-4">
@@ -1589,11 +1758,11 @@ export default function NewListingWizard({
                           <div className="grid gap-4 sm:grid-cols-2">
                             <div>
                               <label className={labelCls}>قیمت ذخیره (اختیاری)</label>
-                              <input value={auction.reservePrice} onChange={(e) => setAuction((v) => ({ ...v, reservePrice: e.target.value.replace(/[^\d]/g, "") }))} inputMode="numeric" dir="ltr" className={inputCls} />
+                              <input value={auction.reservePrice} onChange={(e) => setAuction((v) => ({ ...v, reservePrice: digitsOnly(e.target.value) }))} inputMode="numeric" dir="ltr" className={inputCls} />
                             </div>
                             <div>
                               <label className={labelCls}>حداقل افزایش هر پیشنهاد *</label>
-                              <input value={auction.minIncrement} onChange={(e) => setAuction((v) => ({ ...v, minIncrement: e.target.value.replace(/[^\d]/g, "") }))} inputMode="numeric" dir="ltr" className={inputCls} />
+                              <input value={auction.minIncrement} onChange={(e) => setAuction((v) => ({ ...v, minIncrement: digitsOnly(e.target.value) }))} inputMode="numeric" dir="ltr" className={inputCls} />
                             </div>
                             <div>
                               <label className={labelCls}>تاریخ و ساعت شروع *</label>
@@ -1636,7 +1805,7 @@ export default function NewListingWizard({
                             </label>
                             <input
                               value={form.price}
-                              onChange={(e) => set("price", isRequestFlow ? e.target.value.replace(/[^\d]/g, "") : e.target.value)}
+                              onChange={(e) => set("price", digitsOnly(e.target.value))}
                               placeholder="مثلاً: 8500000000"
                               dir="ltr"
                               className={inputCls}
@@ -1696,7 +1865,7 @@ export default function NewListingWizard({
                               <label className={labelCls}>ودیعه (تومان)</label>
                               <input
                                 value={rental.deposit}
-                                onChange={(e) => setRentalField("deposit", e.target.value.replace(/[^\d]/g, ""))}
+                                onChange={(e) => setRentalField("deposit", digitsOnly(e.target.value))}
                                 placeholder="مثلاً: 50000000"
                                 dir="ltr"
                                 className={inputCls}
@@ -1706,7 +1875,7 @@ export default function NewListingWizard({
                               <label className={labelCls}>حداقل مدت اجاره</label>
                               <input
                                 value={rental.minimumRentalPeriod}
-                                onChange={(e) => setRentalField("minimumRentalPeriod", e.target.value.replace(/[^\d]/g, ""))}
+                                onChange={(e) => setRentalField("minimumRentalPeriod", digitsOnly(e.target.value))}
                                 placeholder="مثلاً: 3 (به واحد دوره)"
                                 dir="ltr"
                                 className={inputCls}
@@ -1829,6 +1998,121 @@ export default function NewListingWizard({
                         />
                       </>
                     </div>
+                  </div>
+                )}
+
+                {/* ───── STEP 8: SUBSCRIPTION & PAYMENT ───── */}
+                {step === 8 && (
+                  <div>
+                    <SectionTitle
+                      icon={<ShieldCheck className="h-5 w-5" />}
+                      title="انتخاب اشتراک و پرداخت"
+                      subtitle="می‌توانید آگهی را رایگان ثبت کنید یا امکانات حساب خود را با خرید اشتراک ارتقا دهید."
+                    />
+                    <div className="mt-5 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-xs leading-6 text-white/55">
+                      ثبت آگهی عادی رایگان است. اشتراک‌های حرفه‌ای و ویژه امکانات و سهمیه‌های حساب را فعال می‌کنند؛ مبلغ پرداخت از کاتالوگ معتبر سرور دریافت می‌شود.
+                    </div>
+                    <div className="mt-4 rounded-xl border border-white/10 bg-black/20 p-4">
+                      <p className="text-sm font-bold text-white">سهمیه ماهانه حساب فعلی</p>
+                      <p className="mt-1 text-[11px] leading-5 text-white/45">این سهمیه متعلق به اشتراک فعال فعلی شماست؛ اشتراکی که در همین فرم خریداری می‌کنید، پس از تأیید پرداخت برای ثبت آگهی‌های بعدی قابل استفاده خواهد بود.</p>
+                      {isDemandSubmission ? (
+                        <p className="mt-2 text-xs leading-6 text-white/55">درخواست‌های خرید و خدمت از سهمیه آگهی‌های عرضه کسر نمی‌شوند.</p>
+                      ) : quotaLoading ? (
+                        <p className="mt-2 text-xs text-white/50">در حال بررسی سهمیه فعلی…</p>
+                      ) : listingQuota ? (
+                        <>
+                          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                            <div className="rounded-lg bg-white/[0.04] p-3 text-xs text-white/65">
+                              آگهی عادی: <strong className="text-white">{toFa(listingQuota.quotas.ordinary.remaining)}</strong> از {toFa(listingQuota.quotas.ordinary.limit)} باقی‌مانده
+                            </div>
+                            <div className="rounded-lg bg-white/[0.04] p-3 text-xs text-white/65">
+                              آگهی ویژه: <strong className="text-white">{toFa(listingQuota.quotas.featured.remaining)}</strong> از {toFa(listingQuota.quotas.featured.limit)} باقی‌مانده
+                            </div>
+                          </div>
+                          {listingQuota.quotas.featured.remaining > 0 && (
+                            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-[#F58220]/25 bg-[#F58220]/[0.06] p-3">
+                              <input
+                                type="checkbox"
+                                checked={featuredListing}
+                                onChange={(event) => setFeaturedListing(event.target.checked)}
+                                className="mt-1 h-4 w-4 accent-[#F58220]"
+                              />
+                              <span>
+                                <span className="block text-sm font-bold text-white">استفاده از سهمیه آگهی ویژه</span>
+                                <span className="mt-1 block text-xs leading-5 text-white/55">این آگهی پس از تأیید و انتشار به مدت یک ماه ویژه نمایش داده می‌شود.</span>
+                              </span>
+                            </label>
+                          )}
+                          {listingQuota.quotas.featured.remaining <= 0 && (
+                            <p className="mt-3 text-xs text-white/45">سهمیه ویژه این ماه تکمیل شده است.</p>
+                          )}
+                        </>
+                      ) : (
+                        <div className="mt-2 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] p-3" role="alert">
+                          <p className="text-xs leading-6 text-amber-100">{quotaLoadError ?? "سهمیه فعلی قابل دریافت نیست؛ ثبت آگهی عرضه تا تأیید سهمیه متوقف می‌شود."}</p>
+                          <button type="button" onClick={() => setQuotaRetryKey((current) => current + 1)} className="mt-2 rounded-lg border border-amber-300/30 px-3 py-1.5 text-xs font-bold text-amber-100 hover:bg-amber-300/10">
+                            تلاش مجدد برای دریافت سهمیه
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    <div className="mt-6 grid gap-3 md:grid-cols-3">
+                      {plansLoading && <p className="col-span-full text-sm text-white/60">در حال دریافت قیمت‌های به‌روز…</p>}
+                      {subscriptionPlans.map((plan) => {
+                        const selected = selectedPlanCode === plan.code;
+                        const monthly = BigInt(plan.priceMonthly || "0");
+                        const yearly = plan.priceYearly ? BigInt(plan.priceYearly) : null;
+                        const amount = billingPeriod === "YEARLY" ? yearly : monthly;
+                        return (
+                          <button
+                            type="button"
+                            key={plan.id}
+                            disabled={plan.code !== "BASIC" && !subscriptionCheckoutEnabled}
+                            onClick={() => { if (plan.code !== "BASIC" && !subscriptionCheckoutEnabled) return; setSelectedPlanCode(plan.code); if (!plan.priceYearly) setBillingPeriod("MONTHLY"); paymentIdempotencyKeyRef.current = null; }}
+                            className={`rounded-2xl border p-4 text-right transition ${selected ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10 bg-black/20 hover:border-white/25"} disabled:cursor-not-allowed disabled:opacity-45`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-black text-white">{plan.nameFa}</span>
+                              {plan.code !== "BASIC" && !subscriptionCheckoutEnabled
+                                ? <span className="rounded-full bg-amber-500/15 px-2 py-1 text-[10px] font-bold text-amber-200">پرداخت غیرفعال</span>
+                                : plan.popular && <span className="rounded-full bg-[#F58220]/20 px-2 py-1 text-[10px] font-bold text-[#F58220]">محبوب</span>}
+                            </div>
+                            <p className="mt-2 text-sm font-bold text-[#F5A15D]">{monthly === 0n ? "رایگان" : amount === null ? "قیمت سالانه ثبت نشده" : `${toFa(Number(amount).toLocaleString("en-US"))} تومان`}</p>
+                            <p className="mt-1 text-[11px] leading-5 text-white/45">{plan.description ?? ""}</p>
+                            <div className="mt-3 space-y-1 text-[11px] text-white/60">
+                              <p>آگهی عادی: {toFa(plan.monthlyOrdinaryListings)} در ماه</p>
+                              <p>آگهی ویژه: {toFa(plan.featuredCredits)} در ماه</p>
+                              <p>سقف آگهی فعال هم‌زمان: {toFa(plan.maxListings)}</p>
+                            </div>
+                            {selected && <p className="mt-3 text-[11px] font-bold text-[#F58220]">انتخاب شده</p>}
+                          </button>
+                        );
+                      })}
+                      {plansError && (
+                        <div className="col-span-full rounded-xl border border-amber-500/20 bg-amber-500/[0.06] p-4 text-sm leading-6 text-amber-100" role="alert">
+                          {plansError} ثبت آگهی پایه رایگان همچنان در دسترس است.
+                        </div>
+                      )}
+                      {!plansLoading && !plansError && subscriptionPlans.length === 0 && (
+                        <div className="col-span-full rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/60">
+                          هنوز طرح فعالی در پنل اشتراکات تعریف نشده است. ثبت آگهی پایه رایگان همچنان در دسترس است.
+                        </div>
+                      )}
+                    </div>
+                    {selectedPlanCode !== "BASIC" && (
+                      <div className="mt-5 rounded-xl border border-white/10 p-4">
+                        <p className="mb-3 text-sm font-bold text-white">دوره پرداخت</p>
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" onClick={() => { setBillingPeriod("MONTHLY"); paymentIdempotencyKeyRef.current = null; }} disabled={!subscriptionCheckoutEnabled} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "MONTHLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"} disabled:cursor-not-allowed disabled:opacity-40`}>ماهانه</button>
+                          <button type="button" onClick={() => { setBillingPeriod("YEARLY"); paymentIdempotencyKeyRef.current = null; }} disabled={!subscriptionCheckoutEnabled || !subscriptionPlans.find((plan) => plan.code === selectedPlanCode)?.priceYearly} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "YEARLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"} disabled:cursor-not-allowed disabled:opacity-40`}>سالانه</button>
+                        </div>
+                      </div>
+                    )}
+                    {!subscriptionCheckoutEnabled && (
+                      <p className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] p-3 text-[11px] leading-6 text-amber-100" role="status">
+                        خرید آنلاین اشتراک تا نهایی‌شدن واحد پول و ثبت snapshot قطعی خرید موقتاً غیرفعال است. ثبت آگهی پایه رایگان همچنان قابل انجام است.
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -1991,7 +2275,7 @@ export default function NewListingWizard({
                     مرحله قبل
                   </button>
 
-                  {step < 7 ? (
+                  {step < 8 ? (
                     <button
                       type={step <= 2 ? "submit" : "button"}
                       name={step <= 2 ? "step" : undefined}
@@ -2017,13 +2301,19 @@ export default function NewListingWizard({
                       ) : (
                         <Upload className="h-4 w-4" />
                       )}
-                      {submitting ? "در حال ثبت..." : "ثبت نهایی آگهی"}
+                      {submitting ? (selectedPlanCode !== "BASIC" ? "در حال ثبت و انتقال به پرداخت..." : "در حال ثبت...") : (selectedPlanCode !== "BASIC" ? "ثبت آگهی و پرداخت اشتراک" : "ثبت نهایی آگهی رایگان")}
                     </button>
                   )}
                 </div>
 
+                {step6BlockReason && (
+                  <p role="status" className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3 text-xs leading-6 text-amber-300">
+                    {step6BlockReason}
+                  </p>
+                )}
+
                 {/* Submit error */}
-                {step === 7 && submitError && (
+                {step === 8 && submitError && (
                   <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/[0.07] px-4 py-3 text-sm font-bold text-red-400">
                     ⚠ {submitError}
                   </div>

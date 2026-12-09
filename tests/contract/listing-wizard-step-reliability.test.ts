@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), "utf8");
 const wizard = read("src/app/listings/new/NewListingWizard.tsx");
+const route = read("src/app/listings/new/page.tsx");
 const transactionPicker = read("src/components/listings/TransactionTypePicker.tsx");
 const categoryPicker = read("src/components/listings/CascadingCategoryPicker.tsx");
 const attributes = read("src/components/listings/AttributeFields.tsx");
@@ -11,23 +12,35 @@ const location = read("src/components/listings/LocationPicker.tsx");
 const media = read("src/components/listings/ListingImageUploader.tsx");
 const createListingApi = read("src/app/api/listings/route.ts");
 
-describe("Listing wizard seven-step source contract", () => {
+describe("Listing wizard eight-step source contract", () => {
   it("keeps the seven user-facing sections in the declared order", () => {
     expect(wizard).toContain('const STEP_LABELS = [');
-    for (const label of ["نوع معامله", "دسته‌بندی", "اطلاعات پایه", "مشخصات تخصصی", "موقعیت", "جزئیات", "تکمیل"]) {
+    for (const label of ["نوع معامله", "دسته‌بندی", "اطلاعات پایه", "مشخصات تخصصی", "موقعیت", "جزئیات", "تکمیل", "اشتراک و پرداخت"]) {
       expect(wizard).toContain(`"${label}"`);
     }
   });
 
-  it("eagerly imports the Step 2 category picker while deferring nonessential later-step controls", () => {
+  it("defers image and location controls to separate chunks; category picker uses normal import", () => {
     expect(wizard).toContain('import dynamic from "next/dynamic"');
+    // CascadingCategoryPicker is now a normal import (not dynamic) so it
+    // renders in the server HTML — category selection works without JS.
     expect(wizard).toContain('import CascadingCategoryPicker, { type CategoryPathItem } from "@/components/listings/CascadingCategoryPicker"');
+    // Heavy components remain dynamically imported to keep Step 1 bundle small.
     for (const component of ["ListingImageUploader", "LocationPicker"]) {
       expect(wizard).toContain(`const ${component} = dynamic(`);
     }
-    expect(wizard).not.toContain('const CascadingCategoryPicker = dynamic(');
+    expect(wizard).toContain("loading: DeferredStepLoading");
     expect(wizard).not.toContain('import ListingImageUploader from "@/components/listings/ListingImageUploader"');
     expect(wizard).not.toContain('import LocationPicker,');
+    // CascadingCategoryPicker must NOT be dynamically imported.
+    expect(wizard).not.toContain('const CascadingCategoryPicker = dynamic(');
+  });
+
+  it("bounds server-side prefetch so a slow database cannot block the first step indefinitely", () => {
+    expect(route).toContain("SERVER_PREFETCH_TIMEOUT_MS = 1_800");
+    expect(route).toContain("withSoftTimeout(");
+    expect(route).toContain("Promise.race([");
+    expect(route).toContain("clearTimeout(timeout)");
   });
 
   it("uses industrial marketplace language rather than machine-only wording", () => {

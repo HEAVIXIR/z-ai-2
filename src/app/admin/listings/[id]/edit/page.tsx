@@ -1,5 +1,7 @@
 // @ts-nocheck — HEAVIX Legacy: Owner=Migration, Scope=OldAdmin, Ticket=STEP-14.6-LEGACY
+import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
+import { logSafeAdminError } from "@/lib/safe-admin-error-diagnostics";
 import { db } from "@/lib/db";
 import ListingEditForm from "./ListingEditForm";
 
@@ -15,6 +17,8 @@ interface Args {
 ───────────────────────────────────────────────────────────── */
 export default async function AdminListingEditPage({ params }: Args) {
   const { id } = await params;
+  const requestId = randomUUID();
+  let stage = "listing.findUnique.fullInclude";
 
   // NOTE: P1-5/6 relations are additive. Defensive include — fall back to
   // legacy include if the running PrismaClient is stale.
@@ -28,6 +32,7 @@ export default async function AdminListingEditPage({ params }: Args) {
     provinceRel: { select: { id: true, name: true, nameEn: true, code: true, countryId: true } },
     cityRel: { select: { id: true, name: true, nameEn: true, provinceId: true } },
     images: { orderBy: { sortOrder: "asc" } },
+    auctions: { orderBy: { createdAt: "desc" }, take: 1 },
     attributeValues: {
       include: {
         attribute: {
@@ -42,13 +47,43 @@ export default async function AdminListingEditPage({ params }: Args) {
   try {
     listing = await db.listing.findUnique({ where: { id }, include: fullInclude });
   } catch (includeErr: any) {
-    if (
+    const isKnownCompatibilityError =
+      includeErr?.name === "PrismaClientValidationError" &&
       typeof includeErr?.message === "string" &&
-      includeErr.message.includes("Unknown field")
-    ) {
-      const { product: _p, transactionType: _t, country: _c, provinceRel: _pr, cityRel: _ci, ...legacyInclude } = fullInclude;
-      listing = await db.listing.findUnique({ where: { id }, include: legacyInclude });
+      /Unknown field [`'"]?(product|transactionType|country|provinceRel|cityRel)[`'"]? for include statement on model Listing/i.test(
+        includeErr.message,
+      );
+
+    if (isKnownCompatibilityError) {
+      stage = "listing.findUnique.legacyFallback";
+      const {
+        product: _p,
+        transactionType: _t,
+        country: _c,
+        provinceRel: _pr,
+        cityRel: _ci,
+        ...legacyInclude
+      } = fullInclude;
+      try {
+        listing = await db.listing.findUnique({ where: { id }, include: legacyInclude });
+      } catch (fallbackError) {
+        logSafeAdminError({
+          event: "admin.listing.edit.failed",
+          requestId,
+          resourceId: id,
+          stage,
+          error: fallbackError,
+        });
+        throw fallbackError;
+      }
     } else {
+      logSafeAdminError({
+        event: "admin.listing.edit.failed",
+        requestId,
+        resourceId: id,
+        stage,
+        error: includeErr,
+      });
       throw includeErr;
     }
   }
@@ -80,6 +115,7 @@ export default async function AdminListingEditPage({ params }: Args) {
     brandId: listing.brandId ?? "",
     brandName: listing.brand?.name ?? "",
     categoryId: listing.categoryId ?? "",
+    categoryName: listing.category?.name ?? "",
     modelId: listing.modelId ?? "",
     publishedAt: listing.publishedAt ? listing.publishedAt.toISOString() : null,
     expiresAt: listing.expiresAt ? listing.expiresAt.toISOString() : null,
@@ -88,6 +124,26 @@ export default async function AdminListingEditPage({ params }: Args) {
     countryId: listing.countryId ?? "",
     provinceId: listing.provinceId ?? "",
     cityId: listing.cityId ?? "",
+    locationLatitude: listing.locationLatitude ?? null,
+    locationLongitude: listing.locationLongitude ?? null,
+    serviceTypeId: listing.serviceTypeId ?? "",
+    rentalPeriod: listing.rentalPeriod ?? null,
+    deposit: listing.deposit === null || listing.deposit === undefined ? null : listing.deposit.toString(),
+    minimumRentalPeriod: listing.minimumRentalPeriod ?? null,
+    operatorIncluded: Boolean(listing.operatorIncluded),
+    fuelIncluded: Boolean(listing.fuelIncluded),
+    transportIncluded: Boolean(listing.transportIncluded),
+    availabilityStart: listing.availabilityStart ? listing.availabilityStart.toISOString() : null,
+    availabilityEnd: listing.availabilityEnd ? listing.availabilityEnd.toISOString() : null,
+    auction: listing.auctions?.[0] ? {
+      id: listing.auctions[0].id,
+      startPrice: listing.auctions[0].startPrice.toString(),
+      reservePrice: listing.auctions[0].reservePrice === null ? null : listing.auctions[0].reservePrice.toString(),
+      minIncrement: listing.auctions[0].minIncrement.toString(),
+      startDate: listing.auctions[0].startDate.toISOString(),
+      endDate: listing.auctions[0].endDate.toISOString(),
+      status: listing.auctions[0].status,
+    } : null,
     productId: listing.productId ?? "",
     productCanonicalName: listing.product?.canonicalName ?? "",
     images: listing.images.map((i) => ({

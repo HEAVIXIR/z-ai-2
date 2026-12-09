@@ -15,6 +15,7 @@ describe("Listing image upload contract", () => {
     expect(source).not.toContain("placeholder-");
     expect(source).toContain('accept="image/jpeg,image/png,image/webp"');
     expect(source).toContain("SUPPORTED_IMAGE_TYPES.has(source.type)");
+    expect(source).toContain("settleWithConcurrency(accepted, 2");
   });
 
   it("renders actual uploaded image URLs and supports removal", () => {
@@ -23,6 +24,10 @@ describe("Listing image upload contract", () => {
     expect(source).toContain("onChange(images.filter");
     expect(source).toContain("FREE_LISTING_IMAGE_POLICY");
     expect(source).toContain("policyReady");
+    expect(source).toContain("policyAvailable");
+    expect(source).toContain("policyError");
+    expect(source).toContain("policyRetryKey");
+    expect(source).toContain("disabled={uploading || !policyReady || !policyAvailable");
     expect(source).toContain("const maxImages = policy.maxImages");
     expect(source).toContain('next.tier === "PREMIUM"');
     expect(source).toContain("required = false");

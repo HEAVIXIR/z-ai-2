@@ -152,10 +152,13 @@ export async function GET(req: Request) {
     // lifecycle states are available through the authenticated ?mine=true path.
     const status = "ACTIVE";
     const categoryId = url.searchParams.get("categoryId")?.trim() || null;
+    const requestedIntent = url.searchParams.get("intent")?.trim().toUpperCase() || null;
+    const allowedIntents = new Set(["SALE", "RENT", "SALE_AND_RENT", "SERVICE_REQUEST"]);
+    const intent = requestedIntent && allowedIntents.has(requestedIntent) ? requestedIntent : null;
     const limit = Number(url.searchParams.get("limit")) || 20;
     const offset = Number(url.searchParams.get("offset")) || 0;
 
-    const result = await listWanted({ status, categoryId, limit, offset });
+    const result = await listWanted({ status, categoryId, intent, limit, offset });
 
     return NextResponse.json({
       success: true,
@@ -166,7 +169,7 @@ export async function GET(req: Request) {
     });
   } catch (err: any) {
     return NextResponse.json(
-      { error: err?.message ?? "Server error" },
+      { error: "Server error" },
       { status: 500 },
     );
   }
@@ -628,12 +631,12 @@ export async function POST(req: Request) {
   } catch (err: any) {
     if (err instanceof WantedServiceError) {
       return NextResponse.json(
-        { error: err.message },
+        { error: "Server error" },
         { status: err.status },
       );
     }
     return NextResponse.json(
-      { error: err?.message ?? "Server error" },
+      { error: "Server error" },
       { status: 500 },
     );
   }

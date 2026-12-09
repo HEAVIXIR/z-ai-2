@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/admin-guard";
 import { checkCsrf } from "@/lib/csrf";
 import { uploadAsset } from "@/lib/media-service";
 import { MAX_UPLOAD_BYTES } from "@/lib/upload-security";
+import { getMediaUploadHttpStatus } from "@/lib/media-error-classification";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -76,16 +77,23 @@ export async function POST(req: Request) {
 
     if (!result.ok || !result.asset) {
       return NextResponse.json(
-        { error: result.error ?? "آپلود ناموفق بود." },
-        { status: 400 },
+        {
+          error: result.error ?? "آپلود ناموفق بود.",
+          code: result.code ?? "MEDIA_UPLOAD_INTERNAL_ERROR",
+        },
+        { status: getMediaUploadHttpStatus(result.code) },
       );
     }
 
     // uploadAsset records the audit event; do not duplicate it at the route.
     return NextResponse.json({ ok: true, url: result.asset.url });
-  } catch {
+  } catch (error) {
+    console.error("[admin-upload] request failed", {
+      errorName: error instanceof Error ? error.name.slice(0, 80) : "UnknownError",
+      errorMessage: error instanceof Error ? error.message.slice(0, 240) : "unknown",
+    });
     return NextResponse.json(
-      { error: "خطای داخلی هنگام آپلود فایل." },
+      { error: "خطای داخلی هنگام آپلود فایل.", code: "MEDIA_UPLOAD_INTERNAL_ERROR" },
       { status: 500 },
     );
   }

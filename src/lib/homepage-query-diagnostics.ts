@@ -6,6 +6,18 @@ const SAFE_META_CODE = /^[A-Z0-9_]{1,16}$/;
 const SAFE_PROPERTY_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/;
 const SENSITIVE_PROPERTY_NAME = /(password|secret|token|url|sql|query|body|header|param|connection|credential)/i;
 
+// Back off a known missing featured-expiry column for 30 seconds. This state
+// lives in a server utility module, not inside a React render function.
+let featuredExpiryUnavailableUntil = 0;
+
+export function shouldSkipFeaturedExpiryColumnQuery(): boolean {
+  return Date.now() < featuredExpiryUnavailableUntil;
+}
+
+export function markFeaturedExpiryColumnUnavailable(): void {
+  featuredExpiryUnavailableUntil = Date.now() + 30_000;
+}
+
 type UnknownRecord = Record<string, unknown>;
 
 function asRecord(value: unknown): UnknownRecord | null {

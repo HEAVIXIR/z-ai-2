@@ -2,6 +2,8 @@ import Link from "next/link";
 import BrandManagementNav from "@/components/admin/BrandManagementNav";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
+import { canAll } from "@/lib/rbac";
 import { toFa } from "@/lib/format";
 import {
   Building2,
@@ -16,6 +18,7 @@ import {
 import { BrandListFilters } from "./BrandListFilters";
 import { normalizeAliasValue } from "@/lib/brand-alias";
 import BatchLogoSearchButton from "./BatchActions/BatchLogoSearchButton";
+import BrandBulkFeatureControl from "./BrandBulkFeatureControl";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +42,10 @@ export default async function TaxonomyBrandsPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
+  const sessionUser = await getCurrentUser();
+  const canManageBrandLogos = sessionUser
+    ? await canAll(sessionUser.id, ["brand.read", "brand.update"])
+    : false;
   const statusFilter = sp.status || "";
   const typeFilter = sp.type || "";
   const verificationFilter = sp.verification || "";
@@ -92,7 +99,7 @@ export default async function TaxonomyBrandsPage({
       select: { key: true, nameFa: true, nameEn: true },
     }),
     db.category.count(),
-    db.brand.count({ where: { active: true } }),
+    db.brand.count({ where: { active: true, status: "ACTIVE" } }),
     db.brand.count({ where: { verification: "VERIFIED" } }),
     db.brandFamily.count(),
   ]);
@@ -187,6 +194,10 @@ export default async function TaxonomyBrandsPage({
   return (
     <div className="space-y-6">
       <BrandManagementNav active="brands" />
+      <BrandBulkFeatureControl
+        activeBrands={activeCount}
+        brandOptions={brands.filter((brand) => brand.active && brand.status === "ACTIVE").map((brand) => ({ id: brand.id, name: brand.name }))}
+      />
       {/* Stats header — consolidated from the old /admin/brands hub */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
@@ -209,7 +220,7 @@ export default async function TaxonomyBrandsPage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <BatchLogoSearchButton />
+          {canManageBrandLogos && <BatchLogoSearchButton />}
           <Link
             href="/admin/brands/new"
             className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#F58220] px-6 text-sm font-bold text-white transition hover:bg-[#ff8c38]"

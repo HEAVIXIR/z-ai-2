@@ -11,6 +11,12 @@ import { publishWanted, fulfillWanted, closeWantedByAdmin, rejectWanted, WantedS
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function normalizeDigits(value: string): string {
+  return value
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+}
+
 interface Params {
   params: Promise<{ id: string }>;
 }
@@ -52,15 +58,61 @@ export async function PATCH(req: Request, { params }: Params) {
     // the moderation gate can be bypassed by setting status=ACTIVE
     // directly. The edit modal's status <select> is display-only now.
     const allowed = [
-      "title", "description", "category", "brandPref", "transaction",
-      "city", "province", "deadline", "verified",
-      "requesterName", "requesterPhone", "adminNotes",
+      "title", "description", "category", "brandPref", "transaction", "intent",
+      "modelName", "quantity", "budgetMin", "budgetMax", "city", "province",
+      "deadline", "expiresAt", "verified", "requesterName", "requesterPhone", "adminNotes",
     ];
     for (const k of allowed) {
-      if (k in body) {
-        if (k === "verified") data[k] = Boolean(body[k]);
-        else data[k] = body[k] === undefined ? null : body[k];
+      if (!(k in body)) continue;
+      const value = body[k];
+      if (k === "verified") {
+        data[k] = Boolean(value);
+      } else if (k === "budgetMin" || k === "budgetMax") {
+        if (value === null || value === undefined || value === "") {
+          data[k] = null;
+        } else {
+          const digits = normalizeDigits(String(value)).replace(/[^\d]/g, "");
+          if (!digits) return NextResponse.json({ error: "بودجه باید عدد معتبر باشد." }, { status: 400 });
+          data[k] = BigInt(digits);
+        }
+      } else if (k === "quantity") {
+        if (value === null || value === undefined || value === "") {
+          data[k] = null;
+        } else {
+          const quantity = Number(normalizeDigits(String(value)));
+          if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10000) {
+            return NextResponse.json({ error: "تعداد باید عددی بین ۱ تا ۱۰۰۰۰ باشد." }, { status: 400 });
+          }
+          data[k] = quantity;
+        }
+      } else if (k === "expiresAt") {
+        if (value === null || value === "") data[k] = null;
+        else {
+          const expiresAt = new Date(String(value));
+          if (Number.isNaN(expiresAt.getTime())) return NextResponse.json({ error: "تاریخ انقضا معتبر نیست." }, { status: 400 });
+          data[k] = expiresAt;
+        }
+      } else if (k === "intent" || k === "transaction") {
+        const intent = String(value ?? "").toUpperCase();
+        if (!["SALE", "RENT", "SALE_AND_RENT", "SERVICE_REQUEST"].includes(intent)) {
+          return NextResponse.json({ error: "نوع درخواست معتبر نیست." }, { status: 400 });
+        }
+        data.intent = intent;
+        data.transaction = intent;
+      } else if (k === "requesterPhone") {
+        const phone = normalizeDigits(String(value ?? "").trim()).replace(/[^\d]/g, "");
+        if (phone && !/^0\d{10}$/.test(phone)) {
+          return NextResponse.json({ error: "شماره تماس معتبر نیست." }, { status: 400 });
+        }
+        data[k] = phone || null;
+      } else {
+        data[k] = value === undefined ? null : value;
       }
+    }
+    const nextBudgetMin = "budgetMin" in data ? data.budgetMin : existing.budgetMin;
+    const nextBudgetMax = "budgetMax" in data ? data.budgetMax : existing.budgetMax;
+    if (nextBudgetMin !== null && nextBudgetMax !== null && nextBudgetMin > nextBudgetMax) {
+      return NextResponse.json({ error: "حداقل بودجه نمی‌تواند از حداکثر بودجه بیشتر باشد." }, { status: 400 });
     }
 
     // Actions

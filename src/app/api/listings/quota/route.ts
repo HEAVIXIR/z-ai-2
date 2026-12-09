@@ -1,0 +1,53 @@
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
+import { getListingImagePolicy } from "@/lib/listing-image-policy";
+import { isListingQuotaSchemaUnavailable } from "@/lib/listing-quota-schema";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/** GET /api/listings/quota — authenticated, server-derived monthly quota snapshot. */
+export async function GET() {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "برای مشاهده سهمیه باید وارد شوید." }, { status: 401 });
+
+  try {
+    const now = new Date();
+    const periodStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const periodEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+    const policy = await getListingImagePolicy(user.id);
+    const [ordinaryUsed, featuredUsed] = await Promise.all([
+      db.listingQuotaUsage.count({
+        where: { sellerId: user.id, periodStart, quotaType: "ORDINARY" },
+      }),
+      db.listingQuotaUsage.count({
+        where: { sellerId: user.id, periodStart, quotaType: "FEATURED" },
+      }),
+    ]);
+    const ordinaryLimit = policy.monthlyOrdinaryListings;
+    const featuredLimit = policy.monthlyFeaturedListings;
+    return NextResponse.json({
+      success: true,
+      period: { startsAt: periodStart.toISOString(), endsAt: periodEnd.toISOString(), timeZone: "UTC" },
+      quotas: {
+        ordinary: { limit: ordinaryLimit, used: ordinaryUsed, remaining: Math.max(0, ordinaryLimit - ordinaryUsed) },
+        featured: { limit: featuredLimit, used: featuredUsed, remaining: Math.max(0, featuredLimit - featuredUsed), durationMonths: 1 },
+      },
+      activeListings: { limit: policy.maxListings },
+    }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch (error) {
+    if (isListingQuotaSchemaUnavailable(error)) {
+      return NextResponse.json({
+        success: false,
+        code: "LISTING_QUOTA_SCHEMA_UNAVAILABLE",
+        error: "سامانه سهمیه‌بندی آگهی هنوز در این محیط همگام نشده است.",
+      }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
+    }
+    return NextResponse.json({
+      success: false,
+      code: "LISTING_QUOTA_UNAVAILABLE",
+      error: "دریافت سهمیه آگهی‌ها ناموفق بود.",
+    }, { status: 500, headers: { "Cache-Control": "private, no-store" } });
+  }
+}

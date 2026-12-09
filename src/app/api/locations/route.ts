@@ -2,6 +2,14 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdminPermission } from "@/lib/auth-helpers/require-admin";
 import { checkCsrf } from "@/lib/csrf";
+import {
+  getCachedCities,
+  getCachedCountries,
+  getCachedDefaultLocationBundle,
+  getCachedProvinceByIdentifier,
+  getCachedProvinces,
+  invalidateLocationCache,
+} from "@/lib/location-cache";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,132 +29,78 @@ export const dynamic = "force-dynamic";
    - cities:    [{ id, name, nameEn, provinceId, latitude, longitude }]
    ============================================================ */
 
+const LOCATION_RESPONSE_HEADERS = {
+  "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+};
+
 export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
     const country = (url.searchParams.get("country") ?? "").trim();
     const province = (url.searchParams.get("province") ?? "").trim();
 
-    // Resolve a country identifier (ISO code like "IR" or a record id)
-    // to a single Country row.
-    const resolveCountry = async (raw: string) => {
-      if (!raw) return null;
-      return db.country.findFirst({
-        where: {
-          OR: [{ code: raw }, { id: raw }, { name: raw }],
-        },
-        select: { id: true },
-      });
-    };
-
-    const resolveProvince = async (raw: string) => {
-      if (!raw) return null;
-      return db.province.findFirst({
-        where: { OR: [{ id: raw }, { name: raw }] },
-        select: { id: true },
-      });
-    };
-
-    // Province list (filter by country code/id)
     if (country) {
-      const c = await resolveCountry(country);
-      if (!c) {
-        return NextResponse.json({ provinces: [], country: null });
+      const countries = await getCachedCountries();
+      const code = country.toUpperCase();
+      const matchedCountry = countries.find(
+        (item) => item.id === country || item.code === code || item.name === country,
+      );
+      if (!matchedCountry) {
+        return NextResponse.json(
+          { provinces: [], country: null },
+          { headers: LOCATION_RESPONSE_HEADERS },
+        );
       }
-      const provinces = await db.province.findMany({
-        where: { countryId: c.id },
-        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-        select: {
-          id: true,
-          name: true,
-          nameEn: true,
-          code: true,
-          countryId: true,
-          sortOrder: true,
-        },
-      });
-      return NextResponse.json({ country: c, provinces });
+      const provinces = await getCachedProvinces(matchedCountry.id);
+      return NextResponse.json(
+        { country: { id: matchedCountry.id }, provinces },
+        { headers: LOCATION_RESPONSE_HEADERS },
+      );
     }
 
-    // City list (filter by province id)
     if (province) {
-      const p = await resolveProvince(province);
-      if (!p) {
-        return NextResponse.json({ cities: [], province: null });
+      const matchedProvince = await getCachedProvinceByIdentifier(province);
+      if (!matchedProvince) {
+        return NextResponse.json(
+          { cities: [], province: null },
+          { headers: LOCATION_RESPONSE_HEADERS },
+        );
       }
-      const cities = await db.city.findMany({
-        where: { provinceId: p.id },
-        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-        select: {
-          id: true,
-          name: true,
-          nameEn: true,
-          provinceId: true,
-          latitude: true,
-          longitude: true,
-        },
-      });
-      return NextResponse.json({ province: p, cities });
+      const cities = await getCachedCities(matchedProvince.id);
+      return NextResponse.json(
+        { province: matchedProvince, cities },
+        { headers: LOCATION_RESPONSE_HEADERS },
+      );
     }
 
-    // Initial listing-picker request: return the country options and the
-    // default country's provinces in one HTTP round-trip. This keeps the
-    // existing country/province contract while avoiding a serial browser fetch.
     if (url.searchParams.get("includeDefaultProvinces") === "1") {
-      const countries = await db.country.findMany({
-        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-        select: {
-          id: true,
-          name: true,
-          nameEn: true,
-          code: true,
-          phoneCode: true,
-          sortOrder: true,
+      const { countries, defaultCountry, provinces } =
+        await getCachedDefaultLocationBundle();
+      return NextResponse.json(
+        {
+          countries,
+          country: defaultCountry ? { id: defaultCountry.id } : null,
+          provinces,
         },
-      });
-      const defaultCountry =
-        countries.find((item) => item.code === "IR" || item.name === "ایران") ??
-        countries[0] ??
-        null;
-      const provinces = defaultCountry
-        ? await db.province.findMany({
-            where: { countryId: defaultCountry.id },
-            orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-            select: {
-              id: true,
-              name: true,
-              nameEn: true,
-              code: true,
-              countryId: true,
-              sortOrder: true,
-            },
-          })
-        : [];
-      return NextResponse.json({
-        countries,
-        country: defaultCountry ? { id: defaultCountry.id } : null,
-        provinces,
-      });
+        { headers: LOCATION_RESPONSE_HEADERS },
+      );
     }
 
-    // Default: list all countries
-    const countries = await db.country.findMany({
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      select: {
-        id: true,
-        name: true,
-        nameEn: true,
-        code: true,
-        phoneCode: true,
-        sortOrder: true,
-      },
-    });
-    return NextResponse.json({ countries });
+    const countries = await getCachedCountries();
+    return NextResponse.json({ countries }, { headers: LOCATION_RESPONSE_HEADERS });
   } catch (err: any) {
     return NextResponse.json(
       { error: err?.message ?? "Server error" },
-      { status: 500 },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
     );
+  }
+}
+
+function safelyInvalidateLocationCache(): void {
+  try {
+    invalidateLocationCache();
+  } catch (error) {
+    console.error("[locations] cache invalidation failed:", error);
   }
 }
 
@@ -176,6 +130,7 @@ export async function POST(req: Request) {
           sortOrder: Number(body.sortOrder) || 0,
         },
       });
+      safelyInvalidateLocationCache();
       return NextResponse.json({ ok: true, country });
     }
 
@@ -195,6 +150,7 @@ export async function POST(req: Request) {
           sortOrder: Number(body.sortOrder) || 0,
         },
       });
+      safelyInvalidateLocationCache();
       return NextResponse.json({ ok: true, province });
     }
 
@@ -228,6 +184,7 @@ export async function POST(req: Request) {
           sortOrder: Number(body.sortOrder) || 0,
         },
       });
+      safelyInvalidateLocationCache();
       return NextResponse.json({ ok: true, city });
     }
 

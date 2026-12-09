@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { isAdmin } from "@/lib/authorization";
 import LogoutButton from "./LogoutButton";
 import AdminSidebarNav from "@/components/admin/AdminSidebarNav";
+import AdminNavigationProvider from "@/components/admin/AdminNavigationProvider";
 import { ReactQueryProvider } from "@/components/admin/react-query-provider";
 
 /* =========================================================
@@ -37,6 +38,7 @@ export default async function AdminLayout({
 
   return (
     <ReactQueryProvider>
+      <AdminNavigationProvider>
       <div
         dir="rtl"
         className="min-h-screen bg-zinc-100 text-zinc-900"
@@ -103,7 +105,8 @@ export default async function AdminLayout({
           {children}
         </main>
       </div>
-    </div>
+      </div>
+      </AdminNavigationProvider>
     </ReactQueryProvider>
   );
 }

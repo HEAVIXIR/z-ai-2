@@ -1,54 +1,46 @@
 import Link from "next/link";
-import {
-  Megaphone,
-  Building2,
-  FolderTree,
-  PackageSearch,
-  Users,
-  Gavel,
-  Flag,
-  BookMarked,
-  Brain,
-  HeartPulse,
-  TrendingUp,
-  Settings,
-  Activity,
-  Sparkles,
-} from "lucide-react";
+import { toFa } from "@/lib/format";
+import AdminQuickAccess from "@/components/admin/AdminQuickAccess";
+import { getAdminDashboardSnapshot } from "@/lib/admin/dashboard-snapshot";
 
 export const dynamic = "force-dynamic";
 
+
 /**
- * Lightweight Admin landing page.
+ * The dashboard uses one bounded PostgreSQL snapshot instead of issuing
+ * separate Prisma aggregate/count queries. Transaction destinations remain
+ * exclusively in the permission-filtered Transactions quick-access group.
  *
- * Keep the first authenticated navigation independent from the expensive
- * dashboard snapshot query. Cloudflare telemetry recorded repeated 503 /
- * exceededCpu failures on GET /admin/dashboard.
- *
- * Admin authorization remains enforced by src/app/admin/layout.tsx.
- * Detailed data remains available in the individual admin sections.
+ * Authorization is enforced by src/app/admin/layout.tsx.
  */
 const quickLinks = [
-  { title: "آگهی‌ها", href: "/admin/listings", icon: Megaphone, color: "text-orange-600" },
-  { title: "برندها", href: "/admin/brands", icon: Building2, color: "text-violet-600" },
-  { title: "دسته‌بندی‌ها", href: "/admin/categories", icon: FolderTree, color: "text-blue-600" },
-  { title: "درخواست‌های خرید", href: "/admin/requests", icon: PackageSearch, color: "text-emerald-600" },
-  { title: "پیشنهادها", href: "/admin/offers", icon: Users, color: "text-pink-600" },
-  { title: "RFQ", href: "/admin/rfq", icon: PackageSearch, color: "text-teal-600" },
-  { title: "مزایده", href: "/admin/auctions", icon: Gavel, color: "text-amber-600" },
-  { title: "پرچم‌های ویژگی", href: "/admin/feature-flags", icon: Flag, color: "text-orange-600" },
-  { title: "دیکشنری صنعتی", href: "/admin/dictionary", icon: BookMarked, color: "text-indigo-600" },
-  { title: "دروازه هوش مصنوعی", href: "/admin/ai-gateway", icon: Brain, color: "text-rose-600" },
-  { title: "تحلیل‌گر بازار", href: "/admin/ai-analyst", icon: Sparkles, color: "text-fuchsia-600" },
-  { title: "سلامت کاتالوگ", href: "/admin/catalog-health", icon: HeartPulse, color: "text-red-600" },
-  { title: "موتور رشد", href: "/admin/growth-engine", icon: TrendingUp, color: "text-emerald-600" },
-  { title: "فازهای راه‌اندازی", href: "/admin/launch-phases", icon: Activity, color: "text-blue-600" },
-  { title: "کاربران", href: "/admin/users", icon: Users, color: "text-zinc-600" },
-  { title: "مقالات", href: "/admin/articles", icon: BookMarked, color: "text-purple-600" },
-  { title: "تنظیمات", href: "/admin/settings", icon: Settings, color: "text-zinc-600" },
+  { title: "آگهی‌ها", href: "/admin/listings", icon: "megaphone", color: "text-orange-600" },
+  { title: "خدمات", href: "/admin/services", icon: "wrench", color: "text-emerald-600" },
+  { title: "برندها", href: "/admin/brands", icon: "building", color: "text-violet-600" },
+  { title: "دسته‌بندی‌ها", href: "/admin/categories", icon: "folderTree", color: "text-blue-600" },
+  { title: "پرچم‌های ویژگی", href: "/admin/feature-flags", icon: "flag", color: "text-orange-600" },
+  { title: "دیکشنری صنعتی", href: "/admin/dictionary", icon: "bookMarked", color: "text-indigo-600" },
+  { title: "دروازه هوش مصنوعی", href: "/admin/ai-gateway", icon: "brain", color: "text-rose-600" },
+  { title: "تحلیل‌گر بازار", href: "/admin/ai-analyst", icon: "sparkles", color: "text-fuchsia-600" },
+  { title: "سلامت کاتالوگ", href: "/admin/catalog-health", icon: "heartPulse", color: "text-red-600" },
+  { title: "موتور رشد", href: "/admin/growth-engine", icon: "trendingUp", color: "text-emerald-600" },
+  { title: "فازهای راه‌اندازی", href: "/admin/launch-phases", icon: "activity", color: "text-blue-600" },
+  { title: "کاربران", href: "/admin/users", icon: "users", color: "text-zinc-600" },
+  { title: "مقالات", href: "/admin/articles", icon: "bookMarked", color: "text-purple-600" },
+  { title: "تنظیمات", href: "/admin/settings", icon: "settings", color: "text-zinc-600" },
 ];
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
+  const snapshot = await getAdminDashboardSnapshot();
+  const liveStats = [
+    { label: "کل آگهی‌ها", value: snapshot.totalListings, href: "/admin/listings" },
+    { label: "منتشرشده", value: snapshot.publishedListings, href: "/admin/listings?status=PUBLISHED" },
+    { label: "آگهی ویژه فعال", value: snapshot.featuredListings, href: "/admin/listings?status=PUBLISHED&featured=true" },
+    { label: "کل برندها", value: snapshot.totalBrands, href: "/admin/taxonomy/brands" },
+    { label: "دسته‌های ریشه", value: snapshot.totalCategories, href: "/admin/categories" },
+    { label: "بازدید ثبت‌شده", value: snapshot.totalViews._sum.viewCount, href: "/admin/listings?sort=viewCount" },
+  ];
+
   return (
     <div className="space-y-6">
       <header>
@@ -58,32 +50,51 @@ export default function DashboardPage() {
         </p>
       </header>
 
-      <section
-        aria-label="وضعیت داشبورد"
-        className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-900"
-      >
-        برای پایدار ماندن ورود و نمایش کنترل‌پنل روی Cloudflare، بارگذاری سنگین
-        آمار از صفحه‌ی اولیه جدا شده است. آمار تفصیلی همچنان در بخش‌های مربوط
-        در دسترس است؛ این تغییر هیچ داده یا سطح دسترسی‌ای را تغییر نمی‌دهد.
+      <section aria-label="آمار سامانه" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-3">
+        {liveStats.map((stat) => (
+          <Link key={stat.label} href={stat.href} className="rounded-2xl border border-zinc-200 bg-white p-4 transition hover:border-orange-300 hover:bg-orange-50/40">
+            <div className="text-xs font-bold text-zinc-500">{stat.label}</div>
+            <div className="mt-2 text-2xl font-black tabular-nums text-zinc-900">{toFa(stat.value.toLocaleString("en-US"))}</div>
+          </Link>
+        ))}
       </section>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-4 text-lg font-black text-zinc-900">دسترسی سریع</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {quickLinks.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="group flex min-h-24 flex-col items-center justify-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-center transition hover:border-orange-400 hover:bg-orange-50"
-            >
-              <item.icon className={`h-6 w-6 ${item.color}`} />
-              <span className="text-xs font-bold text-zinc-700 group-hover:text-orange-700">
-                {item.title}
-              </span>
-            </Link>
-          ))}
+      <section aria-label="فعالیت‌های اخیر" className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+          <h2 className="font-bold text-zinc-900">آخرین آگهی‌ها</h2>
+          <ul className="mt-3 space-y-2">
+            {snapshot.recentListings.map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-3 text-sm">
+                <Link href="/admin/listings" className="min-w-0 truncate text-zinc-700 hover:text-orange-600">{item.title}</Link>
+                <span className="shrink-0 text-xs text-zinc-400">{toFa(item.viewCount)}</span>
+              </li>
+            ))}
+            {snapshot.recentListings.length === 0 && <li className="text-sm text-zinc-400">موردی ثبت نشده است.</li>}
+          </ul>
+        </div>
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4">
+          <h2 className="font-bold text-zinc-900">آخرین درخواست‌های خرید و تأمین</h2>
+          <ul className="mt-3 space-y-2">
+            {snapshot.recentRequests.map((item) => (
+              <li key={item.id} className="text-sm">
+                <Link href={`/requests/${item.id}`} className="block truncate text-zinc-700 hover:text-orange-600">{item.title}</Link>
+              </li>
+            ))}
+            {snapshot.recentRequests.length === 0 && <li className="text-sm text-zinc-400">درخواستی ثبت نشده است.</li>}
+          </ul>
         </div>
       </section>
+
+      <AdminQuickAccess quickLinks={quickLinks} />
+
+      <nav aria-label="دسترسی‌های مدیریتی" className="grid gap-3 sm:grid-cols-2">
+        <Link href="/admin/services" className="rounded-2xl border border-zinc-200 bg-white p-4 font-bold text-zinc-800 transition hover:border-emerald-300">
+          مدیریت خدمات
+        </Link>
+        <Link href="/admin/analytics" className="rounded-2xl border border-zinc-200 bg-white p-4 font-bold text-zinc-800 transition hover:border-violet-300">
+          تحلیل و گزارش‌گیری
+        </Link>
+      </nav>
     </div>
   );
 }

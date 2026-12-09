@@ -73,6 +73,9 @@ const INPUT_CLS =
 
 export default function StoreOrdersPage() {
   const [items, setItems] = useState<Order[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(0);
+  const pageSize = 50;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -90,22 +93,32 @@ export default function StoreOrdersPage() {
     setError(null);
     try {
       const params = new URLSearchParams();
+      params.set("limit", String(pageSize));
+      params.set("offset", String(page * pageSize));
       if (q.trim()) params.set("q", q.trim());
       if (statusFilter) params.set("status", statusFilter);
       if (payFilter) params.set("paymentStatus", payFilter);
       const res = await fetch(`/api/admin/store/orders?${params.toString()}`, { cache: "no-store" });
       if (!res.ok) throw new Error("خطا در بارگذاری");
       const json = await res.json();
-      if (json.success) setItems(json.data);
+      if (json.success) {
+        setItems(json.data);
+        setTotal(Number.isFinite(json.total) ? json.total : 0);
+      }
       else throw new Error(json.error || "خطا");
     } catch (e: any) {
       setError(e.message);
     } finally {
       setLoading(false);
     }
-  }, [q, statusFilter, payFilter]);
+  }, [q, statusFilter, payFilter, page, pageSize]);
 
   useEffect(() => { load(); }, [load]);
+
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  useEffect(() => {
+    if (page >= totalPages && page > 0) setPage(totalPages - 1);
+  }, [page, totalPages]);
 
   const openDetail = async (o: Order) => {
     setDetailLoading(true);
@@ -170,16 +183,16 @@ export default function StoreOrdersPage() {
             type="text"
             placeholder="جستجو شماره سفارش یا تلفن مشتری…"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => { setQ(e.target.value); setPage(0); }}
             className={INPUT_CLS}
           />
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={INPUT_CLS}>
+          <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(0); }} className={INPUT_CLS}>
             <option value="">همه وضعیت‌ها</option>
             {ALLOWED_STATUSES.map((s) => (
               <option key={s} value={s}>{STATUS_LABELS[s]}</option>
             ))}
           </select>
-          <select value={payFilter} onChange={(e) => setPayFilter(e.target.value)} className={INPUT_CLS}>
+          <select value={payFilter} onChange={(e) => { setPayFilter(e.target.value); setPage(0); }} className={INPUT_CLS}>
             <option value="">همه پرداخت‌ها</option>
             <option value="UNPAID">پرداخت‌نشده</option>
             <option value="PARTIAL">پرداخت جزئی</option>
@@ -267,6 +280,21 @@ export default function StoreOrdersPage() {
           </table>
         </div>
       </div>
+
+      {!loading && total > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm">
+          <p className="text-zinc-500">
+            نمایش {(page * pageSize + 1).toLocaleString("fa-IR")} تا {Math.min((page + 1) * pageSize, total).toLocaleString("fa-IR")} از {total.toLocaleString("fa-IR")} مورد
+          </p>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setPage(0)} disabled={page === 0} className="rounded-lg border border-zinc-200 px-3 py-1.5 font-bold disabled:opacity-40">ابتدا</button>
+            <button onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page === 0} className="rounded-lg border border-zinc-200 px-3 py-1.5 font-bold disabled:opacity-40">قبلی</button>
+            <span className="min-w-[90px] text-center text-zinc-600">صفحه {(page + 1).toLocaleString("fa-IR")} از {totalPages.toLocaleString("fa-IR")}</span>
+            <button onClick={() => setPage((current) => Math.min(totalPages - 1, current + 1))} disabled={page + 1 >= totalPages} className="rounded-lg border border-zinc-200 px-3 py-1.5 font-bold disabled:opacity-40">بعدی</button>
+            <button onClick={() => setPage(totalPages - 1)} disabled={page + 1 >= totalPages} className="rounded-lg border border-zinc-200 px-3 py-1.5 font-bold disabled:opacity-40">انتها</button>
+          </div>
+        </div>
+      )}
 
       {/* Detail modal */}
       {detail && (

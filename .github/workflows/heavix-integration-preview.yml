@@ -9,12 +9,12 @@ on:
       - "prisma/**"
       - "public/**"
       - "scripts/**"
+      - "!scripts/e2e/**"
       - "package.json"
       - "bun.lock"
       - "next.config.ts"
       - "open-next.config.ts"
       - "wrangler.jsonc"
-      - ".github/workflows/heavix-integration-preview.yml"
   workflow_dispatch:
 
 permissions:
@@ -362,6 +362,92 @@ jobs:
             echo "- Taxonomy API HTTP: ${taxonomy_code:-000}"
             echo "- Taxonomy contract: 14 roots / 6–7 transactions / 9 services / 16 industries"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify Preview database cluster and the reported listing record
+        shell: bash
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.preview_url }}
+          HEAVIX_EXPECTED_SYSTEM_IDENTIFIER: "7701427422680793119"
+        run: |
+          set -euo pipefail
+          test -n "$HEAVIX_EXPECTED_SYSTEM_IDENTIFIER" || {
+            echo "::error::canonical Preview Postgres system identifier is required for the Preview-only cluster check."
+            exit 1
+          }
+          echo "::add-mask::$HEAVIX_EXPECTED_SYSTEM_IDENTIFIER"
+          status="$(curl -sS --max-time 30 -o "$RUNNER_TEMP/heavix-preview-db-identity.json" -w "%{http_code}" -H "x-heavix-b2-token: $HEAVIX_B2_PROBE_TOKEN" "$PREVIEW_URL/api/internal/diagnostics/listing-lookup" || true)"
+          echo "HEAVIX_PREVIEW_DB_IDENTITY_HTTP=$status"
+          if [ "$status" != "200" ]; then
+            cat "$RUNNER_TEMP/heavix-preview-db-identity.json" 2>/dev/null || true
+            echo "::error::Preview database identity diagnostic failed (HTTP ${status:-000})."
+            exit 1
+          fi
+          node <<'NODE'
+          const fs = require("node:fs");
+          const result = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/heavix-preview-db-identity.json", "utf8"));
+          const summary = {
+            systemIdentifierMatchesExpected: result.systemIdentifier === process.env.HEAVIX_EXPECTED_SYSTEM_IDENTIFIER,
+            listingFound: result.listingFound === true,
+            status: result.status ?? null,
+            listingType: result.listingType ?? null,
+          };
+          console.log(JSON.stringify(summary, null, 2));
+          if (!summary.systemIdentifierMatchesExpected || !summary.listingFound ||
+              summary.status !== "PUBLISHED" || summary.listingType !== "SALE") {
+            console.error("Preview Worker database cluster or known listing record does not match the canonical App Preview database.");
+            process.exit(1);
+          }
+          NODE
+          echo "PASS: Preview Worker is connected to the canonical App Preview Postgres cluster and resolves the published SALE listing."
+          echo "- Preview DB identity: canonical App Preview cluster and listing record verified" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify the reported public listing detail route (3 independent requests)
+        shell: bash
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.preview_url }}
+        run: |
+          set -euo pipefail
+          listing_path="/listings/%D9%81%D8%B1%D9%88%D8%B4-%D9%88%DB%8C%DA%98%D9%87-%DA%A9%D8%A7%D9%85%DB%8C%D9%88%D9%86-%D9%88-%DA%A9%D8%B4%D9%86%D8%AF%D9%87"
+          for attempt in 1 2 3; do
+            output="$RUNNER_TEMP/heavix-reported-listing-$attempt.html"
+            listing_code="$(curl -sS --max-time 30 -H "Cache-Control: no-cache" -o "$output" -w '%{http_code}' "$PREVIEW_URL$listing_path" || true)"
+            echo "HEAVIX_PREVIEW_REPORTED_LISTING_HTTP_ATTEMPT_$attempt=$listing_code"
+            if [ "$listing_code" != "200" ]; then
+              echo "::error::The reported published listing detail route must return HTTP 200 on all three independent requests (attempt $attempt returned ${listing_code:-000})."
+              tail -c 2000 "$output" 2>/dev/null || true
+              exit 1
+            fi
+          done
+          node <<'NODE'
+          const fs = require("node:fs");
+          const checks = [1, 2, 3].map((attempt) => {
+            const html = fs.readFileSync(process.env.RUNNER_TEMP + `/heavix-reported-listing-${attempt}.html`, "utf8");
+            const body = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? html;
+            const visibleText = body
+              .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+              .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+              .replace(/<[^>]+>/g, " ")
+              .replace(/&nbsp;|&#160;/gi, " ")
+              .replace(/\s+/g, " ")
+              .trim();
+            return {
+              attempt,
+              hasListingTitleInBody: visibleText.includes("فروش ویژه کامیون و کشنده"),
+              hasVisibleNotFoundMessage: visibleText.includes("This page could not be found"),
+              // Next can serialize this marker in its Flight payload even when
+              // the visible page is valid; retain it for diagnostics, not gating.
+              fallbackMarkerInHtml: html.includes("NEXT_HTTP_ERROR_FALLBACK;404"),
+              bytes: Buffer.byteLength(html),
+            };
+          });
+          console.log(JSON.stringify(checks, null, 2));
+          if (checks.some((check) => !check.hasListingTitleInBody || check.hasVisibleNotFoundMessage)) {
+            console.error("One or more requests did not render the expected published listing body.");
+            process.exit(1);
+          }
+          NODE
+          echo "PASS: the reported published listing detail route rendered expected content on 3/3 independent requests."
+          echo "- Reported listing detail: HTTP 200 and expected title on 3/3 requests" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run one-object B2 PUT/GET/DELETE round-trip
         shell: bash

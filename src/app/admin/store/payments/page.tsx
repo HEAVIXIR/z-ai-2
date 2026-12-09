@@ -48,6 +48,9 @@ const STATUS_CLS: Record<string, string> = {
 
 export default function StorePaymentsPage() {
   const [items, setItems] = useState<Payment[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(0);
+  const pageSize = 50;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState("");
@@ -61,22 +64,32 @@ export default function StorePaymentsPage() {
     setError(null);
     try {
       const params = new URLSearchParams();
+      params.set("limit", String(pageSize));
+      params.set("offset", String(page * pageSize));
       if (q.trim()) params.set("q", q.trim());
       if (statusFilter) params.set("status", statusFilter);
       if (methodFilter) params.set("method", methodFilter);
       const res = await fetch(`/api/admin/store/payments?${params.toString()}`, { cache: "no-store" });
       if (!res.ok) throw new Error("خطا در بارگذاری");
       const json = await res.json();
-      if (json.success) setItems(json.data);
+      if (json.success) {
+        setItems(json.data);
+        setTotal(Number.isFinite(json.total) ? json.total : 0);
+      }
       else throw new Error(json.error || "خطا");
     } catch (e: any) {
       setError(e.message);
     } finally {
       setLoading(false);
     }
-  }, [q, statusFilter, methodFilter]);
+  }, [q, statusFilter, methodFilter, page, pageSize]);
 
   useEffect(() => { load(); }, [load]);
+
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  useEffect(() => {
+    if (page >= totalPages && page > 0) setPage(totalPages - 1);
+  }, [page, totalPages]);
 
   const updateStatus = async (p: Payment, status: "APPROVED" | "REJECTED") => {
     if (!confirm(`تغییر وضعیت پرداخت به «${status === "APPROVED" ? "تأییدشده" : "ردشده"}»؟`)) return;
@@ -130,17 +143,17 @@ export default function StorePaymentsPage() {
             type="text"
             placeholder="جستجوی کد پیگیری، نام پرداخت‌کننده، شماره سفارش…"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => { setQ(e.target.value); setPage(0); }}
             className={INPUT_CLS}
           />
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={INPUT_CLS}>
+          <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(0); }} className={INPUT_CLS}>
             <option value="">همه وضعیت‌ها</option>
             <option value="PENDING">در انتظار بررسی</option>
             <option value="APPROVED">تأییدشده</option>
             <option value="REJECTED">ردشده</option>
             <option value="REFUNDED">بازگشت‌خورده</option>
           </select>
-          <select value={methodFilter} onChange={(e) => setMethodFilter(e.target.value)} className={INPUT_CLS}>
+          <select value={methodFilter} onChange={(e) => { setMethodFilter(e.target.value); setPage(0); }} className={INPUT_CLS}>
             <option value="">همه روش‌ها</option>
             <option value="CARD">کارت به کارت</option>
             <option value="GATEWAY">درگاه آنلاین</option>
@@ -257,6 +270,21 @@ export default function StorePaymentsPage() {
           </table>
         </div>
       </div>
+
+      {!loading && total > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm">
+          <p className="text-zinc-500">
+            نمایش {(page * pageSize + 1).toLocaleString("fa-IR")} تا {Math.min((page + 1) * pageSize, total).toLocaleString("fa-IR")} از {total.toLocaleString("fa-IR")} مورد
+          </p>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setPage(0)} disabled={page === 0} className="rounded-lg border border-zinc-200 px-3 py-1.5 font-bold disabled:opacity-40">ابتدا</button>
+            <button onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page === 0} className="rounded-lg border border-zinc-200 px-3 py-1.5 font-bold disabled:opacity-40">قبلی</button>
+            <span className="min-w-[90px] text-center text-zinc-600">صفحه {(page + 1).toLocaleString("fa-IR")} از {totalPages.toLocaleString("fa-IR")}</span>
+            <button onClick={() => setPage((current) => Math.min(totalPages - 1, current + 1))} disabled={page + 1 >= totalPages} className="rounded-lg border border-zinc-200 px-3 py-1.5 font-bold disabled:opacity-40">بعدی</button>
+            <button onClick={() => setPage(totalPages - 1)} disabled={page + 1 >= totalPages} className="rounded-lg border border-zinc-200 px-3 py-1.5 font-bold disabled:opacity-40">انتها</button>
+          </div>
+        </div>
+      )}
 
       {toast && (
         <div className="fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-xl bg-zinc-900 px-5 py-3 text-sm font-medium text-white shadow-lg">

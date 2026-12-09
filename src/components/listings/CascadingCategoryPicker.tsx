@@ -14,6 +14,8 @@ export type CategoryPathItem = {
 type Props = {
   roots: CategoryPathItem[];
   value: string;
+  transactionType: string;
+  wantedIntent?: string;
   selectedPath?: CategoryPathItem[];
   onChange: (id: string, path: CategoryPathItem[]) => void;
 };
@@ -21,6 +23,8 @@ type Props = {
 export default function CascadingCategoryPicker({
   roots,
   value,
+  transactionType,
+  wantedIntent,
   selectedPath,
   onChange,
 }: Props) {
@@ -138,31 +142,34 @@ export default function CascadingCategoryPicker({
           <section key={level} className={level > 0 ? "border-t border-white/10 pt-5" : ""}>
             <label className="mb-2 block text-xs font-bold text-white/60">{title}</label>
             <div className="flex flex-wrap gap-2">
-              {options.map((option) => (
-                <button
-                  key={option.id}
-                  type="submit"
-                  name="selectCategoryPath"
-                  value={[...path.slice(0, level), option].map((item) => item.id).join(",")}
-                  onClick={(event) => {
-                    // When hydrated, keep the interaction local. Before hydration,
-                    // the native GET form submits this path for server restoration.
-                    event.preventDefault();
-                    void select(option, level);
-                  }}
-                  aria-pressed={selectedId === option.id}
-                  data-category-name={option.name}
-                  data-category-id={option.id}
-                  className={`rounded-xl border px-4 py-2.5 text-xs font-bold transition ${
-                    selectedId === option.id
-                      ? "border-[#F58220] bg-[#F58220]/15 text-[#F58220]"
-                      : "border-white/10 bg-black/30 text-white/65 hover:border-white/25 hover:text-white"
-                  }`}
-                >
-                  {level === 0 && option.icon ? <span className="ml-1">{option.icon}</span> : null}
-                  {option.name}
-                </button>
-              ))}
+              {options.map((option) => {
+                const isSelected = selectedId === option.id;
+                const pathIds = [...path.slice(0, level), option].map((item) => item.id).join(",");
+                // Build a real href so the category link works without JavaScript.
+                // The native GET form submits selectCategoryPath for server restoration.
+                const href = `?step=2&transactionType=${encodeURIComponent(transactionType)}${wantedIntent ? `&wantedIntent=${encodeURIComponent(wantedIntent)}` : ""}&selectCategoryPath=${encodeURIComponent(pathIds)}`;
+                return (
+                  <a
+                    key={option.id}
+                    href={href}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      void select(option, level);
+                    }}
+                    aria-pressed={isSelected}
+                    data-category-name={option.name}
+                    data-category-id={option.id}
+                    className={`rounded-xl border px-4 py-2.5 text-xs font-bold transition cursor-pointer ${
+                      isSelected
+                        ? "border-[#F58220] bg-[#F58220]/15 text-[#F58220]"
+                        : "border-white/10 bg-black/30 text-white/65 hover:border-white/25 hover:text-white"
+                    }`}
+                  >
+                    {level === 0 && option.icon ? <span className="ml-1">{option.icon}</span> : null}
+                    {option.name}
+                  </a>
+                );
+              })}
             </div>
             {loadingParent && path[level]?.id === loadingParent && (
               <p className="mt-2 flex items-center gap-2 text-xs text-white/45">

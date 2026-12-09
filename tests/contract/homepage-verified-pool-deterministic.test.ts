@@ -20,7 +20,9 @@ describe("homepage verified-section — configured query contract", () => {
 
   it("applies the verified-only admin setting with a safe true default", () => {
     expect(pageSource).toContain("const verifiedOnlyFlag = siteSettings?.verifiedSectionVerifiedOnly ?? true");
-    expect(pageSource).toContain("...(verifiedOnlyFlag ? { verified: true } : {})");
+    expect(pageSource).toContain("getCachedVerifiedHomepageRows(verifiedOnlyFlag)");
+    expect(pageSource).toContain("async (verifiedOnly: boolean)");
+    expect(pageSource).toContain("...(verifiedOnly ? { verified: true } : {})");
     expect(pageSource).toContain("take: 8");
   });
 

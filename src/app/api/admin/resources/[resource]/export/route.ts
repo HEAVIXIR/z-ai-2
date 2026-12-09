@@ -26,6 +26,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import '@/lib/admin/resource-index';
 import { executeExport } from '@/lib/admin/bulk-export-engine';
 import { requireAdmin } from '@/lib/admin-guard';
+import { hasInternalStaffRole } from '@/lib/company-admin-guard';
 import { can, isAdmin } from '@/lib/authorization';
 import { registry } from '@/lib/admin/resource-registry';
 import type { TenantAccessContext } from '@/lib/admin/tenant-scope';
@@ -61,6 +62,9 @@ export async function GET(req: NextRequest, { params }: Params) {
 
   const [user, authError] = await requireAdmin(exportPerm);
   if (authError) return authError;
+  if (config.staffOnly && !(await hasInternalStaffRole(user?.id))) {
+    return NextResponse.json({ error: 'Forbidden: internal staff access required' }, { status: 403 });
+  }
 
   const url = new URL(req.url);
   const format = (url.searchParams.get('format') || 'csv') as 'csv' | 'json';

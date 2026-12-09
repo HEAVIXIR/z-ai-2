@@ -6,7 +6,7 @@ const read = (relativePath: string) =>
   readFileSync(path.join(process.cwd(), relativePath), "utf8");
 
 describe("HEAVIX listing wizard end-to-end source contract", () => {
-  it("keeps the complete seven-step path and gates progression on step-specific data", () => {
+  it("keeps the complete eight-step path and gates progression on step-specific data", () => {
     const page = read("src/app/listings/new/NewListingWizard.tsx");
     expect(page).toContain('const STEP_LABELS = [');
     for (const marker of [
@@ -17,6 +17,9 @@ describe("HEAVIX listing wizard end-to-end source contract", () => {
       '"موقعیت"',
       '"جزئیات"',
       '"تکمیل"',
+      '"اشتراک و پرداخت"',
+      '"ثبت آگهی و پرداخت اشتراک"',
+      '"ثبت نهایی آگهی رایگان"',
     ]) expect(page).toContain(marker);
 
     for (const step of [1, 2, 3, 4, 5, 6]) {
@@ -25,7 +28,7 @@ describe("HEAVIX listing wizard end-to-end source contract", () => {
     expect(page).toContain("return attributesLoaded && (isServiceFlow || attributeDefs.length > 0) && Object.keys(errs).length === 0;");
     expect(page).toContain("فرم فنی اختصاصی این دسته‌بندی هنوز به کاتالوگ فعال متصل نشده است");
     expect(page).toContain("if (imagesUploading) return false");
-    expect(page).toContain("const next = () => canProceed() && setStep((s) => Math.min(7, s + 1))");
+    expect(page).toContain("const next = () => canProceed() && setStep((s) => Math.min(8, s + 1))");
   });
 
   it("routes each demand and supply transaction to its canonical API and carries the review payload", () => {

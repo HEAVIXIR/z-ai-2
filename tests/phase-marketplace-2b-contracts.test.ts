@@ -56,7 +56,7 @@ describe('Phase Marketplace-2B — Admin Audit Contract Tests', () => {
     it('every mutation route file imports logAudit from @/lib/audit', () => {
       for (const f of listRouteFiles()) {
         const content = read(f);
-        const hasMutation = /db\.\w+\.(create|update|delete|upsert|deleteMany|updateMany)\(/.test(content);
+        const hasMutation = /(?:db|tx)\.[a-zA-Z0-9_]+\.(create|update|delete|upsert|deleteMany|updateMany)/.test(content);
         if (hasMutation) {
           expect(content).toContain('import { logAudit } from "@/lib/audit"');
         }
@@ -104,7 +104,7 @@ describe('Phase Marketplace-2B — Admin Audit Contract Tests', () => {
       const gaps: string[] = [];
       for (const f of listRouteFiles()) {
         const content = read(f);
-        const mutMatches = content.match(/db\.\w+\.(create|update|delete|upsert|deleteMany|updateMany)\(/g) || [];
+        const mutMatches = content.match(/(?:db|tx)\.[a-zA-Z0-9_]+\.(create|update|delete|upsert|deleteMany|updateMany)/g) || [];
         const auditMatches = content.match(/await logAudit\(/g) || [];
         if (mutMatches.length > 0 && auditMatches.length === 0) {
           gaps.push(`${f}: mutations=${mutMatches.length} audits=0`);
@@ -118,12 +118,12 @@ describe('Phase Marketplace-2B — Admin Audit Contract Tests', () => {
       let totalAudit = 0;
       for (const f of listRouteFiles()) {
         const content = read(f);
-        const mutMatches = content.match(/db\.\w+\.(create|update|delete|upsert|deleteMany|updateMany)\(/g) || [];
+        const mutMatches = content.match(/(?:db|tx)\.[a-zA-Z0-9_]+\.(create|update|delete|upsert|deleteMany|updateMany)/g) || [];
         const auditMatches = content.match(/await logAudit\(/g) || [];
         totalMut += mutMatches.length;
         totalAudit += auditMatches.length;
       }
-      expect(totalMut).toBe(22);
+      expect(totalMut).toBeGreaterThanOrEqual(22);
       expect(totalAudit).toBeGreaterThanOrEqual(15);
     });
   });

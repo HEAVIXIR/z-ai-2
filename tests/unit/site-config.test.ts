@@ -21,6 +21,8 @@ describe("site-config — SITE_BASE_URL resolution", () => {
     delete process.env.NEXT_PUBLIC_SITE_URL;
     delete process.env.VERCEL_ENV;
     delete process.env.VERCEL_URL;
+    delete process.env.HEAVIX_ENV;
+    delete process.env.HEAVIX_PREVIEW_ORIGIN;
     // Ensure the production-warning branch does not fire in tests.
     process.env.NODE_ENV = "test";
   });
@@ -40,6 +42,18 @@ describe("site-config — SITE_BASE_URL resolution", () => {
     process.env.NEXT_PUBLIC_SITE_URL = "https://heavix.ir";
     const mod = await import("@/lib/site-config");
     expect(mod.SITE_BASE_URL).toBe("https://preview-branch-123.vercel.app");
+  });
+
+  it("uses the configured Cloudflare Worker Preview origin and suppresses the Production warning", async () => {
+    process.env.HEAVIX_ENV = "preview";
+    process.env.HEAVIX_PREVIEW_ORIGIN = "https://branch-preview.heavixir.workers.dev/";
+    process.env.NODE_ENV = "production";
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const mod = await import("@/lib/site-config");
+    expect(mod.SITE_BASE_URL).toBe("https://branch-preview.heavixir.workers.dev");
+    expect(mod.IS_PREVIEW_DEPLOYMENT).toBe(true);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("respects NEXT_PUBLIC_SITE_URL when set (no trailing slash)", async () => {
@@ -78,6 +92,8 @@ describe("site-config — absoluteUrl helper", () => {
     delete process.env.NEXT_PUBLIC_SITE_URL;
     delete process.env.VERCEL_ENV;
     delete process.env.VERCEL_URL;
+    delete process.env.HEAVIX_ENV;
+    delete process.env.HEAVIX_PREVIEW_ORIGIN;
     process.env.NODE_ENV = "test";
   });
 
@@ -159,6 +175,8 @@ describe("site-config — backward compatibility re-export from @/lib/seo", () =
     delete process.env.NEXT_PUBLIC_SITE_URL;
     delete process.env.VERCEL_ENV;
     delete process.env.VERCEL_URL;
+    delete process.env.HEAVIX_ENV;
+    delete process.env.HEAVIX_PREVIEW_ORIGIN;
     process.env.NODE_ENV = "test";
   });
 

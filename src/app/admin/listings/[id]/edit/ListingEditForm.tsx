@@ -47,6 +47,12 @@ import LocationPicker, {
      • "تمدید آگهی" (extend) — sets publishedAt = now
    ============================================================ */
 
+function toLocalDateTimeInput(value: string | null | undefined): string {
+  if (!value) return "";
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
 export type InitialListing = {
   id: string;
   slug: string;
@@ -71,6 +77,7 @@ export type InitialListing = {
   brandId: string;
   brandName: string;
   categoryId: string;
+  categoryName: string;
   modelId: string;
   publishedAt: string | null;
   expiresAt: string | null;
@@ -79,6 +86,18 @@ export type InitialListing = {
   countryId: string;
   provinceId: string;
   cityId: string;
+  locationLatitude: number | null;
+  locationLongitude: number | null;
+  serviceTypeId: string;
+  rentalPeriod: string | null;
+  deposit: string | null;
+  minimumRentalPeriod: number | null;
+  operatorIncluded: boolean;
+  fuelIncluded: boolean;
+  transportIncluded: boolean;
+  availabilityStart: string | null;
+  availabilityEnd: string | null;
+  auction?: { id: string; startPrice: string; reservePrice: string | null; minIncrement: string; startDate: string; endDate: string; status: string } | null;
   productId: string;
   productCanonicalName: string;
   images: {
@@ -193,6 +212,7 @@ export default function ListingEditForm({
   // ── Brand typeahead ──
   const [brandId, setBrandId] = useState(initial.brandId);
   const [brandQuery, setBrandQuery] = useState(initial.brandName);
+  const [selectedBrandName, setSelectedBrandName] = useState(initial.brandName);
   const [brandResults, setBrandResults] = useState<BrandSuggestion[]>([]);
   const [brandOpen, setBrandOpen] = useState(false);
   const brandWrapRef = useRef<HTMLDivElement>(null);
@@ -203,6 +223,8 @@ export default function ListingEditForm({
 
   // ── Transaction types ──
   const [transactionTypes, setTransactionTypes] = useState<TransactionType[]>([]);
+  const [serviceTypes, setServiceTypes] = useState<Array<{ id: string; key: string; nameFa: string }>>([]);
+  const [serviceTypeId, setServiceTypeId] = useState(initial.serviceTypeId);
 
   // ── Locations (legacy string fields) ──
   const [provinces, setProvinces] = useState<ProvinceOption[]>([]);
@@ -216,7 +238,30 @@ export default function ListingEditForm({
     countryId: initial.countryId,
     provinceId: initial.provinceId,
     cityId: initial.cityId,
+    latitude: initial.locationLatitude === null ? "" : String(initial.locationLatitude),
+    longitude: initial.locationLongitude === null ? "" : String(initial.locationLongitude),
   });
+  const [rental, setRental] = useState({
+    rentalPeriod: initial.rentalPeriod ?? "",
+    deposit: initial.deposit ?? "",
+    minimumRentalPeriod: initial.minimumRentalPeriod === null ? "" : String(initial.minimumRentalPeriod),
+    operatorIncluded: initial.operatorIncluded,
+    fuelIncluded: initial.fuelIncluded,
+    transportIncluded: initial.transportIncluded,
+    availabilityStart: initial.availabilityStart?.slice(0, 10) ?? "",
+    availabilityEnd: initial.availabilityEnd?.slice(0, 10) ?? "",
+  });
+  const setRentalField = (key: keyof typeof rental, value: string | boolean) =>
+    setRental((current) => ({ ...current, [key]: value }));
+  const [auction, setAuction] = useState({
+    startPrice: initial.auction?.startPrice ?? initial.price,
+    reservePrice: initial.auction?.reservePrice ?? "",
+    minIncrement: initial.auction?.minIncrement ?? "",
+    startDate: toLocalDateTimeInput(initial.auction?.startDate),
+    endDate: toLocalDateTimeInput(initial.auction?.endDate),
+  });
+  const setAuctionField = (key: keyof typeof auction, value: string) =>
+    setAuction((current) => ({ ...current, [key]: value }));
   const [productId, setProductId] = useState(initial.productId);
   const [productQuery, setProductQuery] = useState(initial.productCanonicalName);
   const [productResults, setProductResults] = useState<ProductOption[]>([]);
@@ -243,10 +288,11 @@ export default function ListingEditForm({
   useEffect(() => {
     (async () => {
       try {
-        const [catRes, txRes, locRes] = await Promise.all([
-          fetch("/api/taxonomy/categories?layer=CATALOG", { cache: "no-store" }),
+        const [catRes, txRes, locRes, serviceRes] = await Promise.all([
+          fetch("/api/taxonomy/categories?layer=CATALOG&maxLevel=2&compact=1", { cache: "no-store" }),
           fetch("/api/transaction-types", { cache: "no-store" }),
           fetch("/api/locations?country=IR", { cache: "no-store" }),
+          fetch("/api/service-types", { cache: "no-store" }),
         ]);
         const catJson = await catRes.json();
         const flat: CategoryOption[] = (catJson.flat ?? []).map((c: any) => ({
@@ -263,6 +309,8 @@ export default function ListingEditForm({
 
         const locJson = await locRes.json();
         setProvinces(locJson.provinces ?? []);
+        const serviceJson = await serviceRes.json();
+        setServiceTypes(serviceJson.types ?? []);
       } catch {
         /* non-fatal */
       }
@@ -334,6 +382,7 @@ export default function ListingEditForm({
   const pickBrand = (b: BrandSuggestion) => {
     setBrandId(b.id);
     setBrandQuery(b.name);
+    setSelectedBrandName(b.name);
     setBrandOpen(false);
     setModelId("");
     setModels([]);
@@ -555,6 +604,49 @@ export default function ListingEditForm({
     setError(null);
     setSuccess(null);
     try {
+      if (!title.trim()) {
+        setError("عنوان آگهی الزامی است.");
+        setSaving(false);
+        return;
+      }
+      if (listingType === "RENT") {
+        if (!rental.rentalPeriod) {
+          setError("دوره اجاره را انتخاب کنید.");
+          setSaving(false);
+          return;
+        }
+        if (rental.minimumRentalPeriod && (!Number.isInteger(Number(rental.minimumRentalPeriod)) || Number(rental.minimumRentalPeriod) < 1)) {
+          setError("حداقل مدت اجاره باید عدد صحیح مثبت باشد.");
+          setSaving(false);
+          return;
+        }
+        if (rental.availabilityStart && rental.availabilityEnd &&
+            new Date(rental.availabilityEnd).getTime() <= new Date(rental.availabilityStart).getTime()) {
+          setError("پایان دسترس‌پذیری باید پس از شروع آن باشد.");
+          setSaving(false);
+          return;
+        }
+      }
+      if (listingType === "AUCTION") {
+        const start = Number(auction.startPrice || price);
+        const increment = Number(auction.minIncrement);
+        const reserve = auction.reservePrice ? Number(auction.reservePrice) : null;
+        if (!Number.isSafeInteger(start) || start <= 0 || !Number.isSafeInteger(increment) || increment <= 0 || (reserve !== null && (!Number.isSafeInteger(reserve) || reserve < start))) {
+          setError("قیمت پایه و حداقل افزایش مزایده باید مثبت باشند و قیمت ذخیره کمتر از قیمت پایه نباشد.");
+          setSaving(false);
+          return;
+        }
+        if (!auction.startDate || !auction.endDate || new Date(auction.endDate).getTime() <= new Date(auction.startDate).getTime()) {
+          setError("زمان شروع و پایان مزایده را به‌درستی وارد کنید.");
+          setSaving(false);
+          return;
+        }
+      }
+      if ((listingType === "SERVICE_REQUEST" || listingType === "SERVICE_OFFER") && !serviceTypeId) {
+        setError("نوع خدمت را انتخاب کنید.");
+        setSaving(false);
+        return;
+      }
       const payload: any = {
         title: title.trim(),
         shortDesc: shortDesc.trim() || null,
@@ -582,6 +674,24 @@ export default function ListingEditForm({
         provinceId: locationValue.provinceId || null,
         cityId: locationValue.cityId || null,
         productId: productId || null,
+        serviceTypeId: serviceTypeId || null,
+        locationLatitude: locationValue.latitude?.trim() ? Number(locationValue.latitude) : null,
+        locationLongitude: locationValue.longitude?.trim() ? Number(locationValue.longitude) : null,
+        rentalPeriod: listingType === "RENT" ? rental.rentalPeriod || null : null,
+        deposit: listingType === "RENT" ? (rental.deposit || null) : null,
+        minimumRentalPeriod: listingType === "RENT" ? (rental.minimumRentalPeriod || null) : null,
+        operatorIncluded: listingType === "RENT" ? rental.operatorIncluded : false,
+        fuelIncluded: listingType === "RENT" ? rental.fuelIncluded : false,
+        transportIncluded: listingType === "RENT" ? rental.transportIncluded : false,
+        availabilityStart: listingType === "RENT" && rental.availabilityStart ? new Date(`${rental.availabilityStart}T00:00:00.000Z`).toISOString() : null,
+        availabilityEnd: listingType === "RENT" && rental.availabilityEnd ? new Date(`${rental.availabilityEnd}T23:59:59.000Z`).toISOString() : null,
+        auction: listingType === "AUCTION" ? {
+          startPrice: String(auction.startPrice || price),
+          reservePrice: auction.reservePrice || null,
+          minIncrement: auction.minIncrement,
+          startDate: new Date(auction.startDate).toISOString(),
+          endDate: new Date(auction.endDate).toISOString(),
+        } : null,
       };
       if (isAdmin) {
         payload.adminNotes = adminNotes || null;
@@ -637,12 +747,29 @@ export default function ListingEditForm({
     setExtending(false);
   };
 
+  const isRent = listingType === "RENT";
+  const isAuction = listingType === "AUCTION";
+  const isServiceTransaction = listingType === "SERVICE_REQUEST" || listingType === "SERVICE_OFFER";
+
   // ── UI helpers ──
   const inputCls =
     "h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-800 outline-none transition focus:border-[#F58220] focus:bg-white";
   const labelCls = "mb-1.5 block text-xs font-bold text-zinc-600";
 
-  const rootCategories = categories.filter((c) => !c.parentId);
+  const categoryById = new Map<string, CategoryOption>(
+    categories.map((category) => [category.id, category] as const),
+  );
+  const getCategoryLabel = (category: CategoryOption) => {
+    const names: string[] = [];
+    const visited = new Set<string>();
+    let current: CategoryOption | undefined = category;
+    while (current && !visited.has(current.id)) {
+      visited.add(current.id);
+      names.unshift(current.name);
+      current = current.parentId ? categoryById.get(current.parentId) : undefined;
+    }
+    return names.join(" › ");
+  };
 
   return (
     <div className="space-y-6">
@@ -682,7 +809,7 @@ export default function ListingEditForm({
             تمدید آگهی
           </button>
           <a
-            href={`/admin/reels?listing=${listing.id}`}
+            href={`/admin/reels?listing=${initial.id}`}
             className="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-4 py-2 text-xs font-bold text-purple-700 transition hover:bg-purple-100"
           >
             <Film className="h-3.5 w-3.5" />
@@ -755,18 +882,16 @@ export default function ListingEditForm({
                   className={inputCls}
                 >
                   <option value="">— انتخاب کنید —</option>
-                  {rootCategories.map((c) => (
-                    <optgroup key={c.id} label={c.name}>
-                      <option value={c.id}>{c.name} (ریشه)</option>
-                      {categories
-                        .filter((ch) => ch.parentId === c.id)
-                        .map((ch) => (
-                          <option key={ch.id} value={ch.id}>
-                            {c.name} › {ch.name}
-                          </option>
-                        ))}
-                    </optgroup>
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {getCategoryLabel(category)}
+                    </option>
                   ))}
+                  {categoryId && !categories.some((category) => category.id === categoryId) && (
+                    <option value={categoryId}>
+                      {initial.categoryName || "دسته ذخیره‌شده (در فهرست فعلی موجود نیست)"}
+                    </option>
+                  )}
                 </select>
               </div>
 
@@ -778,8 +903,20 @@ export default function ListingEditForm({
                   <input
                     value={brandQuery}
                     onChange={(e) => {
-                      setBrandQuery(e.target.value);
-                      if (!e.target.value.trim()) setBrandId("");
+                      const nextQuery = e.target.value;
+                      setBrandQuery(nextQuery);
+                      if (nextQuery.trim() !== selectedBrandName.trim()) {
+                        setBrandId("");
+                        setSelectedBrandName("");
+                        setBrandOpen(false);
+                        setBrandResults([]);
+                        setModelId("");
+                        setModels([]);
+                      }
+                      if (!nextQuery.trim()) {
+                        setBrandOpen(false);
+                        setBrandResults([]);
+                      }
                     }}
                     onFocus={() => brandResults.length > 0 && setBrandOpen(true)}
                     className={`${inputCls} pr-9`}
@@ -787,6 +924,12 @@ export default function ListingEditForm({
                     dir="rtl"
                   />
                 </div>
+                {brandId && selectedBrandName && (
+                  <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700" role="status">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    برند ذخیره‌شده: {selectedBrandName}
+                  </div>
+                )}
                 {brandOpen && brandResults.length > 0 && (
                   <div className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-xl border border-zinc-200 bg-white shadow-xl">
                     {brandResults.map((b) => (
@@ -939,6 +1082,58 @@ export default function ListingEditForm({
               </div>
             </div>
           </section>
+
+          {isServiceTransaction && (
+            <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+              <h2 className="mb-4 text-sm font-black text-zinc-900">نوع خدمت</h2>
+              <label className={labelCls}>خدمت موردنظر *</label>
+              <select value={serviceTypeId} onChange={(e) => setServiceTypeId(e.target.value)} className={inputCls} required>
+                <option value="">— انتخاب کنید —</option>
+                {serviceTypes.map((item) => <option key={item.id} value={item.id}>{item.nameFa}</option>)}
+                {serviceTypeId && !serviceTypes.some((item) => item.id === serviceTypeId) && <option value={serviceTypeId}>نوع خدمت ذخیره‌شده</option>}
+              </select>
+            </section>
+          )}
+
+          {isAuction && (
+            <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+              <h2 className="mb-4 text-sm font-black text-zinc-900">جزئیات مزایده</h2>
+              {initial.auction?.status && initial.auction.status !== "SCHEDULED" && (
+                <p className="mb-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">مزایده وارد وضعیت {initial.auction.status} شده است؛ تغییر مشخصات مزایده پس از شروع یا ثبت پیشنهاد محدود است.</p>
+              )}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div><label className={labelCls}>قیمت پایه (تومان) *</label><input value={auction.startPrice} onChange={(e) => setAuctionField("startPrice", e.target.value.replace(/[^\d]/g, ""))} className={inputCls} inputMode="numeric" required /></div>
+                <div><label className={labelCls}>حداقل افزایش پیشنهاد (تومان) *</label><input value={auction.minIncrement} onChange={(e) => setAuctionField("minIncrement", e.target.value.replace(/[^\d]/g, ""))} className={inputCls} inputMode="numeric" required /></div>
+                <div><label className={labelCls}>قیمت ذخیره (اختیاری)</label><input value={auction.reservePrice} onChange={(e) => setAuctionField("reservePrice", e.target.value.replace(/[^\d]/g, ""))} className={inputCls} inputMode="numeric" /></div>
+                <div><label className={labelCls}>شروع مزایده *</label><input type="datetime-local" value={auction.startDate} onChange={(e) => setAuctionField("startDate", e.target.value)} className={inputCls} required /></div>
+                <div><label className={labelCls}>پایان مزایده *</label><input type="datetime-local" value={auction.endDate} onChange={(e) => setAuctionField("endDate", e.target.value)} className={inputCls} required /></div>
+              </div>
+            </section>
+          )}
+
+          {isRent && (
+            <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+              <h2 className="mb-4 text-sm font-black text-zinc-900">جزئیات اجاره</h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className={labelCls}>دوره اجاره *</label>
+                  <select value={rental.rentalPeriod} onChange={(e) => setRentalField("rentalPeriod", e.target.value)} className={inputCls} required>
+                    <option value="">— انتخاب کنید —</option>
+                    <option value="HOURLY">ساعتی</option><option value="DAILY">روزانه</option><option value="WEEKLY">هفتگی</option><option value="MONTHLY">ماهانه</option><option value="PROJECT">پروژه‌ای</option>
+                  </select>
+                </div>
+                <div><label className={labelCls}>ودیعه (تومان)</label><input value={rental.deposit} onChange={(e) => setRentalField("deposit", e.target.value.replace(/[^\d]/g, ""))} className={inputCls} inputMode="numeric" /></div>
+                <div><label className={labelCls}>حداقل مدت اجاره</label><input value={rental.minimumRentalPeriod} onChange={(e) => setRentalField("minimumRentalPeriod", e.target.value.replace(/[^\d]/g, ""))} className={inputCls} inputMode="numeric" /></div>
+                <div><label className={labelCls}>شروع دسترس‌پذیری</label><input type="date" value={rental.availabilityStart} onChange={(e) => setRentalField("availabilityStart", e.target.value)} className={inputCls} /></div>
+                <div><label className={labelCls}>پایان دسترس‌پذیری</label><input type="date" value={rental.availabilityEnd} onChange={(e) => setRentalField("availabilityEnd", e.target.value)} className={inputCls} /></div>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-3">
+                {([["operatorIncluded", "اپراتور شامل می‌شود"], ["fuelIncluded", "سوخت شامل می‌شود"], ["transportIncluded", "حمل‌ونقل شامل می‌شود"]] as const).map(([key, label]) => (
+                  <label key={key} className="flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-xs text-zinc-700"><input type="checkbox" checked={rental[key]} onChange={(e) => setRentalField(key, e.target.checked)} />{label}</label>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Location (legacy string fields — kept for backward compat during P1-5 migration) */}
           <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">

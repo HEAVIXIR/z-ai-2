@@ -1,4 +1,6 @@
 import { db } from "@/lib/db";
+import { unstable_cache } from "next/cache";
+import { HOMEPAGE_CACHE_TAGS } from "@/lib/homepage-cache-tags";
 import { SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
 import type { Prisma } from "@prisma/client";
 import { toFa } from "@/lib/format";
@@ -28,8 +30,9 @@ import ScrollReveal from "@/components/ScrollReveal";
 import { getActiveStats } from "@/lib/site-stats";
 import HomepageSectionFrame from "@/components/home/HomepageSectionFrame";
 import { mergeHomepageSections } from "@/lib/homepage/sections";
-import { withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
+import { markFeaturedExpiryColumnUnavailable, sanitizeHomepageQueryError, shouldSkipFeaturedExpiryColumnQuery, withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
 import { createHomepageStageTimer } from "@/lib/homepage-stage-diagnostics";
+import { aggregateCategoryListingCounts } from "@/lib/category-listing-counts";
 import {
   getCachedTopBrands,
   getCachedHomePageSections,
@@ -37,7 +40,6 @@ import {
   getCachedL1Children,
   getCachedHomeCategoryConfig,
   getCachedSiteSettings,
-  getCachedBrandCount,
   getCachedActiveRequests,
   getCachedArticles,
   getCachedHotSearches,
@@ -45,6 +47,9 @@ import {
   getCachedBrandDisplayIds,
   getCachedFeaturedBrandIds,
   getCachedTrustedBrands,
+  getCachedBrandCount,
+  getCachedActiveCategoryCount,
+  getCachedListingStats,
 } from "@/lib/homepage-cached-queries";
 
 type TickerBrand = {
@@ -58,18 +63,99 @@ type TickerBrand = {
 
 export const dynamic = "force-dynamic";
 
-const listingInclude = {
+const listingSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  shortDesc: true,
+  description: true,
+  price: true,
+  priceType: true,
+  year: true,
+  city: true,
+  province: true,
+  workingHours: true,
+  condition: true,
+  featured: true,
+  verified: true,
+  viewCount: true,
+  publishedAt: true,
   brand: { select: { name: true } },
   category: { select: { icon: true } },
   images: {
     orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
     take: 1,
   },
-} satisfies Prisma.ListingInclude;
+} satisfies Prisma.ListingSelect;
 
 type HomeListingRow = Prisma.ListingGetPayload<{
-  include: typeof listingInclude;
+  select: typeof listingSelect;
 }>;
+
+const getCachedFeaturedHomepageRows = unstable_cache(
+  async (): Promise<HomeListingRow[]> => db.listing.findMany({
+    where: {
+      status: "PUBLISHED",
+      featured: true,
+      OR: [{ featuredUntil: null }, { featuredUntil: { gt: new Date() } }],
+      listingType: { in: [...SUPPLY_LISTING_TYPES] },
+    },
+    orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
+    take: 8,
+    select: listingSelect,
+  }),
+  ["homepage-featured-listings-v1", "listing-select-v1", "supply-types-v1"],
+  { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
+);
+
+const getCachedLatestHomepageRows = unstable_cache(
+  async (): Promise<HomeListingRow[]> => db.listing.findMany({
+    where: { status: "PUBLISHED", showInLatest: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+    orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+    take: 10,
+    select: listingSelect,
+  }),
+  ["homepage-latest-listings-v1", "listing-select-v1", "supply-types-v1"],
+  { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
+);
+
+const getCachedVerifiedHomepageRows = unstable_cache(
+  async (verifiedOnly: boolean): Promise<HomeListingRow[]> => db.listing.findMany({
+    where: {
+      status: "PUBLISHED",
+      ...(verifiedOnly ? { verified: true } : {}),
+      listingType: { in: [...SUPPLY_LISTING_TYPES] },
+    },
+    orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
+    take: 8,
+    select: listingSelect,
+  }),
+  ["homepage-verified-listings-v1", "listing-select-v1", "supply-types-v1"],
+  { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
+);
+
+const getCachedHeroCardHomepageRows = unstable_cache(
+  async (ids: string[]) => ids.length
+    ? db.listing.findMany({
+        where: { id: { in: ids }, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          price: true,
+          priceType: true,
+          brand: { select: { name: true } },
+          images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
+        },
+      })
+    : [],
+  ["homepage-hero-card-listings-v1", "supply-types-v1"],
+  { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings, HOMEPAGE_CACHE_TAGS.hero] },
+);
+
+// Featured promotions are temporarily suppressed after a confirmed missing
+// expiry-column error. Public listing-card snapshots are shared for 30 seconds;
+// listing mutations invalidate the shared tag so new/updated ads appear promptly.
 
 export default async function HomePage() {
   const stageTimer = createHomepageStageTimer();
@@ -87,33 +173,31 @@ export default async function HomePage() {
   // avoiding the previous pair of near-duplicate listing queries.
   const [allBrands, allCategories, homeCategoryConfigRow, siteSettings,
     featuredRows, latestRows,
-    listingStatsRows, brandCount,
+    listingStatsRows, brandCount, categoryCount,
     requestRows, articleRows, hotSearchRows, homeSections, heroConfig,
   ] = await Promise.all([
     withHomepageQueryDiagnostics("brand.top", getCachedTopBrands),
     withHomepageQueryDiagnostics("category.catalog", getCachedCatalogCategories),
     withHomepageQueryDiagnostics("config.home-category", getCachedHomeCategoryConfig),
     withHomepageQueryDiagnostics("config.site-settings", getCachedSiteSettings),
-    withHomepageQueryDiagnostics("listing.featured", () => db.listing.findMany({
-      where: { status: "PUBLISHED", featured: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
-      take: 8,
-      include: listingInclude,
-    })),
-    withHomepageQueryDiagnostics("listing.latest", () => db.listing.findMany({
-      where: { status: "PUBLISHED", showInLatest: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
-      take: 10,
-      include: listingInclude as any,
-    })),
-    // One grouped read replaces the independent published + featured counts.
-    // The category count is derived from the already-fetched active catalog rows.
-    withHomepageQueryDiagnostics("listing.stats", () => db.listing.groupBy({
-      by: ["featured"],
-      where: { status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-      _count: { _all: true },
-    })),
+    shouldSkipFeaturedExpiryColumnQuery()
+      ? Promise.resolve([])
+      : withHomepageQueryDiagnostics("listing.featured", getCachedFeaturedHomepageRows).catch((error) => {
+          // Fail closed only for promotions when the Preview schema is behind.
+          const diagnostic = sanitizeHomepageQueryError("listing.featured", error);
+          if (diagnostic.databaseCode === "42703" && diagnostic.column === "Listing.featuredUntil") {
+            markFeaturedExpiryColumnUnavailable();
+            console.warn("[homepage-featured-unavailable]", { reason: "featured-expiry-column-missing" });
+            return [];
+          }
+          throw error;
+        }),
+    withHomepageQueryDiagnostics("listing.latest", getCachedLatestHomepageRows),
+    // T2 aggregate counts retain their five-minute cache. Public T3 listing cards
+    // use a short shared 30-second cache with mutation-tag invalidation.
+    withHomepageQueryDiagnostics("listing.stats", getCachedListingStats),
     withHomepageQueryDiagnostics("brand.active-count", getCachedBrandCount),
+    withHomepageQueryDiagnostics("category.active-count", getCachedActiveCategoryCount),
     withHomepageQueryDiagnostics("request.active", getCachedActiveRequests),
     withHomepageQueryDiagnostics("article.published", getCachedArticles),
     withHomepageQueryDiagnostics("search.hot", getCachedHotSearches),
@@ -125,7 +209,12 @@ export default async function HomePage() {
   // already-loaded active catalog. This avoids two extra PPG round trips.
   const activeListings = listingStatsRows.reduce((sum, row) => sum + row._count._all, 0);
   const featuredCount = listingStatsRows.find((row) => row.featured)?._count._all ?? 0;
-  const categoryCount = allCategories.filter((category) => category.parentId === null).length;
+  const categoryListingCounts = aggregateCategoryListingCounts(allCategories.map((category) => ({
+    id: category.id,
+    parentId: category.parentId,
+    listingCount: category._count.listings,
+  })));
+  const getCategoryListingCount = (categoryId: string) => categoryListingCounts.get(categoryId) ?? 0;
 
   // Falls back to generation 1 when no admin configuration exists.
   const homeCategoryConfig = {
@@ -174,7 +263,7 @@ export default async function HomePage() {
         icon: c.icon,
         imageUrl: c.imageUrl,
         description: c.description,
-        listingCount: c._count.listings,
+        listingCount: getCategoryListingCount(c.id),
       }));
     }),
     withHomepageQueryDiagnostics("brand.trusted", async () => {
@@ -191,29 +280,14 @@ export default async function HomePage() {
       ]));
       return ids.length ? withHomepageQueryDiagnostics("brand.trusted-by-ids", () => getCachedTrustedBrands(ids)) : [];
     }),
-    getActiveStats({ listings: activeListings, brands: brandCount }),
+    getActiveStats({ listings: activeListings, brands: brandCount, categories: categoryCount }),
     heroCardListingIds.length > 0
-      ? withHomepageQueryDiagnostics("listing.hero-cards", () => db.listing.findMany({
-          where: { id: { in: heroCardListingIds }, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-          include: {
-            brand: { select: { name: true } },
-            images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] as const, take: 1 },
-          },
-        }))
+      ? withHomepageQueryDiagnostics("listing.hero-cards", () => getCachedHeroCardHomepageRows(heroCardListingIds))
       : Promise.resolve([]),
     // Fetch only the verified-section variant selected by the admin setting.
     // This replaces two parallel listing reads with one read in the existing
     // dependent batch, preserving the same result and the same two-batch flow.
-    withHomepageQueryDiagnostics("listing.verified-section", () => db.listing.findMany({
-      where: {
-        status: "PUBLISHED",
-        ...(verifiedOnlyFlag ? { verified: true } : {}),
-        listingType: { in: [...SUPPLY_LISTING_TYPES] },
-      },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
-      take: 8,
-      include: listingInclude as any,
-    })),
+    withHomepageQueryDiagnostics("listing.verified-section", () => getCachedVerifiedHomepageRows(verifiedOnlyFlag)),
   ]);
   stageTimer.mark("batch2");
   const trustedBrands: TrustedBrand[] = trustedBrandRows.map((b) => ({
@@ -236,7 +310,7 @@ export default async function HomePage() {
     imageUrl: c.imageUrl,
     featured: c.featured,
     parentId: c.parentId,
-    listingCount: c._count.listings,
+    listingCount: getCategoryListingCount(c.id),
   }));
 
 
@@ -262,7 +336,7 @@ export default async function HomePage() {
     publishedAt: l.publishedAt?.toISOString() ?? null,
   });
 
-  // The shared listingInclude is validated against Prisma above. Narrow the
+  // The shared explicit listingSelect is validated against Prisma above. Narrow the
   // three Promise.all result arrays to that exact relation payload at this boundary.
   const featuredListings: FeaturedListing[] = (featuredRows as unknown as HomeListingRow[]).map(mapListing);
   const verifiedListings: FeaturedListing[] = (verifiedRows as unknown as HomeListingRow[]).map(mapListing);
@@ -273,14 +347,22 @@ export default async function HomePage() {
     title: r.title,
     description: r.description,
     category: r.category,
+    categoryName: r.categoryRef?.name ?? null,
     brandPref: r.brandPref,
+    brandName: r.brandRef?.name ?? null,
+    modelName: r.modelName ?? r.modelRef?.name ?? null,
+    serviceTypeName: r.serviceTypeRef?.nameFa ?? null,
     transaction: r.transaction,
-    budgetMin: r.budgetMin ? r.budgetMin.toString() : null,
-    budgetMax: r.budgetMax ? r.budgetMax.toString() : null,
+    intent: r.intent,
+    quantity: r.quantity,
+    budgetMin: r.budgetMin ?? null,
+    budgetMax: r.budgetMax ?? null,
     city: r.city,
-    deadline: r.deadline,
+    province: r.province,
+    deadline: r.deadline ?? null,
     verified: r.verified,
-    publishedAt: r.publishedAt?.toISOString() ?? null,
+    publishedAt: r.publishedAt ?? null,
+    image: r.images[0] ?? null,
   }));
 
   const knowledgeCards: KnowledgeCard[] = articleRows.map((a) => ({

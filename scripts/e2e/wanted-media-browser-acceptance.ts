@@ -19,6 +19,9 @@ import { deleteAsset, getAsset } from "../../src/lib/media-service";
 
 type PageLike = {
   goto(url: string, options?: { waitUntil?: string }): Promise<{ status(): number } | null>;
+  waitForNavigation(options?: { waitUntil?: string }): Promise<unknown>;
+  waitForURL(url: string | RegExp | ((url: URL) => boolean), options?: { waitUntil?: string }): Promise<void>;
+  click(selector: string): Promise<void>;
   evaluate<Arg, Result>(fn: ((arg: Arg) => Result | Promise<Result>) | string, arg: Arg): Promise<Awaited<Result>>;
   setInputFiles(selector: string, files: Array<{ name: string; mimeType: string; buffer: Buffer }>): Promise<void>;
 };
@@ -203,82 +206,113 @@ async function loadImage(page: PageLike, mediaUrl: string): Promise<{ width: num
   return page.evaluate<null, { width: number; height: number }>(browserScript, null);
 }
 
-// WANTED_MEDIA_BROWSER_E2E: exercise the real seven-step wizard's demand taxonomy entry path.
+// WANTED_MEDIA_BROWSER_E2E: exercise the real eight-step wizard's demand taxonomy entry path.
 async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; detail: string; uploadedAssetId?: string }> {
-  await page.goto(`${baseUrl}/listings/new`, { waitUntil: "domcontentloaded" });
-  const browserScript = `(async () => {
+  await page.goto(baseUrl + "/listings/new", { waitUntil: "domcontentloaded" });
+  // The first two steps intentionally submit GET forms. Let Playwright own the
+  // document navigation instead of continuing page.evaluate across reloads.
+  const firstStep = await page.evaluate<null, { ok: boolean; detail: string }>(`(async () => {
     const pause = () => new Promise(resolve => window.setTimeout(resolve, 80));
     const waitFor = async (predicate, label) => {
-      for (let attempt = 0; attempt < 150; attempt++) {
-        if (predicate()) return;
-        await pause();
-      }
+      for (let attempt = 0; attempt < 150; attempt++) { if (predicate()) return; await pause(); }
       throw new Error("Timed out waiting for " + label);
     };
-    const button = label => {
-      // Prefer data-category-name (exact, no whitespace/icon interference) for
-      // category buttons. Fall back to exact normalized textContent, then includes.
-      const byData = document.querySelector('button[data-category-name="' + label.replace(/"/g, '\\"') + '"]');
-      if (byData) return byData;
-      const norm = item => (item.textContent || "").replace(/\s+/g, " ").trim();
-      const exact = Array.from(document.querySelectorAll("button")).find(item => norm(item) === label);
-      if (exact) return exact;
-      return Array.from(document.querySelectorAll("button")).find(item => norm(item).includes(label));
-    };
-    const click = async label => {
-      await waitFor(() => { const candidate = button(label); return !!candidate && !candidate.disabled; }, "enabled button: " + label);
-      button(label).click();
-      await pause();
+    try {
+      await waitFor(() => !!document.querySelector('[data-transaction-type-picker-hydrated="true"]'), "hydrated transaction type picker");
+      const typeResponse = await fetch("/api/transaction-types", { cache: "no-store" });
+      if (!typeResponse.ok) throw new Error("transaction types API failed: " + typeResponse.status);
+      const typePayload = await typeResponse.json();
+      if (!(typePayload.types || []).some(item => item.key === "WANTED")) throw new Error("WANTED transaction type is not configured");
+      await waitFor(() => { const radio = document.querySelector('input[type="radio"][name="transactionType"][value="WANTED"]'); return !!radio && !radio.disabled; }, "WANTED transaction radio card");
+      const wantedRadio = document.querySelector('input[type="radio"][name="transactionType"][value="WANTED"]');
+      if (!wantedRadio) throw new Error("WANTED transaction radio input disappeared");
+      wantedRadio.click();
+      await waitFor(() => wantedRadio.checked, "selected WANTED transaction radio");
+      await waitFor(() => document.body.innerText.includes("نوع تقاضا"), "WANTED demand intent selector");
+      const buyButton = Array.from(document.querySelectorAll("button")).find(item => (item.textContent || "").replace(/\\s+/g, " ").trim() === "خرید");
+      if (!buyButton) throw new Error("WANTED buy intent button is missing");
+      buyButton.click();
+      await waitFor(() => document.body.innerText.includes("خرید"), "selected buy intent");
+      return { ok: true, detail: "WANTED transaction and buy intent selected" };
+    } catch (error) { return { ok: false, detail: error instanceof Error ? error.message : String(error) }; }
+  })()`, null);
+  if (!firstStep.ok) return firstStep;
+  await Promise.all([
+    page.waitForURL((url) => url.pathname === "/listings/new" && url.searchParams.get("step") === "2", { waitUntil: "domcontentloaded" }),
+    page.click('button[name="step"]'),
+  ]);
+
+  const categoryStep = await page.evaluate<null, { ok: boolean; detail: string }>(`(async () => {
+    const pause = () => new Promise(resolve => window.setTimeout(resolve, 80));
+    const waitFor = async (predicate, label) => {
+      for (let attempt = 0; attempt < 150; attempt++) { if (predicate()) return; await pause(); }
+      throw new Error("Timed out waiting for " + label);
     };
     try {
-      const typeResponse = await fetch("/api/transaction-types", { cache: "no-store" });
-      if (!typeResponse.ok) throw new Error("transaction types API failed");
-      const typePayload = await typeResponse.json();
-      const wantedType = typePayload.types && typePayload.types.find(item => item.key === "WANTED");
-      if (!wantedType) throw new Error("WANTED transaction type is not configured");
-      await waitFor(() => !!button(wantedType.nameFa), "WANTED transaction card");
-      await click(wantedType.nameFa);
-      await click("خرید");
-      await click("مرحله بعد");
       await waitFor(() => document.body.innerText.includes("دسته‌بندی موضوع آگهی"), "catalog category step");
       await waitFor(() => !document.body.innerText.includes("در حال بارگذاری دسته‌بندی‌ها"), "marketplace taxonomy hydration");
       const taxonomyResponse = await fetch("/api/taxonomy", { cache: "no-store" });
-      if (!taxonomyResponse.ok) throw new Error("taxonomy API failed");
+      if (!taxonomyResponse.ok) throw new Error("taxonomy API failed: " + taxonomyResponse.status);
       const taxonomy = await taxonomyResponse.json();
-      const catalogRoot = taxonomy.catalogRoots && taxonomy.catalogRoots.find(item => item.name === "HEAVIX Browser E2E Machine");
-      const serviceRoot = taxonomy.serviceRoots && taxonomy.serviceRoots.find(item => item.name === "HEAVIX Browser E2E Service");
+      const catalogRoot = (taxonomy.catalogRoots || []).find(item => item.name === "HEAVIX Browser E2E Machine");
+      const serviceRoot = (taxonomy.serviceRoots || []).find(item => item.name === "HEAVIX Browser E2E Service");
       if (!catalogRoot || !serviceRoot) throw new Error("isolated catalog/service taxonomy fixtures are missing");
-      await waitFor(() => !!button(catalogRoot.name), "marketplace root rendered in the wizard");
-      await click(catalogRoot.name);
-      await click("مرحله بعد");
-      await waitFor(() => document.body.innerText.includes("اطلاعات پایه"), "base information step");
+      await waitFor(() => {
+        const picker = document.querySelector('[data-testid="category-picker"]');
+        return !!picker && Array.from(picker.querySelectorAll("button[data-category-name]"))
+          .some(item => item.getAttribute("data-category-name") === catalogRoot.name);
+      }, "hydrated cascading category picker root button");
+      const picker = document.querySelector('[data-testid="category-picker"]');
+      const rootButton = picker
+        ? Array.from(picker.querySelectorAll("button[data-category-name]")).find(item => item.getAttribute("data-category-name") === catalogRoot.name)
+        : null;
+      if (!rootButton) throw new Error("marketplace root is not rendered after category picker hydration: " + catalogRoot.name);
+      rootButton.click();
+      await waitFor(() => document.body.innerText.includes(catalogRoot.name), "selected marketplace root");
+      await waitFor(() => {
+        const nextStep = document.querySelector('button[name="step"]');
+        return !!nextStep && !nextStep.disabled;
+      }, "terminal category selected and next step enabled");
+      return { ok: true, detail: "Catalog root selected: " + catalogRoot.name };
+    } catch (error) { return { ok: false, detail: error instanceof Error ? error.message : String(error) }; }
+  })()`, null);
+  if (!categoryStep.ok) return categoryStep;
+  // Step 2's button is intentionally intercepted by React and advances
+  // locally; it does not submit the native GET form or navigate the document.
+  await page.click('button[name="step"]');
 
-      // Complete only the minimum disposable wizard fields needed to reach
-      // the WANTED details step and exercise its real private image uploader.
-      const setInput = (placeholder, value) => {
-        const input = Array.from(document.querySelectorAll("input")).find(item => item.placeholder === placeholder);
-        if (!input) throw new Error("Missing wizard input: " + placeholder);
-        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-        setter.call(input, value);
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        input.dispatchEvent(new Event("change", { bubbles: true }));
-      };
+  const detailsStep = await page.evaluate<null, { ok: boolean; detail: string }>(`(async () => {
+    const pause = () => new Promise(resolve => window.setTimeout(resolve, 80));
+    const waitFor = async (predicate, label) => {
+      for (let attempt = 0; attempt < 150; attempt++) { if (predicate()) return; await pause(); }
+      throw new Error("Timed out waiting for " + label);
+    };
+    const button = label => Array.from(document.querySelectorAll("button")).find(item => (item.textContent || "").replace(/\\s+/g, " ").trim() === label)
+      || Array.from(document.querySelectorAll("button")).find(item => (item.textContent || "").replace(/\\s+/g, " ").trim().includes(label));
+    const click = async label => {
+      await waitFor(() => { const candidate = button(label); return !!candidate && !candidate.disabled; }, "enabled button: " + label);
+      const candidate = button(label); if (!candidate) throw new Error("Button disappeared: " + label);
+      candidate.click(); await pause();
+    };
+    const setInput = (placeholder, value) => {
+      const input = Array.from(document.querySelectorAll("input")).find(item => item.placeholder === placeholder);
+      if (!input) throw new Error("Missing wizard input: " + placeholder);
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      setter.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    try {
+      await waitFor(() => document.body.innerText.includes("اطلاعات پایه"), "base information step");
       setInput("مثلاً: بیل مکانیکی کوماتسو PC220 کارکرده", "درخواست خرید تست مرورگر");
       setInput("یک جمله خلاصه وضعیت دستگاه", "درخواست آزمایشی برای بررسی گیت رسانه");
       await click("مرحله بعد");
       await waitFor(() => document.body.innerText.includes("مشخصات تخصصی موضوع آگهی"), "technical attributes step");
-      await waitFor(() => {
-        const next = button("مرحله بعد");
-        return !!next && !next.disabled;
-      }, "technical attributes loaded");
+      await waitFor(() => { const next = button("مرحله بعد"); return !!next && !next.disabled; }, "technical attributes loaded");
       await click("مرحله بعد");
       await waitFor(() => document.body.innerText.includes("موقعیت کالا، خدمت یا پروژه"), "location step");
-      await waitFor(() => Array.from(document.querySelectorAll("select")).some(select =>
-        select.value === "" && !select.disabled && select.options.length > 1
-      ), "available province selector");
-      const provinceSelect = Array.from(document.querySelectorAll("select")).find(select =>
-        select.value === "" && !select.disabled && select.options.length > 1
-      );
+      await waitFor(() => Array.from(document.querySelectorAll("select")).some(select => select.value === "" && !select.disabled && select.options.length > 1), "available province selector");
+      const provinceSelect = Array.from(document.querySelectorAll("select")).find(select => select.value === "" && !select.disabled && select.options.length > 1);
       if (!provinceSelect) throw new Error("Province selector is not available in the isolated fixture");
       const provinceOption = Array.from(provinceSelect.options).find(option => option.value);
       if (!provinceOption) throw new Error("No active province option is available");
@@ -287,55 +321,13 @@ async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; de
       provinceSelect.dispatchEvent(new Event("change", { bubbles: true }));
       await click("مرحله بعد");
       await waitFor(() => document.body.innerText.includes("جزئیات آگهی"), "WANTED details step");
-      await waitFor(() => {
-        const input = document.querySelector('input[type="file"]');
-        return !!input && !input.disabled;
-      }, "enabled WANTED private image file input");
+      await waitFor(() => { const input = document.querySelector('input[type="file"]'); return !!input && !input.disabled; }, "enabled WANTED private image file input");
       return { ok: true, detail: "WANTED buy → catalog taxonomy → details step → enabled private image picker" };
-    } catch (error) {
-      // WANTED_MEDIA_BROWSER_E2E: capture the taxonomy API response + resolved
-      // root names alongside the DOM state so a timeout on the waitFor is
-      // diagnosable without guessing.
-      let taxonomyProbe = null;
-      try {
-        const probeResponse = await fetch("/api/taxonomy", { cache: "no-store" });
-        taxonomyProbe = {
-          status: probeResponse.status,
-          catalogRootsCount: 0,
-          serviceRootsCount: 0,
-          catalogRootNames: [],
-          serviceRootNames: [],
-        };
-        if (probeResponse.ok) {
-          const probePayload = await probeResponse.json();
-          taxonomyProbe.catalogRootsCount = (probePayload.catalogRoots || []).length;
-          taxonomyProbe.serviceRootsCount = (probePayload.serviceRoots || []).length;
-          taxonomyProbe.catalogRootNames = (probePayload.catalogRoots || []).map(function (r) { return r.name; });
-          taxonomyProbe.serviceRootNames = (probePayload.serviceRoots || []).map(function (r) { return r.name; });
-        }
-      } catch (probeError) {
-        taxonomyProbe = { error: probeError instanceof Error ? probeError.message : String(probeError) };
-      }
-      const uiState = {
-        body: (document.body.innerText || "").slice(-5000),
-        buttons: Array.from(document.querySelectorAll("button")).map(item => ({
-          text: (item.textContent || "").replace(/\s+/g, " ").trim(),
-          disabled: item.disabled,
-          visible: !!(item.offsetWidth || item.offsetHeight || item.getClientRects().length),
-        })).slice(-80),
-        url: location.pathname,
-        taxonomyProbe,
-      };
-      return {
-        ok: false,
-        detail: (error && error.message ? error.message : String(error)) + " | UI_STATE=" + JSON.stringify(uiState),
-      };
-    }
-  })()`;
-  const uiResult = await page.evaluate<null, { ok: boolean; detail: string }>(browserScript, null);
-  if (!uiResult.ok) return uiResult;
+    } catch (error) { return { ok: false, detail: error instanceof Error ? error.message : String(error) }; }
+  })()`, null);
+  if (!detailsStep.ok) return detailsStep;
+
   try {
-    // setInputFiles is a Playwright/Node operation; it must run outside page.evaluate.
     await page.setInputFiles('input[type="file"]', [{
       name: "wanted-wizard-browser-e2e.png",
       mimeType: "image/png",
@@ -353,12 +345,9 @@ async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; de
     })()`, null);
     const assetId = previewUrl.match(/\/api\/media\/([a-f0-9]{24})/)?.[1];
     if (!assetId) throw new Error("WANTED wizard preview did not expose a canonical media asset URL: " + previewUrl);
-    return { ...uiResult, detail: uiResult.detail + " → real file selected and private staged preview rendered", uploadedAssetId: assetId };
-  } catch (error) {
-    return { ok: false, detail: error instanceof Error ? error.message : String(error) };
-  }
+    return { ...detailsStep, detail: detailsStep.detail + " → real file selected and private staged preview rendered", uploadedAssetId: assetId };
+  } catch (error) { return { ok: false, detail: error instanceof Error ? error.message : String(error) }; }
 }
-
 async function main(): Promise<void> {
   assertIsolatedEnvironment();
   // This isolated DB intentionally does not run the broad production taxonomy seed.
@@ -443,6 +432,27 @@ async function main(): Promise<void> {
       active: true,
     },
   });
+  // The real wizard requires at least one resolved technical attribute
+  // before Step 4 can advance. Keep this optional so the browser fixture does
+  // not introduce a user-entered requirement unrelated to media acceptance.
+  const e2eAttribute = await prisma.attributeDefinition.upsert({
+    where: { key: "heavix_browser_e2e_machine_note" },
+    update: { name: "ویژگی آزمایشی مرورگر", nameEn: "Browser E2E note", type: "TEXT", required: false, visibleOnDetail: true },
+    create: {
+      key: "heavix_browser_e2e_machine_note",
+      name: "ویژگی آزمایشی مرورگر",
+      nameEn: "Browser E2E note",
+      type: "TEXT",
+      required: false,
+      visibleOnDetail: true,
+    },
+  });
+  await prisma.categoryAttribute.upsert({
+    where: { categoryId_attributeId: { categoryId: category.id, attributeId: e2eAttribute.id } },
+    update: { active: true, required: false, displayOrder: 0 },
+    create: { categoryId: category.id, attributeId: e2eAttribute.id, active: true, required: false, displayOrder: 0 },
+  });
+
   const buyerToken = await createSession(buyer.id);
   const reviewerToken = await createSession(reviewer.id);
 

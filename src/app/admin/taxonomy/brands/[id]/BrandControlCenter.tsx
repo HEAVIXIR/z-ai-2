@@ -128,7 +128,7 @@ const TABS: { key: Tab; label: string; icon: any }[] = [
   { key: "activity", label: "Activity", icon: Activity },
 ];
 
-export default function BrandControlCenter({ brandId }: { brandId: string }) {
+export default function BrandControlCenter({ brandId, canManageBrandLogos = false }: { brandId: string; canManageBrandLogos?: boolean }) {
   const [tab, setTab] = useState<Tab>("overview");
   const [loading, setLoading] = useState(true);
   const [brand, setBrand] = useState<any>(null);
@@ -143,7 +143,7 @@ export default function BrandControlCenter({ brandId }: { brandId: string }) {
       try {
         const [bRes, cRes, indRes, famRes, brandListRes] = await Promise.all([
           fetch(`/api/taxonomy/brands/${brandId}`, { cache: "no-store" }),
-          fetch("/api/taxonomy/categories", { cache: "no-store" }),
+          fetch("/api/taxonomy/categories?compact=1", { cache: "no-store" }),
           fetch("/api/industries", { cache: "no-store" }),
           fetch("/api/brand-families", { cache: "no-store" }),
           fetch("/api/taxonomy/brands?limit=500", { cache: "no-store" }),
@@ -155,7 +155,7 @@ export default function BrandControlCenter({ brandId }: { brandId: string }) {
         const bl = await brandListRes.json();
         const loadedBrand = b.brand ?? b;
         setBrand(loadedBrand);
-        setAllCategories(Array.isArray(c) ? c : c.categories ?? []);
+        setAllCategories(Array.isArray(c) ? c : c.flat ?? c.categories ?? []);
         setIndustries(ind.industries ?? []);
         setFamilies(fam.families ?? []);
         setBrandOptions((bl.brands ?? []).filter((x: any) => x.id !== brandId));
@@ -300,6 +300,7 @@ export default function BrandControlCenter({ brandId }: { brandId: string }) {
           families={families}
           brandOptions={brandOptions}
           save={save}
+          canManageBrandLogos={canManageBrandLogos}
         />
       )}
       {tab === "aliases" && <AliasesTab brand={brand} save={save} />}
@@ -354,11 +355,13 @@ function IdentityTab({
   families,
   brandOptions,
   save,
+  canManageBrandLogos,
 }: {
   brand: any;
   families: Family[];
   brandOptions: BrandOption[];
   save: (patch: any) => Promise<any>;
+  canManageBrandLogos: boolean;
 }) {
   const [form, setForm] = useState<any>({
     name: brand.name ?? "",
@@ -669,8 +672,8 @@ function IdentityTab({
         </div>
       </div>
 
-      {/* AI logo search — searches the web for brand logo candidates */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#F58220]/30 bg-[#F58220]/5 p-3">
+      {/* AI logo search requires both brand.read and brand.update. */}
+      {canManageBrandLogos && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#F58220]/30 bg-[#F58220]/5 p-3">
         <Sparkles className="h-4 w-4 shrink-0 text-[#F58220]" />
         <button
           type="button"
@@ -693,7 +696,7 @@ function IdentityTab({
             {aiError}
           </span>
         )}
-      </div>
+      </div>}
 
       <div>
         <label className={labelCls}>توضیحات کامل</label>
@@ -738,7 +741,7 @@ function IdentityTab({
       </div>
 
       {/* AI logo candidates modal */}
-      {aiModalOpen && (
+      {canManageBrandLogos && aiModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           onClick={() => !aiSavingLogo && setAiModalOpen(false)}

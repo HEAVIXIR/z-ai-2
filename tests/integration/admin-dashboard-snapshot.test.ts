@@ -6,7 +6,7 @@ const HAS_POSTGRES =
   process.env.DATABASE_URL?.startsWith("postgres://");
 
 describe.skipIf(!HAS_POSTGRES)("Admin dashboard PostgreSQL snapshot", () => {
-  it("executes the single-query snapshot against the real test schema", async () => {
+  it("executes the bounded single-query snapshot against the real test schema", async () => {
     const snapshot = await getAdminDashboardSnapshot();
 
     expect(snapshot.totalListings).toEqual(expect.any(Number));
@@ -17,19 +17,18 @@ describe.skipIf(!HAS_POSTGRES)("Admin dashboard PostgreSQL snapshot", () => {
     expect(snapshot.totalViews._sum.viewCount).toEqual(expect.any(Number));
 
     expect(Array.isArray(snapshot.recentListings)).toBe(true);
+    expect(snapshot.recentListings.length).toBeLessThanOrEqual(6);
     expect(Array.isArray(snapshot.recentRequests)).toBe(true);
-    expect(Array.isArray(snapshot.recentRFQs)).toBe(true);
-    expect(Array.isArray(snapshot.recentOffers)).toBe(true);
-    expect(Array.isArray(snapshot.featureFlags)).toBe(true);
-    expect(Array.isArray(snapshot.catalogIssues)).toBe(true);
-    expect(snapshot.catalogIssues).toHaveLength(5);
+    expect(snapshot.recentRequests.length).toBeLessThanOrEqual(5);
 
-    expect(snapshot.aiStats._count).toEqual(expect.any(Number));
-    expect(snapshot.aiSuccess).toEqual(expect.any(Number));
-    expect(snapshot.aiFailed).toEqual(expect.any(Number));
-
-    for (const offer of snapshot.recentOffers) {
-      expect(typeof offer.offerAmount).toBe("bigint");
+    for (const listing of snapshot.recentListings) {
+      expect(typeof listing.id).toBe("string");
+      expect(typeof listing.title).toBe("string");
+      expect(typeof listing.viewCount).toBe("number");
+    }
+    for (const request of snapshot.recentRequests) {
+      expect(typeof request.id).toBe("string");
+      expect(typeof request.title).toBe("string");
     }
   });
 });

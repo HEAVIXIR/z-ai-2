@@ -9,7 +9,7 @@ describe("HEAVIX listing taxonomy and domain-form contracts", () => {
   it("rejects parent categories and validates the free-text model at the listing API boundary", () => {
     const route = read("src/app/api/listings/route.ts");
     expect(route).toContain('children: { where: { active: true }, select: { id: true }, take: 1 }');
-    expect(route).toContain("if (category.children.length > 0)");
+    expect(route).toContain("if (category && category.children.length > 0)");
     expect(route).toContain("فقط انتخاب آخرین زیرشاخه برای ثبت آگهی مجاز است");
     expect(route).toContain('const modelName = typeof body.modelName === "string" ? body.modelName.trim() : "";');
     expect(route).toContain("if (modelName.length > 120)");
@@ -119,15 +119,18 @@ describe("HEAVIX listing taxonomy and domain-form contracts", () => {
     expect(firstWrite).toBeGreaterThan(preflight);
   });
 
-  it("keeps the public transaction-type endpoint active-only and HTTP-uncached while using the bounded read cache", () => {
+  it("keeps the public transaction-type endpoint active-only and edge-cacheable while using the bounded read cache", () => {
     const route = read("src/app/api/transaction-types/route.ts");
     const cache = read("src/lib/transaction-type-cache.ts");
     expect(route).toContain("getActiveTransactionTypes()");
     expect(route).toContain('export const dynamic = "force-dynamic"');
-    expect(route).toContain('"Cache-Control": "no-store, max-age=0"');
+    expect(route).toContain('"Cache-Control": "public, s-maxage=60, stale-while-revalidate=300"');
     expect(cache).toContain("where: { active: true }");
     expect(cache).toContain('orderBy: [{ sortOrder: "asc" }, { nameFa: "asc" }]');
-    expect(cache).toContain("const CACHE_TTL_MS = 8_000");
+    expect(cache).toContain("unstable_cache(");
+    expect(cache).toContain("{ revalidate: 300, tags: [ACTIVE_TRANSACTION_TYPES_CACHE_TAG] }");
+    expect(cache).toContain("revalidateTag(ACTIVE_TRANSACTION_TYPES_CACHE_TAG");
+    expect(cache).not.toContain("CACHE_TTL_MS");
     const picker = read("src/components/listings/TransactionTypePicker.tsx");
     expect(picker).toContain('fetch("/api/transaction-types"');
     expect(picker).toContain("setLoading(true);");

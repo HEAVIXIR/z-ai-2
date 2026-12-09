@@ -6,6 +6,7 @@ import { checkCsrf } from "@/lib/csrf";
 import { rateLimit, retryAfterSeconds } from "@/lib/rate-limit";
 import { SELL_IN_7_DAYS_CREATE, SELL_IN_7_DAYS_TRACK } from "@/lib/rate-limit-presets";
 import { getClientIp, rateLimitKey } from "@/lib/request-context";
+import { validateListingAttributeValues } from "@/lib/listing-attributes";
 import {
   createSellIn7DaysTrackingCode,
   toPublicSellIn7DaysTracking,
@@ -118,6 +119,10 @@ export async function POST(req: NextRequest) {
   const city = typeof body.city === "string" ? body.city.trim() || null : null;
   const expectedPrice = parseBig(body.expectedPrice);
   const description = typeof body.description === "string" ? body.description.trim() || null : null;
+  const rawAttributeValues = Array.isArray(body.attributeValues) ? body.attributeValues : [];
+  if (rawAttributeValues.length > 100) {
+    return NextResponse.json({ error: "تعداد مشخصات فنی بیش از حد مجاز است." }, { status: 400 });
+  }
 
   if (!sellerName || sellerName.length < 3) {
     return NextResponse.json({ error: "نام فروشنده الزامی است." }, { status: 400 });
@@ -170,13 +175,27 @@ export async function POST(req: NextRequest) {
 
   const sellerMobile = normalizeMobile(sellerMobileRaw);
 
-  // Optional validation: categoryId / brandId should exist if provided.
-  if (categoryId) {
-    const cat = await db.category.findFirst({
-      where: { id: categoryId, active: true, layer: "CATALOG" },
-      select: { id: true },
-    });
-    if (!cat) return NextResponse.json({ error: "دسته‌بندی نامعتبر است." }, { status: 400 });
+  if (!categoryId) {
+    return NextResponse.json({ error: "انتخاب دسته‌بندی دستگاه الزامی است." }, { status: 400 });
+  }
+
+  // Sell7 technical attributes must use the same inherited taxonomy policy as
+  // standard listings. Category is required so the submitted specs have scope.
+  const cat = await db.category.findFirst({
+    where: { id: categoryId, active: true, layer: "CATALOG" },
+    select: { id: true },
+  });
+  if (!cat) return NextResponse.json({ error: "دسته‌بندی نامعتبر است." }, { status: 400 });
+
+  const attributeValidation = await validateListingAttributeValues(
+    db,
+    { categoryId, modelId: null },
+    rawAttributeValues,
+    false,
+    true,
+  );
+  if (!attributeValidation.ok) {
+    return NextResponse.json({ error: attributeValidation.error }, { status: 400 });
   }
   if (brandId) {
     const brand = await db.brand.findFirst({
@@ -212,6 +231,7 @@ export async function POST(req: NextRequest) {
       city,
       expectedPrice,
       description,
+      attributeValues: JSON.parse(JSON.stringify(attributeValidation.values)),
       prepaymentPaid,
       prepaymentAmount,
       status,

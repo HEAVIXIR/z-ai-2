@@ -42,6 +42,7 @@ type Plan = {
   priceYearly: string | null;
   currency: string;
   featuredCredits: number;
+  monthlyOrdinaryListings: number;
   analyticsAccess: boolean;
   aiAssistantAccess: boolean;
   priorityLeads: boolean;
@@ -139,8 +140,9 @@ export default function PlansAdminClient() {
       description: "",
       priceMonthly: "0",
       priceYearly: "",
-      currency: "IRR",
+      currency: "IRT",
       featuredCredits: 0,
+      monthlyOrdinaryListings: 0,
       analyticsAccess: false,
       aiAssistantAccess: false,
       priorityLeads: false,
@@ -321,8 +323,9 @@ export default function PlansAdminClient() {
 
                 {/* Quick specs */}
                 <div className="mt-3 flex flex-wrap gap-1">
+                  <Spec>{toFa(p.monthlyOrdinaryListings ?? 0)} آگهی عادی ماهانه</Spec>
                   {p.featuredCredits > 0 && (
-                    <Spec>{toFa(p.featuredCredits)} آگهی ویژه</Spec>
+                    <Spec>{toFa(p.featuredCredits)} آگهی ویژه ماهانه</Spec>
                   )}
                   {p.analyticsAccess && <Spec>تحلیل بازار</Spec>}
                   {p.aiAssistantAccess && <Spec>هوش مصنوعی</Spec>}
@@ -430,8 +433,9 @@ function PlanModal({
           priceYearly: form.priceYearly
             ? String(form.priceYearly).replace(/[^\d]/g, "")
             : null,
-          currency: form.currency || "IRR",
+          currency: form.currency || "IRT",
           featuredCredits: Number(form.featuredCredits) || 0,
+          monthlyOrdinaryListings: Number(form.monthlyOrdinaryListings) || 0,
           analyticsAccess: Boolean(form.analyticsAccess),
           aiAssistantAccess: Boolean(form.aiAssistantAccess),
           priorityLeads: Boolean(form.priorityLeads),
@@ -576,9 +580,9 @@ function PlanModal({
             <div>
               <label className={labelCls}>ارز</label>
               <input
-                value={form.currency || "IRR"}
+                value={form.currency || "IRT"}
                 onChange={(e) => set("currency", e.target.value)}
-                placeholder="IRR"
+                placeholder="IRT"
                 className={inputCls}
                 dir="ltr"
               />
@@ -589,6 +593,18 @@ function PlanModal({
                 type="number"
                 value={form.featuredCredits ?? 0}
                 onChange={(e) => set("featuredCredits", e.target.value)}
+                className={inputCls}
+                dir="ltr"
+              />
+            </div>
+            <div>
+              <label className={labelCls}>سهمیهٔ آگهی عادی ماهانه</label>
+              <input
+                type="number"
+                min={0}
+                step={1}
+                value={form.monthlyOrdinaryListings ?? 0}
+                onChange={(e) => set("monthlyOrdinaryListings", e.target.value)}
                 className={inputCls}
                 dir="ltr"
               />

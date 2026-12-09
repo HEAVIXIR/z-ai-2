@@ -1,6 +1,13 @@
 name: HEAVIX WANTED media browser acceptance
 
 on:
+  workflow_dispatch:
+    inputs:
+      confirm_isolated_media_e2e:
+        description: "Confirm this uses only a disposable local Preview DB and scoped B2 test objects."
+        required: true
+        type: boolean
+        default: false
   push:
     branches:
       - feat/buyrequest-media-staging-2026-11-20
@@ -13,6 +20,7 @@ on:
       - src/app/api/wanted/route.ts
       - tests/unit/listing-taxonomy-domain-forms.test.ts
       - src/components/listings/ListingImageUploader.tsx
+      - src/components/listings/TransactionTypePicker.tsx
       - tests/contract/wanted-journey-contract.test.ts
       - tests/unit/listing-image-b2-contract.test.ts
       - tests/unit/listing-image-uploader-contract.test.ts
@@ -27,7 +35,12 @@ concurrency:
 
 jobs:
   wanted-media-browser-e2e:
-    if: (github.ref == 'refs/heads/feat/buyrequest-media-staging-2026-11-20' || github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15') && contains(github.event.head_commit.message, 'WANTED_MEDIA_BROWSER_E2E')
+    if: >-
+      (github.event_name == 'push' &&
+       (github.ref == 'refs/heads/feat/buyrequest-media-staging-2026-11-20' || github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15')) ||
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15' &&
+       inputs.confirm_isolated_media_e2e == true)
     environment: b2-media-isolated-test
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -71,14 +84,17 @@ jobs:
       - name: Enforce isolated branch, disposable database, and scoped B2 configuration
         shell: bash
         env:
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          EVENT_NAME: ${{ github.event_name }}
+          CONFIRM_ISOLATED_MEDIA_E2E: ${{ inputs.confirm_isolated_media_e2e }}
         run: |
           set -euo pipefail
           case "$GITHUB_REF" in
             refs/heads/feat/buyrequest-media-staging-2026-11-20|refs/heads/integration/preview-readiness-workerd-2026-11-15) ;;
             *) echo "FAIL: browser acceptance is restricted to the approved feature or Integration branch."; exit 1 ;;
           esac
-          [[ "$COMMIT_MESSAGE" == *"WANTED_MEDIA_BROWSER_E2E"* ]]
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            test "$CONFIRM_ISOLATED_MEDIA_E2E" = "true"
+          fi
           [[ "$DATABASE_URL" == *"127.0.0.1:5432/heavix_media_browser_test"* ]]
           test "$HEAVIX_ENV" = "preview"
           test "$B2_BUCKET_NAME" = "heavix-dev-assets"
@@ -153,8 +169,8 @@ jobs:
             kill "$(cat "$RUNNER_TEMP/heavix-next-dev.pid")" 2>/dev/null || true
           fi
 
-# The owner-authorized WANTED_MEDIA_BROWSER_E2E token triggers this isolated
-# acceptance job. It never targets Preview/Production or a persistent database.
-# WANTED_MEDIA_BROWSER_E2E — explicit owner-authorized execution marker.
-# Triggered from Integration for WANTED product-category validation; isolated disposable DB only.
+# Pushes to the approved feature/Integration branches trigger this acceptance job
+# only when one of the explicit workflow/application paths above changes.
+# Manual dispatch additionally requires explicit confirmation. The job always uses
+# loopback-only disposable PostgreSQL and the dedicated isolated B2 test prefix.
 # Re-run after aligning the WANTED E2E taxonomy fixture with the canonical CATALOG roots.

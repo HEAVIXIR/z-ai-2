@@ -10,7 +10,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
-import { requirePermission } from '@/lib/authorization';
 import { getUserPermissions } from '@/lib/rbac';
 import { ADMIN_NAVIGATION_GROUPS, ADMIN_NAVIGATION_STANDALONES } from '@/lib/admin/navigation-defaults';
 
@@ -25,8 +24,13 @@ const LEGACY_BRAND_NAV_HREFS = new Set([
   '/admin/home/trusted-brands',
 ]);
 
-export async function GET() {
+export async function GET(req?: Request) {
+  const requestId = req?.headers.get("cf-ray") || crypto.randomUUID();
+  const requestStartedAt = Date.now();
+  let stageStartedAt = Date.now();
+  const timings: Record<string, number> = {};
   const user = await getCurrentUser();
+  timings.authMs = Date.now() - stageStartedAt;
   if (!user) {
     return NextResponse.json(
       { ok: false, error: "Not authenticated" },
@@ -34,38 +38,61 @@ export async function GET() {
     );
   }
 
-  try {
-    await requirePermission(user.id, "admin.navigation.read");
-  } catch {
+  stageStartedAt = Date.now();
+  const userPermissions = new Set(await getUserPermissions(user.id));
+  timings.permissionMs = Date.now() - stageStartedAt;
+  if (!userPermissions.has("admin.navigation.read")) {
     return NextResponse.json(
       { ok: false, error: "Forbidden" },
       { status: 403 },
-    );
-  }
-
-  const userPermissions = new Set(await getUserPermissions(user.id));
-  if (userPermissions.size === 0) {
-    return NextResponse.json(
-      { ok: false, error: "No permissions" },
-      { status: 403 },
-    );
+      );
   }
 
   // Read active AND inactive rows. An inactive stored row is an intentional
   // administrator decision; a missing row is a seed gap and may use canonical
   // defaults. This repairs partial seeds without resurrecting disabled items.
+  stageStartedAt = Date.now();
   const [storedGroups, storedStandalone] = await Promise.all([
     db.adminNavigationGroup.findMany({
       orderBy: { sortOrder: "asc" },
-      include: {
-        items: { orderBy: { sortOrder: "asc" } },
+      select: {
+        key: true,
+        titleFa: true,
+        titleEn: true,
+        icon: true,
+        sortOrder: true,
+        active: true,
+        items: {
+          orderBy: { sortOrder: "asc" },
+          select: {
+            key: true,
+            titleFa: true,
+            titleEn: true,
+            href: true,
+            icon: true,
+            permissionKey: true,
+            active: true,
+            sortOrder: true,
+          },
+        },
       },
     }),
     db.adminNavigationItem.findMany({
       where: { groupId: null },
       orderBy: { sortOrder: "asc" },
+      select: {
+        key: true,
+        titleFa: true,
+        titleEn: true,
+        href: true,
+        icon: true,
+        permissionKey: true,
+        active: true,
+        sortOrder: true,
+      },
     }),
   ]);
+  timings.navigationQueryMs = Date.now() - stageStartedAt;
 
   type NavigationItem = {
     key: string;
@@ -210,13 +237,37 @@ export async function GET() {
     permissionKey: item.permissionKey,
   }));
 
-  return NextResponse.json({
-    ok: true,
-    data: {
-      groups: resultGroups,
-      standalone: resultStandalone,
-      mode: "rbac",
-      source: hasStoredNavigation ? "merged-database-canonical" : "canonical-defaults",
+  const totalMs = Date.now() - requestStartedAt;
+  if (totalMs >= 1000) {
+    console.warn(
+      "[HEAVIX_ADMIN_NAV_SLOW]",
+      JSON.stringify({
+        requestId,
+        totalMs,
+        authMs: timings.authMs,
+        permissionMs: timings.permissionMs,
+        navigationQueryMs: timings.navigationQueryMs,
+        groupCount: resultGroups.length,
+        itemCount: resultGroups.reduce((count, group) => count + group.items.length, 0) + resultStandalone.length,
+      }),
+    );
+  }
+
+  return NextResponse.json(
+    {
+      ok: true,
+      data: {
+        groups: resultGroups,
+        standalone: resultStandalone,
+        mode: "rbac",
+        source: hasStoredNavigation ? "merged-database-canonical" : "canonical-defaults",
+      },
     },
-  });
+    {
+      headers: {
+        "Cache-Control": "private, no-store",
+        "X-Request-ID": requestId,
+      },
+    },
+  );
 }

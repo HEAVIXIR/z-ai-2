@@ -1339,3 +1339,53 @@ The B2 media infrastructure is robust:
 ### Next action
 
 Implement the Store Part B2 media lifecycle (private staged upload, Part attachment, active-Part public read gate, cleanup/retry, audit, UI and tests), then perform owner-guided current-Worker B2 binding/key-scope verification and protected object proof. Keep canonical Preview OID, WANTED schema work and full Brand Management Center consolidation behind their separate approval/data-integrity gates.
+
+
+## 2026-12-06 — Owner directive: canonical Cloudflare capability consolidation
+
+- Owner issued an explicit directive to consolidate the complete HEAVIX capability set across branches and make it operational on the official domain and canonical Cloudflare Worker; listing-creation reliability remains an immediate priority.
+- Official domain recorded by `src/lib/site-config.ts`: `https://heavix.ir`.
+- Verified Cloudflare account metadata: Worker script `heavix-preview`; account workers.dev subdomain `heavixir`; exact existing URL `https://heavix-preview.heavixir.workers.dev`. The user-typed hostname `hevix-preview.hevix.ir.workers.dev` does not match the currently provisioned script/subdomain.
+- Read-only Cloudflare inventory: one Worker script; Worker Domains list empty; Zones list empty; script is still `HEAVIX_ENV=preview`, with Preview App/Store DB secret bindings and `heavix-dev-assets` media bucket. Secret values were not read.
+- Read-only Vercel inventory: project `heavix-app` has only `heavix-app.vercel.app` attached as a Production domain; `heavix.ir` is not attached as a Vercel project domain. The connected Cloudflare account exposes no `heavix.ir` zone, so official-domain routing cannot yet be attached from this account context.
+- Issue #510's 2026-12-06 Production audit remains authoritative: the Prisma `heavix-production` database has zero user tables, no automated backup, and no PITR window. The actual data source behind the official domain is still unidentified. No cutover to this empty database is safe.
+- Repository inventory: 490 branch refs across five pages. Main head `2654296cbddd1a65c170b355119e83ee6d46dc22`; selected Integration head at inspection `1897a7be738f7b540c38b3636b3c0f8d940414cc`. Main↔Integration comparison is diverged (Integration 1,910 commits ahead and 7 behind; comparison returns a 300-file cap). Do not bulk-merge branches; use source-backed KEEP / PORT / REWRITE / REJECT / HOLD classification.
+- Current P0 listing status: owner reports a successful new listing and image upload. This is recorded as a positive owner-reported live observation, not complete #345 acceptance. #345 remains open pending structured WANTED/BuyRequest persistence, lifecycle and authenticated end-to-end acceptance.
+- Issue #348 received an owner priority override: full capability consolidation now includes the homepage epic, while preserving the existing Page Builder/Admin Control Plane, 17 sections, 8 legacy components, and ADR-013 constraints. No homepage implementation or deployment was performed in this continuation.
+- Targeted fixes were committed to existing PR branches:
+  - PR #508 branch `fix/production-csrf-canonical-origin-main`: commit `834df59a4fcb5b569b642dbcb21d602388a1ede8`; canonical SITE_BASE_URL fallback is now added only when NODE_ENV=production and not Preview, preserving localhost behavior in dev/test.
+  - PR #507 branch `fix/production-csrf-canonical-origin`: commit `690983a0cbcc66b06a560b820c9d6230a0133866` applies the same Production-only fallback; commit `933cc9a9b656408ec3fe06e19ca5e3d7832ea20a` updates the login-resilience contract assertion to the current Persian copy.
+  - Exact-head CI runs `47620640942` (#508) and `47620647054` (#507) were still in progress at the time of this entry; no pass is claimed.
+- Existing PR checks re-inspected: #505 CI success on `4800c147...`; #493 CI success on `788fcb...`; #489 CI success on `b4bb5ceb...`. They remain unmerged and require their respective runtime/browser acceptance and conflict review.
+- GitHub execution notes added to #510, #345 and #348 to preserve the owner directive, live listing observation, and updated scope.
+- No Worker deployment/build, DNS/domain mutation, Production/Preview database mutation, migration, seed, secret change, PR merge, or paid provider call was performed. Cloudflare build quota was preserved.
+- Next: finish exact-head CI for #507/#508; resolve the connected Cloudflare account/zone for `heavix.ir`; trace the true production App/Store data and media sources and prove restorable backups; continue branch-by-branch capability classification and P0 listing acceptance before any irreversible cutover.
+
+
+## 2026-12-06 — Cloudflare automatic Main-branch build failure diagnosis
+
+- Correction to the preceding entry: although no manual Cloudflare build/dispatch was initiated, the existing Git-based Cloudflare integration automatically triggered a build when PR #508's Main-based branch received a source commit.
+- Exact build: `9791670c-da0f-4ebd-aaa1-1cf0f3a16c43`; branch `fix/production-csrf-canonical-origin-main`; SHA `834df59a4fcb5b569b642dbcb21d602388a1ede8`.
+- Cloudflare build result: `fail`, stopped before upload/deploy. Exact log: `error: Script not found "build:cloudflare"`.
+- Root cause: PR #508 is based on Main, which does not contain the Integration-only Cloudflare build script/configuration. This is a deployment-target mismatch, not a source-level CSRF test failure. No Worker version was uploaded or deployed; no retry was run.
+- Operational decision: do not retry Cloudflare builds for Main-based PR branches. Continue Integration Preview builds only through the established path, and defer Production deployment until the guarded release workflow, correct domain/zone access, production data-source identity, backups and rollback evidence are ready.
+- PR #508 CI verify and phase/security checks completed successfully; Docker build was still in progress at inspection. PR #507 verify completed successfully; Docker build was still in progress. These are CI results, not live Preview or Production acceptance.
+- A correction comment was appended to Issue #510 so its earlier statement about no Worker build is read accurately: no manual build or successful deployment occurred, but one automatic branch build failed.
+
+
+## 2026-12-06 — Listing Step 2 native navigation and Production-domain readiness
+
+- Reviewed the existing living capability-recovery plan `docs/operations/HEAVIX-CONTINUOUS-CAPABILITY-AND-LISTING-RECOVERY-PLAN-2026-11-18.md`. Its binding rule remains: classify source by provenance and `KEEP / ADAPT / REBUILD / REJECT`; do not blindly merge legacy files or entire branches. Every capability requires UI/API/domain/data/RBAC/config/tests/Preview evidence. Listing creation and Control Panel recovery remain P0.
+- PR #493 was reconciled with current Integration while preserving its prior commit history. The narrow current-tree change replaces hydration-dependent category-child fetches with ordinary same-origin anchor navigation and reuses the current Integration server-side category-path validator.
+- PR #493 source commit `ebc4c46fec52d86d3a042b5b190a2629b710f23c` built successfully in Cloudflare branch Preview `629311d8-ed05-45ed-a87d-adfb38562987`, with OpenNext complete, Worker WASM bootstrap repaired, assets uploaded, and Preview URL:
+  `https://fix-listing-step2-native-category-navigation-202-heavix-preview.heavixir.workers.dev`.
+- Exact-head CI #47621709347 passed Docker build, phase tests, transaction audit, Workerd smoke, TLS and Cloudflare compatibility, but failed the blocking verify job on two stale unit assertions that expected the old form-submit/React-state picker. The unit test `tests/unit/listing-step2-native-category-fallback.test.ts` was updated in commit `6b59a79b32510e789f4e55f8995e7446df2aa83c` to assert native links, URL parameter propagation, no client-side fetch, and server-side active-layer/parent-chain/terminal validation.
+- Fresh exact-head CI runs #47622238479 (PR) and #47622234343 (push) are in progress. No pass is claimed yet. PR #493 remains unmerged; the dedicated live Chromium acceptance has not yet been rerun against the deployed stable Integration Preview.
+- PR #507 exact-head CI #47620647054 completed all active jobs successfully, including Workerd runtime smoke. PR #508 exact-head CI #47620640942 completed all active jobs successfully. Their code changes remain unmerged; CI success is not live authenticated acceptance.
+- Cloudflare auto-build for PR #508 Main-based branch failed before upload/deploy because Main lacks `build:cloudflare`. Do not retry builds for Main-based PR branches. This failure is documented in #510.
+- Read-only Vercel project environment metadata: Production has `DATABASE_URL`; `STORE_DATABASE_URL` appears only for Preview targets. No secret values were decrypted. Project domains list only `heavix-app.vercel.app`; `heavix.ir` is not attached to this Vercel project.
+- Read-only Prisma Production checks: backup inventory empty; PITR window null and retention 0/unavailable; schema introspection returned “Prisma Postgres schema was not found” for `heavix-production`. No schema/data changes were made.
+- Read-only Cloudflare inventory: connected account has no Zones and no Worker Domains; `heavix-preview` remains Preview-configured and its account workers.dev suffix is `heavixir`. Exact current Worker URL is `https://heavix-preview.heavixir.workers.dev`; the user-typed `hevix-preview.hevix.ir.workers.dev` is not provisioned in this account.
+- Consequently, the connected account cannot currently attach `heavix.ir` to a Worker. A correct Cloudflare account/zone containing `heavix.ir` and authoritative Production App/Store data sources are still required before official-domain cutover.
+- Owner-reported new listing + image upload remains a positive live observation; it does not complete WANTED/BuyRequest persistence, transaction-variant coverage, moderation, or full seven-step browser acceptance.
+- No Main merge, Production deploy, DNS mutation, database migration/seed/data mutation, secret value read, paid provider use, or stable Integration Worker deployment was performed in this batch. The #493 PR branch Preview build is isolated and does not replace the stable Worker.

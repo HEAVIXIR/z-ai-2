@@ -19,7 +19,7 @@ export function toPublicListingDTO(listing: any) {
     city: listing.city ?? null,
     year: listing.year ?? null,
     workingHours: listing.workingHours ?? null,
-    featured: Boolean(listing.featured),
+    featured: Boolean(listing.featured && (!listing.featuredUntil || new Date(listing.featuredUntil).getTime() > Date.now())),
     verified: Boolean(listing.verified),
     publishedAt: listing.publishedAt ?? null,
     brand: listing.brand

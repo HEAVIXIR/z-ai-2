@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/lib/authorization";
 import { parseBig, parseNumber } from "@/lib/api-helpers";
 import { logAudit } from "@/lib/audit";
+import { checkCsrf } from "@/lib/csrf";
 
 /* ============================================================
    /api/admin/sell-in-7-days — admin endpoints for managing
@@ -60,9 +61,45 @@ async function getCommissionRate(): Promise<number> {
   return 1;
 }
 
-function serializeApp(a: any) {
+function serializeApp(a: any, attributeMap: Map<string, any> = new Map()) {
+  const technicalAttributes = Array.isArray(a.attributeValues)
+    ? a.attributeValues.flatMap((entry: any) => {
+        const definition = attributeMap.get(String(entry?.attributeId ?? ""));
+        if (!definition) return [];
+        const options = new Map(
+          (definition.options ?? []).map((option: any) => [
+            option.id,
+            option.label || option.value,
+          ]),
+        );
+        let value: string | null = null;
+        if (entry.optionId) {
+          value = String(options.get(String(entry.optionId)) ?? "گزینه ثبت‌شده");
+        } else if (typeof entry.textValue === "string" && entry.textValue !== "") {
+          value = definition.type === "MULTI_SELECT"
+            ? entry.textValue.split(",").map((id: string) => options.get(id) ?? "گزینه ثبت‌شده").join("، ")
+            : entry.textValue;
+        } else if (entry.numberValue !== null && entry.numberValue !== undefined) {
+          value = String(entry.numberValue);
+        } else if (entry.booleanValue !== null && entry.booleanValue !== undefined) {
+          value = entry.booleanValue ? "بله" : "خیر";
+        } else if (entry.dateValue) {
+          value = String(entry.dateValue);
+        }
+        if (value === null) return [];
+        return [{
+          attributeId: String(entry.attributeId),
+          label: definition.labelFa ?? definition.name,
+          value,
+          unit: entry.unit ?? definition.unit ?? null,
+        }];
+      })
+    : [];
+
   return {
     id: a.id,
+    listingId: a.listingId ?? null,
+    technicalAttributes,
     trackingCode: a.trackingCode,
     sellerName: a.sellerName,
     sellerMobile: a.sellerMobile,
@@ -99,6 +136,12 @@ export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    await requirePermission(user.id, "listing.read");
+  } catch {
+    return NextResponse.json({ error: "Forbidden: requires listing.read" }, { status: 403 });
   }
 
   const url = new URL(req.url);
@@ -159,6 +202,30 @@ export async function GET(req: NextRequest) {
   ]);
   const brandMap = new Map(brands.map((b) => [b.id, b] as [string, typeof b]));
   const categoryMap = new Map(categories.map((c) => [c.id, c] as [string, typeof c]));
+  const attributeIds = Array.from(
+    new Set(
+      rows.flatMap((row) =>
+        Array.isArray(row.attributeValues)
+          ? row.attributeValues.map((value: any) => String(value?.attributeId ?? "")).filter(Boolean)
+          : [],
+      ),
+    ),
+  );
+  const attributeDefinitions = attributeIds.length
+    ? await db.attributeDefinition.findMany({
+        where: { id: { in: attributeIds } },
+        select: {
+          id: true,
+          name: true,
+          labelFa: true,
+          type: true,
+          unit: true,
+          options: { select: { id: true, value: true, label: true } },
+        },
+      })
+    : [];
+  const attributeMap = new Map(attributeDefinitions.map((definition) => [definition.id, definition]));
+
   const rowsWithRelations = rows.map((r) => ({
     ...r,
     brand: r.brandId ? brandMap.get(r.brandId) ?? null : null,
@@ -178,10 +245,10 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     ok: true,
-    data: rowsWithRelations.map(serializeApp),
+    data: rowsWithRelations.map((row) => serializeApp(row, attributeMap)),
     total,
     stats,
-  });
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 /* ----------------------------- PATCH ---------------------------- */
@@ -190,7 +257,14 @@ export async function PATCH(req: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  await requirePermission(user.id, "admin.settings.manage");
+  try {
+    await requirePermission(user.id, "listing.update");
+  } catch {
+    return NextResponse.json({ error: "Forbidden: requires listing.update" }, { status: 403 });
+  }
+  if (!checkCsrf(req)) {
+    return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
+  }
 
   let body: any = {};
   try {
@@ -316,5 +390,8 @@ export async function PATCH(req: NextRequest) {
   ]);
   const updatedWithRelations = { ...updated, brand, category };
 
-  return NextResponse.json({ ok: true, application: serializeApp(updatedWithRelations) });
+  return NextResponse.json(
+    { ok: true, application: serializeApp(updatedWithRelations) },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
 }

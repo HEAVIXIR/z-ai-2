@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { logSafeAdminError } from "@/lib/safe-admin-error-diagnostics";
 import { HOMEPAGE_CACHE_TAGS } from '@/lib/homepage-cache-tags';
 import { revalidateTag } from 'next/cache';
 import { NextResponse } from "next/server";
@@ -75,8 +77,13 @@ export async function GET(_req: Request, { params }: Params) {
 export async function PATCH(req: Request, { params }: Params) {
   const __auth = await requireAdminPermission("taxonomy.write"); if (__auth.error) return __auth.error;
   if (!checkCsrf(req)) return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
+  const requestId = req.headers.get("cf-ray") || randomUUID();
+  let brandId = "unknown";
+  let stage = "params";
   try {
     const { id } = await params;
+    brandId = id;
+    stage = "request.parse";
     const parsed = await readBoundedJson<unknown>(req, 128 * 1024);
     if (!parsed.ok) {
       return NextResponse.json({ error: parsed.error }, { status: parsed.status });
@@ -85,6 +92,7 @@ export async function PATCH(req: Request, { params }: Params) {
       return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
     }
     const body = parsed.value as Record<string, any>;
+    stage = "brand.lookup";
     const existing = await db.brand.findUnique({ where: { id } });
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
@@ -92,6 +100,7 @@ export async function PATCH(req: Request, { params }: Params) {
     // If parentBrandId is being set, walk the parent chain to ensure:
     //   1. parentBrandId !== id (no self-parenting)
     //   2. the new parent is not a descendant of this brand (no cycles)
+    stage = "brand.parent_chain";
     if (body.parentBrandId !== undefined) {
       const newParentId = body.parentBrandId || null;
       if (newParentId) {
@@ -144,18 +153,21 @@ export async function PATCH(req: Request, { params }: Params) {
       data.foundedYear =
         v === undefined || v === null || v === "" ? null : Number(v);
     }
+    stage = "brand.slug";
     if (body.slug && body.slug !== existing.slug) {
       data.slug = await uniqueSlug(db.brand, body.slug);
     } else if (body.name && body.name !== existing.name && !body.slug) {
       data.slug = await uniqueSlug(db.brand, body.name);
     }
 
+    stage = "brand.update";
     const brand = await db.brand.update({ where: { id }, data });
 
     // FIX-SERVICES-KNOWLEDGE-CATS-BRANDS (Part 6): persist BrandDisplay
     // (showOnHomepage, showInFooter, accentColor, displayOrder) when the
     // admin submits the Display tab. Previously the DisplayTab only sent
     // `{ name }` and these fields were silently dropped.
+    stage = "brand.display";
     if (body.display && typeof body.display === "object") {
       const d = body.display as {
         showOnHomepage?: boolean;
@@ -188,6 +200,7 @@ export async function PATCH(req: Request, { params }: Params) {
     }
 
     // SEO — persist the editor payload into the canonical BrandSEO relation.
+    stage = "brand.seo";
     if (body.seo && typeof body.seo === "object") {
       const seo = body.seo as {
         metaTitle?: string | null;
@@ -209,6 +222,7 @@ export async function PATCH(req: Request, { params }: Params) {
     }
 
     // Domain links — replace strategy
+    stage = "brand.domains";
     if (Array.isArray(body.domains)) {
       await db.brandDomain.deleteMany({ where: { brandId: id } });
       if (body.domains.length > 0) {
@@ -228,6 +242,7 @@ export async function PATCH(req: Request, { params }: Params) {
     // Aliases — replace strategy:
     //  - delete existing aliases not in payload
     //  - upsert those in payload
+    stage = "brand.aliases";
     if (Array.isArray(body.aliases)) {
       const incomingKeys = new Set<string>();
       for (const a of body.aliases) {
@@ -278,6 +293,7 @@ export async function PATCH(req: Request, { params }: Params) {
     // Industries — replace strategy:
     //  - delete existing industry links not in payload
     //  - create those in payload
+    stage = "brand.industries";
     if (Array.isArray(body.industries)) {
       const incomingKeys = (body.industries as any[])
         .filter((k) => typeof k === "string" && k)
@@ -305,12 +321,30 @@ export async function PATCH(req: Request, { params }: Params) {
     }
 
     // STEP 15-B.5.4-C.2-P3: Invalidate Homepage cache
-    try { revalidateTag(HOMEPAGE_CACHE_TAGS.brands, 'default'); } catch (e) { console.error('[brands/id] revalidateTag failed:', e); }
+    stage = "cache.revalidate";
+    try {
+      revalidateTag(HOMEPAGE_CACHE_TAGS.brands, "default");
+    } catch (error) {
+      logSafeAdminError({
+        event: "brand.patch.cache_revalidation_failed",
+        requestId,
+        resourceId: brandId,
+        stage,
+        error,
+      });
+    }
 
     return NextResponse.json({ ok: true, brand });
-  } catch (err: any) {
+  } catch (error: unknown) {
+    logSafeAdminError({
+      event: "brand.patch.failed",
+      requestId,
+      resourceId: brandId,
+      stage,
+      error,
+    });
     return NextResponse.json(
-      { error: err?.message ?? "Server error" },
+      { error: "خطای داخلی در ذخیره برند.", requestId },
       { status: 500 },
     );
   }

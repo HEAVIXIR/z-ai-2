@@ -37,7 +37,12 @@ const OUTPUT_FORMATS: Record<ImageType, { ext: string; mime: string }> = {
   webp: { ext: "webp", mime: "image/webp" },
 };
 
-let codecsReady: Promise<void> | null = null;
+let jpegDecoderReady: Promise<void> | null = null;
+let pngDecoderReady: Promise<void> | null = null;
+let pngEncoderReady: Promise<void> | null = null;
+let webpDecoderReady: Promise<void> | null = null;
+let webpEncoderReady: Promise<void> | null = null;
+let resizeReady: Promise<void> | null = null;
 
 function toArrayBuffer(buffer: Uint8Array): ArrayBuffer {
   const copy = new Uint8Array(buffer.byteLength);
@@ -53,33 +58,90 @@ type HeavixWasmModules = {
   RESIZE_WASM: WebAssembly.Module;
 };
 
-async function initializeCodecs(): Promise<void> {
-  if (!codecsReady) {
-    const wasmModules = (
-      globalThis as typeof globalThis & {
-        __HEAVIX_WASM_MODULES__?: HeavixWasmModules;
-      }
-    ).__HEAVIX_WASM_MODULES__;
-
-    if (!wasmModules) {
-      throw new Error("Cloudflare WASM codec modules are not initialized");
+function getWasmModules(): HeavixWasmModules | null {
+  return (
+    globalThis as typeof globalThis & {
+      __HEAVIX_WASM_MODULES__?: HeavixWasmModules;
     }
+  ).__HEAVIX_WASM_MODULES__ ?? null;
+}
 
-    codecsReady = Promise.all([
-      initJpegDecode(wasmModules.JPEG_DEC_WASM),
-      initPngDecode(wasmModules.PNG_WASM),
-      initPngEncode(wasmModules.PNG_WASM),
-      initWebpDecode(wasmModules.WEBP_DEC_WASM),
-      initWebpEncode(wasmModules.WEBP_ENC_WASM),
-      initResize(wasmModules.RESIZE_WASM),
-    ])
+function requiredWasmModules(): HeavixWasmModules {
+  const modules = getWasmModules();
+  if (!modules) throw new Error("Cloudflare WASM codec modules are not initialized");
+  return modules;
+}
+
+async function initializeJpegDecoder(): Promise<void> {
+  if (!jpegDecoderReady) {
+    jpegDecoderReady = initJpegDecode(requiredWasmModules().JPEG_DEC_WASM)
       .then(() => undefined)
       .catch((error) => {
-        codecsReady = null;
+        jpegDecoderReady = null;
         throw error;
       });
   }
-  await codecsReady;
+  await jpegDecoderReady;
+}
+
+async function initializePngDecoder(): Promise<void> {
+  if (!pngDecoderReady) {
+    pngDecoderReady = initPngDecode(requiredWasmModules().PNG_WASM)
+      .then(() => undefined)
+      .catch((error) => {
+        pngDecoderReady = null;
+        throw error;
+      });
+  }
+  await pngDecoderReady;
+}
+
+async function initializePngEncoder(): Promise<void> {
+  if (!pngEncoderReady) {
+    pngEncoderReady = initPngEncode(requiredWasmModules().PNG_WASM)
+      .then(() => undefined)
+      .catch((error) => {
+        pngEncoderReady = null;
+        throw error;
+      });
+  }
+  await pngEncoderReady;
+}
+
+async function initializeWebpDecoder(): Promise<void> {
+  if (!webpDecoderReady) {
+    webpDecoderReady = initWebpDecode(requiredWasmModules().WEBP_DEC_WASM)
+      .then(() => undefined)
+      .catch((error) => {
+        webpDecoderReady = null;
+        throw error;
+      });
+  }
+  await webpDecoderReady;
+}
+
+async function initializeWebpEncoder(): Promise<void> {
+  if (!webpEncoderReady) {
+    webpEncoderReady = initWebpEncode(requiredWasmModules().WEBP_ENC_WASM)
+      .then(() => undefined)
+      .catch((error) => {
+        webpEncoderReady = null;
+        throw error;
+      });
+  }
+  await webpEncoderReady;
+}
+
+async function initializeResizer(): Promise<void> {
+  if (!resizeReady) {
+    resizeReady = initResize(requiredWasmModules().RESIZE_WASM)
+      .then(() => undefined)
+      .catch((error) => {
+        resizeReady = null;
+        throw error;
+      });
+  }
+  await resizeReady;
 }
 
 function assertDimensions(image: ImageData): void {
@@ -129,37 +191,112 @@ function readJpegDimensions(buffer: Buffer): { width: number; height: number } |
   return null;
 }
 
-function readWebpDimensions(buffer: Buffer): { width: number; height: number } | null {
-  if (buffer.length < 20 || buffer.toString("ascii", 0, 4) !== "RIFF" || buffer.toString("ascii", 8, 12) !== "WEBP") return null;
+type WebpInspection = {
+  width: number;
+  height: number;
+  hasMetadata: boolean;
+  animated: boolean;
+  safeChunks: boolean;
+};
+
+function inspectWebp(buffer: Buffer): WebpInspection | null {
+  if (
+    buffer.length < 20 ||
+    buffer.toString("ascii", 0, 4) !== "RIFF" ||
+    buffer.toString("ascii", 8, 12) !== "WEBP"
+  ) {
+    return null;
+  }
+
+  const riffEnd = buffer.readUInt32LE(4) + 8;
+  if (riffEnd !== buffer.length || riffEnd < 20) return null;
+
+  const knownChunks = new Set([
+    "VP8X",
+    "VP8 ",
+    "VP8L",
+    "ALPH",
+    "ANIM",
+    "ANMF",
+    "ICCP",
+    "EXIF",
+    "XMP ",
+  ]);
   let offset = 12;
-  while (offset + 8 <= buffer.length) {
+  let width = 0;
+  let height = 0;
+  let hasImageData = false;
+  let hasMetadata = false;
+  let animated = false;
+  let safeChunks = true;
+
+  while (offset < riffEnd) {
+    if (offset + 8 > riffEnd) return null;
     const chunkType = buffer.toString("ascii", offset, offset + 4);
     const chunkSize = buffer.readUInt32LE(offset + 4);
     const data = offset + 8;
-    if (chunkSize > buffer.length - data) return null;
-    if (chunkType === "VP8X" && chunkSize >= 10) {
-      return {
-        width: readUInt24LE(buffer, data + 4) + 1,
-        height: readUInt24LE(buffer, data + 7) + 1,
-      };
+    const chunkEnd = data + chunkSize;
+    const paddedEnd = chunkEnd + (chunkSize & 1);
+    if (chunkEnd < data || paddedEnd > riffEnd) return null;
+
+    if (!knownChunks.has(chunkType)) safeChunks = false;
+    if (chunkType === "ICCP" || chunkType === "EXIF" || chunkType === "XMP ") {
+      hasMetadata = true;
     }
-    if (chunkType === "VP8 " && chunkSize >= 10 &&
-        buffer[data + 3] === 0x9d && buffer[data + 4] === 0x01 && buffer[data + 5] === 0x2a) {
-      return {
-        width: buffer.readUInt16LE(data + 6) & 0x3fff,
-        height: buffer.readUInt16LE(data + 8) & 0x3fff,
-      };
+    if (chunkType === "ANIM" || chunkType === "ANMF") animated = true;
+
+    if (chunkType === "VP8X") {
+      if (chunkSize < 10) return null;
+      const flags = buffer[data];
+      if ((flags & 0x2c) !== 0) hasMetadata = true;
+      if ((flags & 0x02) !== 0) animated = true;
+      width = readUInt24LE(buffer, data + 4) + 1;
+      height = readUInt24LE(buffer, data + 7) + 1;
+    } else if (chunkType === "VP8 " && chunkSize >= 10) {
+      if (
+        buffer[data + 3] === 0x9d &&
+        buffer[data + 4] === 0x01 &&
+        buffer[data + 5] === 0x2a
+      ) {
+        hasImageData = true;
+        if (!width || !height) {
+          width = buffer.readUInt16LE(data + 6) & 0x3fff;
+          height = buffer.readUInt16LE(data + 8) & 0x3fff;
+        }
+      }
+    } else if (chunkType === "VP8L" && chunkSize >= 5 && buffer[data] === 0x2f) {
+      hasImageData = true;
+      if (!width || !height) {
+        const bits =
+          buffer[data + 1] |
+          (buffer[data + 2] << 8) |
+          (buffer[data + 3] << 16) |
+          (buffer[data + 4] << 24);
+        width = (bits & 0x3fff) + 1;
+        height = ((bits >>> 14) & 0x3fff) + 1;
+      }
     }
-    if (chunkType === "VP8L" && chunkSize >= 5 && buffer[data] === 0x2f) {
-      const bits = buffer[data + 1] | (buffer[data + 2] << 8) | (buffer[data + 3] << 16) | (buffer[data + 4] << 24);
-      return {
-        width: (bits & 0x3fff) + 1,
-        height: ((bits >>> 14) & 0x3fff) + 1,
-      };
-    }
-    offset = data + chunkSize + (chunkSize & 1);
+
+    offset = paddedEnd;
   }
-  return null;
+
+  if (
+    offset !== riffEnd ||
+    !hasImageData ||
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width <= 0 ||
+    height <= 0
+  ) {
+    return null;
+  }
+
+  return { width, height, hasMetadata, animated, safeChunks };
+}
+
+function readWebpDimensions(buffer: Buffer): { width: number; height: number } | null {
+  const inspected = inspectWebp(buffer);
+  return inspected ? { width: inspected.width, height: inspected.height } : null;
 }
 
 function readImageDimensions(buffer: Buffer, type: ImageType): { width: number; height: number } | null {
@@ -187,6 +324,7 @@ async function resizeIfNeeded(image: ImageData): Promise<ImageData> {
   const longestEdge = Math.max(image.width, image.height);
   if (longestEdge <= MAX_OUTPUT_DIMENSION) return image;
 
+  await initializeResizer();
   const ratio = MAX_OUTPUT_DIMENSION / longestEdge;
   const width = Math.max(1, Math.round(image.width * ratio));
   const height = Math.max(1, Math.round(image.height * ratio));
@@ -296,28 +434,77 @@ export async function optimizeImageBuffer(
     throw new Error("Unsupported image format");
   }
 
-  // Reject oversized headers before decoding to avoid decompression-bomb allocations.
-  assertHeaderDimensions(buffer, detectedType);
+  if (
+    maxOutputBytes !== undefined &&
+    (!Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 1 || maxOutputBytes > 2 * 1024 * 1024)
+  ) {
+    throw new Error("Invalid image output byte limit");
+  }
+
+  // Parse WebP containers before allocating decoded pixel buffers. The fast
+  // path still decodes the image with the WebP WASM decoder to verify the
+  // actual bitstream and pixel dimensions; it skips only the redundant encode.
+  let webpInspection: WebpInspection | null = null;
+  if (detectedType === "webp") {
+    webpInspection = inspectWebp(buffer);
+    if (!webpInspection) throw new Error("Image could not be decoded");
+    if (
+      webpInspection.width > MAX_DIMENSION ||
+      webpInspection.height > MAX_DIMENSION ||
+      webpInspection.width * webpInspection.height > MAX_INPUT_PIXELS
+    ) {
+      throw new Error("Image dimensions exceed the supported limit");
+    }
+  } else {
+    // Reject oversized headers before decoding to avoid decompression-bomb allocations.
+    assertHeaderDimensions(buffer, detectedType);
+  }
 
   // Vercel/Node does not receive the Cloudflare build-time WASM registry.
-  // Use the already-installed native Node codec there; Workerd continues to
-  // use the explicit WASM codecs below.
-  const wasmModules = (globalThis as typeof globalThis & {
-    __HEAVIX_WASM_MODULES__?: HeavixWasmModules;
-  }).__HEAVIX_WASM_MODULES__;
+  // Use the already-installed native Node codec there; Workerd initializes
+  // only the decoder/encoder modules required by this image and output path.
+  const wasmModules = getWasmModules();
   if (!wasmModules) {
     return optimizeWithNodeCodec(buffer, detectedType, maxOutputBytes);
   }
 
-  await initializeCodecs();
-
   const input = toArrayBuffer(buffer);
+  if (
+    detectedType === "webp" &&
+    webpInspection?.safeChunks &&
+    !webpInspection.hasMetadata &&
+    !webpInspection.animated &&
+    webpInspection.width <= MAX_OUTPUT_DIMENSION &&
+    webpInspection.height <= MAX_OUTPUT_DIMENSION &&
+    (maxOutputBytes === undefined || buffer.length <= maxOutputBytes)
+  ) {
+    await initializeWebpDecoder();
+    const verifiedImage = await decodeWebp(input);
+    assertDimensions(verifiedImage);
+    if (
+      verifiedImage.width !== webpInspection.width ||
+      verifiedImage.height !== webpInspection.height
+    ) {
+      throw new Error("Image dimensions could not be verified");
+    }
+    return {
+      buffer,
+      type: "webp",
+      ext: OUTPUT_FORMATS.webp.ext,
+      mime: OUTPUT_FORMATS.webp.mime,
+      reencoded: false,
+    };
+  }
+
   let image: ImageData;
   if (detectedType === "jpeg") {
+    await initializeJpegDecoder();
     image = await decodeJpeg(input, { preserveOrientation: true });
   } else if (detectedType === "png") {
+    await initializePngDecoder();
     image = await decodePng(input);
   } else {
+    await initializeWebpDecoder();
     image = await decodeWebp(input);
   }
 
@@ -326,9 +513,7 @@ export async function optimizeImageBuffer(
   assertDimensions(normalized);
 
   if (maxOutputBytes !== undefined) {
-    if (!Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 1 || maxOutputBytes > 2 * 1024 * 1024) {
-      throw new Error("Invalid image output byte limit");
-    }
+    await initializeWebpEncoder();
 
     // Apply the tier cap to the final server-generated object. WebP supports
     // alpha, so PNG transparency is retained while quality and dimensions are
@@ -357,6 +542,7 @@ export async function optimizeImageBuffer(
     // decode step above already validated the image is decodable; this
     // loop only reduces byte size via quality and dimension reduction.
     let candidate = normalized;
+    await initializeResizer();
     for (let resizeAttempt = 0; resizeAttempt < 2; resizeAttempt++) {
       for (const quality of [72, 56]) {
         const encoded = await encodeWebp(candidate, { quality, method: 4 });
@@ -396,6 +582,7 @@ export async function optimizeImageBuffer(
   }
 
   if (detectedType === "png") {
+    await initializePngEncoder();
     const output = await encodePng(normalized, { bitDepth: 8 });
     return {
       buffer: Buffer.from(output),
@@ -408,6 +595,7 @@ export async function optimizeImageBuffer(
 
   // Preserve exact decoded pixels for existing WebP inputs. JPEG sources use
   // lossy WebP at a bounded quality; the output never retains EXIF metadata.
+  await initializeWebpEncoder();
   const webpOptions = detectedType === "webp"
     ? { quality: 100, lossless: 1, exact: 1, method: 4 }
     : { quality: 82, method: 4 };

@@ -3,6 +3,7 @@ import { revalidateTag } from 'next/cache';
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { isListingQuotaSchemaUnavailable } from "@/lib/listing-quota-schema";
 import { checkCsrf } from "@/lib/csrf";
 import { logAudit, logAuditStrict } from "@/lib/audit";
 import { categoryLayerForTransactionType, isRequestTransactionType, requiresListingImage, requiresListingPrice, SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
@@ -19,6 +20,7 @@ import { getClientIp } from "@/lib/request-context";
 import { trackEvent } from "@/lib/analytics";
 import { trackError } from "@/lib/error-tracking";
 import { getAsset, attachAsset } from "@/lib/media-service";
+import { attachAssetsConcurrently } from "@/lib/listing-media-attachment";
 import { validateListingAttributeValues } from "@/lib/listing-attributes";
 import { readBoundedJson } from "@/lib/read-bounded-json";
 import { rateLimit, retryAfterSeconds } from "@/lib/rate-limit";
@@ -321,7 +323,7 @@ export async function GET(req: Request) {
   } catch (err: any) {
     trackError(err, { endpoint: "GET /api/listings" });
     return NextResponse.json(
-      { error: err?.message ?? "Server error" },
+      { error: "Server error" },
       { status: 500 },
     );
   }
@@ -483,70 +485,105 @@ export async function POST(req: Request) {
     }
 
     const isServiceTransaction = ["SERVICE_REQUEST", "SERVICE_OFFER"].includes(transactionType.key);
-    let selectedServiceType: { id: string; key: string } | null = null;
-    if (isServiceTransaction) {
-      if (!body.serviceTypeId) {
-        return NextResponse.json({ error: "انتخاب نوع خدمت الزامی است." }, { status: 400 });
-      }
-      selectedServiceType = await db.serviceType.findFirst({
-        where: { id: String(body.serviceTypeId), active: true },
-        select: { id: true, key: true },
-      });
-      if (!selectedServiceType) {
-        return NextResponse.json({ error: "نوع خدمت انتخاب‌شده معتبر یا فعال نیست." }, { status: 400 });
-      }
-    } else if (body.serviceTypeId) {
+    if (isServiceTransaction && !body.serviceTypeId) {
+      return NextResponse.json({ error: "انتخاب نوع خدمت الزامی است." }, { status: 400 });
+    }
+    if (!isServiceTransaction && body.serviceTypeId) {
       return NextResponse.json({ error: "نوع خدمت فقط برای ثبت خدمات قابل استفاده است." }, { status: 400 });
     }
 
-    if (body.categoryId) {
-      const expectedLayer = categoryLayerForTransactionType(transactionType.key);
-      const category = await db.category.findFirst({
-        where: { id: String(body.categoryId), active: true },
-        select: {
-          id: true,
-          layer: true,
-          children: { where: { active: true }, select: { id: true }, take: 1 },
-        },
-      });
-      if (!category) {
-        return NextResponse.json({ error: "دسته‌بندی انتخاب‌شده معتبر یا فعال نیست." }, { status: 400 });
-      }
-      if (category.children.length > 0) {
-        return NextResponse.json(
-          { error: "فقط انتخاب آخرین زیرشاخه برای ثبت آگهی مجاز است." },
-          { status: 400 },
-        );
-      }
-      if (category.layer !== expectedLayer) {
-        return NextResponse.json(
-          { error: "دسته‌بندی با نوع آگهی انتخاب‌شده سازگار نیست." },
-          { status: 400 },
-        );
-      }
+    // Service type and category are independent reads. Start both together,
+    // but inspect their settled results in the original validation order so
+    // invalid service/category input keeps its established HTTP response.
+    const expectedLayer = categoryLayerForTransactionType(transactionType.key);
+    const [serviceTypeResult, categoryResult] = await Promise.allSettled([
+      isServiceTransaction
+        ? db.serviceType.findFirst({
+            where: { id: String(body.serviceTypeId), active: true },
+            select: { id: true, key: true },
+          })
+        : Promise.resolve(null),
+      body.categoryId
+        ? db.category.findFirst({
+            where: { id: String(body.categoryId), active: true },
+            select: {
+              id: true,
+              layer: true,
+              children: { where: { active: true }, select: { id: true }, take: 1 },
+            },
+          })
+        : Promise.resolve(null),
+    ]);
+    if (serviceTypeResult.status === "rejected") throw serviceTypeResult.reason;
+    const selectedServiceType = serviceTypeResult.value;
+    if (isServiceTransaction && !selectedServiceType) {
+      return NextResponse.json({ error: "نوع خدمت انتخاب‌شده معتبر یا فعال نیست." }, { status: 400 });
+    }
+    if (categoryResult.status === "rejected") throw categoryResult.reason;
+    const category = categoryResult.value;
+    if (body.categoryId && !category) {
+      return NextResponse.json({ error: "دسته‌بندی انتخاب‌شده معتبر یا فعال نیست." }, { status: 400 });
+    }
+    if (category && category.children.length > 0) {
+      return NextResponse.json(
+        { error: "فقط انتخاب آخرین زیرشاخه برای ثبت آگهی مجاز است." },
+        { status: 400 },
+      );
+    }
+    if (category && category.layer !== expectedLayer) {
+      return NextResponse.json(
+        { error: "دسته‌بندی با نوع آگهی انتخاب‌شده سازگار نیست." },
+        { status: 400 },
+      );
     }
 
-    if (body.brandId) {
-      const brand = await db.brand.findUnique({
-        where: { id: String(body.brandId) },
-        select: { id: true, active: true, status: true },
-      });
-      if (!isBrandSelectable(brand)) {
-        return NextResponse.json({ error: "برند انتخاب‌شده معتبر یا فعال نیست." }, { status: 400 });
-      }
+    if (body.featured !== undefined && typeof body.featured !== "boolean") {
+      return NextResponse.json({ error: "وضعیت آگهی ویژه معتبر نیست." }, { status: 400 });
     }
+    const wantsFeatured = body.featured === true;
 
+    // Image entitlements, brand/model validation, and the active-listing
+    // count are independent reads after the canonical category is validated.
+    // Run them together, then preserve the original error/validation order.
+    const quotaNow = new Date();
+    const quotaPeriodStart = new Date(Date.UTC(quotaNow.getUTCFullYear(), quotaNow.getUTCMonth(), 1));
+    const activeListingWhere = {
+      sellerId: user.id,
+      listingType: { in: [...SUPPLY_LISTING_TYPES] },
+      status: { in: ["PENDING", "PUBLISHED", "SCHEDULED"] },
+    };
+    const [brandResult, modelResult, imagePolicyResult, activeCountResult, ordinaryQuotaCountResult, featuredQuotaCountResult] = await Promise.allSettled([
+      body.brandId
+        ? db.brand.findUnique({
+            where: { id: String(body.brandId) },
+            select: { id: true, active: true, status: true },
+          })
+        : Promise.resolve(null),
+      body.modelId
+        ? db.productModel.findUnique({
+            where: { id: String(body.modelId) },
+            select: {
+              id: true,
+              brandId: true,
+              categoryId: true,
+              status: true,
+              modelCategories: { select: { categoryId: true } },
+            },
+          })
+        : Promise.resolve(null),
+      getListingImagePolicy(user.id),
+      db.listing.count({ where: activeListingWhere }),
+      db.listingQuotaUsage.count({ where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: "ORDINARY" } }),
+      db.listingQuotaUsage.count({ where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: "FEATURED" } }),
+    ]);
+    if (brandResult.status === "rejected") throw brandResult.reason;
+    const brand = brandResult.value;
+    if (body.brandId && !isBrandSelectable(brand)) {
+      return NextResponse.json({ error: "برند انتخاب‌شده معتبر یا فعال نیست." }, { status: 400 });
+    }
+    if (modelResult.status === "rejected") throw modelResult.reason;
+    const model = modelResult.value;
     if (body.modelId) {
-      const model = await db.productModel.findUnique({
-        where: { id: String(body.modelId) },
-        select: {
-          id: true,
-          brandId: true,
-          categoryId: true,
-          status: true,
-          modelCategories: { select: { categoryId: true } },
-        },
-      });
       if (!model || model.status !== "ACTIVE") {
         return NextResponse.json({ error: "مدل انتخاب‌شده معتبر یا فعال نیست." }, { status: 400 });
       }
@@ -560,26 +597,27 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "مدل انتخاب‌شده به دسته‌بندی آگهی متصل نیست." }, { status: 400 });
       }
     }
-
-    // Image entitlements are resolved from the authenticated subscription.
-    // Never trust client tier fields or silently truncate a submitted list.
-    const imagePolicy = await getListingImagePolicy(user.id);
-    // Active listings include moderation-pending, published, and scheduled supply posts.
-    // WANTED requests are stored separately and never consume this Listing quota.
-    const activeListingWhere = {
-      sellerId: user.id,
-      listingType: { in: [...SUPPLY_LISTING_TYPES] },
-      status: { in: ["PENDING", "PUBLISHED", "SCHEDULED"] },
-    };
-    if (imagePolicy.maxListings > 0) {
-      const activeListingCount = await db.listing.count({ where: activeListingWhere });
-      if (activeListingCount >= imagePolicy.maxListings) {
-        return NextResponse.json(
-          { error: `سقف ${imagePolicy.maxListings} آگهی فعال پلن شما تکمیل شده است. برای ثبت آگهی جدید، ابتدا یکی از آگهی‌های فعال را ببندید یا پلن خود را ارتقا دهید.`, code: "ACTIVE_LISTING_LIMIT_REACHED", limit: imagePolicy.maxListings, current: activeListingCount },
-          { status: 403 },
-        );
-      }
+    if (imagePolicyResult.status === "rejected") throw imagePolicyResult.reason;
+    const imagePolicy = imagePolicyResult.value;
+    if (activeCountResult.status === "rejected") throw activeCountResult.reason;
+    if (ordinaryQuotaCountResult.status === "rejected") throw ordinaryQuotaCountResult.reason;
+    if (featuredQuotaCountResult.status === "rejected") throw featuredQuotaCountResult.reason;
+    const activeListingCount = activeCountResult.value;
+    const ordinaryQuotaCount = ordinaryQuotaCountResult.value;
+    const featuredQuotaCount = featuredQuotaCountResult.value;
+    if (imagePolicy.maxListings > 0 && activeListingCount >= imagePolicy.maxListings) {
+      return NextResponse.json(
+        { error: `سقف ${imagePolicy.maxListings} آگهی فعال پلن شما تکمیل شده است. برای ثبت آگهی جدید، ابتدا یکی از آگهی‌های فعال را ببندید یا پلن خود را ارتقا دهید.`, code: "ACTIVE_LISTING_LIMIT_REACHED", limit: imagePolicy.maxListings, current: activeListingCount },
+        { status: 403 },
+      );
     }
+    const selectedQuotaLimit = wantsFeatured ? imagePolicy.monthlyFeaturedListings : imagePolicy.monthlyOrdinaryListings;
+    const selectedQuotaCount = wantsFeatured ? featuredQuotaCount : ordinaryQuotaCount;
+    if (selectedQuotaCount >= selectedQuotaLimit) {
+      const quotaName = wantsFeatured ? "ویژه" : "عادی";
+      return NextResponse.json({ error: `سهمیه ماهانه آگهی ${quotaName} شما تکمیل شده است.`, code: wantsFeatured ? "MONTHLY_FEATURED_QUOTA_REACHED" : "MONTHLY_ORDINARY_QUOTA_REACHED", limit: selectedQuotaLimit, current: selectedQuotaCount, periodStart: quotaPeriodStart.toISOString() }, { status: 403 });
+    }
+
     const rawImages = Array.isArray(body.images) ? body.images : [];
     const rawAssetIds = Array.isArray(body.assetIds) ? body.assetIds : [];
     if (
@@ -624,8 +662,13 @@ export async function POST(req: Request) {
     if (new Set(imageAssetIds).size !== imageAssetIds.length) {
       return NextResponse.json({ error: "تصویر تکراری در فهرست ارسال شده است." }, { status: 400 });
     }
-    for (const assetId of imageAssetIds) {
-      const asset = await getAsset(assetId);
+    // Each asset sidecar is independent. Read them concurrently to avoid
+    // serial B2 round-trips when a seller submits multiple images. Promise.all
+    // preserves input order, so the primary-image ordering remains unchanged.
+    const assetResults = await Promise.all(
+      imageAssetIds.map(async (assetId) => ({ assetId, asset: await getAsset(assetId) })),
+    );
+    for (const { assetId, asset } of assetResults) {
       if (
         !asset ||
         asset.uploadedBy !== user.id ||
@@ -654,26 +697,32 @@ export async function POST(req: Request) {
     const requestedCityId = body.cityId ? String(body.cityId) : null;
     const requestedCountryId = body.countryId ? String(body.countryId) : null;
 
-    const selectedCity = requestedCityId
-      ? await db.city.findUnique({
-          where: { id: requestedCityId },
-          select: {
-            id: true,
-            name: true,
-            province: { select: { id: true, name: true, countryId: true } },
-          },
-        })
-      : null;
+    const [cityResult, provinceResult] = await Promise.allSettled([
+      requestedCityId
+        ? db.city.findUnique({
+            where: { id: requestedCityId },
+            select: {
+              id: true,
+              name: true,
+              province: { select: { id: true, name: true, countryId: true } },
+            },
+          })
+        : Promise.resolve(null),
+      requestedProvinceId
+        ? db.province.findUnique({
+            where: { id: requestedProvinceId },
+            select: { id: true, name: true, countryId: true },
+          })
+        : Promise.resolve(null),
+    ]);
+    if (cityResult.status === "rejected") throw cityResult.reason;
+    const selectedCity = cityResult.value;
     if (requestedCityId && !selectedCity) {
       return NextResponse.json({ error: "شهر انتخاب‌شده معتبر نیست." }, { status: 400 });
     }
-
-    const selectedProvince = requestedProvinceId
-      ? await db.province.findUnique({
-          where: { id: requestedProvinceId },
-          select: { id: true, name: true, countryId: true },
-        })
-      : selectedCity?.province ?? null;
+    if (provinceResult.status === "rejected") throw provinceResult.reason;
+    const requestedProvince = provinceResult.value;
+    const selectedProvince = requestedProvince ?? selectedCity?.province ?? null;
     if (requestedProvinceId && !selectedProvince) {
       return NextResponse.json({ error: "استان انتخاب‌شده معتبر نیست." }, { status: 400 });
     }
@@ -722,48 +771,52 @@ export async function POST(req: Request) {
     if (requestedCountryId && selectedProvince && requestedCountryId !== selectedProvince.countryId) {
       return NextResponse.json({ error: "استان با کشور انتخاب‌شده مطابقت ندارد." }, { status: 400 });
     }
-    if (resolvedCountryId) {
-      const country = await db.country.findUnique({
-        where: { id: resolvedCountryId },
-        select: { id: true },
-      });
-      if (!country) {
-        return NextResponse.json({ error: "کشور انتخاب‌شده معتبر نیست." }, { status: 400 });
-      }
-    }
-
-    // A caller may associate a listing with a company only when that company
-    // is active and the authenticated user is actually linked to it.
+    // Country, company membership, and dynamic-attribute validation are
+    // independent once the canonical province/city hierarchy is resolved.
     const companyId = body.companyId ? String(body.companyId) : null;
-    if (companyId) {
-      const membership = await db.company.findFirst({
-        where: {
-          id: companyId,
-          status: "ACTIVE",
-          users: { some: { id: user.id } },
+    const [countryResult, membershipResult, attributeValidationResult] = await Promise.allSettled([
+      resolvedCountryId
+        ? db.country.findUnique({
+            where: { id: resolvedCountryId },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+      companyId
+        ? db.company.findFirst({
+            where: {
+              id: companyId,
+              status: "ACTIVE",
+              users: { some: { id: user.id } },
+            },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+      validateListingAttributeValues(
+        db,
+        {
+          categoryId: body.categoryId ? String(body.categoryId) : null,
+          modelId: body.modelId ? String(body.modelId) : null,
         },
-        select: { id: true },
-      });
-      if (!membership) {
-        return NextResponse.json({ error: "شما مجاز به ثبت آگهی برای این شرکت نیستید." }, { status: 403 });
-      }
+        Array.isArray(body.attributeValues) ? body.attributeValues : [],
+        false,
+        true,
+      ),
+    ]);
+    if (countryResult.status === "rejected") throw countryResult.reason;
+    if (resolvedCountryId && !countryResult.value) {
+      return NextResponse.json({ error: "کشور انتخاب‌شده معتبر نیست." }, { status: 400 });
     }
-
-    const serialNumber = String(body.serialNumber ?? "").trim();
-
-    const attributeValidation = await validateListingAttributeValues(
-      db,
-      {
-        categoryId: body.categoryId ? String(body.categoryId) : null,
-        modelId: body.modelId ? String(body.modelId) : null,
-      },
-      Array.isArray(body.attributeValues) ? body.attributeValues : [],
-      false,
-      true,
-    );
+    if (membershipResult.status === "rejected") throw membershipResult.reason;
+    if (companyId && !membershipResult.value) {
+      return NextResponse.json({ error: "شما مجاز به ثبت آگهی برای این شرکت نیستید." }, { status: 403 });
+    }
+    if (attributeValidationResult.status === "rejected") throw attributeValidationResult.reason;
+    const attributeValidation = attributeValidationResult.value;
     if (!attributeValidation.ok) {
       return NextResponse.json({ error: attributeValidation.error }, { status: 400 });
     }
+
+    const serialNumber = String(body.serialNumber ?? "").trim();
 
 
     // Domain-specific records are validated before opening the transaction and
@@ -918,7 +971,9 @@ export async function POST(req: Request) {
       year: body.year ? parseNumber(body.year) : null,
       workingHours: body.workingHours ? parseNumber(body.workingHours) : null,
       status: "PENDING",
-      featured: false,
+      featured: wantsFeatured,
+      featuredUntil: null,
+      featuredSource: wantsFeatured ? "SUBSCRIPTION" : "NONE",
       verified: false,
       showInLatest: true,
       sellerPhone: body.sellerPhone ?? null,
@@ -992,6 +1047,7 @@ export async function POST(req: Request) {
 
     // Listing, optional machine passport, and image rows commit together.
     // This prevents orphan listings when nested media-row creation fails.
+    let monthlyQuotaExceeded: "ORDINARY" | "FEATURED" | null = null;
     const listingResult = await db.$transaction(async (tx) => {
       // Re-read the current category/model policy inside the same serializable
       // transaction as the listing write. The earlier validation provides a
@@ -1018,6 +1074,14 @@ export async function POST(req: Request) {
         const currentActiveCount = await tx.listing.count({ where: activeListingWhere });
         if (currentActiveCount >= imagePolicy.maxListings) return null;
       }
+      const currentQuotaCount = await tx.listingQuotaUsage.count({
+        where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: wantsFeatured ? "FEATURED" : "ORDINARY" },
+      });
+      if (currentQuotaCount >= selectedQuotaLimit) {
+        monthlyQuotaExceeded = wantsFeatured ? "FEATURED" : "ORDINARY";
+        return null;
+      }
+
       // Deterministic duplicate signal: an exact machine serial match against
       // an existing non-terminal listing is never auto-rejected or merged.
       // It is recorded for human moderation so shared/fleet serial formats
@@ -1065,6 +1129,15 @@ export async function POST(req: Request) {
         },
       });
 
+      await tx.listingQuotaUsage.create({
+        data: {
+          sellerId: user.id,
+          listingId: created.id,
+          quotaType: wantsFeatured ? "FEATURED" : "ORDINARY",
+          periodStart: quotaPeriodStart,
+        },
+      });
+
       // createMany uses scalar foreign keys and stays inside this same
       // transaction, so an attribute write failure rolls the listing back.
       if (currentAttributeValidation.values.length) {
@@ -1108,6 +1181,11 @@ export async function POST(req: Request) {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     if (!listingResult) {
+      if (monthlyQuotaExceeded) {
+        const featuredQuota = monthlyQuotaExceeded === "FEATURED";
+        const limit = featuredQuota ? imagePolicy.monthlyFeaturedListings : imagePolicy.monthlyOrdinaryListings;
+        return NextResponse.json({ error: `سهمیه ماهانه آگهی ${featuredQuota ? "ویژه" : "عادی"} شما تکمیل شده است.`, code: featuredQuota ? "MONTHLY_FEATURED_QUOTA_REACHED" : "MONTHLY_ORDINARY_QUOTA_REACHED", limit }, { status: 403 });
+      }
       return NextResponse.json(
         { error: `سقف ${imagePolicy.maxListings} آگهی فعال پلن شما تکمیل شده است.`, code: "ACTIVE_LISTING_LIMIT_REACHED", limit: imagePolicy.maxListings },
         { status: 403 },
@@ -1172,25 +1250,22 @@ export async function POST(req: Request) {
       }
     }
 
-    const mediaPendingIds: string[] = [];
-    if (stagedAssets.length) {
-      // ListingImage is the durable relationship. A B2/sidecar failure must
-      // never turn a committed listing into an HTTP failure (which invites
-      // duplicate submissions); keep the staged asset discoverable for retry.
-      for (const asset of stagedAssets) {
-        try {
-          const attached = await attachAsset(asset.id, "Listing", listing.id, user.id);
-          if (!attached.ok) mediaPendingIds.push(asset.id);
-        } catch (mediaError) {
-          mediaPendingIds.push(asset.id);
-          console.error("[listings] media attachment deferred for retry", {
-            assetId: asset.id,
-            listingId: listing.id,
-            error: mediaError instanceof Error ? mediaError.message : "unknown",
-          });
-        }
-      }
-    }
+    // ListingImage is the durable relationship. A B2/sidecar failure must
+    // never turn a committed listing into an HTTP failure (which invites
+    // duplicate submissions); keep staged assets discoverable for retry.
+    // Each attachment is independent, so process images concurrently instead
+    // of serially waiting for B2 copy, sidecar, audit, and cleanup operations.
+    const mediaPendingIds = await attachAssetsConcurrently(
+      stagedAssets,
+      (asset) => attachAsset(asset.id, "Listing", listing.id, user.id),
+      (asset, mediaError) => {
+        console.error("[listings] media attachment deferred for retry", {
+          assetId: asset.id,
+          listingId: listing.id,
+          error: mediaError instanceof Error ? mediaError.message : "unknown",
+        });
+      },
+    );
 
     // P1-2 — track LISTING_CREATE (fire-and-forget).
     trackEvent({
@@ -1217,8 +1292,18 @@ export async function POST(req: Request) {
       rfqId: listing.rfq?.id ?? null,
     });
   } catch (err: any) {
+    if (isListingQuotaSchemaUnavailable(err)) {
+      trackError(err, { endpoint: "POST /api/listings", code: "LISTING_QUOTA_SCHEMA_UNAVAILABLE" });
+      return NextResponse.json(
+        {
+          error: "سامانه سهمیه‌بندی آگهی هنوز در این محیط همگام نشده است. اطلاعات شما ثبت نشده؛ لطفاً پس از آماده‌شدن زیرساخت دوباره تلاش کنید.",
+          code: "LISTING_QUOTA_SCHEMA_UNAVAILABLE",
+        },
+        { status: 503 },
+      );
+    }
     if (err?.code === "LISTING_ATTRIBUTE_POLICY_INVALID") {
-      return NextResponse.json({ error: err.message }, { status: 400 });
+      return NextResponse.json({ error: "Validation error" }, { status: 400 });
     }
     if ((err?.code === "P2034" || err?.code === "P2002") && durableIdempotencyKey && listingCreateActorId) {
       // A concurrent request may win the unique receipt race. Resolve the
@@ -1256,7 +1341,7 @@ export async function POST(req: Request) {
     }
     trackError(err, { endpoint: "POST /api/listings" });
     return NextResponse.json(
-      { error: err?.message ?? "Server error" },
+      { error: "Server error" },
       { status: 500 },
     );
   }
