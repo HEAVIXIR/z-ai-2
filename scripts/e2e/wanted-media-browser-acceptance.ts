@@ -20,6 +20,7 @@ import { deleteAsset, getAsset } from "../../src/lib/media-service";
 type PageLike = {
   goto(url: string, options?: { waitUntil?: string }): Promise<{ status(): number } | null>;
   waitForNavigation(options?: { waitUntil?: string }): Promise<unknown>;
+  waitForURL(url: string | RegExp | ((url: URL) => boolean), options?: { waitUntil?: string }): Promise<void>;
   click(selector: string): Promise<void>;
   evaluate<Arg, Result>(fn: ((arg: Arg) => Result | Promise<Result>) | string, arg: Arg): Promise<Awaited<Result>>;
   setInputFiles(selector: string, files: Array<{ name: string; mimeType: string; buffer: Buffer }>): Promise<void>;
@@ -237,7 +238,7 @@ async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; de
   })()`, null);
   if (!firstStep.ok) return firstStep;
   await Promise.all([
-    page.waitForNavigation({ waitUntil: "domcontentloaded" }),
+    page.waitForURL((url) => url.pathname === "/listings/new" && url.searchParams.get("step") === "2", { waitUntil: "domcontentloaded" }),
     page.click('button[name="step"]'),
   ]);
 
@@ -276,10 +277,9 @@ async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; de
     } catch (error) { return { ok: false, detail: error instanceof Error ? error.message : String(error) }; }
   })()`, null);
   if (!categoryStep.ok) return categoryStep;
-  await Promise.all([
-    page.waitForNavigation({ waitUntil: "domcontentloaded" }),
-    page.click('button[name="step"]'),
-  ]);
+  // Step 2's button is intentionally intercepted by React and advances
+  // locally; it does not submit the native GET form or navigate the document.
+  await page.click('button[name="step"]');
 
   const detailsStep = await page.evaluate<null, { ok: boolean; detail: string }>(`(async () => {
     const pause = () => new Promise(resolve => window.setTimeout(resolve, 80));
