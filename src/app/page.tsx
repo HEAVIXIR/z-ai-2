@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
 import { SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
 import type { Prisma } from "@prisma/client";
@@ -90,6 +91,65 @@ type HomeListingRow = Prisma.ListingGetPayload<{
   select: typeof listingSelect;
 }>;
 
+// Public listing cards are identical for every visitor. Cache them briefly to
+// avoid repeating expensive Postgres Gateway round-trips on every homepage
+// navigation while keeping listing freshness within 30 seconds.
+const getCachedHomepageFeaturedRows = unstable_cache(
+  async () => db.listing.findMany({
+    where: { status: "PUBLISHED", featured: true, OR: [{ featuredUntil: null }, { featuredUntil: { gt: new Date() } }], listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+    orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
+    take: 8,
+    select: listingSelect,
+  }),
+  ["homepage-featured-listings-v2"],
+  { revalidate: 30 },
+);
+
+const getCachedHomepageLatestRows = unstable_cache(
+  async () => db.listing.findMany({
+    where: { status: "PUBLISHED", showInLatest: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+    orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+    take: 10,
+    select: listingSelect,
+  }),
+  ["homepage-latest-listings-v2"],
+  { revalidate: 30 },
+);
+
+const getCachedHomepageVerifiedRows = unstable_cache(
+  async (verifiedOnly: boolean) => db.listing.findMany({
+    where: {
+      status: "PUBLISHED",
+      ...(verifiedOnly ? { verified: true } : {}),
+      listingType: { in: [...SUPPLY_LISTING_TYPES] },
+    },
+    orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
+    take: 8,
+    select: listingSelect,
+  }),
+  ["homepage-verified-listings-v2"],
+  { revalidate: 30 },
+);
+
+const getCachedHomepageHeroRows = unstable_cache(
+  async (ids: string[]) => ids.length > 0
+    ? db.listing.findMany({
+        where: { id: { in: ids }, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          price: true,
+          priceType: true,
+          brand: { select: { name: true } },
+          images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
+        },
+      })
+    : [],
+  ["homepage-hero-listings-v2"],
+  { revalidate: 30 },
+);
+
 export default async function HomePage() {
   const stageTimer = createHomepageStageTimer();
   // PERFORMANCE: Merge batch 1 and batch 2 into a single Promise.all.
@@ -113,12 +173,7 @@ export default async function HomePage() {
     withHomepageQueryDiagnostics("category.catalog", getCachedCatalogCategories),
     withHomepageQueryDiagnostics("config.home-category", getCachedHomeCategoryConfig),
     withHomepageQueryDiagnostics("config.site-settings", getCachedSiteSettings),
-    withHomepageQueryDiagnostics("listing.featured", () => db.listing.findMany({
-      where: { status: "PUBLISHED", featured: true, OR: [{ featuredUntil: null }, { featuredUntil: { gt: new Date() } }], listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
-      take: 8,
-      select: listingSelect,
-    })).catch((error) => {
+    withHomepageQueryDiagnostics("listing.featured", getCachedHomepageFeaturedRows).catch((error) => {
       // Preview databases may temporarily lag the Prisma schema. If the
       // expiry column is absent, fail closed for the featured-only strip
       // rather than failing the entire public homepage or showing expired
@@ -130,12 +185,7 @@ export default async function HomePage() {
       }
       throw error;
     }),
-    withHomepageQueryDiagnostics("listing.latest", () => db.listing.findMany({
-      where: { status: "PUBLISHED", showInLatest: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
-      take: 10,
-      select: listingSelect,
-    })),
+    withHomepageQueryDiagnostics("listing.latest", getCachedHomepageLatestRows),
     // T2 aggregate counts are cached for five minutes and invalidated by
     // listing/brand/category mutations. Fresh listing cards remain uncached T3.
     withHomepageQueryDiagnostics("listing.stats", getCachedListingStats),
@@ -224,33 +274,11 @@ export default async function HomePage() {
       return ids.length ? withHomepageQueryDiagnostics("brand.trusted-by-ids", () => getCachedTrustedBrands(ids)) : [];
     }),
     getActiveStats({ listings: activeListings, brands: brandCount, categories: categoryCount }),
-    heroCardListingIds.length > 0
-      ? withHomepageQueryDiagnostics("listing.hero-cards", () => db.listing.findMany({
-          where: { id: { in: heroCardListingIds }, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-          select: {
-            id: true,
-            slug: true,
-            title: true,
-            price: true,
-            priceType: true,
-            brand: { select: { name: true } },
-            images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] as const, take: 1 },
-          },
-        }))
-      : Promise.resolve([]),
+    withHomepageQueryDiagnostics("listing.hero-cards", () => getCachedHomepageHeroRows(heroCardListingIds)),
     // Fetch only the verified-section variant selected by the admin setting.
     // This replaces two parallel listing reads with one read in the existing
     // dependent batch, preserving the same result and the same two-batch flow.
-    withHomepageQueryDiagnostics("listing.verified-section", () => db.listing.findMany({
-      where: {
-        status: "PUBLISHED",
-        ...(verifiedOnlyFlag ? { verified: true } : {}),
-        listingType: { in: [...SUPPLY_LISTING_TYPES] },
-      },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
-      take: 8,
-      select: listingSelect,
-    })),
+    withHomepageQueryDiagnostics("listing.verified-section", () => getCachedHomepageVerifiedRows(verifiedOnlyFlag)),
   ]);
   stageTimer.mark("batch2");
   const trustedBrands: TrustedBrand[] = trustedBrandRows.map((b) => ({
