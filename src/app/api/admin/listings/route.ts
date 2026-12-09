@@ -60,8 +60,10 @@ export async function GET(req: Request) {
     const verified = url.searchParams.get("verified");
     const showInLatest = url.searchParams.get("showInLatest");
     const sort = url.searchParams.get("sort") || "newest";
-    const limit = parseNumber(url.searchParams.get("limit")) ?? 100;
-    const offset = parseNumber(url.searchParams.get("offset")) ?? 0;
+    const requestedLimit = parseNumber(url.searchParams.get("limit")) ?? 25;
+    const limit = Math.min(Math.max(Math.floor(requestedLimit), 1), 50);
+    const requestedOffset = parseNumber(url.searchParams.get("offset")) ?? 0;
+    const offset = Math.max(Math.floor(requestedOffset), 0);
 
     const where: any = {};
     if (q) {
@@ -88,56 +90,104 @@ export async function GET(req: Request) {
     else if (sort === "views" || sort === "viewCount") orderBy = { viewCount: "desc" };
     else if (sort === "title") orderBy = { title: "asc" };
 
-    const [listings, total] = await Promise.all([
+    // Explicit projection avoids selecting newly-added columns that may not
+    // exist in a not-yet-migrated Preview database, and keeps list payloads small.
+    const [listings, total, statsRows] = await Promise.all([
       db.listing.findMany({
         where,
-        include: {
-          brand: { select: { id: true, name: true, nameEn: true } },
-          category: { select: { id: true, name: true, nameEn: true } },
-          images: { orderBy: { sortOrder: "asc" } },
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          shortDesc: true,
+          price: true,
+          priceType: true,
+          listingType: true,
+          status: true,
+          featured: true,
+          verified: true,
+          showInLatest: true,
+          condition: true,
+          province: true,
+          city: true,
+          year: true,
+          workingHours: true,
+          viewCount: true,
+          favoriteCount: true,
+          sellerPhone: true,
+          sellerName: true,
+          sourceUrl: true,
+          sourceSite: true,
+          adminNotes: true,
+          publishedAt: true,
+          expiresAt: true,
+          soldAt: true,
+          createdAt: true,
+          brand: { select: { id: true, name: true } },
+          category: { select: { id: true, name: true, icon: true } },
+          images: {
+            orderBy: { sortOrder: "asc" },
+            take: 2,
+            select: { id: true, url: true, isPrimary: true, sortOrder: true },
+          },
         },
         orderBy,
         take: limit,
         skip: offset,
       }),
       db.listing.count({ where }),
+      db.$queryRaw<Array<{
+        total: number;
+        featured: number;
+        verified: number;
+        published: number;
+        sold: number;
+        pending: number;
+        draft: number;
+        paused: number;
+        hiddenFromLatest: number;
+        totalViews: bigint;
+      }>>`
+        SELECT
+          COUNT(*)::int AS total,
+          COUNT(*) FILTER (WHERE "featured" = true)::int AS featured,
+          COUNT(*) FILTER (WHERE "verified" = true)::int AS verified,
+          COUNT(*) FILTER (WHERE "status" = 'PUBLISHED')::int AS published,
+          COUNT(*) FILTER (WHERE "status" = 'SOLD')::int AS sold,
+          COUNT(*) FILTER (WHERE "status" = 'PENDING')::int AS pending,
+          COUNT(*) FILTER (WHERE "status" = 'DRAFT')::int AS draft,
+          COUNT(*) FILTER (WHERE "status" = 'PAUSED')::int AS paused,
+          COUNT(*) FILTER (WHERE "showInLatest" = false)::int AS "hiddenFromLatest",
+          COALESCE(SUM("viewCount"), 0)::bigint AS "totalViews"
+        FROM "Listing"
+      `,
     ]);
-
-    // Stats
-    const [totalListings, featuredCount, verifiedCount, publishedCount, soldCount, pendingCount, draftCount, pausedCount, hiddenFromLatestCount, viewTotals] =
-      await Promise.all([
-        db.listing.count(),
-        db.listing.count({ where: { featured: true } }),
-        db.listing.count({ where: { verified: true } }),
-        db.listing.count({ where: { status: "PUBLISHED" } }),
-        db.listing.count({ where: { status: "SOLD" } }),
-        db.listing.count({ where: { status: "PENDING" } }),
-        db.listing.count({ where: { status: "DRAFT" } }),
-        db.listing.count({ where: { status: "PAUSED" } }),
-        db.listing.count({ where: { showInLatest: false } }),
-        db.listing.aggregate({ _sum: { viewCount: true } }),
-      ]);
+    const aggregate = statsRows[0] ?? {
+      total: 0, featured: 0, verified: 0, published: 0, sold: 0,
+      pending: 0, draft: 0, paused: 0, hiddenFromLatest: 0, totalViews: 0n,
+    };
 
     return NextResponse.json({
       listings: listings.map(serialize),
       total,
       stats: {
-        total: totalListings,
-        featured: featuredCount,
-        verified: verifiedCount,
-        published: publishedCount,
-        sold: soldCount,
-        pending: pendingCount,
-        draft: draftCount,
-        paused: pausedCount,
-        hiddenFromLatest: hiddenFromLatestCount,
-        totalViews: viewTotals._sum.viewCount ?? 0,
+        total: aggregate.total,
+        featured: aggregate.featured,
+        verified: aggregate.verified,
+        published: aggregate.published,
+        sold: aggregate.sold,
+        pending: aggregate.pending,
+        draft: aggregate.draft,
+        paused: aggregate.paused,
+        hiddenFromLatest: aggregate.hiddenFromLatest,
+        totalViews: Number(aggregate.totalViews ?? 0),
       },
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (err: any) {
+    console.error("[admin/listings] GET failed", err);
     return NextResponse.json(
-      { error: err?.message ?? "Server error" },
-      { status: 500 },
+      { error: "بارگذاری آگهی‌های مدیریت ناموفق بود." },
+      { status: 500, headers: { "Cache-Control": "private, no-store" } },
     );
   }
 }
