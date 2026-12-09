@@ -11,12 +11,12 @@ const quickAccess = readFileSync(
   path.resolve(root, "src/components/admin/AdminQuickAccess.tsx"),
   "utf8",
 );
-const navigation = readFileSync(
-  path.resolve(root, "src/lib/admin/navigation-defaults.ts"),
+const navigationProvider = readFileSync(
+  path.resolve(root, "src/components/admin/AdminNavigationProvider.tsx"),
   "utf8",
 );
-const navigationHook = readFileSync(
-  path.resolve(root, "src/hooks/admin/use-navigation.ts"),
+const navigation = readFileSync(
+  path.resolve(root, "src/lib/admin/navigation-defaults.ts"),
   "utf8",
 );
 
@@ -24,7 +24,7 @@ describe("admin transactions quick access contract", () => {
   it("renders transactions as a grouped menu from the permission-filtered navigation API", () => {
     expect(dashboard).toMatch(/<AdminQuickAccess\s+quickLinks=\{quickLinks\}\s*\/>/);
     expect(quickAccess).toContain("useAdminNavigation()");
-    expect(navigationHook).toMatch(/fetch\("\/api\/admin\/navigation"/);
+    expect(navigationProvider).toContain('fetch("/api/admin/navigation"');
     expect(quickAccess).toMatch(/item\.key === "transactions"/);
     expect(quickAccess).toMatch(/<details/);
   });
