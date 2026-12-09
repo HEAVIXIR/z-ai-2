@@ -1,6 +1,4 @@
-import { db } from "@/lib/db";
-import { SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
-import type { Prisma } from "@prisma/client";
+import { getHomepageListingBundle, type HomeListingRow } from "@/lib/homepage-listing-bundle";
 import { toFa } from "@/lib/format";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -28,7 +26,7 @@ import ScrollReveal from "@/components/ScrollReveal";
 import { getActiveStats } from "@/lib/site-stats";
 import HomepageSectionFrame from "@/components/home/HomepageSectionFrame";
 import { mergeHomepageSections } from "@/lib/homepage/sections";
-import { markFeaturedExpiryColumnUnavailable, sanitizeHomepageQueryError, shouldSkipFeaturedExpiryColumnQuery, withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
+import { withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
 import { createHomepageStageTimer } from "@/lib/homepage-stage-diagnostics";
 import { aggregateCategoryListingCounts } from "@/lib/category-listing-counts";
 import {
@@ -47,7 +45,6 @@ import {
   getCachedTrustedBrands,
   getCachedBrandCount,
   getCachedActiveCategoryCount,
-  getCachedListingStats,
 } from "@/lib/homepage-cached-queries";
 
 type TickerBrand = {
@@ -61,37 +58,6 @@ type TickerBrand = {
 
 export const dynamic = "force-dynamic";
 
-const listingSelect = {
-  id: true,
-  slug: true,
-  title: true,
-  shortDesc: true,
-  description: true,
-  price: true,
-  priceType: true,
-  year: true,
-  city: true,
-  province: true,
-  workingHours: true,
-  condition: true,
-  featured: true,
-  verified: true,
-  viewCount: true,
-  publishedAt: true,
-  brand: { select: { name: true } },
-  category: { select: { icon: true } },
-  images: {
-    orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
-    take: 1,
-  },
-} satisfies Prisma.ListingSelect;
-
-type HomeListingRow = Prisma.ListingGetPayload<{
-  select: typeof listingSelect;
-}>;
-
-// Featured promotions are temporarily suppressed after a confirmed missing
-// expiry-column error; freshness-sensitive listing cards otherwise stay uncached.
 
 export default async function HomePage() {
   const stageTimer = createHomepageStageTimer();
@@ -107,41 +73,16 @@ export default async function HomePage() {
   // default, or all published listings when the setting is disabled), with
   // take:8 at the DB level. This preserves the deterministic result while
   // avoiding the previous pair of near-duplicate listing queries.
+  // T1/T2 content and configuration are cache-backed. The dependent live
+  // Listing bundle is fetched together with the other second-stage reads so
+  // the request-scoped PPG adapter only has two sequential query batches.
   const [allBrands, allCategories, homeCategoryConfigRow, siteSettings,
-    featuredRows, latestRows,
-    listingStatsRows, brandCount, categoryCount,
-    requestRows, articleRows, hotSearchRows, homeSections, heroConfig,
+    brandCount, categoryCount, requestRows, articleRows, hotSearchRows, homeSections, heroConfig,
   ] = await Promise.all([
     withHomepageQueryDiagnostics("brand.top", getCachedTopBrands),
     withHomepageQueryDiagnostics("category.catalog", getCachedCatalogCategories),
     withHomepageQueryDiagnostics("config.home-category", getCachedHomeCategoryConfig),
     withHomepageQueryDiagnostics("config.site-settings", getCachedSiteSettings),
-    shouldSkipFeaturedExpiryColumnQuery()
-      ? Promise.resolve([])
-      : withHomepageQueryDiagnostics("listing.featured", () => db.listing.findMany({
-          where: { status: "PUBLISHED", featured: true, OR: [{ featuredUntil: null }, { featuredUntil: { gt: new Date() } }], listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-          orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
-          take: 8,
-          select: listingSelect,
-        })).catch((error) => {
-          // Fail closed only for promotions when the Preview schema is behind.
-          const diagnostic = sanitizeHomepageQueryError("listing.featured", error);
-          if (diagnostic.databaseCode === "42703" && diagnostic.column === "Listing.featuredUntil") {
-            markFeaturedExpiryColumnUnavailable();
-            console.warn("[homepage-featured-unavailable]", { reason: "featured-expiry-column-missing" });
-            return [];
-          }
-          throw error;
-        }),
-    withHomepageQueryDiagnostics("listing.latest", () => db.listing.findMany({
-      where: { status: "PUBLISHED", showInLatest: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
-      take: 10,
-      select: listingSelect,
-    })),
-    // T2 aggregate counts retain their five-minute cache. Fresh listing cards
-    // remain uncached by contract; explicit selects keep their DB payload small.
-    withHomepageQueryDiagnostics("listing.stats", getCachedListingStats),
     withHomepageQueryDiagnostics("brand.active-count", getCachedBrandCount),
     withHomepageQueryDiagnostics("category.active-count", getCachedActiveCategoryCount),
     withHomepageQueryDiagnostics("request.active", getCachedActiveRequests),
@@ -151,10 +92,7 @@ export default async function HomePage() {
     withHomepageQueryDiagnostics("homepage.hero-config", getCachedHeroConfig),
   ]);
   stageTimer.mark("batch1");
-  // Derive homepage statistics from the grouped listing query and the
-  // already-loaded active catalog. This avoids two extra PPG round trips.
-  const activeListings = listingStatsRows.reduce((sum, row) => sum + row._count._all, 0);
-  const featuredCount = listingStatsRows.find((row) => row.featured)?._count._all ?? 0;
+
   const categoryListingCounts = aggregateCategoryListingCounts(allCategories.map((category) => ({
     id: category.id,
     parentId: category.parentId,
@@ -162,38 +100,28 @@ export default async function HomePage() {
   })));
   const getCategoryListingCount = (categoryId: string) => categoryListingCounts.get(categoryId) ?? 0;
 
-  // Falls back to generation 1 when no admin configuration exists.
   const homeCategoryConfig = {
     generation: homeCategoryConfigRow?.homeCategoryGeneration ?? 1,
     parentId: homeCategoryConfigRow?.homeCategoryParentId ?? null,
   };
   const verifiedOnlyFlag = siteSettings?.verifiedSectionVerifiedOnly ?? true;
   const resolvedHomeSections = mergeHomepageSections(homeSections);
-  stageTimer.mark("transform1");
-
-  /* Run all independent post-configuration reads concurrently.
-     This includes category cards, trusted brands, configured statistics,
-     and optional hero listing cards. */
   const heroCardListingIds = [
     heroConfig?.cardServicesListingId,
     heroConfig?.cardFeaturedListingId,
     heroConfig?.cardExclusiveListingId,
   ].filter((id): id is string => typeof id === "string" && id.length > 0);
+  stageTimer.mark("transform1");
 
-  const [machineCategoryCards, trustedBrandRows, activeStats, heroCardListingRows, verifiedRows] = await Promise.all([
+  const [listingBundle, machineCategoryCards, trustedBrandRows] = await Promise.all([
+    getHomepageListingBundle(heroCardListingIds),
     withHomepageQueryDiagnostics("category.machine-cards", async (): Promise<MachineCategoryCard[]> => {
-      // The catalog query in batch 1 already contains the machinery root.
-      // Reuse it instead of performing a separate root lookup.
       const machinery = allCategories.find((category) => category.slug === "machinery");
       if (!machinery) return [];
       const parentId =
         homeCategoryConfig.generation === 2 && homeCategoryConfig.parentId
           ? homeCategoryConfig.parentId
           : machinery.id;
-
-      // Generation 1 is the machinery root's direct children, already present
-      // in allCategories. Generation 2 may target a configured parent outside
-      // the fetched catalog result, so retain the original scoped query there.
       const rows = parentId === machinery.id
         ? allCategories
             .filter((category) => category.parentId === parentId)
@@ -201,15 +129,15 @@ export default async function HomePage() {
             .slice(0, 12)
         : await withHomepageQueryDiagnostics("category.l1-children", () => getCachedL1Children(parentId));
 
-      return rows.map((c) => ({
-        id: c.id,
-        name: c.name,
-        nameEn: c.nameEn,
-        slug: c.slug,
-        icon: c.icon,
-        imageUrl: c.imageUrl,
-        description: c.description,
-        listingCount: getCategoryListingCount(c.id),
+      return rows.map((category) => ({
+        id: category.id,
+        name: category.name,
+        nameEn: category.nameEn,
+        slug: category.slug,
+        icon: category.icon,
+        imageUrl: category.imageUrl,
+        description: category.description,
+        listingCount: getCategoryListingCount(category.id),
       }));
     }),
     withHomepageQueryDiagnostics("brand.trusted", async () => {
@@ -217,45 +145,30 @@ export default async function HomePage() {
         withHomepageQueryDiagnostics("brand.display-ids", getCachedBrandDisplayIds),
         withHomepageQueryDiagnostics("brand.featured-ids", getCachedFeaturedBrandIds),
       ]);
-      const explicitDisplayIds = new Set(displayBrands.map((d) => d.brandId));
+      const explicitDisplayIds = new Set(displayBrands.map((display) => display.brandId));
       const ids = Array.from(new Set<string>([
-        ...displayBrands.filter((d) => d.showOnHomepage).map((d) => d.brandId),
-        // Legacy `featured` is a fallback only until an admin explicitly
-        // configures that brand homepage visibility.
-        ...featuredBrands.filter((b) => !explicitDisplayIds.has(b.id)).map((b) => b.id),
+        ...displayBrands.filter((display) => display.showOnHomepage).map((display) => display.brandId),
+        ...featuredBrands.filter((brand) => !explicitDisplayIds.has(brand.id)).map((brand) => brand.id),
       ]));
-      return ids.length ? withHomepageQueryDiagnostics("brand.trusted-by-ids", () => getCachedTrustedBrands(ids)) : [];
+      return ids.length
+        ? withHomepageQueryDiagnostics("brand.trusted-by-ids", () => getCachedTrustedBrands(ids))
+        : [];
     }),
-    getActiveStats({ listings: activeListings, brands: brandCount, categories: categoryCount }),
-    heroCardListingIds.length > 0
-      ? withHomepageQueryDiagnostics("listing.hero-cards", () => db.listing.findMany({
-          where: { id: { in: heroCardListingIds }, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-          select: {
-            id: true,
-            slug: true,
-            title: true,
-            price: true,
-            priceType: true,
-            brand: { select: { name: true } },
-            images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
-          },
-        }))
-      : Promise.resolve([]),
-    // Fetch only the verified-section variant selected by the admin setting.
-    // This replaces two parallel listing reads with one read in the existing
-    // dependent batch, preserving the same result and the same two-batch flow.
-    withHomepageQueryDiagnostics("listing.verified-section", () => db.listing.findMany({
-      where: {
-        status: "PUBLISHED",
-        ...(verifiedOnlyFlag ? { verified: true } : {}),
-        listingType: { in: [...SUPPLY_LISTING_TYPES] },
-      },
-      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
-      take: 8,
-      select: listingSelect,
-    })),
   ]);
   stageTimer.mark("batch2");
+
+  const {
+    featuredRows,
+    verifiedStrictRows,
+    verifiedInclusiveRows,
+    latestRows,
+    listingStatsRows,
+    heroCardListingRows,
+  } = listingBundle;
+  const verifiedRows = verifiedOnlyFlag ? verifiedStrictRows : verifiedInclusiveRows;
+  const activeListings = listingStatsRows.reduce((sum, row) => sum + row._count._all, 0);
+  const featuredCount = listingStatsRows.find((row) => row.featured)?._count._all ?? 0;
+  const activeStats = getActiveStats({ listings: activeListings, brands: brandCount, categories: categoryCount });
   const trustedBrands: TrustedBrand[] = trustedBrandRows.map((b) => ({
     id: b.id,
     name: b.name,
@@ -302,11 +215,9 @@ export default async function HomePage() {
     publishedAt: l.publishedAt?.toISOString() ?? null,
   });
 
-  // The shared explicit listingSelect is validated against Prisma above. Narrow the
-  // three Promise.all result arrays to that exact relation payload at this boundary.
-  const featuredListings: FeaturedListing[] = (featuredRows as unknown as HomeListingRow[]).map(mapListing);
-  const verifiedListings: FeaturedListing[] = (verifiedRows as unknown as HomeListingRow[]).map(mapListing);
-  const latestAds: LatestAd[] = (latestRows as unknown as HomeListingRow[]).map(mapListing);
+  const featuredListings: FeaturedListing[] = featuredRows.map(mapListing);
+  const verifiedListings: FeaturedListing[] = verifiedRows.map(mapListing);
+  const latestAds: LatestAd[] = latestRows.map(mapListing);
 
   const activeRequests: ActiveRequest[] = requestRows.map((r) => ({
     id: r.id,
