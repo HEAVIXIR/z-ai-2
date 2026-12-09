@@ -6,6 +6,7 @@ import { getDataSource, getWidget } from "../../src/lib/admin/page-builder/widge
 const root = process.cwd();
 const homepageSource = readFileSync(path.join(root, "src/app/page.tsx"), "utf8");
 const cachedQueriesSource = readFileSync(path.join(root, "src/lib/homepage-cached-queries.ts"), "utf8");
+const homepageListingBundleSource = readFileSync(path.join(root, "src/lib/homepage-listing-bundle.ts"), "utf8");
 
 describe("public homepage renderer contracts", () => {
   it("uses the canonical database-backed homepage composition and cached independent sources", () => {
@@ -14,8 +15,17 @@ describe("public homepage renderer contracts", () => {
     expect(homepageSource).toContain('withHomepageQueryDiagnostics("brand.top", getCachedTopBrands)');
     expect(homepageSource).toContain('withHomepageQueryDiagnostics("request.active", getCachedActiveRequests)');
     expect(homepageSource).toContain('withHomepageQueryDiagnostics("article.published", getCachedArticles)');
-    expect(homepageSource).toContain("db.listing.findMany");
-    expect(homepageSource).toContain('withHomepageQueryDiagnostics("listing.stats", getCachedListingStats)');
+    expect(homepageSource).toContain("getHomepageListingBundle(heroCardListingIds)");
+    expect(homepageSource).not.toContain("db.listing");
+    expect(homepageListingBundleSource).toContain('withHomepageQueryDiagnostics("listing.bundle"');
+    expect(homepageListingBundleSource).toContain('l."status" = \'PUBLISHED\'');
+    expect(homepageListingBundleSource).toContain('l."listingType" IN (');
+    expect(homepageListingBundleSource).toContain('l."showInLatest" = TRUE');
+    expect(homepageListingBundleSource).toContain('to_jsonb(l)->>\'featuredUntil\'');
+    expect(homepageListingBundleSource).toContain('GROUP BY l."featured"');
+    expect(homepageListingBundleSource).toContain("LIMIT 8");
+    expect(homepageListingBundleSource).toContain("LIMIT 10");
+    expect(homepageSource).toContain('withHomepageQueryDiagnostics("category.active-count", getCachedActiveCategoryCount)');
     expect(cachedQueriesSource).toContain('db.listing.groupBy({');
     expect(homepageSource).toContain('withHomepageQueryDiagnostics("brand.active-count", getCachedBrandCount)');
     expect(homepageSource).toContain('withHomepageQueryDiagnostics("category.active-count", getCachedActiveCategoryCount)');
