@@ -40,55 +40,67 @@ export default function ListingImageUploader({
   const [notice, setNotice] = useState<string | null>(null);
   const [policy, setPolicy] = useState<ListingImagePolicy>(FREE_LISTING_IMAGE_POLICY);
   const [policyReady, setPolicyReady] = useState(false);
+  const [policyAvailable, setPolicyAvailable] = useState(false);
+  const [policyError, setPolicyError] = useState<string | null>(null);
+  const [policyRetryKey, setPolicyRetryKey] = useState(0);
   const maxImages = policy.maxImages;
 
   useEffect(() => {
     const controller = new AbortController();
+    setPolicyReady(false);
+    setPolicyError(null);
     fetch("/api/media/staging", { method: "GET", cache: "no-store", signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok) throw new Error("policy unavailable");
-        const payload = await response.json();
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(typeof payload?.error === "string" ? payload.error : "دریافت محدودیت تصاویر ناموفق بود.");
+        }
         const next = payload?.policy as ListingImagePolicy | undefined;
         if (
-          next &&
-          (next.tier === "FREE" || next.tier === "PRO" || next.tier === "PREMIUM") &&
-          Number.isInteger(next.maxImages) &&
-          Number.isInteger(next.maxImageBytes)
+          !next ||
+          !(next.tier === "FREE" || next.tier === "PRO" || next.tier === "PREMIUM") ||
+          !Number.isInteger(next.maxImages) ||
+          !Number.isInteger(next.maxImageBytes)
         ) {
-          setPolicy({
-            tier: next.tier,
-            maxListings:
-              next.tier === "PREMIUM"
-                ? PREMIUM_LISTING_IMAGE_POLICY.maxListings
-                : next.tier === "PRO"
-                  ? PRO_LISTING_IMAGE_POLICY.maxListings
-                  : FREE_LISTING_IMAGE_POLICY.maxListings,
-            maxImages: Math.min(8, Math.max(1, next.maxImages)),
-            maxImageBytes: Math.min(2 * 1024 * 1024, Math.max(1, next.maxImageBytes)),
-            monthlyOrdinaryListings: Math.max(0, Number(next.monthlyOrdinaryListings ?? (
-              next.tier === "PREMIUM" ? PREMIUM_LISTING_IMAGE_POLICY.monthlyOrdinaryListings :
-              next.tier === "PRO" ? PRO_LISTING_IMAGE_POLICY.monthlyOrdinaryListings :
-              FREE_LISTING_IMAGE_POLICY.monthlyOrdinaryListings
-            ))),
-            monthlyFeaturedListings: Math.max(0, Number(next.monthlyFeaturedListings ?? (
-              next.tier === "PREMIUM" ? PREMIUM_LISTING_IMAGE_POLICY.monthlyFeaturedListings :
-              next.tier === "PRO" ? PRO_LISTING_IMAGE_POLICY.monthlyFeaturedListings :
-              FREE_LISTING_IMAGE_POLICY.monthlyFeaturedListings
-            ))),
-          });
+          throw new Error("پاسخ محدودیت تصاویر از سرور معتبر نیست.");
         }
+        setPolicy({
+          tier: next.tier,
+          maxListings:
+            next.tier === "PREMIUM"
+              ? PREMIUM_LISTING_IMAGE_POLICY.maxListings
+              : next.tier === "PRO"
+                ? PRO_LISTING_IMAGE_POLICY.maxListings
+                : FREE_LISTING_IMAGE_POLICY.maxListings,
+          maxImages: Math.min(8, Math.max(1, next.maxImages)),
+          maxImageBytes: Math.min(2 * 1024 * 1024, Math.max(1, next.maxImageBytes)),
+          monthlyOrdinaryListings: Math.max(0, Number(next.monthlyOrdinaryListings ?? (
+            next.tier === "PREMIUM" ? PREMIUM_LISTING_IMAGE_POLICY.monthlyOrdinaryListings :
+            next.tier === "PRO" ? PRO_LISTING_IMAGE_POLICY.monthlyOrdinaryListings :
+            FREE_LISTING_IMAGE_POLICY.monthlyOrdinaryListings
+          ))),
+          monthlyFeaturedListings: Math.max(0, Number(next.monthlyFeaturedListings ?? (
+            next.tier === "PREMIUM" ? PREMIUM_LISTING_IMAGE_POLICY.monthlyFeaturedListings :
+            next.tier === "PRO" ? PRO_LISTING_IMAGE_POLICY.monthlyFeaturedListings :
+            FREE_LISTING_IMAGE_POLICY.monthlyFeaturedListings
+          ))),
+        });
+        setPolicyAvailable(true);
       })
-      .catch(() => {
-        // Fail closed to the free UI policy; the upload and listing APIs
-        // independently resolve and enforce the authoritative entitlement.
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setPolicyAvailable(false);
+        setPolicyError(error instanceof Error ? error.message : "دریافت محدودیت تصاویر ناموفق بود.");
       })
-      .finally(() => setPolicyReady(true));
+      .finally(() => {
+        if (!controller.signal.aborted) setPolicyReady(true);
+      });
     return () => controller.abort();
-  }, []);
+  }, [policyRetryKey]);
 
   const uploadFiles = async (selected: FileList | File[]) => {
     const files = Array.from(selected);
-    if (!files.length || !policyReady) return;
+    if (!files.length || !policyReady || !policyAvailable) return;
     setError(null);
     setNotice(null);
 
@@ -198,12 +210,12 @@ export default function ListingImageUploader({
       </label>
       <button
         type="button"
-        disabled={uploading || !policyReady || images.length >= maxImages}
+        disabled={uploading || !policyReady || !policyAvailable || images.length >= maxImages}
         onClick={() => inputRef.current?.click()}
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
           event.preventDefault();
-          if (!uploading && event.dataTransfer.files.length) void uploadFiles(event.dataTransfer.files);
+          if (!uploading && policyAvailable && event.dataTransfer.files.length) void uploadFiles(event.dataTransfer.files);
         }}
         className="flex min-h-40 w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-white/10 bg-black/30 p-5 text-center transition hover:border-[#F58220]/40 disabled:cursor-not-allowed disabled:opacity-50"
       >
@@ -213,7 +225,7 @@ export default function ListingImageUploader({
           <ImagePlus className="mb-3 h-10 w-10 text-white/30" />
         )}
         <span className="text-sm font-bold text-white/60">
-          {uploading ? "در حال آپلود تصاویر واقعی..." : !policyReady ? "در حال بررسی سطح اشتراک..." : "تصاویر را انتخاب کنید"}
+          {uploading ? "در حال آپلود تصاویر واقعی..." : !policyReady ? "در حال بررسی محدودیت تصاویر..." : !policyAvailable ? "بارگذاری تصاویر موقتاً در دسترس نیست" : "تصاویر را انتخاب کنید"}
         </span>
         <span className="mt-1 text-[11px] text-white/30">
           {policy.tier === "PREMIUM" ? "اشتراک پریمیوم" : policy.tier === "PRO" ? "اشتراک حرفه‌ای" : "اشتراک پایه"} · حداکثر {maxImages} عکس · هر عکس تا {policy.maxImageBytes / (1024 * 1024)} مگابایت · بهینه‌سازی خودکار
@@ -230,12 +242,24 @@ export default function ListingImageUploader({
         multiple
         accept="image/jpeg,image/png,image/webp"
         className="hidden"
-        disabled={uploading || !policyReady || images.length >= maxImages}
+        disabled={uploading || !policyReady || !policyAvailable || images.length >= maxImages}
         onChange={(event) => {
           if (event.target.files) void uploadFiles(event.target.files);
         }}
       />
 
+      {policyError && (
+        <div role="alert" className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/[0.07] px-3 py-3 text-xs leading-6 text-amber-200">
+          <p>{policyError}</p>
+          <button
+            type="button"
+            onClick={() => setPolicyRetryKey((current) => current + 1)}
+            className="mt-2 rounded-lg border border-amber-300/30 px-3 py-1.5 font-bold hover:bg-amber-300/10"
+          >
+            تلاش مجدد برای دریافت محدودیت تصاویر
+          </button>
+        </div>
+      )}
       {error && (
         <p role="alert" className="mt-3 rounded-xl border border-red-500/30 bg-red-500/[0.07] px-3 py-2 text-xs leading-6 text-red-300">
           {error}
