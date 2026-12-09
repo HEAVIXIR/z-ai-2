@@ -94,7 +94,8 @@ export async function generateMetadata({
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
-  const slug = normalizeListingSlug((await params).slug);
+  const rawSlug = (await params).slug;
+  const slug = normalizeListingSlug(rawSlug);
   const listing = await db.listing.findUnique({
     where: { slug },
     select: {
@@ -188,6 +189,13 @@ export default async function ListingDetailPage({
   }
 
   if (!listing || listing.status !== "PUBLISHED" || !SUPPLY_LISTING_TYPES.includes(listing.listingType as (typeof SUPPLY_LISTING_TYPES)[number])) {
+    console.warn("[listing-detail-not-found]", {
+      rawSlug: rawSlug.slice(0, 160),
+      normalizedSlug: slug.slice(0, 160),
+      found: Boolean(listing),
+      status: listing?.status ?? null,
+      listingType: listing?.listingType ?? null,
+    });
     notFound();
   }
 
