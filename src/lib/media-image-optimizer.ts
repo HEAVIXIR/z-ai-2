@@ -6,8 +6,12 @@ import encodeWebp, { init as initWebpEncode } from "@jsquash/webp/encode";
 import resizeImage, { initResize } from "@jsquash/resize";
 import type { ImageType } from "@/lib/upload-security";
 
+// Workerd keeps the conservative 12MP cap to bound WASM memory/CPU.
+// Vercel's native Sharp path can safely resize modern 48MP phone photos.
 const MAX_INPUT_PIXELS = 12_000_000;
 const MAX_DIMENSION = 6_000;
+const MAX_NODE_INPUT_PIXELS = 50_000_000;
+const MAX_NODE_DIMENSION = 9_000;
 const MAX_OUTPUT_DIMENSION = 1_920;
 
 export interface OptimizedImage {
@@ -350,9 +354,19 @@ async function optimizeWithNodeCodec(
 ): Promise<OptimizedImage> {
   const sharpModule = await import("sharp");
   const sharp = sharpModule.default;
-  const metadata = await sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
-  const originalMaxEdge = Math.max(metadata.width ?? 1, metadata.height ?? 1);
-  const input = sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS }).rotate();
+  const metadata = await sharp(buffer, { limitInputPixels: MAX_NODE_INPUT_PIXELS }).metadata();
+  const width = metadata.width ?? 0;
+  const height = metadata.height ?? 0;
+  if (
+    !width || !height ||
+    width > MAX_NODE_DIMENSION ||
+    height > MAX_NODE_DIMENSION ||
+    width * height > MAX_NODE_INPUT_PIXELS
+  ) {
+    throw new Error("Image dimensions exceed the supported limit");
+  }
+  const originalMaxEdge = Math.max(width, height);
+  const input = sharp(buffer, { limitInputPixels: MAX_NODE_INPUT_PIXELS }).rotate();
   const normalized = input.resize({
     width: MAX_OUTPUT_DIMENSION,
     height: MAX_OUTPUT_DIMENSION,
@@ -369,7 +383,7 @@ async function optimizeWithNodeCodec(
     for (let attempt = 0; attempt < 2; attempt++) {
       const pipeline = attempt === 0
         ? normalized.clone()
-        : sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS }).rotate().resize({
+        : sharp(buffer, { limitInputPixels: MAX_NODE_INPUT_PIXELS }).rotate().resize({
             width: Math.max(1, Math.floor(Math.min(originalMaxEdge, MAX_OUTPUT_DIMENSION) * 0.75)),
             height: Math.max(1, Math.floor(Math.min(originalMaxEdge, MAX_OUTPUT_DIMENSION) * 0.75)),
             fit: "inside",
@@ -441,13 +455,34 @@ export async function optimizeImageBuffer(
     throw new Error("Invalid image output byte limit");
   }
 
-  // Parse WebP containers before allocating decoded pixel buffers. The fast
-  // path still decodes the image with the WebP WASM decoder to verify the
-  // actual bitstream and pixel dimensions; it skips only the redundant encode.
+  // Vercel/Node does not receive the Cloudflare build-time WASM registry.
+  // Its native Sharp path can resize up to 50MP before storing a bounded
+  // 1920px output. Workerd keeps the stricter 12MP WASM safety ceiling.
+  const wasmModules = getWasmModules();
   let webpInspection: WebpInspection | null = null;
+  if (!wasmModules) {
+    const dimensions = detectedType === "webp"
+      ? (webpInspection = inspectWebp(buffer))
+      : readImageDimensions(buffer, detectedType);
+    if (!dimensions || (detectedType === "webp" && webpInspection?.animated)) {
+      throw new Error("Image could not be decoded");
+    }
+    if (
+      dimensions.width > MAX_NODE_DIMENSION ||
+      dimensions.height > MAX_NODE_DIMENSION ||
+      dimensions.width * dimensions.height > MAX_NODE_INPUT_PIXELS
+    ) {
+      throw new Error("Image dimensions exceed the supported limit");
+    }
+    return optimizeWithNodeCodec(buffer, detectedType, maxOutputBytes);
+  }
+
+  // Parse WebP containers before allocating decoded pixel buffers. The Workerd
+  // path keeps a conservative limit to protect WASM memory and CPU.
   if (detectedType === "webp") {
     webpInspection = inspectWebp(buffer);
     if (!webpInspection) throw new Error("Image could not be decoded");
+    if (webpInspection.animated) throw new Error("Animated images are not supported");
     if (
       webpInspection.width > MAX_DIMENSION ||
       webpInspection.height > MAX_DIMENSION ||
@@ -458,14 +493,6 @@ export async function optimizeImageBuffer(
   } else {
     // Reject oversized headers before decoding to avoid decompression-bomb allocations.
     assertHeaderDimensions(buffer, detectedType);
-  }
-
-  // Vercel/Node does not receive the Cloudflare build-time WASM registry.
-  // Use the already-installed native Node codec there; Workerd initializes
-  // only the decoder/encoder modules required by this image and output path.
-  const wasmModules = getWasmModules();
-  if (!wasmModules) {
-    return optimizeWithNodeCodec(buffer, detectedType, maxOutputBytes);
   }
 
   const input = toArrayBuffer(buffer);
