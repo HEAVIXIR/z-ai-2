@@ -217,7 +217,7 @@ export async function uploadAsset(input: UploadAssetInput): Promise<UploadAssetR
   try {
     optimized = await optimizeImageBuffer(buffer, validation.type, input.maxOutputBytes);
     if (input.maxOutputBytes !== undefined && optimized.buffer.length > input.maxOutputBytes) {
-      return { ok: false, error: "تصویر پس از بهینه‌سازی با سقف حجم پلن حساب مطابقت ندارد." };
+      return { ok: false, code: "MEDIA_IMAGE_INVALID", error: "تصویر پس از بهینه‌سازی با سقف حجم پلن حساب مطابقت ندارد." };
     }
   } catch (error) {
     // Keep the seller-facing response stable, but do not erase the actual
