@@ -25,7 +25,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: heavix-app-preview-quota-migrations
+  group: heavix-app-preview-single-migration
   cancel-in-progress: false
 
 jobs:
@@ -178,9 +178,9 @@ jobs:
           )"
           test "$pending" = "$expected_pending"
 
-          preconditions="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT (to_regclass('public.\"SellIn7DaysApplication\"') IS NOT NULL)::text || '|' || (NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SellIn7DaysApplication' AND column_name IN ('attributeValues','listingId')))::text || '|' || (NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name IN ('featuredUntil','featuredSource')))::text || '|' || (NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SubscriptionPlan' AND column_name='monthlyOrdinaryListings'))::text || '|' || (to_regclass('public.\"ListingQuotaUsage\"') IS NULL)::text")"
-          test "$preconditions" = "true|true|true|true|true"
-          echo "PASS: exact App Preview identity, 14 applied migrations, 16 repository migrations, exactly two expected pending migrations and clean schema preconditions."
+          preconditions="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT\n  (to_regclass('public.\"SellIn7DaysApplication\"') IS NOT NULL)::text ||\n  '|' || (SELECT count(*)=1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SellIn7DaysApplication' AND column_name='attributeValues' AND data_type='jsonb' AND is_nullable='YES' AND column_default IS NULL)::text ||\n  '|' || (SELECT count(*)=1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SellIn7DaysApplication' AND column_name='listingId' AND data_type='text' AND is_nullable='YES' AND column_default IS NULL)::text ||\n  '|' || (SELECT count(*)=1 FROM pg_indexes WHERE schemaname='public' AND tablename='SellIn7DaysApplication' AND indexname='SellIn7DaysApplication_listingId_idx' AND indexdef='CREATE INDEX \"SellIn7DaysApplication_listingId_idx\" ON public.\"SellIn7DaysApplication\" USING btree (\"listingId\")')::text ||\n  '|' || (SELECT count(*)=1 FROM pg_constraint WHERE conname='SellIn7DaysApplication_listingId_fkey' AND contype='f' AND pg_get_constraintdef(oid)='FOREIGN KEY (\"listingId\") REFERENCES \"Listing\"(id) ON UPDATE CASCADE ON DELETE SET NULL')::text ||\n  '|' || (NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name IN ('featuredUntil','featuredSource')))::text ||\n  '|' || (NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SubscriptionPlan' AND column_name='monthlyOrdinaryListings'))::text ||\n  '|' || (to_regclass('public.\"ListingQuotaUsage\"') IS NULL)::text")"
+          test "$preconditions" = "true|true|true|true|true|true|true|true"
+          echo "PASS: exact App Preview identity, 14 applied migrations, 16 repository migrations, exactly two pending migrations; Sell7 DDL exists exactly but is unrecorded; quota DDL is absent."
 
       - name: Create encrypted App Preview-only backup
         shell: bash
@@ -299,6 +299,9 @@ jobs:
           )"
           test "$history" = "$expected"
           test "$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL")" = "0"
+          preexisting_sell7_schema="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT\n  (to_regclass('public.\"SellIn7DaysApplication\"') IS NOT NULL)::text ||\n  '|' || (SELECT count(*)=1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SellIn7DaysApplication' AND column_name='attributeValues' AND data_type='jsonb' AND is_nullable='YES' AND column_default IS NULL)::text ||\n  '|' || (SELECT count(*)=1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SellIn7DaysApplication' AND column_name='listingId' AND data_type='text' AND is_nullable='YES' AND column_default IS NULL)::text ||\n  '|' || (SELECT count(*)=1 FROM pg_indexes WHERE schemaname='public' AND tablename='SellIn7DaysApplication' AND indexname='SellIn7DaysApplication_listingId_idx' AND indexdef='CREATE INDEX \"SellIn7DaysApplication_listingId_idx\" ON public.\"SellIn7DaysApplication\" USING btree (\"listingId\")')::text ||\n  '|' || (SELECT count(*)=1 FROM pg_constraint WHERE conname='SellIn7DaysApplication_listingId_fkey' AND contype='f' AND pg_get_constraintdef(oid)='FOREIGN KEY (\"listingId\") REFERENCES \"Listing\"(id) ON UPDATE CASCADE ON DELETE SET NULL')::text ||\n  '|' || (NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name IN ('featuredUntil','featuredSource')))::text ||\n  '|' || (NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SubscriptionPlan' AND column_name='monthlyOrdinaryListings'))::text ||\n  '|' || (to_regclass('public.\"ListingQuotaUsage\"') IS NULL)::text")"
+          test "$preexisting_sell7_schema" = "true|true|true|true|true|true|true|true"
+          echo "PASS: pre-existing Sell7 columns, nullable types, index and FK match the reviewed migration exactly; quota schema remains absent."
           echo "PASS: App Preview identity and exact 14-migration starting state rechecked immediately before apply."
 
       - name: Install dependencies and generate Prisma client
@@ -307,15 +310,57 @@ jobs:
           bun install --frozen-lockfile
           bunx prisma generate --schema=prisma/schema.prisma
 
-      - name: Apply exactly the two reviewed App Preview migrations
+      - name: Reconcile pre-existing Sell7 DDL in Prisma migration history
         shell: bash
         env:
           DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
           PGSSLMODE: verify-full
         run: |
           set -euo pipefail
-          # Preflight proves exactly 14 successful migrations and exactly two
-          # repository migrations pending. No Store or Production URL is supplied.
+          # The live schema has been independently verified to match every
+          # statement in this additive migration. Record it as applied only;
+          # do not execute its ALTER/CREATE statements a second time.
+          bunx prisma migrate resolve --applied 20261207130000_sell7_dynamic_attributes_listing_link --schema=prisma/schema.prisma
+
+      - name: Verify Sell7 reconciliation and exactly one remaining migration
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
+          PGSSLMODE: verify-full
+        run: |
+          set -euo pipefail
+          history="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT COALESCE(string_agg(migration_name, E'\\n' ORDER BY migration_name), '') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
+          expected="$(cat <<'EOF'
+          20261025081255_init_postgresql_baseline
+          20261025193000_add_auditlog_idempotency_key
+          20261112160000_add_selectable_hero_templates
+          20261114150000_product_model_attributes
+          20261116120000_industrial_marketplace_identity_core
+          20261116130000_company_invitations
+          20261118152000_link_listing_service_rfq
+          20261119160000_wanted_structural_storage
+          20261119190000_first_party_geospatial_foundation
+          20261120113000_location_source_codes
+          20261120130000_category_attribute_active_policy
+          20261120150000_buy_request_images
+          20261122203000_listing_model_name
+          20261123120000_buy_request_model_name
+          20261207130000_sell7_dynamic_attributes_listing_link
+          EOF
+          )"
+          test "$history" = "$expected"
+          test "$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL")" = "0"
+          pending="$(comm -23 <(find prisma/migrations -mindepth 2 -maxdepth 2 -name migration.sql -type f -printf '%h\\n' | sed 's#^prisma/migrations/##' | sort) <(printf '%s\\n' "$history"))"
+          test "$pending" = "20261208190000_monthly_listing_quotas_and_featured_expiry"
+          echo "PASS: Sell7 migration is reconciled; only monthly quota/featured-expiry migration remains pending."
+
+      - name: Apply the remaining App Preview quota migration
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
+          PGSSLMODE: verify-full
+        run: |
+          set -euo pipefail
           bunx prisma migrate deploy --schema=prisma/schema.prisma
 
       - name: Verify App Preview migration history and quota/Sell7 schema
@@ -366,9 +411,9 @@ jobs:
             echo "## App Preview quota migration result"
             echo
             echo "- Exact Integration SHA: $GITHUB_SHA"
-            echo "- App Preview only: both reviewed pending migrations applied and verified."
+            echo "- App Preview only: pre-existing Sell7 DDL was safely reconciled in Prisma history, then the monthly quota migration was applied and verified."
             echo "- Backup: fresh encrypted B2 upload, read-back checksum, decryption and disposable PostgreSQL 17 restore passed before apply."
-            echo "- Schema: SellIn7DaysApplication linkage/JSONB, Listing featured expiry/source, SubscriptionPlan ordinary quota, and ListingQuotaUsage/indexes verified."
+            echo "- Schema: existing SellIn7DaysApplication linkage/JSONB/index/FK was matched and reconciled; Listing featured expiry/source, SubscriptionPlan ordinary quota, and ListingQuotaUsage/indexes verified."
             echo "- Subscription plans: no seed/reset was run; existing plan settings were preserved."
             echo "- Store: no Store database URL or credentials were supplied."
             echo "- Production: not accessed."
