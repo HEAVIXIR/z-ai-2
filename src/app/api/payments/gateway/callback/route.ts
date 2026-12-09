@@ -30,6 +30,15 @@ export async function GET(req: Request) {
     if (payment.status !== "PENDING") return fail();
     if (payment.gateway === "MOCK" && !isMock) return fail();
     if (payment.gateway !== "MOCK" && isMock) return fail();
+    // Reject live pending payments created before the explicit IRT request
+    // fix; those requests were interpreted as Rials and undercharged.
+    if (payment.gateway !== "MOCK" && payment.currency !== "IRT") {
+      await db.payment.updateMany({
+        where: { id: payment.id, status: "PENDING", providerReference: authority },
+        data: { status: "FAILED" },
+      });
+      return fail();
+    }
 
     const [marker, planId, period] = (payment.subscriptionId ?? "").split(":");
     if (marker !== "PLAN" || !planId || !["MONTHLY", "YEARLY"].includes(period)) return fail();
@@ -46,7 +55,7 @@ export async function GET(req: Request) {
 
     const amount = Number(payment.amount);
     if (!Number.isSafeInteger(amount) || amount <= 0) return fail();
-    const verified = await verifyPayment({ authority, status, amountIrr: amount });
+    const verified = await verifyPayment({ authority, status, amount });
     if (!verified.success || !verified.refId) return fail();
 
     const now = new Date();
