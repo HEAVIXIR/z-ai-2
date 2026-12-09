@@ -18,11 +18,11 @@ export type WorkerDatabaseEnv = {
 // configuration. Missing or malformed expected OIDs fail before a Prisma
 // client is created. The first database statement then checks both values.
 //
-// Each real OpenNext Prisma client is wrapped in a Proxy. The identity result
-// (including a failure) is cached per client; all raw-query, model-delegate,
-// transaction, and extension paths must pass the guard before execution.
-// This prevents a connection accidentally aimed at a sibling database on
-// the same PostgreSQL cluster from passing the Preview allowlist.
+// Each real OpenNext Prisma client is wrapped in a Proxy. Successful root
+// identity checks are shared for 30 seconds within one Worker isolate; failed
+// checks remain rejected per client and are never retained in the shared cache.
+// Interactive transaction and extended clients always verify their own
+// connections. Prisma clients themselves remain request-scoped.
 
 const EXPECTED_APP_SYSTEM_IDENTIFIER = "7701427422680793119";
 const EXPECTED_STORE_SYSTEM_IDENTIFIER = "7701425043360235551";
