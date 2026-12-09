@@ -256,8 +256,16 @@ async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; de
       const catalogRoot = (taxonomy.catalogRoots || []).find(item => item.name === "HEAVIX Browser E2E Machine");
       const serviceRoot = (taxonomy.serviceRoots || []).find(item => item.name === "HEAVIX Browser E2E Service");
       if (!catalogRoot || !serviceRoot) throw new Error("isolated catalog/service taxonomy fixtures are missing");
-      const rootButton = Array.from(document.querySelectorAll("button[data-category-name]")).find(item => item.getAttribute("data-category-name") === catalogRoot.name);
-      if (!rootButton) throw new Error("marketplace root is not rendered: " + catalogRoot.name);
+      await waitFor(() => {
+        const picker = document.querySelector('[data-testid="category-picker"]');
+        return !!picker && Array.from(picker.querySelectorAll("button[data-category-name]"))
+          .some(item => item.getAttribute("data-category-name") === catalogRoot.name);
+      }, "hydrated cascading category picker root button");
+      const picker = document.querySelector('[data-testid="category-picker"]');
+      const rootButton = picker
+        ? Array.from(picker.querySelectorAll("button[data-category-name]")).find(item => item.getAttribute("data-category-name") === catalogRoot.name)
+        : null;
+      if (!rootButton) throw new Error("marketplace root is not rendered after category picker hydration: " + catalogRoot.name);
       rootButton.click();
       await waitFor(() => document.body.innerText.includes(catalogRoot.name), "selected marketplace root");
       await waitFor(() => {
