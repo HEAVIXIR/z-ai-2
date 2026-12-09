@@ -16,6 +16,8 @@ describe("media upload API failure contract", () => {
     expect(classifier).toContain("MEDIA_IMAGE_PROCESSING_FAILED");
     expect(classifier).toContain("B2_MEDIA_CONFIG_MISSING");
     expect(classifier).toContain("MEDIA_IMAGE_INVALID");
+    expect(route).toContain("LISTING_IMAGE_POLICY_UNAVAILABLE");
+    expect(route).toContain('uploadStage === "listing-image-policy"');
   });
 
   it("uses the same status contract for the Admin upload endpoint", () => {
