@@ -11,6 +11,8 @@
  */
 
 import { NextResponse, type NextRequest } from 'next/server';
+import { revalidateTag } from 'next/cache';
+import { HOMEPAGE_CACHE_TAGS } from '@/lib/homepage-cache-tags';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/authorization';
 import {
@@ -106,6 +108,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       },
       user.id,
     );
+    try { revalidateTag(HOMEPAGE_CACHE_TAGS.articles, 'default'); } catch (error) {
+      console.error('[admin/articles/id] revalidateTag failed:', error);
+    }
 
     return NextResponse.json({ ok: true, article });
   } catch (err: any) {
@@ -125,6 +130,9 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const article = await archiveArticle(id, user.id);
+    try { revalidateTag(HOMEPAGE_CACHE_TAGS.articles, 'default'); } catch (error) {
+      console.error('[admin/articles/id] revalidateTag failed:', error);
+    }
     return NextResponse.json({ ok: true, article });
   } catch (err: any) {
     const status = err?.statusCode ?? 500;
