@@ -16,13 +16,16 @@ describe("listing wizard first-step bundle and server prefetch", () => {
     expect(route).toContain("withSoftTimeout(");
   });
 
-  it("defers image, location, and cascading category controls to separate chunks", () => {
-    for (const component of ["ListingImageUploader", "LocationPicker", "CascadingCategoryPicker"]) {
+  it("defers image and location controls to separate chunks; category picker uses normal import", () => {
+    // CascadingCategoryPicker is now a normal import (not dynamic) so it
+    // renders in the server HTML — category selection works without JS.
+    for (const component of ["ListingImageUploader", "LocationPicker"]) {
       expect(wizard).toContain(`const ${component} = dynamic(`);
     }
-    expect(wizard).not.toContain('import CascadingCategoryPicker,');
+    expect(wizard).toContain('import CascadingCategoryPicker,');
     expect(wizard).not.toContain('import ListingImageUploader from');
     expect(wizard).not.toContain('import LocationPicker,');
+    expect(wizard).not.toContain('const CascadingCategoryPicker = dynamic(');
   });
 
   it("retains the server-provided transaction types in the client wizard", () => {
