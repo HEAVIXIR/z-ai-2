@@ -432,6 +432,27 @@ async function main(): Promise<void> {
       active: true,
     },
   });
+  // The real wizard requires at least one resolved technical attribute
+  // before Step 4 can advance. Keep this optional so the browser fixture does
+  // not introduce a user-entered requirement unrelated to media acceptance.
+  const e2eAttribute = await prisma.attributeDefinition.upsert({
+    where: { key: "heavix_browser_e2e_machine_note" },
+    update: { name: "ویژگی آزمایشی مرورگر", nameEn: "Browser E2E note", type: "TEXT", required: false, visibleOnDetail: true },
+    create: {
+      key: "heavix_browser_e2e_machine_note",
+      name: "ویژگی آزمایشی مرورگر",
+      nameEn: "Browser E2E note",
+      type: "TEXT",
+      required: false,
+      visibleOnDetail: true,
+    },
+  });
+  await prisma.categoryAttribute.upsert({
+    where: { categoryId_attributeId: { categoryId: category.id, attributeId: e2eAttribute.id } },
+    update: { active: true, required: false, displayOrder: 0 },
+    create: { categoryId: category.id, attributeId: e2eAttribute.id, active: true, required: false, displayOrder: 0 },
+  });
+
   const buyerToken = await createSession(buyer.id);
   const reviewerToken = await createSession(reviewer.id);
 
