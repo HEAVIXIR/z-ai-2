@@ -7,6 +7,8 @@ on:
       - integration/preview-readiness-workerd-2026-11-15
     paths:
       - ".github/workflows/preview-readonly-migration-diagnostics.yml"
+      - "prisma/migrations/20261208190000_monthly_listing_quotas_and_featured_expiry/**"
+      - "prisma/schema.prisma"
       - "prisma/seed-machine-taxonomy.ts"
 
 permissions:
