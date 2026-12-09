@@ -153,6 +153,12 @@ export default function NewListingWizard({
   const [billingPeriod, setBillingPeriod] = useState<"MONTHLY" | "YEARLY">("MONTHLY");
   useEffect(() => {
     let active = true;
+    if (!transactionType) {
+      setListingQuota(null);
+      setQuotaLoadError(null);
+      setQuotaLoading(false);
+      return () => { active = false; };
+    }
     const demandOnly = transactionType === "WANTED" || transactionType === "SERVICE_REQUEST";
     if (demandOnly) {
       setListingQuota(null);
