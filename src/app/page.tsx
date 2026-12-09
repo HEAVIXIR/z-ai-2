@@ -62,18 +62,6 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const stageTimer = createHomepageStageTimer();
-  // PERFORMANCE: Merge batch 1 and batch 2 into a single Promise.all.
-  // Previously these were 2 separate await calls (2 sequential PPG
-  // round-trips). On Cloudflare Workers, each Promise.all batch takes
-  // ~3s due to the Prisma Postgres Gateway adapter. Merging reduces
-  // the sequential round-trips from 3 to 2 (batch 3 depends on
-  // results from batch 1+2, so it must remain separate).
-  //
-  // The verified-section query runs in batch 2, after the admin setting
-  // is known. It fetches exactly one configured set (verified-only by
-  // default, or all published listings when the setting is disabled), with
-  // take:8 at the DB level. This preserves the deterministic result while
-  // avoiding the previous pair of near-duplicate listing queries.
   // T1/T2 content and configuration are cache-backed. The dependent live
   // Listing bundle is fetched together with the other second-stage reads so
   // the request-scoped PPG adapter only has two sequential query batches.
