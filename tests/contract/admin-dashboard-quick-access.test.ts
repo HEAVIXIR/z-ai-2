@@ -27,12 +27,14 @@ const layout = readFileSync(
 describe("admin dashboard quick access", () => {
   it("renders the permission-filtered Transactions group", () => {
     expect(dashboard).toContain("<AdminQuickAccess quickLinks={quickLinks} />");
-    expect(dashboard).toContain("icon: Megaphone");
-    expect(dashboard).toContain("icon: Settings");
+    expect(dashboard).toContain('icon: "megaphone"');
+    expect(dashboard).toContain('icon: "settings"');
+    expect(dashboard).not.toContain("icon: Megaphone");
     expect(dashboard).not.toContain("iconKey:");
     expect(quickAccess).toContain("useAdminNavigation()");
     expect(quickAccess).toContain('item.key === "transactions"');
     expect(quickAccess).toContain("<details");
+    expect(quickAccess).toContain("QUICK_LINK_ICONS[item.icon]");
     expect(quickAccess).toContain('"/admin/sell-in-7-days": Activity');
   });
 
