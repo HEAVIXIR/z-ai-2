@@ -24,6 +24,8 @@ const mockListing = {
   shortDesc: "بیل مکانیکی کاترپیلار مدل 320، سال ۲۰۲۱، ساعات کار پایین",
   description: "توضیحات کامل...",
   price: BigInt(2500000000),
+  status: "PUBLISHED",
+  listingType: "SALE",
   priceType: "FIXED",
   condition: "USED",
   city: "تهران",
@@ -39,7 +41,7 @@ const mockBrand = { id: "brand-1", name: "Caterpillar", slug: "caterpillar", act
 vi.mock("@/lib/db", () => ({
   db: {
     listing: {
-      findFirst: vi.fn(async () => null), // overridden per-test
+      findUnique: vi.fn(async () => null), // overridden per-test
     },
     category: {
       findFirst: vi.fn(async () => null),
