@@ -85,7 +85,6 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           CONFIRM_ISOLATED_MEDIA_E2E: ${{ inputs.confirm_isolated_media_e2e }}
         run: |
           set -euo pipefail
@@ -93,9 +92,7 @@ jobs:
             refs/heads/feat/buyrequest-media-staging-2026-11-20|refs/heads/integration/preview-readiness-workerd-2026-11-15) ;;
             *) echo "FAIL: browser acceptance is restricted to the approved feature or Integration branch."; exit 1 ;;
           esac
-          if [[ "$EVENT_NAME" == "push" ]]; then
-            [[ "$COMMIT_MESSAGE" == *"WANTED_MEDIA_BROWSER_E2E"* ]]
-          else
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             test "$CONFIRM_ISOLATED_MEDIA_E2E" = "true"
           fi
           [[ "$DATABASE_URL" == *"127.0.0.1:5432/heavix_media_browser_test"* ]]
@@ -172,8 +169,8 @@ jobs:
             kill "$(cat "$RUNNER_TEMP/heavix-next-dev.pid")" 2>/dev/null || true
           fi
 
-# The owner-authorized WANTED_MEDIA_BROWSER_E2E token triggers this isolated
-# acceptance job. It never targets Preview/Production or a persistent database.
-# WANTED_MEDIA_BROWSER_E2E — explicit owner-authorized execution marker.
-# Triggered from Integration for WANTED product-category validation; isolated disposable DB only.
+# Pushes to the approved feature/Integration branches trigger this acceptance job
+# only when one of the explicit workflow/application paths above changes.
+# Manual dispatch additionally requires explicit confirmation. The job always uses
+# loopback-only disposable PostgreSQL and the dedicated isolated B2 test prefix.
 # Re-run after aligning the WANTED E2E taxonomy fixture with the canonical CATALOG roots.
