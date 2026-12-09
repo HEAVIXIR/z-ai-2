@@ -317,6 +317,10 @@ function BrandCard({ b }: { b: BrandRow }) {
           <img
             src={b.logoUrl}
             alt={b.name}
+            width={160}
+            height={80}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-contain p-2"
           />
         ) : (
