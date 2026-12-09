@@ -104,7 +104,7 @@ const getCachedFeaturedHomepageRows = unstable_cache(
     take: 8,
     select: listingSelect,
   }),
-  ["homepage-featured-listings-v1"],
+  ["homepage-featured-listings-v1", "listing-select-v1", "supply-types-v1"],
   { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
 );
 
@@ -115,7 +115,7 @@ const getCachedLatestHomepageRows = unstable_cache(
     take: 10,
     select: listingSelect,
   }),
-  ["homepage-latest-listings-v1"],
+  ["homepage-latest-listings-v1", "listing-select-v1", "supply-types-v1"],
   { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
 );
 
@@ -130,7 +130,7 @@ const getCachedVerifiedHomepageRows = unstable_cache(
     take: 8,
     select: listingSelect,
   }),
-  ["homepage-verified-listings-v1"],
+  ["homepage-verified-listings-v1", "listing-select-v1", "supply-types-v1"],
   { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
 );
 
@@ -149,7 +149,7 @@ const getCachedHeroCardHomepageRows = unstable_cache(
         },
       })
     : [],
-  ["homepage-hero-card-listings-v1"],
+  ["homepage-hero-card-listings-v1", "supply-types-v1"],
   { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings, HOMEPAGE_CACHE_TAGS.hero] },
 );
 
