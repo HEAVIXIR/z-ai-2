@@ -92,8 +92,8 @@ describe("prepareImageForUpload", () => {
   });
 
   it("downscales high-resolution photos even when their byte size is already below the plan cap", async () => {
-    const file = pngFile(93_647, 4000, 3000);
-    const bitmap = { width: 4000, height: 3000, close: vi.fn() } as unknown as ImageBitmap;
+    const file = pngFile(93_647, 8000, 6000);
+    const bitmap = { width: 8000, height: 6000, close: vi.fn() } as unknown as ImageBitmap;
     vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(bitmap));
 
     const context = { drawImage: vi.fn(), clearRect: vi.fn(), fillRect: vi.fn(), fillStyle: "" };
@@ -199,7 +199,7 @@ describe("prepareImageForUpload", () => {
   });
 
   it("rejects oversized dimensions before browser decoding", async () => {
-    const file = pngFile(MAX_IMAGE_UPLOAD_BYTES + 1, 6001, 1);
+    const file = pngFile(MAX_IMAGE_UPLOAD_BYTES + 1, 9001, 1);
     const decode = vi.fn();
     vi.stubGlobal("createImageBitmap", decode);
 
@@ -208,7 +208,7 @@ describe("prepareImageForUpload", () => {
   });
 
   it("matches the server decoded-pixel limit before browser decoding", async () => {
-    const file = pngFile(MAX_IMAGE_UPLOAD_BYTES + 1, 4000, 3200);
+    const file = pngFile(MAX_IMAGE_UPLOAD_BYTES + 1, 8000, 7000);
     const decode = vi.fn();
     vi.stubGlobal("createImageBitmap", decode);
 
