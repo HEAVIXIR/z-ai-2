@@ -121,6 +121,7 @@ jobs:
           PGSSLMODE: verify-full
         run: |
           set -euo pipefail
+          # Pin the reviewed SQL bytes; any migration edit requires a fresh review.
           test "$(git hash-object prisma/migrations/20261207130000_sell7_dynamic_attributes_listing_link/migration.sql)" = "2ddfe95e3d67a488e1ae827250ec02e814b97f33"
           test "$(git hash-object prisma/migrations/20261208190000_monthly_listing_quotas_and_featured_expiry/migration.sql)" = "4446c060e69a868b27e421217397eda8fe883f8b"
           [[ "$EXPECTED_DATABASE_OID" =~ ^[1-9][0-9]{0,9}$ ]]
