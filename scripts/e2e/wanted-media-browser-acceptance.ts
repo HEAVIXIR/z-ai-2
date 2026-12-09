@@ -203,7 +203,7 @@ async function loadImage(page: PageLike, mediaUrl: string): Promise<{ width: num
   return page.evaluate<null, { width: number; height: number }>(browserScript, null);
 }
 
-// WANTED_MEDIA_BROWSER_E2E: exercise the real seven-step wizard's demand taxonomy entry path.
+// WANTED_MEDIA_BROWSER_E2E: exercise the real eight-step wizard's demand taxonomy entry path.
 async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; detail: string; uploadedAssetId?: string }> {
   await page.goto(`${baseUrl}/listings/new`, { waitUntil: "domcontentloaded" });
   const browserScript = `(async () => {
@@ -236,8 +236,17 @@ async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; de
       const typePayload = await typeResponse.json();
       const wantedType = typePayload.types && typePayload.types.find(item => item.key === "WANTED");
       if (!wantedType) throw new Error("WANTED transaction type is not configured");
-      await waitFor(() => !!button(wantedType.nameFa), "WANTED transaction card");
-      await click(wantedType.nameFa);
+      // TransactionTypePicker renders selectable radio cards inside labels, not buttons.
+      // Target the canonical key so localized copy and decorative icons cannot break the browser test.
+      await waitFor(() => {
+        const radio = document.querySelector('input[type="radio"][name="transactionType"][value="WANTED"]');
+        return !!radio && !radio.disabled;
+      }, "WANTED transaction radio card");
+      const wantedRadio = document.querySelector('input[type="radio"][name="transactionType"][value="WANTED"]');
+      const wantedCard = wantedRadio && wantedRadio.closest("label");
+      if (!wantedCard) throw new Error("WANTED transaction radio card has no selectable label");
+      wantedCard.click();
+      await pause();
       await click("خرید");
       await click("مرحله بعد");
       await waitFor(() => document.body.innerText.includes("دسته‌بندی موضوع آگهی"), "catalog category step");
