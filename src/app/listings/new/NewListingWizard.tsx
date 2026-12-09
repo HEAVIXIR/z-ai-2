@@ -1225,6 +1225,8 @@ export default function NewListingWizard({
                         <CascadingCategoryPicker
                           roots={categoryRoots}
                           value={categoryId}
+                          transactionType={transactionType}
+                          wantedIntent={transactionType === "WANTED" ? wanted.intent : undefined}
                           selectedPath={categoryPath}
                           onChange={(id, selectedPath) => {
                             setCategoryId(id);
