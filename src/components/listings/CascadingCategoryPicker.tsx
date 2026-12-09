@@ -14,6 +14,8 @@ export type CategoryPathItem = {
 type Props = {
   roots: CategoryPathItem[];
   value: string;
+  transactionType: string;
+  wantedIntent?: string;
   selectedPath?: CategoryPathItem[];
   onChange: (id: string, path: CategoryPathItem[]) => void;
 };
@@ -21,6 +23,8 @@ type Props = {
 export default function CascadingCategoryPicker({
   roots,
   value,
+  transactionType,
+  wantedIntent,
   selectedPath,
   onChange,
 }: Props) {
@@ -143,7 +147,7 @@ export default function CascadingCategoryPicker({
                 const pathIds = [...path.slice(0, level), option].map((item) => item.id).join(",");
                 // Build a real href so the category link works without JavaScript.
                 // The native GET form submits selectCategoryPath for server restoration.
-                const href = `?step=2&transactionType=${typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("transactionType") ?? "" : ""}&selectCategoryPath=${pathIds}`;
+                const href = `?step=2&transactionType=${encodeURIComponent(transactionType)}${wantedIntent ? `&wantedIntent=${encodeURIComponent(wantedIntent)}` : ""}&selectCategoryPath=${encodeURIComponent(pathIds)}`;
                 return (
                   <a
                     key={option.id}
