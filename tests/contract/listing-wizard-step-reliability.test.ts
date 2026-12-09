@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), "utf8");
 const wizard = read("src/app/listings/new/NewListingWizard.tsx");
+const route = read("src/app/listings/new/page.tsx");
 const transactionPicker = read("src/components/listings/TransactionTypePicker.tsx");
 const categoryPicker = read("src/components/listings/CascadingCategoryPicker.tsx");
 const attributes = read("src/components/listings/AttributeFields.tsx");
@@ -19,15 +20,22 @@ describe("Listing wizard eight-step source contract", () => {
     }
   });
 
-  it("eagerly imports the Step 2 category picker while deferring nonessential later-step controls", () => {
+  it("defers image, location, and Step 2 category controls to separate chunks", () => {
     expect(wizard).toContain('import dynamic from "next/dynamic"');
-    expect(wizard).toContain('import CascadingCategoryPicker, { type CategoryPathItem } from "@/components/listings/CascadingCategoryPicker"');
-    for (const component of ["ListingImageUploader", "LocationPicker"]) {
+    expect(wizard).toContain('import type { CategoryPathItem } from "@/components/listings/CascadingCategoryPicker"');
+    for (const component of ["ListingImageUploader", "LocationPicker", "CascadingCategoryPicker"]) {
       expect(wizard).toContain(`const ${component} = dynamic(`);
     }
-    expect(wizard).not.toContain('const CascadingCategoryPicker = dynamic(');
+    expect(wizard).toContain("loading: DeferredStepLoading");
     expect(wizard).not.toContain('import ListingImageUploader from "@/components/listings/ListingImageUploader"');
     expect(wizard).not.toContain('import LocationPicker,');
+  });
+
+  it("bounds server-side prefetch so a slow database cannot block the first step indefinitely", () => {
+    expect(route).toContain("SERVER_PREFETCH_TIMEOUT_MS = 1_800");
+    expect(route).toContain("withSoftTimeout(");
+    expect(route).toContain("Promise.race([");
+    expect(route).toContain("clearTimeout(timeout)");
   });
 
   it("uses industrial marketplace language rather than machine-only wording", () => {

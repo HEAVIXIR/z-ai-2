@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import CascadingCategoryPicker, { type CategoryPathItem } from "@/components/listings/CascadingCategoryPicker";
+import type { CategoryPathItem } from "@/components/listings/CascadingCategoryPicker";
 import TransactionTypePicker, { type TransactionTypeOption } from "@/components/listings/TransactionTypePicker";
 import type { LocationValue } from "@/components/listings/LocationPicker";
 import AttributeFields, {
@@ -56,6 +56,11 @@ const ListingImageUploader = dynamic(
 );
 const LocationPicker = dynamic(
   () => import("@/components/listings/LocationPicker"),
+  { ssr: false, loading: DeferredStepLoading },
+);
+
+const CascadingCategoryPicker = dynamic(
+  () => import("@/components/listings/CascadingCategoryPicker"),
   { ssr: false, loading: DeferredStepLoading },
 );
 
