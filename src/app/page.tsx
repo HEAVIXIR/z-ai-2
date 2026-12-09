@@ -102,8 +102,13 @@ export default async function HomePage() {
   ].filter((id): id is string => typeof id === "string" && id.length > 0);
   stageTimer.mark("transform1");
 
-  const [listingBundle, machineCategoryCards, trustedBrandRows] = await Promise.all([
-    getHomepageListingBundle(heroCardListingIds),
+  const listingBundlePromise = getHomepageListingBundle(heroCardListingIds);
+  const activeStatsPromise = listingBundlePromise.then((bundle) => {
+    const listingCount = bundle.listingStatsRows.reduce((sum, row) => sum + row._count._all, 0);
+    return getActiveStats({ listings: listingCount, brands: brandCount, categories: categoryCount });
+  });
+  const [listingBundle, machineCategoryCards, trustedBrandRows, activeStats] = await Promise.all([
+    listingBundlePromise,
     withHomepageQueryDiagnostics("category.machine-cards", async (): Promise<MachineCategoryCard[]> => {
       const machinery = allCategories.find((category) => category.slug === "machinery");
       if (!machinery) return [];
@@ -143,6 +148,7 @@ export default async function HomePage() {
         ? withHomepageQueryDiagnostics("brand.trusted-by-ids", () => getCachedTrustedBrands(ids))
         : [];
     }),
+    activeStatsPromise,
   ]);
   stageTimer.mark("batch2");
 
@@ -157,7 +163,6 @@ export default async function HomePage() {
   const verifiedRows = selectVerifiedListings(verifiedStrictRows, verifiedInclusiveRows, verifiedOnlyFlag);
   const activeListings = listingStatsRows.reduce((sum, row) => sum + row._count._all, 0);
   const featuredCount = listingStatsRows.find((row) => row.featured)?._count._all ?? 0;
-  const activeStats = getActiveStats({ listings: activeListings, brands: brandCount, categories: categoryCount });
   const trustedBrands: TrustedBrand[] = trustedBrandRows.map((b) => ({
     id: b.id,
     name: b.name,
