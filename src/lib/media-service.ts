@@ -22,6 +22,7 @@ import {
   listB2MediaObjects,
   putB2MediaObject,
 } from "@/lib/b2-media-storage";
+import { classifyB2StorageError, classifyImageProcessingError, type MediaUploadErrorCode } from "@/lib/media-error-classification";
 import { validateImageBuffer, sanitizeFilename } from "@/lib/upload-security";
 import { optimizeImageBuffer } from "@/lib/media-image-optimizer";
 import { logAuditStrict, type AuditActorType } from "@/lib/audit";
@@ -198,17 +199,18 @@ export interface UploadAssetResult {
   ok: boolean;
   asset?: MediaAsset;
   error?: string;
+  code?: MediaUploadErrorCode;
 }
 
 export async function uploadAsset(input: UploadAssetInput): Promise<UploadAssetResult> {
   const buffer = input.file;
   if (!buffer || buffer.length === 0) {
-    return { ok: false, error: "فایل خالی است." };
+    return { ok: false, code: "MEDIA_FILE_INVALID", error: "فایل خالی است." };
   }
 
   const validation = validateImageBuffer(buffer);
   if (!validation.ok || !validation.type || !validation.ext || !validation.mime) {
-    return { ok: false, error: validation.error ?? "فایل نامعتبر است." };
+    return { ok: false, code: "MEDIA_FILE_INVALID", error: validation.error ?? "فایل نامعتبر است." };
   }
 
   let optimized: Awaited<ReturnType<typeof optimizeImageBuffer>>;
@@ -227,7 +229,7 @@ export async function uploadAsset(input: UploadAssetInput): Promise<UploadAssetR
       errorName: error instanceof Error ? error.name.slice(0, 80) : "UnknownError",
       errorMessage: error instanceof Error ? error.message.slice(0, 240) : "unknown",
     });
-    return { ok: false, error: "تصویر نامعتبر است یا ابعاد آن بیش از حد مجاز است." };
+    return { ok: false, ...classifyImageProcessingError(error) };
   }
 
   const assetId = randomAssetId();
@@ -284,7 +286,7 @@ export async function uploadAsset(input: UploadAssetInput): Promise<UploadAssetR
       operation: failedOperation,
       error: error instanceof Error ? error.message : "unknown",
     });
-    return { ok: false, error: "ذخیره‌سازی رسانه در فضای پایدار ناموفق بود." };
+    return { ok: false, ...classifyB2StorageError(error) };
   }
 
   try {
@@ -317,7 +319,7 @@ export async function uploadAsset(input: UploadAssetInput): Promise<UploadAssetR
       assetId,
       error: error instanceof Error ? error.message : "unknown",
     });
-    return { ok: false, error: "ثبت رویداد امنیتی رسانه ناموفق بود؛ بارگذاری تأیید نشد." };
+    return { ok: false, code: "MEDIA_AUDIT_FAILED", error: "ثبت رویداد امنیتی رسانه ناموفق بود؛ بارگذاری تأیید نشد." };
   }
 
   return { ok: true, asset: { ...sidecar } };
