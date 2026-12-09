@@ -22,7 +22,11 @@ import {
   listB2MediaObjects,
   putB2MediaObject,
 } from "@/lib/b2-media-storage";
-import { classifyB2StorageError, classifyImageProcessingError, type MediaUploadErrorCode } from "@/lib/media-error-classification";
+import {
+  classifyB2StorageError,
+  classifyImageProcessingError,
+  type MediaUploadErrorCode,
+} from "@/lib/media-error-classification";
 import { validateImageBuffer, sanitizeFilename } from "@/lib/upload-security";
 import { optimizeImageBuffer } from "@/lib/media-image-optimizer";
 import { logAuditStrict, type AuditActorType } from "@/lib/audit";
