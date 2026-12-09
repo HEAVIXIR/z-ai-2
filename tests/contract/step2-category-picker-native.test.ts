@@ -22,6 +22,14 @@ describe("Step 2 category picker native SSR", () => {
     expect(picker).toContain("<a");
   });
 
+  it("builds no-JavaScript hrefs from server-provided transaction context", () => {
+    expect(picker).toContain("transactionType: string;");
+    expect(picker).toContain("encodeURIComponent(transactionType)");
+    expect(picker).not.toContain("typeof window");
+    expect(wizard).toContain('transactionType={transactionType}');
+    expect(wizard).toContain('wantedIntent={transactionType === "WANTED" ? wanted.intent : undefined}');
+  });
+
   it("preserves onClick", () => {
     expect(picker).toContain("onClick");
     expect(picker).toContain("event.preventDefault()");
