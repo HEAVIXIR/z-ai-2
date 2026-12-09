@@ -42,8 +42,10 @@ describe("WANTED public privacy and lifecycle safety", () => {
   });
 
   it("filters public homepage, profile, brand, company, detail and recommendation feeds to supply", () => {
+    const homepage = read("src/app/page.tsx");
+    expect(homepage).toContain("getHomepageListingBundle");
     const sources = [
-      read("src/app/page.tsx"),
+      read("src/lib/homepage-listing-bundle.ts"),
       read("src/app/sellers/[id]/page.tsx"),
       read("src/app/brands/[slug]/page.tsx"),
       read("src/app/companies/[slug]/page.tsx"),
