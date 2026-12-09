@@ -49,3 +49,20 @@ export function classifyB2StorageError(error: unknown): ClassifiedMediaFailure {
     error: "ذخیره‌سازی تصویر در فضای پایدار ناموفق بود.",
   };
 }
+
+export function getMediaUploadHttpStatus(code: MediaUploadErrorCode | undefined): number {
+  switch (code) {
+    case "MEDIA_FILE_INVALID":
+    case "MEDIA_IMAGE_INVALID":
+      return 422;
+    case "B2_MEDIA_CONFIG_MISSING":
+    case "B2_MEDIA_CONFIG_INVALID":
+      return 503;
+    case "B2_MEDIA_WRITE_FAILED":
+      return 502;
+    case "MEDIA_IMAGE_PROCESSING_FAILED":
+    case "MEDIA_AUDIT_FAILED":
+    default:
+      return 500;
+  }
+}
