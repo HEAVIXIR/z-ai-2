@@ -322,7 +322,7 @@ export async function GET(req: Request) {
   } catch (err: any) {
     trackError(err, { endpoint: "GET /api/listings" });
     return NextResponse.json(
-      { error: err?.message ?? "Server error" },
+      { error: "Server error" },
       { status: 500 },
     );
   }
@@ -1292,7 +1292,7 @@ export async function POST(req: Request) {
     });
   } catch (err: any) {
     if (err?.code === "LISTING_ATTRIBUTE_POLICY_INVALID") {
-      return NextResponse.json({ error: err.message }, { status: 400 });
+      return NextResponse.json({ error: "Validation error" }, { status: 400 });
     }
     if ((err?.code === "P2034" || err?.code === "P2002") && durableIdempotencyKey && listingCreateActorId) {
       // A concurrent request may win the unique receipt race. Resolve the
@@ -1330,7 +1330,7 @@ export async function POST(req: Request) {
     }
     trackError(err, { endpoint: "POST /api/listings" });
     return NextResponse.json(
-      { error: err?.message ?? "Server error" },
+      { error: "Server error" },
       { status: 500 },
     );
   }

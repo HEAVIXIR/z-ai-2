@@ -169,7 +169,7 @@ export async function GET(req: Request) {
     });
   } catch (err: any) {
     return NextResponse.json(
-      { error: err?.message ?? "Server error" },
+      { error: "Server error" },
       { status: 500 },
     );
   }
@@ -631,12 +631,12 @@ export async function POST(req: Request) {
   } catch (err: any) {
     if (err instanceof WantedServiceError) {
       return NextResponse.json(
-        { error: err.message },
+        { error: "Server error" },
         { status: err.status },
       );
     }
     return NextResponse.json(
-      { error: err?.message ?? "Server error" },
+      { error: "Server error" },
       { status: 500 },
     );
   }

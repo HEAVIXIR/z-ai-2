@@ -786,8 +786,8 @@ export default function NewListingWizard({
         body.assetIds = stagedMediaAssets.map((asset) => asset.assetId);
         // BuyRequest has one canonical description field; preserve the wizard summary too.
         body.description = [form.shortDesc.trim(), form.description.trim()].filter(Boolean).join("\n\n") || undefined;
-        body.listingType = "WANTED";
-        body.transactionType = "WANTED";
+        body.listingType = transactionType;
+        body.transactionType = transactionType;
         body.intent = transactionType === "SERVICE_REQUEST" ? "SERVICE_REQUEST" : wanted.intent;
         body.quantity = Number(wanted.quantity);
         body.budgetMin = wanted.budgetMin || undefined;
