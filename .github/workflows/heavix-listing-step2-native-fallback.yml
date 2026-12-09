@@ -1,16 +1,14 @@
 name: HEAVIX Listing Step 2 Native Fallback Acceptance
 
 on:
-  push:
+  workflow_run:
+    workflows:
+      - "HEAVIX Integration Preview (GitHub Actions)"
+    types:
+      - completed
     branches:
       - integration/preview-readiness-workerd-2026-11-15
-    paths:
-      - src/app/listings/new/page.tsx
-      - src/app/listings/new/NewListingWizard.tsx
-      - src/components/listings/CascadingCategoryPicker.tsx
-      - src/lib/listing-taxonomy.ts
-      - scripts/e2e/listing-wizard-native-fallback.mjs
-      - .github/workflows/heavix-listing-step2-native-fallback.yml
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,13 +20,15 @@ concurrency:
 jobs:
   no-hydration-browser-acceptance:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion != 'cancelled' }}
+    timeout-minutes: 4
     env:
       # The integration preview workflow publishes to this stable, non-production Worker.
       HEAVIX_PREVIEW_URL: https://heavix-preview.heavixir.workers.dev
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
