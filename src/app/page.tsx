@@ -28,7 +28,7 @@ import ScrollReveal from "@/components/ScrollReveal";
 import { getActiveStats } from "@/lib/site-stats";
 import HomepageSectionFrame from "@/components/home/HomepageSectionFrame";
 import { mergeHomepageSections } from "@/lib/homepage/sections";
-import { markFeaturedExpiryColumnUnavailable, sanitizeHomepageQueryError, shouldSkipFeaturedListingsQuery, withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
+import { markFeaturedExpiryColumnUnavailable, sanitizeHomepageQueryError, shouldSkipFeaturedExpiryColumnQuery, withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
 import { createHomepageStageTimer } from "@/lib/homepage-stage-diagnostics";
 import { aggregateCategoryListingCounts } from "@/lib/category-listing-counts";
 import {
@@ -116,7 +116,7 @@ export default async function HomePage() {
     withHomepageQueryDiagnostics("category.catalog", getCachedCatalogCategories),
     withHomepageQueryDiagnostics("config.home-category", getCachedHomeCategoryConfig),
     withHomepageQueryDiagnostics("config.site-settings", getCachedSiteSettings),
-    shouldSkipFeaturedListingsQuery()
+    shouldSkipFeaturedExpiryColumnQuery()
       ? Promise.resolve([])
       : withHomepageQueryDiagnostics("listing.featured", () => db.listing.findMany({
           where: { status: "PUBLISHED", featured: true, OR: [{ featuredUntil: null }, { featuredUntil: { gt: new Date() } }], listingType: { in: [...SUPPLY_LISTING_TYPES] } },
