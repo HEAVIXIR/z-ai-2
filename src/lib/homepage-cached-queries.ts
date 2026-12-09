@@ -299,6 +299,40 @@ export const getCachedProvinceCount = unstable_cache(
   { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.stats] },
 );
 
+// Cached metric counts for site-stats — eliminates N+1 when admin
+// configures non-default stat metrics (models, companies, users, etc.)
+// These were previously un-cached db.<model>.count() calls that fired
+// a fresh PPG round-trip for every configured stat row on every request.
+export const getCachedModelsCount = unstable_cache(
+  async () => db.productModel.count(),
+  ['productModel', 'count'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.stats] },
+);
+
+export const getCachedCompaniesCount = unstable_cache(
+  async () => db.company.count(),
+  ['company', 'count'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.stats] },
+);
+
+export const getCachedUsersCount = unstable_cache(
+  async () => db.user.count(),
+  ['user', 'count'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.stats] },
+);
+
+export const getCachedActiveAuctionsCount = unstable_cache(
+  async () => db.auction.count({ where: { status: 'LIVE' } }),
+  ['auction', 'count', 'live'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.stats] },
+);
+
+export const getCachedOpenRfqCount = unstable_cache(
+  async () => db.rFQ.count({ where: { status: 'OPEN' } }),
+  ['rfq', 'count', 'open'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.stats] },
+);
+
 // ═══════════════════════════════════════════════════════════════
 // T3 public listing cards use a short 30-second shared cache in page.tsx.
 // The cache is invalidated by home:listings on listing mutations. No full-page
