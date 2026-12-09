@@ -32,6 +32,7 @@ export default async function AdminListingEditPage({ params }: Args) {
     provinceRel: { select: { id: true, name: true, nameEn: true, code: true, countryId: true } },
     cityRel: { select: { id: true, name: true, nameEn: true, provinceId: true } },
     images: { orderBy: { sortOrder: "asc" } },
+    auctions: { orderBy: { createdAt: "desc" }, take: 1 },
     attributeValues: {
       include: {
         attribute: {
@@ -123,6 +124,26 @@ export default async function AdminListingEditPage({ params }: Args) {
     countryId: listing.countryId ?? "",
     provinceId: listing.provinceId ?? "",
     cityId: listing.cityId ?? "",
+    locationLatitude: listing.locationLatitude ?? null,
+    locationLongitude: listing.locationLongitude ?? null,
+    serviceTypeId: listing.serviceTypeId ?? "",
+    rentalPeriod: listing.rentalPeriod ?? null,
+    deposit: listing.deposit === null || listing.deposit === undefined ? null : listing.deposit.toString(),
+    minimumRentalPeriod: listing.minimumRentalPeriod ?? null,
+    operatorIncluded: Boolean(listing.operatorIncluded),
+    fuelIncluded: Boolean(listing.fuelIncluded),
+    transportIncluded: Boolean(listing.transportIncluded),
+    availabilityStart: listing.availabilityStart ? listing.availabilityStart.toISOString() : null,
+    availabilityEnd: listing.availabilityEnd ? listing.availabilityEnd.toISOString() : null,
+    auction: listing.auctions?.[0] ? {
+      id: listing.auctions[0].id,
+      startPrice: listing.auctions[0].startPrice.toString(),
+      reservePrice: listing.auctions[0].reservePrice === null ? null : listing.auctions[0].reservePrice.toString(),
+      minIncrement: listing.auctions[0].minIncrement.toString(),
+      startDate: listing.auctions[0].startDate.toISOString(),
+      endDate: listing.auctions[0].endDate.toISOString(),
+      status: listing.auctions[0].status,
+    } : null,
     productId: listing.productId ?? "",
     productCanonicalName: listing.product?.canonicalName ?? "",
     images: listing.images.map((i) => ({
