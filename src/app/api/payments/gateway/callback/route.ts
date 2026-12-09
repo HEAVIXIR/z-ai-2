@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { verifyPayment } from "@/lib/store-zarinpal";
+import { addSubscriptionPeriod } from "@/lib/subscription-period";
 import { trackError } from "@/lib/error-tracking";
 
 export const runtime = "nodejs";
@@ -65,7 +66,8 @@ export async function GET(req: Request) {
       const canExtend = current?.status === "ACTIVE" && current.plan === plan.code &&
         current.expiresAt !== null && current.expiresAt.getTime() > now.getTime();
       const startsAt = canExtend ? current!.expiresAt! : now;
-      const expiresAt = new Date(startsAt.getTime() + (period === "YEARLY" ? 365 : 30) * 24 * 60 * 60 * 1000);
+      const anchorDay = canExtend ? current!.startedAt.getUTCDate() : now.getUTCDate();
+      const expiresAt = addSubscriptionPeriod(startsAt, period as "MONTHLY" | "YEARLY", anchorDay);
 
       await tx.premiumSubscription.upsert({
         where: { userId: payment.userId },
