@@ -32,7 +32,8 @@ jobs:
   backup-restore-and-migrate:
     if: >-
       github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15' &&
-      (github.event_name == 'push' ||
+      ((github.event_name == 'push' &&
+      contains(github.event.head_commit.message, 'APPLY_APP_PREVIEW_QUOTA_MIGRATIONS_20261209')) ||
       (github.event_name == 'workflow_dispatch' &&
       inputs.target == 'APP_PREVIEW_ONLY' &&
       inputs.confirm == 'APPLY_APP_PREVIEW_QUOTA_MIGRATIONS_20261209'))
@@ -64,6 +65,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           DISPATCH_TARGET: ${{ inputs.target }}
           DISPATCH_CONFIRM: ${{ inputs.confirm }}
+          PUSH_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
           test "$GITHUB_REF" = "refs/heads/integration/preview-readiness-workerd-2026-11-15"
@@ -73,6 +75,7 @@ jobs:
             test "$DISPATCH_CONFIRM" = "APPLY_APP_PREVIEW_QUOTA_MIGRATIONS_20261209"
           else
             test "$EVENT_NAME" = "push"
+            [[ "$PUSH_COMMIT_MESSAGE" == *"APPLY_APP_PREVIEW_QUOTA_MIGRATIONS_20261209"* ]]
           fi
           echo "PASS: exact Integration commit and App Preview-only scope."
 
