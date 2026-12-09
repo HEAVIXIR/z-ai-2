@@ -260,6 +260,10 @@ async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; de
       if (!rootButton) throw new Error("marketplace root is not rendered: " + catalogRoot.name);
       rootButton.click();
       await waitFor(() => document.body.innerText.includes(catalogRoot.name), "selected marketplace root");
+      await waitFor(() => {
+        const nextStep = document.querySelector('button[name="step"]');
+        return !!nextStep && !nextStep.disabled;
+      }, "terminal category selected and next step enabled");
       return { ok: true, detail: "Catalog root selected: " + catalogRoot.name };
     } catch (error) { return { ok: false, detail: error instanceof Error ? error.message : String(error) }; }
   })()`, null);
