@@ -61,6 +61,33 @@ describe("optimizeImageBuffer", () => {
     }
   });
 
+  it("resizes a 48MP phone photo on the Vercel/Node codec path", async () => {
+    const input = await sharp({
+      create: {
+        width: 8064,
+        height: 6048,
+        channels: 3,
+        background: { r: 90, g: 130, b: 170 },
+      },
+    }).jpeg({ quality: 40 }).toBuffer();
+    expect(input.length).toBeLessThan(4 * 1024 * 1024);
+
+    const registry = globalThis.__HEAVIX_WASM_MODULES__;
+    delete globalThis.__HEAVIX_WASM_MODULES__;
+    try {
+      const output = await optimizeImageBuffer(input, "jpeg", 2 * 1024 * 1024);
+      const metadata = await sharp(output.buffer).metadata();
+
+      expect(output.type).toBe("webp");
+      expect(output.reencoded).toBe(true);
+      expect(metadata.width).toBeLessThanOrEqual(1920);
+      expect(metadata.height).toBeLessThanOrEqual(1920);
+      expect(output.buffer.length).toBeLessThanOrEqual(2 * 1024 * 1024);
+    } finally {
+      globalThis.__HEAVIX_WASM_MODULES__ = registry;
+    }
+  });
+
   it("re-encodes JPEG with orientation applied and embedded metadata removed", async () => {
     const input = await sharp({
       create: {
