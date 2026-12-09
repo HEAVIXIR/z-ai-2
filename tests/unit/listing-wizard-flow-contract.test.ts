@@ -18,6 +18,8 @@ describe("HEAVIX listing wizard end-to-end source contract", () => {
       '"جزئیات"',
       '"تکمیل"',
       '"اشتراک و پرداخت"',
+      '"ثبت آگهی و پرداخت اشتراک"',
+      '"ثبت نهایی آگهی رایگان"',
     ]) expect(page).toContain(marker);
 
     for (const step of [1, 2, 3, 4, 5, 6]) {

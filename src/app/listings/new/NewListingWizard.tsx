@@ -864,6 +864,7 @@ export default function NewListingWizard({
         });
         const paymentData = await paymentResponse.json().catch(() => ({}));
         if (!paymentResponse.ok || (!paymentData.gatewayUrl && !paymentData.paid)) {
+          if (paymentData.retryable === true) paymentIdempotencyKeyRef.current = null;
           setSubmitError(paymentData.error ?? "ایجاد پرداخت اشتراک ناموفق بود. آگهی ذخیره شده است؛ دوباره تلاش کنید.");
           return;
         }
@@ -1067,7 +1068,7 @@ export default function NewListingWizard({
                   </span>
                   <h1 className="text-3xl font-black text-white lg:text-4xl">ثبت آگهی در بازار صنعتی HEAVIX</h1>
                   <p className="mt-2 max-w-xl text-sm leading-7 text-white/45">
-                    در ۷ مرحله، کالا، مواد معدنی، خدمات یا فرصت صنعتی خود را معرفی کنید.
+                    در ۸ مرحله، کالا، مواد معدنی، خدمات یا فرصت صنعتی خود را معرفی کنید.
                     نوع فعالیت، موضوع، مشخصات و موقعیت را متناسب با نیازتان ثبت کنید.
                   </p>
                 </div>
@@ -2208,7 +2209,7 @@ export default function NewListingWizard({
                       ) : (
                         <Upload className="h-4 w-4" />
                       )}
-                      {submitting ? "در حال ثبت..." : "ثبت نهایی آگهی"}
+                      {submitting ? (selectedPlanCode !== "BASIC" ? "در حال ثبت و انتقال به پرداخت..." : "در حال ثبت...") : (selectedPlanCode !== "BASIC" ? "ثبت آگهی و پرداخت اشتراک" : "ثبت نهایی آگهی رایگان")}
                     </button>
                   )}
                 </div>

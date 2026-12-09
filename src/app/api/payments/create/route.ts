@@ -60,25 +60,68 @@ export async function POST(req: Request) {
 
     const origin = new URL(process.env.NEXT_PUBLIC_SITE_URL || req.url).origin;
     const existing = await db.payment.findUnique({ where: { idempotencyKey } });
+    const expectedSubscriptionId = `PLAN:${plan.id}:${billingPeriod}`;
+    const description = `اشتراک ${plan.nameFa} هویکس - ${billingPeriod === "YEARLY" ? "سالانه" : "ماهانه"}`;
+    const startGateway = async (paymentId: string) => {
+      const callback = new URL("/api/payments/gateway/callback", origin);
+      callback.searchParams.set("paymentId", paymentId);
+      const gateway = await requestPayment({
+        amountIrr: Number(amount),
+        description,
+        callbackUrl: callback.toString(),
+        mobile: user.mobile ?? undefined,
+        sandboxCallback: true,
+      });
+      await db.payment.update({
+        where: { id: paymentId },
+        data: { gateway: gateway.method, providerReference: gateway.authority },
+      });
+      return gateway;
+    };
+
     if (existing) {
       if (existing.userId !== user.id) return NextResponse.json({ error: "Idempotency key conflict" }, { status: 409 });
+      if (existing.subscriptionId !== expectedSubscriptionId || existing.amount !== amount) {
+        return NextResponse.json({ error: "Idempotency key belongs to a different plan or billing period" }, { status: 409 });
+      }
       if (existing.status === "PAID") {
         return NextResponse.json({ ok: true, paid: true, paymentId: existing.id });
       }
-      if (existing.status !== "PENDING" || !existing.providerReference) {
-        return NextResponse.json({ error: "درخواست پرداخت قبلی قابل ادامه نیست؛ دوباره تلاش کنید." }, { status: 409 });
+      if (existing.status !== "PENDING") {
+        return NextResponse.json({
+          error: "درخواست پرداخت قبلی ناموفق بود؛ برای تلاش مجدد دوباره ثبت کنید.",
+          retryable: existing.status === "FAILED",
+        }, { status: 409 });
       }
-      const authority = existing.providerReference;
-      const gatewayUrl = existing.gateway === "MOCK"
-        ? buildMockCallback(origin, existing.id, authority)
-        : `https://www.zarinpal.com/pg/StartPay/${encodeURIComponent(authority)}`;
-      return NextResponse.json({ ok: true, paymentId: existing.id, gatewayUrl, amount: existing.amount.toString() });
+      if (existing.providerReference) {
+        const authority = existing.providerReference;
+        const gatewayUrl = existing.gateway === "MOCK"
+          ? buildMockCallback(origin, existing.id, authority)
+          : `https://www.zarinpal.com/pg/StartPay/${encodeURIComponent(authority)}`;
+        return NextResponse.json({ ok: true, paymentId: existing.id, gatewayUrl, amount: existing.amount.toString() });
+      }
+      try {
+        const gateway = await startGateway(existing.id);
+        return NextResponse.json({
+          ok: true,
+          paymentId: existing.id,
+          gatewayUrl: gateway.gatewayUrl,
+          amount: existing.amount.toString(),
+          currency: plan.currency,
+        });
+      } catch (error) {
+        await db.payment.updateMany({
+          where: { id: existing.id, status: "PENDING" },
+          data: { status: "FAILED" },
+        });
+        throw error;
+      }
     }
 
     const payment = await db.payment.create({
       data: {
         userId: user.id,
-        subscriptionId: `PLAN:${plan.id}:${billingPeriod}`,
+        subscriptionId: expectedSubscriptionId,
         amount,
         currency: plan.currency,
         type: "SUBSCRIPTION",
@@ -89,19 +132,7 @@ export async function POST(req: Request) {
     });
 
     try {
-      const callback = new URL("/api/payments/gateway/callback", origin);
-      callback.searchParams.set("paymentId", payment.id);
-      const gateway = await requestPayment({
-        amountIrr: Number(amount),
-        description: `اشتراک ${plan.nameFa} هویکس - ${billingPeriod === "YEARLY" ? "سالانه" : "ماهانه"}`,
-        callbackUrl: callback.toString(),
-        mobile: user.mobile ?? undefined,
-        sandboxCallback: true,
-      });
-      await db.payment.update({
-        where: { id: payment.id },
-        data: { gateway: gateway.method, providerReference: gateway.authority },
-      });
+      const gateway = await startGateway(payment.id);
       return NextResponse.json({
         ok: true,
         paymentId: payment.id,
@@ -119,7 +150,7 @@ export async function POST(req: Request) {
   } catch (error) {
     trackError(error, { endpoint: "POST /api/payments/create", userId: user.id });
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "ایجاد درخواست پرداخت ناموفق بود." },
+      { error: error instanceof Error ? error.message : "ایجاد درخواست پرداخت ناموفق بود.", retryable: true },
       { status: 502 },
     );
   }
