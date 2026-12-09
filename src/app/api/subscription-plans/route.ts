@@ -30,6 +30,7 @@ export async function GET() {
       ok: true,
       plans: plans.map((plan) => ({
         ...plan,
+        currency: "IRT",
         priceMonthly: plan.priceMonthly.toString(),
         priceYearly: plan.priceYearly?.toString() ?? null,
       })),
