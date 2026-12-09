@@ -24,8 +24,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
-      # Canonical host copied from the successful Integration Preview deployment output.
-      HEAVIX_PREVIEW_URL: https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavixir.workers.dev
+      # The integration preview workflow publishes to this stable, non-production Worker.
+      HEAVIX_PREVIEW_URL: https://heavix-preview.heavixir.workers.dev
     steps:
       - uses: actions/checkout@v4
         with:
