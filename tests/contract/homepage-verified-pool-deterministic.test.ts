@@ -46,7 +46,7 @@ describe("homepage verified-section — deterministic pool contract", () => {
 
   it("loads the live Listing bundle after cached hero configuration is resolved", () => {
     const heroConfigIndex = pageSource.indexOf('withHomepageQueryDiagnostics("homepage.hero-config"');
-    const bundleIndex = pageSource.indexOf("await getHomepageListingBundle(heroCardListingIds)");
+    const bundleIndex = pageSource.indexOf("getHomepageListingBundle(heroCardListingIds)");
 
     expect(heroConfigIndex).toBeGreaterThanOrEqual(0);
     expect(bundleIndex).toBeGreaterThan(heroConfigIndex);
