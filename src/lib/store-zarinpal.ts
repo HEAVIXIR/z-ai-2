@@ -26,7 +26,8 @@ const API_BASE = "https://api.zarinpal.com/pg/v4/payment";
 const START_PAY = "https://www.zarinpal.com/pg/StartPay/";
 
 export interface GatewayRequest {
-  amountIrr: number; // Zarinpal requires Tomans (not Rial). Our amounts are already Tomans.
+  amount: number; // Integer in the unit selected by currency.
+  currency?: "IRR" | "IRT"; // ZarinPal defaults to IRR; marketplace subscriptions use IRT.
   description: string;
   callbackUrl: string;
   mobile?: string;
@@ -44,7 +45,7 @@ export interface GatewayRequestResult {
 export interface GatewayVerify {
   authority: string;
   status: string; // OK | NOK
-  amountIrr: number;
+  amount: number;
 }
 
 export interface GatewayVerifyResult {
@@ -60,7 +61,7 @@ export async function requestPayment(opts: GatewayRequest): Promise<GatewayReque
   if (SANDBOX) {
     // Mock: use a cryptographically random authority in non-production only.
     const authority = `MOCK-${Date.now()}-${randomBytes(16).toString("hex")}`;
-    let gatewayUrl = `/store?payment=mock&Authority=${authority}&Amount=${opts.amountIrr}`;
+    let gatewayUrl = `/store?payment=mock&Authority=${authority}&Amount=${opts.amount}`;
     if (opts.sandboxCallback) {
       const callback = new URL(opts.callbackUrl);
       callback.searchParams.set("payment", "mock");
@@ -73,7 +74,8 @@ export async function requestPayment(opts: GatewayRequest): Promise<GatewayReque
 
   const body = {
     merchant_id: MERCHANT_ID,
-    amount: opts.amountIrr,
+    amount: opts.amount,
+    currency: opts.currency ?? "IRR",
     description: opts.description,
     callback_url: opts.callbackUrl,
     mobile: opts.mobile,
@@ -103,7 +105,7 @@ export async function verifyPayment(opts: GatewayVerify): Promise<GatewayVerifyR
 
   const body = {
     merchant_id: MERCHANT_ID,
-    amount: opts.amountIrr,
+    amount: opts.amount,
     authority: opts.authority,
   };
   const res = await fetch(`${API_BASE}/verify.json`, {
