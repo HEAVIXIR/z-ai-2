@@ -103,7 +103,8 @@ export async function POST(req: Request) {
       }
 
       const { authority, gatewayUrl, method } = await requestPayment({
-        amountIrr,
+        amount: amountIrr,
+        currency: "IRR",
         description: `سفارش ${order.orderNumber} — فروشگاه هویکس`,
         callbackUrl,
         mobile: phone,

@@ -25,6 +25,7 @@ async function serialize(plan: any) {
   });
   return {
     ...plan,
+    currency: "IRT",
     priceMonthly: plan.priceMonthly?.toString() ?? "0",
     priceYearly: plan.priceYearly?.toString() ?? null,
     subscriberCount,

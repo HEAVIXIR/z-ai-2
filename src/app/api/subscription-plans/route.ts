@@ -33,6 +33,7 @@ export async function GET() {
       checkoutEnabled: SUBSCRIPTION_CHECKOUT_ENABLED,
       plans: plans.map((plan) => ({
         ...plan,
+        currency: "IRT",
         priceMonthly: plan.priceMonthly.toString(),
         priceYearly: plan.priceYearly?.toString() ?? null,
       })),

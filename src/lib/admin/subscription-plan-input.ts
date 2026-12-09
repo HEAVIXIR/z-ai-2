@@ -156,8 +156,17 @@ export function parseSubscriptionPlanInput(
     }
   }
 
-  if (mode === "create" && (data.currency === undefined || data.currency === null)) data.currency = "IRR";
-  if (mode === "update" && "currency" in body && data.currency === null) data.currency = "IRR";
+  if (mode === "create" || "currency" in body) {
+    const requestedCurrency = typeof data.currency === "string"
+      ? data.currency.trim().toUpperCase()
+      : "IRT";
+    // Subscription prices in the approved catalogue are stored in Tomans.
+    // Normalize legacy IRR labels to IRT; reject unsupported currencies.
+    if (requestedCurrency !== "IRR" && requestedCurrency !== "IRT") {
+      return { ok: false, error: "واحد پول اشتراک باید تومان (IRT) باشد" };
+    }
+    data.currency = "IRT";
+  }
   return { ok: true, data };
 }
 

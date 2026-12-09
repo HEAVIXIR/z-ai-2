@@ -64,7 +64,10 @@ export async function POST(req: Request) {
     if (amount === null || amount <= 0n) {
       return NextResponse.json({ error: "این طرح نیاز به پرداخت آنلاین ندارد" }, { status: 400 });
     }
-    if (plan.currency !== "IRR" || amount > BigInt(Number.MAX_SAFE_INTEGER)) {
+    // The approved subscription catalogue is priced in Tomans. Legacy plan
+    // rows may still carry the old IRR marker; normalize both supported values
+    // to IRT at checkout and never send a Toman amount as default Rial.
+    if (!["IRR", "IRT"].includes(plan.currency) || amount > BigInt(Number.MAX_SAFE_INTEGER)) {
       return NextResponse.json({ error: "واحد پول یا مبلغ این طرح برای درگاه پشتیبانی نمی‌شود" }, { status: 422 });
     }
 
@@ -76,7 +79,8 @@ export async function POST(req: Request) {
       const callback = new URL("/api/payments/gateway/callback", origin);
       callback.searchParams.set("paymentId", paymentId);
       const gateway = await requestPayment({
-        amountIrr: Number(amount),
+        amount: Number(amount),
+        currency: "IRT",
         description,
         callbackUrl: callback.toString(),
         mobile: user.mobile ?? undefined,
@@ -96,6 +100,18 @@ export async function POST(req: Request) {
       }
       if (existing.status === "PAID") {
         return NextResponse.json({ ok: true, paid: true, paymentId: existing.id });
+      }
+      // A pre-fix live request with currency=IRR was charged in Rials even
+      // though the plan price is in Tomans. Never grant a subscription from it.
+      if (existing.status === "PENDING" && existing.gateway !== "MOCK" && existing.currency !== "IRT") {
+        await db.payment.updateMany({
+          where: { id: existing.id, status: "PENDING" },
+          data: { status: "FAILED" },
+        });
+        return NextResponse.json({
+          error: "درخواست پرداخت قبلی با واحد پول قدیمی ثبت شده است؛ لطفاً دوباره اقدام کنید.",
+          retryable: true,
+        }, { status: 409 });
       }
       if (existing.status !== "PENDING") {
         return NextResponse.json({
@@ -117,7 +133,7 @@ export async function POST(req: Request) {
           paymentId: existing.id,
           gatewayUrl: gateway.gatewayUrl,
           amount: existing.amount.toString(),
-          currency: plan.currency,
+          currency: "IRT",
         });
       } catch (error) {
         await db.payment.updateMany({
@@ -133,7 +149,7 @@ export async function POST(req: Request) {
         userId: user.id,
         subscriptionId: expectedSubscriptionId,
         amount,
-        currency: plan.currency,
+        currency: "IRT",
         type: "SUBSCRIPTION",
         status: "PENDING",
         gateway: "ZARINPAL",
@@ -148,7 +164,7 @@ export async function POST(req: Request) {
         paymentId: payment.id,
         gatewayUrl: gateway.gatewayUrl,
         amount: amount.toString(),
-        currency: plan.currency,
+        currency: "IRT",
       });
     } catch (error) {
       await db.payment.updateMany({
