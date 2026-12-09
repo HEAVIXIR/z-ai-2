@@ -24,6 +24,10 @@ describe("Listing image upload contract", () => {
     expect(source).toContain("onChange(images.filter");
     expect(source).toContain("FREE_LISTING_IMAGE_POLICY");
     expect(source).toContain("policyReady");
+    expect(source).toContain("policyAvailable");
+    expect(source).toContain("policyError");
+    expect(source).toContain("policyRetryKey");
+    expect(source).toContain("disabled={uploading || !policyReady || !policyAvailable");
     expect(source).toContain("const maxImages = policy.maxImages");
     expect(source).toContain('next.tier === "PREMIUM"');
     expect(source).toContain("required = false");
