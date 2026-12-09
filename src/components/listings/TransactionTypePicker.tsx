@@ -54,6 +54,13 @@ export default function TransactionTypePicker({
     providedTypes != null && !providedTypes.some((item) => item.key === "WANTED"),
   );
   const [retryKey, setRetryKey] = useState(0);
+  const [hydrated, setHydrated] = useState(false);
+
+  // Expose an explicit readiness marker for browser automation. SSR cards are
+  // visible before React event handlers are attached; tests must wait for hydration.
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   const canonicalLabels: Record<string, string> = {"SALE":"فروش","RENT":"اجاره","WANTED":"درخواست خرید","QUOTE":"پیشنهاد قیمت","AUCTION":"مزایده","SERVICE_REQUEST":"درخواست خدمت","SERVICE_OFFER":"ارائه خدمت"};
   const canonicalIcons: Record<string, string> = {"SALE":"🏷️","RENT":"🔑","WANTED":"📢","QUOTE":"📄","AUCTION":"🔨","SERVICE_REQUEST":"🛠️","SERVICE_OFFER":"🧰"};
@@ -180,6 +187,7 @@ export default function TransactionTypePicker({
 
   return (
     <div
+      data-transaction-type-picker-hydrated={hydrated ? "true" : "false"}
       className={`grid gap-3 ${
         compact ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7"
       }`}

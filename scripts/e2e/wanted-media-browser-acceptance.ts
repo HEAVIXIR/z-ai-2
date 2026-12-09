@@ -231,6 +231,10 @@ async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; de
       await pause();
     };
     try {
+      await waitFor(
+        () => !!document.querySelector('[data-transaction-type-picker-hydrated="true"]'),
+        "hydrated transaction type picker",
+      );
       const typeResponse = await fetch("/api/transaction-types", { cache: "no-store" });
       if (!typeResponse.ok) throw new Error("transaction types API failed");
       const typePayload = await typeResponse.json();
@@ -243,10 +247,11 @@ async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; de
         return !!radio && !radio.disabled;
       }, "WANTED transaction radio card");
       const wantedRadio = document.querySelector('input[type="radio"][name="transactionType"][value="WANTED"]');
-      const wantedCard = wantedRadio && wantedRadio.closest("label");
-      if (!wantedCard) throw new Error("WANTED transaction radio card has no selectable label");
-      wantedCard.click();
-      await pause();
+      if (!wantedRadio) throw new Error("WANTED transaction radio input disappeared");
+      // Invoke the native radio activation so React receives the real change event.
+      wantedRadio.click();
+      await waitFor(() => wantedRadio.checked, "selected WANTED transaction radio");
+      await waitFor(() => document.body.innerText.includes("نوع تقاضا"), "WANTED demand intent selector");
       await click("خرید");
       await click("مرحله بعد");
       await waitFor(() => document.body.innerText.includes("دسته‌بندی موضوع آگهی"), "catalog category step");
@@ -334,6 +339,14 @@ async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; de
         })).slice(-80),
         url: location.pathname,
         taxonomyProbe,
+        transactionRadios: Array.from(document.querySelectorAll('input[type="radio"][name="transactionType"]')).map((radio) => ({
+          value: radio.value,
+          checked: radio.checked,
+          disabled: radio.disabled,
+          label: radio.closest("label")?.textContent?.replace(/\\s+/g, " ").trim() ?? null,
+        })),
+        hasWantedIntentSelector: (document.body.innerText || "").includes("نوع تقاضا"),
+        pickerHydrated: !!document.querySelector('[data-transaction-type-picker-hydrated="true"]'),
       };
       return {
         ok: false,
