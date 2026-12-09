@@ -6,13 +6,14 @@ const read = (relativePath: string) =>
   readFileSync(path.join(process.cwd(), relativePath), "utf8");
 
 describe("listing Step 2 native category selection fallback", () => {
-  it("submits category choices through the existing GET form before React hydration", () => {
+  it("submits category choices through native href links before React hydration", () => {
     const picker = read("src/components/listings/CascadingCategoryPicker.tsx");
     const wizard = read("src/app/listings/new/NewListingWizard.tsx");
 
-    expect(picker).toContain('type="submit"');
-    expect(picker).toContain('name="selectCategoryPath"');
-    expect(picker).toContain('value={[...path.slice(0, level), option].map((item) => item.id).join(",")}');
+    // Category links use <a href> with selectCategoryPath in the URL
+    expect(picker).toContain("href=");
+    expect(picker).toContain("selectCategoryPath=");
+    expect(picker).toContain("<a");
     expect(picker).toContain("event.preventDefault()");
     expect(wizard).toContain('<input type="hidden" name="transactionType" value={transactionType} />');
     expect(wizard).toContain('<input type="hidden" name="categoryPath" value={categoryPath.map((item) => item.id).join(",")} />');

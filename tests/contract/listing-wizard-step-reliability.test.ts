@@ -20,15 +20,20 @@ describe("Listing wizard eight-step source contract", () => {
     }
   });
 
-  it("defers image, location, and Step 2 category controls to separate chunks", () => {
+  it("defers image and location controls to separate chunks; category picker uses normal import", () => {
     expect(wizard).toContain('import dynamic from "next/dynamic"');
-    expect(wizard).toContain('import type { CategoryPathItem } from "@/components/listings/CascadingCategoryPicker"');
-    for (const component of ["ListingImageUploader", "LocationPicker", "CascadingCategoryPicker"]) {
+    // CascadingCategoryPicker is now a normal import (not dynamic) so it
+    // renders in the server HTML — category selection works without JS.
+    expect(wizard).toContain('import CascadingCategoryPicker, { type CategoryPathItem } from "@/components/listings/CascadingCategoryPicker"');
+    // Heavy components remain dynamically imported to keep Step 1 bundle small.
+    for (const component of ["ListingImageUploader", "LocationPicker"]) {
       expect(wizard).toContain(`const ${component} = dynamic(`);
     }
     expect(wizard).toContain("loading: DeferredStepLoading");
     expect(wizard).not.toContain('import ListingImageUploader from "@/components/listings/ListingImageUploader"');
     expect(wizard).not.toContain('import LocationPicker,');
+    // CascadingCategoryPicker must NOT be dynamically imported.
+    expect(wizard).not.toContain('const CascadingCategoryPicker = dynamic(');
   });
 
   it("bounds server-side prefetch so a slow database cannot block the first step indefinitely", () => {
