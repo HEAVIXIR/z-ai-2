@@ -67,6 +67,7 @@ async function getFallbackAdminDashboardSnapshot(): Promise<AdminDashboardSnapsh
     recentRequests: recentRequests as RecentRequest[],
   };
 }
+
 /**
  * Minimal Admin Command Center snapshot.
  *
