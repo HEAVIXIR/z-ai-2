@@ -57,6 +57,18 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
     expect(migration).toContain("Usage rows intentionally survive listing deletion");
   });
 
+  it("surfaces an unapplied quota schema as a stable 503 instead of a generic 500", () => {
+    const quotaRoute = readFileSync("src/app/api/listings/quota/route.ts", "utf8");
+    expect(quotaRoute).toContain("isListingQuotaSchemaUnavailable");
+    expect(quotaRoute).toContain("LISTING_QUOTA_SCHEMA_UNAVAILABLE");
+    expect(createRoute).toContain("isListingQuotaSchemaUnavailable");
+    expect(createRoute).toContain("LISTING_QUOTA_SCHEMA_UNAVAILABLE");
+    expect(listingWizard).toContain("quotaLoadError");
+    expect(listingWizard).toContain("setQuotaRetryKey");
+    expect(listingWizard).toContain("if (!isDemandSubmission)");
+    expect(listingWizard).not.toContain("ثبت آگهی عادی همچنان امکان‌پذیر است");
+  });
+
   it("enforces ordinary and featured quotas in the serializable listing transaction", () => {
     expect(createRoute).toContain("tx.listingQuotaUsage.count");
     expect(createRoute).toContain("tx.listingQuotaUsage.create");

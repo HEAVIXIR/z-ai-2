@@ -142,28 +142,77 @@ export default function NewListingWizard({
   const [subscriptionPlans, setSubscriptionPlans] = useState<Array<{ id: string; code: string; nameFa: string; description: string | null; priceMonthly: string; priceYearly: string | null; currency: string; featuresJson: string | null; monthlyOrdinaryListings: number; featuredCredits: number; maxListings: number; popular: boolean }>>([]);
   const [plansLoading, setPlansLoading] = useState(false);
   const [plansLoaded, setPlansLoaded] = useState(false);
+  const [plansError, setPlansError] = useState<string | null>(null);
+  const [subscriptionCheckoutEnabled, setSubscriptionCheckoutEnabled] = useState(false);
   const [selectedPlanCode, setSelectedPlanCode] = useState("BASIC");
   const [listingQuota, setListingQuota] = useState<{ quotas: { ordinary: { limit: number; used: number; remaining: number }; featured: { limit: number; used: number; remaining: number; durationMonths: number } } } | null>(null);
   const [quotaLoading, setQuotaLoading] = useState(true);
+  const [quotaLoadError, setQuotaLoadError] = useState<string | null>(null);
+  const [quotaRetryKey, setQuotaRetryKey] = useState(0);
   const [featuredListing, setFeaturedListing] = useState(false);
   const [billingPeriod, setBillingPeriod] = useState<"MONTHLY" | "YEARLY">("MONTHLY");
+  const [transactionType, setTransactionType] = useState<string>(initialTransactionType);
   useEffect(() => {
     let active = true;
-    fetch("/api/listings/quota", { cache: "no-store" })
-      .then(async (response) => response.ok ? response.json() : null)
+    if (!transactionType) {
+      setListingQuota(null);
+      setQuotaLoadError(null);
+      setQuotaLoading(false);
+      return () => { active = false; };
+    }
+    const demandOnly = transactionType === "WANTED" || transactionType === "SERVICE_REQUEST";
+    if (demandOnly) {
+      setListingQuota(null);
+      setQuotaLoadError(null);
+      setQuotaLoading(false);
+      setFeaturedListing(false);
+      return () => { active = false; };
+    }
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8_000);
+    setQuotaLoading(true);
+    setQuotaLoadError(null);
+    fetch("/api/listings/quota", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !payload?.success) {
+          const error = new Error(typeof payload?.error === "string" ? payload.error : "دریافت سهمیه آگهی‌ها ناموفق بود.");
+          (error as Error & { code?: string }).code = typeof payload?.code === "string" ? payload.code : undefined;
+          throw error;
+        }
+        return payload;
+      })
       .then((payload) => {
-        if (!active || !payload?.success) return;
+        if (!active) return;
         setListingQuota(payload);
+        setQuotaLoadError(null);
         if (payload.quotas?.featured?.remaining <= 0) setFeaturedListing(false);
       })
-      .catch(() => {
-        if (active) setListingQuota(null);
+      .catch((error: unknown) => {
+        if (!active) return;
+        setListingQuota(null);
+        const code = error instanceof Error ? (error as Error & { code?: string }).code : undefined;
+        setQuotaLoadError(
+          code === "LISTING_QUOTA_SCHEMA_UNAVAILABLE"
+            ? "زیرساخت سهمیه‌بندی آگهی هنوز در این محیط همگام نشده است؛ ثبت آگهی عرضه تا آماده‌شدن دیتابیس متوقف می‌شود."
+            : error instanceof Error && error.name === "AbortError"
+              ? "دریافت سهمیه بیش از حد طول کشید. دوباره تلاش کنید."
+              : error instanceof Error
+                ? error.message
+                : "دریافت سهمیه آگهی‌ها ناموفق بود.",
+        );
       })
       .finally(() => {
+        window.clearTimeout(timeoutId);
         if (active) setQuotaLoading(false);
       });
-    return () => { active = false; };
-  }, []);
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [transactionType, quotaRetryKey]);
   const [submitted, setSubmitted] = useState(false);
   // P0-B: capture the created listing/request id + slug so the success
   // screen can link to it (previously discarded when mediaStatus !== PENDING).
@@ -192,7 +241,6 @@ export default function NewListingWizard({
 
   // Form state — V1.1
   // The first step is valid only after an active transaction type is loaded and selected.
-  const [transactionType, setTransactionType] = useState<string>(initialTransactionType);
   const [serviceTypes, setServiceTypes] = useState<ServiceTypeOption[]>(initialTaxonomy?.serviceTypes ?? []);
   const [transactionTypes, setTransactionTypes] = useState<TransactionTypeOption[] | null>(initialTransactionTypes);
   const [serviceTypeId, setServiceTypeId] = useState("");
@@ -490,6 +538,7 @@ export default function NewListingWizard({
   // They must never be nested under WANTED, which is reserved for equipment demand.
   const isServiceFlow = isServiceRequest || isServiceOffer;
   const isRequestFlow = isRequestTransactionType(transactionType);
+  const isDemandSubmission = transactionType === "WANTED" || isServiceRequest;
   // Category identifies the underlying asset/service; SALE, RENT, AUCTION and WANTED are transaction intents.
   // Therefore every non-service flow selects from the canonical CATALOG tree, never the empty/vertical RENT root.
   const categoryRoots = isServiceFlow ? serviceRoots : catalogRoots;
@@ -733,6 +782,21 @@ export default function NewListingWizard({
     e.preventDefault();
     setSubmitError(null);
     setAttributeWarning(null);
+    if (!isDemandSubmission) {
+      if (quotaLoading || !listingQuota) {
+        setSubmitError(quotaLoadError ?? "برای ثبت آگهی عرضه، ابتدا باید سهمیه ماهانه از سرور تأیید شود.");
+        return;
+      }
+      const remaining = featuredListing
+        ? listingQuota.quotas.featured.remaining
+        : listingQuota.quotas.ordinary.remaining;
+      if (remaining <= 0) {
+        setSubmitError(featuredListing
+          ? "سهمیه آگهی ویژه این ماه تمام شده است."
+          : "سهمیه آگهی عادی این ماه تمام شده است. ثبت نهایی انجام نشد.");
+        return;
+      }
+    }
     setSubmitting(true);
     try {
       // Build the typed attribute payload before creating the listing. The
@@ -779,7 +843,6 @@ export default function NewListingWizard({
       };
 
 
-      const isDemandSubmission = transactionType === "WANTED" || transactionType === "SERVICE_REQUEST";
       if (isDemandSubmission) {
         // Demand media is persisted from the server-owned staging manifest;
         // never send client URLs as the canonical BuyRequest image record.
@@ -933,13 +996,23 @@ export default function NewListingWizard({
     if (step !== 8 || plansLoaded || plansLoading) return;
     let cancelled = false;
     setPlansLoading(true);
+    setPlansError(null);
     fetch("/api/subscription-plans", { cache: "no-store" })
       .then(async (response) => {
         const data = await response.json().catch(() => ({}));
         if (!response.ok || !data.ok) throw new Error(data.error ?? "بارگذاری طرح‌ها ناموفق بود.");
-        if (!cancelled) setSubscriptionPlans(Array.isArray(data.plans) ? data.plans : []);
+        if (!cancelled) {
+          setSubscriptionPlans(Array.isArray(data.plans) ? data.plans : []);
+          setSubscriptionCheckoutEnabled(data.checkoutEnabled === true);
+        }
       })
-      .catch(() => { if (!cancelled) setSubscriptionPlans([]); })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setSubscriptionPlans([]);
+          setSubscriptionCheckoutEnabled(false);
+          setPlansError(error instanceof Error ? error.message : "بارگذاری طرح‌های اشتراک ناموفق بود.");
+        }
+      })
       .finally(() => { if (!cancelled) { setPlansLoading(false); setPlansLoaded(true); } });
     return () => { cancelled = true; };
   }, [step, plansLoaded, plansLoading]);
@@ -1942,7 +2015,9 @@ export default function NewListingWizard({
                     <div className="mt-4 rounded-xl border border-white/10 bg-black/20 p-4">
                       <p className="text-sm font-bold text-white">سهمیه ماهانه حساب فعلی</p>
                       <p className="mt-1 text-[11px] leading-5 text-white/45">این سهمیه متعلق به اشتراک فعال فعلی شماست؛ اشتراکی که در همین فرم خریداری می‌کنید، پس از تأیید پرداخت برای ثبت آگهی‌های بعدی قابل استفاده خواهد بود.</p>
-                      {quotaLoading ? (
+                      {isDemandSubmission ? (
+                        <p className="mt-2 text-xs leading-6 text-white/55">درخواست‌های خرید و خدمت از سهمیه آگهی‌های عرضه کسر نمی‌شوند.</p>
+                      ) : quotaLoading ? (
                         <p className="mt-2 text-xs text-white/50">در حال بررسی سهمیه فعلی…</p>
                       ) : listingQuota ? (
                         <>
@@ -1954,7 +2029,7 @@ export default function NewListingWizard({
                               آگهی ویژه: <strong className="text-white">{toFa(listingQuota.quotas.featured.remaining)}</strong> از {toFa(listingQuota.quotas.featured.limit)} باقی‌مانده
                             </div>
                           </div>
-                          {listingQuota.quotas.featured.remaining > 0 && transactionType !== "WANTED" && transactionType !== "SERVICE_REQUEST" && (
+                          {listingQuota.quotas.featured.remaining > 0 && (
                             <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-[#F58220]/25 bg-[#F58220]/[0.06] p-3">
                               <input
                                 type="checkbox"
@@ -1964,16 +2039,21 @@ export default function NewListingWizard({
                               />
                               <span>
                                 <span className="block text-sm font-bold text-white">استفاده از سهمیه آگهی ویژه</span>
-                                <span className="mt-1 block text-xs leading-5 text-white/55">این آگهی به مدت یک ماه ویژه نمایش داده می‌شود و یک سهمیه ویژه از ماه جاری مصرف می‌کند.</span>
+                                <span className="mt-1 block text-xs leading-5 text-white/55">این آگهی پس از تأیید و انتشار به مدت یک ماه ویژه نمایش داده می‌شود.</span>
                               </span>
                             </label>
                           )}
                           {listingQuota.quotas.featured.remaining <= 0 && (
-                            <p className="mt-3 text-xs text-white/45">سهمیه ویژه این ماه تکمیل شده است. با فعال‌شدن اشتراک واجد شرایط، سهمیه دوره بعد در دسترس خواهد بود.</p>
+                            <p className="mt-3 text-xs text-white/45">سهمیه ویژه این ماه تکمیل شده است.</p>
                           )}
                         </>
                       ) : (
-                        <p className="mt-2 text-xs text-amber-200">سهمیه فعلی قابل دریافت نیست؛ ثبت آگهی عادی همچنان امکان‌پذیر است.</p>
+                        <div className="mt-2 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] p-3" role="alert">
+                          <p className="text-xs leading-6 text-amber-100">{quotaLoadError ?? "سهمیه فعلی قابل دریافت نیست؛ ثبت آگهی عرضه تا تأیید سهمیه متوقف می‌شود."}</p>
+                          <button type="button" onClick={() => setQuotaRetryKey((current) => current + 1)} className="mt-2 rounded-lg border border-amber-300/30 px-3 py-1.5 text-xs font-bold text-amber-100 hover:bg-amber-300/10">
+                            تلاش مجدد برای دریافت سهمیه
+                          </button>
+                        </div>
                       )}
                     </div>
                     <div className="mt-6 grid gap-3 md:grid-cols-3">
@@ -1987,12 +2067,15 @@ export default function NewListingWizard({
                           <button
                             type="button"
                             key={plan.id}
-                            onClick={() => { setSelectedPlanCode(plan.code); if (!plan.priceYearly) setBillingPeriod("MONTHLY"); paymentIdempotencyKeyRef.current = null; }}
-                            className={`rounded-2xl border p-4 text-right transition ${selected ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10 bg-black/20 hover:border-white/25"}`}
+                            disabled={plan.code !== "BASIC" && !subscriptionCheckoutEnabled}
+                            onClick={() => { if (plan.code !== "BASIC" && !subscriptionCheckoutEnabled) return; setSelectedPlanCode(plan.code); if (!plan.priceYearly) setBillingPeriod("MONTHLY"); paymentIdempotencyKeyRef.current = null; }}
+                            className={`rounded-2xl border p-4 text-right transition ${selected ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10 bg-black/20 hover:border-white/25"} disabled:cursor-not-allowed disabled:opacity-45`}
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-black text-white">{plan.nameFa}</span>
-                              {plan.popular && <span className="rounded-full bg-[#F58220]/20 px-2 py-1 text-[10px] font-bold text-[#F58220]">محبوب</span>}
+                              {plan.code !== "BASIC" && !subscriptionCheckoutEnabled
+                                ? <span className="rounded-full bg-amber-500/15 px-2 py-1 text-[10px] font-bold text-amber-200">پرداخت غیرفعال</span>
+                                : plan.popular && <span className="rounded-full bg-[#F58220]/20 px-2 py-1 text-[10px] font-bold text-[#F58220]">محبوب</span>}
                             </div>
                             <p className="mt-2 text-sm font-bold text-[#F5A15D]">{monthly === 0n ? "رایگان" : amount === null ? "قیمت سالانه ثبت نشده" : `${toFa(Number(amount).toLocaleString("en-US"))} تومان`}</p>
                             <p className="mt-1 text-[11px] leading-5 text-white/45">{plan.description ?? ""}</p>
@@ -2005,9 +2088,14 @@ export default function NewListingWizard({
                           </button>
                         );
                       })}
-                      {!plansLoading && subscriptionPlans.length === 0 && (
-                        <div className="col-span-full rounded-xl border border-amber-500/20 bg-amber-500/[0.06] p-4 text-sm text-amber-200">
-                          فهرست قیمت‌ها در دسترس نیست. می‌توانید ثبت رایگان را ادامه دهید.
+                      {plansError && (
+                        <div className="col-span-full rounded-xl border border-amber-500/20 bg-amber-500/[0.06] p-4 text-sm leading-6 text-amber-100" role="alert">
+                          {plansError} ثبت آگهی پایه رایگان همچنان در دسترس است.
+                        </div>
+                      )}
+                      {!plansLoading && !plansError && subscriptionPlans.length === 0 && (
+                        <div className="col-span-full rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/60">
+                          هنوز طرح فعالی در پنل اشتراکات تعریف نشده است. ثبت آگهی پایه رایگان همچنان در دسترس است.
                         </div>
                       )}
                     </div>
@@ -2015,14 +2103,16 @@ export default function NewListingWizard({
                       <div className="mt-5 rounded-xl border border-white/10 p-4">
                         <p className="mb-3 text-sm font-bold text-white">دوره پرداخت</p>
                         <div className="flex flex-wrap gap-2">
-                          <button type="button" onClick={() => { setBillingPeriod("MONTHLY"); paymentIdempotencyKeyRef.current = null; }} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "MONTHLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"}`}>ماهانه</button>
-                          <button type="button" onClick={() => { setBillingPeriod("YEARLY"); paymentIdempotencyKeyRef.current = null; }} disabled={!subscriptionPlans.find((plan) => plan.code === selectedPlanCode)?.priceYearly} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "YEARLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"} disabled:cursor-not-allowed disabled:opacity-40`}>سالانه</button>
+                          <button type="button" onClick={() => { setBillingPeriod("MONTHLY"); paymentIdempotencyKeyRef.current = null; }} disabled={!subscriptionCheckoutEnabled} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "MONTHLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"} disabled:cursor-not-allowed disabled:opacity-40`}>ماهانه</button>
+                          <button type="button" onClick={() => { setBillingPeriod("YEARLY"); paymentIdempotencyKeyRef.current = null; }} disabled={!subscriptionCheckoutEnabled || !subscriptionPlans.find((plan) => plan.code === selectedPlanCode)?.priceYearly} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "YEARLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"} disabled:cursor-not-allowed disabled:opacity-40`}>سالانه</button>
                         </div>
                       </div>
                     )}
-                    <p className="mt-4 text-[11px] leading-6 text-white/40">
-                      پس از بازگشت تأییدشده از درگاه، اشتراک فعال و رسید پرداخت در بخش «پرداخت‌ها و صورتحساب‌ها» ثبت می‌شود. در محیط آزمایشی، درگاه شبیه‌سازی‌شده است.
-                    </p>
+                    {!subscriptionCheckoutEnabled && (
+                      <p className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] p-3 text-[11px] leading-6 text-amber-100" role="status">
+                        خرید آنلاین اشتراک تا نهایی‌شدن واحد پول و ثبت snapshot قطعی خرید موقتاً غیرفعال است. ثبت آگهی پایه رایگان همچنان قابل انجام است.
+                      </p>
+                    )}
                   </div>
                 )}
 

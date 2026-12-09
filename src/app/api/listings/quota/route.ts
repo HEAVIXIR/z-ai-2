@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { getListingImagePolicy } from "@/lib/listing-image-policy";
+import { isListingQuotaSchemaUnavailable } from "@/lib/listing-quota-schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,7 +36,18 @@ export async function GET() {
       },
       activeListings: { limit: policy.maxListings },
     }, { headers: { "Cache-Control": "private, no-store" } });
-  } catch {
-    return NextResponse.json({ error: "دریافت سهمیه آگهی‌ها ناموفق بود." }, { status: 500 });
+  } catch (error) {
+    if (isListingQuotaSchemaUnavailable(error)) {
+      return NextResponse.json({
+        success: false,
+        code: "LISTING_QUOTA_SCHEMA_UNAVAILABLE",
+        error: "سامانه سهمیه‌بندی آگهی هنوز در این محیط همگام نشده است.",
+      }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
+    }
+    return NextResponse.json({
+      success: false,
+      code: "LISTING_QUOTA_UNAVAILABLE",
+      error: "دریافت سهمیه آگهی‌ها ناموفق بود.",
+    }, { status: 500, headers: { "Cache-Control": "private, no-store" } });
   }
 }

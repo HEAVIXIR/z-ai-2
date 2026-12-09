@@ -22,6 +22,19 @@ describe("Marketplace subscription checkout server-side pricing contract", () =>
     expect(source).not.toContain("parseBig(body.amount)");
   });
 
+  it("fails closed before creating a payment until the billing contract is approved", () => {
+    const readiness = read("src/lib/subscription-billing-readiness.ts");
+    const source = read("src/app/api/payments/create/route.ts");
+    const catalogue = read("src/app/api/subscription-plans/route.ts");
+    const gate = source.indexOf("if (!SUBSCRIPTION_CHECKOUT_ENABLED)");
+    expect(readiness).toContain("SUBSCRIPTION_CHECKOUT_ENABLED = false");
+    expect(source).toContain("SUBSCRIPTION_CHECKOUT_DISABLED");
+    expect(gate).toBeGreaterThan(-1);
+    expect(gate).toBeLessThan(source.indexOf("db.subscriptionPlan.findFirst"));
+    expect(gate).toBeLessThan(source.indexOf("db.payment.create"));
+    expect(catalogue).toContain("checkoutEnabled: SUBSCRIPTION_CHECKOUT_ENABLED");
+  });
+
   it("activates entitlements only after provider verification and an atomic pending-to-paid transition", () => {
     const callback = read("src/app/api/payments/gateway/callback/route.ts");
     expect(callback).toContain("verifyPayment");

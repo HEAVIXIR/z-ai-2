@@ -199,3 +199,18 @@ Decision record:
 - No production database write, migration, seed, payment settlement, entitlement activation, merge, or deployment is performed or claimed.
 - The preceding audit commit passed CI run [44597481095](https://github.com/HEAVIXIR/z-ai-2/actions/runs/44597481095) on exact HEAD `6cf145ab3178d0a81c2adaf1e9d250be8f122d45`.
 - This register records unresolved decisions; it does not resolve them by implication.
+
+
+## 2026-12-09 implementation gate
+
+The public checkout path is explicitly fail-closed in code while the canonical
+currency and immutable purchase/settlement snapshot decisions remain unresolved.
+`SUBSCRIPTION_CHECKOUT_ENABLED` is server-owned and defaults to `false`; the
+public plan catalogue exposes this state and the listing wizard disables paid
+plans. Existing provider callbacks are not blocked, so already-pending verified
+payments can still complete.
+
+The listing quota API and create route now return a stable `503` code when the
+known quota schema migration is absent. The wizard no longer silently treats a
+quota lookup failure as permission to continue an ordinary supply listing.
+Demand-only WANTED and SERVICE_REQUEST flows skip the supply quota lookup.
