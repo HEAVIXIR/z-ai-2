@@ -11,6 +11,10 @@ describe("Marketplace subscription checkout server-side pricing contract", () =>
     expect(source).toContain("plan.priceMonthly");
     expect(source).toContain("plan.priceYearly");
     expect(source).toContain("requestPayment");
+    expect(source).toContain("expectedSubscriptionId");
+    expect(source).toContain("existing.providerReference");
+    expect(source).toContain("retryable: existing.status === \"FAILED\"");
+    expect(source).toContain("retryable: true");
     expect(source).toContain('req.headers.get("Idempotency-Key")');
     expect(source).toContain('status: "PENDING"');
     expect(source).not.toContain("body.amount");
