@@ -422,16 +422,27 @@ jobs:
           const fs = require("node:fs");
           const checks = [1, 2, 3].map((attempt) => {
             const html = fs.readFileSync(process.env.RUNNER_TEMP + `/heavix-reported-listing-${attempt}.html`, "utf8");
+            const body = html.match(/<body[^>]*>([\\s\\S]*?)<\\/body>/i)?.[1] ?? html;
+            const visibleText = body
+              .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
+              .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
+              .replace(/<[^>]+>/g, " ")
+              .replace(/&nbsp;|&#160;/gi, " ")
+              .replace(/\\s+/g, " ")
+              .trim();
             return {
               attempt,
-              hasListingTitle: html.includes("فروش ویژه کامیون و کشنده"),
-              isNotFound: html.includes("NEXT_HTTP_ERROR_FALLBACK;404") || html.includes("This page could not be found"),
+              hasListingTitleInBody: visibleText.includes("فروش ویژه کامیون و کشنده"),
+              hasVisibleNotFoundMessage: visibleText.includes("This page could not be found"),
+              // Next can serialize this marker in its Flight payload even when
+              // the visible page is valid; retain it for diagnostics, not gating.
+              fallbackMarkerInHtml: html.includes("NEXT_HTTP_ERROR_FALLBACK;404"),
               bytes: Buffer.byteLength(html),
             };
           });
           console.log(JSON.stringify(checks, null, 2));
-          if (checks.some((check) => !check.hasListingTitle || check.isNotFound)) {
-            console.error("One or more requests did not render the expected published listing.");
+          if (checks.some((check) => !check.hasListingTitleInBody || check.hasVisibleNotFoundMessage)) {
+            console.error("One or more requests did not render the expected published listing body.");
             process.exit(1);
           }
           NODE
