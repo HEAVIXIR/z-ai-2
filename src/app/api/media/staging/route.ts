@@ -6,6 +6,7 @@ import { UPLOAD } from "@/lib/rate-limit-presets";
 import { uploadAsset } from "@/lib/media-service";
 import { MAX_UPLOAD_BYTES } from "@/lib/upload-security";
 import { getListingImagePolicy } from "@/lib/listing-image-policy";
+import { getMediaUploadHttpStatus } from "@/lib/media-error-classification";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -90,8 +91,11 @@ export async function POST(request: Request) {
 
     if (!result.ok || !result.asset) {
       return NextResponse.json(
-        { error: result.error ?? "بارگذاری تصویر ناموفق بود." },
-        { status: 400 },
+        {
+          error: result.error ?? "بارگذاری تصویر ناموفق بود.",
+          code: result.code ?? "MEDIA_UPLOAD_INTERNAL_ERROR",
+        },
+        { status: getMediaUploadHttpStatus(result.code) },
       );
     }
 
@@ -112,7 +116,7 @@ export async function POST(request: Request) {
       errorMessage: error instanceof Error ? error.message.slice(0, 240) : "unknown",
     });
     return NextResponse.json(
-      { error: "خطای داخلی هنگام بارگذاری تصویر." },
+      { error: "خطای داخلی هنگام بارگذاری تصویر.", code: "MEDIA_UPLOAD_INTERNAL_ERROR" },
       { status: 500 },
     );
   }
