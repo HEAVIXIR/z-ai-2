@@ -10,7 +10,7 @@
  * The only difference: the result is cached with TTL + tag-based invalidation.
  *
  * force-dynamic on the page is RETAINED — unstable_cache works at the data level,
- * independent of the page's dynamic setting. T3 freshness is preserved.
+ * independent of the page's dynamic setting. T3 freshness is bounded to 30 seconds and listing writes invalidate the shared tag.
  */
 
 import { unstable_cache } from 'next/cache';
