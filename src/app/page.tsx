@@ -28,7 +28,7 @@ import ScrollReveal from "@/components/ScrollReveal";
 import { getActiveStats } from "@/lib/site-stats";
 import HomepageSectionFrame from "@/components/home/HomepageSectionFrame";
 import { mergeHomepageSections } from "@/lib/homepage/sections";
-import { sanitizeHomepageQueryError, withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
+import { markFeaturedExpiryColumnUnavailable, sanitizeHomepageQueryError, shouldSkipFeaturedListingsQuery, withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
 import { createHomepageStageTimer } from "@/lib/homepage-stage-diagnostics";
 import { aggregateCategoryListingCounts } from "@/lib/category-listing-counts";
 import {
@@ -91,9 +91,7 @@ type HomeListingRow = Prisma.ListingGetPayload<{
 }>;
 
 // Featured promotions are temporarily suppressed after a confirmed missing
-// expiry-column error. This avoids retrying a known schema mismatch on every
-// request while keeping freshness-sensitive listing cards uncached.
-let featuredExpiryColumnUnavailableUntil = 0;
+// expiry-column error; freshness-sensitive listing cards otherwise stay uncached.
 
 export default async function HomePage() {
   const stageTimer = createHomepageStageTimer();
@@ -118,7 +116,7 @@ export default async function HomePage() {
     withHomepageQueryDiagnostics("category.catalog", getCachedCatalogCategories),
     withHomepageQueryDiagnostics("config.home-category", getCachedHomeCategoryConfig),
     withHomepageQueryDiagnostics("config.site-settings", getCachedSiteSettings),
-    featuredExpiryColumnUnavailableUntil > Date.now()
+    shouldSkipFeaturedListingsQuery()
       ? Promise.resolve([])
       : withHomepageQueryDiagnostics("listing.featured", () => db.listing.findMany({
           where: { status: "PUBLISHED", featured: true, OR: [{ featuredUntil: null }, { featuredUntil: { gt: new Date() } }], listingType: { in: [...SUPPLY_LISTING_TYPES] } },
@@ -129,7 +127,7 @@ export default async function HomePage() {
           // Fail closed only for promotions when the Preview schema is behind.
           const diagnostic = sanitizeHomepageQueryError("listing.featured", error);
           if (diagnostic.databaseCode === "42703" && diagnostic.column === "Listing.featuredUntil") {
-            featuredExpiryColumnUnavailableUntil = Date.now() + 30_000;
+            markFeaturedExpiryColumnUnavailable();
             console.warn("[homepage-featured-unavailable]", { reason: "featured-expiry-column-missing" });
             return [];
           }
