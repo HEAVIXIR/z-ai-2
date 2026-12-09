@@ -2,21 +2,6 @@ import Link from "next/link";
 import { toFa } from "@/lib/format";
 import AdminQuickAccess from "@/components/admin/AdminQuickAccess";
 import { getAdminDashboardSnapshot } from "@/lib/admin/dashboard-snapshot";
-import {
-  Activity,
-  BookMarked,
-  Brain,
-  Building2,
-  Flag,
-  FolderTree,
-  HeartPulse,
-  Megaphone,
-  Settings,
-  Sparkles,
-  TrendingUp,
-  Users,
-  Wrench,
-} from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -29,20 +14,20 @@ export const dynamic = "force-dynamic";
  * Authorization is enforced by src/app/admin/layout.tsx.
  */
 const quickLinks = [
-  { title: "آگهی‌ها", href: "/admin/listings", icon: Megaphone, color: "text-orange-600" },
-  { title: "خدمات", href: "/admin/services", icon: Wrench, color: "text-emerald-600" },
-  { title: "برندها", href: "/admin/brands", icon: Building2, color: "text-violet-600" },
-  { title: "دسته‌بندی‌ها", href: "/admin/categories", icon: FolderTree, color: "text-blue-600" },
-  { title: "پرچم‌های ویژگی", href: "/admin/feature-flags", icon: Flag, color: "text-orange-600" },
-  { title: "دیکشنری صنعتی", href: "/admin/dictionary", icon: BookMarked, color: "text-indigo-600" },
-  { title: "دروازه هوش مصنوعی", href: "/admin/ai-gateway", icon: Brain, color: "text-rose-600" },
-  { title: "تحلیل‌گر بازار", href: "/admin/ai-analyst", icon: Sparkles, color: "text-fuchsia-600" },
-  { title: "سلامت کاتالوگ", href: "/admin/catalog-health", icon: HeartPulse, color: "text-red-600" },
-  { title: "موتور رشد", href: "/admin/growth-engine", icon: TrendingUp, color: "text-emerald-600" },
-  { title: "فازهای راه‌اندازی", href: "/admin/launch-phases", icon: Activity, color: "text-blue-600" },
-  { title: "کاربران", href: "/admin/users", icon: Users, color: "text-zinc-600" },
+  { title: "آگهی‌ها", href: "/admin/listings", icon: "megaphone", color: "text-orange-600" },
+  { title: "خدمات", href: "/admin/services", icon: "wrench", color: "text-emerald-600" },
+  { title: "برندها", href: "/admin/brands", icon: "building", color: "text-violet-600" },
+  { title: "دسته‌بندی‌ها", href: "/admin/categories", icon: "folderTree", color: "text-blue-600" },
+  { title: "پرچم‌های ویژگی", href: "/admin/feature-flags", icon: "flag", color: "text-orange-600" },
+  { title: "دیکشنری صنعتی", href: "/admin/dictionary", icon: "bookMarked", color: "text-indigo-600" },
+  { title: "دروازه هوش مصنوعی", href: "/admin/ai-gateway", icon: "brain", color: "text-rose-600" },
+  { title: "تحلیل‌گر بازار", href: "/admin/ai-analyst", icon: "sparkles", color: "text-fuchsia-600" },
+  { title: "سلامت کاتالوگ", href: "/admin/catalog-health", icon: "heartPulse", color: "text-red-600" },
+  { title: "موتور رشد", href: "/admin/growth-engine", icon: "trendingUp", color: "text-emerald-600" },
+  { title: "فازهای راه‌اندازی", href: "/admin/launch-phases", icon: "activity", color: "text-blue-600" },
+  { title: "کاربران", href: "/admin/users", icon: "users", color: "text-zinc-600" },
   { title: "مقالات", href: "/admin/articles", icon: BookMarked, color: "text-purple-600" },
-  { title: "تنظیمات", href: "/admin/settings", icon: Settings, color: "text-zinc-600" },
+  { title: "تنظیمات", href: "/admin/settings", icon: "settings", color: "text-zinc-600" },
 ];
 
 export default async function DashboardPage() {
