@@ -20,6 +20,7 @@ on:
       - src/app/api/wanted/route.ts
       - tests/unit/listing-taxonomy-domain-forms.test.ts
       - src/components/listings/ListingImageUploader.tsx
+      - src/components/listings/TransactionTypePicker.tsx
       - tests/contract/wanted-journey-contract.test.ts
       - tests/unit/listing-image-b2-contract.test.ts
       - tests/unit/listing-image-uploader-contract.test.ts
@@ -36,8 +37,7 @@ jobs:
   wanted-media-browser-e2e:
     if: >-
       (github.event_name == 'push' &&
-       (github.ref == 'refs/heads/feat/buyrequest-media-staging-2026-11-20' || github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15') &&
-       contains(github.event.head_commit.message, 'WANTED_MEDIA_BROWSER_E2E')) ||
+       (github.ref == 'refs/heads/feat/buyrequest-media-staging-2026-11-20' || github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15')) ||
       (github.event_name == 'workflow_dispatch' &&
        github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15' &&
        inputs.confirm_isolated_media_e2e == true)
