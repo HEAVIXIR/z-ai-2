@@ -291,4 +291,47 @@ describe("Prisma Worker database identity guard", () => {
     expect(transactionQueryExecutions).toBe(0);
   });
 
+  it("does not reuse the root cache for an interactive transaction connection", async () => {
+    const expectedSystemIdentifier = `transaction-cache-isolation-${Date.now()}`;
+    const expectedDatabaseOid = "991234";
+    let transactionQueryExecutions = 0;
+    const transactionClient = {
+      $queryRaw: vi.fn(async () => [
+        { system_identifier: expectedSystemIdentifier, database_oid: "wrong-oid" },
+      ]),
+      user: {
+        findMany: vi.fn(() => lazyPrismaPromise(() => {
+          transactionQueryExecutions += 1;
+          return [{ id: "must-not-run" }];
+        })),
+      },
+    };
+    const client = {
+      $queryRaw: vi.fn(async () => [
+        { system_identifier: expectedSystemIdentifier, database_oid: expectedDatabaseOid },
+      ]),
+      $transaction: vi.fn(async (callback: (tx: typeof transactionClient) => Promise<unknown>) =>
+        callback(transactionClient)),
+    };
+
+    const guarded = withIdentityGuard(
+      client,
+      expectedSystemIdentifier,
+      expectedDatabaseOid,
+      "App",
+    );
+
+    await expect(
+      guarded.$transaction(async (tx) => tx.user.findMany()),
+    ).rejects.toMatchObject({
+      name: "PreviewIdentityMismatchError",
+      expectedDatabaseOid,
+      actualDatabaseOid: "wrong-oid",
+    });
+
+    expect(client.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(transactionClient.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(transactionQueryExecutions).toBe(0);
+  });
+
 });
