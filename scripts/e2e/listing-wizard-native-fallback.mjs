@@ -32,8 +32,8 @@ page.on("console", message => {
 
 const target = new URL("/listings/new", baseUrl);
 target.searchParams.set("step", "2");
-target.searchParams.set("transactionType", "SALE");
-target.searchParams.set("wantedIntent", "SALE");
+target.searchParams.set("transactionType", "WANTED");
+target.searchParams.set("wantedIntent", "BUY");
 
 try {
   let response = null;
@@ -72,8 +72,8 @@ try {
 
   const nativeHref = new URL(href, baseUrl);
   const expectedPath = id;
-  if (nativeHref.searchParams.get("transactionType") !== "SALE"
-      || nativeHref.searchParams.get("wantedIntent") !== "SALE"
+  if (nativeHref.searchParams.get("transactionType") !== "WANTED"
+      || nativeHref.searchParams.get("wantedIntent") !== "BUY"
       || nativeHref.searchParams.get("selectCategoryPath") !== expectedPath) {
     throw new Error("Native category href did not preserve transaction type, intent, and selected path.");
   }
@@ -81,8 +81,8 @@ try {
   await option.click();
   await page.waitForURL(url =>
     url.searchParams.get("selectCategoryPath") === expectedPath
-      && url.searchParams.get("transactionType") === "SALE"
-      && url.searchParams.get("wantedIntent") === "SALE",
+      && url.searchParams.get("transactionType") === "WANTED"
+      && url.searchParams.get("wantedIntent") === "BUY",
     { timeout: 15000 },
   );
 
