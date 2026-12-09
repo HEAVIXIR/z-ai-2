@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_cache } from "next/cache";
 import { toFa } from "@/lib/format";
 import AdminQuickAccess from "@/components/admin/AdminQuickAccess";
 import { getAdminDashboardSnapshot } from "@/lib/admin/dashboard-snapshot";
@@ -19,6 +20,14 @@ import {
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+
+// Admin-wide aggregates are identical for every authorized administrator.
+// Cache the already-bounded one-query snapshot briefly to reduce repeat DB work.
+const getCachedAdminDashboardSnapshot = unstable_cache(
+  getAdminDashboardSnapshot,
+  ["admin-dashboard-snapshot-v3"],
+  { revalidate: 30 },
+);
 
 /**
  * The dashboard uses one bounded PostgreSQL snapshot instead of issuing
@@ -45,7 +54,7 @@ const quickLinks = [
 ];
 
 export default async function DashboardPage() {
-  const snapshot = await getAdminDashboardSnapshot();
+  const snapshot = await getCachedAdminDashboardSnapshot();
   const liveStats = [
     { label: "کل آگهی‌ها", value: snapshot.totalListings, href: "/admin/listings" },
     { label: "منتشرشده", value: snapshot.publishedListings, href: "/admin/listings?status=PUBLISHED" },
