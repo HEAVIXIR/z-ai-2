@@ -1,5 +1,3 @@
-import { unstable_cache } from "next/cache";
-import { HOMEPAGE_CACHE_TAGS } from "@/lib/homepage-cache-tags";
 import { db } from "@/lib/db";
 import { SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
 import type { Prisma } from "@prisma/client";
@@ -92,77 +90,10 @@ type HomeListingRow = Prisma.ListingGetPayload<{
   select: typeof listingSelect;
 }>;
 
-// Public listing cards are identical for every visitor. Cache them briefly to
-// avoid repeating expensive Postgres Gateway round-trips on every homepage
-// navigation while keeping listing freshness within 30 seconds.
-const getCachedHomepageFeaturedRows = unstable_cache(
-  async () => {
-    try {
-      return await db.listing.findMany({
-        where: { status: "PUBLISHED", featured: true, OR: [{ featuredUntil: null }, { featuredUntil: { gt: new Date() } }], listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-        orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
-        take: 8,
-        select: listingSelect,
-      });
-    } catch (error) {
-      // If the Preview schema is behind, hide only promotions whose expiry
-      // cannot be validated. Cache the safe empty result for 30 seconds.
-      const diagnostic = sanitizeHomepageQueryError("listing.featured", error);
-      if (diagnostic.databaseCode === "42703" && diagnostic.column === "Listing.featuredUntil") {
-        console.warn("[homepage-featured-unavailable]", { reason: "featured-expiry-column-missing" });
-        return [];
-      }
-      throw error;
-    }
-  },
-  ["homepage-featured-listings-v2"],
-  { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
-);
-
-const getCachedHomepageLatestRows = unstable_cache(
-  async () => db.listing.findMany({
-    where: { status: "PUBLISHED", showInLatest: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-    orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
-    take: 10,
-    select: listingSelect,
-  }),
-  ["homepage-latest-listings-v2"],
-  { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
-);
-
-const getCachedHomepageVerifiedRows = unstable_cache(
-  async (verifiedOnly: boolean) => db.listing.findMany({
-    where: {
-      status: "PUBLISHED",
-      ...(verifiedOnly ? { verified: true } : {}),
-      listingType: { in: [...SUPPLY_LISTING_TYPES] },
-    },
-    orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
-    take: 8,
-    select: listingSelect,
-  }),
-  ["homepage-verified-listings-v2"],
-  { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
-);
-
-const getCachedHomepageHeroRows = unstable_cache(
-  async (ids: string[]) => ids.length > 0
-    ? db.listing.findMany({
-        where: { id: { in: ids }, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-        select: {
-          id: true,
-          slug: true,
-          title: true,
-          price: true,
-          priceType: true,
-          brand: { select: { name: true } },
-          images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
-        },
-      })
-    : [],
-  ["homepage-hero-listings-v2"],
-  { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
-);
+// Featured promotions are temporarily suppressed after a confirmed missing
+// expiry-column error. This avoids retrying a known schema mismatch on every
+// request while keeping freshness-sensitive listing cards uncached.
+let featuredExpiryColumnUnavailableUntil = 0;
 
 export default async function HomePage() {
   const stageTimer = createHomepageStageTimer();
@@ -187,10 +118,31 @@ export default async function HomePage() {
     withHomepageQueryDiagnostics("category.catalog", getCachedCatalogCategories),
     withHomepageQueryDiagnostics("config.home-category", getCachedHomeCategoryConfig),
     withHomepageQueryDiagnostics("config.site-settings", getCachedSiteSettings),
-    withHomepageQueryDiagnostics("listing.featured", getCachedHomepageFeaturedRows),
-    withHomepageQueryDiagnostics("listing.latest", getCachedHomepageLatestRows),
-    // T2 aggregate counts retain their five-minute cache. Public listing
-    // cards use a separate 30-second cache to reduce repeat database round-trips.
+    featuredExpiryColumnUnavailableUntil > Date.now()
+      ? Promise.resolve([])
+      : withHomepageQueryDiagnostics("listing.featured", () => db.listing.findMany({
+          where: { status: "PUBLISHED", featured: true, OR: [{ featuredUntil: null }, { featuredUntil: { gt: new Date() } }], listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+          orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
+          take: 8,
+          select: listingSelect,
+        })).catch((error) => {
+          // Fail closed only for promotions when the Preview schema is behind.
+          const diagnostic = sanitizeHomepageQueryError("listing.featured", error);
+          if (diagnostic.databaseCode === "42703" && diagnostic.column === "Listing.featuredUntil") {
+            featuredExpiryColumnUnavailableUntil = Date.now() + 30_000;
+            console.warn("[homepage-featured-unavailable]", { reason: "featured-expiry-column-missing" });
+            return [];
+          }
+          throw error;
+        }),
+    withHomepageQueryDiagnostics("listing.latest", () => db.listing.findMany({
+      where: { status: "PUBLISHED", showInLatest: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+      take: 10,
+      select: listingSelect,
+    })),
+    // T2 aggregate counts retain their five-minute cache. Fresh listing cards
+    // remain uncached by contract; explicit selects keep their DB payload small.
     withHomepageQueryDiagnostics("listing.stats", getCachedListingStats),
     withHomepageQueryDiagnostics("brand.active-count", getCachedBrandCount),
     withHomepageQueryDiagnostics("category.active-count", getCachedActiveCategoryCount),
@@ -277,11 +229,33 @@ export default async function HomePage() {
       return ids.length ? withHomepageQueryDiagnostics("brand.trusted-by-ids", () => getCachedTrustedBrands(ids)) : [];
     }),
     getActiveStats({ listings: activeListings, brands: brandCount, categories: categoryCount }),
-    withHomepageQueryDiagnostics("listing.hero-cards", () => getCachedHomepageHeroRows(heroCardListingIds)),
+    heroCardListingIds.length > 0
+      ? withHomepageQueryDiagnostics("listing.hero-cards", () => db.listing.findMany({
+          where: { id: { in: heroCardListingIds }, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            price: true,
+            priceType: true,
+            brand: { select: { name: true } },
+            images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
+          },
+        }))
+      : Promise.resolve([]),
     // Fetch only the verified-section variant selected by the admin setting.
     // This replaces two parallel listing reads with one read in the existing
     // dependent batch, preserving the same result and the same two-batch flow.
-    withHomepageQueryDiagnostics("listing.verified-section", () => getCachedHomepageVerifiedRows(verifiedOnlyFlag)),
+    withHomepageQueryDiagnostics("listing.verified-section", () => db.listing.findMany({
+      where: {
+        status: "PUBLISHED",
+        ...(verifiedOnlyFlag ? { verified: true } : {}),
+        listingType: { in: [...SUPPLY_LISTING_TYPES] },
+      },
+      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
+      take: 8,
+      select: listingSelect,
+    })),
   ]);
   stageTimer.mark("batch2");
   const trustedBrands: TrustedBrand[] = trustedBrandRows.map((b) => ({
