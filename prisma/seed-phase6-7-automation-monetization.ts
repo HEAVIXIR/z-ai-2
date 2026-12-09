@@ -147,8 +147,8 @@ async function main() {
       nameFa: "حرفه‌ای",
       nameEn: "Pro",
       description: "برترین انتخاب شرکت‌های متوسط و نمایندگی‌ها",
-      priceMonthly: 2900000n,
-      priceYearly: 29000000n,
+      priceMonthly: 500000n,
+      priceYearly: 5400000n,
       featuredCredits: 4,
       monthlyOrdinaryListings: 2,
       analyticsAccess: true,
@@ -168,8 +168,8 @@ async function main() {
       nameFa: "ویژه",
       nameEn: "Premium",
       description: "راهکار کامل برای نمایندگی‌های رسمی و شرکت‌های بزرگ",
-      priceMonthly: 8900000n,
-      priceYearly: 89000000n,
+      priceMonthly: 1000000n,
+      priceYearly: 10800000n,
       featuredCredits: 8,
       monthlyOrdinaryListings: 4,
       analyticsAccess: true,
@@ -200,6 +200,10 @@ async function main() {
       await db.subscriptionPlan.update({
         where: { code: plan.code },
         data: {
+          // Explicitly approved catalogue prices and quotas only. Preserve all
+          // other admin-managed plan entitlements and custom feature settings.
+          priceMonthly: plan.priceMonthly,
+          priceYearly: plan.priceYearly,
           monthlyOrdinaryListings: plan.monthlyOrdinaryListings,
           featuredCredits: plan.featuredCredits,
         },
