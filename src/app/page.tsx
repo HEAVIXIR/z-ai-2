@@ -96,12 +96,25 @@ type HomeListingRow = Prisma.ListingGetPayload<{
 // avoid repeating expensive Postgres Gateway round-trips on every homepage
 // navigation while keeping listing freshness within 30 seconds.
 const getCachedHomepageFeaturedRows = unstable_cache(
-  async () => db.listing.findMany({
-    where: { status: "PUBLISHED", featured: true, OR: [{ featuredUntil: null }, { featuredUntil: { gt: new Date() } }], listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-    orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
-    take: 8,
-    select: listingSelect,
-  }),
+  async () => {
+    try {
+      return await db.listing.findMany({
+        where: { status: "PUBLISHED", featured: true, OR: [{ featuredUntil: null }, { featuredUntil: { gt: new Date() } }], listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+        orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
+        take: 8,
+        select: listingSelect,
+      });
+    } catch (error) {
+      // If the Preview schema is behind, hide only promotions whose expiry
+      // cannot be validated. Cache the safe empty result for 30 seconds.
+      const diagnostic = sanitizeHomepageQueryError("listing.featured", error);
+      if (diagnostic.databaseCode === "42703" && diagnostic.column === "Listing.featuredUntil") {
+        console.warn("[homepage-featured-unavailable]", { reason: "featured-expiry-column-missing" });
+        return [];
+      }
+      throw error;
+    }
+  },
   ["homepage-featured-listings-v2"],
   { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
 );
@@ -174,18 +187,7 @@ export default async function HomePage() {
     withHomepageQueryDiagnostics("category.catalog", getCachedCatalogCategories),
     withHomepageQueryDiagnostics("config.home-category", getCachedHomeCategoryConfig),
     withHomepageQueryDiagnostics("config.site-settings", getCachedSiteSettings),
-    withHomepageQueryDiagnostics("listing.featured", getCachedHomepageFeaturedRows).catch((error) => {
-      // Preview databases may temporarily lag the Prisma schema. If the
-      // expiry column is absent, fail closed for the featured-only strip
-      // rather than failing the entire public homepage or showing expired
-      // promotions without being able to validate their expiry.
-      const diagnostic = sanitizeHomepageQueryError("listing.featured", error);
-      if (diagnostic.databaseCode === "42703" && diagnostic.column === "Listing.featuredUntil") {
-        console.warn("[homepage-featured-unavailable]", { reason: "featured-expiry-column-missing" });
-        return [];
-      }
-      throw error;
-    }),
+    withHomepageQueryDiagnostics("listing.featured", getCachedHomepageFeaturedRows),
     withHomepageQueryDiagnostics("listing.latest", getCachedHomepageLatestRows),
     // T2 aggregate counts retain their five-minute cache. Public listing
     // cards use a separate 30-second cache to reduce repeat database round-trips.
