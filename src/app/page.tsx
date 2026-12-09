@@ -186,8 +186,8 @@ export default async function HomePage() {
       throw error;
     }),
     withHomepageQueryDiagnostics("listing.latest", getCachedHomepageLatestRows),
-    // T2 aggregate counts are cached for five minutes and invalidated by
-    // listing/brand/category mutations. Fresh listing cards remain uncached T3.
+    // T2 aggregate counts retain their five-minute cache. Public listing
+    // cards use a separate 30-second cache to reduce repeat database round-trips.
     withHomepageQueryDiagnostics("listing.stats", getCachedListingStats),
     withHomepageQueryDiagnostics("brand.active-count", getCachedBrandCount),
     withHomepageQueryDiagnostics("category.active-count", getCachedActiveCategoryCount),
