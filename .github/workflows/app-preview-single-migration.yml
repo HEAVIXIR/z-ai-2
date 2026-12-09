@@ -144,7 +144,7 @@ jobs:
           20261123120000_buy_request_model_name
           EOF
           )"
-          actual_history="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT COALESCE(string_agg(migration_name, E'\\n' ORDER BY migration_name), '') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
+          actual_history="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT COALESCE(string_agg(migration_name, E'\n' ORDER BY migration_name), '') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
           test "$actual_history" = "$expected_history"
           test "$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL")" = "0"
           test "$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public._prisma_migrations WHERE rolled_back_at IS NOT NULL")" = "0"
@@ -279,7 +279,7 @@ jobs:
           set -euo pipefail
           identity="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT current_database() || '|' || (SELECT oid::text FROM pg_database WHERE datname=current_database()) || '|' || (SELECT system_identifier::text FROM pg_control_system())")"
           test "$identity" = "postgres|$EXPECTED_DATABASE_OID|$EXPECTED_SYSTEM_IDENTIFIER"
-          history="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT COALESCE(string_agg(migration_name, E'\\n' ORDER BY migration_name), '') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
+          history="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT COALESCE(string_agg(migration_name, E'\n' ORDER BY migration_name), '') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
           expected="$(cat <<'EOF'
           20261025081255_init_postgresql_baseline
           20261025193000_add_auditlog_idempotency_key
@@ -329,7 +329,7 @@ jobs:
           set -euo pipefail
           identity="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT current_database() || '|' || (SELECT oid::text FROM pg_database WHERE datname=current_database()) || '|' || (SELECT system_identifier::text FROM pg_control_system())")"
           test "$identity" = "postgres|$EXPECTED_DATABASE_OID|$EXPECTED_SYSTEM_IDENTIFIER"
-          history="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT COALESCE(string_agg(migration_name, E'\\n' ORDER BY migration_name), '') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
+          history="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT COALESCE(string_agg(migration_name, E'\n' ORDER BY migration_name), '') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
           expected="$(cat <<'EOF'
           20261025081255_init_postgresql_baseline
           20261025193000_add_auditlog_idempotency_key
