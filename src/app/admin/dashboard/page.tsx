@@ -20,6 +20,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
+
 /**
  * The dashboard uses one bounded PostgreSQL snapshot instead of issuing
  * separate Prisma aggregate/count queries. Transaction destinations remain

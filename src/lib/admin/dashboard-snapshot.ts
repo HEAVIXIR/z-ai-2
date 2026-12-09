@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
 
 type RecentListing = {
   id: string;
@@ -49,8 +50,10 @@ export interface AdminDashboardSnapshot {
  * unconsumed aggregates increased database work and Worker JSON processing
  * on a CPU-constrained runtime.
  */
-export async function getAdminDashboardSnapshot(): Promise<AdminDashboardSnapshot> {
-  const rows = await db.$queryRaw<Array<{ dashboard: unknown }>>`
+async function queryAdminDashboardSnapshot(): Promise<AdminDashboardSnapshot> {
+  const rows = await withHomepageQueryDiagnostics(
+    "admin.dashboard-snapshot",
+    () => db.$queryRaw<Array<{ dashboard: unknown }>>`
     WITH listing_stats AS (
       SELECT
         COUNT(*)::int AS total_listings,
@@ -115,7 +118,8 @@ export async function getAdminDashboardSnapshot(): Promise<AdminDashboardSnapsho
       ), '[]'::jsonb)
     ) AS dashboard
     FROM listing_stats
-  `;
+    `,
+  );
 
   const dashboard = rows[0]?.dashboard as DashboardJson | undefined;
   if (!dashboard) {
@@ -126,4 +130,34 @@ export async function getAdminDashboardSnapshot(): Promise<AdminDashboardSnapsho
     ...dashboard,
     totalViews: { _sum: { viewCount: Number(dashboard.totalViews) } },
   };
+}
+
+// Module-local cache for the same global, non-user-specific admin snapshot.
+// A short TTL reduces repeat Postgres Gateway calls and coalesces concurrent
+// dashboard opens without introducing a second query or a Next cache runtime
+// dependency. Tests bypass it to keep each assertion isolated.
+let cachedDashboardSnapshot: AdminDashboardSnapshot | null = null;
+let cachedDashboardSnapshotAt = 0;
+let dashboardSnapshotInFlight: Promise<AdminDashboardSnapshot> | null = null;
+
+export async function getAdminDashboardSnapshot(): Promise<AdminDashboardSnapshot> {
+  if (process.env.NODE_ENV === "test" || process.env.VITEST) {
+    return queryAdminDashboardSnapshot();
+  }
+
+  const now = Date.now();
+  if (cachedDashboardSnapshot && now - cachedDashboardSnapshotAt < 30_000) {
+    return cachedDashboardSnapshot;
+  }
+  if (dashboardSnapshotInFlight) return dashboardSnapshotInFlight;
+
+  dashboardSnapshotInFlight = queryAdminDashboardSnapshot();
+  try {
+    const snapshot = await dashboardSnapshotInFlight;
+    cachedDashboardSnapshot = snapshot;
+    cachedDashboardSnapshotAt = Date.now();
+    return snapshot;
+  } finally {
+    dashboardSnapshotInFlight = null;
+  }
 }
