@@ -2,6 +2,7 @@ import { PrismaClient as AppPrismaClient } from "./generated/worker-client/clien
 import { PrismaClient as StorePrismaClient } from "./generated/store-worker-client/client";
 import { PrismaPostgresAdapter } from "@prisma/adapter-ppg";
 import { createRequestScopedClientResolver } from "./prisma-worker-proxy";
+import { getCachedWorkerIdentityCheck } from "./worker-identity-check-cache";
 
 export type WorkerDatabaseEnv = {
   DATABASE_URL?: string;
@@ -67,15 +68,17 @@ export function withIdentityGuard<TClient extends object>(
   expectedSystemIdentifier: string,
   expectedDatabaseOid: string,
   label: string,
+  cacheAcrossClients = true,
 ): TClient {
   let identityCheckPromise: Promise<void> | null = null;
+  const identityCacheKey = `${label}:${expectedSystemIdentifier}:${expectedDatabaseOid}`;
   const delegateProxyCache = new WeakMap<object, object>();
   const identitySql =
     "SELECT (SELECT system_identifier::text FROM pg_control_system()) AS system_identifier, (SELECT oid::text FROM pg_database WHERE datname = current_database()) AS database_oid";
 
   const ensureIdentity = (): Promise<void> => {
     if (!identityCheckPromise) {
-      identityCheckPromise = (async () => {
+      const runIdentityCheck = async () => {
         const rawMethod = Reflect.get(client, "$queryRaw", client) as
           | ((strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>)
           | undefined;
@@ -125,7 +128,10 @@ export function withIdentityGuard<TClient extends object>(
             actual, expectedSystemIdentifier, actualOid, expectedDatabaseOid, label,
           );
         }
-      })();
+      };
+      identityCheckPromise = cacheAcrossClients
+        ? getCachedWorkerIdentityCheck(identityCacheKey, runIdentityCheck)
+        : runIdentityCheck();
     }
     return identityCheckPromise;
   };
@@ -227,6 +233,7 @@ export function withIdentityGuard<TClient extends object>(
                   expectedSystemIdentifier,
                   expectedDatabaseOid,
                   label,
+                  false,
                 )],
               );
             return Reflect.apply(value, target, [guardedCallback, ...args.slice(1)]);
@@ -257,6 +264,7 @@ export function withIdentityGuard<TClient extends object>(
             expectedSystemIdentifier,
             expectedDatabaseOid,
             label,
+            false,
           );
       }
 
