@@ -15,6 +15,7 @@ on:
       - "open-next.config.ts"
       - "wrangler.jsonc"
       - ".github/workflows/heavix-integration-preview.yml"
+      - ".github/workflows/heavix-wanted-media-browser-e2e.yml"
   workflow_dispatch:
 
 permissions:
