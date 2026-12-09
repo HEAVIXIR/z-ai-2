@@ -129,6 +129,7 @@ async function main() {
       code: "BASIC",
       nameFa: "پایه",
       nameEn: "Basic",
+      currency: "IRT",
       description: "مناسب فروشگاه‌های فردی و تازه‌کار",
       priceMonthly: 0n,
       priceYearly: 0n,
@@ -146,6 +147,7 @@ async function main() {
       code: "PRO",
       nameFa: "حرفه‌ای",
       nameEn: "Pro",
+      currency: "IRT",
       description: "برترین انتخاب شرکت‌های متوسط و نمایندگی‌ها",
       priceMonthly: 500000n,
       priceYearly: 5400000n,
@@ -167,6 +169,7 @@ async function main() {
       code: "PREMIUM",
       nameFa: "ویژه",
       nameEn: "Premium",
+      currency: "IRT",
       description: "راهکار کامل برای نمایندگی‌های رسمی و شرکت‌های بزرگ",
       priceMonthly: 1000000n,
       priceYearly: 10800000n,
@@ -202,6 +205,7 @@ async function main() {
         data: {
           // Explicitly approved catalogue prices and quotas only. Preserve all
           // other admin-managed plan entitlements and custom feature settings.
+          currency: plan.currency,
           priceMonthly: plan.priceMonthly,
           priceYearly: plan.priceYearly,
           monthlyOrdinaryListings: plan.monthlyOrdinaryListings,
