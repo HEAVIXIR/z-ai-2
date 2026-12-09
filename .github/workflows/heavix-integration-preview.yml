@@ -422,13 +422,13 @@ jobs:
           const fs = require("node:fs");
           const checks = [1, 2, 3].map((attempt) => {
             const html = fs.readFileSync(process.env.RUNNER_TEMP + `/heavix-reported-listing-${attempt}.html`, "utf8");
-            const body = html.match(/<body[^>]*>([\\s\\S]*?)<\\/body>/i)?.[1] ?? html;
+            const body = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? html;
             const visibleText = body
-              .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
-              .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
+              .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+              .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
               .replace(/<[^>]+>/g, " ")
               .replace(/&nbsp;|&#160;/gi, " ")
-              .replace(/\\s+/g, " ")
+              .replace(/\s+/g, " ")
               .trim();
             return {
               attempt,
