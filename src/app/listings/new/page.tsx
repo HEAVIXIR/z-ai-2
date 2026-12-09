@@ -7,6 +7,27 @@ import { categoryLayerForTransactionType } from "@/lib/transaction-type-routing"
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const SERVER_PREFETCH_TIMEOUT_MS = 1_800;
+
+/**
+ * Bound server-side prefetch so a slow database cannot hold the whole listing
+ * page hostage. The shared cache may still complete in the background; the
+ * client wizard has its own bounded retry path when this returns null.
+ */
+async function withSoftTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T | null> {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<null>((resolve) => {
+        timeout = setTimeout(() => resolve(null), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+}
+
 export default async function NewListingPage({
   searchParams,
 }: {
@@ -35,13 +56,22 @@ export default async function NewListingPage({
   // taxonomy in parallel with transaction types and render categories in the
   // server HTML rather than depending on client hydration to start the fetch.
   const [initialTransactionTypes, requestedTaxonomy] = await Promise.all([
-    getActiveTransactionTypes().catch(() => null as TransactionTypeOption[] | null),
+    withSoftTimeout(
+      getActiveTransactionTypes().catch(() => null as TransactionTypeOption[] | null),
+      SERVER_PREFETCH_TIMEOUT_MS,
+    ),
     wantsCategoryStep
-      ? getListingTaxonomy().catch(() => null as ListingTaxonomyPayload | null)
+      ? withSoftTimeout(
+          getListingTaxonomy().catch(() => null as ListingTaxonomyPayload | null),
+          SERVER_PREFETCH_TIMEOUT_MS,
+        )
       : Promise.resolve(null),
   ]);
   const requestedSelection = wantsCategoryStep && requestedCategoryPath.length > 0
-    ? await getListingCategoryPath(requestedCategoryPath, expectedLayer).catch(() => null)
+    ? await withSoftTimeout(
+        getListingCategoryPath(requestedCategoryPath, expectedLayer).catch(() => null),
+        SERVER_PREFETCH_TIMEOUT_MS,
+      )
     : null;
   const validTransactionType = Boolean(
     requestedType && initialTransactionTypes?.some((item) => item.key === requestedType),
