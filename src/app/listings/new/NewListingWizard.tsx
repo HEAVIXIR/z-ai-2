@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import type { CategoryPathItem } from "@/components/listings/CascadingCategoryPicker";
+import CascadingCategoryPicker, { type CategoryPathItem } from "@/components/listings/CascadingCategoryPicker";
 import TransactionTypePicker, { type TransactionTypeOption } from "@/components/listings/TransactionTypePicker";
 import type { LocationValue } from "@/components/listings/LocationPicker";
 import AttributeFields, {
@@ -59,10 +59,10 @@ const LocationPicker = dynamic(
   { ssr: false, loading: DeferredStepLoading },
 );
 
-const CascadingCategoryPicker = dynamic(
-  () => import("@/components/listings/CascadingCategoryPicker"),
-  { ssr: false, loading: DeferredStepLoading },
-);
+// CascadingCategoryPicker is imported normally (not dynamic) so it renders
+// in the server HTML. This enables category selection without JavaScript —
+// the native form fallback links work before hydration. Heavy components
+// below remain dynamically imported to keep the Step 1 bundle small.
 
 /* ============================================================
    /listings/new — HBR Taxonomy V1.1 listing wizard.
