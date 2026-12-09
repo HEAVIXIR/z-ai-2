@@ -27,13 +27,13 @@ export async function getListingImagePolicy(userId: string): Promise<ListingImag
   if (isBasicEntitlement) {
     const basicPlan = await db.subscriptionPlan.findUnique({
       where: { code: "BASIC" },
-      select: { active: true, monthlyOrdinaryListings: true, featuredCredits: true },
+      select: { active: true },
     });
     if (!basicPlan?.active) return FREE_LISTING_IMAGE_POLICY;
     return {
       ...FREE_LISTING_IMAGE_POLICY,
-      monthlyOrdinaryListings: Math.max(0, Number(basicPlan.monthlyOrdinaryListings)),
-      monthlyFeaturedListings: Math.max(0, Number(basicPlan.featuredCredits)),
+      monthlyOrdinaryListings: FREE_LISTING_IMAGE_POLICY.monthlyOrdinaryListings,
+      monthlyFeaturedListings: FREE_LISTING_IMAGE_POLICY.monthlyFeaturedListings,
     };
   }
 
@@ -41,7 +41,7 @@ export async function getListingImagePolicy(userId: string): Promise<ListingImag
   if (planCode !== "PRO" && planCode !== "PREMIUM") return FREE_LISTING_IMAGE_POLICY;
   const plan = await db.subscriptionPlan.findUnique({
     where: { code: planCode },
-    select: { active: true, priceMonthly: true, priceYearly: true, maxImages: true, monthlyOrdinaryListings: true, featuredCredits: true },
+    select: { active: true, priceMonthly: true, priceYearly: true, maxImages: true },
   });
 
   const isPaidPlan = Boolean(
@@ -65,7 +65,10 @@ export async function getListingImagePolicy(userId: string): Promise<ListingImag
     maxImages: configuredMaxImages > 0
       ? Math.min(configuredMaxImages, tierPolicy.maxImages)
       : tierPolicy.maxImages,
-    monthlyOrdinaryListings: Math.max(0, Number(plan?.monthlyOrdinaryListings ?? 0)),
-    monthlyFeaturedListings: Math.max(0, Number(plan?.featuredCredits ?? 0)),
+    // Image staging is independent of the quota-ledger migration. The
+    // approved tier limits are static here; listing creation enforces the
+    // persisted monthly quotas through its dedicated API.
+    monthlyOrdinaryListings: tierPolicy.monthlyOrdinaryListings,
+    monthlyFeaturedListings: tierPolicy.monthlyFeaturedListings,
   };
 }
