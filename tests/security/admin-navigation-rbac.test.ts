@@ -2,18 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
   getCurrentUser,
-  requirePermissionAndGetPermissions,
+  getUserPermissions,
   findGroups,
   findStandalone,
 } = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
-  requirePermissionAndGetPermissions: vi.fn(),
+  getUserPermissions: vi.fn(),
   findGroups: vi.fn(),
   findStandalone: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({ getCurrentUser }));
-vi.mock("@/lib/authorization", () => ({ requirePermissionAndGetPermissions }));
+vi.mock("@/lib/rbac", () => ({ getUserPermissions }));
 vi.mock("@/lib/db", () => ({
   db: {
     adminNavigationGroup: { findMany: findGroups },
@@ -27,7 +27,7 @@ describe("GET /api/admin/navigation — canonical RBAC", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getCurrentUser.mockResolvedValue({ id: "admin-1" });
-    requirePermissionAndGetPermissions.mockResolvedValue(["admin.navigation.read", "order.read"]);
+    getUserPermissions.mockResolvedValue(["admin.navigation.read", "order.read"]);
     findGroups.mockResolvedValue([
       {
         key: "store",
@@ -71,7 +71,7 @@ describe("GET /api/admin/navigation — canonical RBAC", () => {
   });
 
   it("requires admin.navigation.read", async () => {
-    requirePermissionAndGetPermissions.mockRejectedValue(new Error("forbidden"));
+    getUserPermissions.mockResolvedValue(["order.read"]);
 
     const response = await GET();
 
@@ -80,7 +80,7 @@ describe("GET /api/admin/navigation — canonical RBAC", () => {
   });
 
   it("denies users with no permissions", async () => {
-    requirePermissionAndGetPermissions.mockResolvedValue([]);
+    getUserPermissions.mockResolvedValue([]);
 
     const response = await GET();
 
@@ -93,7 +93,8 @@ describe("GET /api/admin/navigation — canonical RBAC", () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(requirePermissionAndGetPermissions).toHaveBeenCalledWith("admin-1", "admin.navigation.read");
+    expect(getUserPermissions).toHaveBeenCalledTimes(1);
+    expect(getUserPermissions).toHaveBeenCalledWith("admin-1");
     expect(body.data.mode).toBe("rbac");
     expect(body.data.groups).toHaveLength(1);
     expect(body.data.groups[0].items.map((item: { key: string }) => item.key)).toEqual(["store__admin_store_orders", "general"]);

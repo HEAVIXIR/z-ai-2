@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useAdminNavigation } from "@/components/admin/AdminNavigationProvider";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -13,13 +14,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { usePreferences } from "@/hooks/admin/use-preferences";
-import { useAdminNavigation } from "@/hooks/admin/use-navigation";
 
 /* ============================================================
    AdminSidebarNav — Phase 12 DB-driven + permission-aware.
    Fetches navigation from /api/admin/navigation (which filters
    by the current user's RBAC permissions).
-   Shared query cache avoids duplicate navigation API requests.
+   Uses a shared layout-level provider; API errors remain visible.
    ============================================================ */
 
 // Icon name → component mapper (DB stores icon as string)
@@ -37,11 +37,7 @@ function getIcon(name?: string | null): LucideIcon {
 
 export default function AdminSidebarNav() {
   const pathname = usePathname();
-  const {
-    data: nav,
-    isLoading: loading,
-    error: navigationError,
-  } = useAdminNavigation();
+  const { nav, loading, error } = useAdminNavigation();
 
   // Track which groups are open (by key)
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
@@ -116,10 +112,10 @@ export default function AdminSidebarNav() {
     );
   }
 
-  if (navigationError) {
+  if (error) {
     return (
       <div className="p-4 text-center text-xs text-rose-400">
-        خطا در بارگذاری منو: {navigationError instanceof Error ? navigationError.message : "خطای نامشخص"}
+        خطا در بارگذاری منو: {error}
       </div>
     );
   }
