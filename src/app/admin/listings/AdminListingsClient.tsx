@@ -149,7 +149,7 @@ export default function AdminListingsClient() {
   const loadFilterOptions = useCallback(async () => {
     if (filterOptionsLoaded) return;
     if (filterOptionsPromiseRef.current) {
-      await filterOptionsPromiseRef.current;
+      try { await filterOptionsPromiseRef.current; } catch { /* allow the next focus to retry */ }
       return;
     }
     setFilterOptionsLoading(true);
