@@ -64,7 +64,7 @@ export async function GET(req: Request) {
     const verify = await verifyPayment({
       authority: payment.authority || authority,
       status: status || (isMock ? "OK" : "NOK"),
-      amountIrr: Number(payment.amountIrr),
+      amount: Number(payment.amountIrr),
     });
 
     if (!verify.success) {
