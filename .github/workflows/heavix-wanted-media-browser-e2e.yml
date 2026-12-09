@@ -1,6 +1,13 @@
 name: HEAVIX WANTED media browser acceptance
 
 on:
+  workflow_dispatch:
+    inputs:
+      confirm_isolated_media_e2e:
+        description: "Confirm this uses only a disposable local Preview DB and scoped B2 test objects."
+        required: true
+        type: boolean
+        default: false
   push:
     branches:
       - feat/buyrequest-media-staging-2026-11-20
@@ -27,7 +34,13 @@ concurrency:
 
 jobs:
   wanted-media-browser-e2e:
-    if: (github.ref == 'refs/heads/feat/buyrequest-media-staging-2026-11-20' || github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15') && contains(github.event.head_commit.message, 'WANTED_MEDIA_BROWSER_E2E')
+    if: >-
+      (github.event_name == 'push' &&
+       (github.ref == 'refs/heads/feat/buyrequest-media-staging-2026-11-20' || github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15') &&
+       contains(github.event.head_commit.message, 'WANTED_MEDIA_BROWSER_E2E')) ||
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15' &&
+       inputs.confirm_isolated_media_e2e == true)
     environment: b2-media-isolated-test
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -71,14 +84,20 @@ jobs:
       - name: Enforce isolated branch, disposable database, and scoped B2 configuration
         shell: bash
         env:
+          EVENT_NAME: ${{ github.event_name }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          CONFIRM_ISOLATED_MEDIA_E2E: ${{ inputs.confirm_isolated_media_e2e }}
         run: |
           set -euo pipefail
           case "$GITHUB_REF" in
             refs/heads/feat/buyrequest-media-staging-2026-11-20|refs/heads/integration/preview-readiness-workerd-2026-11-15) ;;
             *) echo "FAIL: browser acceptance is restricted to the approved feature or Integration branch."; exit 1 ;;
           esac
-          [[ "$COMMIT_MESSAGE" == *"WANTED_MEDIA_BROWSER_E2E"* ]]
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            [[ "$COMMIT_MESSAGE" == *"WANTED_MEDIA_BROWSER_E2E"* ]]
+          else
+            test "$CONFIRM_ISOLATED_MEDIA_E2E" = "true"
+          fi
           [[ "$DATABASE_URL" == *"127.0.0.1:5432/heavix_media_browser_test"* ]]
           test "$HEAVIX_ENV" = "preview"
           test "$B2_BUCKET_NAME" = "heavix-dev-assets"
