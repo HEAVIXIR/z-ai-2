@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
-import { sanitizeHomepageQueryError, withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
+import { markFeaturedExpiryColumnUnavailable, sanitizeHomepageQueryError, shouldSkipFeaturedExpiryColumnQuery, withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
 import { SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
 import { trackEvent } from "@/lib/analytics";
 import {
@@ -149,33 +149,42 @@ export default async function ListingDetailPage({
   // Resolve the public listing before starting other Prisma operations.
   // This keeps the critical slug lookup independent of concurrent category
   // and session queries in the Cloudflare Worker request context.
-  let listing: ListingDetailRecord | null = null;
-  let featuredExpiryKnown = true;
-  try {
-    listing = await withHomepageQueryDiagnostics("listing.detail", () => db.listing.findUnique({
-      // slug is unique; enforce public visibility after the unique lookup.
-      where: { slug },
-      select: listingDetailSelectWithExpiry,
-    }));
-  } catch (error) {
-    const diagnostic = sanitizeHomepageQueryError("listing.detail", error);
-    if (diagnostic.databaseCode !== "42703" || diagnostic.column !== "Listing.featuredUntil") {
-      throw error;
-    }
-
-    // Preview may lag the Prisma schema. Retry with the expiry column omitted;
-    // the listing remains readable, but the featured badge is hidden because
-    // its expiry cannot be validated safely.
-    featuredExpiryKnown = false;
+  const loadListingWithoutExpiry = async (): Promise<ListingDetailRecord | null> => {
     const fallbackListing = await withHomepageQueryDiagnostics("listing.detail-no-expiry", () =>
       db.listing.findUnique({
         where: { slug },
         select: listingDetailSelectBase,
       }),
     );
-    listing = fallbackListing
+    return fallbackListing
       ? ({ ...fallbackListing, featuredUntil: null } as ListingDetailRecord)
       : null;
+  };
+
+  let featuredExpiryKnown = !shouldSkipFeaturedExpiryColumnQuery();
+  let listing: ListingDetailRecord | null;
+  if (!featuredExpiryKnown) {
+    listing = await loadListingWithoutExpiry();
+  } else {
+    try {
+      listing = await withHomepageQueryDiagnostics("listing.detail", () => db.listing.findUnique({
+        // slug is unique; enforce public visibility after the unique lookup.
+        where: { slug },
+        select: listingDetailSelectWithExpiry,
+      }));
+    } catch (error) {
+      const diagnostic = sanitizeHomepageQueryError("listing.detail", error);
+      if (diagnostic.databaseCode !== "42703" || diagnostic.column !== "Listing.featuredUntil") {
+        throw error;
+      }
+
+      // Preview may lag the Prisma schema. Retry without the expiry column and
+      // back off future requests; the featured badge stays hidden until expiry
+      // can be validated again.
+      markFeaturedExpiryColumnUnavailable();
+      featuredExpiryKnown = false;
+      listing = await loadListingWithoutExpiry();
+    }
   }
 
   if (!listing || listing.status !== "PUBLISHED" || !SUPPLY_LISTING_TYPES.includes(listing.listingType as (typeof SUPPLY_LISTING_TYPES)[number])) {
