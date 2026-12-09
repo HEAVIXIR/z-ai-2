@@ -28,7 +28,7 @@ import ScrollReveal from "@/components/ScrollReveal";
 import { getActiveStats } from "@/lib/site-stats";
 import HomepageSectionFrame from "@/components/home/HomepageSectionFrame";
 import { mergeHomepageSections } from "@/lib/homepage/sections";
-import { withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
+import { sanitizeHomepageQueryError, withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
 import { createHomepageStageTimer } from "@/lib/homepage-stage-diagnostics";
 import { aggregateCategoryListingCounts } from "@/lib/category-listing-counts";
 import {
@@ -61,17 +61,33 @@ type TickerBrand = {
 
 export const dynamic = "force-dynamic";
 
-const listingInclude = {
+const listingSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  shortDesc: true,
+  description: true,
+  price: true,
+  priceType: true,
+  year: true,
+  city: true,
+  province: true,
+  workingHours: true,
+  condition: true,
+  featured: true,
+  verified: true,
+  viewCount: true,
+  publishedAt: true,
   brand: { select: { name: true } },
   category: { select: { icon: true } },
   images: {
     orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
     take: 1,
   },
-} satisfies Prisma.ListingInclude;
+} satisfies Prisma.ListingSelect;
 
 type HomeListingRow = Prisma.ListingGetPayload<{
-  include: typeof listingInclude;
+  select: typeof listingSelect;
 }>;
 
 export default async function HomePage() {
@@ -101,13 +117,24 @@ export default async function HomePage() {
       where: { status: "PUBLISHED", featured: true, OR: [{ featuredUntil: null }, { featuredUntil: { gt: new Date() } }], listingType: { in: [...SUPPLY_LISTING_TYPES] } },
       orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
       take: 8,
-      include: listingInclude,
-    })),
+      select: listingSelect,
+    })).catch((error) => {
+      // Preview databases may temporarily lag the Prisma schema. If the
+      // expiry column is absent, fail closed for the featured-only strip
+      // rather than failing the entire public homepage or showing expired
+      // promotions without being able to validate their expiry.
+      const diagnostic = sanitizeHomepageQueryError("listing.featured", error);
+      if (diagnostic.databaseCode === "42703" && diagnostic.column === "Listing.featuredUntil") {
+        console.warn("[homepage-featured-unavailable]", { reason: "featured-expiry-column-missing" });
+        return [];
+      }
+      throw error;
+    }),
     withHomepageQueryDiagnostics("listing.latest", () => db.listing.findMany({
       where: { status: "PUBLISHED", showInLatest: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
       orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
       take: 10,
-      include: listingInclude as any,
+      select: listingSelect,
     })),
     // T2 aggregate counts are cached for five minutes and invalidated by
     // listing/brand/category mutations. Fresh listing cards remain uncached T3.
@@ -200,7 +227,12 @@ export default async function HomePage() {
     heroCardListingIds.length > 0
       ? withHomepageQueryDiagnostics("listing.hero-cards", () => db.listing.findMany({
           where: { id: { in: heroCardListingIds }, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-          include: {
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            price: true,
+            priceType: true,
             brand: { select: { name: true } },
             images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] as const, take: 1 },
           },
@@ -217,7 +249,7 @@ export default async function HomePage() {
       },
       orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
       take: 8,
-      include: listingInclude as any,
+      select: listingSelect,
     })),
   ]);
   stageTimer.mark("batch2");
@@ -267,7 +299,7 @@ export default async function HomePage() {
     publishedAt: l.publishedAt?.toISOString() ?? null,
   });
 
-  // The shared listingInclude is validated against Prisma above. Narrow the
+  // The shared explicit listingSelect is validated against Prisma above. Narrow the
   // three Promise.all result arrays to that exact relation payload at this boundary.
   const featuredListings: FeaturedListing[] = (featuredRows as unknown as HomeListingRow[]).map(mapListing);
   const verifiedListings: FeaturedListing[] = (verifiedRows as unknown as HomeListingRow[]).map(mapListing);
