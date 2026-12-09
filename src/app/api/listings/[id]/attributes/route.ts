@@ -37,12 +37,21 @@ export async function GET(_req: Request, { params }: Args) {
       return NextResponse.json({ error: "id is required" }, { status: 400 });
     }
 
+    // Only return attributes for PUBLISHED listings publicly.
+    // For non-published listings, require owner or admin access.
     const listing = await db.listing.findUnique({
       where: { id },
-      select: { id: true },
+      select: { id: true, status: true, sellerId: true },
     });
     if (!listing) {
       return NextResponse.json({ error: "Listing not found" }, { status: 404 });
+    }
+
+    if (listing.status !== "PUBLISHED") {
+      const userId = await getCurrentUserId().catch(() => null);
+      if (!userId || (listing.sellerId !== userId && !await rbacIsAdmin(userId))) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
     }
 
     const rows = await db.listingAttributeValue.findMany({

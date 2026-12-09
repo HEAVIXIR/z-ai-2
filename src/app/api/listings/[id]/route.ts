@@ -202,7 +202,7 @@ export async function GET(_req: Request, { params }: Args) {
       },
     });
   } catch (err: any) {
-    return NextResponse.json({ error: err?.message ?? "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }
 
@@ -376,6 +376,11 @@ export async function PATCH(req: Request, { params }: Args) {
     // Sellers can update status but cannot self-publish a PENDING/DRAFT/REJECTED listing.
     if ("status" in body) {
       const newStatus = String(body.status);
+      // Validate status against the canonical enum for both admin and seller.
+      const ALLOWED_STATUSES = ["PENDING", "PUBLISHED", "PAUSED", "SOLD", "DRAFT", "REJECTED", "SUSPENDED"];
+      if (!ALLOWED_STATUSES.includes(newStatus)) {
+        return NextResponse.json({ error: "Invalid status value." }, { status: 400 });
+      }
       if (isAdmin) {
         data.status = newStatus;
       } else {
@@ -705,7 +710,7 @@ export async function PATCH(req: Request, { params }: Args) {
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (err: any) {
-    return NextResponse.json({ error: err?.message ?? "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }
 
@@ -726,6 +731,6 @@ export async function DELETE(req: Request, { params }: Args) {
 
     return NextResponse.json({ ok: true });
   } catch (err: any) {
-    return NextResponse.json({ error: err?.message ?? "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }
