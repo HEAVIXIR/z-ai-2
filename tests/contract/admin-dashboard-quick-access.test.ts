@@ -27,6 +27,9 @@ const layout = readFileSync(
 describe("admin dashboard quick access", () => {
   it("renders the permission-filtered Transactions group", () => {
     expect(dashboard).toContain("<AdminQuickAccess quickLinks={quickLinks} />");
+    expect(dashboard).toContain("icon: Megaphone");
+    expect(dashboard).toContain("icon: Settings");
+    expect(dashboard).not.toContain("iconKey:");
     expect(quickAccess).toContain("useAdminNavigation()");
     expect(quickAccess).toContain('item.key === "transactions"');
     expect(quickAccess).toContain("<details");
