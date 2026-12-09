@@ -140,7 +140,7 @@ export default function PlansAdminClient() {
       description: "",
       priceMonthly: "0",
       priceYearly: "",
-      currency: "IRR",
+      currency: "IRT",
       featuredCredits: 0,
       monthlyOrdinaryListings: 0,
       analyticsAccess: false,
@@ -433,7 +433,7 @@ function PlanModal({
           priceYearly: form.priceYearly
             ? String(form.priceYearly).replace(/[^\d]/g, "")
             : null,
-          currency: form.currency || "IRR",
+          currency: form.currency || "IRT",
           featuredCredits: Number(form.featuredCredits) || 0,
           monthlyOrdinaryListings: Number(form.monthlyOrdinaryListings) || 0,
           analyticsAccess: Boolean(form.analyticsAccess),
@@ -580,9 +580,9 @@ function PlanModal({
             <div>
               <label className={labelCls}>ارز</label>
               <input
-                value={form.currency || "IRR"}
+                value={form.currency || "IRT"}
                 onChange={(e) => set("currency", e.target.value)}
-                placeholder="IRR"
+                placeholder="IRT"
                 className={inputCls}
                 dir="ltr"
               />
