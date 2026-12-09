@@ -29,6 +29,7 @@ import { mergeHomepageSections } from "@/lib/homepage/sections";
 import { withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
 import { createHomepageStageTimer } from "@/lib/homepage-stage-diagnostics";
 import { aggregateCategoryListingCounts } from "@/lib/category-listing-counts";
+import { selectVerifiedListings } from "@/lib/homepage/verified-selection";
 import {
   getCachedTopBrands,
   getCachedHomePageSections,
@@ -165,7 +166,7 @@ export default async function HomePage() {
     listingStatsRows,
     heroCardListingRows,
   } = listingBundle;
-  const verifiedRows = verifiedOnlyFlag ? verifiedStrictRows : verifiedInclusiveRows;
+  const verifiedRows = selectVerifiedListings(verifiedStrictRows, verifiedInclusiveRows, verifiedOnlyFlag);
   const activeListings = listingStatsRows.reduce((sum, row) => sum + row._count._all, 0);
   const featuredCount = listingStatsRows.find((row) => row.featured)?._count._all ?? 0;
   const activeStats = getActiveStats({ listings: activeListings, brands: brandCount, categories: categoryCount });
