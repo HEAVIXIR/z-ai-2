@@ -8,6 +8,8 @@ describe("Admin dashboard Worker budget contract", () => {
     const snapshot = read("src/lib/admin/dashboard-snapshot.ts");
     expect(snapshot).toContain('LIMIT 6');
     expect(snapshot).toContain('LIMIT 5');
+    expect(snapshot).toContain("unstable_cache");
+    expect(snapshot).toContain("{ revalidate: 30, tags: [\"admin:dashboard-snapshot\"] }");
     expect(snapshot).not.toContain('"AIGatewayLog"');
     expect(snapshot).not.toContain('"ListingOffer"');
     expect(snapshot).not.toContain('"FeatureFlag"');

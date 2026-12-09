@@ -32,6 +32,18 @@ vi.mock("@/lib/rbac", () => ({
 }));
 vi.mock("@/lib/db", () => ({
   db: {
+    $queryRaw: vi.fn(async () => [{
+      total: 0,
+      featured: 0,
+      verified: 0,
+      published: 0,
+      sold: 0,
+      pending: 0,
+      draft: 0,
+      paused: 0,
+      hiddenFromLatest: 0,
+      totalViews: 0n,
+    }]),
     listing: {
       findMany: vi.fn(async () => []),
       count: vi.fn(async () => 0),

@@ -11,7 +11,7 @@
  *      (used by P1/P2: returns string[] of tags for a given resource key)
  *
  * Per Cache Contract (15-B.5.4-B):
- *   T3 listings — NO premature full-page ISR, but tag exists for mutation invalidation
+ *   T3 public listing cards — 30s shared data TTL + tag invalidation; no full-page ISR
  *   T2 brands/categories/requests — TTL=300s + tag invalidation
  *   T1 settings/sections/hero/cat-config/articles/hot-searches — TTL=3600s + tag invalidation
  */
@@ -39,7 +39,7 @@ export const HOMEPAGE_CACHE_TAGS = {
 // Used by getHomepageCacheTags(resourceKey) — keeps P1/P2 contract unchanged.
 //
 const RESOURCE_TAG_MAP: Record<string, string[]> = {
-  // T3 Listings — freshness-sensitive, tag exists for invalidation
+  // T3 Listings — short 30s shared cache + tag invalidation
   listings: ['home:listings'],
 
   // T2 Brands — semi-dynamic, 5min TTL + tag invalidation

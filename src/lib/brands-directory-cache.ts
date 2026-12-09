@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { BRAND_UNAVAILABLE_STATUSES } from "@/lib/brand-labels";
 import { HOMEPAGE_CACHE_TAGS } from "@/lib/homepage-cache-tags";
 
-export const BRANDS_DIRECTORY_PAGE_SIZE = 48;
+export const BRANDS_DIRECTORY_PAGE_SIZE = 24;
 
 export const getCachedBrandDirectoryRows = unstable_cache(
   async (industry: string | null, country: string | null, type: string | null, page: number) => {
@@ -35,7 +35,7 @@ export const getCachedBrandDirectoryRows = unstable_cache(
       },
     });
   },
-  ["brands-directory-rows-v1"],
+  ["brands-directory-rows-v2"],
   { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.brands] },
 );
 

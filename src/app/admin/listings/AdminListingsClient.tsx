@@ -1,7 +1,7 @@
 // @ts-nocheck — HEAVIX Legacy: Owner=Migration, Scope=OldAdmin, Ticket=STEP-14.6-LEGACY
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   Plus,
@@ -82,6 +82,7 @@ type Listing = {
   brand: { id: string; name: string } | null;
   category: { id: string; name: string; icon: string | null } | null;
   images: Image[];
+  imageCount: number;
 };
 
 type Stats = {
@@ -116,11 +117,16 @@ const CONDITIONS: Record<string, string> = {
   NEW: "نو", USED: "کارکرده", REFURBISHED: "بازسازی‌شده", FOR_PARTS: "قطعات",
 };
 
+const PAGE_SIZE = 25;
+
 export default function AdminListingsClient() {
   const [listings, setListings] = useState<Listing[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [totalFiltered, setTotalFiltered] = useState(0);
   const [statusFilter, setStatusFilter] = useState("");
   const [sort, setSort] = useState("createdAt");
   const [editing, setEditing] = useState<Listing | null>(null);
@@ -132,43 +138,82 @@ export default function AdminListingsClient() {
   const [bulkWorking, setBulkWorking] = useState(false);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [filterOptionsLoading, setFilterOptionsLoading] = useState(false);
+  const [filterOptionsLoaded, setFilterOptionsLoaded] = useState(false);
+  const filterOptionsPromiseRef = useRef<Promise<void> | null>(null);
   const [brandFilter, setBrandFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [verifiedFilter, setVerifiedFilter] = useState("");
 
-  // Load brands + categories for filters + edit modal
+  // Load the large filter catalog only when a filter is opened or an edit modal needs it.
+  const loadFilterOptions = useCallback(async () => {
+    if (filterOptionsLoaded) return;
+    if (filterOptionsPromiseRef.current) {
+      try { await filterOptionsPromiseRef.current; } catch { /* allow the next focus to retry */ }
+      return;
+    }
+    setFilterOptionsLoading(true);
+    const task = (async () => {
+      const [brandResponse, categoryResponse] = await Promise.all([
+        fetch("/api/taxonomy/brands?pageSize=300", { cache: "no-store" }),
+        fetch("/api/taxonomy/categories?compact=1", { cache: "no-store" }),
+      ]);
+      const [brandData, categoryData] = await Promise.all([
+        brandResponse.json().catch(() => ({})),
+        categoryResponse.json().catch(() => ({})),
+      ]);
+      if (brandResponse.ok && Array.isArray(brandData.data)) {
+        setBrands(brandData.data.map((b: any) => ({ id: b.id, name: b.name })));
+      }
+      if (categoryResponse.ok) setCategories(categoryData.flat ?? categoryData.categories ?? []);
+      if (!brandResponse.ok || !categoryResponse.ok) throw new Error("Filter options unavailable");
+    })();
+    filterOptionsPromiseRef.current = task;
+    try {
+      await task;
+      setFilterOptionsLoaded(true);
+    } catch {
+      setFilterOptionsLoaded(false);
+    } finally {
+      filterOptionsPromiseRef.current = null;
+      setFilterOptionsLoading(false);
+    }
+  }, [filterOptionsLoaded]);
+
   useEffect(() => {
-    fetch("/api/taxonomy/brands?pageSize=300").then((r) => r.json()).then((d) => {
-      if (d.data) setBrands(d.data.map((b: any) => ({ id: b.id, name: b.name })));
-    }).catch(() => {});
-    fetch("/api/taxonomy/categories?compact=1").then((r) => r.json()).then((d) => {
-      setCategories(d.flat ?? d.categories ?? []);
-    }).catch(() => {});
-  }, []);
+    const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => { setSelected(new Set()); }, [page]);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
-      if (search) params.set("q", search);
+      params.set("limit", String(PAGE_SIZE));
+      params.set("offset", String((page - 1) * PAGE_SIZE));
+      if (debouncedSearch) params.set("q", debouncedSearch);
       if (statusFilter) params.set("status", statusFilter);
       if (brandFilter) params.set("brandId", brandFilter);
       if (categoryFilter) params.set("categoryId", categoryFilter);
       if (sort) params.set("sort", sort);
       if (verifiedFilter === "yes") params.set("verified", "true");
       if (verifiedFilter === "hidden") params.set("showInLatest", "false");
-      const res = await fetch(`/api/admin/listings?${params}`);
+      const res = await fetch(`/api/admin/listings?${params}`, { cache: "no-store" });
       const json = await res.json();
       // API returns { listings: [...], total, stats } (NOT { success, data }).
       // Be defensive: accept either shape in case the response evolves.
       const rows = Array.isArray(json.listings) ? json.listings : (Array.isArray(json.data) ? json.data : []);
       setListings(rows);
+      setTotalFiltered(Number(json.total ?? rows.length));
       setStats(json.stats ?? null);
     } catch {
       setListings([]);
+      setTotalFiltered(0);
     }
     setLoading(false);
-  }, [search, statusFilter, brandFilter, categoryFilter, sort, verifiedFilter]);
+  }, [debouncedSearch, statusFilter, brandFilter, categoryFilter, sort, verifiedFilter, page]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -191,6 +236,7 @@ export default function AdminListingsClient() {
   };
 
   const openEdit = async (l: Listing) => {
+    await loadFilterOptions();
     // Fetch full detail to ensure all fields/images.
     // Single GET returns { listing: {...} } (NOT { success, data }).
     try {
@@ -297,30 +343,32 @@ export default function AdminListingsClient() {
             <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
             <input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               placeholder="جستجوی عنوان..."
               className="h-9 w-full rounded-xl border border-zinc-200 bg-zinc-50 pr-9 pl-3 text-sm text-zinc-800 outline-none focus:border-[#F58220] focus:bg-white"
             />
           </div>
           <select
             value={brandFilter}
-            onChange={(e) => setBrandFilter(e.target.value)}
+            onFocus={loadFilterOptions}
+            onChange={(e) => { setBrandFilter(e.target.value); setPage(1); }}
             className="h-9 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-sm text-zinc-800 outline-none focus:border-[#F58220] focus:bg-white"
           >
-            <option value="">همه برندها</option>
+            <option value="">{filterOptionsLoading ? "در حال بارگذاری…" : "همه برندها"}</option>
             {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
           <select
             value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
+            onFocus={loadFilterOptions}
+            onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }}
             className="h-9 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-sm text-zinc-800 outline-none focus:border-[#F58220] focus:bg-white"
           >
-            <option value="">همه دسته‌ها</option>
+            <option value="">{filterOptionsLoading ? "در حال بارگذاری…" : "همه دسته‌ها"}</option>
             {categories.filter((c) => !c.parentId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
           <select
             value={sort}
-            onChange={(e) => setSort(e.target.value)}
+            onChange={(e) => { setSort(e.target.value); setPage(1); }}
             className="h-9 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-sm text-zinc-800 outline-none focus:border-[#F58220] focus:bg-white"
           >
             <option value="createdAt">جدیدترین</option>
@@ -336,7 +384,7 @@ export default function AdminListingsClient() {
             {["", "PENDING", "PUBLISHED", "DRAFT", "PAUSED", "SOLD"].map((s) => (
               <button
                 key={s}
-                onClick={() => setStatusFilter(s)}
+                onClick={() => { setStatusFilter(s); setPage(1); }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                   statusFilter === s ? "bg-white text-[#F58220] shadow-sm" : "text-zinc-500 hover:text-zinc-700"
                 }`}
@@ -353,7 +401,7 @@ export default function AdminListingsClient() {
             ].map((f) => (
               <button
                 key={f.v}
-                onClick={() => setVerifiedFilter(f.v)}
+                onClick={() => { setVerifiedFilter(f.v); setPage(1); }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                   verifiedFilter === f.v ? "bg-white text-[#F58220] shadow-sm" : "text-zinc-500 hover:text-zinc-700"
                 }`}
@@ -456,9 +504,9 @@ export default function AdminListingsClient() {
                             ) : (
                               <span className="text-lg">{l.category?.icon ?? "🚜"}</span>
                             )}
-                            {l.images.length > 1 && (
+                            {l.imageCount > 1 && (
                               <span className="absolute bottom-0.5 left-0.5 rounded bg-black/70 px-1 text-[9px] font-bold text-white">
-                                {l.images.length}
+                                {l.imageCount}
                               </span>
                             )}
                           </span>
@@ -658,6 +706,32 @@ export default function AdminListingsClient() {
                 )}
               </tbody>
             </table>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 px-4 py-3">
+            <span className="text-xs text-zinc-500">
+              نمایش {totalFiltered === 0 ? 0 : (page - 1) * PAGE_SIZE + 1} تا {Math.min(page * PAGE_SIZE, totalFiltered)} از {totalFiltered.toLocaleString("fa-IR")} آگهی
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                disabled={page <= 1 || loading}
+                className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-bold text-zinc-600 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                قبلی
+              </button>
+              <span className="min-w-[90px] text-center text-xs text-zinc-500">
+                صفحه {page.toLocaleString("fa-IR")} از {Math.max(1, Math.ceil(totalFiltered / PAGE_SIZE)).toLocaleString("fa-IR")}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage((current) => current + 1)}
+                disabled={page >= Math.max(1, Math.ceil(totalFiltered / PAGE_SIZE)) || loading}
+                className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-bold text-zinc-600 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                بعدی
+              </button>
+            </div>
           </div>
         </div>
       )}

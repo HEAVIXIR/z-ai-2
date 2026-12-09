@@ -1,16 +1,16 @@
 /**
  * HEAVIX — STEP 15-B.5.4-C.3: Cached Homepage Queries
  *
- * Per-query unstable_cache wrappers for T1 (TTL=3600s) and T2 (TTL=300s) data.
- * T3 listing queries (Q5/Q6/Q7) are NOT cached — they remain server-rendered
- * fresh on every request per Cache Contract (15-B.5.4-B).
+ * Per-query unstable_cache wrappers for T1 (TTL=3600s), T2 (TTL=300s), and
+ * public T3 listing cards (TTL=30s) with mutation-tag invalidation. The T3
+ * page-local wrappers live in src/app/page.tsx beside the shared typed select.
  *
  * Semantic equivalence: each cached function performs the EXACT same Prisma query
  * as the inline code it replaces — same predicate, same ordering, same select/include.
  * The only difference: the result is cached with TTL + tag-based invalidation.
  *
  * force-dynamic on the page is RETAINED — unstable_cache works at the data level,
- * independent of the page's dynamic setting. T3 freshness is preserved.
+ * independent of the page's dynamic setting. T3 freshness is bounded to 30 seconds and listing writes invalidate the shared tag.
  */
 
 import { unstable_cache } from 'next/cache';
@@ -300,9 +300,7 @@ export const getCachedProvinceCount = unstable_cache(
 );
 
 // ═══════════════════════════════════════════════════════════════
-// T3 QUERIES — NOT CACHED (deliberately excluded)
-// ═══════════════════════════════════════════════════════════════
-// Q5, Q6, Q7 (listing findMany), Q8 (listing count), Q11 (featured count),
-// Q12 (verified count — DEAD CODE), Q27 (hero card listings — conditional)
-// remain inline in page.tsx — fresh on every request.
+// T3 public listing cards use a short 30-second shared cache in page.tsx.
+// The cache is invalidated by home:listings on listing mutations. No full-page
+// ISR is enabled, so personalized/session-sensitive rendering is unaffected.
 // ═══════════════════════════════════════════════════════════════

@@ -27,10 +27,14 @@ describe("homepage T2 aggregate cache contract", () => {
     expect(pageSource).toContain('withHomepageQueryDiagnostics("category.active-count", getCachedActiveCategoryCount)');
   });
 
-  it("keeps the page dynamic and all freshness-sensitive listing cards uncached", () => {
+  it("keeps the page dynamic while sharing public listing-card data for 30 seconds", () => {
     expect(pageSource).toContain('export const dynamic = "force-dynamic"');
-    expect(pageSource).toContain('withHomepageQueryDiagnostics("listing.featured", () => db.listing.findMany(');
-    expect(pageSource).toContain('withHomepageQueryDiagnostics("listing.latest", () => db.listing.findMany(');
-    expect(pageSource).toContain('withHomepageQueryDiagnostics("listing.verified-section", () => db.listing.findMany(');
+    expect(pageSource).toContain("const getCachedFeaturedHomepageRows = unstable_cache(");
+    expect(pageSource).toContain("const getCachedLatestHomepageRows = unstable_cache(");
+    expect(pageSource).toContain("const getCachedVerifiedHomepageRows = unstable_cache(");
+    expect(pageSource).toContain("const getCachedHeroCardHomepageRows = unstable_cache(");
+    expect(pageSource).toContain("{ revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] }");
+    expect(pageSource).toContain('withHomepageQueryDiagnostics("listing.featured", getCachedFeaturedHomepageRows)');
+    expect(pageSource).toContain('withHomepageQueryDiagnostics("listing.latest", getCachedLatestHomepageRows)');
   });
 });
