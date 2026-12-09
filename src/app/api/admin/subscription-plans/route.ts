@@ -4,6 +4,10 @@ import { getCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/lib/authorization";
 import { checkCsrf } from "@/lib/csrf";
 import {
+  isSubscriptionPlanSchemaUnavailable,
+  SUBSCRIPTION_PLAN_SCHEMA_UNAVAILABLE_MESSAGE,
+} from "@/lib/admin/subscription-plan-schema";
+import {
   parseSubscriptionPlanInput,
   readSubscriptionPlanBody,
 } from "@/lib/admin/subscription-plan-input";
@@ -45,7 +49,14 @@ export async function GET() {
       success: true,
       plans: await Promise.all(plans.map(serialize)),
     });
-  } catch {
+  } catch (error) {
+    if (isSubscriptionPlanSchemaUnavailable(error)) {
+      return NextResponse.json(
+        { success: false, code: "SUBSCRIPTION_PLAN_SCHEMA_UNAVAILABLE", error: SUBSCRIPTION_PLAN_SCHEMA_UNAVAILABLE_MESSAGE },
+        { status: 503, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    console.error("[admin/subscription-plans] GET failed", error);
     return NextResponse.json({ success: false, error: "خطای داخلی سرور" }, { status: 500 });
   }
 }
@@ -87,6 +98,13 @@ export async function POST(req: Request) {
     if (err?.code === "P2002") {
       return NextResponse.json({ success: false, error: "کد این پلن قبلاً ثبت شده است" }, { status: 409 });
     }
+    if (isSubscriptionPlanSchemaUnavailable(err)) {
+      return NextResponse.json(
+        { success: false, code: "SUBSCRIPTION_PLAN_SCHEMA_UNAVAILABLE", error: SUBSCRIPTION_PLAN_SCHEMA_UNAVAILABLE_MESSAGE },
+        { status: 503, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    console.error("[admin/subscription-plans] POST failed", err);
     return NextResponse.json({ success: false, error: "خطای داخلی سرور" }, { status: 500 });
   }
 }
