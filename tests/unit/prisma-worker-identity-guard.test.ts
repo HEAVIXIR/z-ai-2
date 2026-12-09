@@ -334,4 +334,41 @@ describe("Prisma Worker database identity guard", () => {
     expect(transactionQueryExecutions).toBe(0);
   });
 
+  it("reuses successful root identity verification across request-scoped clients in one Worker isolate", async () => {
+    const expectedSystemIdentifier = `worker-shared-cache-${Date.now()}`;
+    const expectedDatabaseOid = "991235";
+    const createClient = () => ({
+      $queryRaw: vi.fn(async () => [{
+        system_identifier: expectedSystemIdentifier,
+        database_oid: expectedDatabaseOid,
+      }]),
+      user: {
+        findMany: vi.fn(() => lazyPrismaPromise(() => [])),
+      },
+    });
+
+    const firstClient = createClient();
+    const secondClient = createClient();
+    const firstGuarded = withIdentityGuard(
+      firstClient,
+      expectedSystemIdentifier,
+      expectedDatabaseOid,
+      "App",
+    );
+    const secondGuarded = withIdentityGuard(
+      secondClient,
+      expectedSystemIdentifier,
+      expectedDatabaseOid,
+      "App",
+    );
+
+    await firstGuarded.user.findMany();
+    await secondGuarded.user.findMany();
+
+    expect(firstClient.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(secondClient.$queryRaw).not.toHaveBeenCalled();
+    expect(firstClient.user.findMany).toHaveBeenCalledTimes(1);
+    expect(secondClient.user.findMany).toHaveBeenCalledTimes(1);
+  });
+
 });
