@@ -18,7 +18,13 @@ function safeErrorMessage(error: unknown): string {
 
 export function classifyImageProcessingError(error: unknown): ClassifiedMediaFailure {
   const message = safeErrorMessage(error);
-  if (/Image dimensions exceed the supported limit|Image dimensions could not be verified|Image could not be decoded|Input image exceeds pixel limit/i.test(message)) {
+  const invalidImagePatterns = [
+    /Image dimensions exceed the supported limit/i,
+    /Image dimensions could not be verified/i,
+    /Image could not be decoded/i,
+    /Input image exceeds pixel limit/i,
+  ];
+  if (invalidImagePatterns.some((pattern) => pattern.test(message))) {
     return {
       code: "MEDIA_IMAGE_INVALID",
       error: "تصویر نامعتبر است یا ابعاد آن بیش از حد مجاز است.",
