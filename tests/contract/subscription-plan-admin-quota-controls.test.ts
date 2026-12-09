@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const client = readFileSync("src/app/admin/subscriptions/PlansAdminClient.tsx", "utf8");
 const parser = readFileSync("src/lib/admin/subscription-plan-input.ts", "utf8");
 const api = readFileSync("src/app/api/admin/subscription-plans/route.ts", "utf8");
+const apiDetail = readFileSync("src/app/api/admin/subscription-plans/[id]/route.ts", "utf8");
 
 describe("admin subscription ordinary listing quota control", () => {
   it("keeps the ordinary monthly quota independent from featured credits", () => {
@@ -18,6 +19,14 @@ describe("admin subscription ordinary listing quota control", () => {
     expect(parser).toContain("monthlyOrdinaryListings");
     expect(api).toContain("parseSubscriptionPlanInput");
     expect(api).toContain("...plan");
+  });
+
+  it("returns a clear 503 until the Preview monthly quota column exists", () => {
+    expect(api).toContain("isSubscriptionPlanSchemaUnavailable");
+    expect(api).toContain("SUBSCRIPTION_PLAN_SCHEMA_UNAVAILABLE");
+    expect(api).toContain("status: 503");
+    expect(apiDetail).toContain("isSubscriptionPlanSchemaUnavailable");
+    expect(apiDetail).toContain("SUBSCRIPTION_PLAN_SCHEMA_UNAVAILABLE");
   });
 
   it("does not replace existing plan features or settings", () => {
