@@ -52,10 +52,12 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const slug = normalizeListingSlug((await params).slug);
-  const listing = await db.listing.findFirst({
-    where: { slug, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+  const listing = await db.listing.findUnique({
+    where: { slug },
     select: {
       id: true,
+      status: true,
+      listingType: true,
       title: true,
       shortDesc: true,
       description: true,
@@ -69,7 +71,7 @@ export async function generateMetadata({
       images: { take: 1, orderBy: [{ isPrimary: "desc" }] },
     },
   });
-  if (!listing) {
+  if (!listing || listing.status !== "PUBLISHED" || !SUPPLY_LISTING_TYPES.includes(listing.listingType as (typeof SUPPLY_LISTING_TYPES)[number])) {
     return { title: "آگهی یافت نشد", robots: { index: false, follow: false } };
   }
   const seo = await getSEO("Listing", listing.id);
@@ -104,13 +106,9 @@ export default async function ListingDetailPage({
   // Resolve the public listing before starting other Prisma operations.
   // This keeps the critical slug lookup independent of concurrent category
   // and session queries in the Cloudflare Worker request context.
-  const listing = await db.listing.findFirst({
-    // Keep the detail-page lookup aligned with generateMetadata.
-    where: {
-      slug,
-      status: "PUBLISHED",
-      listingType: { in: [...SUPPLY_LISTING_TYPES] },
-    },
+  const listing = await db.listing.findUnique({
+    // slug is unique; enforce public visibility after the unique lookup.
+    where: { slug },
     select: {
       id: true,
       slug: true,
@@ -145,7 +143,7 @@ export default async function ListingDetailPage({
     },
   });
 
-  if (!listing) {
+  if (!listing || listing.status !== "PUBLISHED" || !SUPPLY_LISTING_TYPES.includes(listing.listingType as (typeof SUPPLY_LISTING_TYPES)[number])) {
     notFound();
   }
 
