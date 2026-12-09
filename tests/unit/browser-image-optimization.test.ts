@@ -37,6 +37,35 @@ function webpFile(size: number, width: number, height: number): File {
 }
 
 describe("prepareImageForUpload", () => {
+  it("normalizes small JPEG/PNG files to browser-generated metadata-free WebP before upload", async () => {
+    const file = pngFile(1024, 32, 32);
+    const bitmap = { width: 32, height: 32, close: vi.fn() } as unknown as ImageBitmap;
+    const decode = vi.fn().mockResolvedValue(bitmap);
+    vi.stubGlobal("createImageBitmap", decode);
+
+    const context = { drawImage: vi.fn(), clearRect: vi.fn(), fillRect: vi.fn(), fillStyle: "" };
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: vi.fn(() => context),
+      toBlob: vi.fn((callback: BlobCallback) =>
+        callback(new Blob([new Uint8Array(512)], { type: "image/webp" })),
+      ),
+    } as unknown as HTMLCanvasElement;
+    vi.stubGlobal("document", { createElement: vi.fn(() => canvas) });
+
+    const result = await prepareImageForUpload(file);
+
+    expect(result.file).not.toBe(file);
+    expect(result.file.type).toBe("image/webp");
+    expect(result.compressed).toBe(true);
+    expect(result.uploadBytes).toBe(512);
+    expect(canvas.width).toBe(32);
+    expect(canvas.height).toBe(32);
+    expect(decode).toHaveBeenCalledTimes(1);
+    expect(bitmap.close).toHaveBeenCalledTimes(1);
+  });
+
   it("returns small WebP files below the cap without decoding or changing them", async () => {
     const file = webpFile(1024, 32, 32);
     const decode = vi.fn();
