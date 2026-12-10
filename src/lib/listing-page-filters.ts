@@ -5,10 +5,9 @@ import { HOMEPAGE_CACHE_TAGS } from "@/lib/homepage-cache-tags";
 /**
  * Stable metadata used by the public listings explorer.
  *
- * The listing rows and selected province/industry remain request-specific.
- * Brands, catalog categories, Iran's province index, and industry labels are
- * shared across visitors and can safely use the existing five-minute cache
- * contract. Brand/category mutations invalidate the corresponding tags.
+ * Listing rows, brand searches, and selected province/industry remain
+ * request-specific. Catalog categories, Iran's province index, and industry
+ * labels are shared across visitors and use the five-minute cache.
  */
 export const getListingPageFilterData = unstable_cache(
   async () => {
