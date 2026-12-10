@@ -197,6 +197,9 @@ export default function SellIn7RegisterForm({
       setImageError("حداکثر ۸ تصویر قابل انتخاب است.");
       return;
     }
+    if (files.length > remaining) {
+      setImageError(`فقط ${remaining} تصویر دیگر قابل افزودن است.`);
+    }
     const accepted = files.slice(0, remaining);
     const unsupported = accepted.find((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type));
     if (unsupported) {
@@ -213,11 +216,9 @@ export default function SellIn7RegisterForm({
 
   const removeCampaignImage = (imageId: string) => {
     if (campaignImages.some((image) => image.assetId)) return;
-    setCampaignImages((current) => {
-      const removed = current.find((image) => image.id === imageId);
-      if (removed) URL.revokeObjectURL(removed.previewUrl);
-      return current.filter((image) => image.id !== imageId);
-    });
+    const removed = campaignImages.find((image) => image.id === imageId);
+    if (removed) URL.revokeObjectURL(removed.previewUrl);
+    setCampaignImages((current) => current.filter((image) => image.id !== imageId));
   };
 
   const moveCampaignImage = (index: number, direction: -1 | 1) => {
@@ -715,7 +716,7 @@ export default function SellIn7RegisterForm({
               <label className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-white/10 bg-black/30 p-5 text-center transition hover:border-[#F58220]/40">
                 <ImagePlus className="mb-2 h-8 w-8 text-[#F58220]" />
                 <span className="text-sm font-bold text-white/70">انتخاب تصاویر دستگاه</span>
-                <span className="mt-1 text-[11px] text-white/40">JPG، PNG یا WebP · حداکثر ۸ تصویر · فشرده‌سازی پیش از ارسال</span>
+                <span className="mt-1 text-[11px] text-white/40">JPG، PNG یا WebP · {toFa(campaignImages.length)} از ۸ تصویر · فشرده‌سازی پیش از ارسال</span>
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
