@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/auth", () => ({
   getCurrentUser: vi.fn(async () => ({ id: "admin-user" })),
+}));
+vi.mock("@/lib/authorization", () => ({
   isAdmin: vi.fn(async () => true),
 }));
 
@@ -72,8 +74,9 @@ describe("/api/heavix/status", () => {
     process.env.HEAVIX_GITHUB_TOKEN = "test-token-12345";
     vi.resetModules();
     const auth = await import("@/lib/auth");
+    const authorization = await import("@/lib/authorization");
     vi.mocked(auth.getCurrentUser).mockResolvedValue({ id: "admin-user" } as Awaited<ReturnType<typeof auth.getCurrentUser>>);
-    vi.mocked(auth.isAdmin).mockResolvedValue(true);
+    vi.mocked(authorization.isAdmin).mockResolvedValue(true);
   });
 
   afterEach(() => {
@@ -91,6 +94,7 @@ describe("/api/heavix/status", () => {
     const data = await response.json();
 
     expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toContain("no-store");
     expect(data.cached).toBe(false);
     expect(data.stale).toBe(false);
     expect(data.tokenIdentity.login).toBe("HEAVIXIR");
@@ -140,8 +144,8 @@ describe("/api/heavix/status", () => {
   });
 
   it("rejects non-admin callers", async () => {
-    const auth = await import("@/lib/auth");
-    vi.mocked(auth.isAdmin).mockResolvedValue(false);
+    const authorization = await import("@/lib/authorization");
+    vi.mocked(authorization.isAdmin).mockResolvedValue(false);
     const fetchMock = successFetch();
     globalThis.fetch = fetchMock;
     const { GET } = await import("@/app/api/heavix/status/route");
@@ -149,6 +153,29 @@ describe("/api/heavix/status", () => {
 
     expect(response.status).toBe(403);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("falls back to public mode when the configured token is rejected", async () => {
+    let branchCalls = 0;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = input.toString();
+      if (url.includes("/branches/")) {
+        branchCalls += 1;
+        if (branchCalls === 1) return mockJSON({ message: "bad token" }, 401);
+        return mockJSON({ commit: { sha: "public-head", commit: { message: "public fallback", author: { date: "2026-12-10" } } } });
+      }
+      if (url.includes("/user")) return mockJSON({ message: "bad token" }, 401);
+      if (url.includes("/pulls?state=open")) return mockJSON([607, 606, 605, 376, 363, 366].map(mockPR));
+      return mockJSON({}, 404);
+    }) as typeof globalThis.fetch;
+    const { GET } = await import("@/app/api/heavix/status/route");
+    const response = await GET();
+    const data = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(data.tokenIdentity).toBeNull();
+    expect(data.canonical.integrationHead).toBe("public-head");
+    expect(data.warnings.join(" ")).toContain("could not be authenticated");
   });
 
   it("returns stale data with warning when GitHub is unavailable", async () => {
