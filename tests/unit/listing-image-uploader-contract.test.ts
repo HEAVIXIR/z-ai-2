@@ -11,7 +11,7 @@ describe("Listing image upload contract", () => {
     expect(source).toContain('fetch("/api/media/staging"');
     expect(source).toContain('body.append("file", prepared.file)');
     expect(source).toContain("prepareImageForUpload(source, policy.maxImageBytes)");
-    expect(source).toContain('next.tier === "FREE" ? FREE_LISTING_IMAGE_POLICY.maxImageBytes : 1 * 1024 * 1024');
+    expect(source).toContain('next.tier === "FREE" ? FREE_LISTING_IMAGE_POLICY.maxImageBytes : 1_000_000');
     expect(source).toContain("result?.url");
     expect(source).not.toContain("placeholder-");
     expect(source).toContain('accept="image/jpeg,image/png,image/webp"');
