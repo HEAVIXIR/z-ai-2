@@ -62,6 +62,7 @@ type Brand = {
 
 type CampaignImage = {
   id: string;
+  uploadId: string;
   file: File;
   previewUrl: string;
   assetId?: string;
@@ -208,6 +209,7 @@ export default function SellIn7RegisterForm({
     }
     const next = accepted.map((file) => ({
       id: crypto.randomUUID(),
+      uploadId: crypto.randomUUID().replaceAll("-", "").slice(0, 24),
       file,
       previewUrl: URL.createObjectURL(file),
     }));
@@ -295,6 +297,7 @@ export default function SellIn7RegisterForm({
           const prepared = await prepareImageForUpload(image.file, FREE_LISTING_IMAGE_POLICY.maxImageBytes);
           const formData = new FormData();
           formData.append("file", prepared.file, prepared.file.name);
+          formData.append("assetId", image.uploadId);
           formData.append("altText", image.file.name.slice(0, 120));
           const response = await fetch("/api/sell-in-7-days/uploads", {
             method: "POST",
@@ -331,7 +334,11 @@ export default function SellIn7RegisterForm({
           const expired = firstUploadError instanceof Error && firstUploadError.message === "UPLOAD_GRANT_EXPIRED";
           if (expired) {
             setUploadGrantToken(null);
-            readyImages = readyImages.map((image) => ({ ...image, assetId: undefined }));
+            readyImages = readyImages.map((image) => ({
+              ...image,
+              assetId: undefined,
+              uploadId: crypto.randomUUID().replaceAll("-", "").slice(0, 24),
+            }));
             setCampaignImages(readyImages);
             throw new Error("مجوز بارگذاری منقضی شد؛ لطفاً دوباره ثبت را انجام دهید تا تصاویر با مجوز تازه بارگذاری شوند.");
           }
