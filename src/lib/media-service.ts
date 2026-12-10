@@ -188,6 +188,8 @@ async function readAllAssets(limit = 1000): Promise<MediaAsset[]> {
 export interface UploadAssetInput {
   /** Raw uploaded bytes; callers enforce request limits before allocating. */
   file: Buffer;
+  /** Optional caller-provided 24-hex ID for safe retry of a capability upload. */
+  assetId?: string;
   uploadedBy: string | null;
   entityType?: string;
   entityId?: string;
@@ -239,7 +241,10 @@ export async function uploadAsset(input: UploadAssetInput): Promise<UploadAssetR
     return { ok: false, ...classifyImageProcessingError(error) };
   }
 
-  const assetId = randomAssetId();
+  const assetId = input.assetId ?? randomAssetId();
+  if (!/^[a-f0-9]{24}$/.test(assetId)) {
+    return { ok: false, code: "MEDIA_FILE_INVALID", error: "شناسه رسانه نامعتبر است." };
+  }
   const safeName = sanitizeFilename(optimized.ext);
   const storedAt = new Date();
   const visibility: MediaVisibility = input.visibility === "PRIVATE" ? "PRIVATE" : "PUBLIC";
