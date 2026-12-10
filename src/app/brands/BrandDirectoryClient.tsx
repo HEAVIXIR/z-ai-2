@@ -34,6 +34,8 @@ export default function BrandDirectoryClient() {
   const [country, setCountry] = useState("");
   const [type, setType] = useState("");
   const [page, setPage] = useState(1);
+  const [filtersReady, setFiltersReady] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
   const [hasNextPage, setHasNextPage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -45,15 +47,18 @@ export default function BrandDirectoryClient() {
     setType(params.get("type") ?? "");
     const requestedPage = Number.parseInt(params.get("page") ?? "1", 10);
     setPage(Number.isSafeInteger(requestedPage) ? Math.min(100, Math.max(1, requestedPage)) : 1);
+    setFiltersReady(true);
   }, []);
 
   useEffect(() => {
+    if (!filtersReady) return;
     const params = new URLSearchParams();
     if (industry) params.set("industry", industry);
     if (country) params.set("country", country);
     if (type) params.set("type", type);
     params.set("page", String(page));
-    window.history.replaceState(null, "", params.size ? "/brands?" + params.toString() : "/brands");
+    const query = params.toString();
+    window.history.replaceState(null, "", query ? "/brands?" + query : "/brands");
 
     const controller = new AbortController();
     setLoading(true);
@@ -77,7 +82,7 @@ export default function BrandDirectoryClient() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [industry, country, type, page]);
+  }, [industry, country, type, page, filtersReady, reloadToken]);
 
   const countryList = filters.countries.map((item) => item.country).filter((value): value is string => Boolean(value));
   const typeList = filters.allTypes.map((item) => item.type).filter((value): value is string => Boolean(value));
@@ -146,7 +151,7 @@ export default function BrandDirectoryClient() {
           ) : error ? (
             <div role="alert" className="rounded-3xl border border-rose-500/30 bg-[#111] p-12 text-center">
               <p className="text-sm text-rose-300">بارگذاری دایرکتوری برندها ناموفق بود.</p>
-              <button type="button" onClick={() => setPage((value) => value)} className="mt-4 rounded-full bg-[#F58220] px-5 py-2 text-xs font-bold text-white">تلاش دوباره</button>
+              <button type="button" onClick={() => setReloadToken((value) => value + 1)} className="mt-4 rounded-full bg-[#F58220] px-5 py-2 text-xs font-bold text-white">تلاش دوباره</button>
             </div>
           ) : brands.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-white/10 bg-[#111] p-12 text-center">
