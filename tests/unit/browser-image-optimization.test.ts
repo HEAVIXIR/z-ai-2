@@ -173,7 +173,7 @@ describe("prepareImageForUpload", () => {
     expect(bitmap.close).toHaveBeenCalledTimes(1);
   });
 
-  it("compresses to the free-plan 1 MiB target", async () => {
+  it("compresses to the free-plan 500 KB target", async () => {
     const file = pngFile(FREE_MAX_IMAGE_UPLOAD_BYTES + 1, 3000, 2000);
     const bitmap = { width: 3000, height: 2000, close: vi.fn() } as unknown as ImageBitmap;
     vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(bitmap));
@@ -185,8 +185,8 @@ describe("prepareImageForUpload", () => {
       getContext: vi.fn(() => context),
       toBlob: vi.fn((callback: BlobCallback, type?: string) => {
         callback(type === "image/webp"
-          ? new Blob([new Uint8Array(700 * 1024)], { type: "image/webp" })
-          : new Blob([new Uint8Array(800 * 1024)], { type: "image/jpeg" }));
+          ? new Blob([new Uint8Array(400_000)], { type: "image/webp" })
+          : new Blob([new Uint8Array(450_000)], { type: "image/jpeg" }));
       }),
     } as unknown as HTMLCanvasElement;
     vi.stubGlobal("document", { createElement: vi.fn(() => canvas) });
