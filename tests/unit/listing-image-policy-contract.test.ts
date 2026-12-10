@@ -10,9 +10,9 @@ describe("listing image subscription policy", () => {
     const shared = read("src/lib/listing-image-policy-shared.ts");
     const seed = read("prisma/seed-phase6-7-automation-monetization.ts");
     expect(shared).toContain("maxImages: 4");
-    expect(shared).toContain("maxImageBytes: 1 * 1024 * 1024");
+    expect(shared).toContain("maxImageBytes: 500_000");
     expect(shared).toContain("maxImages: 8");
-    expect(shared).toContain("maxImageBytes: 2 * 1024 * 1024");
+    expect(shared.match(/maxImageBytes: 1_000_000/g)?.length).toBe(2);
     expect(seed).toContain("maxImages: 4");
     expect(seed).toContain("maxImages: 8");
     expect(seed).toContain("۴ تصویر برای هر آگهی");
@@ -80,12 +80,29 @@ describe("listing image subscription policy", () => {
     expect(resolver).toContain('if (planCode !== "PRO" && planCode !== "PREMIUM") return FREE_LISTING_IMAGE_POLICY');
   });
 
+  it("defines a strict 500 KB BASIC cap and 1 MB cap for both paid tiers", () => {
+    const shared = read("src/lib/listing-image-policy-shared.ts");
+    const freeBlock = shared.split('tier: "FREE"')[1]?.split("};")[0] ?? "";
+    const proBlock = shared.split('tier: "PRO"')[1]?.split("};")[0] ?? "";
+    const premiumBlock = shared.split('tier: "PREMIUM"')[1]?.split("};")[0] ?? "";
+    expect(freeBlock).toContain("maxImageBytes: 500_000");
+    expect(proBlock).toContain("maxImageBytes: 1_000_000");
+    expect(premiumBlock).toContain("maxImageBytes: 1_000_000");
+  });
+
   it("enforces the same entitlement at upload and listing creation boundaries", () => {
     const staging = read("src/app/api/media/staging/route.ts");
     const listings = read("src/app/api/listings/route.ts");
     const media = read("src/lib/media-service.ts");
     const optimizer = read("src/lib/media-image-optimizer.ts");
+    const bodyLimit = read("src/lib/request-body-limit.ts");
     expect(staging).toContain("maxOutputBytes: policy.maxImageBytes");
+    expect(staging).toContain("readRequestBodyWithinLimit(request, maxRequestBytes)");
+    expect(staging).toContain("file.size > policy.maxImageBytes");
+    expect(staging).toContain("new Response(Buffer.from(requestBytes)");
+    expect(staging).not.toContain("request.formData()");
+    expect(bodyLimit).toContain("totalBytes > maxBytes");
+    expect(bodyLimit).toContain("reader.cancel()");
     expect(listings).toContain("rawImages.length > imagePolicy.maxImages");
     expect(listings).toContain("asset.size > imagePolicy.maxImageBytes");
     expect(media).toContain("optimizeImageBuffer(buffer, validation.type, input.maxOutputBytes)");

@@ -7,11 +7,12 @@ import { uploadAsset } from "@/lib/media-service";
 import { MAX_UPLOAD_BYTES } from "@/lib/upload-security";
 import { getListingImagePolicy } from "@/lib/listing-image-policy";
 import { getMediaUploadHttpStatus } from "@/lib/media-error-classification";
+import { readRequestBodyWithinLimit } from "@/lib/request-body-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_UPLOAD_REQUEST_BYTES = MAX_UPLOAD_BYTES + 256 * 1024;
+const MULTIPART_OVERHEAD_BYTES = 256 * 1024;
 
 /** GET /api/media/staging — authenticated image entitlement for the uploader UI. */
 export async function GET() {
@@ -55,29 +56,61 @@ export async function POST(request: Request) {
   const rate = enforceRateLimit(user.id, UPLOAD);
   if (!rate.ok) return rate.response;
 
-  const contentLength = request.headers.get("content-length");
-  if (contentLength !== null) {
-    const declaredBytes = Number(contentLength);
-    if (
-      !Number.isFinite(declaredBytes) ||
-      declaredBytes < 0 ||
-      declaredBytes > MAX_UPLOAD_REQUEST_BYTES
-    ) {
-      return NextResponse.json({ error: "حجم درخواست بیش از حد مجاز است." }, { status: 413 });
-    }
-  }
-
   let uploadStage = "listing-image-policy";
   try {
     const policy = await getListingImagePolicy(user.id);
+    const maxRequestBytes = Math.min(
+      MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES,
+      policy.maxImageBytes + MULTIPART_OVERHEAD_BYTES,
+    );
+
+    const contentLength = request.headers.get("content-length");
+    if (contentLength !== null) {
+      const declaredBytes = Number(contentLength);
+      if (!Number.isFinite(declaredBytes) || declaredBytes < 0 || declaredBytes > maxRequestBytes) {
+        return NextResponse.json({ error: "حجم درخواست بیش از حد مجاز است." }, { status: 413 });
+      }
+    }
+
+    // Content-Length is optional and cannot be trusted. Bound the actual stream
+    // before parsing multipart data or allocating the uploaded file.
+    uploadStage = "multipart-body-limit";
+    let requestBytes: Uint8Array | null;
+    try {
+      requestBytes = await readRequestBodyWithinLimit(request, maxRequestBytes);
+    } catch {
+      return NextResponse.json(
+        { error: "بدنهٔ درخواست بارگذاری معتبر نیست." },
+        { status: 400, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    if (!requestBytes) {
+      return NextResponse.json(
+        { error: "حجم درخواست بیش از حد مجاز است." },
+        { status: 413, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+
     uploadStage = "multipart-form-data";
-    const formData = await request.formData();
+    let formData: FormData;
+    try {
+      formData = await new Response(Buffer.from(requestBytes), { headers: request.headers }).formData();
+    } catch {
+      return NextResponse.json(
+        { error: "ساختار فرم بارگذاری تصویر معتبر نیست." },
+        { status: 400, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+
     const file = formData.get("file");
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "فایل ارسال نشده است." }, { status: 400 });
     }
-    if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
-      return NextResponse.json({ error: "حجم فایل خالی یا بیش از حد مجاز است." }, { status: 413 });
+    if (file.size <= 0 || file.size > policy.maxImageBytes) {
+      return NextResponse.json(
+        { error: "هر تصویر باید پیش از ارسال در سقف حجم مجاز پلن فشرده شود." },
+        { status: 413 },
+      );
     }
 
     const requestedEntityType = formData.get("entityType")?.toString() || "Listing";
