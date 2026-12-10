@@ -99,6 +99,7 @@ function serializeApp(a: any, attributeMap: Map<string, any> = new Map()) {
   return {
     id: a.id,
     listingId: a.listingId ?? null,
+    mediaAssetIds: Array.isArray(a.mediaAssetIds) ? a.mediaAssetIds.filter((id: unknown) => typeof id === "string").slice(0, 8) : [],
     technicalAttributes,
     trackingCode: a.trackingCode,
     sellerName: a.sellerName,
