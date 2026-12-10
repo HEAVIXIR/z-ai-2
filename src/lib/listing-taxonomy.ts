@@ -146,6 +146,108 @@ export async function getListingTaxonomy(): Promise<ListingTaxonomyPayload> {
   return readListingTaxonomy();
 }
 
+export type HeaderCatalogChild = {
+  id: string;
+  name: string;
+  nameEn: string | null;
+  slug: string;
+  icon: string | null;
+  children?: Array<{
+    id: string;
+    name: string;
+    nameEn: string | null;
+    slug: string;
+    icon: string | null;
+  }>;
+};
+
+export type HeaderCatalogRoot = {
+  id: string;
+  name: string;
+  nameEn: string | null;
+  slug: string;
+  icon: string | null;
+  imageUrl: string | null;
+  sortOrder: number;
+  children: HeaderCatalogChild[];
+};
+
+/**
+ * The global header needs only the catalog tree. Keep its narrow query and
+ * tree-building work in the shared tagged cache so every page does not repeat
+ * the category query and Map construction on each Worker request.
+ */
+const readHeaderCatalogRoots = unstable_cache(
+  async (): Promise<HeaderCatalogRoot[]> => {
+    const categories = await db.category.findMany({
+      where: { active: true, layer: "CATALOG", level: { lte: 2 } },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        nameEn: true,
+        slug: true,
+        icon: true,
+        imageUrl: true,
+        layer: true,
+        level: true,
+        parentId: true,
+        sortOrder: true,
+      },
+    });
+
+    type HeaderNode = (typeof categories)[number] & { children: HeaderNode[] };
+    const nodes = new Map<string, HeaderNode>();
+    for (const category of categories) {
+      nodes.set(category.id, { ...category, children: [] });
+    }
+
+    const roots: HeaderNode[] = [];
+    for (const category of categories) {
+      const node = nodes.get(category.id)!;
+      if (category.parentId && nodes.has(category.parentId)) {
+        nodes.get(category.parentId)!.children.push(node);
+      } else if (category.level === 0) {
+        roots.push(node);
+      }
+    }
+
+    return roots.map((root) => ({
+      id: root.id,
+      name: root.name,
+      nameEn: root.nameEn,
+      slug: root.slug,
+      icon: root.icon,
+      imageUrl: root.imageUrl,
+      sortOrder: root.sortOrder,
+      children: root.children.map((child) => ({
+        id: child.id,
+        name: child.name,
+        nameEn: child.nameEn,
+        slug: child.slug,
+        icon: child.icon,
+        ...(root.slug === "machinery" && child.children.length > 0
+          ? {
+              children: child.children.map((grandchild) => ({
+                id: grandchild.id,
+                name: grandchild.name,
+                nameEn: grandchild.nameEn,
+                slug: grandchild.slug,
+                icon: grandchild.icon,
+              })),
+            }
+          : {}),
+      })),
+    }));
+  },
+  ["header-catalog-taxonomy-v1"],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.categories] },
+);
+
+export async function getHeaderCatalogRoots(): Promise<HeaderCatalogRoot[]> {
+  return readHeaderCatalogRoots();
+}
+
 
 export type ListingCategoryPathNode = ListingTaxonomyChild & {
   children: ListingTaxonomyChild[];
