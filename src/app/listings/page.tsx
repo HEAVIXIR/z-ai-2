@@ -100,7 +100,8 @@ export default async function ListingsPage({
 
   // HBR Taxonomy V1.1 — only CATALOG categories in the filter sidebar.
   // Resolve Iran for the province cascade.
-  const [filterData, industryCategoryRows, selectedProvince] = await Promise.all([
+  const normalizedBrandSearch = sp.brand?.trim().slice(0, 100) ?? "";
+  const [filterData, industryCategoryRows, selectedProvince, brandMatches] = await Promise.all([
     getListingPageFilterData(),
     sp.industry
       ? db.categoryApplicationIndustry.findMany({
@@ -122,8 +123,23 @@ export default async function ListingsPage({
           },
         })
       : Promise.resolve(null),
+    normalizedBrandSearch
+      ? db.brand.findMany({
+          where: {
+            active: true,
+            OR: [
+              { id: normalizedBrandSearch },
+              { slug: normalizedBrandSearch },
+              { name: { contains: normalizedBrandSearch, mode: "insensitive" } },
+            ],
+          },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true, slug: true },
+          take: 200,
+        })
+      : Promise.resolve([] as { id: string; name: string; slug: string }[]),
   ]);
-  const { allBrands, allActiveCategories, iran, allIndustries } = filterData;
+  const { allActiveCategories, iran, allIndustries } = filterData;
 
   const catalogCategories = allActiveCategories
     .filter((category) => category.layer === "CATALOG")
@@ -274,9 +290,8 @@ export default async function ListingsPage({
     );
     if (cat) where.categoryId = cat.id;
   }
-  if (sp.brand) {
-    const brand = allBrands.find((b) => b.slug === sp.brand || b.id === sp.brand);
-    if (brand) where.brandId = brand.id;
+  if (normalizedBrandSearch) {
+    where.brandId = { in: brandMatches.map((brand) => brand.id) };
   }
   if (sp.yearFrom) where.year = { gte: Number(sp.yearFrom) };
   if (sp.yearTo) {
@@ -446,9 +461,9 @@ export default async function ListingsPage({
     const c = catalogCategories.find((x) => x.slug === sp.category || x.id === sp.category);
     if (c) activeFilters.push({ label: c.name, key: "category" });
   }
-  if (sp.brand) {
-    const b = allBrands.find((x) => x.slug === sp.brand || x.id === sp.brand);
-    if (b) activeFilters.push({ label: b.name, key: "brand" });
+  if (normalizedBrandSearch) {
+    const exactBrand = brandMatches.find((brand) => brand.slug === normalizedBrandSearch || brand.id === normalizedBrandSearch);
+    activeFilters.push({ label: `برند: ${exactBrand?.name ?? normalizedBrandSearch}`, key: "brand" });
   }
   if (sp.featured === "true") activeFilters.push({ label: "ویژه", key: "featured" });
   if (txKey) {
@@ -597,18 +612,16 @@ export default async function ListingsPage({
                 {/* Brand */}
                 <div className="mb-5">
                   <label className="mb-1.5 block text-[11px] font-bold text-white/60">برند</label>
-                  <select
+                  <input
+                    type="search"
                     name="brand"
                     defaultValue={sp.brand ?? ""}
-                    className="h-10 w-full rounded-lg border border-white/10 bg-black/50 px-3 text-xs text-white outline-none transition focus:border-[#F58220]"
-                  >
-                    <option value="">همه</option>
-                    {allBrands.map((b) => (
-                      <option key={b.id} value={b.slug}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
+                    maxLength={100}
+                    placeholder="نام کامل یا بخشی از نام برند"
+                    autoComplete="off"
+                    className="h-10 w-full rounded-lg border border-white/10 bg-black/50 px-3 text-xs text-white outline-none transition placeholder:text-white/30 focus:border-[#F58220]"
+                  />
+                  <p className="mt-1 text-[10px] text-white/35">جستجو در تمام برندهای فعال</p>
                 </div>
 
                 {/* Province (cascading from Iran) */}
