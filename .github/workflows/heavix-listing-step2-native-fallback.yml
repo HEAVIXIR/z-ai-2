@@ -1,0 +1,76 @@
+name: HEAVIX Listing Step 2 Native Fallback Acceptance
+
+on:
+  pull_request:
+    branches:
+      - integration/preview-readiness-workerd-2026-11-15
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+    paths:
+      - src/app/listings/new/page.tsx
+      - src/app/listings/new/NewListingWizard.tsx
+      - src/components/listings/CascadingCategoryPicker.tsx
+      - src/lib/listing-taxonomy.ts
+      - .github/scripts/listing-wizard-native-fallback.mjs
+  workflow_dispatch:
+    inputs:
+      preview_url:
+        description: "Optional exact HEAVIX Preview Worker URL"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heavix-listing-step2-native-fallback-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  no-hydration-browser-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Derive the exact branch Preview URL
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          PREVIEW_URL_INPUT: ${{ inputs.preview_url }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PREVIEW_URL_INPUT" ]; then
+            echo "HEAVIX_PREVIEW_URL=$PREVIEW_URL_INPUT" >> "$GITHUB_ENV"
+          elif [ -n "$HEAD_REF" ]; then
+            slug="$(printf '%s' "$HEAD_REF" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9-]+/-/g; s/-+/-/g; s/^-//; s/-$//')"
+            test -n "$slug"
+            echo "HEAVIX_EXPECTED_PREVIEW_SLUG=$slug" >> "$GITHUB_ENV"
+            echo "HEAVIX_PREVIEW_URL=https://${slug}-heavix-preview.heavixir.workers.dev" >> "$GITHUB_ENV"
+          else
+            echo "HEAVIX_PREVIEW_URL=https://heavix-preview.heavixir.workers.dev" >> "$GITHUB_ENV"
+          fi
+      - name: Install pinned Playwright outside the repository
+        run: |
+          mkdir -p "$RUNNER_TEMP/heavix-playwright"
+          npm install --prefix "$RUNNER_TEMP/heavix-playwright" --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/heavix-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify native category selection without JavaScript
+        env:
+          PLAYWRIGHT_INSTALL_DIR: ${{ runner.temp }}/heavix-playwright/node_modules
+        run: node .github/scripts/listing-wizard-native-fallback.mjs
+      - name: Upload native fallback report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: heavix-listing-step2-native-fallback
+          path: artifacts/listing-wizard-native-fallback/
+          if-no-files-found: warn
+          retention-days: 7
