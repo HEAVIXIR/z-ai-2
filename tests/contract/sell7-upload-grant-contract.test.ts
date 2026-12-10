@@ -53,6 +53,10 @@ describe("Sell7 private upload grant contract", () => {
     expect(upload).toContain("readCapabilityToken(request)");
     expect(upload).toContain("SELL_IN_7_DAYS_UPLOAD");
     expect(upload).toContain("readRequestBodyWithinLimit(request, MAX_REQUEST_BYTES)");
+    expect(upload).toContain('formData.get("assetId")');
+    expect(upload).toContain("getAsset(requestedAssetId)");
+    expect(upload).toContain("assetId: requestedAssetId");
+    expect(upload).toContain("idempotent: true");
     expect(upload).not.toContain("request.formData()");
     expect(upload).toContain("uploadCount: { lt:");
     expect(upload).toContain('uploadedBy: grant.id');
@@ -64,6 +68,12 @@ describe("Sell7 private upload grant contract", () => {
     expect(upload).toContain("file.size > SELL7_UPLOAD_MAX_IMAGE_BYTES");
     expect(bodyLimit).toContain("totalBytes > maxBytes");
     expect(bodyLimit).toContain("reader.cancel()");
+    const media = read("src/lib/media-service.ts");
+    const form = read("src/app/sell-in-7-days/register/RegisterForm.tsx");
+    expect(media).toContain("assetId?: string");
+    expect(media).toContain("input.assetId ?? randomAssetId()");
+    expect(form).toContain("uploadId: crypto.randomUUID().replaceAll");
+    expect(form).toContain('formData.append("assetId", image.uploadId)');
     expect(upload).not.toContain("getCurrentUser");
   });
 
