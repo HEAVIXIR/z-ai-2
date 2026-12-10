@@ -298,6 +298,7 @@ export async function POST(req: NextRequest) {
       !asset ||
       asset.status !== "STAGED" ||
       asset.visibility !== "PRIVATE" ||
+      asset.uploadedBy !== uploadGrant.id ||
       asset.entityType !== "SellIn7DaysUploadGrant" ||
       asset.entityId !== uploadGrant.id ||
       asset.size <= 0 ||
