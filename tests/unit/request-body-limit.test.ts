@@ -43,7 +43,7 @@ describe("bounded request body reader", () => {
 
     const bytes = await readRequestBodyWithinLimit(request, 1024);
     expect(bytes).not.toBeNull();
-    const parsed = await new Response(bytes, { headers: request.headers }).formData();
+    const parsed = await new Response(Buffer.from(bytes!), { headers: request.headers }).formData();
     expect(parsed.get("assetId")).toBe("0123456789abcdef01234567");
     const file = parsed.get("file");
     expect(file).toBeInstanceOf(File);
