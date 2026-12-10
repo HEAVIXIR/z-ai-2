@@ -1,0 +1,32 @@
+const RETRYABLE_DATABASE_IDENTITY_CODES = new Set([
+  "08P01", // protocol violation / server connection reset
+  "08000", // connection exception
+  "08001", // unable to establish connection
+  "08003", // connection does not exist
+  "08004", // server rejected connection
+  "08006", // connection failure
+  "08007", // transaction resolution unknown
+  "57P01", // admin shutdown
+  "57P02", // crash shutdown
+  "57P03", // cannot connect now
+]);
+
+/** Read SQLSTATE from Prisma/adapter errors without inspecting or logging secrets. */
+export function getDatabaseIdentityErrorCode(error: unknown): string | undefined {
+  const seen = new Set<object>();
+  let current: unknown = error;
+  for (let depth = 0; depth < 4 && current && typeof current === "object" && !seen.has(current); depth += 1) {
+    seen.add(current);
+    if ("code" in current) {
+      const code = (current as { code?: unknown }).code;
+      if (typeof code === "string" && /^[A-Z0-9_]{1,32}$/.test(code)) return code;
+    }
+    current = "cause" in current ? (current as { cause?: unknown }).cause : undefined;
+  }
+  return undefined;
+}
+
+export function isRetryableDatabaseIdentityError(error: unknown): boolean {
+  const code = getDatabaseIdentityErrorCode(error);
+  return Boolean(code && RETRYABLE_DATABASE_IDENTITY_CODES.has(code));
+}
