@@ -5,12 +5,21 @@ describe("HEAVIX listings explorer performance contract", () => {
   const page = readFileSync("src/app/listings/page.tsx", "utf8");
   const filterData = readFileSync("src/lib/listing-page-filters.ts", "utf8");
 
-  it("loads shared brand/category/location/industry metadata through the tagged cache", () => {
+  it("loads shared category/location/industry metadata through the tagged cache", () => {
     expect(page).toContain("getListingPageFilterData()");
     expect(filterData).toContain("unstable_cache");
     expect(filterData).toContain("revalidate: 300");
-    expect(filterData).toContain("HOMEPAGE_CACHE_TAGS.brands");
     expect(filterData).toContain("HOMEPAGE_CACHE_TAGS.categories");
+  });
+
+  it("searches brands on demand instead of sending hundreds of options in initial HTML", () => {
+    expect(page).toContain('type="search"');
+    expect(page).toContain('name="brand"');
+    expect(page).toContain("normalizedBrandSearch");
+    expect(page).toContain("db.brand.findMany");
+    expect(page).toContain('name: { contains: normalizedBrandSearch, mode: "insensitive" }');
+    expect(page).not.toContain("allBrands");
+    expect(filterData).not.toContain("db.brand.findMany");
   });
 
   it("selects only the fields rendered by listing cards", () => {
@@ -64,7 +73,7 @@ describe("HEAVIX listings explorer performance contract", () => {
     expect(page).toContain("function isListingSearchParam");
     expect(page).toContain("function copyListingSearchParams");
     expect(page).toContain("if (!isListingSearchParam(key)");
-    expect(page).toContain("copyListingSearchParams(params, sp)");
-    expect(page).toContain('new Set(["transaction", "type"])');
+    expect(page).toContain('copyListingSearchParams(params, sp, new Set(["page"]))');
+    expect(page).toContain('new Set(["transaction", "type", "page"])');
   });
 });
