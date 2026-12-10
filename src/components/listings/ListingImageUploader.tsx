@@ -44,8 +44,8 @@ export default function ListingImageUploader({
   const [policyError, setPolicyError] = useState<string | null>(null);
   const [policyRetryKey, setPolicyRetryKey] = useState(0);
   const maxImages = policy.maxImages;
-  const maxImageSizeLabel = policy.maxImageBytes < 1024 * 1024
-    ? `${Math.round(policy.maxImageBytes / 1024)} کیلوبایت`
+  const maxImageSizeLabel = policy.maxImageBytes < 1_000_000
+    ? `${Math.round(policy.maxImageBytes / 1000)} کیلوبایت`
     : "۱ مگابایت";
 
   useEffect(() => {
@@ -77,7 +77,7 @@ export default function ListingImageUploader({
                 : FREE_LISTING_IMAGE_POLICY.maxListings,
           maxImages: Math.min(8, Math.max(1, next.maxImages)),
           maxImageBytes: Math.min(
-            next.tier === "FREE" ? FREE_LISTING_IMAGE_POLICY.maxImageBytes : 1 * 1024 * 1024,
+            next.tier === "FREE" ? FREE_LISTING_IMAGE_POLICY.maxImageBytes : 1_000_000,
             Math.max(1, next.maxImageBytes),
           ),
           monthlyOrdinaryListings: Math.max(0, Number(next.monthlyOrdinaryListings ?? (
