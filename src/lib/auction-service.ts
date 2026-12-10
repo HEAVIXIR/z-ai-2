@@ -249,6 +249,7 @@ export async function placeBid(
     bid: { id: string; amount: bigint; createdAt: Date; isWinning: boolean };
     minimumNextBid: bigint;
     previousHigh: bigint;
+    requiredMinimum: bigint;
   } | null = null;
 
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -322,6 +323,7 @@ export async function placeBid(
         return {
           bid,
           previousHigh: currentHighest,
+          requiredMinimum: minNext,
           minimumNextBid: amt + auction.minIncrement,
         };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -350,7 +352,7 @@ export async function placeBid(
       bidderId,
       amount: amt.toString(),
       previousHigh: committed.previousHigh.toString(),
-      minNext: (committed.previousHigh).toString(),
+      minNext: committed.requiredMinimum.toString(),
       isWinning: true,
     },
     reason: `پیشنهاد ${amt.toString()} تومان برای مزایده ${auctionId}`,
