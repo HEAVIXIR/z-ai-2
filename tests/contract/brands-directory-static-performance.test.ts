@@ -22,7 +22,9 @@ describe("public brand directory Free-tier performance contract", () => {
     expect(client).toContain("setReloadToken");
     expect(api).toContain("getCachedBrandDirectoryRows");
     expect(api).toContain("getCachedBrandDirectoryFilters");
-    expect(api).toContain("BRANDS_DIRECTORY_PAGE_SIZE + 1");
+    expect(api).toContain("BRANDS_DIRECTORY_PAGE_SIZE");
+    const cache = read("src/lib/brands-directory-cache.ts");
+    expect(cache).toContain("take: BRANDS_DIRECTORY_PAGE_SIZE + 1");
     expect(api).toContain("s-maxage=300");
   });
 
