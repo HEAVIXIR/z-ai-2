@@ -21,7 +21,7 @@ function mockPR(number: number): Record<string, unknown> {
     number,
     title: `PR #${number}`,
     state: "open",
-    draft: number === 607 || number === 606 || number === 605,
+    draft: [611, 610, 608, 607, 606, 605, 340].includes(number),
     merged: false,
     head: { sha: `sha-${number}` },
     mergeable_state: "clean",
@@ -58,7 +58,7 @@ function publicFetch(): typeof globalThis.fetch {
       return mockJSON({ commit: { sha: "public-head", commit: { message: "public preview", author: { date: "2026-12-10T09:00:00Z" } } } });
     }
     if (url.includes("/pulls?state=open")) {
-      return mockJSON([607, 606, 605, 376, 363, 366].map(mockPR));
+      return mockJSON([611, 610, 608, 607, 606, 605, 376, 363, 366, 340].map(mockPR));
     }
     return mockJSON({}, 404);
   }) as typeof globalThis.fetch;
@@ -99,7 +99,7 @@ describe("/api/heavix/status", () => {
     expect(data.stale).toBe(false);
     expect(data.tokenIdentity.login).toBe("HEAVIXIR");
     expect(data.canonical.integrationHead).toBe("abc123");
-    expect(data.prs.map((pr: { number: number }) => pr.number)).toEqual([607, 606, 605, 376, 363, 366]);
+    expect(data.prs.map((pr: { number: number }) => pr.number)).toEqual([611, 610, 608, 607, 606, 605, 376, 363, 366, 340]);
   });
 
   it("returns cached data within TTL without additional GitHub calls", async () => {
@@ -126,7 +126,7 @@ describe("/api/heavix/status", () => {
 
     expect(response.status).toBe(200);
     expect(data.tokenIdentity).toBeNull();
-    expect(data.prs).toHaveLength(6);
+    expect(data.prs).toHaveLength(10);
     expect(data.prs[0].checkRuns).toEqual([]);
     expect(data.warnings.join(" ")).toContain("not configured");
   });
@@ -165,7 +165,7 @@ describe("/api/heavix/status", () => {
         return mockJSON({ commit: { sha: "public-head", commit: { message: "public fallback", author: { date: "2026-12-10" } } } });
       }
       if (url.includes("/user")) return mockJSON({ message: "bad token" }, 401);
-      if (url.includes("/pulls?state=open")) return mockJSON([607, 606, 605, 376, 363, 366].map(mockPR));
+      if (url.includes("/pulls?state=open")) return mockJSON([611, 610, 608, 607, 606, 605, 376, 363, 366, 340].map(mockPR));
       return mockJSON({}, 404);
     }) as typeof globalThis.fetch;
     const { GET } = await import("@/app/api/heavix/status/route");
@@ -196,7 +196,7 @@ describe("/api/heavix/status", () => {
     expect(Number.parseInt(data.cacheAge, 10)).toBeGreaterThanOrEqual(301);
   });
 
-  it("returns stale data for both GitHub 403 and 429 rate limits", async () => {
+  it.each([403, 429])("returns stale data when GitHub responds with %i", async (status) => {
     vi.useFakeTimers();
     const start = Date.now();
     vi.setSystemTime(start);
@@ -204,7 +204,7 @@ describe("/api/heavix/status", () => {
     const { GET } = await import("@/app/api/heavix/status/route");
     await GET();
     vi.setSystemTime(start + 301_000);
-    globalThis.fetch = vi.fn(async () => mockJSON({ message: "rate limited" }, 429)) as typeof globalThis.fetch;
+    globalThis.fetch = vi.fn(async () => mockJSON({ message: "rate limited" }, status)) as typeof globalThis.fetch;
     const response = await GET();
     const data = await response.json();
 
