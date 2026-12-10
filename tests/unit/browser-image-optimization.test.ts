@@ -93,7 +93,7 @@ describe("prepareImageForUpload", () => {
 
   it("downscales high-resolution photos even when their byte size is already below the plan cap", async () => {
     const file = pngFile(93_647, 4000, 3000);
-    const bitmap = { width: 4000, height: 3000, close: vi.fn() } as unknown as ImageBitmap;
+    const bitmap = { width: 1920, height: 1440, close: vi.fn() } as unknown as ImageBitmap;
     vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(bitmap));
 
     const context = { drawImage: vi.fn(), clearRect: vi.fn(), fillRect: vi.fn(), fillStyle: "" };
@@ -147,7 +147,7 @@ describe("prepareImageForUpload", () => {
 
   it("falls back to JPEG when WebP encoding is unavailable", async () => {
     const file = pngFile(MAX_IMAGE_UPLOAD_BYTES + 1, 3000, 2000);
-    const bitmap = { width: 3000, height: 2000, close: vi.fn() } as unknown as ImageBitmap;
+    const bitmap = { width: 1920, height: 1280, close: vi.fn() } as unknown as ImageBitmap;
     vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(bitmap));
 
     const context = { drawImage: vi.fn(), clearRect: vi.fn(), fillRect: vi.fn(), fillStyle: "" };
@@ -199,7 +199,7 @@ describe("prepareImageForUpload", () => {
   });
 
   it("rejects oversized dimensions before browser decoding", async () => {
-    const file = pngFile(MAX_IMAGE_UPLOAD_BYTES + 1, 6001, 1);
+    const file = pngFile(MAX_IMAGE_UPLOAD_BYTES + 1, 12001, 1);
     const decode = vi.fn();
     vi.stubGlobal("createImageBitmap", decode);
 
@@ -207,13 +207,52 @@ describe("prepareImageForUpload", () => {
     expect(decode).not.toHaveBeenCalled();
   });
 
-  it("matches the server decoded-pixel limit before browser decoding", async () => {
-    const file = pngFile(MAX_IMAGE_UPLOAD_BYTES + 1, 4000, 3200);
+  it("downscales a 12 MP+ phone photo before it reaches the Workerd image sanitizer", async () => {
+    const file = pngFile(MAX_IMAGE_UPLOAD_BYTES + 1, 4032, 3024);
+    const bitmap = { width: 1920, height: 1440, close: vi.fn() } as unknown as ImageBitmap;
+    const decode = vi.fn().mockResolvedValue(bitmap);
+    vi.stubGlobal("createImageBitmap", decode);
+
+    const context = { drawImage: vi.fn(), clearRect: vi.fn(), fillRect: vi.fn(), fillStyle: "" };
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: vi.fn(() => context),
+      toBlob: vi.fn((callback: BlobCallback) =>
+        callback(new Blob([new Uint8Array(1024)], { type: "image/webp" })),
+      ),
+    } as unknown as HTMLCanvasElement;
+    vi.stubGlobal("document", { createElement: vi.fn(() => canvas) });
+
+    const result = await prepareImageForUpload(file);
+
+    expect(result.compressed).toBe(true);
+    expect(result.file.type).toBe("image/webp");
+    expect(decode).toHaveBeenCalledWith(file, {
+      resizeWidth: 1920,
+      resizeHeight: 1440,
+      resizeQuality: "high",
+    });
+    expect(canvas.width).toBe(1920);
+    expect(canvas.height).toBe(1440);
+    expect(bitmap.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects images above the bounded 48 MP source-pixel limit before browser decoding", async () => {
+    const file = pngFile(MAX_IMAGE_UPLOAD_BYTES + 1, 8000, 6001);
     const decode = vi.fn();
     vi.stubGlobal("createImageBitmap", decode);
 
     await expect(prepareImageForUpload(file)).rejects.toThrow("ابعاد تصویر بیش از حد مجاز است.");
     expect(decode).not.toHaveBeenCalled();
+  });
+
+  it("does not full-decode a 12 MP+ image in the legacy browser fallback", async () => {
+    const file = pngFile(MAX_IMAGE_UPLOAD_BYTES + 1, 4000, 3200);
+    vi.stubGlobal("createImageBitmap", undefined);
+    vi.stubGlobal("Image", undefined);
+
+    await expect(prepareImageForUpload(file)).rejects.toThrow("برای کوچک‌سازی ایمن");
   });
 
   it("refuses oversized animated PNGs rather than flattening animation", async () => {
