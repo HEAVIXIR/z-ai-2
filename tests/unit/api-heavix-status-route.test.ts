@@ -5,6 +5,8 @@ vi.mock("@/lib/auth", () => ({
   isAdmin: vi.fn(async () => true),
 }));
 
+type FetchMock = typeof globalThis.fetch & { mock: { calls: unknown[] } };
+
 function mockJSON(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -32,7 +34,7 @@ function mockPR(number: number): Record<string, unknown> {
   };
 }
 
-function successFetch(): typeof globalThis.fetch {
+function successFetch(): FetchMock {
   return vi.fn(async (input: RequestInfo | URL) => {
     const url = input.toString();
     if (url.includes("/user")) return mockJSON({ login: "HEAVIXIR", type: "User" });
@@ -44,7 +46,7 @@ function successFetch(): typeof globalThis.fetch {
     if (url.includes("/reviews")) return mockJSON([]);
     if (url.includes("/check-runs")) return mockJSON({ check_runs: [] });
     return mockJSON({});
-  }) as typeof globalThis.fetch;
+  }) as unknown as FetchMock;
 }
 
 function publicFetch(): typeof globalThis.fetch {
