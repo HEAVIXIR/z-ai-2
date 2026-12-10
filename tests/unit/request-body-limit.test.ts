@@ -34,20 +34,22 @@ describe("bounded request body reader", () => {
     expect(cancelled).toBe(true);
   });
 
+
   it("preserves multipart form fields when the bounded bytes are parsed", async () => {
     const form = new FormData();
+    form.append("assetId", "0123456789abcdef01234567");
     form.append("file", new File([new Uint8Array([1, 2, 3])], "sample.jpg", { type: "image/jpeg" }));
     const request = new Request("https://example.test/upload", { method: "POST", body: form });
 
     const bytes = await readRequestBodyWithinLimit(request, 1024);
     expect(bytes).not.toBeNull();
     const parsed = await new Response(Buffer.from(bytes!), { headers: request.headers }).formData();
+    expect(parsed.get("assetId")).toBe("0123456789abcdef01234567");
     const file = parsed.get("file");
     expect(file).toBeInstanceOf(File);
     expect((file as File).size).toBe(3);
   });
-
-  it("returns an empty byte array for a request without a body", async () => {
+\n  it("returns an empty byte array for a request without a body", async () => {
     const request = new Request("https://example.test/upload", { method: "POST" });
     await expect(readRequestBodyWithinLimit(request, 0)).resolves.toEqual(new Uint8Array(0));
   });
