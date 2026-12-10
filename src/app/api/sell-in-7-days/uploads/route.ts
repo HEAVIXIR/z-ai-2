@@ -140,7 +140,7 @@ export async function POST(request: NextRequest) {
   // The browser keeps this ID for the lifetime of the selected image. If B2
   // committed the object but the response was lost, return the existing
   // grant-owned asset instead of reserving another upload slot.
-  let existingAsset;
+  let existingAsset: Awaited<ReturnType<typeof getAsset>>;
   try {
     existingAsset = await getAsset(requestedAssetId);
   } catch {
