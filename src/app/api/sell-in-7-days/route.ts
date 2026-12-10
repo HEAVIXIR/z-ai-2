@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { toEnDigits } from "@/lib/format";
 import { parseBig, parseNumber } from "@/lib/api-helpers";
@@ -9,6 +8,7 @@ import { SELL_IN_7_DAYS_CREATE, SELL_IN_7_DAYS_TRACK } from "@/lib/rate-limit-pr
 import { getClientIp, rateLimitKey } from "@/lib/request-context";
 import { validateListingAttributeValues } from "@/lib/listing-attributes";
 import { getAsset } from "@/lib/media-service";
+import { hashSell7UploadCapabilityToken, isSell7UploadCapabilityToken, SELL7_UPLOAD_MAX_IMAGE_BYTES, SELL7_UPLOAD_MAX_IMAGES } from "@/lib/sell7-upload-grant";
 import {
   createSellIn7DaysTrackingCode,
   toPublicSellIn7DaysTracking,
@@ -211,7 +211,7 @@ export async function POST(req: NextRequest) {
     typeof body.uploadGrantToken === "string" ? body.uploadGrantToken : "";
   const assetIds = Array.isArray(body.assetIds) ? body.assetIds : [];
   if (
-    !/^[A-Za-z0-9_-]{43}$/.test(uploadGrantToken) ||
+    !isSell7UploadCapabilityToken(uploadGrantToken) ||
     assetIds.length < 3 ||
     assetIds.length > 8 ||
     assetIds.some((id: unknown) => typeof id !== "string" || !/^[a-f0-9]{24}$/.test(id)) ||
@@ -223,7 +223,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const tokenHash = createHash("sha256").update(uploadGrantToken).digest("hex");
+  const tokenHash = hashSell7UploadCapabilityToken(uploadGrantToken);
   let uploadGrant;
   try {
     uploadGrant = await db.sellIn7DaysUploadGrant.findUnique({
@@ -276,7 +276,7 @@ export async function POST(req: NextRequest) {
   }
   if (
     uploadGrant.uploadCount !== assetIds.length ||
-    assetIds.length > Math.min(8, uploadGrant.maxUploads)
+    assetIds.length > Math.min(SELL7_UPLOAD_MAX_IMAGES, uploadGrant.maxUploads)
   ) {
     return NextResponse.json(
       { error: "تعداد تصاویر بارگذاری‌شده با فهرست تصاویر انتخابی مطابقت ندارد." },
@@ -302,7 +302,7 @@ export async function POST(req: NextRequest) {
       asset.entityType !== "SellIn7DaysUploadGrant" ||
       asset.entityId !== uploadGrant.id ||
       asset.size <= 0 ||
-      asset.size > 500_000 ||
+      asset.size > SELL7_UPLOAD_MAX_IMAGE_BYTES ||
       !asset.relativePath.includes("/staging/")
     )
   ) {
