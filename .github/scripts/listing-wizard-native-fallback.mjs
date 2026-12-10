@@ -20,6 +20,32 @@ if (expectedSlug && preview.hostname !== `${expectedSlug}-heavix-preview.heavixi
   throw new Error("Preview host does not match the pull-request branch slug.");
 }
 
+const apiDiagnostics = {};
+for (const [name, pathname] of [
+  ["transactionTypes", "/api/transaction-types"],
+  ["listingTaxonomy", "/api/taxonomy?scope=listing"],
+  ["headerTaxonomy", "/api/taxonomy?scope=header"],
+]) {
+  try {
+    const apiResponse = await fetch(new URL(pathname, baseUrl), {
+      headers: { accept: "application/json" },
+    });
+    const text = await apiResponse.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch { /* status is still useful */ }
+    apiDiagnostics[name] = {
+      status: apiResponse.status,
+      typeCount: Array.isArray(data?.types) ? data.types.length : undefined,
+      catalogRootCount: Array.isArray(data?.catalogRoots) ? data.catalogRoots.length : undefined,
+      serviceRootCount: Array.isArray(data?.serviceRoots) ? data.serviceRoots.length : undefined,
+      serviceTypeCount: Array.isArray(data?.serviceTypes) ? data.serviceTypes.length : undefined,
+    };
+  } catch (error) {
+    apiDiagnostics[name] = { error: error instanceof Error ? error.message : String(error) };
+  }
+}
+console.log("Preview API diagnostics:", JSON.stringify(apiDiagnostics));
+
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({
   viewport: { width: 1440, height: 1000 },
@@ -74,8 +100,23 @@ try {
     await page.waitForTimeout(5000);
   }
   if (!response || response.status() !== 200 || !pickerReady) {
+    const bodyText = await page.locator("body").innerText().catch(() => "");
+    const debugReport = {
+      apiDiagnostics,
+      finalUrl: page.url(),
+      status: response?.status() ?? null,
+      title: await page.title().catch(() => ""),
+      bodyText: bodyText.slice(0, 2500),
+      lastNavigationError,
+    };
+    fs.mkdirSync("artifacts/listing-wizard-native-fallback", { recursive: true });
+    fs.writeFileSync(
+      "artifacts/listing-wizard-native-fallback/debug.json",
+      JSON.stringify(debugReport, null, 2),
+    );
     throw new Error("Native category fallback did not appear on the branch Preview within approximately 7 minutes."
-      + (lastNavigationError ? ` Last navigation error: ${lastNavigationError}` : ""));
+      + (lastNavigationError ? ` Last navigation error: ${lastNavigationError}` : "")
+      + ` Diagnostics: ${JSON.stringify(debugReport)}`);
   }
 
   const picker = page.getByTestId("category-picker");
@@ -141,6 +182,7 @@ try {
     nativeHrefPreservedWantedIntent: true,
     nativeNavigation: true,
     browserErrors: errors,
+    apiDiagnostics,
   };
   fs.mkdirSync("artifacts/listing-wizard-native-fallback", { recursive: true });
   fs.writeFileSync("artifacts/listing-wizard-native-fallback/report.json", JSON.stringify(report, null, 2));
