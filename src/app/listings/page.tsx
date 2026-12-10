@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   openGraph: { title: "بازار ماشین‌آلات سنگین — هویکس", description: "جستجوی آگهی‌های ماشین‌آلات سنگین در سراسر ایران.", type: "website", locale: "fa_IR" },
 };
 import { db } from "@/lib/db";
+import { getListingPageFilterData } from "@/lib/listing-page-filters";
 import { toFa } from "@/lib/format";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -36,6 +37,34 @@ type SearchParams = {
   [key: string]: string | undefined;
 };
 
+const LISTING_SEARCH_PARAM_KEYS = new Set([
+  "q", "category", "brand", "yearFrom", "yearTo", "minPrice", "maxPrice",
+  "featured", "type", "transaction", "province", "city", "industry",
+  "page", "limit", "sort", "condition", "priceMin", "priceMax", "yearMin", "yearMax",
+]);
+
+function isListingSearchParam(key: string): boolean {
+  return LISTING_SEARCH_PARAM_KEYS.has(key) || /^attr\.[a-z0-9_-]+(?:_(?:min|max))?$/i.test(key);
+}
+
+function copyListingSearchParams(
+  params: URLSearchParams,
+  source: SearchParams,
+  excluded: ReadonlySet<string> = new Set(),
+): void {
+  for (const [key, value] of Object.entries(source)) {
+    if (!isListingSearchParam(key) || excluded.has(key) || value === undefined || value === null || value === "") {
+      continue;
+    }
+    const values = Array.isArray(value) ? value : [value];
+    for (const item of values) {
+      if (item !== undefined && item !== null && item !== "") {
+        params.append(key, String(item));
+      }
+    }
+  }
+}
+
 // HBR Taxonomy V1.1 transaction-type chip labels
 const TRANSACTION_CHIPS: { key: string; label: string }[] = [
   { key: "SALE", label: "فروش" },
@@ -56,62 +85,15 @@ export default async function ListingsPage({
   // Build the search URL string for the SavedSearchButton
   const searchUrl = (() => {
     const params = new URLSearchParams();
-    for (const [k, v] of Object.entries(sp)) {
-      if (v === undefined || v === null || v === "") continue;
-      if (Array.isArray(v)) {
-        for (const item of v) {
-          if (item) params.append(k, String(item));
-        }
-      } else {
-        params.set(k, String(v));
-      }
-    }
+    copyListingSearchParams(params, sp);
     const qs = params.toString();
     return qs ? `?${qs}` : "";
   })();
 
   // HBR Taxonomy V1.1 — only CATALOG categories in the filter sidebar.
   // Resolve Iran for the province cascade.
-  const [allBrands, allActiveCategories, iran, allIndustries, industryCategoryRows, selectedProvince] = await Promise.all([
-    db.brand.findMany({
-      where: { active: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, slug: true },
-    }),
-    // One category read serves both the CATALOG filter tree and the global header.
-    // Derive the two views in memory instead of issuing duplicate category queries.
-    db.category.findMany({
-      where: { active: true, layer: "CATALOG" },
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      select: {
-        id: true,
-        name: true,
-        nameEn: true,
-        slug: true,
-        parentId: true,
-        icon: true,
-        imageUrl: true,
-        level: true,
-        layer: true,
-        sortOrder: true,
-      },
-    }),
-    db.country.findFirst({
-      where: { OR: [{ code: "IR" }, { name: "ایران" }] },
-      include: {
-        provinces: {
-          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-          select: { id: true, name: true },
-        },
-      },
-    }),
-    db.applicationIndustry.findMany({
-      where: { active: true },
-      orderBy: [{ sortOrder: "asc" }, { nameFa: "asc" }],
-      select: { id: true, key: true, nameFa: true },
-    }),
-    // Resolve industry → catalog categories in the same initial query batch.
-    // The selected industry is supplied by ID or canonical key.
+  const [filterData, industryCategoryRows, selectedProvince] = await Promise.all([
+    getListingPageFilterData(),
     sp.industry
       ? db.categoryApplicationIndustry.findMany({
           where: {
@@ -121,8 +103,6 @@ export default async function ListingsPage({
           select: { categoryId: true },
         })
       : Promise.resolve([] as { categoryId: string }[]),
-    // Province/city choices depend only on the URL, not on the first batch.
-    // Fetch them concurrently instead of adding a sequential database round-trip.
     sp.province
       ? db.province.findUnique({
           where: { id: sp.province },
@@ -135,6 +115,8 @@ export default async function ListingsPage({
         })
       : Promise.resolve(null),
   ]);
+  const { allBrands, allActiveCategories, iran, allIndustries } = filterData;
+
   const catalogCategories = allActiveCategories
     .filter((category) => category.layer === "CATALOG")
     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "fa"));
@@ -403,10 +385,25 @@ export default async function ListingsPage({
       where,
       orderBy: [{ featured: "desc" }, { publishedAt: { sort: "desc", nulls: "last" } }],
       take: 60,
-      include: {
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        price: true,
+        priceType: true,
+        year: true,
+        city: true,
+        workingHours: true,
+        featured: true,
+        viewCount: true,
+        favoriteCount: true,
         brand: { select: { name: true } },
-        category: { select: { icon: true, name: true } },
-        images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
+        category: { select: { icon: true } },
+        images: {
+          orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
+          take: 1,
+          select: { url: true },
+        },
       },
     }),
     filterableAttrsPromise,
@@ -497,17 +494,7 @@ export default async function ListingsPage({
             {TRANSACTION_CHIPS.map((chip) => {
               const active = txKey === chip.key;
               const params = new URLSearchParams();
-              for (const [k, v] of Object.entries(sp)) {
-                if (k !== "transaction" && k !== "type" && v !== undefined && v !== null && v !== "") {
-                  if (Array.isArray(v)) {
-                    for (const item of v) {
-                      if (item) params.append(k, String(item));
-                    }
-                  } else {
-                    params.set(k, String(v));
-                  }
-                }
-              }
+              copyListingSearchParams(params, sp, new Set(["transaction", "type"]));
               if (!active) params.set("transaction", chip.key);
               const href = `/listings?${params.toString()}`;
               return (
@@ -932,19 +919,8 @@ export default async function ListingsPage({
    attr.* checkbox params). */
 function buildChipUrl(sp: SearchParams, removeKey: string): string {
   const params = new URLSearchParams();
-  for (const [k, v] of Object.entries(sp)) {
-    if (k !== removeKey && v !== undefined && v !== null && v !== "") {
-      // Removing `transaction` should also clear legacy `type`.
-      if (removeKey === "transaction" && k === "type") continue;
-      if (Array.isArray(v)) {
-        for (const item of v) {
-          if (item) params.append(k, String(item));
-        }
-      } else {
-        params.set(k, String(v));
-      }
-    }
-  }
+  const excluded = new Set([removeKey, ...(removeKey === "transaction" ? ["type"] : [])]);
+  copyListingSearchParams(params, sp, excluded);
   const qs = params.toString();
   return qs ? `/listings?${qs}` : "/listings";
 }
