@@ -196,6 +196,8 @@ export interface UploadAssetInput {
   /** Admin-managed assets are public; seller uploads must explicitly be private. */
   visibility?: MediaVisibility;
   actorType?: AuditActorType;
+  /** Optional audit principal override for capability-owned assets (e.g. anonymous grants). */
+  auditActorId?: string | null;
   /** Maximum durable optimized object size, derived server-side from the user's plan. */
   maxOutputBytes?: number;
 }
@@ -296,7 +298,7 @@ export async function uploadAsset(input: UploadAssetInput): Promise<UploadAssetR
 
   try {
     await logAuditStrict({
-      actorId: input.uploadedBy ?? null,
+      actorId: input.auditActorId !== undefined ? input.auditActorId : input.uploadedBy ?? null,
       actorType: input.actorType ?? (input.uploadedBy ? "USER" : "SYSTEM"),
       action: "media.upload",
       entityType: "MediaAsset",
