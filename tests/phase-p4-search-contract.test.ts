@@ -187,9 +187,11 @@ describe("Public listings page — application industry filter", () => {
 
   it("resolves industry filters through CategoryApplicationIndustry mappings", () => {
     const c = read(PAGE);
-    expect(c).toContain("db.categoryApplicationIndustry.findMany");
-    expect(c).toContain("applicationIndustry: { is:");
-    expect(c).toContain('category: { is: { active: true, layer: "CATALOG" } }');
+    expect(c).toContain("getCachedListingIndustryCategoryRows(sp.industry)");
+    const cache = read("src/lib/listing-directory-cache.ts");
+    expect(cache).toContain("db.categoryApplicationIndustry.findMany");
+    expect(cache).toContain("applicationIndustry: { is:");
+    expect(cache).toContain('category: { is: { active: true, layer: "CATALOG" } }');
     expect(c).toContain("categoryId: { in: industryCategoryRows.map");
   });
 
