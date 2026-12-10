@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
 
   let formData: FormData;
   try {
-    formData = await new Response(requestBytes, { headers: request.headers }).formData();
+    formData = await new Response(Buffer.from(requestBytes), { headers: request.headers }).formData();
   } catch {
     return NextResponse.json(
       { error: "ساختار فرم بارگذاری تصویر معتبر نیست." },
