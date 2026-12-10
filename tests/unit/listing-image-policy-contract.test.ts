@@ -10,7 +10,7 @@ describe("listing image subscription policy", () => {
     const shared = read("src/lib/listing-image-policy-shared.ts");
     const seed = read("prisma/seed-phase6-7-automation-monetization.ts");
     expect(shared).toContain("maxImages: 4");
-    expect(shared).toContain("maxImageBytes: 500 * 1024");
+    expect(shared).toContain("maxImageBytes: 500_000");
     expect(shared).toContain("maxImages: 8");
     expect(shared.match(/maxImageBytes: 1 \* 1024 \* 1024/g)?.length).toBe(2);
     expect(seed).toContain("maxImages: 4");
@@ -80,14 +80,14 @@ describe("listing image subscription policy", () => {
     expect(resolver).toContain('if (planCode !== "PRO" && planCode !== "PREMIUM") return FREE_LISTING_IMAGE_POLICY');
   });
 
-  it("defines a strict 500 KiB BASIC cap and 1 MiB cap for both paid tiers", () => {
+  it("defines a strict 500 KB BASIC cap and 1 MB cap for both paid tiers", () => {
     const shared = read("src/lib/listing-image-policy-shared.ts");
     const freeBlock = shared.split('tier: "FREE"')[1]?.split("};")[0] ?? "";
     const proBlock = shared.split('tier: "PRO"')[1]?.split("};")[0] ?? "";
     const premiumBlock = shared.split('tier: "PREMIUM"')[1]?.split("};")[0] ?? "";
-    expect(freeBlock).toContain("maxImageBytes: 500 * 1024");
-    expect(proBlock).toContain("maxImageBytes: 1 * 1024 * 1024");
-    expect(premiumBlock).toContain("maxImageBytes: 1 * 1024 * 1024");
+    expect(freeBlock).toContain("maxImageBytes: 500_000");
+    expect(proBlock).toContain("maxImageBytes: 1_000_000");
+    expect(premiumBlock).toContain("maxImageBytes: 1_000_000");
   });
 
   it("enforces the same entitlement at upload and listing creation boundaries", () => {
