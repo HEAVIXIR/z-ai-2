@@ -1,16 +1,14 @@
 name: HEAVIX Listing Step 2 Native Fallback Acceptance
 
 on:
-  push:
+  workflow_run:
+    workflows:
+      - "HEAVIX Integration Preview (GitHub Actions)"
+    types:
+      - completed
     branches:
       - integration/preview-readiness-workerd-2026-11-15
-    paths:
-      - src/app/listings/new/page.tsx
-      - src/app/listings/new/NewListingWizard.tsx
-      - src/components/listings/CascadingCategoryPicker.tsx
-      - src/lib/listing-taxonomy.ts
-      - scripts/e2e/listing-wizard-native-fallback.mjs
-      - .github/workflows/heavix-listing-step2-native-fallback.yml
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,13 +20,15 @@ concurrency:
 jobs:
   no-hydration-browser-acceptance:
     runs-on: ubuntu-24.04
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     timeout-minutes: 12
     env:
-      # Canonical host copied from the successful Integration Preview deployment output.
-      HEAVIX_PREVIEW_URL: https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavixir.workers.dev
+      # Canonical stable Integration Preview host, also enforced by the test script.
+      HEAVIX_PREVIEW_URL: https://heavix-preview.heavixir.workers.dev
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -41,12 +41,12 @@ jobs:
       - name: Verify native category selection without JavaScript
         env:
           PLAYWRIGHT_INSTALL_DIR: ${{ runner.temp }}/heavix-playwright/node_modules
-        run: node scripts/e2e/listing-wizard-native-fallback.mjs
+        run: node .github/scripts/listing-wizard-native-fallback.mjs
       - name: Upload native fallback report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: heavix-listing-step-2-native-fallback
+          name: heavix-listing-step2-native-fallback
           path: artifacts/listing-wizard-native-fallback/
           if-no-files-found: warn
           retention-days: 7
