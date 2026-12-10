@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { unstable_cache } from "next/cache";
 import { HOMEPAGE_CACHE_TAGS } from "@/lib/homepage-cache-tags";
+import { serializeHomepageListingForCache } from "@/lib/homepage-listing-cache-serialization";
 import { SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
 import type { Prisma } from "@prisma/client";
 import { toFa } from "@/lib/format";
@@ -85,15 +86,27 @@ const listingSelect = {
   images: {
     orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
     take: 1,
+    select: { url: true, alt: true },
   },
 } satisfies Prisma.ListingSelect;
 
-type HomeListingRow = Prisma.ListingGetPayload<{
+type PrismaHomeListingRow = Prisma.ListingGetPayload<{
   select: typeof listingSelect;
 }>;
 
+type HomeListingRow = Omit<PrismaHomeListingRow, "price" | "publishedAt"> & {
+  price: string | null;
+  publishedAt: string | null;
+};
+
+const serializeHomeListingRows = (rows: PrismaHomeListingRow[]): HomeListingRow[] =>
+  rows.map((row) => ({
+    ...serializeHomepageListingForCache(row),
+    publishedAt: row.publishedAt?.toISOString() ?? null,
+  }));
+
 const getCachedFeaturedHomepageRows = unstable_cache(
-  async (): Promise<HomeListingRow[]> => db.listing.findMany({
+  async (): Promise<HomeListingRow[]> => serializeHomeListingRows(await db.listing.findMany({
     where: {
       status: "PUBLISHED",
       featured: true,
@@ -103,24 +116,24 @@ const getCachedFeaturedHomepageRows = unstable_cache(
     orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
     take: 8,
     select: listingSelect,
-  }),
+  })),
   ["homepage-featured-listings-v1", "listing-select-v1", "supply-types-v1"],
   { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
 );
 
 const getCachedLatestHomepageRows = unstable_cache(
-  async (): Promise<HomeListingRow[]> => db.listing.findMany({
+  async (): Promise<HomeListingRow[]> => serializeHomeListingRows(await db.listing.findMany({
     where: { status: "PUBLISHED", showInLatest: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
     orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
     take: 10,
     select: listingSelect,
-  }),
+  })),
   ["homepage-latest-listings-v1", "listing-select-v1", "supply-types-v1"],
   { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
 );
 
 const getCachedVerifiedHomepageRows = unstable_cache(
-  async (verifiedOnly: boolean): Promise<HomeListingRow[]> => db.listing.findMany({
+  async (verifiedOnly: boolean): Promise<HomeListingRow[]> => serializeHomeListingRows(await db.listing.findMany({
     where: {
       status: "PUBLISHED",
       ...(verifiedOnly ? { verified: true } : {}),
@@ -129,26 +142,32 @@ const getCachedVerifiedHomepageRows = unstable_cache(
     orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }],
     take: 8,
     select: listingSelect,
-  }),
+  })),
   ["homepage-verified-listings-v1", "listing-select-v1", "supply-types-v1"],
   { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings] },
 );
 
 const getCachedHeroCardHomepageRows = unstable_cache(
-  async (ids: string[]) => ids.length
-    ? db.listing.findMany({
-        where: { id: { in: ids }, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
-        select: {
-          id: true,
-          slug: true,
-          title: true,
-          price: true,
-          priceType: true,
-          brand: { select: { name: true } },
-          images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
+  async (ids: string[]) => {
+    if (ids.length === 0) return [];
+    const rows = await db.listing.findMany({
+      where: { id: { in: ids }, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        price: true,
+        priceType: true,
+        brand: { select: { name: true } },
+        images: {
+          orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
+          take: 1,
+          select: { url: true, alt: true },
         },
-      })
-    : [],
+      },
+    });
+    return rows.map(serializeHomepageListingForCache);
+  },
   ["homepage-hero-card-listings-v1", "supply-types-v1"],
   { revalidate: 30, tags: [HOMEPAGE_CACHE_TAGS.listings, HOMEPAGE_CACHE_TAGS.hero] },
 );
@@ -321,7 +340,7 @@ export default async function HomePage() {
     shortDesc: l.shortDesc,
     description: l.description,
     brandName: l.brand?.name ?? null,
-    price: l.price,
+    price: l.price === null ? null : BigInt(l.price),
     priceType: l.priceType,
     image: l.images[0]?.url ?? null,
     icon: l.category?.icon ?? null,
@@ -333,7 +352,7 @@ export default async function HomePage() {
     featured: l.featured,
     verified: l.verified,
     viewCount: l.viewCount,
-    publishedAt: l.publishedAt?.toISOString() ?? null,
+    publishedAt: l.publishedAt,
   });
 
   // The shared explicit listingSelect is validated against Prisma above. Narrow the
