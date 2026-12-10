@@ -31,7 +31,7 @@ export const PRO_LISTING_IMAGE_POLICY: ListingImagePolicy = {
 export const PREMIUM_LISTING_IMAGE_POLICY: ListingImagePolicy = {
   tier: "PREMIUM",
   maxImages: 8,
-  maxImageBytes: 2 * 1024 * 1024,
+  maxImageBytes: 1_000_000,
   maxListings: 20,
   monthlyOrdinaryListings: 4,
   monthlyFeaturedListings: 8,
