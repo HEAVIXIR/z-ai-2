@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser, isAdmin } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
+import { isAdmin } from "@/lib/authorization";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 const RESPONSE_CACHE_TTL_MS = 300_000;
 const MAX_STALE_AGE_MS = 24 * 60 * 60 * 1000;
 const GITHUB_API_TIMEOUT_MS = 8_000;
+const PRIVATE_NO_STORE_HEADERS = { "Cache-Control": "private, no-store, max-age=0" };
 const TRACKED_PRS = [607, 606, 605, 376, 363, 366] as const;
 const INTEGRATION_BRANCH = "integration/preview-readiness-workerd-2026-11-15";
 const GITHUB_API_BASE = "https://api.github.com/repos/HEAVIXIR/z-ai-2";
@@ -126,7 +128,7 @@ function toPRStatus(pr: GitHubPull, checkRuns: CheckRun[] = [], reviews: PRStatu
     title: pr.title ?? `PR #${pr.number}`,
     state: pr.state ?? "unknown",
     draft: Boolean(pr.draft),
-    merged: Boolean(pr.merged ?? pr.merged_at),
+    merged: pr.merged === true || Boolean(pr.merged_at),
     headSha: pr.head?.sha ?? "",
     mergeableState: pr.mergeable_state ?? "unknown",
     author: pr.user?.login ?? "unknown",
@@ -188,12 +190,14 @@ async function fetchPRWithToken(prNumber: number, headers: Record<string, string
 }
 
 async function fetchFreshData(token: string | null): Promise<CachedData | null> {
-  const headers = githubHeaders(token);
   try {
-    const branchResponse = await githubFetch(
-      `${GITHUB_API_BASE}/branches/${encodeURIComponent(INTEGRATION_BRANCH)}`,
-      headers,
-    );
+    const branchUrl = `${GITHUB_API_BASE}/branches/${encodeURIComponent(INTEGRATION_BRANCH)}`;
+    let branchResponse = await githubFetch(branchUrl, githubHeaders(token));
+    // A revoked/under-scoped token must not make a public repository status
+    // endpoint unavailable. Retry the branch metadata without credentials.
+    if (!branchResponse?.ok && token) {
+      branchResponse = await githubFetch(branchUrl, githubHeaders(null));
+    }
     if (!branchResponse?.ok) return null;
 
     const branch = await branchResponse.json() as {
@@ -205,17 +209,16 @@ async function fetchFreshData(token: string | null): Promise<CachedData | null> 
     const warnings: string[] = [];
 
     if (token) {
-      const userResponse = await githubFetch("https://api.github.com/user", headers);
+      const userResponse = await githubFetch("https://api.github.com/user", githubHeaders(token));
       if (userResponse?.ok) {
         const user = await userResponse.json() as { login?: string; type?: string };
         tokenIdentity = { login: user.login ?? "unknown", type: user.type ?? "unknown" };
-        const results = await Promise.all(TRACKED_PRS.map((number) => fetchPRWithToken(number, headers)));
+        const results = await Promise.all(TRACKED_PRS.map((number) => fetchPRWithToken(number, githubHeaders(token))));
         prs = results.filter((item): item is PRStatus => item !== null);
         const missing = TRACKED_PRS.filter((number) => !prs.some((pr) => pr.number === number));
         if (missing.length) warnings.push(`Unable to load PR details for: ${missing.map((n) => `#${n}`).join(", ")}.`);
       } else {
         warnings.push("GitHub token could not be authenticated; public read-only mode was used.");
-        tokenIdentity = null;
       }
     }
 
@@ -232,7 +235,7 @@ async function fetchFreshData(token: string | null): Promise<CachedData | null> 
         .map((pull) => toPRStatus(pull, [], [], ["CI checks and reviews are omitted in public rate-limit-safe mode."]));
       const missing = TRACKED_PRS.filter((number) => !prs.some((pr) => pr.number === number));
       if (missing.length) warnings.push(`Tracked PRs not found in the latest public PR list: ${missing.map((n) => `#${n}`).join(", ")}.`);
-      warnings.push("HEAVIX_GITHUB_TOKEN is not configured; PR metadata is read publicly without review/check details.");
+      if (!token) warnings.push("HEAVIX_GITHUB_TOKEN is not configured; PR metadata is read publicly without review/check details.");
     }
 
     const data: StatusResponseData = {
@@ -259,7 +262,7 @@ async function fetchFreshData(token: string | null): Promise<CachedData | null> 
 }
 
 function noCacheErrorResponse(message: string): NextResponse {
-  return NextResponse.json({ error: message }, { status: 503 });
+  return NextResponse.json({ error: message }, { status: 503, headers: PRIVATE_NO_STORE_HEADERS });
 }
 
 function freshResponse(data: CachedData): NextResponse {
@@ -269,7 +272,7 @@ function freshResponse(data: CachedData): NextResponse {
     stale: false,
     cacheAge: "0s",
     lastUpdated: new Date(data.ts).toISOString(),
-  });
+  }, { headers: PRIVATE_NO_STORE_HEADERS });
 }
 
 function cachedFreshResponse(data: CachedData, now: number): NextResponse {
@@ -279,7 +282,7 @@ function cachedFreshResponse(data: CachedData, now: number): NextResponse {
     stale: false,
     cacheAge: Math.max(0, Math.round((now - data.ts) / 1000)) + "s",
     lastUpdated: new Date(data.ts).toISOString(),
-  });
+  }, { headers: PRIVATE_NO_STORE_HEADERS });
 }
 
 function staleResponse(data: CachedData, now: number, warning: string): NextResponse {
@@ -294,7 +297,7 @@ function staleResponse(data: CachedData, now: number, warning: string): NextResp
     cacheAge: Math.round(age / 1000) + "s",
     lastUpdated: new Date(data.ts).toISOString(),
     warning,
-  });
+  }, { headers: PRIVATE_NO_STORE_HEADERS });
 }
 
 function deduplicatedResponse(data: CachedData, now: number): NextResponse {
@@ -305,13 +308,13 @@ function deduplicatedResponse(data: CachedData, now: number): NextResponse {
     cacheAge: Math.max(0, Math.round((now - data.ts) / 1000)) + "s",
     lastUpdated: new Date(data.ts).toISOString(),
     deduplicated: true,
-  });
+  }, { headers: PRIVATE_NO_STORE_HEADERS });
 }
 
 export async function GET(): Promise<NextResponse> {
   const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!(await isAdmin(user.id))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: PRIVATE_NO_STORE_HEADERS });
+  if (!(await isAdmin(user.id))) return NextResponse.json({ error: "Forbidden" }, { status: 403, headers: PRIVATE_NO_STORE_HEADERS });
 
   const now = Date.now();
   if (cachedResponse && now - cachedResponse.ts < RESPONSE_CACHE_TTL_MS) {
