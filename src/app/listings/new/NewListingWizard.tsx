@@ -361,7 +361,7 @@ export default function NewListingWizard({
     (async () => {
       try {
         const res = await fetch("/api/transaction-types", {
-          cache: "no-store",
+          cache: "default",
           signal: controller.signal,
         });
         if (!res.ok) throw new Error("transaction types unavailable");
@@ -397,7 +397,7 @@ export default function NewListingWizard({
     (async () => {
       try {
         const res = await fetch("/api/taxonomy?scope=listing", {
-          cache: "no-store",
+          cache: "default",
           signal: controller.signal,
         });
         if (!res.ok) throw new Error("taxonomy unavailable");
