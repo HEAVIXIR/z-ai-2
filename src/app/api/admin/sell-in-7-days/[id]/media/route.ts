@@ -56,6 +56,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
         !asset ||
         asset.status !== "STAGED" ||
         asset.visibility !== "PRIVATE" ||
+        asset.uploadedBy !== grantId ||
         asset.entityType !== "SellIn7DaysUploadGrant" ||
         asset.entityId !== grantId
       ) return [];
