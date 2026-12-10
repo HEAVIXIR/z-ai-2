@@ -7,8 +7,17 @@ const installDir = process.env.PLAYWRIGHT_INSTALL_DIR;
 if (!installDir) throw new Error("PLAYWRIGHT_INSTALL_DIR is required.");
 const { chromium } = require(path.join(installDir, "playwright"));
 const baseUrl = process.env.HEAVIX_PREVIEW_URL;
-if (baseUrl !== "https://heavix-preview.heavixir.workers.dev") {
-  throw new Error("Refusing to test outside the approved stable Integration Preview Worker.");
+if (!baseUrl) throw new Error("HEAVIX_PREVIEW_URL is required.");
+
+const preview = new URL(baseUrl);
+const stableHost = "heavix-preview.heavixir.workers.dev";
+const branchHostPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*-heavix-preview\.heavixir\.workers\.dev$/;
+if (preview.protocol !== "https:" || (preview.hostname !== stableHost && !branchHostPattern.test(preview.hostname))) {
+  throw new Error("Refusing to test outside the approved HEAVIX Preview Worker host.");
+}
+const expectedSlug = process.env.HEAVIX_EXPECTED_PREVIEW_SLUG;
+if (expectedSlug && preview.hostname !== `${expectedSlug}-heavix-preview.heavixir.workers.dev`) {
+  throw new Error("Preview host does not match the pull-request branch slug.");
 }
 
 const browser = await chromium.launch({ headless: true });
@@ -32,24 +41,29 @@ try {
   let response = null;
   let pickerReady = false;
   let lastNavigationError = null;
-  for (let attempt = 0; attempt < 6; attempt += 1) {
+  // Cloudflare Worker Preview builds can take several minutes. Poll the exact
+  // branch preview rather than failing before the deployment is ready.
+  for (let attempt = 0; attempt < 20; attempt += 1) {
     try {
       response = await page.goto(target.toString(), { waitUntil: "domcontentloaded", timeout: 15000 });
-      if (response && response.status() >= 400 && response.status() < 500) {
-        throw new Error(`Integration Preview returned HTTP ${response.status()} for ${target.pathname}.`);
+      const status = response?.status() ?? 0;
+      if ([400, 401, 403, 410].includes(status)) {
+        throw new Error(`Integration Preview returned non-retryable HTTP ${status} for ${target.pathname}.`);
       }
-      if (response?.status() === 200 && await page.getByTestId("category-picker").count()) {
+      if (status === 200 && await page.getByTestId("category-picker").count()) {
         pickerReady = await page.getByTestId("category-picker").getAttribute("data-native-fallback") === "enabled";
         if (pickerReady) break;
+      } else {
+        lastNavigationError = `Preview not ready (HTTP ${status || "no response"}).`;
       }
     } catch (error) {
-      if (error instanceof Error && error.message.includes("returned HTTP 4")) throw error;
+      if (error instanceof Error && error.message.includes("non-retryable HTTP")) throw error;
       lastNavigationError = error instanceof Error ? error.message : String(error);
     }
-    await page.waitForTimeout(3000);
+    await page.waitForTimeout(5000);
   }
   if (!response || response.status() !== 200 || !pickerReady) {
-    throw new Error("Native category fallback did not appear on the deployed Integration Preview within 90 seconds."
+    throw new Error("Native category fallback did not appear on the branch Preview within approximately 7 minutes."
       + (lastNavigationError ? ` Last navigation error: ${lastNavigationError}` : ""));
   }
 
