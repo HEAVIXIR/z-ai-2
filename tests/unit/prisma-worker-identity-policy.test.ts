@@ -25,6 +25,12 @@ describe("Prisma Worker identity connection retry policy", () => {
     expect(isRetryableDatabaseIdentityError(error)).toBe(true);
   });
 
+  it("prefers a retryable PostgreSQL cause over a Prisma wrapper code", () => {
+    const error = { code: "P2010", cause: { code: "08P01" } };
+    expect(getDatabaseIdentityErrorCode(error)).toBe("08P01");
+    expect(isRetryableDatabaseIdentityError(error)).toBe(true);
+  });
+
   it("rejects malformed codes and safely handles cyclic causes", () => {
     const cyclic: { code?: string; cause?: unknown } = { code: "not a SQLSTATE" };
     cyclic.cause = cyclic;
