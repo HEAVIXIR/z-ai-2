@@ -15,6 +15,12 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toFa, toEnDigits, formatFullPrice } from "@/lib/format";
+import AttributeFields, {
+  type AttributeDef,
+  type AttributeValue,
+  buildAttributePayload,
+  validateAttributeFields,
+} from "@/components/listings/AttributeFields";
 
 /* ============================================================
    SellIn7RegisterForm — client component for registering a
@@ -25,10 +31,10 @@ import { toFa, toEnDigits, formatFullPrice } from "@/lib/format";
      condition, location (province/city), sellerName, mobile,
      email, expectedPrice, description.
 
-   Prepayment section explains the configured amount and a
-   "پرداخت پیش‌پرداخت" button (dev: simulated → marks as paid).
-   On submit: POST /api/sell-in-7-days → success message with
-   tracking code.
+   The current Preview flow records an initial request only.
+   No simulated payment is performed and no public submission
+   can mark a prepayment as paid. On submit, the user receives
+   a tracking code for the privacy-limited public status page.
    ============================================================ */
 
 type Category = {
@@ -109,28 +115,44 @@ const EMPTY_FORM = {
 export default function SellIn7RegisterForm({
   categories,
   brands,
-  prepaymentAmount,
 }: {
   categories: Category[];
   brands: Brand[];
-  prepaymentAmount: string;
 }) {
   const [form, setForm] = useState({ ...EMPTY_FORM });
+  const [attributes, setAttributes] = useState<AttributeValue>({});
+  const [attributeDefs, setAttributeDefs] = useState<AttributeDef[]>([]);
+  const [attributesLoaded, setAttributesLoaded] = useState(false);
+  const [attributeErrors, setAttributeErrors] = useState<Record<string, string>>({});
   const [brandBoxOpen, setBrandBoxOpen] = useState(false);
-  const [paying, setPaying] = useState(false);
-  const [paid, setPaid] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<{
     trackingCode: string;
-    prepaymentPaid: boolean;
   } | null>(null);
 
-  // Root categories for the select (only CATALOG roots as per spec).
-  const rootCategories = useMemo(
-    () => categories.filter((c) => !c.parentId),
-    [categories],
-  );
+  // Offer the full active taxonomy, not only roots. Selecting a child category
+  // lets the shared Attribute Engine compose inherited + leaf-specific fields.
+  const categoryOptions = useMemo(() => {
+    const byId = new Map(categories.map((category) => [category.id, category]));
+    const pathFor = (category: Category) => {
+      const parts = [category.name];
+      const seen = new Set([category.id]);
+      let parentId = category.parentId;
+      for (let depth = 0; parentId && depth < 16; depth += 1) {
+        if (seen.has(parentId)) break;
+        seen.add(parentId);
+        const parent = byId.get(parentId);
+        if (!parent) break;
+        parts.unshift(parent.name);
+        parentId = parent.parentId;
+      }
+      return parts.join(" / ");
+    };
+    return categories
+      .map((category) => ({ id: category.id, label: pathFor(category) }))
+      .sort((a, b) => a.label.localeCompare(b.label, "fa"));
+  }, [categories]);
 
   // Brand typeahead.
   const filteredBrands = useMemo(() => {
@@ -154,20 +176,24 @@ export default function SellIn7RegisterForm({
     return Number(digits).toLocaleString("en-US");
   };
 
-  const prepay = async () => {
-    setPaying(true);
-    setError(null);
-    // Simulated payment — in production this would redirect to a
-    // payment gateway and return here with a transaction ID.
-    await new Promise((r) => setTimeout(r, 1200));
-    setPaid(true);
-    setPaying(false);
-  };
-
   const submit = async () => {
     setError(null);
     if (!form.deviceName || form.deviceName.trim().length < 3) {
       setError("نام دستگاه الزامی است.");
+      return;
+    }
+    if (!form.categoryId) {
+      setError("انتخاب دسته‌بندی دقیق دستگاه الزامی است.");
+      return;
+    }
+    if (!attributesLoaded) {
+      setError("در حال دریافت مشخصات فنی دسته‌بندی هستیم؛ چند لحظه بعد دوباره تلاش کنید.");
+      return;
+    }
+    const fieldErrors = validateAttributeFields(attributeDefs, attributes);
+    setAttributeErrors(fieldErrors);
+    if (Object.keys(fieldErrors).length > 0) {
+      setError("لطفاً مشخصات فنی الزامی دستگاه را تکمیل کنید.");
       return;
     }
     if (!form.sellerName || form.sellerName.trim().length < 3) {
@@ -179,16 +205,12 @@ export default function SellIn7RegisterForm({
       setError("شماره موبایل معتبر نیست. (مثال: 09121234567)");
       return;
     }
-    if (!paid) {
-      setError("برای ثبت نهایی، ابتدا پیش‌پرداخت را پرداخت کنید.");
-      return;
-    }
-
     setSubmitting(true);
     try {
       const payload = {
         deviceName: form.deviceName.trim(),
-        categoryId: form.categoryId || null,
+        categoryId: form.categoryId,
+        attributeValues: buildAttributePayload(attributeDefs, attributes),
         brandId: form.brandId || null,
         modelName: form.modelName.trim() || null,
         year: form.year ? Number(toEnDigits(form.year)) : null,
@@ -203,7 +225,6 @@ export default function SellIn7RegisterForm({
         sellerEmail: form.sellerEmail.trim() || null,
         expectedPrice: toEnDigits(form.expectedPrice).replace(/[^\d]/g, "") || null,
         description: form.description.trim() || null,
-        prepayNow: paid,
       };
       const res = await fetch("/api/sell-in-7-days", {
         method: "POST",
@@ -218,7 +239,6 @@ export default function SellIn7RegisterForm({
       }
       setSuccess({
         trackingCode: json.trackingCode,
-        prepaymentPaid: !!json.prepaymentPaid,
       });
       setSubmitting(false);
       if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
@@ -239,11 +259,11 @@ export default function SellIn7RegisterForm({
               <CheckCircle2 className="h-9 w-9" />
             </div>
             <h1 className="mt-6 text-3xl font-black text-white">
-              درخواست شما ثبت شد!
+              درخواست اولیه شما ثبت شد
             </h1>
             <p className="mt-3 text-sm leading-7 text-white/60">
-              دستگاه شما با موفقیت در کمپین «فروش در ۷ روز» ثبت شد. کارشناسان
-              ما در کمتر از ۲۴ ساعت با شما تماس می‌گیرند.
+              اطلاعات دستگاه ثبت شد و کد رهگیری صادر گردید. در نسخه فعلی پرداخت آنلاین
+              فعال نیست؛ هیچ وجهی دریافت نشده و این ثبت اولیه به معنی رزرو قطعی نیست.
             </p>
 
             <div className="mt-8 rounded-2xl border border-[#F58220]/30 bg-[#F58220]/5 p-6">
@@ -252,7 +272,7 @@ export default function SellIn7RegisterForm({
               </div>
               <div
                 dir="ltr"
-                className="mt-2 font-mono text-3xl font-black tracking-[0.3em] text-white"
+                className="mt-2 break-all font-mono text-xl font-black tracking-[0.12em] text-white sm:text-2xl"
               >
                 {success.trackingCode}
               </div>
@@ -343,12 +363,18 @@ export default function SellIn7RegisterForm({
                   <select
                     className={inputCls}
                     value={form.categoryId}
-                    onChange={(e) => set("categoryId", e.target.value)}
+                    onChange={(e) => {
+                      set("categoryId", e.target.value);
+                      setAttributes({});
+                      setAttributeDefs([]);
+                      setAttributeErrors({});
+                      setAttributesLoaded(false);
+                    }}
                   >
                     <option value="">انتخاب دسته…</option>
-                    {rootCategories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
+                    {categoryOptions.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.label}
                       </option>
                     ))}
                   </select>
@@ -426,6 +452,28 @@ export default function SellIn7RegisterForm({
                     )}
                   </div>
                 </div>
+              </div>
+              <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+                <div className="mb-3 text-xs font-black text-white">مشخصات فنی اختصاصی دستگاه</div>
+                <AttributeFields
+                  categoryId={form.categoryId || null}
+                  modelId={null}
+                  values={attributes}
+                  onChange={(next) => {
+                    setAttributes(next);
+                    setAttributeErrors(validateAttributeFields(attributeDefs, next));
+                  }}
+                  errors={attributeErrors}
+                  onAttributesLoaded={(definitions) => {
+                    setAttributeDefs(definitions);
+                    setAttributesLoaded(true);
+                  }}
+                />
+                {form.categoryId && attributesLoaded && attributeDefs.length === 0 && (
+                  <p role="status" className="mt-3 text-xs leading-6 text-amber-200/80">
+                    برای این دسته هنوز ویژگی فنی فعالی تعریف نشده است. اطلاعات پایه دستگاه همچنان ثبت می‌شود.
+                  </p>
+                )}
               </div>
               <div className="grid gap-4 md:grid-cols-3">
                 <div>
@@ -601,71 +649,37 @@ export default function SellIn7RegisterForm({
             </fieldset>
           </div>
 
-          {/* SIDEBAR — prepayment + submit */}
+          {/* SIDEBAR — payment disclosure + submit */}
           <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
             <div className="rounded-3xl border border-[#F58220]/20 bg-gradient-to-br from-amber-950/30 via-[#141414] to-[#141414] p-6">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F58220]">
                 <Lock className="h-4 w-4" />
-                پیش‌پرداخت رزرو
+                پرداخت و شرایط ثبت درخواست
               </div>
-              <div className="mt-3 text-3xl font-black text-white">
-                {formatFullPrice(BigInt(prepaymentAmount))}
+              <div className="mt-3 text-lg font-black text-white">
+                پرداخت آنلاین در این نسخه فعال نیست
               </div>
               <p className="mt-2 text-xs leading-6 text-white/55">
-                هزینهٔ کارشناسی فنی، حقوقی و ارزش‌گذاری توسط تیم HEAVIX. در صورت
-                عدم فروش در ۷ روز، کامل بازگردانده می‌شود.
+                در نسخه فعلی هیچ مبلغی برای ثبت اولیه دریافت نمی‌شود. هرگونه
+                هزینه احتمالی، روش پرداخت و شرایط خدمت پیش از شروع به‌صورت کتبی
+                اعلام می‌شود و فقط با تأیید شما قابل انجام است.
               </p>
-
-              {paid ? (
-                <div className="mt-5 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-bold text-emerald-400">
-                  <CheckCircle2 className="h-5 w-5" />
-                  پیش‌پرداخت پرداخت شد
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  disabled={paying}
-                  onClick={prepay}
-                  className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-l from-amber-500 to-[#F58220] text-sm font-bold text-white shadow-lg shadow-orange-950/40 transition hover:brightness-110 disabled:opacity-60"
-                >
-                  {paying ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      در حال پرداخت…
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="h-4 w-4" />
-                      پرداخت پیش‌پرداخت
-                    </>
-                  )}
-                </button>
-              )}
+              <div className="mt-5 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs font-bold text-amber-200">
+                <Lock className="h-4 w-4" />
+                درخواست اولیه — بدون دریافت وجه
+              </div>
             </div>
 
             <div className="rounded-3xl border border-white/10 bg-white/[0.02] p-6">
               <div className="flex items-center gap-2 text-xs font-bold text-white">
                 <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                تضمین هویکس
+                شفافیت فرآیند
               </div>
-              <ul className="mt-3 space-y-2 text-[11px] leading-6 text-white/55">
-                <li className="flex gap-2">
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#F58220]" />
-                  کارشناسی فنی و حقوقی توسط تیم HEAVIX
-                </li>
-                <li className="flex gap-2">
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#F58220]" />
-                  ارزش‌گذاری شفاف بر اساس داده بازار
-                </li>
-                <li className="flex gap-2">
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#F58220]" />
-                  کارمزد فقط ۱٪ در صورت فروش
-                </li>
-                <li className="flex gap-2">
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#F58220]" />
-                  بازگشت کامل پیش‌پرداخت در صورت عدم فروش
-                </li>
-              </ul>
+              <p className="mt-3 text-[11px] leading-6 text-white/55">
+                ثبت این فرم فقط ایجاد درخواست اولیه است. هرگونه کارشناسی، هزینه،
+                کارمزد، بازپرداخت یا زمان‌بندی فروش، پیش از شروع خدمت و در قرارداد
+                کتبی مشخص می‌شود و بدون تأیید شما تعهدی ایجاد نخواهد شد.
+              </p>
             </div>
 
             {error && (
@@ -676,7 +690,7 @@ export default function SellIn7RegisterForm({
 
             <button
               type="button"
-              disabled={submitting || !paid}
+              disabled={submitting}
               onClick={submit}
               className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-l from-amber-500 to-[#F58220] text-sm font-black text-white shadow-lg shadow-orange-950/40 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -693,11 +707,10 @@ export default function SellIn7RegisterForm({
                 </>
               )}
             </button>
-            {!paid && (
-              <p className="text-center text-[10px] text-white/40">
-                برای ثبت نهایی، ابتدا پیش‌پرداخت را پرداخت کنید.
-              </p>
-            )}
+            <p className="text-center text-[10px] leading-5 text-white/40">
+              با ثبت درخواست، هیچ پرداختی انجام نمی‌شود و وضعیت پرونده در انتظار بررسی و
+              تأیید مراحل بعدی باقی می‌ماند.
+            </p>
           </aside>
         </div>
       </div>

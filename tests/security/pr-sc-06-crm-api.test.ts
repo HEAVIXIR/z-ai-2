@@ -28,6 +28,8 @@ vi.mock("@/lib/authorization", () => ({
 const mockListingFindMany = vi.fn(async () => []);
 const mockLeadFindMany = vi.fn(async () => []);
 const mockLeadFindUnique = vi.fn(async () => null);
+const mockLeadCount = vi.fn(async () => 0);
+const mockLeadGroupBy = vi.fn(async () => []);
 const mockLeadUpdate = vi.fn(async (args: any) => ({ id: args.where.id, ...args.data, createdAt: new Date() }));
 
 vi.mock("@/lib/db", () => ({
@@ -36,6 +38,8 @@ vi.mock("@/lib/db", () => ({
     lead: {
       findMany: mockLeadFindMany,
       findUnique: mockLeadFindUnique,
+      count: mockLeadCount,
+      groupBy: mockLeadGroupBy,
       update: mockLeadUpdate,
     },
   },
@@ -49,11 +53,18 @@ beforeEach(() => {
   mockListingFindMany.mockReset();
   mockLeadFindMany.mockReset();
   mockLeadFindUnique.mockReset();
+  mockLeadCount.mockReset().mockResolvedValue(0);
+  mockLeadGroupBy.mockReset().mockResolvedValue([]);
   mockLeadUpdate.mockReset();
 });
 
-function makeReq(url: string, init?: RequestInit): NextRequest {
-  return new Request(url, init) as any;
+function makeReq(url: string, init: RequestInit = {}): NextRequest {
+  const headers = new Headers(init.headers);
+  if (init.method && !["GET", "HEAD", "OPTIONS"].includes(init.method.toUpperCase())) {
+    // Test origin is allowed by the fail-closed development/test fallback.
+    headers.set("origin", "http://localhost:3000");
+  }
+  return new Request(url, { ...init, headers }) as any;
 }
 
 const sellerA = { id: "seller-A" };
@@ -131,6 +142,17 @@ describe("PR-SC-06 GET /api/seller/leads — auth + authorization", () => {
       { id: "1", listingId: "l1", leadType: "CALL", status: "NEW", note: null, createdAt: new Date() },
       { id: "2", listingId: "l1", leadType: "OFFER", status: "CLOSED", note: null, createdAt: new Date() },
     ]);
+    mockLeadCount.mockResolvedValueOnce(2).mockResolvedValueOnce(2);
+    mockLeadGroupBy
+      .mockResolvedValueOnce([
+        { leadType: "CALL", _count: { _all: 1 } },
+        { leadType: "OFFER", _count: { _all: 1 } },
+      ])
+      .mockResolvedValueOnce([
+        { status: "NEW", _count: { _all: 1 } },
+        { status: "CLOSED", _count: { _all: 1 } },
+      ])
+      .mockResolvedValueOnce([{ listingId: "l1" }]);
     const res = await GET(makeReq("http://localhost/api/seller/leads"));
     const body = await res.json();
     expect(body.stats.byStatus).toBeDefined();
@@ -142,6 +164,20 @@ describe("PR-SC-06 GET /api/seller/leads — auth + authorization", () => {
 // ── PATCH tests ────────────────────────────────────────────
 
 describe("PR-SC-06 PATCH /api/seller/leads — auth + authorization", () => {
+  it("NEGATIVE: missing Origin/Referer → 403 before reading or mutating a lead", async () => {
+    setupSellerA();
+    const req = new Request("http://localhost/api/seller/leads", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: "lead-1", status: "CONTACTED" }),
+    }) as any;
+    const res = await PATCH(req);
+    expect(res.status).toBe(403);
+    expect(mockLeadFindUnique).not.toHaveBeenCalled();
+    expect(mockLeadUpdate).not.toHaveBeenCalled();
+  });
+
+
   it("NEGATIVE: anonymous → 401", async () => {
     mockCurrentUser = null;
     const res = await PATCH(makeReq("http://localhost/api/seller/leads", {

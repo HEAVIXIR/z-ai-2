@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createUserSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { verifyPassword } from "@/lib/password";
-import { isAdmin } from "@/lib/authorization";
+import { logAudit } from "@/lib/audit";
 import { rateLimit, retryAfterSeconds } from "@/lib/rate-limit";
 import { LOGIN } from "@/lib/rate-limit-presets";
 import { getClientIp, rateLimitKey } from "@/lib/request-context";
@@ -13,10 +13,15 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  // Declare isFormRequest before try/catch so it's in scope in both blocks.
+  let isFormRequest = false;
   // F-006: CSRF defense — fail-closed Origin/Referer verification.
-  // Browser POST without a verifiable same-origin Origin/Referer is
-  // rejected with 403 before any DB / rate-limit / password work.
   if (!checkCsrf(req)) {
+    // For form-encoded requests (no-JS fallback), redirect back to login
+    // with an error flag instead of returning JSON.
+    if (req.headers.get("content-type")?.includes("application/x-www-form-urlencoded")) {
+      return NextResponse.redirect(new URL("/login?error=1", req.url), 303);
+    }
     return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
   }
   try {
@@ -28,18 +33,52 @@ export async function POST(req: Request) {
     });
 
     if (!rl.ok) {
+      if (req.headers.get("content-type")?.includes("application/x-www-form-urlencoded")) {
+        return NextResponse.redirect(new URL("/login?error=1", req.url), 303);
+      }
       return NextResponse.json(
         { error: "درخواست بیش از حد. بعداً تلاش کنید.", retryAfter: retryAfterSeconds(rl.resetAt) },
         { status: 429, headers: { "Retry-After": String(retryAfterSeconds(rl.resetAt)) } },
       );
     }
 
-    const body = await req.json().catch(() => ({}));
-    const { password, mobile, email } = body ?? {};
+    // Parse body: JSON (JS fetch flow) or form-encoded (no-JS HTML form flow).
+    // The no-JS flow sends identifier + password as
+    // application/x-www-form-urlencoded. Without this, req.json() fails
+    // silently and the body is empty.
+    const contentType = req.headers.get("content-type") ?? "";
+    let password: string;
+    let mobile: string | undefined;
+    let email: string | undefined;
 
-    if (!password) return NextResponse.json({ error: "رمز عبور الزامی است" }, { status: 400 });
+    if (contentType.includes("application/x-www-form-urlencoded") || contentType.includes("multipart/form-data")) {
+      isFormRequest = true;
+      const formData = await req.formData();
+      const identifier = String(formData.get("identifier") ?? "").trim();
+      password = String(formData.get("password") ?? "");
+      if (identifier.includes("@")) {
+        email = identifier.toLowerCase();
+      } else {
+        mobile = identifier;
+      }
+    } else {
+      const body = await req.json().catch(() => ({}));
+      password = String(body?.password ?? "");
+      mobile = body?.mobile ? String(body.mobile) : undefined;
+      email = body?.email ? String(body.email).toLowerCase() : undefined;
+    }
+
+    // Helper: form-encoded requests get redirects, JSON requests get JSON.
+    const fail = (error: string, status: number) => {
+      if (isFormRequest) {
+        return NextResponse.redirect(new URL("/login?error=1", req.url), 303);
+      }
+      return NextResponse.json({ error }, { status });
+    };
+
+    if (!password) return fail("رمز عبور الزامی است", 400);
     if (!mobile && !email) {
-      return NextResponse.json({ error: "شماره موبایل یا ایمیل الزامی است" }, { status: 400 });
+      return fail("شماره موبایل یا ایمیل الزامی است", 400);
     }
 
     const user = await db.user.findFirst({
@@ -49,15 +88,91 @@ export async function POST(req: Request) {
           email ? { email: String(email).toLowerCase() } : {},
         ].filter((c) => Object.keys(c).length > 0),
       },
+      select: {
+        id: true,
+        passwordHash: true,
+        status: true,
+        emailVerified: true,
+        email: true,
+        role: true,
+        firstName: true,
+        lastName: true,
+        mobile: true,
+        userType: true,
+        mobileVerified: true,
+        userRoles: { select: { role: { select: { key: true } } } },
+      },
     });
 
-    if (!user) return NextResponse.json({ error: "کاربر یافت نشد یا رمز نادرست است" }, { status: 401 });
+    if (!user) return fail("کاربر یافت نشد یا رمز نادرست است", 401);
 
     const passwordValid = await verifyPassword(String(password), user.passwordHash);
-    if (!passwordValid) return NextResponse.json({ error: "کاربر یافت نشد یا رمز نادرست است" }, { status: 401 });
+    if (!passwordValid) return fail("کاربر یافت نشد یا رمز نادرست است", 401);
 
     if (user.status === "BLOCKED") {
-      return NextResponse.json({ error: "حساب کاربری شما مسدود شده است" }, { status: 403 });
+      return fail("حساب کاربری شما مسدود شده است", 403);
+    }
+    if (!user.emailVerified || user.status !== "ACTIVE") {
+      return fail("ابتدا ایمیل خود را با کد ارسال‌شده تأیید کنید.", 403);
+    }
+
+    // Resolve canonical RBAC roles in the initial user lookup. This avoids
+    // two additional permission queries on every successful login.
+    let roles = (user.userRoles ?? []).map((entry) => entry.role.key);
+
+    // Preview-only owner bootstrap: exact allowlisted, verified account must
+    // successfully authenticate with its password before receiving ADMIN.
+    const isPreviewDeployment = process.env.HEAVIX_ENV === "preview";
+    const ownerEmail = process.env.HEAVIX_OWNER_EMAIL?.trim().toLowerCase();
+    if (
+      isPreviewDeployment &&
+      ownerEmail &&
+      user.email.toLowerCase() === ownerEmail &&
+      !roles.includes("ADMIN")
+    ) {
+      const adminRole = await db.role.findUnique({
+        where: { key: "ADMIN" },
+        select: { id: true },
+      });
+      if (!adminRole) {
+        throw new Error('RBAC ADMIN role is missing; run the RBAC seed before owner bootstrap.');
+      }
+
+      const previousRole = user.role;
+      await db.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id: user.id },
+          data: { role: "ADMIN" },
+        });
+
+        // Delete the replaceable default roles directly; avoid a read-before-delete
+        // round trip while keeping custom roles untouched.
+        await tx.userRole.deleteMany({
+          where: {
+            userId: user.id,
+            role: { key: { in: ["ADMIN", "SELLER", "BUYER"] } },
+          },
+        });
+
+        await tx.userRole.upsert({
+          where: { userId_roleId: { userId: user.id, roleId: adminRole.id } },
+          create: { userId: user.id, roleId: adminRole.id },
+          update: {},
+        });
+      });
+
+      roles = [...roles.filter((key) => !["ADMIN", "SELLER", "BUYER"].includes(key)), "ADMIN"];
+
+      await logAudit({
+        actorId: user.id,
+        actorType: "SYSTEM",
+        action: "user.role.owner_bootstrap",
+        entityType: "User",
+        entityId: user.id,
+        before: { role: previousRole },
+        after: { role: "ADMIN", roleKey: "ADMIN" },
+        reason: "Verified owner account authenticated; Preview-only HEAVIX_OWNER_EMAIL allowlist",
+      });
     }
 
     await db.user.update({
@@ -66,13 +181,15 @@ export async function POST(req: Request) {
     });
     await createUserSession(user.id);
 
-    const admin = await isAdmin(user.id);
-    const userRoles = await db.userRole.findMany({
-      where: { userId: user.id },
-      select: { role: { select: { key: true } } },
-    });
-    const roles = userRoles.map((r) => r.role.key);
+    const admin = roles.includes("ADMIN");
     const role = admin ? "admin" : (roles[0] ?? "BUYER");
+
+    // For no-JS form-encoded requests, redirect to the dashboard instead of
+    // returning JSON. The browser follows the 303 redirect as a GET.
+    if (isFormRequest) {
+      const redirectTo = admin ? "/admin/dashboard" : "/dashboard";
+      return NextResponse.redirect(new URL(redirectTo, req.url), 303);
+    }
 
     return NextResponse.json({
       ok: true,
@@ -87,6 +204,9 @@ export async function POST(req: Request) {
     });
   } catch (err: any) {
     trackError(err, { endpoint: "POST /api/auth/login" });
+    if (isFormRequest) {
+      return NextResponse.redirect(new URL("/login?error=1", req.url), 303);
+    }
     return NextResponse.json({ error: err?.message ?? "Server error" }, { status: 500 });
   }
 }

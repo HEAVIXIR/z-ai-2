@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { requireCompanyStaffPermission } from "@/lib/company-admin-guard";
+import { checkCsrf } from "@/lib/csrf";
 import { slugify, uniqueSlug } from "@/lib/api-helpers";
 import { logAudit } from "@/lib/audit";
 import { getClientIp } from "@/lib/request-context";
-import { hasPermission } from "@/lib/rbac";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,16 +18,8 @@ interface Args {
 /* GET /api/admin/companies/[id] — full detail with documents + branches
    + verifications (timeline) + recent listings. */
 export async function GET(_req: Request, { params }: Args) {
-  const sessionUser = await getCurrentUser();
-  if (!sessionUser) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (!(await hasPermission(sessionUser.id, "company.read"))) {
-    return NextResponse.json(
-      { error: "Forbidden: requires company.read" },
-      { status: 403 },
-    );
-  }
+  const [, authError] = await requireCompanyStaffPermission("company.read");
+  if (authError) return authError;
   try {
     const { id } = await params;
     const company = await db.company.findUnique({
@@ -100,15 +92,11 @@ export async function GET(_req: Request, { params }: Args) {
 
 /* PATCH /api/admin/companies/[id] — update company + verify status. */
 export async function PATCH(req: Request, { params }: Args) {
-  const sessionUser = await getCurrentUser();
-  if (!sessionUser) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (!(await hasPermission(sessionUser.id, "company.update"))) {
-    return NextResponse.json(
-      { error: "Forbidden: requires company.update" },
-      { status: 403 },
-    );
+  const [, authError] = await requireCompanyStaffPermission("company.update");
+  if (authError) return authError;
+
+  if (!checkCsrf(req)) {
+    return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
   }
   try {
     const { id } = await params;
@@ -167,15 +155,11 @@ export async function PATCH(req: Request, { params }: Args) {
 
 /* DELETE /api/admin/companies/[id] — admin delete (cascade). */
 export async function DELETE(req: Request, { params }: Args) {
-  const sessionUser = await getCurrentUser();
-  if (!sessionUser) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  if (!(await hasPermission(sessionUser.id, "company.delete"))) {
-    return NextResponse.json(
-      { error: "Forbidden: requires company.delete" },
-      { status: 403 },
-    );
+  const [, authError] = await requireCompanyStaffPermission("company.delete");
+  if (authError) return authError;
+
+  if (!checkCsrf(req)) {
+    return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
   }
   try {
     const { id } = await params;

@@ -91,7 +91,7 @@ export default function ProductEditForm({ initial }: { initial: InitialProduct }
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch("/api/taxonomy/categories?layer=CATALOG", { cache: "no-store" });
+        const res = await fetch("/api/taxonomy/categories?layer=CATALOG&maxLevel=2&compact=1", { cache: "no-store" });
         const data = await res.json();
         setCategories(data.flat ?? []);
       } catch {

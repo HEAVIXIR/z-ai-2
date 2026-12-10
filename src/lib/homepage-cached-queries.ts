@@ -1,21 +1,23 @@
 /**
  * HEAVIX — STEP 15-B.5.4-C.3: Cached Homepage Queries
  *
- * Per-query unstable_cache wrappers for T1 (TTL=3600s) and T2 (TTL=300s) data.
- * T3 listing queries (Q5/Q6/Q7) are NOT cached — they remain server-rendered
- * fresh on every request per Cache Contract (15-B.5.4-B).
+ * Per-query unstable_cache wrappers for T1 (TTL=3600s), T2 (TTL=300s), and
+ * public T3 listing cards (TTL=30s) with mutation-tag invalidation. The T3
+ * page-local wrappers live in src/app/page.tsx beside the shared typed select.
  *
  * Semantic equivalence: each cached function performs the EXACT same Prisma query
  * as the inline code it replaces — same predicate, same ordering, same select/include.
  * The only difference: the result is cached with TTL + tag-based invalidation.
  *
  * force-dynamic on the page is RETAINED — unstable_cache works at the data level,
- * independent of the page's dynamic setting. T3 freshness is preserved.
+ * independent of the page's dynamic setting. T3 freshness is bounded to 30 seconds and listing writes invalidate the shared tag.
  */
 
 import { unstable_cache } from 'next/cache';
 import { db } from '@/lib/db';
+import { SUPPLY_LISTING_TYPES } from '@/lib/transaction-type-routing';
 import { HOMEPAGE_CACHE_TAGS } from '@/lib/homepage-cache-tags';
+import { serializeHomepageRequestForCache } from '@/lib/homepage-request-cache-serialization';
 
 // ═══════════════════════════════════════════════════════════════
 // T1 QUERIES (TTL=3600s, nearly-constant data)
@@ -66,11 +68,11 @@ export const getCachedHotSearches = unstable_cache(
   { revalidate: 3600, tags: [HOMEPAGE_CACHE_TAGS.hotSearches] },
 );
 
-// Q16: homePageSection.findMany({ where: { active: true }, orderBy: order ASC })
+// Q16: homePageSection.findMany({ orderBy: order ASC })
+// Keep inactive rows: mergeHomepageSections needs them to preserve admin-disabled sections.
 export const getCachedHomePageSections = unstable_cache(
   async () => {
     return db.homePageSection.findMany({
-      where: { active: true },
       orderBy: { order: 'asc' },
     });
   },
@@ -95,7 +97,7 @@ export const getCachedHeroConfig = unstable_cache(
 export const getCachedTopBrands = unstable_cache(
   async () => {
     return db.brand.findMany({
-      where: { active: true },
+      where: { active: true, status: "ACTIVE" },
       orderBy: [{ featured: 'desc' }, { sortOrder: 'asc' }, { name: 'asc' }],
       include: { _count: { select: { listings: { where: { status: 'PUBLISHED' } } } } },
       take: 20,
@@ -121,23 +123,75 @@ export const getCachedCatalogCategories = unstable_cache(
 // Q9: brand.count({ where: { active: true } })
 export const getCachedBrandCount = unstable_cache(
   async () => {
-    return db.brand.count({ where: { active: true } });
+    return db.brand.count({ where: { active: true, status: "ACTIVE" } });
   },
   ['brand', 'count', 'active'],
   { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.brands] },
 );
 
-// Q13: buyRequest.findMany({ where: { status: "ACTIVE" }, orderBy: [verified DESC, createdAt DESC], take: 6 })
-export const getCachedActiveRequests = unstable_cache(
+// T2: aggregate counts are safe to cache independently of fresh listing cards.
+// Listing mutations invalidate home:listings; the card queries remain T3/fresh.
+export const getCachedListingStats = unstable_cache(
   async () => {
-    return db.buyRequest.findMany({
-      where: { status: 'ACTIVE' },
-      orderBy: [{ verified: 'desc' }, { createdAt: 'desc' }],
-      take: 6,
+    return db.listing.groupBy({
+      by: ['featured'],
+      where: { status: 'PUBLISHED', listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+      _count: { _all: true },
     });
   },
-  ['buyRequest', 'active', '6'],
-  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.requests] },
+  ['listing', 'stats', 'published-supply'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.listings] },
+);
+
+// Public market demand feed: mirror listWanted's publication/expiry rules and
+// select only fields safe for the public homepage (never requester contact/admin data).
+export const getCachedActiveRequests = unstable_cache(
+  async () => {
+    const now = new Date();
+    const rows = await db.buyRequest.findMany({
+      where: {
+        status: "ACTIVE",
+        publishedAt: { lte: now },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+      orderBy: [
+        { verified: "desc" },
+        { publishedAt: { sort: "desc", nulls: "last" } },
+        { createdAt: "desc" },
+      ],
+      take: 6,
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        category: true,
+        brandPref: true,
+        transaction: true,
+        intent: true,
+        quantity: true,
+        modelName: true,
+        budgetMin: true,
+        budgetMax: true,
+        city: true,
+        province: true,
+        deadline: true,
+        verified: true,
+        publishedAt: true,
+        categoryRef: { select: { name: true } },
+        brandRef: { select: { name: true } },
+        modelRef: { select: { name: true } },
+        serviceTypeRef: { select: { nameFa: true } },
+        images: {
+          orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
+          take: 1,
+          select: { url: true, alt: true },
+        },
+      },
+    });
+    return rows.map((request) => serializeHomepageRequestForCache(request));
+  },
+  ["buyRequest", "public-market-requests", "6", "v2"],
+  { revalidate: 60, tags: [HOMEPAGE_CACHE_TAGS.requests] },
 );
 
 // Q18: category.findFirst({ where: { slug: "machinery", active: true }, select: { id: true } })
@@ -171,8 +225,7 @@ export const getCachedL1Children = unstable_cache(
 export const getCachedBrandDisplayIds = unstable_cache(
   async () => {
     return db.brandDisplay.findMany({
-      where: { showOnHomepage: true },
-      select: { brandId: true },
+      select: { brandId: true, showOnHomepage: true },
     });
   },
   ['brandDisplay', 'showOnHomepage'],
@@ -197,7 +250,7 @@ export const getCachedTrustedBrands = unstable_cache(
   async (ids: string[]) => {
     if (ids.length === 0) return [];
     return db.brand.findMany({
-      where: { id: { in: ids }, active: true },
+      where: { id: { in: ids }, active: true, status: "ACTIVE" },
       orderBy: [{ featured: 'desc' }, { sortOrder: 'asc' }, { name: 'asc' }],
       take: 20,
       include: { _count: { select: { listings: { where: { status: 'PUBLISHED' } } } } },
@@ -228,6 +281,15 @@ export const getCachedCategoryCount = unstable_cache(
   { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.categories] },
 );
 
+// Homepage KPI: count every active category, not only root categories.
+export const getCachedActiveCategoryCount = unstable_cache(
+  async () => {
+    return db.category.count({ where: { active: true } });
+  },
+  ['category', 'count', 'allActive'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.categories] },
+);
+
 // Q24: province.count()
 export const getCachedProvinceCount = unstable_cache(
   async () => {
@@ -237,10 +299,42 @@ export const getCachedProvinceCount = unstable_cache(
   { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.stats] },
 );
 
+// Cached metric counts for site-stats — eliminates N+1 when admin
+// configures non-default stat metrics (models, companies, users, etc.)
+// These were previously un-cached db.<model>.count() calls that fired
+// a fresh PPG round-trip for every configured stat row on every request.
+export const getCachedModelsCount = unstable_cache(
+  async () => db.productModel.count(),
+  ['productModel', 'count'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.stats] },
+);
+
+export const getCachedCompaniesCount = unstable_cache(
+  async () => db.company.count(),
+  ['company', 'count'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.stats] },
+);
+
+export const getCachedUsersCount = unstable_cache(
+  async () => db.user.count(),
+  ['user', 'count'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.stats] },
+);
+
+export const getCachedActiveAuctionsCount = unstable_cache(
+  async () => db.auction.count({ where: { status: 'LIVE' } }),
+  ['auction', 'count', 'live'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.stats] },
+);
+
+export const getCachedOpenRfqCount = unstable_cache(
+  async () => db.rFQ.count({ where: { status: 'OPEN' } }),
+  ['rfq', 'count', 'open'],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.stats] },
+);
+
 // ═══════════════════════════════════════════════════════════════
-// T3 QUERIES — NOT CACHED (deliberately excluded)
-// ═══════════════════════════════════════════════════════════════
-// Q5, Q6, Q7 (listing findMany), Q8 (listing count), Q11 (featured count),
-// Q12 (verified count — DEAD CODE), Q27 (hero card listings — conditional)
-// remain inline in page.tsx — fresh on every request.
+// T3 public listing cards use a short 30-second shared cache in page.tsx.
+// The cache is invalidated by home:listings on listing mutations. No full-page
+// ISR is enabled, so personalized/session-sensitive rendering is unaffected.
 // ═══════════════════════════════════════════════════════════════

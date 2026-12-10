@@ -32,9 +32,22 @@ vi.mock("@/lib/rbac", () => ({
 }));
 vi.mock("@/lib/db", () => ({
   db: {
+    $queryRaw: vi.fn(async () => [{
+      total: 0,
+      featured: 0,
+      verified: 0,
+      published: 0,
+      sold: 0,
+      pending: 0,
+      draft: 0,
+      paused: 0,
+      hiddenFromLatest: 0,
+      totalViews: 0n,
+    }]),
     listing: {
       findMany: vi.fn(async () => []),
       count: vi.fn(async () => 0),
+      aggregate: vi.fn(async () => ({ _sum: { viewCount: 0 } })),
       deleteMany: vi.fn(async () => ({ count: 0 })),
       updateMany: vi.fn(async () => ({ count: 0 })),
       findUnique: vi.fn(async () => null),
@@ -63,7 +76,11 @@ beforeEach(() => {
 });
 
 function makeReq(url: string, init?: RequestInit): Request {
-  return new Request(url, init);
+  const target = new URL(url);
+  target.port = "3000";
+  const headers = new Headers(init?.headers);
+  headers.set("Origin", target.origin);
+  return new Request(target, { ...init, headers });
 }
 
 // ── /api/admin/listings (GET + POST) ───────────────────────
@@ -201,5 +218,18 @@ describe("NEW-C1: PATCH /api/admin/listings/[id] — admin gate + sellerId remov
     expect(allowedFieldsContent).not.toMatch(/"companyId"/);
     // But other fields like title should still be there
     expect(allowedFieldsContent).toMatch(/"title"/);
+  });
+});
+
+
+describe("Admin listings dashboard response contract", () => {
+  it("provides all dashboard statistics and accepts the viewCount sort key", async () => {
+    mockCurrentUser = { id: "admin-1" };
+    mockIsAdminResult = true;
+    mockHasPermissionResult = true;
+    const res = await listingsRoute.GET(makeReq("http://localhost/api/admin/listings?sort=viewCount"));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.stats).toMatchObject({ total: 0, published: 0, draft: 0, pending: 0, paused: 0, sold: 0, featured: 0, verified: 0, hiddenFromLatest: 0, totalViews: 0 });
   });
 });

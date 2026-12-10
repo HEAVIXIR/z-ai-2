@@ -4,16 +4,10 @@
    Fail-closed Origin/Referer verification for mutation routes.
    ============================================================ */
 
+import { SITE_BASE_URL } from "@/lib/site-config";
+
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-const NON_BROWSER_AUTH_HEADERS = [
-  "authorization",
-  "x-cron-key",
-  "x-webhook-signature",
-  "x-api-key",
-] as const;
-
-/** Return a canonical HTTP(S) origin; reject malformed and credentialed URLs. */
 function toOrigin(value: string | null | undefined): string | null {
   if (!value) return null;
   try {
@@ -27,19 +21,30 @@ function toOrigin(value: string | null | undefined): string | null {
 }
 
 /**
- * Build the allowlist only from deployment configuration, never from the
- * incoming request URL/Host headers. Vercel supplies these hostnames for the
- * active deployment/branch/project, which permits known aliases without
- * trusting a client-controlled host value as an allowed origin.
+ * Production includes the canonical SITE_BASE_URL, including the official
+ * fallback domain when NEXT_PUBLIC_SITE_URL is not configured. Preview-only
+ * origins are never trusted in Production, even if a stale variable remains.
  */
 function allowedOrigins(): Set<string> {
   const allowed = new Set<string>();
-  const configured = [
-    process.env.NEXTAUTH_URL,
-    process.env.VERCEL_URL,
-    process.env.VERCEL_BRANCH_URL,
-    process.env.VERCEL_PROJECT_PRODUCTION_URL,
-  ];
+  const isPreview =
+    process.env.HEAVIX_ENV?.toLowerCase() === "preview" ||
+    process.env.VERCEL_ENV?.toLowerCase() === "preview";
+
+  const configured = isPreview
+    ? [
+        process.env.NEXT_PUBLIC_SITE_URL,
+        process.env.HEAVIX_PREVIEW_URL,
+        process.env.HEAVIX_PREVIEW_ORIGIN,
+        process.env.VERCEL_URL,
+        process.env.VERCEL_BRANCH_URL,
+      ]
+    : [
+        process.env.NEXTAUTH_URL,
+        process.env.NEXT_PUBLIC_SITE_URL,
+        process.env.VERCEL_URL,
+        process.env.VERCEL_PROJECT_PRODUCTION_URL,
+      ];
 
   for (const value of configured) {
     if (!value) continue;
@@ -48,18 +53,17 @@ function allowedOrigins(): Set<string> {
     if (origin) allowed.add(origin);
   }
 
-  // Development/test fallback only when no configured origin is available.
+  // The hardcoded canonical domain is a Production fallback only.
+  // Development/test must retain the localhost fallback when no URL is set.
+  if (!isPreview && process.env.NODE_ENV === "production") {
+    const canonicalOrigin = toOrigin(SITE_BASE_URL);
+    if (canonicalOrigin) allowed.add(canonicalOrigin);
+  }
+
   if (allowed.size === 0 && process.env.NODE_ENV !== "production") {
     allowed.add("http://localhost:3000");
   }
   return allowed;
-}
-
-function hasNonBrowserAuthHeader(req: Request): boolean {
-  return NON_BROWSER_AUTH_HEADERS.some((header) => {
-    const value = req.headers.get(header);
-    return value !== null && value.length > 0;
-  });
 }
 
 function originMatches(value: string | null, allowed: Set<string>): boolean {
@@ -67,17 +71,9 @@ function originMatches(value: string | null, allowed: Set<string>): boolean {
   return origin !== null && allowed.has(origin);
 }
 
-/**
- * Fail-closed CSRF check.
- * Mutation requests require a matching Origin or Referer, unless they use
- * an explicit non-browser authentication header. If both headers are sent,
- * both must match a deployment-configured origin.
- */
 export function checkCsrf(req: Request): boolean {
   const method = (req.method || "GET").toUpperCase();
   if (SAFE_METHODS.has(method)) return true;
-  if (hasNonBrowserAuthHeader(req)) return true;
-
   const origin = req.headers.get("origin");
   const referer = req.headers.get("referer");
   if (!origin && !referer) return false;
@@ -86,6 +82,5 @@ export function checkCsrf(req: Request): boolean {
   if (allowed.size === 0) return false;
   if (origin && !originMatches(origin, allowed)) return false;
   if (referer && !originMatches(referer, allowed)) return false;
-
   return true;
 }

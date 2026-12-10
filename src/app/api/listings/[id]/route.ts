@@ -3,6 +3,8 @@ import { HOMEPAGE_CACHE_TAGS } from '@/lib/homepage-cache-tags';
 import { revalidateTag } from 'next/cache';
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { checkCsrf } from "@/lib/csrf";
+import { getAsset, attachAsset } from "@/lib/media-service";
 import { isAuthenticated, getCurrentUserId } from "@/lib/auth";
 import { isAdmin as rbacIsAdmin } from "@/lib/authorization";
 import { parseBig, parseNumber, slugify } from "@/lib/api-helpers";
@@ -13,6 +15,73 @@ export const dynamic = "force-dynamic";
 interface Args {
   params: Promise<{ id: string }>;
 }
+
+async function applyAuctionEdit(tx: any, listingId: string, body: any, existing: any) {
+  if (!("auction" in body)) return;
+  const listingType = String(body.listingType ?? existing.listingType);
+  const current = await tx.auction.findFirst({
+    where: { listingId },
+    include: { _count: { select: { bids: true } } },
+  });
+
+  if (listingType !== "AUCTION") {
+    if (body.auction !== null) throw new Error("AUCTION_EDIT:400:اطلاعات مزایده فقط برای نوع معامله مزایده قابل استفاده است.");
+    if (current) {
+      if (current._count.bids > 0 || current.status !== "SCHEDULED") {
+        throw new Error("AUCTION_EDIT:409:مزایده دارای پیشنهاد یا شروع‌شده قابل لغو نیست.");
+      }
+      await tx.auction.update({ where: { id: current.id }, data: { status: "CANCELLED" } });
+    }
+    return;
+  }
+
+  if (!body.auction || typeof body.auction !== "object" || Array.isArray(body.auction)) {
+    throw new Error("AUCTION_EDIT:400:اطلاعات مزایده کامل نیست.");
+  }
+  const input = body.auction;
+  const startPrice = parseBig(input.startPrice);
+  const reservePrice = input.reservePrice === null || input.reservePrice === "" || input.reservePrice === undefined
+    ? null : parseBig(input.reservePrice);
+  const minIncrement = parseBig(input.minIncrement);
+  const startDate = input.startDate ? new Date(String(input.startDate)) : null;
+  const endDate = input.endDate ? new Date(String(input.endDate)) : null;
+  if (startPrice === null || startPrice <= 0n || minIncrement === null || minIncrement <= 0n ||
+      (input.reservePrice !== null && input.reservePrice !== "" && input.reservePrice !== undefined &&
+       (reservePrice === null || reservePrice < startPrice))) {
+    throw new Error("AUCTION_EDIT:400:قیمت پایه، حداقل افزایش و قیمت ذخیره مزایده معتبر نیست.");
+  }
+  if (!startDate || Number.isNaN(startDate.getTime()) || !endDate || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
+    throw new Error("AUCTION_EDIT:400:زمان شروع و پایان مزایده معتبر نیست.");
+  }
+
+  const unchanged = Boolean(current) &&
+    current.startPrice === startPrice &&
+    current.reservePrice === reservePrice &&
+    current.minIncrement === minIncrement &&
+    current.startDate.getTime() === startDate.getTime() &&
+    current.endDate.getTime() === endDate.getTime();
+  if (current && (current._count.bids > 0 || !["SCHEDULED", "CANCELLED"].includes(current.status))) {
+    if (!unchanged) throw new Error("AUCTION_EDIT:409:پس از شروع مزایده یا ثبت پیشنهاد، تغییر قیمت‌ها و زمان‌بندی مجاز نیست.");
+    return;
+  }
+  if (!current && startDate.getTime() < Date.now() - 60_000) {
+    throw new Error("AUCTION_EDIT:400:شروع مزایده جدید نباید در گذشته باشد.");
+  }
+
+  const data = {
+    title: String(body.title ?? existing.title).slice(0, 200),
+    description: body.description ? String(body.description).slice(0, 5000) : null,
+    startPrice,
+    reservePrice,
+    minIncrement,
+    startDate,
+    endDate,
+    status: current?.status === "CANCELLED" ? "SCHEDULED" : (current?.status ?? "SCHEDULED"),
+  };
+  if (current) await tx.auction.update({ where: { id: current.id }, data });
+  else await tx.auction.create({ data: { ...data, listingId } });
+}
+
 
 /* ============================================================
    /api/listings/[id] — seller-scoped listing endpoint.
@@ -79,18 +148,38 @@ export async function GET(_req: Request, { params }: Args) {
         },
       },
     };
+    const isSchemaCompatibilityError = (error: any) => {
+      const message = String(error?.message ?? "");
+      return ["P2021", "P2022"].includes(String(error?.code ?? "")) ||
+        /Unknown field|Unknown argument|does not exist|column .* not found/i.test(message);
+    };
+    const legacyInclude = {
+      brand: { select: { id: true, name: true } },
+      category: { select: { id: true, name: true } },
+      model: { select: { id: true, name: true } },
+      images: { orderBy: { sortOrder: "asc" } },
+      attributeValues: {
+        include: { attribute: { select: { id: true, key: true, type: true, unit: true } } },
+      },
+    };
+    const minimalInclude = {
+      brand: { select: { id: true, name: true } },
+      category: { select: { id: true, name: true } },
+      model: { select: { id: true, name: true } },
+      images: { orderBy: { sortOrder: "asc" } },
+    };
     let l: any = null;
     try {
       l = await db.listing.findUnique({ where: { id }, include: fullInclude });
-    } catch (includeErr: any) {
-      if (
-        typeof includeErr?.message === "string" &&
-        includeErr.message.includes("Unknown field")
-      ) {
-        const { product: _p, transactionType: _t, country: _c, provinceRel: _pr, cityRel: _ci, ...legacyInclude } = fullInclude;
+    } catch (fullErr: any) {
+      if (!isSchemaCompatibilityError(fullErr)) throw fullErr;
+      try {
         l = await db.listing.findUnique({ where: { id }, include: legacyInclude });
-      } else {
-        throw includeErr;
+      } catch (legacyErr: any) {
+        if (!isSchemaCompatibilityError(legacyErr)) throw legacyErr;
+        // Keep core seller data and media available if optional attribute
+        // relations are behind the deployed database/client schema.
+        l = await db.listing.findUnique({ where: { id }, include: minimalInclude });
       }
     }
     if (!l) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -98,8 +187,8 @@ export async function GET(_req: Request, { params }: Args) {
       listing: {
         ...l,
         price: l.price ? l.price.toString() : null,
-        images: l.images.map((i) => ({ ...i })),
-        attributeValues: l.attributeValues.map((av) => ({
+        images: (l.images ?? []).map((i) => ({ ...i })),
+        attributeValues: (l.attributeValues ?? []).filter((av) => av.attribute).map((av) => ({
           attributeId: av.attributeId,
           key: av.attribute.key,
           type: av.attribute.type,
@@ -113,7 +202,7 @@ export async function GET(_req: Request, { params }: Args) {
       },
     });
   } catch (err: any) {
-    return NextResponse.json({ error: err?.message ?? "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }
 
@@ -124,6 +213,9 @@ export async function GET(_req: Request, { params }: Args) {
    save edits to.
 */
 export async function PATCH(req: Request, { params }: Args) {
+  if (!checkCsrf(req)) {
+    return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
+  }
   try {
     const { id } = await params;
     const auth = await authorize(id);
@@ -143,9 +235,12 @@ export async function PATCH(req: Request, { params }: Args) {
     const allowedFields = [
       "title", "description", "shortDesc", "priceType", "listingType",
       "condition", "province", "city", "year", "workingHours",
-      "sellerPhone", "sellerName", "brandId", "categoryId", "modelId",
+      "sellerPhone", "sellerName", "brandId", "categoryId", "modelId", "modelName",
       // P1-5/6 — canonical Location + Transaction normalization (additive)
       "transactionTypeId", "countryId", "provinceId", "cityId", "productId",
+      "serviceTypeId", "rentalPeriod", "deposit", "minimumRentalPeriod",
+      "operatorIncluded", "fuelIncluded", "transportIncluded", "availabilityStart", "availabilityEnd",
+      "locationLatitude", "locationLongitude",
     ];
     for (const f of allowedFields) {
       if (f in body) {
@@ -156,13 +251,136 @@ export async function PATCH(req: Request, { params }: Args) {
         }
       }
     }
+    if ("modelName" in body) {
+      if (body.modelName !== null && typeof body.modelName !== "string") {
+        return NextResponse.json({ error: "نام مدل باید متن باشد." }, { status: 400 });
+      }
+      const modelName = typeof body.modelName === "string" ? body.modelName.trim() : "";
+      if (modelName.length > 120) {
+        return NextResponse.json({ error: "نام مدل نباید بیش از ۱۲۰ نویسه باشد." }, { status: 400 });
+      }
+      data.modelName = modelName || null;
+    }
     if ("price" in body) {
       data.price = parseBig(body.price);
     }
 
+    const effectiveListingType = String(body.listingType ?? existing.listingType);
+    const isRental = effectiveListingType === "RENT";
+    const isService = ["SERVICE_REQUEST", "SERVICE_OFFER"].includes(effectiveListingType);
+
+    if (isRental) {
+      const rentalPeriods = new Set(["HOURLY", "DAILY", "WEEKLY", "MONTHLY", "PROJECT"]);
+      const period = String(body.rentalPeriod ?? existing.rentalPeriod ?? "");
+      if (!rentalPeriods.has(period)) {
+        return NextResponse.json({ error: "دوره اجاره معتبر نیست." }, { status: 400 });
+      }
+      data.rentalPeriod = period;
+      if ("deposit" in body) {
+        if (body.deposit === null || body.deposit === "") {
+          data.deposit = null;
+        } else {
+          const deposit = parseBig(body.deposit);
+          if (deposit === null || deposit < 0n) {
+            return NextResponse.json({ error: "مبلغ ودیعه باید عددی نامنفی باشد." }, { status: 400 });
+          }
+          data.deposit = deposit;
+        }
+      }
+      if ("minimumRentalPeriod" in body) {
+        if (body.minimumRentalPeriod === null || body.minimumRentalPeriod === "") {
+          data.minimumRentalPeriod = null;
+        } else {
+          const minimum = parseNumber(body.minimumRentalPeriod);
+          if (minimum === null || !Number.isInteger(minimum) || minimum < 1) {
+            return NextResponse.json({ error: "حداقل دوره اجاره باید عدد صحیح مثبت باشد." }, { status: 400 });
+          }
+          data.minimumRentalPeriod = minimum;
+        }
+      }
+      for (const field of ["operatorIncluded", "fuelIncluded", "transportIncluded"] as const) {
+        if (field in body) {
+          if (typeof body[field] !== "boolean") {
+            return NextResponse.json({ error: "مقادیر امکانات اجاره باید بولی باشند." }, { status: 400 });
+          }
+          data[field] = body[field];
+        }
+      }
+      for (const field of ["availabilityStart", "availabilityEnd"] as const) {
+        if (field in body) {
+          if (body[field] === null || body[field] === "") {
+            data[field] = null;
+          } else {
+            const date = new Date(String(body[field]));
+            if (Number.isNaN(date.getTime())) {
+              return NextResponse.json({ error: "تاریخ دسترس‌پذیری معتبر نیست." }, { status: 400 });
+            }
+            data[field] = date;
+          }
+        }
+      }
+      const start = "availabilityStart" in data ? data.availabilityStart : existing.availabilityStart;
+      const end = "availabilityEnd" in data ? data.availabilityEnd : existing.availabilityEnd;
+      if (start && end && end.getTime() <= start.getTime()) {
+        return NextResponse.json({ error: "پایان دسترس‌پذیری باید پس از شروع آن باشد." }, { status: 400 });
+      }
+    } else if ("listingType" in body) {
+      Object.assign(data, {
+        rentalPeriod: null,
+        deposit: null,
+        minimumRentalPeriod: null,
+        operatorIncluded: false,
+        fuelIncluded: false,
+        transportIncluded: false,
+        availabilityStart: null,
+        availabilityEnd: null,
+      });
+    }
+
+    if (isService) {
+      const serviceId = String(body.serviceTypeId ?? existing.serviceTypeId ?? "");
+      if (!serviceId) return NextResponse.json({ error: "انتخاب نوع خدمت الزامی است." }, { status: 400 });
+      const serviceType = await db.serviceType.findFirst({
+        where: { id: serviceId, active: true },
+        select: { id: true },
+      });
+      if (!serviceType) return NextResponse.json({ error: "نوع خدمت فعال و معتبر نیست." }, { status: 400 });
+      data.serviceTypeId = serviceId;
+    } else if ("serviceTypeId" in body) {
+      data.serviceTypeId = null;
+    }
+
+    if ("locationLatitude" in body || "locationLongitude" in body) {
+      const hasLatitude = body.locationLatitude !== null && body.locationLatitude !== undefined && body.locationLatitude !== "";
+      const hasLongitude = body.locationLongitude !== null && body.locationLongitude !== undefined && body.locationLongitude !== "";
+      if (hasLatitude !== hasLongitude) {
+        return NextResponse.json({ error: "عرض و طول جغرافیایی باید با هم ثبت شوند." }, { status: 400 });
+      }
+      if (!hasLatitude) {
+        data.locationLatitude = null;
+        data.locationLongitude = null;
+      } else {
+        const latitude = Number(body.locationLatitude);
+        const longitude = Number(body.locationLongitude);
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+            latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 ||
+            !(body.cityId ?? existing.cityId)) {
+          return NextResponse.json({ error: "مختصات دقیق معتبر نیست یا شهر انتخاب نشده است." }, { status: 400 });
+        }
+        data.locationLatitude = latitude;
+        data.locationLongitude = longitude;
+      }
+    }
+
+
     // Sellers can update status but cannot self-publish a PENDING/DRAFT/REJECTED listing.
     if ("status" in body) {
       const newStatus = String(body.status);
+      // Validate status against the canonical enum for both admin and seller.
+      const ALLOWED_STATUSES = ["PENDING", "PUBLISHED", "PAUSED", "SOLD", "DRAFT", "REJECTED", "SUSPENDED"];
+      if (!ALLOWED_STATUSES.includes(newStatus)) {
+        return NextResponse.json({ error: "Invalid status value." }, { status: 400 });
+      }
       if (isAdmin) {
         data.status = newStatus;
       } else {
@@ -208,54 +426,222 @@ export async function PATCH(req: Request, { params }: Args) {
       // Seller extend: keep current status (PUBLISHED stays PUBLISHED).
     }
 
-    await db.listing.update({ where: { id }, data }).catch(async (updateErr: any) => {
-      // Stale PrismaClient may reject the new P1-5/6 scalar fields. Strip them and retry.
-      const msg = String(updateErr?.message ?? "");
-      if (msg.includes("Unknown argument") || msg.includes("Unknown field")) {
-        const legacyData = { ...data };
-        delete legacyData.transactionTypeId;
-        delete legacyData.countryId;
-        delete legacyData.provinceId;
-        delete legacyData.cityId;
-        delete legacyData.productId;
-        await db.listing.update({ where: { id }, data: legacyData });
-      } else {
-        throw updateErr;
+    // Validate every requested image mutation before changing the listing row.
+    // This keeps malformed/foreign media requests from producing partial updates.
+    if (Array.isArray(body.addImages)) {
+      const additions = body.addImages;
+      if (additions.length > 10 || additions.filter((image: any) => image?.isPrimary === true).length > 1) {
+        return NextResponse.json({ error: "فهرست تصاویر یا تصویر اصلی نامعتبر است." }, { status: 400 });
       }
-    });
-
-    // Image management (seller can add/remove/reorder/primary)
-    if (body.addImages && Array.isArray(body.addImages)) {
       const existingCount = await db.listingImage.count({ where: { listingId: id } });
-      await db.listingImage.createMany({
-        data: body.addImages.map((img: any, idx: number) => ({
-          listingId: id,
-          url: String(img.url ?? img),
-          alt: img.alt ?? null,
-          isPrimary: img.isPrimary ?? (existingCount === 0 && idx === 0),
-          sortOrder: img.sortOrder ?? existingCount + idx,
-        })),
+      if (existingCount + additions.length > 10) {
+        return NextResponse.json({ error: "حداکثر ۱۰ تصویر برای هر آگهی مجاز است." }, { status: 400 });
+      }
+      const assetIds: string[] = [];
+      for (const image of additions) {
+        const match = new RegExp("^/api/media/([a-f0-9]{24})$").exec(String(image?.url ?? image ?? ""));
+        if (!match) {
+          return NextResponse.json({ error: "تصاویر باید از مسیر امن رسانه بارگذاری شوند." }, { status: 400 });
+        }
+        assetIds.push(match[1]);
+      }
+      if (new Set(assetIds).size !== assetIds.length) {
+        return NextResponse.json({ error: "تصویر تکراری در فهرست ارسال شده است." }, { status: 400 });
+      }
+      for (const assetId of assetIds) {
+        const asset = await getAsset(assetId);
+        if (!asset || asset.uploadedBy !== auth.userId || asset.visibility !== "PRIVATE" ||
+            asset.status !== "STAGED" || asset.entityType !== "Listing" || asset.entityId !== null) {
+          return NextResponse.json({ error: "یکی از تصاویر متعلق به حساب شما نیست یا قبلاً استفاده شده است." }, { status: 403 });
+        }
+      }
+    }
+    if (Array.isArray(body.removeImages)) {
+      const ids = body.removeImages.map(String);
+      if (new Set(ids).size !== ids.length) {
+        return NextResponse.json({ error: "شناسه تصویر تکراری است." }, { status: 400 });
+      }
+      const owned = await db.listingImage.findMany({ where: { listingId: id, id: { in: ids } }, select: { id: true } });
+      if (owned.length !== ids.length) {
+        return NextResponse.json({ error: "فهرست حذف شامل تصویر متعلق به آگهی دیگر یا نامعتبر است." }, { status: 403 });
+      }
+    }
+    if (body.setPrimaryImage) {
+      const owned = await db.listingImage.findFirst({
+        where: { id: String(body.setPrimaryImage), listingId: id }, select: { id: true },
+      });
+      if (!owned) return NextResponse.json({ error: "تصویر متعلق به این آگهی نیست." }, { status: 404 });
+    }
+    if (Array.isArray(body.reorderImages)) {
+      const ids = body.reorderImages.map(String);
+      if (new Set(ids).size !== ids.length) {
+        return NextResponse.json({ error: "شناسه تصویر تکراری است." }, { status: 400 });
+      }
+      const owned = await db.listingImage.findMany({ where: { listingId: id, id: { in: ids } }, select: { id: true } });
+      if (owned.length !== ids.length) {
+        return NextResponse.json({ error: "فهرست تصاویر شامل تصویر متعلق به آگهی دیگر است." }, { status: 403 });
+      }
+    }
+
+    if ("auction" in body) {
+      try {
+        await db.$transaction(async (tx) => {
+          await tx.listing.update({ where: { id }, data });
+          await applyAuctionEdit(tx, id, body, existing);
+        });
+      } catch (updateErr: any) {
+        const message = String(updateErr?.message ?? "");
+        if (message.startsWith("AUCTION_EDIT:")) {
+          const [, statusText, ...parts] = message.split(":");
+          return NextResponse.json({ error: parts.join(":") }, { status: Number(statusText) || 400 });
+        }
+        if (message.includes("Unknown argument") || message.includes("Unknown field")) {
+          const legacyData = { ...data };
+          delete legacyData.transactionTypeId;
+          delete legacyData.countryId;
+          delete legacyData.provinceId;
+          delete legacyData.cityId;
+          delete legacyData.productId;
+          await db.listing.update({ where: { id }, data: legacyData });
+          await db.$transaction((tx) => applyAuctionEdit(tx, id, body, existing));
+        } else {
+          throw updateErr;
+        }
+      }
+    } else {
+      await db.listing.update({ where: { id }, data }).catch(async (updateErr: any) => {
+        const message = String(updateErr?.message ?? "");
+        if (message.includes("Unknown argument") || message.includes("Unknown field")) {
+          const legacyData = { ...data };
+          delete legacyData.transactionTypeId;
+          delete legacyData.countryId;
+          delete legacyData.provinceId;
+          delete legacyData.cityId;
+          delete legacyData.productId;
+          await db.listing.update({ where: { id }, data: legacyData });
+        } else {
+          throw updateErr;
+        }
       });
     }
+
+
+    // Image management (seller can add/remove/reorder/primary).
+    // Keep manifest rows when finalization fails: the canonical /media retry
+    // endpoint needs these rows to discover and safely re-attach staged assets.
+    let mediaPendingCount = 0;
+    if (body.addImages && Array.isArray(body.addImages)) {
+      const additions = body.addImages;
+      if (additions.filter((image: any) => image?.isPrimary === true).length > 1) {
+        return NextResponse.json({ error: "فقط یک تصویر می‌تواند تصویر اصلی باشد." }, { status: 400 });
+      }
+      if (additions.length > 10) {
+        return NextResponse.json({ error: "حداکثر ۱۰ تصویر برای هر آگهی مجاز است." }, { status: 400 });
+      }
+      const existingCount = await db.listingImage.count({ where: { listingId: id } });
+      if (existingCount + additions.length > 10) {
+        return NextResponse.json({ error: "حداکثر ۱۰ تصویر برای هر آگهی مجاز است." }, { status: 400 });
+      }
+      const hasRequestedPrimary = additions.some((image: any) => image?.isPrimary === true);
+      const staged: Array<{ id: string; url: string; alt: string | null; isPrimary: boolean; sortOrder: number }> = [];
+      for (const [idx, image] of additions.entries()) {
+        const imageUrl = String(image?.url ?? image ?? "");
+        const match = /^\/api\/media\/([a-f0-9]{24})$/.exec(imageUrl);
+        if (!match) {
+          return NextResponse.json({ error: "تصاویر باید از مسیر امن رسانه بارگذاری شوند." }, { status: 400 });
+        }
+        const asset = await getAsset(match[1]);
+        if (
+          !asset ||
+          asset.uploadedBy !== auth.userId ||
+          asset.visibility !== "PRIVATE" ||
+          asset.status !== "STAGED" ||
+          asset.entityType !== "Listing" ||
+          asset.entityId !== null
+        ) {
+          return NextResponse.json({ error: "یکی از تصاویر متعلق به حساب شما نیست یا قبلاً استفاده شده است." }, { status: 403 });
+        }
+        staged.push({
+          id: asset.id,
+          url: asset.url,
+          alt: typeof image?.alt === "string" ? image.alt.slice(0, 500) : null,
+          isPrimary: Boolean(image?.isPrimary) || (!hasRequestedPrimary && idx === 0 && existingCount === 0),
+          sortOrder: Number.isSafeInteger(image?.sortOrder) && image.sortOrder >= 0 ? image.sortOrder : idx,
+        });
+      }
+      if (new Set(staged.map((asset) => asset.id)).size !== staged.length) {
+        return NextResponse.json({ error: "تصویر تکراری در فهرست ارسال شده است." }, { status: 400 });
+      }
+      await db.listingImage.createMany({
+        data: staged.map((asset, idx) => ({
+          listingId: id,
+          url: asset.url,
+          alt: asset.alt,
+          isPrimary: asset.isPrimary,
+          sortOrder: existingCount + idx,
+        })),
+      });
+      const primaryAsset = staged.find((asset) => asset.isPrimary);
+      if (primaryAsset) {
+        await db.listingImage.updateMany({
+          where: { listingId: id },
+          data: { isPrimary: false },
+        });
+        await db.listingImage.updateMany({
+          where: { listingId: id, url: primaryAsset.url },
+          data: { isPrimary: true },
+        });
+      }
+      for (const asset of staged) {
+        try {
+          const attached = await attachAsset(asset.id, "Listing", id, auth.userId);
+          if (!attached.ok) mediaPendingCount += 1;
+        } catch (attachError) {
+          // The staged asset and its ListingImage manifest row remain intact.
+          // The seller can retry through POST /api/listings/[id]/media.
+          mediaPendingCount += 1;
+        }
+      }
+    }
     if (body.removeImages && Array.isArray(body.removeImages)) {
+      const ids = body.removeImages.map(String);
+      if (new Set(ids).size !== ids.length) {
+        return NextResponse.json({ error: "شناسه تصویر تکراری است." }, { status: 400 });
+      }
       await db.listingImage.deleteMany({
-        where: { id: { in: body.removeImages.map(String) } },
+        where: { listingId: id, id: { in: ids } },
       });
     }
     if (body.setPrimaryImage) {
+      const imageId = String(body.setPrimaryImage);
+      const ownedImage = await db.listingImage.findFirst({ where: { id: imageId, listingId: id }, select: { id: true } });
+      if (!ownedImage) {
+        return NextResponse.json({ error: "تصویر متعلق به این آگهی نیست." }, { status: 404 });
+      }
       await db.listingImage.updateMany({
         where: { listingId: id },
         data: { isPrimary: false },
       });
-      await db.listingImage.update({
-        where: { id: String(body.setPrimaryImage) },
+      await db.listingImage.updateMany({
+        where: { id: imageId, listingId: id },
         data: { isPrimary: true },
       });
     }
     if (body.reorderImages && Array.isArray(body.reorderImages)) {
+      const ids = body.reorderImages.map(String);
+      if (new Set(ids).size !== ids.length) {
+        return NextResponse.json({ error: "شناسه تصویر تکراری است." }, { status: 400 });
+      }
+      const ownedImages = await db.listingImage.findMany({
+        where: { listingId: id, id: { in: ids } },
+        select: { id: true },
+      });
+      if (ownedImages.length !== ids.length) {
+        return NextResponse.json({ error: "فهرست تصاویر شامل تصویر متعلق به آگهی دیگر است." }, { status: 403 });
+      }
       await Promise.all(
-        body.reorderImages.map((imgId: string, idx: number) =>
-          db.listingImage.update({ where: { id: String(imgId) }, data: { sortOrder: idx } }),
+        ids.map((imgId: string, idx: number) =>
+          db.listingImage.updateMany({ where: { id: imgId, listingId: id }, data: { sortOrder: idx } }),
         ),
       );
     }
@@ -309,22 +695,30 @@ export async function PATCH(req: Request, { params }: Args) {
         images: { orderBy: { sortOrder: "asc" } },
       },
     });
-    return NextResponse.json({
-      ok: true,
-      listing: fresh
-        ? {
-            ...fresh,
-            price: fresh.price ? fresh.price.toString() : null,
-          }
-        : null,
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        mediaStatus: mediaPendingCount > 0 ? "PENDING" : "ATTACHED",
+        mediaPendingCount,
+        listing: fresh
+          ? {
+              ...fresh,
+              price: fresh.price ? fresh.price.toString() : null,
+            }
+          : null,
+      },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch (err: any) {
-    return NextResponse.json({ error: err?.message ?? "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }
 
 /* DELETE /api/listings/[id] — seller can delete own listing. */
-export async function DELETE(_req: Request, { params }: Args) {
+export async function DELETE(req: Request, { params }: Args) {
+  if (!checkCsrf(req)) {
+    return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
+  }
   try {
     const { id } = await params;
     const auth = await authorize(id);
@@ -337,6 +731,6 @@ export async function DELETE(_req: Request, { params }: Args) {
 
     return NextResponse.json({ ok: true });
   } catch (err: any) {
-    return NextResponse.json({ error: err?.message ?? "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }

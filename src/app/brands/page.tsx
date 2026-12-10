@@ -2,12 +2,16 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "برندهای ماشین‌آلات سنگین — کاترپیلار، کوماتسو، ولوو | هویکس",
-  description: "فهرست کامل برندهای ماشین‌آلات سنگین: کاترپیلار، کوماتسو، ولوو، هیوندای، جی‌سی‌بی و دیگران. آگهی‌های هر برند را مرور کنید.",
+  title: "دایرکتوری برندهای صنعتی و ماشین‌آلات | HEAVIX",
+  description: "دایرکتوری برندهای ماشین‌آلات، قطعات، تجهیزات و صنایع مختلف؛ جستجو و مشاهده آگهی‌های هر برند در بازار صنعتی هویکس.",
   alternates: { canonical: "/brands" },
-  openGraph: { title: "برندهای ماشین‌آلات سنگین | هویکس", description: "فهرست کامل برندهای ماشین‌آلات سنگین.", type: "website", locale: "fa_IR" },
+  openGraph: { title: "دایرکتوری برندهای صنعتی | هویکس", description: "جستجو و مرور برندهای صنعتی و آگهی‌های مرتبط.", type: "website", locale: "fa_IR" },
 };
-import { db } from "@/lib/db";
+import {
+  BRANDS_DIRECTORY_PAGE_SIZE,
+  getCachedBrandDirectoryFilters,
+  getCachedBrandDirectoryRows,
+} from "@/lib/brands-directory-cache";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import BrandLiveSearch from "./BrandLiveSearch";
@@ -28,7 +32,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const PAGE_SIZE = 200;
+const PAGE_SIZE = BRANDS_DIRECTORY_PAGE_SIZE;
 
 type BrandRow = {
   id: string;
@@ -55,49 +59,23 @@ export default async function BrandsDirectoryPage({
   const countryFilter =
     typeof sp.country === "string" ? sp.country : undefined;
   const typeFilter = typeof sp.type === "string" ? sp.type : undefined;
+  const requestedPage = typeof sp.page === "string" ? Number.parseInt(sp.page, 10) : 1;
+  const page = Number.isSafeInteger(requestedPage)
+    ? Math.min(100, Math.max(1, requestedPage))
+    : 1;
 
-  const where: any = {};
-  if (industryFilter) where.industries = { some: { industry: industryFilter } };
-  if (countryFilter) where.country = countryFilter;
-  if (typeFilter) where.type = typeFilter;
-
-  const [brands, industries, countries, allTypes] = await Promise.all([
-    db.brand.findMany({
-      where,
-      take: PAGE_SIZE,
-      orderBy: [{ featured: "desc" }, { name: "asc" }],
-      select: {
-        id: true,
-        slug: true,
-        name: true,
-        nameEn: true,
-        country: true,
-        logoUrl: true,
-        type: true,
-        status: true,
-        verification: true,
-        featured: true,
-        _count: { select: { listings: { where: { status: "PUBLISHED" } } } },
-      },
-    }),
-    db.industry.findMany({
-      where: { active: true },
-      orderBy: [{ sortOrder: "asc" }, { nameFa: "asc" }],
-      select: { key: true, nameFa: true },
-    }),
-    db.brand.findMany({
-      where: { country: { not: null } },
-      distinct: ["country"],
-      select: { country: true },
-      orderBy: { country: "asc" },
-    }),
-    db.brand.findMany({
-      where: { type: { not: null } },
-      distinct: ["type"],
-      select: { type: true },
-      orderBy: { type: "asc" },
-    }),
+  const [brandsWithLookahead, filterOptions] = await Promise.all([
+    getCachedBrandDirectoryRows(
+      industryFilter ?? null,
+      countryFilter ?? null,
+      typeFilter ?? null,
+      page,
+    ),
+    getCachedBrandDirectoryFilters(),
   ]);
+  const hasNextPage = brandsWithLookahead.length > PAGE_SIZE;
+  const brands = brandsWithLookahead.slice(0, PAGE_SIZE);
+  const { industries, countries, allTypes } = filterOptions;
 
   const brandRows: BrandRow[] = brands.map((b) => ({
     id: b.id,
@@ -192,98 +170,50 @@ export default async function BrandsDirectoryPage({
         </section>
 
         <div className="mx-auto max-w-[1400px] px-6 py-10 lg:px-10">
-          {/* Filters */}
-          <div className="mb-8 space-y-4 rounded-3xl border border-white/10 bg-[#111] p-5">
-            {/* Industry filter */}
-            {industries.length > 0 && (
-              <div>
-                <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-white/40">
-                  صنعت
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  <FilterChip
-                    active={!industryFilter}
-                    href="/brands"
-                    preserve={{ country: countryFilter, type: typeFilter }}
-                    label="همه"
-                  />
-                  {industries.map((i) => (
-                    <FilterChip
-                      key={i.key}
-                      active={industryFilter === i.key}
-                      href="/brands"
-                      params={{ industry: i.key }}
-                      preserve={{ country: countryFilter, type: typeFilter }}
-                      label={i.nameFa}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Country filter */}
-            {countryList.length > 0 && (
-              <div>
-                <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-white/40">
-                  کشور
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  <FilterChip
-                    active={!countryFilter}
-                    href="/brands"
-                    preserve={{ industry: industryFilter, type: typeFilter }}
-                    label="همه"
-                  />
-                  {countryList.map((c) => (
-                    <FilterChip
-                      key={c}
-                      active={countryFilter === c}
-                      href="/brands"
-                      params={{ country: c }}
-                      preserve={{ industry: industryFilter, type: typeFilter }}
-                      label={c}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Type filter */}
-            {typeList.length > 0 && (
-              <div>
-                <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-white/40">
-                  نوع برند
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  <FilterChip
-                    active={!typeFilter}
-                    href="/brands"
-                    preserve={{ industry: industryFilter, country: countryFilter }}
-                    label="همه"
-                  />
-                  {typeList.map((t) => (
-                    <FilterChip
-                      key={t}
-                      active={typeFilter === t}
-                      href="/brands"
-                      params={{ type: t }}
-                      preserve={{
-                        industry: industryFilter,
-                        country: countryFilter,
-                      }}
-                      label={BRAND_TYPE_LABELS[t] ?? t}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          {/* Compact native filters: fewer server-rendered interactive nodes for crawlers and low-CPU Workers. */}
+          <form
+            method="get"
+            action="/brands"
+            className="mb-8 grid gap-4 rounded-3xl border border-white/10 bg-[#111] p-5 md:grid-cols-3"
+          >
+            <label className="block">
+              <span className="mb-2 block text-[11px] font-bold uppercase tracking-wider text-white/40">صنعت</span>
+              <select name="industry" defaultValue={industryFilter ?? ""} className="h-11 w-full rounded-xl border border-white/10 bg-black/50 px-3 text-sm text-white outline-none focus:border-[#F58220]">
+                <option value="">همه صنایع</option>
+                {industries.map((industry) => <option key={industry.key} value={industry.key}>{industry.nameFa}</option>)}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-2 block text-[11px] font-bold uppercase tracking-wider text-white/40">کشور</span>
+              <select name="country" defaultValue={countryFilter ?? ""} className="h-11 w-full rounded-xl border border-white/10 bg-black/50 px-3 text-sm text-white outline-none focus:border-[#F58220]">
+                <option value="">همه کشورها</option>
+                {countryList.map((country) => <option key={country} value={country}>{country}</option>)}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-2 block text-[11px] font-bold uppercase tracking-wider text-white/40">نوع برند</span>
+              <select name="type" defaultValue={typeFilter ?? ""} className="h-11 w-full rounded-xl border border-white/10 bg-black/50 px-3 text-sm text-white outline-none focus:border-[#F58220]">
+                <option value="">همه انواع</option>
+                {typeList.map((type) => <option key={type} value={type}>{BRAND_TYPE_LABELS[type] ?? type}</option>)}
+              </select>
+            </label>
+            <div className="flex items-center gap-3 md:col-span-3">
+              <button type="submit" className="rounded-full bg-[#F58220] px-5 py-2.5 text-xs font-black text-white transition hover:bg-[#e87514]">
+                اعمال فیلترها
+              </button>
+              {(industryFilter || countryFilter || typeFilter) && (
+                <Link href="/brands" className="text-xs font-bold text-white/55 transition hover:text-[#F58220]">
+                  حذف همه فیلترها
+                </Link>
+              )}
+            </div>
+          </form>
 
           {/* Active filter notice + count */}
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-white/50">
               <span className="font-bold text-white">{toFa(brandRows.length)}</span>{" "}
-              برند یافت شد
+              برند در این صفحه
               {(industryFilter || countryFilter || typeFilter) && (
                 <Link
                   href="/brands"
@@ -320,18 +250,46 @@ export default async function BrandsDirectoryPage({
             </div>
           )}
 
-          {/* Show-more notice (cap reached) */}
-          {brandRows.length === PAGE_SIZE && (
-            <p className="mt-6 text-center text-xs text-white/35">
-              نمایش {toFa(PAGE_SIZE)} برند اول. برای نتایج بیشتر از جستجوی بالا
-              استفاده کنید.
-            </p>
+          {(page > 1 || hasNextPage) && (
+            <nav aria-label="صفحه‌بندی برندها" className="mt-8 flex items-center justify-center gap-3">
+              {page > 1 && (
+                <Link
+                  href={buildBrandsPageHref(page - 1, industryFilter, countryFilter, typeFilter)}
+                  className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-bold text-white/70 transition hover:border-[#F58220]/40 hover:text-[#F58220]"
+                >
+                  صفحه قبل
+                </Link>
+              )}
+              <span className="text-xs text-white/45">صفحه {toFa(page)}</span>
+              {hasNextPage && (
+                <Link
+                  href={buildBrandsPageHref(page + 1, industryFilter, countryFilter, typeFilter)}
+                  className="rounded-full border border-[#F58220]/40 bg-[#F58220]/10 px-4 py-2 text-xs font-bold text-[#F58220] transition hover:bg-[#F58220]/20"
+                >
+                  صفحه بعد
+                </Link>
+              )}
+            </nav>
           )}
         </div>
       </main>
       <Footer settings={null} />
     </div>
   );
+}
+
+function buildBrandsPageHref(
+  page: number,
+  industry?: string,
+  country?: string,
+  type?: string,
+): string {
+  const params = new URLSearchParams();
+  if (industry) params.set("industry", industry);
+  if (country) params.set("country", country);
+  if (type) params.set("type", type);
+  params.set("page", String(page));
+  return "/brands?" + params.toString();
 }
 
 /* ── Brand card (server-rendered) ────────────────────────────────────── */
@@ -359,6 +317,10 @@ function BrandCard({ b }: { b: BrandRow }) {
           <img
             src={b.logoUrl}
             alt={b.name}
+            width={160}
+            height={80}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-contain p-2"
           />
         ) : (
@@ -405,46 +367,6 @@ function BrandCard({ b }: { b: BrandRow }) {
       <div className="mt-3 border-t border-white/10 pt-2.5 text-[11px] text-white/55">
         {toFa(b.listingsCount)} آگهی فعال
       </div>
-    </Link>
-  );
-}
-
-/* ── Filter chip helper ──────────────────────────────────────────────── */
-
-function FilterChip({
-  active,
-  href,
-  params,
-  preserve,
-  label,
-}: {
-  active: boolean;
-  href: string;
-  params?: Record<string, string>;
-  preserve?: Record<string, string | undefined>;
-  label: string;
-}) {
-  const search = new URLSearchParams();
-  if (params) {
-    for (const [k, v] of Object.entries(params)) search.set(k, v);
-  }
-  if (preserve) {
-    for (const [k, v] of Object.entries(preserve)) {
-      if (v && !search.has(k)) search.set(k, v);
-    }
-  }
-  const qs = search.toString();
-  const fullHref = qs ? `${href}?${qs}` : href;
-  return (
-    <Link
-      href={fullHref}
-      className={`rounded-full border px-3.5 py-1.5 text-[11px] font-bold transition ${
-        active
-          ? "border-[#F58220] bg-[#F58220]/15 text-[#F58220]"
-          : "border-white/10 bg-white/5 text-white/55 hover:border-[#F58220]/30 hover:text-[#F58220]"
-      }`}
-    >
-      {label}
     </Link>
   );
 }

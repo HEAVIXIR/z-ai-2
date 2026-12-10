@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { getListingTaxonomy } from "@/lib/listing-taxonomy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
      applicationIndustries: [...] // 16 industries
    }
 
-   Public, cached in-memory for 5 minutes (TTL).
+   Public endpoint; scoped requests return only the data required by each consumer.
    Roots include their direct children (level 1) for navigation dropdowns.
 
    V1.2: For the `machinery` CATALOG root ONLY, each L1 child also carries
@@ -25,15 +26,6 @@ export const dynamic = "force-dynamic";
    under راهسازی). Other roots remain flat (1 level deep) to keep the
    response small. Required by the public mega-menu per HEAVIX-REQUIREMENTS §1.
    ============================================================ */
-
-const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
-
-type CachedShape = {
-  data: Awaited<ReturnType<typeof buildPayload>>;
-  expiresAt: number;
-};
-
-let cache: CachedShape | null = null;
 
 async function buildPayload() {
   const [
@@ -230,15 +222,90 @@ async function buildPayload() {
   };
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
-    const now = Date.now();
-    if (cache && cache.expiresAt > now) {
-      return NextResponse.json(cache.data);
+    // The global header only renders catalog navigation. Keep this request
+    // to one narrowly-scoped category query instead of loading unrelated
+    // transaction, service and application-industry tables on every page.
+    if (new URL(req.url).searchParams.get("scope") === "header") {
+      const categories = await db.category.findMany({
+        where: { active: true, layer: "CATALOG", level: { lte: 2 } },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        select: {
+          id: true, name: true, nameEn: true, slug: true, icon: true,
+          imageUrl: true, layer: true, level: true, parentId: true, sortOrder: true,
+        },
+      });
+
+      type HeaderTaxNode = {
+        id: string; name: string; nameEn: string | null; slug: string;
+        icon: string | null; imageUrl: string | null; layer: string;
+        level: number; parentId: string | null; sortOrder: number;
+        children: HeaderTaxNode[];
+      };
+      const nodes = new Map<string, HeaderTaxNode>();
+      for (const category of categories) {
+        nodes.set(category.id, { ...category, children: [] });
+      }
+      const roots: HeaderTaxNode[] = [];
+      for (const category of categories) {
+        const node = nodes.get(category.id)!;
+        if (category.parentId && nodes.has(category.parentId)) {
+          nodes.get(category.parentId)!.children.push(node);
+        } else if (category.level === 0) {
+          roots.push(node);
+        }
+      }
+
+      const catalogRoots = roots.filter((root) => root.layer === "CATALOG").map((root) => ({
+        id: root.id,
+        name: root.name,
+        nameEn: root.nameEn,
+        slug: root.slug,
+        icon: root.icon,
+        imageUrl: root.imageUrl,
+        sortOrder: root.sortOrder,
+        children: root.children.map((child) => ({
+          id: child.id,
+          name: child.name,
+          nameEn: child.nameEn,
+          slug: child.slug,
+          icon: child.icon,
+          ...(root.slug === "machinery" && child.children.length > 0
+            ? { children: child.children.map((grandchild) => ({
+                id: grandchild.id,
+                name: grandchild.name,
+                nameEn: grandchild.nameEn,
+                slug: grandchild.slug,
+                icon: grandchild.icon,
+              })) }
+            : {}),
+        })),
+      }));
+
+      return NextResponse.json(
+        { catalogRoots },
+        { headers: { "Cache-Control": "no-store, max-age=0" } },
+      );
     }
+
+    // Listing categories/services are isolated from transaction types. The
+    // wizard requests /api/transaction-types concurrently, so a slow category
+    // query cannot delay the first-step transaction choices.
+    if (new URL(req.url).searchParams.get("scope") === "listing") {
+      const data = await getListingTaxonomy();
+      return NextResponse.json(data, {
+        headers: { "Cache-Control": "no-store, max-age=0" },
+      });
+    }
+
+    // Do not keep process-local taxonomy snapshots: mutations can land on a
+    // different Worker isolate, leaving listing forms with stale categories
+    // and transaction options for up to five minutes.
     const data = await buildPayload();
-    cache = { data, expiresAt: now + CACHE_TTL_MS };
-    return NextResponse.json(data);
+    return NextResponse.json(data, {
+      headers: { "Cache-Control": "no-store, max-age=0" },
+    });
   } catch (err: any) {
     return NextResponse.json(
       { error: err?.message ?? "Server error" },

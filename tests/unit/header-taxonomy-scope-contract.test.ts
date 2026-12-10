@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+const read = (relativePath: string) =>
+  readFileSync(path.join(process.cwd(), relativePath), "utf8");
+
+describe("header taxonomy query contract", () => {
+  it("requests only the catalog tree needed by the global header", () => {
+    const header = read("src/components/layout/Header.tsx");
+    const route = read("src/app/api/taxonomy/route.ts");
+    expect(header).toContain('fetch("/api/taxonomy?scope=header"');
+    expect(route).toContain('searchParams.get("scope") === "header"');
+    expect(route).toContain('root.layer === "CATALOG"');
+    expect(route).toContain("db.category.findMany");
+    expect(route).toContain('layer: "CATALOG"');
+  });
+
+  it("preserves machinery L2 families and other catalog roots", () => {
+    const route = read("src/app/api/taxonomy/route.ts");
+    expect(route).toContain('root.slug === "machinery" && child.children.length > 0');
+    expect(route).toContain('roots.filter((root) => root.layer === "CATALOG").map((root) => ({');
+    expect(route).toContain("return NextResponse.json(\n        { catalogRoots }");
+  });
+
+  it("does not fetch transaction, service or industry tables in the header scope", () => {
+    const route = read("src/app/api/taxonomy/route.ts");
+    const start = route.indexOf('searchParams.get("scope") === "header"');
+    const end = route.indexOf('searchParams.get("scope") === "listing"', start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const headerScope = route.slice(start, end);
+    expect(headerScope).not.toContain("db.transactionType");
+    expect(headerScope).not.toContain("db.serviceType");
+    expect(headerScope).not.toContain("db.applicationIndustry");
+  });
+});

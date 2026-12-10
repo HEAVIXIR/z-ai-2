@@ -13,7 +13,7 @@ import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import ListingCard, { type ListingCardData } from "@/components/listings/ListingCard";
 import SavedSearchButton from "@/components/listings/SavedSearchButton";
-import { ArrowRight, Search, X, ShieldCheck, Sliders } from "lucide-react";
+import { ArrowRight, Search, X, Sliders } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -72,28 +72,29 @@ export default async function ListingsPage({
 
   // HBR Taxonomy V1.1 — only CATALOG categories in the filter sidebar.
   // Resolve Iran for the province cascade.
-  const [allBrands, catalogCategories, headerCats, iran, allIndustries] = await Promise.all([
+  const [allBrands, allActiveCategories, iran, allIndustries, industryCategoryRows, selectedProvince] = await Promise.all([
     db.brand.findMany({
       where: { active: true },
       orderBy: { name: "asc" },
       select: { id: true, name: true, slug: true },
     }),
+    // One category read serves both the CATALOG filter tree and the global header.
+    // Derive the two views in memory instead of issuing duplicate category queries.
     db.category.findMany({
       where: { active: true, layer: "CATALOG" },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: {
         id: true,
         name: true,
+        nameEn: true,
         slug: true,
         parentId: true,
         icon: true,
+        imageUrl: true,
         level: true,
+        layer: true,
+        sortOrder: true,
       },
-    }),
-    db.category.findMany({
-      where: { active: true },
-      orderBy: { sortOrder: "asc" },
-      select: { id: true, name: true, slug: true, parentId: true, icon: true },
     }),
     db.country.findFirst({
       where: { OR: [{ code: "IR" }, { name: "ایران" }] },
@@ -109,29 +110,97 @@ export default async function ListingsPage({
       orderBy: [{ sortOrder: "asc" }, { nameFa: "asc" }],
       select: { id: true, key: true, nameFa: true },
     }),
+    // Resolve industry → catalog categories in the same initial query batch.
+    // The selected industry is supplied by ID or canonical key.
+    sp.industry
+      ? db.categoryApplicationIndustry.findMany({
+          where: {
+            applicationIndustry: { is: { OR: [{ id: sp.industry }, { key: sp.industry }] } },
+            category: { is: { active: true, layer: "CATALOG" } },
+          },
+          select: { categoryId: true },
+        })
+      : Promise.resolve([] as { categoryId: string }[]),
+    // Province/city choices depend only on the URL, not on the first batch.
+    // Fetch them concurrently instead of adding a sequential database round-trip.
+    sp.province
+      ? db.province.findUnique({
+          where: { id: sp.province },
+          include: {
+            cities: {
+              orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+              select: { id: true, name: true },
+            },
+          },
+        })
+      : Promise.resolve(null),
   ]);
-
-  // Resolve cities for the currently selected province (cascading).
-  let cities: { id: string; name: string }[] = [];
-  if (sp.province) {
-    const province = await db.province.findUnique({
-      where: { id: sp.province },
-      include: {
-        cities: {
-          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-          select: { id: true, name: true },
-        },
-      },
-    });
-    cities = province?.cities ?? [];
+  const catalogCategories = allActiveCategories
+    .filter((category) => category.layer === "CATALOG")
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "fa"));
+  // Reuse the already-loaded catalog rows for the global header.
+  // Keep the same root -> L1 -> L2 machinery structure as /api/taxonomy?scope=header.
+  type HeaderCategoryNode = {
+    id: string;
+    name: string;
+    nameEn: string | null;
+    slug: string;
+    icon: string | null;
+    imageUrl: string | null;
+    layer: string;
+    level: number;
+    parentId: string | null;
+    sortOrder: number;
+    children: HeaderCategoryNode[];
+  };
+  const headerNodes = new Map<string, HeaderCategoryNode>();
+  for (const category of allActiveCategories) {
+    if (category.level > 2) continue;
+    headerNodes.set(category.id, { ...category, children: [] });
   }
+  const headerCategoryRoots: HeaderCategoryNode[] = [];
+  for (const category of allActiveCategories) {
+    if (category.level > 2) continue;
+    const node = headerNodes.get(category.id)!;
+    if (category.parentId && headerNodes.has(category.parentId)) {
+      headerNodes.get(category.parentId)!.children.push(node);
+    } else if (category.level === 0) {
+      headerCategoryRoots.push(node);
+    }
+  }
+  const headerCatalogRoots = headerCategoryRoots
+    .filter((root) => root.layer === "CATALOG")
+    .map((root) => ({
+      id: root.id,
+      name: root.name,
+      nameEn: root.nameEn,
+      slug: root.slug,
+      icon: root.icon,
+      imageUrl: root.imageUrl,
+      children: root.children.map((child) => ({
+        id: child.id,
+        name: child.name,
+        nameEn: child.nameEn,
+        slug: child.slug,
+        icon: child.icon,
+        ...(root.slug === "machinery" && child.children.length > 0
+          ? { children: child.children.map((grandchild) => ({
+              id: grandchild.id,
+              name: grandchild.name,
+              nameEn: grandchild.nameEn,
+              slug: grandchild.slug,
+              icon: grandchild.icon,
+            })) }
+          : {}),
+      })),
+    }));
+
+  // The selected province and its cities were fetched in the initial query batch.
+  const cities = selectedProvince?.cities ?? [];
 
   /* ── Dynamic attribute filters ──
-     When a category is selected, fetch its filterable attributes and
-     render matching controls (range for numbers, checkbox list for
-     SELECT/MULTI_SELECT, text for TEXT). Values are submitted via the
-     form's native GET serialization as `attr.KEY_min`, `attr.KEY_max`,
-     `attr.KEY` (the latter can repeat for multi-select). */
+     Load sidebar metadata immediately after the category rows resolve.
+     It is independent of the listing query and will be awaited alongside it. */
   type FilterableAttr = {
     id: string;
     key: string | null;
@@ -142,49 +211,48 @@ export default async function ListingsPage({
     unit: string | null;
     options: { id: string; value: string; label: string | null }[];
   };
-  let filterableAttrs: FilterableAttr[] = [];
-  if (sp.category) {
+  const filterableAttrsPromise: Promise<FilterableAttr[]> = (async () => {
+    if (!sp.category) return [];
     const cat = catalogCategories.find(
       (c) => c.slug === sp.category || c.id === sp.category,
     );
-    if (cat) {
-      const links = await db.categoryAttribute.findMany({
-        where: {
-          categoryId: cat.id,
-          OR: [{ filterable: true }, { attribute: { filterable: true } }],
-        },
-        orderBy: [
-          { displayOrder: "asc" },
-          { attribute: { sortOrder: "asc" } },
-          { attribute: { name: "asc" } },
-        ],
-        include: {
-          attribute: {
-            include: {
-              options: {
-                orderBy: [{ sortOrder: "asc" }, { value: "asc" }],
-                select: { id: true, value: true, label: true },
-              },
+    if (!cat) return [];
+    const links = await db.categoryAttribute.findMany({
+      where: {
+        categoryId: cat.id,
+        OR: [{ filterable: true }, { attribute: { filterable: true } }],
+      },
+      orderBy: [
+        { displayOrder: "asc" },
+        { attribute: { sortOrder: "asc" } },
+        { attribute: { name: "asc" } },
+      ],
+      include: {
+        attribute: {
+          include: {
+            options: {
+              orderBy: [{ sortOrder: "asc" }, { value: "asc" }],
+              select: { id: true, value: true, label: true },
             },
           },
         },
-      });
-      filterableAttrs = links.map((l) => ({
-        id: l.attribute.id,
-        key: l.attribute.key,
-        name: l.attribute.name,
-        nameEn: l.attribute.nameEn,
-        labelFa: l.attribute.labelFa,
-        type: l.attribute.type,
-        unit: l.attribute.unit,
-        options: l.attribute.options.map((o) => ({
-          id: o.id,
-          value: o.value,
-          label: o.label,
-        })),
-      }));
-    }
-  }
+      },
+    });
+    return links.map((l) => ({
+      id: l.attribute.id,
+      key: l.attribute.key,
+      name: l.attribute.name,
+      nameEn: l.attribute.nameEn,
+      labelFa: l.attribute.labelFa,
+      type: l.attribute.type,
+      unit: l.attribute.unit,
+      options: l.attribute.options.map((o) => ({
+        id: o.id,
+        value: o.value,
+        label: o.label,
+      })),
+    }));
+  })();
 
   /* Helper: read attr.* values from searchParams (handles both string and
      string[] values from Next.js's URLSearchParams parse). */
@@ -239,6 +307,14 @@ export default async function ListingsPage({
   // HBR V1.1 location filter (Listing.province/city are String? — store IDs).
   if (sp.province) where.province = sp.province;
   if (sp.city) where.city = sp.city;
+  if (sp.industry) {
+    // Application industry is modeled through CategoryApplicationIndustry,
+    // not as a direct Listing column. Keep it additive with category/attribute filters.
+    where.AND = (where.AND as any[] | undefined) ?? [];
+    (where.AND as any[]).push({
+      categoryId: { in: industryCategoryRows.map((row) => row.categoryId) },
+    });
+  }
 
   /* ── Dynamic attribute filters ──
      Parse `attr.KEY_min`, `attr.KEY_max`, `attr.KEY` from search params
@@ -322,16 +398,19 @@ export default async function ListingsPage({
     }
   }
 
-  const rows = await db.listing.findMany({
-    where,
-    orderBy: [{ featured: "desc" }, { publishedAt: { sort: "desc", nulls: "last" } }],
-    take: 60,
-    include: {
-      brand: { select: { name: true } },
-      category: { select: { icon: true, name: true } },
-      images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
-    },
-  });
+  const [rows, filterableAttrs] = await Promise.all([
+    db.listing.findMany({
+      where,
+      orderBy: [{ featured: "desc" }, { publishedAt: { sort: "desc", nulls: "last" } }],
+      take: 60,
+      include: {
+        brand: { select: { name: true } },
+        category: { select: { icon: true, name: true } },
+        images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
+      },
+    }),
+    filterableAttrsPromise,
+  ]);
 
   const listings: ListingCardData[] = rows.map((l) => ({
     id: l.id,
@@ -383,7 +462,7 @@ export default async function ListingsPage({
 
   return (
     <div className="site-theme flex min-h-screen flex-col bg-[#0b0b0b]">
-      <Header categories={headerCats} />
+      <Header catalogRoots={headerCatalogRoots} />
 
       <main className="flex-1 pt-32">
         <div className="mx-auto max-w-[1440px] px-6 lg:px-10">
@@ -402,11 +481,7 @@ export default async function ListingsPage({
                   بازار ماشین‌آلات سنگین
                 </h1>
                 <p className="mt-2 text-sm text-white/45">
-                  {toFa(listings.length)} آگهی{listings.length !== 1 ? " فعال" : ""} یافت شد
-                  <span className="mr-2 inline-flex items-center gap-1 text-emerald-400/80">
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    همه دستگاه‌ها دارای کارشناسی هویکس
-                  </span>
+                  در این صفحه {toFa(listings.length)} آگهی نمایش داده می‌شود
                 </p>
               </div>
               <SavedSearchButton

@@ -1,0 +1,109 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "heavix-preview",
+  "main": ".open-next/worker.js",
+  // Keep the established preview runtime date pinned. Populate process.env
+  // from Worker bindings for the Prisma 6 PPG adapter path.
+  "compatibility_date": "2026-10-28",
+  "compatibility_flags": ["nodejs_compat", "nodejs_compat_populate_process_env"],
+  // Cloudflare Free does not allow explicitly configured CPU limits in preview
+  // deployments (API error 100328). Omit the paid-plan CPU override and let
+  // the Free plan's platform CPU limit apply.
+  // Homepage rendering performs multiple PostgreSQL round trips. Smart
+  // Placement optimizes fetch execution near the observed backend; static
+  // assets remain served from the nearest edge location.
+  "placement": { "mode": "smart" },
+  "vars": {
+    "HEAVIX_ENV": "preview",
+    "HEAVIX_PREVIEW_ORIGIN": "https://heavix-preview.heavixir.workers.dev",
+    "NODE_ENV": "production",
+    "AI_PROVIDER": "zai",
+    "ZAI_MODEL": "glm-4.6-flash",
+    "AI_REQUEST_TIMEOUT_MS": "120000",
+    "HEAVIX_BACKUP_EXECUTION_ENABLED": "false",
+    "B2_BUCKET_NAME": "heavix-dev-assets",
+    "B2_MEDIA_PREFIX": "heavix-media/",
+    "B2_REGION": "us-east-005",
+    "B2_S3_ENDPOINT": "https://s3.us-east-005.backblazeb2.com"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "NEXT_INC_CACHE_KV",
+      "id": "bd309326a2024fc68bf255fe4dfe165c"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "NEXT_TAG_CACHE_D1",
+      "database_name": "heavix-preview-next-tags",
+      "database_id": "182f2792-e75e-499e-80dc-194eb9dd9b54"
+    }
+  ],
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "heavix-preview"
+    }
+  ],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  "previews": {
+    "vars": {
+      "HEAVIX_ENV": "preview",
+      "HEAVIX_HOMEPAGE_STAGE_DIAGNOSTICS": "on",
+      "HEAVIX_PREVIEW_ORIGIN": "https://heavix-preview.heavixir.workers.dev",
+      "NODE_ENV": "production",
+      "AI_PROVIDER": "zai",
+      "ZAI_MODEL": "glm-4.6-flash",
+      "AI_REQUEST_TIMEOUT_MS": "120000",
+      "HEAVIX_BACKUP_EXECUTION_ENABLED": "false",
+      "B2_BUCKET_NAME": "heavix-dev-assets",
+      "B2_MEDIA_PREFIX": "heavix-media/",
+      "B2_REGION": "us-east-005",
+      "B2_S3_ENDPOINT": "https://s3.us-east-005.backblazeb2.com"
+    },
+    "observability": {
+      "enabled": true,
+      "logs": { "enabled": true, "persist": true, "head_sampling_rate": 1 },
+      "traces": { "enabled": true, "persist": true, "head_sampling_rate": 1 }
+    },
+    // Worker Previews do not inherit top-level storage/service bindings.
+    // These are dedicated Preview-only cache resources, never Production DBs.
+    "kv_namespaces": [
+      {
+        "binding": "NEXT_INC_CACHE_KV",
+        "id": "bd309326a2024fc68bf255fe4dfe165c"
+      }
+    ],
+    "d1_databases": [
+      {
+        "binding": "NEXT_TAG_CACHE_D1",
+        "database_name": "heavix-preview-next-tags",
+        "database_id": "182f2792-e75e-499e-80dc-194eb9dd9b54"
+      }
+    ],
+    "services": [
+      {
+        "binding": "WORKER_SELF_REFERENCE",
+        "service": "heavix-preview"
+      }
+    ]
+  },
+  "secrets": {
+    "required": [
+      "DATABASE_URL",
+      "STORE_DATABASE_URL",
+      "HEAVIX_APP_PREVIEW_DATABASE_OID",
+      "HEAVIX_STORE_PREVIEW_DATABASE_OID",
+      "B2_KEY_ID",
+      "B2_APPLICATION_KEY"
+      // AI provider (ZAI_BASE_URL, ZAI_API_KEY) is NOT in the required
+      // list. The code fails closed when AI credentials are absent
+      // (src/lib/ai-provider-router.ts:145). AI features (search enhance,
+      // listing builder, content assistant, matching) are unavailable
+      // without them, but core functionality (listing, browsing, media
+      // upload, auth) works without AI. This allows the Worker to deploy
+      // when AI credentials are not yet configured.
+    ]
+  }
+}
