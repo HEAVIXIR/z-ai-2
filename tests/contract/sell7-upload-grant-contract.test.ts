@@ -52,6 +52,8 @@ describe("Sell7 private upload grant contract", () => {
     expect(upload).toContain("readCapabilityToken(request)");
     expect(upload).toContain("SELL_IN_7_DAYS_UPLOAD");
     expect(upload).toContain("uploadCount: { lt:");
+    expect(upload).toContain('uploadedBy: grant.id');
+    expect(upload).toContain("auditActorId: null");
     expect(upload).toContain('entityType: "SellIn7DaysUploadGrant"');
     expect(upload).toContain('visibility: "PRIVATE"');
     expect(upload).toContain("maxOutputBytes: SELL7_UPLOAD_MAX_IMAGE_BYTES");
