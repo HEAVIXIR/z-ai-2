@@ -6,8 +6,9 @@ import {
 export const MAX_IMAGE_UPLOAD_BYTES = PRO_LISTING_IMAGE_POLICY.maxImageBytes;
 export const FREE_MAX_IMAGE_UPLOAD_BYTES = FREE_LISTING_IMAGE_POLICY.maxImageBytes;
 const MAX_SOURCE_IMAGE_BYTES = 20 * 1024 * 1024;
-const MAX_DECODED_PIXELS = 12_000_000;
-const MAX_IMAGE_DIMENSION = 6_000;
+const MAX_DECODED_PIXELS = 48_000_000;
+const MAX_IMAGE_DIMENSION = 12_000;
+const MAX_UNRESIZED_FALLBACK_PIXELS = 12_000_000;
 const MAX_OUTPUT_DIMENSION = 1_920;
 const MAX_OUTPUT_PIXELS = 4_000_000;
 const HEADER_SCAN_BYTES = 2 * 1024 * 1024;
@@ -127,11 +128,21 @@ type DecodedImage = {
   close: () => void;
 };
 
-/** Prefer ImageBitmap, but retain a broadly supported HTMLImageElement fallback. */
-async function decodeImage(file: File): Promise<DecodedImage> {
+/** Prefer a downscaled ImageBitmap decode; only use full-resolution fallback for bounded sources. */
+async function decodeImage(
+  file: File,
+  resize?: { width: number; height: number },
+  allowFullResolutionFallback = true,
+): Promise<DecodedImage> {
   if (typeof createImageBitmap === "function") {
     try {
-      const bitmap = await createImageBitmap(file);
+      const bitmap = resize
+        ? await createImageBitmap(file, {
+            resizeWidth: resize.width,
+            resizeHeight: resize.height,
+            resizeQuality: "high",
+          })
+        : await createImageBitmap(file);
       return {
         width: bitmap.width,
         height: bitmap.height,
@@ -140,10 +151,16 @@ async function decodeImage(file: File): Promise<DecodedImage> {
       };
     } catch {
       // Some browsers expose ImageBitmap but fail to decode specific images.
-      // Continue through the HTMLImageElement fallback before surfacing an error.
+      // Large inputs must not fall back to a full-resolution HTML image decode.
+      if (!allowFullResolutionFallback) {
+        throw new Error("مرورگر امکان کوچک‌سازی امن تصویر بزرگ را فراهم نمی‌کند؛ مرورگر را به‌روز کنید یا تصویر کوچک‌تری انتخاب کنید.");
+      }
     }
   }
 
+  if (!allowFullResolutionFallback) {
+    throw new Error("مرورگر امکان کوچک‌سازی امن تصویر بزرگ را فراهم نمی‌کند؛ مرورگر را به‌روز کنید یا تصویر کوچک‌تری انتخاب کنید.");
+  }
   if (typeof Image === "undefined" || typeof URL?.createObjectURL !== "function") {
     throw new Error("مرورگر امکان آماده‌سازی تصویر را فراهم نمی‌کند.");
   }
@@ -205,8 +222,8 @@ export async function prepareImageForUpload(
   }
 
   // Inspect dimensions even when the compressed byte size is already below
-  // the plan cap. High-resolution phone photos can be tiny on disk but still
-  // expensive for the Workerd-side sanitizer to decode and re-encode.
+  // the plan cap. Large phone photos are resized during browser decode so the
+  // Worker receives only a bounded, already-normalized image.
   const header = new Uint8Array(await file.slice(0, Math.min(file.size, HEADER_SCAN_BYTES)).arrayBuffer());
   const dimensions = parseDimensions(header);
   if (!dimensions) {
@@ -215,12 +232,13 @@ export async function prepareImageForUpload(
   if (dimensions.animated) {
     throw new Error("برای حفظ پویانمایی، فایل متحرک از سقف مجاز این حساب بزرگ‌تر است و باید نسخه کوچک‌تری انتخاب شود.");
   }
+  const sourcePixels = dimensions.width * dimensions.height;
   if (
     !dimensions.width ||
     !dimensions.height ||
     dimensions.width > MAX_IMAGE_DIMENSION ||
     dimensions.height > MAX_IMAGE_DIMENSION ||
-    dimensions.width * dimensions.height > MAX_DECODED_PIXELS
+    sourcePixels > MAX_DECODED_PIXELS
   ) {
     throw new Error("ابعاد تصویر بیش از حد مجاز است.");
   }
@@ -256,7 +274,27 @@ export async function prepareImageForUpload(
     return { file, originalBytes: file.size, uploadBytes: file.size, compressed: false };
   }
 
-  const decoded = await decodeImage(file);
+  // Decode large originals directly to the 1920px / 4MP output envelope.
+  // This avoids allocating a full-resolution bitmap for common 24–48MP phone photos.
+  // If ImageBitmap resize is unavailable, fail closed above 12MP rather than
+  // risking a large full-resolution HTMLImageElement allocation on mobile.
+  const resizeScale = Math.min(
+    1,
+    MAX_OUTPUT_DIMENSION / dimensions.width,
+    MAX_OUTPUT_DIMENSION / dimensions.height,
+    Math.sqrt(MAX_OUTPUT_PIXELS / sourcePixels),
+  );
+  const resizeTarget = resizeScale < 1
+    ? {
+        width: Math.max(1, Math.round(dimensions.width * resizeScale)),
+        height: Math.max(1, Math.round(dimensions.height * resizeScale)),
+      }
+    : undefined;
+  const decoded = await decodeImage(
+    file,
+    resizeTarget,
+    sourcePixels <= MAX_UNRESIZED_FALLBACK_PIXELS,
+  );
   try {
     if (
       !decoded.width ||
