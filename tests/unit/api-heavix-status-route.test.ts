@@ -126,7 +126,7 @@ describe("/api/heavix/status", () => {
 
     expect(response.status).toBe(200);
     expect(data.tokenIdentity).toBeNull();
-    expect(data.prs).toHaveLength(11);
+    expect(data.prs).toHaveLength(15);
     expect(data.prs[0].checkRuns).toEqual([]);
     expect(data.warnings.join(" ")).toContain("not configured");
   });
