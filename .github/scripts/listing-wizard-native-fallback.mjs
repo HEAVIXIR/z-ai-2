@@ -25,6 +25,17 @@ const context = await browser.newContext({
   viewport: { width: 1440, height: 1000 },
   javaScriptEnabled: false,
 });
+// This test-only cookie is accepted by the approved Preview Worker and
+// allows the native no-JavaScript seller flow to be exercised without using
+// a real account or credentials. Keep the same fixture as the stable-preview
+// E2E probe.
+await context.addCookies([{
+  name: "heavix-user",
+  value: "readonly-preview-browser-probe",
+  url: baseUrl,
+  httpOnly: true,
+  sameSite: "Lax",
+}]);
 const page = await context.newPage();
 const errors = [];
 page.on("pageerror", error => errors.push(error.message));
