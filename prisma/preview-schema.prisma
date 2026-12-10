@@ -2311,6 +2311,8 @@ model SellIn7DaysApplication {
   attributeValues  Json?
   listingId        String?
   listing          Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  mediaAssetIds    Json?
+  uploadGrant      SellIn7DaysUploadGrant?
   sellerName       String
   sellerMobile     String
   sellerEmail      String?
@@ -2345,6 +2347,21 @@ model SellIn7DaysApplication {
 // PRICE ESTIMATION ENGINE (HEAVIX-PRICE-ESTIMATION-SPEC-V1.0)
 // PRICE-ENGINE task — additive, server-only via src/lib/price-engine.ts
 // ════════════════════════════════════════════════════════════
+
+model SellIn7DaysUploadGrant {
+  id            String   @id @default(cuid())
+  tokenHash     String   @unique
+  expiresAt     DateTime
+  maxUploads    Int      @default(8)
+  uploadCount   Int      @default(0)
+  applicationId String?  @unique
+  application   SellIn7DaysApplication? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  consumedAt    DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([expiresAt, consumedAt])
+}
 
 model PriceObservation {
   id              String   @id @default(cuid())
