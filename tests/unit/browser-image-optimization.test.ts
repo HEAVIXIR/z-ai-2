@@ -199,7 +199,7 @@ describe("prepareImageForUpload", () => {
   });
 
   it("rejects oversized dimensions before browser decoding", async () => {
-    const file = pngFile(MAX_IMAGE_UPLOAD_BYTES + 1, 6001, 1);
+    const file = pngFile(MAX_IMAGE_UPLOAD_BYTES + 1, 12001, 1);
     const decode = vi.fn();
     vi.stubGlobal("createImageBitmap", decode);
 
@@ -207,13 +207,52 @@ describe("prepareImageForUpload", () => {
     expect(decode).not.toHaveBeenCalled();
   });
 
-  it("matches the server decoded-pixel limit before browser decoding", async () => {
-    const file = pngFile(MAX_IMAGE_UPLOAD_BYTES + 1, 4000, 3200);
+  it("rejects source images above the bounded 48 MP ceiling before browser decoding", async () => {
+    const file = pngFile(MAX_IMAGE_UPLOAD_BYTES + 1, 12000, 4001);
     const decode = vi.fn();
     vi.stubGlobal("createImageBitmap", decode);
 
     await expect(prepareImageForUpload(file)).rejects.toThrow("ابعاد تصویر بیش از حد مجاز است.");
     expect(decode).not.toHaveBeenCalled();
+  });
+
+  it("downscales 24 MP phone photos during ImageBitmap decode before canvas processing", async () => {
+    const file = pngFile(93_647, 6000, 4000);
+    const bitmap = { width: 1920, height: 1280, close: vi.fn() } as unknown as ImageBitmap;
+    const decode = vi.fn().mockResolvedValue(bitmap);
+    vi.stubGlobal("createImageBitmap", decode);
+
+    const context = { drawImage: vi.fn(), clearRect: vi.fn(), fillRect: vi.fn(), fillStyle: "" };
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: vi.fn(() => context),
+      toBlob: vi.fn((callback: BlobCallback) =>
+        callback(new Blob([new Uint8Array(1024)], { type: "image/webp" })),
+      ),
+    } as unknown as HTMLCanvasElement;
+    vi.stubGlobal("document", { createElement: vi.fn(() => canvas) });
+
+    const result = await prepareImageForUpload(file);
+
+    expect(decode).toHaveBeenCalledWith(file, {
+      resizeWidth: 1920,
+      resizeHeight: 1280,
+      resizeQuality: "high",
+    });
+    expect(result.compressed).toBe(true);
+    expect(result.uploadBytes).toBeLessThanOrEqual(MAX_IMAGE_UPLOAD_BYTES);
+    expect(canvas.width).toBe(1920);
+    expect(canvas.height).toBe(1280);
+    expect(bitmap.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not full-resolution decode a high-resolution source without ImageBitmap resize support", async () => {
+    const file = pngFile(93_647, 6000, 4000);
+    vi.stubGlobal("createImageBitmap", undefined);
+    vi.stubGlobal("Image", undefined);
+
+    await expect(prepareImageForUpload(file)).rejects.toThrow("کوچک‌سازی امن تصویر بزرگ");
   });
 
   it("refuses oversized animated PNGs rather than flattening animation", async () => {
