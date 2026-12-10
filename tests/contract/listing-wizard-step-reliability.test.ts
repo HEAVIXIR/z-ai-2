@@ -59,6 +59,7 @@ describe("Listing wizard eight-step source contract", () => {
   it("loads transaction types from the canonical endpoint and requires explicit selection", () => {
     expect(transactionPicker).toContain('types?: TransactionTypeOption[]');
     expect(transactionPicker).toContain('fetch("/api/transaction-types"');
+    expect(transactionPicker).toContain('cache: "default"');
     expect(transactionPicker).toContain('AbortController');
     expect(transactionPicker).toContain('setTimeout(() => controller.abort()');
     expect(transactionPicker).toContain('type="radio"');
