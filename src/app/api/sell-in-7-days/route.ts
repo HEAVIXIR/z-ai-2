@@ -248,6 +248,26 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "مجوز تصاویر معتبر نیست." }, { status: 403 });
   }
   const grantNow = new Date();
+  if (uploadGrant.consumedAt && uploadGrant.applicationId) {
+    const existingApplication = await db.sellIn7DaysApplication.findUnique({
+      where: { id: uploadGrant.applicationId },
+      select: { trackingCode: true, currentStep: true, status: true },
+    });
+    if (existingApplication) {
+      return NextResponse.json(
+        {
+          ok: true,
+          trackingCode: existingApplication.trackingCode,
+          prepaymentPaid: false,
+          currentStep: existingApplication.currentStep,
+          status: existingApplication.status,
+          idempotent: true,
+        },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    return NextResponse.json({ error: "درخواست متصل به مجوز یافت نشد." }, { status: 409 });
+  }
   if (uploadGrant.expiresAt.getTime() <= grantNow.getTime()) {
     return NextResponse.json({ error: "مهلت مجوز تصاویر پایان یافته است." }, { status: 410 });
   }
