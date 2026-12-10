@@ -5,7 +5,6 @@ import {
 
 export const MAX_IMAGE_UPLOAD_BYTES = PRO_LISTING_IMAGE_POLICY.maxImageBytes;
 export const FREE_MAX_IMAGE_UPLOAD_BYTES = FREE_LISTING_IMAGE_POLICY.maxImageBytes;
-const MAX_SOURCE_IMAGE_BYTES = 100 * 1024 * 1024;
 const MAX_DECODED_PIXELS = 48_000_000;
 const MAX_IMAGE_DIMENSION = 12_000;
 const MAX_UNRESIZED_FALLBACK_PIXELS = 12_000_000;
@@ -217,10 +216,6 @@ export async function prepareImageForUpload(
 ): Promise<PreparedImageUpload> {
   const requestedLimit = Number.isFinite(maxBytes) ? Math.floor(maxBytes) : FREE_MAX_IMAGE_UPLOAD_BYTES;
   const limit = Math.max(1, Math.min(requestedLimit, MAX_IMAGE_UPLOAD_BYTES));
-  if (file.size > MAX_SOURCE_IMAGE_BYTES) {
-    throw new Error("حجم فایل اصلی بیش از سقف امن ۱۰۰ مگابایت است؛ تصویر کوچک‌تری انتخاب کنید.");
-  }
-
   // Inspect dimensions even when the compressed byte size is already below
   // the plan cap. Large phone photos are resized during browser decode so the
   // Worker receives only a bounded, already-normalized image.
