@@ -28,6 +28,18 @@ describe("subscription billing release gate", () => {
     expect(source).not.toContain("txClient as any).premiumSubscription.updateMany");
   });
 
+  it("prevents a pending gateway callback from activating a subscription while checkout is disabled", () => {
+    const source = read("src/app/api/payments/gateway/callback/route.ts");
+    expect(source).toContain("SUBSCRIPTION_CHECKOUT_ENABLED");
+    expect(source).toContain("if (!SUBSCRIPTION_CHECKOUT_ENABLED) return fail()");
+    expect(source.indexOf('if (payment.status === "PAID") return success()')).toBeLessThan(
+      source.indexOf("if (!SUBSCRIPTION_CHECKOUT_ENABLED) return fail()"),
+    );
+    expect(source.indexOf("if (!SUBSCRIPTION_CHECKOUT_ENABLED) return fail()")).toBeLessThan(
+      source.indexOf("await verifyPayment("),
+    );
+  });
+
   it("does not offer manual subscription payments in the admin UI", () => {
     const source = read("src/app/admin/subscriptions/PaymentsAdminClient.tsx");
     expect(source).not.toContain('<option value="SUBSCRIPTION">');
