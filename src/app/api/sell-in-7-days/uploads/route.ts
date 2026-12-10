@@ -4,7 +4,7 @@ import { checkCsrf } from "@/lib/csrf";
 import { rateLimit, retryAfterSeconds } from "@/lib/rate-limit";
 import { SELL_IN_7_DAYS_UPLOAD } from "@/lib/rate-limit-presets";
 import { getClientIp, rateLimitKey } from "@/lib/request-context";
-import { uploadAsset } from "@/lib/media-service";
+import { getAsset, uploadAsset } from "@/lib/media-service";
 import { MAX_UPLOAD_BYTES } from "@/lib/upload-security";
 import { getMediaUploadHttpStatus } from "@/lib/media-error-classification";
 import { readRequestBodyWithinLimit } from "@/lib/request-body-limit";
@@ -132,6 +132,45 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "فقط تصاویر JPG، PNG و WebP پشتیبانی می‌شوند." }, { status: 415 });
   }
 
+  const requestedAssetId = formData.get("assetId");
+  if (typeof requestedAssetId !== "string" || !/^[a-f0-9]{24}$/.test(requestedAssetId)) {
+    return NextResponse.json({ error: "شناسهٔ تکرار بارگذاری معتبر نیست." }, { status: 400 });
+  }
+
+  // The browser keeps this ID for the lifetime of the selected image. If B2
+  // committed the object but the response was lost, return the existing
+  // grant-owned asset instead of reserving another upload slot.
+  let existingAsset;
+  try {
+    existingAsset = await getAsset(requestedAssetId);
+  } catch {
+    return NextResponse.json(
+      { error: "بررسی وضعیت بارگذاری قبلی ناموفق بود." },
+      { status: 503, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+  if (existingAsset) {
+    const belongsToGrant =
+      existingAsset.status === "STAGED" &&
+      existingAsset.visibility === "PRIVATE" &&
+      existingAsset.uploadedBy === grant.id &&
+      existingAsset.entityType === "SellIn7DaysUploadGrant" &&
+      existingAsset.entityId === grant.id &&
+      existingAsset.size > 0 &&
+      existingAsset.size <= SELL7_UPLOAD_MAX_IMAGE_BYTES &&
+      existingAsset.relativePath.includes("/staging/");
+    if (!belongsToGrant) {
+      return NextResponse.json(
+        { error: "شناسهٔ تصویر قبلاً برای مجوز دیگری استفاده شده است." },
+        { status: 409, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    return NextResponse.json(
+      { ok: true, assetId: existingAsset.id, size: existingAsset.size, idempotent: true },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+
   let reserved = false;
   try {
     const reservation = await db.sellIn7DaysUploadGrant.updateMany({
@@ -154,6 +193,7 @@ export async function POST(request: NextRequest) {
     reserved = true;
 
     const result = await uploadAsset({
+      assetId: requestedAssetId,
       file: Buffer.from(await file.arrayBuffer()),
       uploadedBy: grant.id,
       actorType: "SYSTEM",
