@@ -15,6 +15,7 @@ on:
       - src/components/listings/CascadingCategoryPicker.tsx
       - src/lib/listing-taxonomy.ts
       - .github/scripts/listing-wizard-native-fallback.mjs
+      - .github/scripts/wait-for-cloudflare-preview-build.mjs
   workflow_dispatch:
     inputs:
       preview_url:
@@ -39,6 +40,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -58,6 +60,15 @@ jobs:
           else
             echo "HEAVIX_PREVIEW_URL=https://heavix-preview.heavixir.workers.dev" >> "$GITHUB_ENV"
           fi
+      - name: Wait for the matching Cloudflare Preview build
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "3fe0437a0aab4bafb2e728e458f67ea0"
+          CLOUDFLARE_SCRIPT_TAG: "40270a318ea94b0a9102bc3c4b34f0cf"
+          HEAVIX_EXPECTED_BRANCH: ${{ github.head_ref }}
+          HEAVIX_EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node .github/scripts/wait-for-cloudflare-preview-build.mjs
       - name: Install pinned Playwright outside the repository
         run: |
           mkdir -p "$RUNNER_TEMP/heavix-playwright"
