@@ -95,7 +95,14 @@ describe("listing image subscription policy", () => {
     const listings = read("src/app/api/listings/route.ts");
     const media = read("src/lib/media-service.ts");
     const optimizer = read("src/lib/media-image-optimizer.ts");
+    const bodyLimit = read("src/lib/request-body-limit.ts");
     expect(staging).toContain("maxOutputBytes: policy.maxImageBytes");
+    expect(staging).toContain("readRequestBodyWithinLimit(request, maxRequestBytes)");
+    expect(staging).toContain("file.size > policy.maxImageBytes");
+    expect(staging).toContain("new Response(Buffer.from(requestBytes)");
+    expect(staging).not.toContain("request.formData()");
+    expect(bodyLimit).toContain("totalBytes > maxBytes");
+    expect(bodyLimit).toContain("reader.cancel()");
     expect(listings).toContain("rawImages.length > imagePolicy.maxImages");
     expect(listings).toContain("asset.size > imagePolicy.maxImageBytes");
     expect(media).toContain("optimizeImageBuffer(buffer, validation.type, input.maxOutputBytes)");
