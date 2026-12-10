@@ -200,9 +200,9 @@ function canvasToBlob(
 }
 
 function formatBytes(bytes: number): string {
-  return bytes >= 1024 * 1024
-    ? `${(bytes / (1024 * 1024)).toFixed(1)} مگابایت`
-    : `${Math.max(1, Math.round(bytes / 1024))} کیلوبایت`;
+  return bytes >= 1_000_000
+    ? `${(bytes / 1_000_000).toFixed(1)} مگابایت`
+    : `${Math.max(1, Math.round(bytes / 1000))} کیلوبایت`;
 }
 
 /**
