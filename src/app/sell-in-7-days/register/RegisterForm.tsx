@@ -215,9 +215,9 @@ export default function SellIn7RegisterForm({
   };
 
   const removeCampaignImage = (imageId: string) => {
-    if (campaignImages.some((image) => image.assetId)) return;
     const removed = campaignImages.find((image) => image.id === imageId);
-    if (removed) URL.revokeObjectURL(removed.previewUrl);
+    if (!removed || removed.assetId) return;
+    URL.revokeObjectURL(removed.previewUrl);
     setCampaignImages((current) => current.filter((image) => image.id !== imageId));
   };
 
@@ -744,7 +744,7 @@ export default function SellIn7RegisterForm({
                         <div className="mt-2 flex items-center justify-between">
                           <button type="button" aria-label="انتقال تصویر به ابتدا" disabled={index === 0 || submitting} onClick={() => moveCampaignImage(index, -1)} className="rounded-md p-1 text-white/60 hover:bg-white/10 disabled:opacity-30"><ChevronUp className="h-4 w-4" /></button>
                           <button type="button" aria-label="انتقال تصویر به انتها" disabled={index === campaignImages.length - 1 || submitting} onClick={() => moveCampaignImage(index, 1)} className="rounded-md p-1 text-white/60 hover:bg-white/10 disabled:opacity-30"><ChevronDown className="h-4 w-4" /></button>
-                          <button type="button" aria-label="حذف تصویر" disabled={submitting || campaignImages.some((item) => item.assetId)} onClick={() => removeCampaignImage(image.id)} className="rounded-md p-1 text-rose-300 hover:bg-rose-500/10 disabled:opacity-30"><X className="h-4 w-4" /></button>
+                          <button type="button" aria-label="حذف تصویر" disabled={submitting || Boolean(image.assetId)} onClick={() => removeCampaignImage(image.id)} className="rounded-md p-1 text-rose-300 hover:bg-rose-500/10 disabled:opacity-30"><X className="h-4 w-4" /></button>
                         </div>
                       </div>
                     </div>
