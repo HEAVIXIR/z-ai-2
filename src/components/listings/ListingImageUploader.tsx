@@ -73,7 +73,10 @@ export default function ListingImageUploader({
                 ? PRO_LISTING_IMAGE_POLICY.maxListings
                 : FREE_LISTING_IMAGE_POLICY.maxListings,
           maxImages: Math.min(8, Math.max(1, next.maxImages)),
-          maxImageBytes: Math.min(2 * 1024 * 1024, Math.max(1, next.maxImageBytes)),
+          maxImageBytes: Math.min(
+            next.tier === "FREE" ? FREE_LISTING_IMAGE_POLICY.maxImageBytes : 1 * 1024 * 1024,
+            Math.max(1, next.maxImageBytes),
+          ),
           monthlyOrdinaryListings: Math.max(0, Number(next.monthlyOrdinaryListings ?? (
             next.tier === "PREMIUM" ? PREMIUM_LISTING_IMAGE_POLICY.monthlyOrdinaryListings :
             next.tier === "PRO" ? PRO_LISTING_IMAGE_POLICY.monthlyOrdinaryListings :
