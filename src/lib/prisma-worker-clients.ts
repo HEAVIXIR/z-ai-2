@@ -2,6 +2,7 @@ import { PrismaClient as AppPrismaClient } from "./generated/worker-client/clien
 import { PrismaClient as StorePrismaClient } from "./generated/store-worker-client/client";
 import { PrismaPostgresAdapter } from "@prisma/adapter-ppg";
 import { createRequestScopedClientResolver } from "./prisma-worker-proxy";
+import { getDatabaseIdentityErrorCode, isRetryableDatabaseIdentityError } from "./prisma-worker-identity-policy";
 
 export type WorkerDatabaseEnv = {
   DATABASE_URL?: string;
@@ -91,26 +92,37 @@ export function withIdentityGuard<TClient extends object>(
         }) as unknown as TemplateStringsArray;
         let actual = "";
         let actualOid = "";
-        try {
-          const rows = (await Reflect.apply(rawMethod, client, [strings])) as
-            | Array<{ system_identifier: string; database_oid: string }>
-            | undefined;
-          actual = rows?.[0]?.system_identifier ?? "";
-          actualOid = rows?.[0]?.database_oid ?? "";
-        } catch (error) {
-          const candidateCode = error && typeof error === "object" && "code" in error
-            ? (error as { code?: unknown }).code
-            : undefined;
-          const errorCode = typeof candidateCode === "string" && /^[A-Z0-9_]{1,32}$/.test(candidateCode)
-            ? candidateCode
-            : undefined;
-          console.error("[db-identity] identity query failed", {
-            database: label,
-            errorName: error instanceof Error ? error.name : "UnknownError",
-            ...(errorCode ? { errorCode } : {}),
-          });
-          throw error;
+        let rows: Array<{ system_identifier: string; database_oid: string }> | undefined;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          try {
+            rows = (await Reflect.apply(rawMethod, client, [strings])) as
+              | Array<{ system_identifier: string; database_oid: string }>
+              | undefined;
+            break;
+          } catch (error) {
+            const errorCode = getDatabaseIdentityErrorCode(error);
+            if (attempt === 0 && isRetryableDatabaseIdentityError(error)) {
+              // A single reconnect/retry prevents a transient pooled-connection
+              // protocol reset (e.g. PostgreSQL 08P01) from ejecting an otherwise
+              // valid administrator session. Identity is still verified before
+              // any application query; all non-transient errors fail closed.
+              console.warn("[db-identity] transient identity query failure; retrying once", {
+                database: label,
+                errorName: error instanceof Error ? error.name : "UnknownError",
+                ...(errorCode ? { errorCode } : {}),
+              });
+              continue;
+            }
+            console.error("[db-identity] identity query failed", {
+              database: label,
+              errorName: error instanceof Error ? error.name : "UnknownError",
+              ...(errorCode ? { errorCode } : {}),
+            });
+            throw error;
+          }
         }
+        actual = rows?.[0]?.system_identifier ?? "";
+        actualOid = rows?.[0]?.database_oid ?? "";
         if (actual !== expectedSystemIdentifier || actualOid !== expectedDatabaseOid) {
           // Do not log either system identifier or the expected OID. The two
           // booleans plus actual database OID are enough to locate a wrong
