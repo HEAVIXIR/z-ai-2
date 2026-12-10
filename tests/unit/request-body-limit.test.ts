@@ -49,7 +49,8 @@ describe("bounded request body reader", () => {
     expect(file).toBeInstanceOf(File);
     expect((file as File).size).toBe(3);
   });
-\n  it("returns an empty byte array for a request without a body", async () => {
+
+  it("returns an empty byte array for a request without a body", async () => {
     const request = new Request("https://example.test/upload", { method: "POST" });
     await expect(readRequestBodyWithinLimit(request, 0)).resolves.toEqual(new Uint8Array(0));
   });
