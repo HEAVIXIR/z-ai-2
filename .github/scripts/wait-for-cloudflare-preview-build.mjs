@@ -10,7 +10,6 @@ if (!token || !accountId || !scriptTag || !branch) {
   throw new Error("Missing Cloudflare Preview readiness configuration.");
 }
 
-const apiBase = `https://api.cloudflare.com/client/v4/accounts/${accountId}/builds/workers/${scriptTag}`;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function isBuildIncludedPath(path) {
