@@ -12,7 +12,7 @@ describe("listing image subscription policy", () => {
     expect(shared).toContain("maxImages: 4");
     expect(shared).toContain("maxImageBytes: 500_000");
     expect(shared).toContain("maxImages: 8");
-    expect(shared.match(/maxImageBytes: 1 \* 1024 \* 1024/g)?.length).toBe(2);
+    expect(shared.match(/maxImageBytes: 1_000_000/g)?.length).toBe(2);
     expect(seed).toContain("maxImages: 4");
     expect(seed).toContain("maxImages: 8");
     expect(seed).toContain("۴ تصویر برای هر آگهی");
