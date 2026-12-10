@@ -32,6 +32,7 @@ import Sell7SettingsCard from "./Sell7SettingsCard";
 type App = {
   id: string;
   listingId?: string | null;
+  mediaAssetIds?: string[];
   technicalAttributes?: Array<{
     attributeId: string;
     label: string;
@@ -449,6 +450,44 @@ function EditModal({
   const [salePrice, setSalePrice] = useState(app.salePrice ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mediaAssets, setMediaAssets] = useState<Array<{ assetId: string; url: string; size: number; primary: boolean }>>([]);
+  const [mediaLoading, setMediaLoading] = useState(false);
+  const [mediaError, setMediaError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!app.mediaAssetIds?.length) {
+      setMediaAssets([]);
+      setMediaError(null);
+      return;
+    }
+    const controller = new AbortController();
+    setMediaLoading(true);
+    setMediaError(null);
+    fetch(`/api/admin/sell-in-7-days/${encodeURIComponent(app.id)}/media`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !Array.isArray(payload.assets)) {
+          throw new Error(typeof payload.error === "string" ? payload.error : "دریافت تصاویر ناموفق بود.");
+        }
+        setMediaAssets(payload.assets.filter((asset: any) =>
+          typeof asset?.assetId === "string" &&
+          typeof asset?.url === "string" &&
+          Number.isFinite(asset?.size) &&
+          typeof asset?.primary === "boolean"
+        ));
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setMediaError(cause instanceof Error ? cause.message : "دریافت تصاویر ناموفق بود.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setMediaLoading(false);
+      });
+    return () => controller.abort();
+  }, [app.id, app.mediaAssetIds?.length]);
 
   const save = async (action?: string) => {
     setSaving(true);
@@ -547,6 +586,31 @@ function EditModal({
               </div>
             </div>
           </div>
+
+          {app.mediaAssetIds && app.mediaAssetIds.length > 0 && (
+            <section className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="text-xs font-black text-zinc-700">تصاویر خصوصی دستگاه</h3>
+                <span className="text-[10px] text-zinc-500">{toFa(app.mediaAssetIds.length)} تصویر · فقط با دسترسی رسانه</span>
+              </div>
+              {mediaLoading ? (
+                <p className="text-xs text-zinc-500">در حال دریافت تصاویر…</p>
+              ) : mediaError ? (
+                <p className="text-xs text-rose-600">{mediaError}</p>
+              ) : mediaAssets.length === 0 ? (
+                <p className="text-xs text-zinc-500">تصویر قابل نمایش نیست.</p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {mediaAssets.map((asset) => (
+                    <a key={asset.assetId} href={asset.url} target="_blank" rel="noreferrer" className="relative overflow-hidden rounded-lg border border-zinc-200 bg-white">
+                      <img src={asset.url} alt={asset.primary ? "تصویر اصلی دستگاه" : "تصویر دستگاه"} loading="lazy" className="h-28 w-full object-cover" />
+                      <span className="block px-2 py-1 text-[10px] text-zinc-500">{asset.primary ? "تصویر اصلی" : "تصویر دستگاه"} · {toFa(Math.round(asset.size / 1024))} KB</span>
+                    </a>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
           {app.technicalAttributes && app.technicalAttributes.length > 0 && (
             <section className="rounded-xl border border-blue-100 bg-blue-50/50 p-3">
