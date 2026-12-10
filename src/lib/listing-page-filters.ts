@@ -12,12 +12,7 @@ import { HOMEPAGE_CACHE_TAGS } from "@/lib/homepage-cache-tags";
  */
 export const getListingPageFilterData = unstable_cache(
   async () => {
-    const [allBrands, allActiveCategories, iran, allIndustries] = await Promise.all([
-      db.brand.findMany({
-        where: { active: true },
-        orderBy: { name: "asc" },
-        select: { id: true, name: true, slug: true },
-      }),
+    const [allActiveCategories, iran, allIndustries] = await Promise.all([
       db.category.findMany({
         where: { active: true, layer: "CATALOG" },
         orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
@@ -50,11 +45,11 @@ export const getListingPageFilterData = unstable_cache(
       }),
     ]);
 
-    return { allBrands, allActiveCategories, iran, allIndustries };
+    return { allActiveCategories, iran, allIndustries };
   },
-  ["listing-page-filter-data-v1"],
+  ["listing-page-filter-data-v2"],
   {
     revalidate: 300,
-    tags: [HOMEPAGE_CACHE_TAGS.brands, HOMEPAGE_CACHE_TAGS.categories],
+    tags: [HOMEPAGE_CACHE_TAGS.categories],
   },
 );
