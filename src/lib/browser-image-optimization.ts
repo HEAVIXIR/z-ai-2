@@ -5,7 +5,7 @@ import {
 
 export const MAX_IMAGE_UPLOAD_BYTES = PRO_LISTING_IMAGE_POLICY.maxImageBytes;
 export const FREE_MAX_IMAGE_UPLOAD_BYTES = FREE_LISTING_IMAGE_POLICY.maxImageBytes;
-const MAX_SOURCE_IMAGE_BYTES = 20 * 1024 * 1024;
+const MAX_SOURCE_IMAGE_BYTES = 100 * 1024 * 1024;
 const MAX_DECODED_PIXELS = 48_000_000;
 const MAX_IMAGE_DIMENSION = 12_000;
 const MAX_UNRESIZED_FALLBACK_PIXELS = 12_000_000;
@@ -218,7 +218,7 @@ export async function prepareImageForUpload(
   const requestedLimit = Number.isFinite(maxBytes) ? Math.floor(maxBytes) : FREE_MAX_IMAGE_UPLOAD_BYTES;
   const limit = Math.max(1, Math.min(requestedLimit, MAX_IMAGE_UPLOAD_BYTES));
   if (file.size > MAX_SOURCE_IMAGE_BYTES) {
-    throw new Error("حجم تصویر اصلی بیش از ۲۰ مگابایت است؛ تصویر کوچک‌تری انتخاب کنید.");
+    throw new Error("حجم فایل اصلی بیش از سقف امن ۱۰۰ مگابایت است؛ تصویر کوچک‌تری انتخاب کنید.");
   }
 
   // Inspect dimensions even when the compressed byte size is already below
@@ -313,7 +313,7 @@ export async function prepareImageForUpload(
       Math.sqrt(MAX_OUTPUT_PIXELS / (decoded.width * decoded.height)),
     );
 
-    for (let resizeAttempt = 0; resizeAttempt < 4; resizeAttempt++) {
+    for (let resizeAttempt = 0; resizeAttempt < 8; resizeAttempt++) {
       const width = Math.max(1, Math.round(decoded.width * scale));
       const height = Math.max(1, Math.round(decoded.height * scale));
       const canvas = document.createElement("canvas");
@@ -323,7 +323,7 @@ export async function prepareImageForUpload(
       if (!context) throw new Error("فشرده‌سازی تصویر در این مرورگر در دسترس نیست.");
       decoded.draw(context, width, height);
 
-      for (const quality of [0.86, 0.8, 0.74, 0.68]) {
+      for (const quality of [0.86, 0.76, 0.66, 0.56, 0.44, 0.32, 0.22]) {
         // WebP is preferred. If the browser lacks WebP encoding (or the
         // WebP result remains too large), retry as JPEG for ordinary photos.
         let blob = await canvasToBlob(canvas, quality, "image/webp");
@@ -356,7 +356,7 @@ export async function prepareImageForUpload(
           };
         }
       }
-      scale *= 0.8;
+      scale *= 0.7;
     }
   } finally {
     decoded.close();
