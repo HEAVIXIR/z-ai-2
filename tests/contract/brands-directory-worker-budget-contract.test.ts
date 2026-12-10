@@ -13,7 +13,10 @@ describe("brand directory Worker CPU budget", () => {
     expect(cache).toContain("take: BRANDS_DIRECTORY_PAGE_SIZE + 1");
     expect(page).toContain("export const revalidate = 300");
     expect(page).not.toContain('export const dynamic = "force-dynamic"');
-    expect(client).toContain('name="industry"');
+    expect(client).toContain("const [industry, setIndustry] = useState(\"\")");
+    expect(client).toContain("setIndustry(params.get(\"industry\") ?? \"\")");
+    expect(client).toContain("value={industry}");
+    expect(client).toContain("setIndustry(event.target.value)");
     expect(client).toContain('name="country"');
     expect(client).toContain('name="type"');
     expect(client).not.toContain("function FilterChip(");
