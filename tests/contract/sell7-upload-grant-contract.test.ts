@@ -32,6 +32,9 @@ describe("Sell7 private upload grant contract", () => {
   it("creates hashed, short-lived, rate-limited upload capabilities", () => {
     const intent = read("src/app/api/sell-in-7-days/upload-intent/route.ts");
     const policy = read("src/lib/sell7-upload-grant.ts");
+    const rateLimits = read("src/lib/rate-limit-presets.ts");
+    expect(rateLimits).toContain("SELL_IN_7_DAYS_UPLOAD_INTENT");
+    expect(rateLimits).toContain("SELL_IN_7_DAYS_UPLOAD");
     expect(intent).toContain("checkCsrf(request)");
     expect(intent).toContain("SELL_IN_7_DAYS_UPLOAD_INTENT");
     expect(intent).toContain("createSell7UploadCapability()");
@@ -52,6 +55,7 @@ describe("Sell7 private upload grant contract", () => {
     expect(upload).toContain('entityType: "SellIn7DaysUploadGrant"');
     expect(upload).toContain('visibility: "PRIVATE"');
     expect(upload).toContain("maxOutputBytes: SELL7_UPLOAD_MAX_IMAGE_BYTES");
+    expect(upload).toContain("data: { uploadCount: { decrement: 1 } }");
     expect(upload).toContain("file.size > SELL7_UPLOAD_MAX_IMAGE_BYTES");
     expect(upload).not.toContain("getCurrentUser");
   });
