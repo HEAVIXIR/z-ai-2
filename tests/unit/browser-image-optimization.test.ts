@@ -173,7 +173,7 @@ describe("prepareImageForUpload", () => {
     expect(bitmap.close).toHaveBeenCalledTimes(1);
   });
 
-  it("compresses to the free-plan 500 KiB hard ceiling", async () => {
+  it("compresses to the free-plan 500 KB hard ceiling", async () => {
     const file = pngFile(FREE_MAX_IMAGE_UPLOAD_BYTES + 1, 3000, 2000);
     const bitmap = { width: 3000, height: 2000, close: vi.fn() } as unknown as ImageBitmap;
     vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(bitmap));
@@ -194,13 +194,13 @@ describe("prepareImageForUpload", () => {
 
     const result = await prepareImageForUpload(file, FREE_MAX_IMAGE_UPLOAD_BYTES);
 
-    expect(FREE_MAX_IMAGE_UPLOAD_BYTES).toBe(500 * 1024);
-    expect(result.uploadBytes).toBeLessThanOrEqual(500 * 1024);
+    expect(FREE_MAX_IMAGE_UPLOAD_BYTES).toBe(500_000);
+    expect(result.uploadBytes).toBeLessThanOrEqual(500_000);
     expect(result.file.type).toBe("image/webp");
     expect(bitmap.close).toHaveBeenCalledTimes(1);
   });
 
-  it("clamps caller-supplied paid byte limits to the 1 MiB commercial maximum", async () => {
+  it("clamps caller-supplied paid byte limits to the 1 MB commercial maximum", async () => {
     const file = pngFile(2 * 1024 * 1024, 3000, 2000);
     const bitmap = { width: 3000, height: 2000, close: vi.fn() } as unknown as ImageBitmap;
     vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(bitmap));
@@ -216,7 +216,7 @@ describe("prepareImageForUpload", () => {
     vi.stubGlobal("document", { createElement: vi.fn(() => canvas) });
 
     const result = await prepareImageForUpload(file, 2 * 1024 * 1024);
-    expect(result.uploadBytes).toBeLessThanOrEqual(1 * 1024 * 1024);
+    expect(result.uploadBytes).toBeLessThanOrEqual(1_000_000);
     expect(result.uploadBytes).toBe(900 * 1024);
     expect(bitmap.close).toHaveBeenCalledTimes(1);
   });
@@ -329,7 +329,7 @@ describe("prepareImageForUpload", () => {
 
     const result = await prepareImageForUpload(file, FREE_MAX_IMAGE_UPLOAD_BYTES);
     expect(result.uploadBytes).toBe(400 * 1024);
-    expect(result.uploadBytes).toBeLessThanOrEqual(500 * 1024);
+    expect(result.uploadBytes).toBeLessThanOrEqual(500_000);
     expect(canvas.width).toBeLessThanOrEqual(900);
     expect(bitmap.close).toHaveBeenCalledTimes(1);
   });
