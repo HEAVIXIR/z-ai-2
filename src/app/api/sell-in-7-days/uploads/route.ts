@@ -117,7 +117,7 @@ export async function POST(request: NextRequest) {
         expiresAt: { gt: new Date() },
         consumedAt: null,
         applicationId: null,
-        uploadCount: { lt: Math.min(MAX_IMAGE_BYTES > 0 ? 8 : 8, grant.maxUploads) },
+        uploadCount: { lt: Math.min(8, grant.maxUploads) },
       },
       data: { uploadCount: { increment: 1 } },
     });
