@@ -1,0 +1,176 @@
+import { createHash } from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { checkCsrf } from "@/lib/csrf";
+import { rateLimit, retryAfterSeconds } from "@/lib/rate-limit";
+import { SELL_IN_7_DAYS_UPLOAD } from "@/lib/rate-limit-presets";
+import { getClientIp, rateLimitKey } from "@/lib/request-context";
+import { uploadAsset } from "@/lib/media-service";
+import { MAX_UPLOAD_BYTES } from "@/lib/upload-security";
+import { getMediaUploadHttpStatus } from "@/lib/media-error-classification";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const MAX_IMAGE_BYTES = 500_000;
+const MAX_REQUEST_BYTES = Math.min(MAX_UPLOAD_BYTES, MAX_IMAGE_BYTES + 256 * 1024);
+const SUPPORTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+function readCapabilityToken(request: Request): string | null {
+  const value = request.headers.get("authorization") ?? "";
+  const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(value);
+  return match?.[1] ?? null;
+}
+
+async function findActiveGrant(token: string) {
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const grant = await db.sellIn7DaysUploadGrant.findUnique({
+    where: { tokenHash },
+    select: {
+      id: true,
+      tokenHash: true,
+      expiresAt: true,
+      maxUploads: true,
+      uploadCount: true,
+      consumedAt: true,
+      applicationId: true,
+    },
+  });
+  if (!grant) return { error: "مجوز بارگذاری معتبر نیست.", status: 401 as const };
+  if (grant.expiresAt.getTime() <= Date.now()) {
+    return { error: "مهلت مجوز بارگذاری پایان یافته است.", status: 410 as const };
+  }
+  if (grant.consumedAt || grant.applicationId) {
+    return { error: "این مجوز قبلاً برای ثبت درخواست استفاده شده است.", status: 409 as const };
+  }
+  return { grant };
+}
+
+function checkRateLimit(request: NextRequest) {
+  const ip = getClientIp(request);
+  return rateLimit({
+    key: rateLimitKey(ip, SELL_IN_7_DAYS_UPLOAD.label),
+    limit: SELL_IN_7_DAYS_UPLOAD.limit,
+    windowMs: SELL_IN_7_DAYS_UPLOAD.windowMs,
+  });
+}
+
+/** Upload one optimized image into private B2 staging using the bearer capability. */
+export async function POST(request: NextRequest) {
+  if (!checkCsrf(request)) {
+    return NextResponse.json({ error: "درخواست معتبر نیست." }, { status: 403 });
+  }
+  const rate = checkRateLimit(request);
+  if (!rate.ok) {
+    return NextResponse.json(
+      { error: "تعداد بارگذاری تصاویر بیش از حد مجاز است." },
+      { status: 429, headers: { "Retry-After": String(retryAfterSeconds(rate.resetAt)), "Cache-Control": "private, no-store" } },
+    );
+  }
+
+  const token = readCapabilityToken(request);
+  if (!token) return NextResponse.json({ error: "مجوز بارگذاری ارسال نشده است." }, { status: 401 });
+
+  const contentLength = request.headers.get("content-length");
+  if (contentLength !== null) {
+    const declaredBytes = Number(contentLength);
+    if (!Number.isFinite(declaredBytes) || declaredBytes < 0 || declaredBytes > MAX_REQUEST_BYTES) {
+      return NextResponse.json({ error: "حجم درخواست بیش از حد مجاز است." }, { status: 413 });
+    }
+  }
+
+  let grantResult: Awaited<ReturnType<typeof findActiveGrant>>;
+  try {
+    grantResult = await findActiveGrant(token);
+  } catch (error) {
+    console.error("[sell7-upload] grant lookup failed", {
+      errorName: error instanceof Error ? error.name.slice(0, 80) : "UnknownError",
+    });
+    return NextResponse.json({ error: "بررسی مجوز بارگذاری در دسترس نیست." }, { status: 503 });
+  }
+  if ("error" in grantResult) {
+    return NextResponse.json(
+      { error: grantResult.error },
+      { status: grantResult.status, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+  const grant = grantResult.grant;
+
+  let reserved = false;
+  try {
+    const formData = await request.formData();
+    const file = formData.get("file");
+    if (!(file instanceof File)) {
+      return NextResponse.json({ error: "فایل تصویر ارسال نشده است." }, { status: 400 });
+    }
+    if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
+      return NextResponse.json({ error: "هر تصویر باید پس از فشرده‌سازی حداکثر ۵۰۰٬۰۰۰ بایت باشد." }, { status: 413 });
+    }
+    if (!SUPPORTED_IMAGE_TYPES.has(file.type)) {
+      return NextResponse.json({ error: "فقط تصاویر JPG، PNG و WebP پشتیبانی می‌شوند." }, { status: 415 });
+    }
+
+    const reservation = await db.sellIn7DaysUploadGrant.updateMany({
+      where: {
+        id: grant.id,
+        tokenHash: grant.tokenHash,
+        expiresAt: { gt: new Date() },
+        consumedAt: null,
+        applicationId: null,
+        uploadCount: { lt: Math.min(MAX_IMAGE_BYTES > 0 ? 8 : 8, grant.maxUploads) },
+      },
+      data: { uploadCount: { increment: 1 } },
+    });
+    if (reservation.count !== 1) {
+      return NextResponse.json(
+        { error: "ظرفیت مجوز بارگذاری تمام شده یا مجوز منقضی شده است." },
+        { status: 409, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    reserved = true;
+
+    const result = await uploadAsset({
+      file: Buffer.from(await file.arrayBuffer()),
+      uploadedBy: grant.id,
+      actorType: "SYSTEM",
+      originalFilename: file.name,
+      entityType: "SellIn7DaysUploadGrant",
+      entityId: grant.id,
+      visibility: "PRIVATE",
+      maxOutputBytes: MAX_IMAGE_BYTES,
+      altText: typeof formData.get("altText") === "string" ? String(formData.get("altText")).slice(0, 500) : undefined,
+    });
+
+    if (!result.ok || !result.asset) {
+      await db.sellIn7DaysUploadGrant.updateMany({
+        where: { id: grant.id, consumedAt: null, applicationId: null, uploadCount: { gt: 0 } },
+        data: { uploadCount: { decrement: 1 } },
+      }).catch(() => undefined);
+      return NextResponse.json(
+        { error: result.error ?? "بارگذاری تصویر ناموفق بود.", code: result.code ?? "MEDIA_UPLOAD_INTERNAL_ERROR" },
+        { status: getMediaUploadHttpStatus(result.code), headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+
+    return NextResponse.json(
+      { ok: true, assetId: result.asset.id, size: result.asset.size },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  } catch (error) {
+    if (reserved) {
+      await db.sellIn7DaysUploadGrant.updateMany({
+        where: { id: grant.id, consumedAt: null, applicationId: null, uploadCount: { gt: 0 } },
+        data: { uploadCount: { decrement: 1 } },
+      }).catch(() => undefined);
+    }
+    console.error("[sell7-upload] private B2 upload failed", {
+      grantId: grant.id,
+      errorName: error instanceof Error ? error.name.slice(0, 80) : "UnknownError",
+      errorMessage: error instanceof Error ? error.message.slice(0, 180) : "unknown",
+    });
+    return NextResponse.json(
+      { error: "بارگذاری تصویر در فضای امن ناموفق بود." },
+      { status: 503, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+}
