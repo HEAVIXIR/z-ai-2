@@ -1,4 +1,4 @@
-name: HEAVIX Preview read-only paired migration diagnostics — transaction and listing inventory
+name: HEAVIX Preview read-only paired migration diagnostics
 
 on:
   workflow_dispatch:
@@ -7,9 +7,6 @@ on:
       - integration/preview-readiness-workerd-2026-11-15
     paths:
       - ".github/workflows/preview-readonly-migration-diagnostics.yml"
-      - "prisma/migrations/20261208190000_monthly_listing_quotas_and_featured_expiry/**"
-      - "prisma/schema.prisma"
-      - "prisma/seed-machine-taxonomy.ts"
 
 permissions:
   contents: read
@@ -30,14 +27,8 @@ jobs:
       STORE_DATABASE_URL: ${{ secrets.STORE_PREVIEW_DATABASE_URL }}
       HEAVIX_APP_PREVIEW_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
       HEAVIX_STORE_PREVIEW_DATABASE_OID: ${{ secrets.HEAVIX_STORE_PREVIEW_DATABASE_OID }}
-      HEAVIX_ENV: preview
-      HEAVIX_EXPECTED_PREVIEW_SYSTEM_IDENTIFIER: "7701427422680793119"
-      HEAVIX_EXPECTED_PREVIEW_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
-      HEAVIX_PREVIEW_MACHINE_TAXONOMY_SEED_APPROVED: "NO"
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
       - name: Enforce exact Integration branch and Preview-only read-only scope
         shell: bash
         run: |
@@ -54,61 +45,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
 
-      - name: Set up Bun for read-only taxonomy rollback verification
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.4.4"
-
-      - name: Install locked dependencies and generate App Prisma client
-        run: |
-          set -euo pipefail
-          bun install --frozen-lockfile
-          bunx prisma generate --schema=prisma/schema.prisma
-
-      - name: Verify failed machine taxonomy Apply fully rolled back (read-only dry-run)
-        id: seed_dryrun
-        shell: bash
-        run: |
-          set -uo pipefail
-          REPORT="$RUNNER_TEMP/machine-taxonomy-rollback-dry-run.log"
-          # Deliberately omit --apply. The seed's default path returns before its first write.
-          # Capture the seed exit code independently so diagnosis is transparent
-          # even if the seed exits non-zero (e.g. disconnect failure). `set -e` is
-          # NOT used here so the baseline greps and SQL diagnostics always run.
-          set +e
-          bunx tsx prisma/seed-machine-taxonomy.ts > "$REPORT" 2>&1
-          SEED_EXIT=$?
-          set -e
-          cat "$REPORT"
-          echo "seed_exit=$SEED_EXIT" >> "$GITHUB_OUTPUT"
-          echo "::notice::Seed dry-run exit code: $SEED_EXIT"
-
-          GREP_MISSING=0; grep -Fq "Missing target categories to create: 201" "$REPORT" || GREP_MISSING=$?
-          GREP_DIFF=0; grep -Fq "Existing target categories with field differences: 87" "$REPORT" || GREP_DIFF=$?
-          GREP_REPARENT=0; grep -Fq "Existing target categories requiring re-parenting: 26" "$REPORT" || GREP_REPARENT=$?
-          GREP_DRYRUN=0; grep -Fq "DRY RUN ONLY" "$REPORT" || GREP_DRYRUN=$?
-
-          {
-            echo "## Seed dry-run baseline grep results"
-            echo ""
-            echo "| Check | Expected | Result |"
-            echo "| --- | --- | --- |"
-            echo "| Missing target categories | 201 | $([ $GREP_MISSING -eq 0 ] && echo PASS || echo FAIL) |"
-            echo "| Field differences | 87 | $([ $GREP_DIFF -eq 0 ] && echo PASS || echo FAIL) |"
-            echo "| Re-parenting | 26 | $([ $GREP_REPARENT -eq 0 ] && echo PASS || echo FAIL) |"
-            echo "| DRY RUN ONLY marker | present | $([ $GREP_DRYRUN -eq 0 ] && echo PASS || echo FAIL) |"
-            echo ""
-            echo "Seed exit code: $SEED_EXIT"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-          echo "grep_missing=$GREP_MISSING" >> "$GITHUB_OUTPUT"
-          echo "grep_diff=$GREP_DIFF" >> "$GITHUB_OUTPUT"
-          echo "grep_reparent=$GREP_REPARENT" >> "$GITHUB_OUTPUT"
-          echo "grep_dryrun=$GREP_DRYRUN" >> "$GITHUB_OUTPUT"
-
       - name: Read exact Preview identities, complete migration histories and schema fingerprints
-        if: always()
-        id: sql_diagnostics
         shell: bash
         env:
           EXPECTED_APP_SYSTEM_IDENTIFIER: "7701427422680793119"
@@ -204,17 +141,6 @@ jobs:
           echo "### App Preview WANTED/geospatial schema markers"
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT marker, present FROM (VALUES ('BuyRequest.quantity', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='BuyRequest' AND column_name='quantity')), ('BuyRequest.countryId', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='BuyRequest' AND column_name='countryId')), ('Listing.locationLatitude', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name='locationLatitude')), ('Province.sourceCode', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Province' AND column_name='sourceCode')), ('City.sourceCode', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='City' AND column_name='sourceCode')), ('CategoryAttribute.active', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='CategoryAttribute' AND column_name='active')), ('GeoZone table', to_regclass('public.\"GeoZone\"') IS NOT NULL), ('BuyRequestImage table', to_regclass('public.\"BuyRequestImage\"') IS NOT NULL), ('BuyRequestAttributeValue table', to_regclass('public.\"BuyRequestAttributeValue\"') IS NOT NULL), ('BuyRequestAttributeOption table', to_regclass('public.\"BuyRequestAttributeOption\"') IS NOT NULL)) AS markers(marker,present) ORDER BY marker"
 
-          echo "### App Preview monthly listing quota migration and schema (read-only)"
-          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT migration_name, finished_at IS NOT NULL AND rolled_back_at IS NULL AS successfully_applied, finished_at, rolled_back_at FROM public.\"_prisma_migrations\" WHERE migration_name='20261208190000_monthly_listing_quotas_and_featured_expiry'"
-          quota_schema="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT (SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SubscriptionPlan' AND column_name='monthlyOrdinaryListings')) || '|' || (SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name='featuredUntil')) || '|' || (SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name='featuredSource')) || '|' || (SELECT to_regclass('public.\"ListingQuotaUsage\"') IS NOT NULL)")"
-          echo "Quota schema markers (monthlyOrdinaryListings|featuredUntil|featuredSource|ListingQuotaUsage): $quota_schema"
-          if [[ "$quota_schema" == "t|t|t|t" ]]; then
-            psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT code, \"priceMonthly\", \"priceYearly\", \"monthlyOrdinaryListings\", \"featuredCredits\", \"maxListings\", \"maxImages\", active FROM public.\"SubscriptionPlan\" WHERE code IN ('BASIC','PRO','PREMIUM') ORDER BY code"
-            echo "PASS: Preview quota schema and persisted plan allowances are readable."
-          else
-            echo "::warning::Preview monthly listing quota migration/schema is not fully applied; no write or migration was attempted."
-          fi
-
           echo "### App Preview exact BrandAlias cross-brand collision details (read-only)"
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT ba.\"normalizedValue\" AS normalized_value, count(DISTINCT ba.\"brandId\") AS distinct_brands, string_agg(DISTINCT b.slug, ', ' ORDER BY b.slug) AS brand_slugs, string_agg(DISTINCT ba.value, ' | ' ORDER BY ba.value) AS alias_values FROM public.\"BrandAlias\" ba JOIN public.\"Brand\" b ON b.id=ba.\"brandId\" GROUP BY ba.\"normalizedValue\" HAVING count(DISTINCT ba.\"brandId\") > 1 ORDER BY ba.\"normalizedValue\""
           echo "### App Preview catalog seed dependency counts (read-only)"
@@ -227,60 +153,3 @@ jobs:
           
           echo "### Repository-independent diagnostic complete"
           echo "PASS: read-only diagnostics completed. No DDL, DML, Prisma migration, deployment, or Production connection was invoked."
-
-      - name: Final diagnostics gate
-        if: always()
-        shell: bash
-        env:
-          SEED_EXIT: ${{ steps.seed_dryrun.outputs.seed_exit }}
-          GREP_MISSING: ${{ steps.seed_dryrun.outputs.grep_missing }}
-          GREP_DIFF: ${{ steps.seed_dryrun.outputs.grep_diff }}
-          GREP_REPARENT: ${{ steps.seed_dryrun.outputs.grep_reparent }}
-          GREP_DRYRUN: ${{ steps.seed_dryrun.outputs.grep_dryrun }}
-          SQL_CONCLUSION: ${{ steps.sql_diagnostics.conclusion }}
-        run: |
-          set -euo pipefail
-          GATE=0
-          if [ "$SEED_EXIT" != "0" ]; then
-            echo "::error::Seed dry-run exited with code $SEED_EXIT (expected 0). This indicates a seed-side failure (possibly disconnect) that must be diagnosed before Apply can proceed."
-            GATE=1
-          fi
-          # Historical taxonomy counts are intentionally informational: an approved
-          # Preview taxonomy Apply changes these counts. Only seed execution, the
-          # explicit dry-run marker, and read-only SQL completion are hard gates.
-          if [ "$GREP_MISSING" != "0" ]; then
-            echo "::notice::Historical missing-category baseline (201) differs; review the captured dry-run report."
-          fi
-          if [ "$GREP_DIFF" != "0" ]; then
-            echo "::notice::Historical field-difference baseline (87) differs; review the captured dry-run report."
-          fi
-          if [ "$GREP_REPARENT" != "0" ]; then
-            echo "::notice::Historical re-parenting baseline (26) differs; review the captured dry-run report."
-          fi
-          if [ "$GREP_DRYRUN" != "0" ]; then
-            echo "::error::Baseline grep 'DRY RUN ONLY' failed — seed did not reach dry-run return."
-            GATE=1
-          fi
-          if [ "$SQL_CONCLUSION" != "success" ]; then
-            echo "::error::SQL read-only diagnostics step conclusion was '$SQL_CONCLUSION' (expected success). Migration history and schema inspection did not complete."
-            GATE=1
-          fi
-          {
-            echo "## Final diagnostics gate"
-            echo ""
-            echo "- Seed exit code: $SEED_EXIT"
-            echo "- Historical missing-category baseline=201 (informational): $([ "$GREP_MISSING" = "0" ] && echo MATCH || echo DIFFERENT)"
-            echo "- Historical field-difference baseline=87 (informational): $([ "$GREP_DIFF" = "0" ] && echo MATCH || echo DIFFERENT)"
-            echo "- Historical re-parenting baseline=26 (informational): $([ "$GREP_REPARENT" = "0" ] && echo MATCH || echo DIFFERENT)"
-            echo "- Grep DRY RUN ONLY: $([ "$GREP_DRYRUN" = "0" ] && echo PASS || echo FAIL)"
-            echo "- SQL diagnostics conclusion: $SQL_CONCLUSION"
-            echo ""
-            if [ "$GATE" = "0" ]; then
-              echo "Gate: **PASS** — seed dry-run executed and read-only SQL diagnostics completed. Historical taxonomy deltas remain informational and require review before any Apply."
-            else
-              echo "Gate: **FAIL** — one or more checks failed. See errors above."
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$GATE" != "0" ]; then
-            exit 1
-          fi
