@@ -17,8 +17,8 @@ const SUPPORTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"])
 
 function readCapabilityToken(request: Request): string | null {
   const value = request.headers.get("authorization") ?? "";
-  const match = /^Bearer (.+)$/.exec(value);
-  return isSell7UploadCapabilityToken(match?.[1]) ? match[1] : null;
+  const token = /^Bearer (.+)$/.exec(value)?.[1];
+  return isSell7UploadCapabilityToken(token) ? token : null;
 }
 
 async function findActiveGrant(token: string) {
