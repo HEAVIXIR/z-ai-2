@@ -881,7 +881,7 @@ export default async function ListingsPage({
                   {activeFilters.map((f) => (
                     <a
                       key={f.key}
-                      href={`/listings?${buildChipUrl(sp, f.key)}`}
+                      href={buildChipUrl(sp, f.key)}
                       className="inline-flex items-center gap-1.5 rounded-full border border-[#F58220]/30 bg-[#F58220]/10 px-3 py-1.5 text-xs font-bold text-[#F58220] transition hover:bg-[#F58220]/20"
                     >
                       {f.label}
