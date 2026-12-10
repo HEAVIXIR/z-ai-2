@@ -30,3 +30,17 @@ export function isRetryableDatabaseIdentityError(error: unknown): boolean {
   const code = getDatabaseIdentityErrorCode(error);
   return Boolean(code && RETRYABLE_DATABASE_IDENTITY_CODES.has(code));
 }
+
+/** Retry a failed identity probe once only for a known transient connection SQLSTATE. */
+export async function withSingleDatabaseIdentityRetry<T>(
+  operation: () => Promise<T>,
+  onRetry?: (error: unknown) => void,
+): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (!isRetryableDatabaseIdentityError(error)) throw error;
+    onRetry?.(error);
+    return operation();
+  }
+}
