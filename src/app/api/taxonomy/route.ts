@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getListingTaxonomy } from "@/lib/listing-taxonomy";
+import { getHeaderCatalogRoots, getListingTaxonomy } from "@/lib/listing-taxonomy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -227,62 +227,11 @@ export async function GET(req: Request) {
     // The global header only renders catalog navigation. Keep this request
     // to one narrowly-scoped category query instead of loading unrelated
     // transaction, service and application-industry tables on every page.
+    // The global header shares a five-minute, tag-invalidated catalog cache.
+    // Keep the response private/no-store at the HTTP layer while avoiding a
+    // repeated database query and tree build in every Worker invocation.
     if (new URL(req.url).searchParams.get("scope") === "header") {
-      const categories = await db.category.findMany({
-        where: { active: true, layer: "CATALOG", level: { lte: 2 } },
-        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-        select: {
-          id: true, name: true, nameEn: true, slug: true, icon: true,
-          imageUrl: true, layer: true, level: true, parentId: true, sortOrder: true,
-        },
-      });
-
-      type HeaderTaxNode = {
-        id: string; name: string; nameEn: string | null; slug: string;
-        icon: string | null; imageUrl: string | null; layer: string;
-        level: number; parentId: string | null; sortOrder: number;
-        children: HeaderTaxNode[];
-      };
-      const nodes = new Map<string, HeaderTaxNode>();
-      for (const category of categories) {
-        nodes.set(category.id, { ...category, children: [] });
-      }
-      const roots: HeaderTaxNode[] = [];
-      for (const category of categories) {
-        const node = nodes.get(category.id)!;
-        if (category.parentId && nodes.has(category.parentId)) {
-          nodes.get(category.parentId)!.children.push(node);
-        } else if (category.level === 0) {
-          roots.push(node);
-        }
-      }
-
-      const catalogRoots = roots.filter((root) => root.layer === "CATALOG").map((root) => ({
-        id: root.id,
-        name: root.name,
-        nameEn: root.nameEn,
-        slug: root.slug,
-        icon: root.icon,
-        imageUrl: root.imageUrl,
-        sortOrder: root.sortOrder,
-        children: root.children.map((child) => ({
-          id: child.id,
-          name: child.name,
-          nameEn: child.nameEn,
-          slug: child.slug,
-          icon: child.icon,
-          ...(root.slug === "machinery" && child.children.length > 0
-            ? { children: child.children.map((grandchild) => ({
-                id: grandchild.id,
-                name: grandchild.name,
-                nameEn: grandchild.nameEn,
-                slug: grandchild.slug,
-                icon: grandchild.icon,
-              })) }
-            : {}),
-        })),
-      }));
-
+      const catalogRoots = await getHeaderCatalogRoots();
       return NextResponse.json(
         { catalogRoots },
         { headers: { "Cache-Control": "no-store, max-age=0" } },
