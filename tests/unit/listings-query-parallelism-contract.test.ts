@@ -6,10 +6,15 @@ const source = readFileSync(
   path.join(process.cwd(), "src/app/listings/page.tsx"),
   "utf8",
 );
+const filterData = readFileSync(
+  path.join(process.cwd(), "src/lib/listing-page-filters.ts"),
+  "utf8",
+);
 
 describe("listings page query parallelism contract", () => {
   it("limits the initial category payload to the catalog layer", () => {
-    expect(source).toContain('where: { active: true, layer: "CATALOG" }');
+    expect(filterData).toContain('where: { active: true, layer: "CATALOG" }');
+    expect(source).toContain("getListingPageFilterData()");
   });
 
   it("loads the selected province and its cities in the initial Promise.all", () => {
