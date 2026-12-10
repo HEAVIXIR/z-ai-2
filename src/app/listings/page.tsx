@@ -85,6 +85,10 @@ export default async function ListingsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await searchParams;
+  const requestedPage = Number.parseInt(sp.page ?? "1", 10);
+  const currentPage = Number.isFinite(requestedPage)
+    ? Math.min(MAX_LISTINGS_PAGE, Math.max(1, requestedPage))
+    : 1;
 
   // Build the search URL string for the SavedSearchButton
   const searchUrl = (() => {
