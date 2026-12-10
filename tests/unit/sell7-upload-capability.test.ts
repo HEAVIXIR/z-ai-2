@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { FREE_LISTING_IMAGE_POLICY } from "@/lib/listing-image-policy-shared";
 import {
   createSell7UploadCapability,
   hashSell7UploadCapabilityToken,
@@ -32,5 +33,6 @@ describe("Sell7 private upload capability", () => {
     expect(SELL7_UPLOAD_GRANT_TTL_MS).toBe(30 * 60 * 1000);
     expect(SELL7_UPLOAD_MAX_IMAGES).toBe(8);
     expect(SELL7_UPLOAD_MAX_IMAGE_BYTES).toBe(500_000);
+    expect(SELL7_UPLOAD_MAX_IMAGE_BYTES).toBe(FREE_LISTING_IMAGE_POLICY.maxImageBytes);
   });
 });
