@@ -33,9 +33,13 @@ type SearchParams = {
   province?: string;
   city?: string;
   industry?: string;
+  page?: string;
   // Dynamic attribute filters (attr.KEY_min, attr.KEY_max, attr.KEY)
   [key: string]: string | undefined;
 };
+
+const LISTINGS_PAGE_SIZE = 24;
+const MAX_LISTINGS_PAGE = 500;
 
 const LISTING_SEARCH_PARAM_KEYS = new Set([
   "q", "category", "brand", "yearFrom", "yearTo", "minPrice", "maxPrice",
@@ -85,7 +89,7 @@ export default async function ListingsPage({
   // Build the search URL string for the SavedSearchButton
   const searchUrl = (() => {
     const params = new URLSearchParams();
-    copyListingSearchParams(params, sp);
+    copyListingSearchParams(params, sp, new Set(["page"]));
     const qs = params.toString();
     return qs ? `?${qs}` : "";
   })();
@@ -380,11 +384,12 @@ export default async function ListingsPage({
     }
   }
 
-  const [rows, filterableAttrs] = await Promise.all([
+  const [fetchedRows, filterableAttrs] = await Promise.all([
     db.listing.findMany({
       where,
-      orderBy: [{ featured: "desc" }, { publishedAt: { sort: "desc", nulls: "last" } }],
-      take: 60,
+      orderBy: [{ featured: "desc" }, { publishedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
+      skip: (currentPage - 1) * LISTINGS_PAGE_SIZE,
+      take: LISTINGS_PAGE_SIZE + 1,
       select: {
         id: true,
         slug: true,
@@ -408,6 +413,10 @@ export default async function ListingsPage({
     }),
     filterableAttrsPromise,
   ]);
+
+  const hasNextPage = currentPage < MAX_LISTINGS_PAGE && fetchedRows.length > LISTINGS_PAGE_SIZE;
+  const hasPreviousPage = currentPage > 1;
+  const rows = fetchedRows.slice(0, LISTINGS_PAGE_SIZE);
 
   const listings: ListingCardData[] = rows.map((l) => ({
     id: l.id,
@@ -494,7 +503,7 @@ export default async function ListingsPage({
             {TRANSACTION_CHIPS.map((chip) => {
               const active = txKey === chip.key;
               const params = new URLSearchParams();
-              copyListingSearchParams(params, sp, new Set(["transaction", "type"]));
+              copyListingSearchParams(params, sp, new Set(["transaction", "type", "page"]));
               if (!active) params.set("transaction", chip.key);
               const href = `/listings?${params.toString()}`;
               return (
@@ -904,6 +913,34 @@ export default async function ListingsPage({
                   ))}
                 </div>
               )}
+              {(hasPreviousPage || hasNextPage) && (
+                <nav
+                  aria-label="صفحه‌بندی آگهی‌ها"
+                  className="mt-8 flex items-center justify-between rounded-2xl border border-white/10 bg-[#111] px-4 py-3"
+                >
+                  {hasPreviousPage ? (
+                    <Link
+                      href={buildPageUrl(sp, currentPage - 1)}
+                      className="rounded-lg border border-white/10 px-4 py-2 text-xs font-bold text-white/75 transition hover:border-[#F58220]/50 hover:text-white"
+                    >
+                      صفحه قبل
+                    </Link>
+                  ) : (
+                    <span className="px-4 py-2 text-xs text-white/25">صفحه قبل</span>
+                  )}
+                  <span className="text-xs font-bold text-white/55">صفحه {toFa(currentPage)}</span>
+                  {hasNextPage ? (
+                    <Link
+                      href={buildPageUrl(sp, currentPage + 1)}
+                      className="rounded-lg border border-[#F58220]/40 px-4 py-2 text-xs font-bold text-[#F58220] transition hover:bg-[#F58220]/10"
+                    >
+                      صفحه بعد
+                    </Link>
+                  ) : (
+                    <span className="px-4 py-2 text-xs text-white/25">صفحه بعد</span>
+                  )}
+                </nav>
+              )}
             </div>
           </div>
         </div>
@@ -917,9 +954,17 @@ export default async function ListingsPage({
 /* Build a URL with one filter removed (for chip removal links).
    Handles both string and string[] values (the latter from multi-select
    attr.* checkbox params). */
+function buildPageUrl(sp: SearchParams, page: number): string {
+  const params = new URLSearchParams();
+  copyListingSearchParams(params, sp, new Set(["page"]));
+  if (page > 1) params.set("page", String(page));
+  const qs = params.toString();
+  return qs ? `/listings?${qs}` : "/listings";
+}
+
 function buildChipUrl(sp: SearchParams, removeKey: string): string {
   const params = new URLSearchParams();
-  const excluded = new Set([removeKey, ...(removeKey === "transaction" ? ["type"] : [])]);
+  const excluded = new Set([removeKey, "page", ...(removeKey === "transaction" ? ["type"] : [])]);
   copyListingSearchParams(params, sp, excluded);
   const qs = params.toString();
   return qs ? `/listings?${qs}` : "/listings";
