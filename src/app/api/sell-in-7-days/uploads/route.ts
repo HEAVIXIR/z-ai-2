@@ -7,6 +7,7 @@ import { getClientIp, rateLimitKey } from "@/lib/request-context";
 import { uploadAsset } from "@/lib/media-service";
 import { MAX_UPLOAD_BYTES } from "@/lib/upload-security";
 import { getMediaUploadHttpStatus } from "@/lib/media-error-classification";
+import { readRequestBodyWithinLimit } from "@/lib/request-body-limit";
 import { hashSell7UploadCapabilityToken, isSell7UploadCapabilityToken, SELL7_UPLOAD_MAX_IMAGES, SELL7_UPLOAD_MAX_IMAGE_BYTES } from "@/lib/sell7-upload-grant";
 
 export const runtime = "nodejs";
@@ -95,20 +96,44 @@ export async function POST(request: NextRequest) {
   }
   const grant = grantResult.grant;
 
+  // Content-Length is optional and cannot be trusted. Bound the actual streamed
+  // multipart bytes before parsing FormData or allocating the uploaded file.
+  let requestBytes: Uint8Array | null;
+  try {
+    requestBytes = await readRequestBodyWithinLimit(request, MAX_REQUEST_BYTES);
+  } catch {
+    return NextResponse.json({ error: "بدنهٔ درخواست بارگذاری معتبر نیست." }, { status: 400 });
+  }
+  if (!requestBytes) {
+    return NextResponse.json(
+      { error: "حجم درخواست بیش از حد مجاز است." },
+      { status: 413, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+
+  let formData: FormData;
+  try {
+    formData = await new Response(requestBytes, { headers: request.headers }).formData();
+  } catch {
+    return NextResponse.json(
+      { error: "ساختار فرم بارگذاری تصویر معتبر نیست." },
+      { status: 400, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+
+  const file = formData.get("file");
+  if (!(file instanceof File)) {
+    return NextResponse.json({ error: "فایل تصویر ارسال نشده است." }, { status: 400 });
+  }
+  if (file.size <= 0 || file.size > SELL7_UPLOAD_MAX_IMAGE_BYTES) {
+    return NextResponse.json({ error: "هر تصویر باید پس از فشرده‌سازی حداکثر ۵۰۰٬۰۰۰ بایت باشد." }, { status: 413 });
+  }
+  if (!SUPPORTED_IMAGE_TYPES.has(file.type)) {
+    return NextResponse.json({ error: "فقط تصاویر JPG، PNG و WebP پشتیبانی می‌شوند." }, { status: 415 });
+  }
+
   let reserved = false;
   try {
-    const formData = await request.formData();
-    const file = formData.get("file");
-    if (!(file instanceof File)) {
-      return NextResponse.json({ error: "فایل تصویر ارسال نشده است." }, { status: 400 });
-    }
-    if (file.size <= 0 || file.size > SELL7_UPLOAD_MAX_IMAGE_BYTES) {
-      return NextResponse.json({ error: "هر تصویر باید پس از فشرده‌سازی حداکثر ۵۰۰٬۰۰۰ بایت باشد." }, { status: 413 });
-    }
-    if (!SUPPORTED_IMAGE_TYPES.has(file.type)) {
-      return NextResponse.json({ error: "فقط تصاویر JPG، PNG و WebP پشتیبانی می‌شوند." }, { status: 415 });
-    }
-
     const reservation = await db.sellIn7DaysUploadGrant.updateMany({
       where: {
         id: grant.id,
