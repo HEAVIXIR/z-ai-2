@@ -25,7 +25,7 @@ describe("Sell7 private upload grant contract", () => {
     expect(migration).toContain('CREATE TABLE "SellIn7DaysUploadGrant"');
     expect(migration).toContain('"SellIn7DaysUploadGrant_tokenHash_key"');
     expect(migration).toContain('"SellIn7DaysUploadGrant_applicationId_key"');
-    expect(migration).toContain('ON DELETE SET NULL ON UPDATE CASCADE');
+    expect(migration).toContain("ON DELETE SET NULL ON UPDATE CASCADE");
     expect(migration).not.toMatch(/\bDROP\s+(TABLE|COLUMN)\b/i);
   });
 
@@ -46,11 +46,14 @@ describe("Sell7 private upload grant contract", () => {
     expect(policy).toContain("SELL7_UPLOAD_MAX_IMAGE_BYTES = 500_000");
   });
 
-  it("limits each upload to the grant, private staging and the exact BASIC byte cap", () => {
+  it("limits the actual streamed request body, each image, the grant and private staging", () => {
     const upload = read("src/app/api/sell-in-7-days/uploads/route.ts");
+    const bodyLimit = read("src/lib/request-body-limit.ts");
     expect(upload).toContain("checkCsrf(request)");
     expect(upload).toContain("readCapabilityToken(request)");
     expect(upload).toContain("SELL_IN_7_DAYS_UPLOAD");
+    expect(upload).toContain("readRequestBodyWithinLimit(request, MAX_REQUEST_BYTES)");
+    expect(upload).not.toContain("request.formData()");
     expect(upload).toContain("uploadCount: { lt:");
     expect(upload).toContain('uploadedBy: grant.id');
     expect(upload).toContain("auditActorId: null");
@@ -59,6 +62,8 @@ describe("Sell7 private upload grant contract", () => {
     expect(upload).toContain("maxOutputBytes: SELL7_UPLOAD_MAX_IMAGE_BYTES");
     expect(upload).toContain("data: { uploadCount: { decrement: 1 } }");
     expect(upload).toContain("file.size > SELL7_UPLOAD_MAX_IMAGE_BYTES");
+    expect(bodyLimit).toContain("totalBytes > maxBytes");
+    expect(bodyLimit).toContain("reader.cancel()");
     expect(upload).not.toContain("getCurrentUser");
   });
 
@@ -66,9 +71,9 @@ describe("Sell7 private upload grant contract", () => {
     const route = read("src/app/api/sell-in-7-days/route.ts");
     expect(route).toContain("assetIds.length < 3");
     expect(route).toContain("assetIds.length > 8");
-    expect(route).toContain("asset.status !== \"STAGED\"");
-    expect(route).toContain("asset.visibility !== \"PRIVATE\"");
-    expect(route).toContain("asset.entityType !== \"SellIn7DaysUploadGrant\"");
+    expect(route).toContain('asset.status !== "STAGED"');
+    expect(route).toContain('asset.visibility !== "PRIVATE"');
+    expect(route).toContain('asset.entityType !== "SellIn7DaysUploadGrant"');
     expect(route).toContain("mediaAssetIds: assetIds");
     expect(route).toContain("db.$transaction(async (tx) =>");
     expect(route).toContain("tx.sellIn7DaysUploadGrant.updateMany");
