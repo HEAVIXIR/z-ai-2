@@ -55,6 +55,11 @@ describe("HEAVIX listings explorer performance contract", () => {
     expect(page).toContain('new Set([removeKey, "page"');
   });
 
+  it("uses the complete chip URL without adding a second listings prefix", () => {
+    expect(page).toContain("href={buildChipUrl(sp, f.key)}");
+    expect(page).not.toContain('href={`/listings?${buildChipUrl(sp, f.key)}`}');
+  });
+
   it("does not copy unknown query keys into saved-search or filter links", () => {
     expect(page).toContain("function isListingSearchParam");
     expect(page).toContain("function copyListingSearchParams");
