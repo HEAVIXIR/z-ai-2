@@ -71,6 +71,7 @@ describe("Listing wizard eight-step source contract", () => {
   it("surfaces taxonomy loading failures instead of leaving a permanent loading placeholder", () => {
     expect(wizard).toContain('fetch("/api/transaction-types", {');
     expect(wizard).toContain('fetch("/api/taxonomy?scope=listing", {');
+    expect(wizard).toContain('cache: "default"');
     expect(wizard).toContain('signal: controller.signal');
     expect(wizard).toContain("const timeoutId = setTimeout(() => controller.abort(), 15_000)");
     expect(wizard).toContain("taxonomyError");
