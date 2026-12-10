@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   getDatabaseIdentityErrorCode,
   isRetryableDatabaseIdentityError,
+  withSingleDatabaseIdentityRetry,
 } from "@/lib/prisma-worker-identity-policy";
 
 describe("Prisma Worker identity connection retry policy", () => {
@@ -29,5 +30,38 @@ describe("Prisma Worker identity connection retry policy", () => {
     cyclic.cause = cyclic;
     expect(getDatabaseIdentityErrorCode(cyclic)).toBeUndefined();
     expect(isRetryableDatabaseIdentityError(cyclic)).toBe(false);
+  });
+});
+
+describe("single transient identity retry", () => {
+  it("retries a protocol failure once and returns the verified query result", async () => {
+    let calls = 0;
+    const onRetry = vi.fn();
+    const result = await withSingleDatabaseIdentityRetry(async () => {
+      calls += 1;
+      if (calls === 1) throw { code: "08P01" };
+      return [{ system_identifier: "expected", database_oid: "123" }];
+    }, onRetry);
+    expect(result).toEqual([{ system_identifier: "expected", database_oid: "123" }]);
+    expect(calls).toBe(2);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not retry a non-transient failure", async () => {
+    let calls = 0;
+    await expect(withSingleDatabaseIdentityRetry(async () => {
+      calls += 1;
+      throw { code: "42501" };
+    })).rejects.toMatchObject({ code: "42501" });
+    expect(calls).toBe(1);
+  });
+
+  it("fails closed after the one permitted retry also fails", async () => {
+    let calls = 0;
+    await expect(withSingleDatabaseIdentityRetry(async () => {
+      calls += 1;
+      throw { code: "08P01" };
+    })).rejects.toMatchObject({ code: "08P01" });
+    expect(calls).toBe(2);
   });
 });
