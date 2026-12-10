@@ -15,15 +15,22 @@ const RETRYABLE_DATABASE_IDENTITY_CODES = new Set([
 export function getDatabaseIdentityErrorCode(error: unknown): string | undefined {
   const seen = new Set<object>();
   let current: unknown = error;
+  let firstCode: string | undefined;
+
+  // Prisma may wrap a driver SQLSTATE in a P20xx error. Walk the bounded cause
+  // chain and prefer an explicitly retryable PostgreSQL code over that wrapper.
   for (let depth = 0; depth < 4 && current && typeof current === "object" && !seen.has(current); depth += 1) {
     seen.add(current);
     if ("code" in current) {
-      const code = (current as { code?: unknown }).code;
-      if (typeof code === "string" && /^[A-Z0-9_]{1,32}$/.test(code)) return code;
+      const candidate = (current as { code?: unknown }).code;
+      if (typeof candidate === "string" && /^[A-Z0-9_]{1,32}$/.test(candidate)) {
+        firstCode ??= candidate;
+        if (RETRYABLE_DATABASE_IDENTITY_CODES.has(candidate)) return candidate;
+      }
     }
     current = "cause" in current ? (current as { cause?: unknown }).cause : undefined;
   }
-  return undefined;
+  return firstCode;
 }
 
 export function isRetryableDatabaseIdentityError(error: unknown): boolean {
