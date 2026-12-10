@@ -12,14 +12,13 @@ const headerSource = readFileSync(
 );
 
 describe("listings header taxonomy reuse contract", () => {
-  it("builds the header tree from the catalog rows already loaded by listings", () => {
-    expect(listingsSource).toContain("const headerNodes = new Map<string, HeaderCategoryNode>()");
-    expect(listingsSource).toContain("const headerCatalogRoots = headerCategoryRoots");
-    expect(listingsSource).toContain('root.slug === "machinery" && child.children.length > 0');
-    expect(listingsSource).toContain("<Header catalogRoots={headerCatalogRoots} />");
+  it("defers the nonessential header catalog tree until user interaction", () => {
+    expect(listingsSource).toContain('<Header categories={[]} deferNonessentialDataUntilInteraction />');
+    expect(listingsSource).not.toContain("headerNodes");
+    expect(listingsSource).not.toContain("headerCatalogRoots");
   });
 
-  it("skips the duplicate header taxonomy request when server data is supplied", () => {
+  it("skips the duplicate header taxonomy request when server data is supplied or loading is deferred", () => {
     expect(headerSource).toContain("catalogRoots: providedCatalogRoots");
     expect(headerSource).toContain("if (providedCatalogRoots?.length || (deferNonessentialDataUntilInteraction && !headerDataRequested)) return;");
     expect(headerSource).toContain("}, [providedCatalogRoots, deferNonessentialDataUntilInteraction, headerDataRequested]);");
