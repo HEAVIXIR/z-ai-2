@@ -130,8 +130,9 @@ export async function POST(request: NextRequest) {
 
     const result = await uploadAsset({
       file: Buffer.from(await file.arrayBuffer()),
-      uploadedBy: null,
+      uploadedBy: grant.id,
       actorType: "SYSTEM",
+      auditActorId: null,
       originalFilename: file.name,
       entityType: "SellIn7DaysUploadGrant",
       entityId: grant.id,
