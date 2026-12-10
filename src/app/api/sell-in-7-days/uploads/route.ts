@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { checkCsrf } from "@/lib/csrf";
@@ -8,22 +7,22 @@ import { getClientIp, rateLimitKey } from "@/lib/request-context";
 import { uploadAsset } from "@/lib/media-service";
 import { MAX_UPLOAD_BYTES } from "@/lib/upload-security";
 import { getMediaUploadHttpStatus } from "@/lib/media-error-classification";
+import { hashSell7UploadCapabilityToken, isSell7UploadCapabilityToken, SELL7_UPLOAD_MAX_IMAGES, SELL7_UPLOAD_MAX_IMAGE_BYTES } from "@/lib/sell7-upload-grant";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_IMAGE_BYTES = 500_000;
-const MAX_REQUEST_BYTES = Math.min(MAX_UPLOAD_BYTES, MAX_IMAGE_BYTES + 256 * 1024);
+const MAX_REQUEST_BYTES = Math.min(MAX_UPLOAD_BYTES, SELL7_UPLOAD_MAX_IMAGE_BYTES + 256 * 1024);
 const SUPPORTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 function readCapabilityToken(request: Request): string | null {
   const value = request.headers.get("authorization") ?? "";
-  const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(value);
-  return match?.[1] ?? null;
+  const match = /^Bearer (.+)$/.exec(value);
+  return isSell7UploadCapabilityToken(match?.[1]) ? match[1] : null;
 }
 
 async function findActiveGrant(token: string) {
-  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const tokenHash = hashSell7UploadCapabilityToken(token);
   const grant = await db.sellIn7DaysUploadGrant.findUnique({
     where: { tokenHash },
     select: {
@@ -103,7 +102,7 @@ export async function POST(request: NextRequest) {
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "فایل تصویر ارسال نشده است." }, { status: 400 });
     }
-    if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
+    if (file.size <= 0 || file.size > SELL7_UPLOAD_MAX_IMAGE_BYTES) {
       return NextResponse.json({ error: "هر تصویر باید پس از فشرده‌سازی حداکثر ۵۰۰٬۰۰۰ بایت باشد." }, { status: 413 });
     }
     if (!SUPPORTED_IMAGE_TYPES.has(file.type)) {
@@ -117,7 +116,7 @@ export async function POST(request: NextRequest) {
         expiresAt: { gt: new Date() },
         consumedAt: null,
         applicationId: null,
-        uploadCount: { lt: Math.min(8, grant.maxUploads) },
+        uploadCount: { lt: Math.min(SELL7_UPLOAD_MAX_IMAGES, grant.maxUploads) },
       },
       data: { uploadCount: { increment: 1 } },
     });
@@ -137,7 +136,7 @@ export async function POST(request: NextRequest) {
       entityType: "SellIn7DaysUploadGrant",
       entityId: grant.id,
       visibility: "PRIVATE",
-      maxOutputBytes: MAX_IMAGE_BYTES,
+      maxOutputBytes: SELL7_UPLOAD_MAX_IMAGE_BYTES,
       altText: typeof formData.get("altText") === "string" ? String(formData.get("altText")).slice(0, 500) : undefined,
     });
 
