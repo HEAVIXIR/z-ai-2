@@ -40,6 +40,21 @@ describe("HEAVIX listings explorer performance contract", () => {
     }
   });
 
+  it("bounds the initial listing render and provides stable pagination", () => {
+    const queryStart = page.indexOf("db.listing.findMany({");
+    const queryEnd = page.indexOf("filterableAttrsPromise,", queryStart);
+    const query = page.slice(queryStart, queryEnd);
+
+    expect(page).toContain("LISTINGS_PAGE_SIZE = 24");
+    expect(query).toContain("skip: (currentPage - 1) * LISTINGS_PAGE_SIZE");
+    expect(query).toContain("take: LISTINGS_PAGE_SIZE + 1");
+    expect(query).toContain('{ id: "desc" }');
+    expect(page).toContain("function buildPageUrl");
+    expect(page).toContain('aria-label="صفحه‌بندی آگهی‌ها"');
+    expect(page).toContain('copyListingSearchParams(params, sp, new Set(["page"]))');
+    expect(page).toContain('new Set([removeKey, "page"');
+  });
+
   it("does not copy unknown query keys into saved-search or filter links", () => {
     expect(page).toContain("function isListingSearchParam");
     expect(page).toContain("function copyListingSearchParams");
