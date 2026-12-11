@@ -1389,3 +1389,39 @@ Implement the Store Part B2 media lifecycle (private staged upload, Part attachm
 - Consequently, the connected account cannot currently attach `heavix.ir` to a Worker. A correct Cloudflare account/zone containing `heavix.ir` and authoritative Production App/Store data sources are still required before official-domain cutover.
 - Owner-reported new listing + image upload remains a positive live observation; it does not complete WANTED/BuyRequest persistence, transaction-variant coverage, moderation, or full seven-step browser acceptance.
 - No Main merge, Production deploy, DNS mutation, database migration/seed/data mutation, secret value read, paid provider use, or stable Integration Worker deployment was performed in this batch. The #493 PR branch Preview build is isolated and does not replace the stable Worker.
+
+
+---
+
+## 2026-12-07 — Preview performance, cache runtime, and listing submission hardening
+
+### Merged Integration changes
+
+| PR | Merge commit | Result |
+|---|---|---|
+| #523 | `df77604d84dee2c9fa7088e024418cc00b436437` | Brand directory pagination/cache and Worker CPU hardening; uses the existing Integration Worker and existing KV/D1 cache resources |
+| #528 | `e5c3636f6b91e26edac7c2a868bf2de1147e36dc` | OpenNext runtime proof now supplies local KV/D1 bindings and self-service binding for the real-route smoke |
+| #527 | `6a43f2f37cfe82c576cf52a7f57d741d5bc807ea` | Parallel staged-media preflight and post-commit B2 attachment; preserves per-asset error handling |
+| #530 | `c8276249c0f73116f50ba877b555169014050da2` | Admin listing publication timestamp invariant, read-only GET no longer invalidates homepage cache, publish confirmation, moderation-state audit snapshot |
+| #529 | `b3e67194ae7750f0bc72028b238b7b1890656ba7` | Five-minute T2 homepage listing/brand/category aggregate cache; freshness-sensitive T3 listing cards remain dynamic |
+| #531 | `b308bc8d2d78d3e76c9c54bfd0d89fb38a9fdaef` | Parallel independent listing-create preflight reads using settled results; validation precedence and in-transaction race checks retained |
+
+### Runtime and data evidence
+
+- The OpenNext runtime proof and Integration Preview deployment passed on commit `b3e67194ae7750f0bc72028b238b7b1890656ba7`.
+- Cloudflare reported Preview Worker version **69** at 100% traffic, deployed at `2026-12-07T10:44:16Z`. This deployment includes PRs #529 and #530. The subsequent #531 merge occurred at `10:45:01Z`; its new Integration Preview build/runtime proof was still running when this entry was written.
+- The existing KV namespace contained 16 Incremental Cache entries for the active cache namespace. D1 `revalidations` recorded `home:listings` and `home:brands` tag invalidations. This verifies the cache backend is active/populated; it is not, by itself, a browser cache-hit or end-user latency measurement.
+- A real Preview `POST /api/listings` returned HTTP 200 with 24,369 ms wall time and 239 ms Worker CPU. App Preview Query Insights showed the common Listing SQL statements had low single-digit millisecond mean execution time. The observed gap points to sequential external/adapter round trips rather than expensive Listing SQL.
+- The corresponding Preview listing had three distinct final image URLs and zero remaining staging URLs. Media audit timestamps showed two images staged earlier and a third later, with all three attached to the new listing. No image row or object was deleted.
+- The listing was audited as `PENDING` at creation, then received later ADMIN updates from the same seller/admin account. The latest read-only snapshot showed `PUBLISHED`, `publishedAt = NULL`, `verified = true`, `featured = true`, and `showInLatest = true`. The older audit payload did not record field names/values, so the exact historical field transitions cannot be reconstructed. PR #530 improves future audit snapshots and publication timestamp consistency. **No existing listing status or user data was changed during this work.**
+
+### Remaining verification
+
+- PR #532 consolidates the earlier brand-logo permission UI, browser/server image optimization, and header prefetch changes; it also adds bounded two-at-a-time browser image uploads. It remains open pending CI and has not been merged or deployed.
+- PR #531 is merged, but its Integration Preview deployment and OpenNext real-route smoke were still in progress at the time of this entry.
+- End-user browser latency and an actual browser cache hit still require a real post-deployment request. The next normal user visit/submission should be measured; no extra test listing is required.
+- The current Preview listing's intended final status still needs owner confirmation. No change should be made until that intent is clear.
+
+### Scope and safety
+
+All work in this entry is limited to the existing Integration branch, existing `heavix-preview` Worker, and Preview database. No Production deployment, Production database migration, domain/DNS change, data deletion, new preview subdomain, paid tool, or new paid infrastructure was used.
