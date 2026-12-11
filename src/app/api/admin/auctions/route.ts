@@ -129,7 +129,7 @@ export async function POST(req: Request) {
     const minIncrement = parseBig(body.minIncrement);
     const startDate = body.startDate ? new Date(body.startDate) : null;
     const visibility = body.visibility === "INVITE_ONLY" ? "INVITE_ONLY" : "PUBLIC";
-    const sealedBids = visibility === "INVITE_ONLY" ? body.sealedBids !== false : false;
+    const sealedBids = visibility === "INVITE_ONLY";
     const endDate = body.endDate ? new Date(body.endDate) : visibility === "INVITE_ONLY" && startDate ? new Date(startDate.getTime() + 24 * 60 * 60 * 1000) : null;
 
     if (!listingId) {
@@ -160,6 +160,9 @@ export async function POST(req: Request) {
     const listing = await db.listing.findUnique({ where: { id: listingId } });
     if (!listing) {
       return NextResponse.json({ error: "listing not found" }, { status: 404 });
+    }
+    if (visibility === "INVITE_ONLY" && listing.status !== "PUBLISHED") {
+      return NextResponse.json({ error: "مزایده خصوصی فقط پس از تأیید و انتشار آگهی قابل ایجاد است." }, { status: 409 });
     }
 
     const auction = await db.auction.create({
