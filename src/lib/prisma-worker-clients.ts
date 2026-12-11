@@ -2,6 +2,7 @@ import { PrismaClient as AppPrismaClient } from "./generated/worker-client/clien
 import { PrismaClient as StorePrismaClient } from "./generated/store-worker-client/client";
 import { PrismaPostgresAdapter } from "@prisma/adapter-ppg";
 import { createRequestScopedClientResolver } from "./prisma-worker-proxy";
+import { getDatabaseIdentityErrorCode, withSingleDatabaseIdentityRetry } from "./prisma-worker-identity-policy";
 
 export type WorkerDatabaseEnv = {
   DATABASE_URL?: string;
@@ -89,28 +90,21 @@ export function withIdentityGuard<TClient extends object>(
         const strings = Object.assign([identitySql], {
           raw: [identitySql],
         }) as unknown as TemplateStringsArray;
-        let actual = "";
-        let actualOid = "";
-        try {
-          const rows = (await Reflect.apply(rawMethod, client, [strings])) as
-            | Array<{ system_identifier: string; database_oid: string }>
-            | undefined;
-          actual = rows?.[0]?.system_identifier ?? "";
-          actualOid = rows?.[0]?.database_oid ?? "";
-        } catch (error) {
-          const candidateCode = error && typeof error === "object" && "code" in error
-            ? (error as { code?: unknown }).code
-            : undefined;
-          const errorCode = typeof candidateCode === "string" && /^[A-Z0-9_]{1,32}$/.test(candidateCode)
-            ? candidateCode
-            : undefined;
-          console.error("[db-identity] identity query failed", {
-            database: label,
-            errorName: error instanceof Error ? error.name : "UnknownError",
-            ...(errorCode ? { errorCode } : {}),
-          });
-          throw error;
-        }
+        const rows = await withSingleDatabaseIdentityRetry(
+          () => Reflect.apply(rawMethod, client, [strings]) as Promise<
+            Array<{ system_identifier: string; database_oid: string }> | undefined
+          >,
+          (error) => {
+            const errorCode = getDatabaseIdentityErrorCode(error);
+            console.warn("[db-identity] transient identity query failure; retrying once", {
+              database: label,
+              errorName: error instanceof Error ? error.name : "UnknownError",
+              ...(errorCode ? { errorCode } : {}),
+            });
+          },
+        );
+        const actual = rows?.[0]?.system_identifier ?? "";
+        const actualOid = rows?.[0]?.database_oid ?? "";
         if (actual !== expectedSystemIdentifier || actualOid !== expectedDatabaseOid) {
           // Do not log either system identifier or the expected OID. The two
           // booleans plus actual database OID are enough to locate a wrong
