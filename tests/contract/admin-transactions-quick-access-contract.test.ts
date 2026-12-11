@@ -48,6 +48,10 @@ describe("admin transactions quick access contract", () => {
     expect(dashboard).not.toContain('href: "/admin/offers"');
     expect(dashboard).not.toContain('href: "/admin/rfq"');
     expect(dashboard).not.toContain('href: "/admin/auctions"');
-    expect(dashboard).not.toContain('href: "/admin/sell-in-7-days"');
+    expect(dashboard).toContain('{ title: "فروش در ۷ روز", href: "/admin/sell-in-7-days",');
+    expect(quickAccess.indexOf('href="/admin/resources/deals"')).toBeLessThan(
+      quickAccess.indexOf('nav?.groups.find((item) => item.key === "transactions")'),
+    );
+    expect(quickAccess).toContain('aria-label="دسترسی سریع"');
   });
 });
