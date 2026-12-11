@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { toFa, formatCompactPrice, faDate } from "@/lib/format";
+import PrivateAuctionInviteManager from "@/components/admin/auctions/PrivateAuctionInviteManager";
 
 /* ============================================================
    /admin/auctions — auction management dashboard
@@ -32,9 +33,14 @@ type Auction = {
   endDate: string;
   status: string;
   statusLabel: string;
+  visibility: string;
+  sealedBids: boolean;
+  sellerDecision: string;
   winningBid: string | null;
   winnerName: string | null;
   bidCount: number;
+  inviteCount: number;
+  bestBid: { amount: string; bidderName: string | null } | null;
   listing: {
     id: string;
     title: string;
@@ -58,6 +64,7 @@ export default function AuctionsPage() {
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [inviteAuction, setInviteAuction] = useState<Auction | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -151,6 +158,9 @@ export default function AuctionsPage() {
                     >
                       {a.statusLabel}
                     </span>
+                    {a.visibility === "INVITE_ONLY" && (
+                      <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">خصوصی · پیشنهاد محرمانه</span>
+                    )}
                   </div>
                   <Link
                     href={`/listings/${a.listing.slug}`}
@@ -168,7 +178,7 @@ export default function AuctionsPage() {
                 </div>
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-zinc-100 pt-3 text-xs sm:grid-cols-4">
+              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-zinc-100 pt-3 text-xs sm:grid-cols-5">
                 <Info label="حداقل افزایش" value={formatCompactPrice(BigInt(a.minIncrement))} />
                 <Info
                   label="قیمت رزرو"
@@ -181,10 +191,13 @@ export default function AuctionsPage() {
                   value={
                     a.winningBid
                       ? formatCompactPrice(BigInt(a.winningBid))
-                      : a.winnerName ?? "—"
+                      : a.bestBid
+                        ? formatCompactPrice(BigInt(a.bestBid.amount))
+                        : a.winnerName ?? "—"
                   }
                 />
                 <Info label="تعداد پیشنهادها" value={toFa(a.bidCount)} />
+                {a.visibility === "INVITE_ONLY" && <Info label="تعداد دعوت‌ها" value={toFa(a.inviteCount ?? 0)} />}
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-4 text-[11px] text-zinc-500">
@@ -209,6 +222,12 @@ export default function AuctionsPage() {
                   </span>
                 )}
               </div>
+              {a.visibility === "INVITE_ONLY" && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-3">
+                  <span className="text-[11px] text-violet-700">تصمیم فروشنده: {a.sellerDecision === "ACCEPTED" ? "پذیرفته شد" : a.sellerDecision === "REJECTED" ? "رد شد" : "در انتظار تصمیم"}</span>
+                  <button type="button" onClick={() => setInviteAuction(a)} className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-700 hover:bg-violet-100">مدیریت دعوت‌نامه‌ها</button>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -222,6 +241,9 @@ export default function AuctionsPage() {
             load();
           }}
         />
+      )}
+      {inviteAuction && (
+        <PrivateAuctionInviteManager auctionId={inviteAuction.id} title={inviteAuction.title} onClose={() => setInviteAuction(null)} />
       )}
     </div>
   );
@@ -278,6 +300,7 @@ function CreateAuctionModal({
   const [minIncrement, setMinIncrement] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [visibility, setVisibility] = useState<"PUBLIC" | "INVITE_ONLY">("PUBLIC");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -329,7 +352,9 @@ function CreateAuctionModal({
           reservePrice: reservePrice ? onlyDigits(reservePrice) : undefined,
           minIncrement: onlyDigits(minIncrement),
           startDate,
-          endDate,
+          endDate: endDate || undefined,
+          visibility,
+          sealedBids: visibility === "INVITE_ONLY",
         }),
       });
       const json = await res.json();
@@ -465,6 +490,15 @@ function CreateAuctionModal({
             </div>
           </div>
 
+          <div>
+            <label className="mb-1.5 block text-xs font-bold text-zinc-600">نوع مزایده</label>
+            <select value={visibility} onChange={(event) => setVisibility(event.target.value as "PUBLIC" | "INVITE_ONLY")} className={INPUT_CLS}>
+              <option value="PUBLIC">عمومی</option>
+              <option value="INVITE_ONLY">خصوصی · فقط دعوت‌شدگان · پیشنهاد محرمانه</option>
+            </select>
+            {visibility === "INVITE_ONLY" && <p className="mt-1 text-[11px] text-violet-700">مدت پیش‌فرض ۲۴ ساعت است. پیشنهاد هر شرکت‌کننده فقط برای مدیر قابل مشاهده خواهد بود.</p>}
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-bold text-zinc-600">
@@ -481,7 +515,7 @@ function CreateAuctionModal({
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-bold text-zinc-600">
-                تاریخ پایان <span className="text-red-500">*</span>
+                تاریخ پایان {visibility === "PUBLIC" && <span className="text-red-500">*</span>}
               </label>
               <input
                 type="datetime-local"
@@ -489,7 +523,7 @@ function CreateAuctionModal({
                 onChange={(e) => setEndDate(e.target.value)}
                 dir="ltr"
                 className={INPUT_CLS}
-                required
+                required={visibility === "PUBLIC"}
               />
             </div>
           </div>
