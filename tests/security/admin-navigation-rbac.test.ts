@@ -1,19 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
-  getCurrentUser,
-  getUserPermissions,
+  getCurrentUserWithAdminAccess,
   findGroups,
   findStandalone,
 } = vi.hoisted(() => ({
-  getCurrentUser: vi.fn(),
-  getUserPermissions: vi.fn(),
+  getCurrentUserWithAdminAccess: vi.fn(),
   findGroups: vi.fn(),
   findStandalone: vi.fn(),
 }));
 
-vi.mock("@/lib/auth", () => ({ getCurrentUser }));
-vi.mock("@/lib/rbac", () => ({ getUserPermissions }));
+vi.mock("@/lib/auth", () => ({ getCurrentUserWithAdminAccess }));
 vi.mock("@/lib/db", () => ({
   db: {
     adminNavigationGroup: { findMany: findGroups },
@@ -26,8 +23,11 @@ import { GET } from "@/app/api/admin/navigation/route";
 describe("GET /api/admin/navigation — canonical RBAC", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getCurrentUser.mockResolvedValue({ id: "admin-1" });
-    getUserPermissions.mockResolvedValue(["admin.navigation.read", "order.read"]);
+    getCurrentUserWithAdminAccess.mockResolvedValue({
+      user: { id: "admin-1" },
+      isAdmin: true,
+      permissions: ["admin.navigation.read", "order.read"],
+    });
     findGroups.mockResolvedValue([
       {
         key: "store",
@@ -61,7 +61,7 @@ describe("GET /api/admin/navigation — canonical RBAC", () => {
   });
 
   it("rejects unauthenticated requests before querying navigation", async () => {
-    getCurrentUser.mockResolvedValue(null);
+    getCurrentUserWithAdminAccess.mockResolvedValue(null);
 
     const response = await GET();
 
@@ -71,7 +71,11 @@ describe("GET /api/admin/navigation — canonical RBAC", () => {
   });
 
   it("requires admin.navigation.read", async () => {
-    getUserPermissions.mockResolvedValue(["order.read"]);
+    getCurrentUserWithAdminAccess.mockResolvedValue({
+      user: { id: "admin-1" },
+      isAdmin: true,
+      permissions: ["order.read"],
+    });
 
     const response = await GET();
 
@@ -80,7 +84,11 @@ describe("GET /api/admin/navigation — canonical RBAC", () => {
   });
 
   it("denies users with no permissions", async () => {
-    getUserPermissions.mockResolvedValue([]);
+    getCurrentUserWithAdminAccess.mockResolvedValue({
+      user: { id: "admin-1" },
+      isAdmin: true,
+      permissions: [],
+    });
 
     const response = await GET();
 
@@ -93,8 +101,7 @@ describe("GET /api/admin/navigation — canonical RBAC", () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(getUserPermissions).toHaveBeenCalledTimes(1);
-    expect(getUserPermissions).toHaveBeenCalledWith("admin-1");
+    expect(getCurrentUserWithAdminAccess).toHaveBeenCalledTimes(1);
     expect(body.data.mode).toBe("rbac");
     expect(body.data.groups).toHaveLength(1);
     expect(body.data.groups[0].items.map((item: { key: string }) => item.key)).toEqual(["store__admin_store_orders", "general"]);
