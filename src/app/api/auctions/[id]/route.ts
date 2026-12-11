@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
+import { hasPermission } from "@/lib/rbac";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,6 +40,7 @@ export async function GET(_req: Request, { params }: Args) {
         listing: {
           select: {
             id: true,
+            sellerId: true,
             slug: true,
             title: true,
             shortDesc: true,
@@ -74,11 +77,33 @@ export async function GET(_req: Request, { params }: Args) {
       return NextResponse.json({ error: "این مزایده لغو شده است" }, { status: 410 });
     }
 
+    const viewer = await getCurrentUser();
+    const isAdmin = viewer ? await hasPermission(viewer.id, "auction.read") : false;
+    const isSeller = Boolean(viewer && viewer.id === auction.listing.sellerId);
+    const validInvite = viewer && auction.visibility === "INVITE_ONLY"
+      ? await db.auctionInvite.findFirst({
+          where: {
+            auctionId: auction.id,
+            userId: viewer.id,
+            status: { in: ["INVITED", "ACCEPTED"] },
+            expiresAt: { gt: new Date() },
+          },
+          select: { id: true },
+        })
+      : null;
+    if (auction.visibility === "INVITE_ONLY" && !isAdmin && !isSeller && !validInvite) {
+      return NextResponse.json({ error: "Auction not found" }, { status: 404 });
+    }
+
     const derived = deriveLiveStatus(auction);
-    const highestBid = auction.bids[0]?.amount ?? null;
+    const canViewSealedBids = isAdmin || (isSeller && auction.status === "ENDED");
+    const bidsVisible = !auction.sealedBids || canViewSealedBids;
+    const visibleBids = bidsVisible ? auction.bids : [];
+    const highestBid = bidsVisible ? auction.bids[0]?.amount ?? null : null;
     // Minimum next bid = current highest + minIncrement (or startPrice if no bids).
-    const nextMin =
-      (highestBid ?? auction.startPrice) + auction.minIncrement;
+    const nextMin = auction.sealedBids
+      ? auction.startPrice
+      : (highestBid ?? auction.startPrice) + auction.minIncrement;
 
     return NextResponse.json({
       auction: {
@@ -93,12 +118,12 @@ export async function GET(_req: Request, { params }: Args) {
         status: auction.status,
         statusLabel: STATUS_LABELS[auction.status] ?? auction.status,
         liveStatus: derived,
-        winningBid: auction.winningBid ? auction.winningBid.toString() : null,
+        winningBid: bidsVisible && auction.winningBid ? auction.winningBid.toString() : null,
         winnerName: auction.winnerName,
         inspectionReport: auction.inspectionReport,
         currentBid: highestBid ? highestBid.toString() : auction.startPrice.toString(),
         minimumNextBid: nextMin.toString(),
-        bidCount: auction._count.bids,
+        bidCount: bidsVisible ? auction._count.bids : 0,
         createdAt: auction.createdAt.toISOString(),
         listing: {
           ...auction.listing,
@@ -110,7 +135,8 @@ export async function GET(_req: Request, { params }: Args) {
             isPrimary: img.isPrimary,
           })),
         },
-        bids: auction.bids.map((b, idx) => ({
+        sealedBids: auction.sealedBids,
+        bids: visibleBids.map((b, idx) => ({
           id: b.id,
           bidderName: idx === 0 ? b.bidderName : maskName(b.bidderName),
           amount: b.amount.toString(),
