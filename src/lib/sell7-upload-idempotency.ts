@@ -2,10 +2,10 @@ export type Sell7IdempotentAsset = {
   status: string;
   visibility: string;
   uploadedBy: string | null;
-  entityType: string;
-  entityId: string;
+  entityType: string | null;
+  entityId: string | null;
   size: number;
-  relativePath: string;
+  relativePath: string | null;
 };
 
 export type Sell7IdempotentCheck = "INVALID" | "MISSING_OBJECT" | "READY";
@@ -28,6 +28,7 @@ export async function checkSell7IdempotentAsset(
     asset.entityId === grantId &&
     asset.size > 0 &&
     asset.size <= 500_000 &&
+    typeof asset.relativePath === "string" &&
     asset.relativePath.startsWith("heavix-media/") &&
     asset.relativePath.includes("/staging/");
   if (!belongsToGrant) return "INVALID";
