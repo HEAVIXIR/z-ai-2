@@ -21,10 +21,8 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
-    let cfg = await db.homeCategoryConfig.findUnique({ where: { id: "main" } });
-    if (!cfg) {
-      cfg = await db.homeCategoryConfig.create({ data: { id: "main" } });
-    }
+    // GET is read-only; absent configuration uses the documented defaults.
+    const cfg = await db.homeCategoryConfig.findUnique({ where: { id: "main" } });
 
     // L1 children of the machinery root — used to populate the
     // "select L1 parent" dropdown when generation=2.
@@ -40,13 +38,10 @@ export async function GET() {
         })
       : [];
 
-    // STEP 15-B.5.4-C.2-P3-Fix: Invalidate Homepage cache
-    try { revalidateTag(HOMEPAGE_CACHE_TAGS.catConfig, 'default'); } catch (e) { console.error('[home/categories] revalidateTag failed:', e); }
-
     return NextResponse.json({
       config: {
-        generation: cfg.homeCategoryGeneration,
-        parentId: cfg.homeCategoryParentId,
+        generation: cfg?.homeCategoryGeneration ?? 1,
+        parentId: cfg?.homeCategoryParentId ?? null,
       },
       l1Children,
     });
