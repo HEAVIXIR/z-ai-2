@@ -484,7 +484,7 @@ export async function endAuction(
           type: "AUCTION_RESULT_READY",
           title: "نتیجه حراجی آماده بررسی است",
           body: meetsReserve && topBid
-            ? "حراجی «" + auction.title + "» پایان یافته و بهترین پیشنهاد برای بررسی شما آماده است. پذیرش یا رد نهایی با شماست.",
+            ? "حراجی «" + auction.title + "» پایان یافته و بهترین پیشنهاد برای بررسی شما آماده است. پذیرش یا رد نهایی با شماست."
             : "حراجی «" + auction.title + "» پایان یافته و پیشنهاد واجد شرایطی برای تأیید فروش ثبت نشده است.",
           link: "/auctions/" + auctionId,
           data: JSON.stringify({ auctionId, hasQualifiedOffer: meetsReserve, sellerDecision: auction.sellerDecision }),
