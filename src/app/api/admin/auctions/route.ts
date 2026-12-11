@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { checkCsrf } from "@/lib/csrf";
 import { parseBig } from "@/lib/api-helpers";
 import { hasPermission } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
@@ -74,6 +75,9 @@ export async function GET() {
         minIncrement: a.minIncrement.toString(),
         winningBid: a.winningBid ? a.winningBid.toString() : null,
         statusLabel: STATUS_LABELS[a.status] ?? a.status,
+        visibility: a.visibility,
+        sealedBids: a.sealedBids,
+        sellerDecision: a.sellerDecision,
         bidCount: a._count.bids,
         listing: {
           ...a.listing,
@@ -99,6 +103,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  if (!checkCsrf(req)) return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
   const sessionUser = await getCurrentUser();
   if (!sessionUser) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -116,7 +121,9 @@ export async function POST(req: Request) {
     const startPrice = parseBig(body.startPrice);
     const minIncrement = parseBig(body.minIncrement);
     const startDate = body.startDate ? new Date(body.startDate) : null;
-    const endDate = body.endDate ? new Date(body.endDate) : null;
+    const visibility = body.visibility === "INVITE_ONLY" ? "INVITE_ONLY" : "PUBLIC";
+    const sealedBids = visibility === "INVITE_ONLY" ? body.sealedBids !== false : false;
+    const endDate = body.endDate ? new Date(body.endDate) : visibility === "INVITE_ONLY" && startDate ? new Date(startDate.getTime() + 24 * 60 * 60 * 1000) : null;
 
     if (!listingId) {
       return NextResponse.json({ error: "listingId is required" }, { status: 400 });
@@ -159,6 +166,8 @@ export async function POST(req: Request) {
         startDate,
         endDate,
         status: "SCHEDULED",
+        visibility,
+        sealedBids,
       },
     });
 
@@ -168,7 +177,7 @@ export async function POST(req: Request) {
       action: "admin.auctions.create",
       entityType: "Auction",
       entityId: auction.id,
-      after: { listingId: auction.listingId, title: auction.title, startPrice: auction.startPrice.toString(), startDate: auction.startDate, endDate: auction.endDate, status: auction.status },
+      after: { listingId: auction.listingId, title: auction.title, startPrice: auction.startPrice.toString(), startDate: auction.startDate, endDate: auction.endDate, status: auction.status, visibility: auction.visibility, sealedBids: auction.sealedBids },
       reason: "via admin API",
     });
 
