@@ -39,6 +39,8 @@ type Auction = {
   winningBid: string | null;
   winnerName: string | null;
   bidCount: number;
+  inviteCount: number;
+  bestBid: { amount: string; bidderName: string | null } | null;
   listing: {
     id: string;
     title: string;
@@ -176,7 +178,7 @@ export default function AuctionsPage() {
                 </div>
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-zinc-100 pt-3 text-xs sm:grid-cols-4">
+              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-zinc-100 pt-3 text-xs sm:grid-cols-5">
                 <Info label="حداقل افزایش" value={formatCompactPrice(BigInt(a.minIncrement))} />
                 <Info
                   label="قیمت رزرو"
@@ -189,10 +191,13 @@ export default function AuctionsPage() {
                   value={
                     a.winningBid
                       ? formatCompactPrice(BigInt(a.winningBid))
-                      : a.winnerName ?? "—"
+                      : a.bestBid
+                        ? formatCompactPrice(BigInt(a.bestBid.amount))
+                        : a.winnerName ?? "—"
                   }
                 />
                 <Info label="تعداد پیشنهادها" value={toFa(a.bidCount)} />
+                {a.visibility === "INVITE_ONLY" && <Info label="تعداد دعوت‌ها" value={toFa(a.inviteCount ?? 0)} />}
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-4 text-[11px] text-zinc-500">
