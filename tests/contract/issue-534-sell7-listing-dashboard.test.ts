@@ -1,0 +1,36 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+
+describe("Issue #534 campaign and admin dashboard contract", () => {
+  it("places Deals control plane first and Sell in 7 Days as an independent quick link", () => {
+    const quickAccess = read("src/components/admin/AdminQuickAccess.tsx");
+    const dashboard = read("src/app/admin/dashboard/page.tsx");
+    expect(quickAccess.indexOf('href="/admin/resources/deals"')).toBeGreaterThanOrEqual(0);
+    expect(quickAccess.indexOf('href="/admin/resources/deals"')).toBeLessThan(
+      quickAccess.indexOf('nav?.groups.find((item) => item.key === "transactions")'),
+    );
+    expect(quickAccess).toContain('aria-label="دسترسی سریع"');
+    expect(dashboard).toContain('{ title: "فروش در ۷ روز", href: "/admin/sell-in-7-days",');
+  });
+
+  it("requires three private B2 images and links the campaign to one canonical Listing", () => {
+    const conversion = read("src/lib/sell7-listing-conversion.ts");
+    const adminRoute = read("src/app/api/admin/sell-in-7-days/route.ts");
+    expect(conversion).toContain("assetIds.length < 3");
+    expect(conversion).toContain('asset.entityType !== "SellIn7DaysUploadGrant"');
+    expect(conversion).toContain('attachAsset(assetIds[index], "Listing", listing.id');
+    expect(conversion).toContain('status: "PENDING_REVIEW"');
+    expect(conversion).toContain("listingAttributeValue.createMany");
+    expect(adminRoute).toContain("createOrResumeSell7Listing");
+    expect(adminRoute).toContain("data.listingId = conversion.listingId");
+  });
+
+  it("keeps the canonical campaign/listing link retryable after partial B2 attachment", () => {
+    const conversion = read("src/lib/sell7-listing-conversion.ts");
+    expect(conversion).toContain("alreadyAttachedToListing");
+    expect(conversion).toContain("skipDuplicates: true");
+  });
+});
