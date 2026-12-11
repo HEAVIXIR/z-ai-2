@@ -177,7 +177,7 @@ export default async function HomePage() {
   const [allBrands, allCategories, homeCategoryConfigRow, siteSettings,
     featuredRows, latestRows,
     listingStatsRows, brandCount, categoryCount,
-    requestRows, articleRows, hotSearchRows, homeSections, heroConfig,
+    requestRows, articleRows, hotSearchRows, homeSections, heroConfig, homepageLayoutSettings,
   ] = await Promise.all([
     withHomepageQueryDiagnostics("brand.top", getCachedTopBrands),
     withHomepageQueryDiagnostics("category.catalog", getCachedCatalogCategories),
