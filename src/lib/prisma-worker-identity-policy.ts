@@ -17,17 +17,26 @@ export function getDatabaseIdentityErrorCode(error: unknown): string | undefined
   let current: unknown = error;
   let firstCode: string | undefined;
 
-  // Prisma may wrap a driver SQLSTATE in a P20xx error. Walk the bounded cause
-  // chain and prefer an explicitly retryable PostgreSQL code over that wrapper.
+  // Prisma can put a PostgreSQL driver code in meta.code while exposing a
+  // P20xx wrapper at error.code. Also walk a bounded cause chain for adapter
+  // versions that preserve the original error there.
   for (let depth = 0; depth < 4 && current && typeof current === "object" && !seen.has(current); depth += 1) {
     seen.add(current);
-    if ("code" in current) {
-      const candidate = (current as { code?: unknown }).code;
-      if (typeof candidate === "string" && /^[A-Z0-9_]{1,32}$/.test(candidate)) {
-        firstCode ??= candidate;
-        if (RETRYABLE_DATABASE_IDENTITY_CODES.has(candidate)) return candidate;
+    const candidates: unknown[] = [];
+    if ("code" in current) candidates.push((current as { code?: unknown }).code);
+    if ("meta" in current) {
+      const meta = (current as { meta?: unknown }).meta;
+      if (meta && typeof meta === "object" && "code" in meta) {
+        candidates.push((meta as { code?: unknown }).code);
       }
     }
+
+    for (const candidate of candidates) {
+      if (typeof candidate !== "string" || !/^[A-Z0-9_]{1,32}$/.test(candidate)) continue;
+      firstCode ??= candidate;
+      if (RETRYABLE_DATABASE_IDENTITY_CODES.has(candidate)) return candidate;
+    }
+
     current = "cause" in current ? (current as { cause?: unknown }).cause : undefined;
   }
   return firstCode;
