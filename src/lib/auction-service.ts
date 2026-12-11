@@ -280,6 +280,73 @@ export async function placeBid(
           throw new AuctionServiceError(400, 'مزایده هنوز آغاز نشده است');
         }
 
+        const inviteOnly = auction.visibility === "INVITE_ONLY";
+        const sealed = inviteOnly && auction.sealedBids;
+        if (inviteOnly) {
+          const invite = await tx.auctionInvite.findFirst({
+            where: {
+              auctionId: auction.id,
+              userId: bidderId,
+              status: { in: ["INVITED", "ACCEPTED"] },
+              expiresAt: { gt: now },
+            },
+            select: { id: true },
+          });
+          if (!invite) {
+            throw new AuctionServiceError(403, "برای شرکت در این مزایده دعوت معتبر ندارید");
+          }
+        }
+
+        let bidderName = '';
+        let bidderPhone = '';
+        const user = await tx.user.findUnique({
+          where: { id: bidderId },
+          select: { id: true, firstName: true, lastName: true, mobile: true },
+        });
+        if (user) {
+          bidderName = `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || user.mobile || '';
+          bidderPhone = user.mobile || '';
+        }
+
+        if (sealed) {
+          // A sealed bid is private to its bidder. Participants may revise their
+          // own offer until the deadline; no competing amount is read or exposed.
+          if (amt < auction.startPrice) {
+            throw new AuctionServiceError(
+              400,
+              `مبلغ پیشنهاد باید حداقل ${auction.startPrice.toLocaleString('fa-IR')} تومان باشد`,
+            );
+          }
+          const existingOwnBid = await tx.auctionBid.findFirst({
+            where: { auctionId: auction.id, bidderId },
+            orderBy: { createdAt: "desc" },
+            select: { id: true },
+          });
+          const bid = existingOwnBid
+            ? await tx.auctionBid.update({
+                where: { id: existingOwnBid.id },
+                data: { amount: amt, bidderName: bidderName || `کاربر ${bidderId.slice(-6)}`, bidderPhone: bidderPhone || "", isWinning: false },
+                select: { id: true, amount: true, createdAt: true, isWinning: true },
+              })
+            : await tx.auctionBid.create({
+                data: {
+                  auctionId: auction.id,
+                  bidderName: bidderName || `کاربر ${bidderId.slice(-6)}`,
+                  bidderPhone: bidderPhone || "",
+                  bidderId,
+                  amount: amt,
+                  isWinning: false,
+                },
+                select: { id: true, amount: true, createdAt: true, isWinning: true },
+              });
+          return {
+            bid,
+            previousHigh: existingOwnBid ? amt : auction.startPrice,
+            requiredMinimum: auction.startPrice,
+            minimumNextBid: auction.startPrice,
+          };
+        }
+
         const leading = auction.bids[0];
         const currentHighest = leading ? leading.amount : auction.startPrice;
         const minNext = currentHighest + auction.minIncrement;
@@ -296,17 +363,6 @@ export async function placeBid(
           where: { auctionId: auction.id, isWinning: true },
           data: { isWinning: false },
         });
-
-        let bidderName = '';
-        let bidderPhone = '';
-        const user = await tx.user.findUnique({
-          where: { id: bidderId },
-          select: { id: true, firstName: true, lastName: true, mobile: true },
-        });
-        if (user) {
-          bidderName = `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || user.mobile || '';
-          bidderPhone = user.mobile || '';
-        }
 
         const bid = await tx.auctionBid.create({
           data: {
@@ -353,7 +409,8 @@ export async function placeBid(
       amount: amt.toString(),
       previousHigh: committed.previousHigh.toString(),
       minNext: committed.requiredMinimum.toString(),
-      isWinning: true,
+      isWinning: committed.bid.isWinning,
+      sealed: false,
     },
     reason: `پیشنهاد ${amt.toString()} تومان برای مزایده ${auctionId}`,
   });
