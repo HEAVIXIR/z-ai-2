@@ -22,8 +22,13 @@ export async function createOrResumeSell7Listing(app: any, adminId: string): Pro
   const grant = await db.sellIn7DaysUploadGrant.findUnique({ where: { applicationId: app.id }, select: { id: true } });
   if (!grant) return { error: "مجوز رسانهٔ کمپین یافت نشد؛ اتصال امن تصاویر قابل تأیید نیست.", status: 409 };
   const assets = await Promise.all(assetIds.map((assetId: string) => getAsset(assetId)));
-  if (assets.some((asset) => !asset || asset.status !== "STAGED" || asset.visibility !== "PRIVATE" || asset.uploadedBy !== grant.id || asset.entityType !== "SellIn7DaysUploadGrant" || asset.entityId !== grant.id || asset.size <= 0 || asset.size > 500_000 || !asset.relativePath.includes("/staging/"))) {
-    return { error: "یکی از تصاویر کمپین دیگر در وضعیت staging خصوصی و معتبر نیست.", status: 409 };
+  if (assets.some((asset) => {
+    if (!asset || asset.size <= 0 || asset.size > 500_000) return true;
+    const stagedForGrant = asset.status === "STAGED" && asset.visibility === "PRIVATE" && asset.uploadedBy === grant.id && asset.entityType === "SellIn7DaysUploadGrant" && asset.entityId === grant.id && asset.relativePath.includes("/staging/");
+    const alreadyAttachedToListing = Boolean(app.listingId) && asset.status === "ATTACHED" && asset.entityType === "Listing" && asset.entityId === app.listingId;
+    return !stagedForGrant && !alreadyAttachedToListing;
+  })) {
+    return { error: "یکی از تصاویر کمپین دیگر در وضعیت staging خصوصی یا اتصال امن به همین آگهی معتبر نیست.", status: 409 };
   }
 
   const seller = await db.user.findFirst({ where: { mobile: app.sellerMobile, status: "ACTIVE" }, select: { id: true, companyId: true } });
