@@ -162,6 +162,24 @@ export async function PATCH(req: Request, { params }: Params) {
     if (body.adminNotes !== undefined) {
       data.adminNotes = body.adminNotes === null || body.adminNotes === "" ? null : String(body.adminNotes);
     }
+    if (body.visibility !== undefined) {
+      if (body.visibility !== "PUBLIC" && body.visibility !== "INVITE_ONLY") {
+        return NextResponse.json({ success: false, error: "invalid visibility" }, { status: 400 });
+      }
+      data.visibility = body.visibility;
+      if (body.sealedBids === undefined) data.sealedBids = body.visibility === "INVITE_ONLY";
+    }
+    if (body.sealedBids !== undefined) {
+      if (typeof body.sealedBids !== "boolean") {
+        return NextResponse.json({ success: false, error: "sealedBids must be boolean" }, { status: 400 });
+      }
+      data.sealedBids = body.sealedBids;
+    }
+    const finalVisibility = data.visibility ?? existing.visibility;
+    const finalSealedBids = data.sealedBids ?? existing.sealedBids;
+    if (finalVisibility === "INVITE_ONLY" && !finalSealedBids) {
+      return NextResponse.json({ success: false, error: "private auctions must use sealed bids" }, { status: 400 });
+    }
     if (body.status !== undefined) {
       const status = String(body.status).trim().toUpperCase();
       if (!ALLOWED_STATUSES.includes(status)) {
