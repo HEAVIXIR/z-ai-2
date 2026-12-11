@@ -5,6 +5,8 @@ import { rateLimit, retryAfterSeconds } from "@/lib/rate-limit";
 import { SELL_IN_7_DAYS_UPLOAD } from "@/lib/rate-limit-presets";
 import { getClientIp, rateLimitKey } from "@/lib/request-context";
 import { getAsset, uploadAsset } from "@/lib/media-service";
+import { headB2MediaObject } from "@/lib/b2-media-storage";
+import { checkSell7IdempotentAsset } from "@/lib/sell7-upload-idempotency";
 import { MAX_UPLOAD_BYTES } from "@/lib/upload-security";
 import { getMediaUploadHttpStatus } from "@/lib/media-error-classification";
 import { readRequestBodyWithinLimit } from "@/lib/request-body-limit";
@@ -150,18 +152,24 @@ export async function POST(request: NextRequest) {
     );
   }
   if (existingAsset) {
-    const belongsToGrant =
-      existingAsset.status === "STAGED" &&
-      existingAsset.visibility === "PRIVATE" &&
-      existingAsset.uploadedBy === grant.id &&
-      existingAsset.entityType === "SellIn7DaysUploadGrant" &&
-      existingAsset.entityId === grant.id &&
-      existingAsset.size > 0 &&
-      existingAsset.size <= SELL7_UPLOAD_MAX_IMAGE_BYTES &&
-      existingAsset.relativePath.includes("/staging/");
-    if (!belongsToGrant) {
+    let idempotentCheck: Awaited<ReturnType<typeof checkSell7IdempotentAsset>>;
+    try {
+      idempotentCheck = await checkSell7IdempotentAsset(existingAsset, grant.id, headB2MediaObject);
+    } catch {
+      return NextResponse.json(
+        { error: "بررسی وجود فایل قبلی در فضای رسانه ناموفق بود؛ لطفاً دوباره تلاش کنید." },
+        { status: 503, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    if (idempotentCheck === "INVALID") {
       return NextResponse.json(
         { error: "شناسهٔ تصویر قبلاً برای مجوز دیگری استفاده شده است." },
+        { status: 409, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    if (idempotentCheck === "MISSING_OBJECT") {
+      return NextResponse.json(
+        { error: "اطلاعات فایل قبلی وجود دارد اما خود فایل در فضای رسانه موجود نیست؛ بارگذاری را دوباره انجام دهید." },
         { status: 409, headers: { "Cache-Control": "private, no-store" } },
       );
     }
