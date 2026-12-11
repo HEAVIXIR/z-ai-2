@@ -25,8 +25,7 @@ const LEGACY_BRAND_NAV_HREFS = new Set([
 ]);
 
 const getCachedAdminNavigationRows = unstable_cache(
-  async () => {
-  return Promise.all([
+  async () => Promise.all([
     db.adminNavigationGroup.findMany({
       orderBy: { sortOrder: "asc" },
       select: {
@@ -65,8 +64,7 @@ const getCachedAdminNavigationRows = unstable_cache(
         sortOrder: true,
       },
     }),
-  ]);
-  },
+  ]),
   ["admin-navigation-source-v1"],
   { revalidate: 60, tags: ["admin:navigation"] },
 );
@@ -96,8 +94,9 @@ export async function GET(req?: Request) {
   // Read active AND inactive rows. An inactive stored row is an intentional
   // administrator decision; a missing row is a seed gap and may use canonical
   // defaults. This repairs partial seeds without resurrecting disabled items.
-  stageStartedAt = Date.now();
-  const [storedGroups, storedStandalone] = await getCachedAdminNavigationRows();  timings.navigationQueryMs = Date.now() - stageStartedAt;
+  const navigationQueryStartedAt = Date.now();
+  const [storedGroups, storedStandalone] = await getCachedAdminNavigationRows();
+  timings.navigationQueryMs = Date.now() - navigationQueryStartedAt;
 
   type NavigationItem = {
     key: string;
