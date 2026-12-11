@@ -447,89 +447,79 @@ export async function endAuction(
   auctionId: string,
   userId?: string | null,
 ): Promise<any> {
-  if (!auctionId) {
-    throw new AuctionServiceError(400, 'auctionId الزامی است');
-  }
+  if (!auctionId) throw new AuctionServiceError(400, "auctionId الزامی است");
 
-  const existing = await db.auction.findUnique({
-    where: { id: auctionId },
-    include: {
-      bids: {
-        orderBy: { amount: 'desc' },
-        take: 1,
-      },
-    },
-  });
-  if (!existing) {
-    throw new AuctionServiceError(404, 'مزایده یافت نشد');
-  }
-  // Idempotent — already ended.
-  if (existing.status === 'ENDED') {
-    return serializeAuction(existing);
-  }
-  if (existing.status === 'CANCELLED') {
-    throw new AuctionServiceError(400, 'مزایده لغوشده قابل اتمام نیست');
-  }
+  const result = await db.$transaction(async (tx) => {
+    const existing = await tx.auction.findUnique({
+      where: { id: auctionId },
+      include: { listing: { select: { id: true, title: true, sellerId: true, slug: true, price: true } } },
+    });
+    if (!existing) throw new AuctionServiceError(404, "مزایده یافت نشد");
+    if (existing.status === "ENDED") return { auction: existing, endedNow: false, topBid: null, meetsReserve: false };
+    if (existing.status === "CANCELLED") throw new AuctionServiceError(400, "مزایده لغوشده قابل اتمام نیست");
 
-  const topBid = existing.bids[0] ?? null;
-  const meetsReserve =
-    topBid !== null &&
-    (existing.reservePrice === null || topBid.amount >= existing.reservePrice);
-
-  const data: any = { status: 'ENDED' };
-  if (topBid && meetsReserve) {
-    data.winnerId = topBid.bidderId ?? null;
-    data.winnerName = topBid.bidderName;
-    data.winningBid = topBid.amount;
-    // Flag the winning bid.
-    try {
-      await db.auctionBid.update({
-        where: { id: topBid.id },
-        data: { isWinning: true },
-      });
-    } catch {
-      /* non-fatal */
+    const topBid = await tx.auctionBid.findFirst({
+      where: { auctionId },
+      orderBy: [{ amount: "desc" }, { createdAt: "asc" }],
+    });
+    const meetsReserve = Boolean(topBid && (existing.reservePrice === null || topBid.amount >= existing.reservePrice));
+    const data: any = { status: "ENDED" };
+    if (topBid && meetsReserve) {
+      data.winnerId = topBid.bidderId ?? null;
+      data.winnerName = topBid.bidderName;
+      data.winningBid = topBid.amount;
+      await tx.auctionBid.updateMany({ where: { auctionId, isWinning: true }, data: { isWinning: false } });
+      await tx.auctionBid.update({ where: { id: topBid.id }, data: { isWinning: true } });
     }
+    const auction = await tx.auction.update({
+      where: { id: auctionId },
+      data,
+      include: { listing: { select: { id: true, title: true, sellerId: true, slug: true, price: true } }, bids: { orderBy: { amount: "desc" } } },
+    });
+
+    if (auction.listing.sellerId) {
+      await tx.notification.create({
+        data: {
+          userId: auction.listing.sellerId,
+          type: "AUCTION_RESULT_READY",
+          title: "نتیجه حراجی آماده بررسی است",
+          body: meetsReserve && topBid
+            ? "حراجی «" + auction.title + "» پایان یافته و بهترین پیشنهاد برای بررسی شما آماده است. پذیرش یا رد نهایی با شماست.",
+            : "حراجی «" + auction.title + "» پایان یافته و پیشنهاد واجد شرایطی برای تأیید فروش ثبت نشده است.",
+          link: "/auctions/" + auctionId,
+          data: JSON.stringify({ auctionId, hasQualifiedOffer: meetsReserve, sellerDecision: auction.sellerDecision }),
+        },
+      });
+    }
+    return { auction, endedNow: true, topBid, meetsReserve };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+  if (result.endedNow) {
+    await logAudit({
+      actorId: userId ?? null,
+      actorType: "ADMIN",
+      action: "marketplace.auction.end",
+      entityType: "Auction",
+      entityId: auctionId,
+      before: { status: "SCHEDULED_OR_LIVE" },
+      after: {
+        status: "ENDED",
+        winnerId: result.auction.winnerId,
+        winnerName: result.auction.winnerName,
+        winningBid: result.auction.winningBid?.toString?.() ?? null,
+        hadBids: Boolean(result.topBid),
+        metReserve: result.meetsReserve,
+        sellerDecision: result.auction.sellerDecision,
+      },
+      reason: result.topBid
+        ? result.meetsReserve
+          ? "اتمام حراجی؛ بهترین پیشنهاد برای تصمیم صریح فروشنده ارسال شد."
+          : "اتمام حراجی؛ بالاترین پیشنهاد به قیمت رزرو نرسید."
+        : "اتمام حراجی بدون پیشنهاد.",
+    });
   }
-
-  const auction = await db.auction.update({
-    where: { id: auctionId },
-    data,
-    include: {
-      listing: { select: { id: true, title: true, slug: true, price: true } },
-      bids: { orderBy: { amount: 'desc' } },
-    },
-  });
-
-  await logAudit({
-    actorId: userId ?? null,
-    actorType: 'ADMIN',
-    action: 'marketplace.auction.end',
-    entityType: 'Auction',
-    entityId: auctionId,
-    before: {
-      status: existing.status,
-      winnerId: existing.winnerId,
-      winningBid: existing.winningBid?.toString?.() ?? null,
-    },
-    after: {
-      status: auction.status,
-      winnerId: auction.winnerId,
-      winnerName: auction.winnerName,
-      winningBid: auction.winningBid?.toString?.() ?? null,
-      hadBids: topBid !== null,
-      metReserve: meetsReserve,
-    },
-    reason: topBid
-      ? meetsReserve
-        ? `اتمام مزایده — برنده: ${topBid.bidderName ?? topBid.bidderId ?? 'ناشناس'} با ${topBid.amount.toString()} تومان`
-        : `اتمام مزایده — بالاترین پیشنهاد زیر قیمت رزرو (برنده‌ای ندارد)`
-      : `اتمام مزایده — بدون پیشنهاد`,
-  });
-
-  return serializeAuction(auction);
+  return serializeAuction(result.auction);
 }
-
 // ── getAuctionDetail ──────────────────────────────────────
 /**
  * Return a single auction with its listing + all bids (ordered desc
