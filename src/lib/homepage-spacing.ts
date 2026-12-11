@@ -60,10 +60,6 @@ function readConfig(config: unknown): Record<string, unknown> | null {
   }
 }
 
-function breakpointCssName(value: HomepageSpacingBreakpoint): string {
-  return value;
-}
-
 function sideCssName(value: HomepageSpacingSide): string {
   return value === "paddingTop" ? "padding-top" : "padding-bottom";
 }
