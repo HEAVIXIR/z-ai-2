@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { toFa } from "@/lib/format";
+import HomepageGlobalSpacingControls from "@/components/admin/homepage/HomepageGlobalSpacingControls";
 
 type Section = {
   id: string;
@@ -23,6 +24,14 @@ type Section = {
   active: boolean;
   config?: string | null;
 };
+
+function readSpacingValue(config: string | null | undefined, breakpoint: string, side: string): number | "" {
+  try {
+    const root = JSON.parse(config || "{}");
+    const value = root?.design?.spacing?.[breakpoint]?.[side];
+    return typeof value === "number" && Number.isFinite(value) ? value : "";
+  } catch { return ""; }
+}
 
 const SECTION_LABELS: Record<string, string> = {
   hero: "هیرو",
@@ -99,6 +108,30 @@ export default function HomepageLayoutClient() {
     setEditing(null);
   };
 
+  const updateSectionSpacing = (id: string, breakpoint: string, side: string, raw: string) => {
+    const nextValue = raw === "" ? null : Number(raw);
+    if (nextValue !== null && (!Number.isFinite(nextValue) || nextValue < 0 || nextValue > 16 || !Number.isInteger(nextValue * 4))) {
+      setError("فاصله باید بین ۰ تا ۱۶ rem و مضرب ۰٫۲۵ باشد.");
+      return;
+    }
+    setError(null);
+    setSections((current) => current.map((section) => {
+      if (section.id !== id) return section;
+      let root: Record<string, any>;
+      try {
+        const parsed = JSON.parse(section.config || "{}");
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid");
+        root = parsed;
+      } catch {
+        setError("پیکربندی این سکشن JSON معتبر نیست؛ برای جلوگیری از حذف داده، فاصله آن ویرایش نشد.");
+        return section;
+      }
+      const design = root.design && typeof root.design === "object" && !Array.isArray(root.design) ? root.design : {};
+      const spacing = design.spacing && typeof design.spacing === "object" && !Array.isArray(design.spacing) ? design.spacing : {};
+      const breakpointValues = spacing[breakpoint] && typeof spacing[breakpoint] === "object" && !Array.isArray(spacing[breakpoint]) ? spacing[breakpoint] : {};
+      return { ...section, config: JSON.stringify({ ...root, design: { ...design, spacing: { ...spacing, [breakpoint]: { ...breakpointValues, [side]: nextValue } } } }) };
+    }));
+  };
   const save = async () => {
     setSaving(true);
     setError(null);
@@ -175,6 +208,8 @@ export default function HomepageLayoutClient() {
           تغییرات با موفقیت ذخیره شد.
         </div>
       )}
+
+      <HomepageGlobalSpacingControls />
 
       <div className="space-y-3">
         {sections.map((s, idx) => (
@@ -263,6 +298,20 @@ export default function HomepageLayoutClient() {
                 <ArrowDown className="h-3 w-3" />
               </button>
             </div>
+            <details className="w-full rounded-xl border border-zinc-100 bg-zinc-50 p-3">
+              <summary className="cursor-pointer text-xs font-bold text-zinc-700">فاصله اختصاصی این سکشن (rem)</summary>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {(["desktop", "tablet", "mobile"] as const).flatMap((breakpoint) =>
+                  (["paddingTop", "paddingBottom"] as const).map((side) => (
+                    <label key={breakpoint + "-" + side} className="flex items-center justify-between gap-2 text-xs text-zinc-600">
+                      <span>{breakpoint === "desktop" ? "دسکتاپ" : breakpoint === "tablet" ? "تبلت" : "موبایل"} · {side === "paddingTop" ? "بالا" : "پایین"}</span>
+                      <input type="number" min="0" max="16" step="0.25" aria-label={s.key + " " + breakpoint + " " + side} value={readSpacingValue(s.config, breakpoint, side)} onChange={(event) => updateSectionSpacing(s.id, breakpoint, side, event.target.value)} className="w-20 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-left tabular-nums" />
+                    </label>
+                  )),
+                )}
+              </div>
+              <p className="mt-2 text-[10px] text-zinc-400">خالی یا ۰ یعنی override عددی ندارد؛ مقدار عمومی همان breakpoint اعمال می‌شود. مقادیر دسکتاپ به تبلت و موبایل ارث نمی‌رسند.</p>
+            </details>
           </div>
         ))}
       </div>
