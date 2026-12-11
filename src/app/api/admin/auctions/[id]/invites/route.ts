@@ -90,8 +90,9 @@ export async function POST(request: Request, { params }: Params) {
             is: {
               status: "ACTIVE",
               verified: true,
+              businessType: { contains: "DEALER", mode: "insensitive" },
               verifications: {
-                some: { status: "VERIFIED", OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+                some: { status: "VERIFIED", revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
               },
             },
           },
