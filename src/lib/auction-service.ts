@@ -464,11 +464,11 @@ export async function endAuction(
     });
     const meetsReserve = Boolean(topBid && (existing.reservePrice === null || topBid.amount >= existing.reservePrice));
     const data: any = { status: "ENDED" };
+    await tx.auctionBid.updateMany({ where: { auctionId, isWinning: true }, data: { isWinning: false } });
     if (topBid && meetsReserve) {
       data.winnerId = topBid.bidderId ?? null;
       data.winnerName = topBid.bidderName;
       data.winningBid = topBid.amount;
-      await tx.auctionBid.updateMany({ where: { auctionId, isWinning: true }, data: { isWinning: false } });
       await tx.auctionBid.update({ where: { id: topBid.id }, data: { isWinning: true } });
     }
     const auction = await tx.auction.update({
