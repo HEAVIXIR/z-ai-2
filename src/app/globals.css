@@ -528,3 +528,22 @@ section {
 .hp-section-frame[style*="--hp-card-columns"] .grid { grid-template-columns: repeat(var(--hp-card-columns), minmax(0, 1fr)) !important; }
 .hp-section-frame[style*="--hp-image-radius"] img { border-radius: var(--hp-image-radius) !important; }
 .hp-section-frame[style*="--hp-accent-color"] [class~="text-[#F58220]"] { color: var(--hp-accent-color) !important; }
+
+/* ADR-013 — responsive homepage spacing; breakpoints match the existing
+   Tailwind layout tokens: lg=1024px and md=768px. No resize JS is used. */
+.hp-section-frame {
+  padding-top: var(--hp-section-desktop-padding-top, var(--hp-global-desktop-padding-top, var(--hp-section-legacy-padding-top, 0rem)));
+  padding-bottom: var(--hp-section-desktop-padding-bottom, var(--hp-global-desktop-padding-bottom, var(--hp-section-legacy-padding-bottom, 0rem)));
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .hp-section-frame {
+    padding-top: var(--hp-section-tablet-padding-top, var(--hp-global-tablet-padding-top, var(--hp-section-legacy-padding-top, 0rem)));
+    padding-bottom: var(--hp-section-tablet-padding-bottom, var(--hp-global-tablet-padding-bottom, var(--hp-section-legacy-padding-bottom, 0rem)));
+  }
+}
+@media (max-width: 767px) {
+  .hp-section-frame {
+    padding-top: var(--hp-section-mobile-padding-top, var(--hp-global-mobile-padding-top, var(--hp-section-legacy-padding-top, 0rem)));
+    padding-bottom: var(--hp-section-mobile-padding-bottom, var(--hp-global-mobile-padding-bottom, var(--hp-section-legacy-padding-bottom, 0rem)));
+  }
+}

@@ -89,6 +89,12 @@ export const getCachedHeroConfig = unstable_cache(
   { revalidate: 3600, tags: [HOMEPAGE_CACHE_TAGS.hero] },
 );
 
+export const getCachedHomepageLayoutSettings = unstable_cache(
+  async () => db.homepageLayoutSettings.findUnique({ where: { id: "main" } }),
+  ["homepageLayoutSettings", "main"],
+  { revalidate: 300, tags: [HOMEPAGE_CACHE_TAGS.layoutSettings] },
+);
+
 // ═══════════════════════════════════════════════════════════════
 // T2 QUERIES (TTL=300s, semi-dynamic data)
 // ═══════════════════════════════════════════════════════════════

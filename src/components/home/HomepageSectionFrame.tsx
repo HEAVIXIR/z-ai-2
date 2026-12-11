@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { getHomepageSectionSpacingStyle } from "@/lib/homepage-spacing";
 
 type Design = {
   backgroundColor?: string;
@@ -58,8 +59,7 @@ export default function HomepageSectionFrame({
   const style = {
     backgroundColor: safeColor(d.backgroundColor),
     color: safeColor(d.textColor),
-    paddingTop: safeLength(d.paddingTop),
-    paddingBottom: safeLength(d.paddingBottom),
+    ...getHomepageSectionSpacingStyle(config),
     fontSize: safeLength(d.baseFontSize),
     fontFamily: d.fontFamily && ["inherit", "Vazirmatn, sans-serif", "Arial, sans-serif", "Inter, sans-serif"].includes(d.fontFamily) ? d.fontFamily : undefined,
     textAlign: d.textAlign,

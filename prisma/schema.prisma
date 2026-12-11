@@ -1668,6 +1668,18 @@ model TransportRequest {
 // CMS — Homepage Sections, Hero, Settings, Menu
 // ════════════════════════════════════════════════════════════
 
+model HomepageLayoutSettings {
+  id                              String   @id @default("main")
+  homepageSectionPaddingTopDesktop    Float?
+  homepageSectionPaddingBottomDesktop Float?
+  homepageSectionPaddingTopTablet     Float?
+  homepageSectionPaddingBottomTablet  Float?
+  homepageSectionPaddingTopMobile     Float?
+  homepageSectionPaddingBottomMobile  Float?
+  updatedAt                       DateTime @updatedAt
+  updatedBy                       String?
+}
+
 model HomePageSection {
   id          String   @id @default(cuid())
   key         String   @unique

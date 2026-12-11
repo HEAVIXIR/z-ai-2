@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import type { CSSProperties } from "react";
 import { unstable_cache } from "next/cache";
 import { HOMEPAGE_CACHE_TAGS } from "@/lib/homepage-cache-tags";
 import { SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
@@ -33,6 +34,7 @@ import { mergeHomepageSections } from "@/lib/homepage/sections";
 import { markFeaturedExpiryColumnUnavailable, sanitizeHomepageQueryError, shouldSkipFeaturedExpiryColumnQuery, withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
 import { createHomepageStageTimer } from "@/lib/homepage-stage-diagnostics";
 import { aggregateCategoryListingCounts } from "@/lib/category-listing-counts";
+import { getHomepageGlobalSpacingStyle } from "@/lib/homepage-spacing";
 import {
   getCachedTopBrands,
   getCachedHomePageSections,
@@ -50,6 +52,7 @@ import {
   getCachedBrandCount,
   getCachedActiveCategoryCount,
   getCachedListingStats,
+  getCachedHomepageLayoutSettings,
 } from "@/lib/homepage-cached-queries";
 
 type TickerBrand = {
@@ -174,7 +177,7 @@ export default async function HomePage() {
   const [allBrands, allCategories, homeCategoryConfigRow, siteSettings,
     featuredRows, latestRows,
     listingStatsRows, brandCount, categoryCount,
-    requestRows, articleRows, hotSearchRows, homeSections, heroConfig,
+    requestRows, articleRows, hotSearchRows, homeSections, heroConfig, homepageLayoutSettings,
   ] = await Promise.all([
     withHomepageQueryDiagnostics("brand.top", getCachedTopBrands),
     withHomepageQueryDiagnostics("category.catalog", getCachedCatalogCategories),
@@ -203,6 +206,7 @@ export default async function HomePage() {
     withHomepageQueryDiagnostics("search.hot", getCachedHotSearches),
     withHomepageQueryDiagnostics("homepage.sections", getCachedHomePageSections),
     withHomepageQueryDiagnostics("homepage.hero-config", getCachedHeroConfig),
+    withHomepageQueryDiagnostics("homepage.layout-settings", getCachedHomepageLayoutSettings),
   ]);
   stageTimer.mark("batch1");
   // Derive homepage statistics from the grouped listing query and the
@@ -488,7 +492,7 @@ export default async function HomePage() {
             : undefined
         }
       />
-      <main className="flex-1">
+      <main className="homepage-root flex-1" style={getHomepageGlobalSpacingStyle(homepageLayoutSettings) as CSSProperties}>
         {resolvedHomeSections
           .filter((s) => s.active)
           .sort((a, b) => a.order - b.order)
