@@ -1,7 +1,7 @@
 export type Sell7IdempotentAsset = {
   status: string;
   visibility: string;
-  uploadedBy: string;
+  uploadedBy: string | null;
   entityType: string;
   entityId: string;
   size: number;
