@@ -46,7 +46,8 @@ export async function GET() {
             price: true,
           },
         },
-        _count: { select: { bids: true } },
+        bids: { orderBy: { amount: "desc" }, take: 1, select: { amount: true, bidderName: true, createdAt: true } },
+        _count: { select: { bids: true, invites: true } },
       },
     });
 
@@ -79,6 +80,12 @@ export async function GET() {
         sealedBids: a.sealedBids,
         sellerDecision: a.sellerDecision,
         bidCount: a._count.bids,
+        inviteCount: a._count.invites,
+        bestBid: a.bids[0] ? {
+          amount: a.bids[0].amount.toString(),
+          bidderName: a.bids[0].bidderName,
+          createdAt: a.bids[0].createdAt,
+        } : null,
         listing: {
           ...a.listing,
           price: a.listing.price ? a.listing.price.toString() : null,
