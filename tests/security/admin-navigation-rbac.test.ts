@@ -11,7 +11,7 @@ const {
 }));
 
 vi.mock("@/lib/auth", () => ({ getCurrentUserWithAdminAccess }));
-vi.mock("next/cache", () => ({ unstable_cache: (callback: (...args: any[]) => any) => callback, revalidateTag: vi.fn() }));
+vi.mock("next/cache", () => ({ unstable_cache: (callback: (...args: never[]) => Promise<unknown>) => callback, revalidateTag: vi.fn() }));
 vi.mock("@/lib/db", () => ({
   db: {
     adminNavigationGroup: { findMany: findGroups },
