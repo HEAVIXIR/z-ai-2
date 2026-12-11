@@ -133,6 +133,8 @@ export default async function AuctionDetailPage({ params }: Args) {
     minimumNextBid: minimumNextBid.toString(),
     bidCount: bidsVisible ? auction._count.bids : 0,
     sealedBids: auction.sealedBids,
+    sellerDecision: auction.sellerDecision,
+    canSellerDecide: isSeller && auction.status === "ENDED" && Boolean(auction.winnerId) && auction.sellerDecision === "PENDING",
     bids: bidsMasked,
     listing: {
       ...auction.listing,
