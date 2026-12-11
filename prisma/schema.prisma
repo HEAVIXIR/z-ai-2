@@ -1149,6 +1149,9 @@ model Auction {
   status        String    @default("SCHEDULED") // SCHEDULED | LIVE | ENDED | CANCELLED
   visibility    String    @default("PUBLIC") // PUBLIC | INVITE_ONLY
   sealedBids    Boolean   @default(false)
+  sellerDecision String   @default("PENDING") // PENDING | ACCEPTED | REJECTED
+  sellerDecisionAt DateTime?
+  sellerDecisionById String?
   winnerId      String?
   winnerName    String?
   winningBid    BigInt?
