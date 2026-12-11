@@ -250,6 +250,7 @@ export async function placeBid(
     minimumNextBid: bigint;
     previousHigh: bigint;
     requiredMinimum: bigint;
+    sealed: boolean;
   } | null = null;
 
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -320,7 +321,7 @@ export async function placeBid(
           const existingOwnBid = await tx.auctionBid.findFirst({
             where: { auctionId: auction.id, bidderId },
             orderBy: { createdAt: "desc" },
-            select: { id: true },
+            select: { id: true, amount: true },
           });
           const bid = existingOwnBid
             ? await tx.auctionBid.update({
@@ -341,9 +342,10 @@ export async function placeBid(
               });
           return {
             bid,
-            previousHigh: existingOwnBid ? amt : auction.startPrice,
+            previousHigh: existingOwnBid?.amount ?? auction.startPrice,
             requiredMinimum: auction.startPrice,
             minimumNextBid: auction.startPrice,
+            sealed: true,
           };
         }
 
@@ -381,6 +383,7 @@ export async function placeBid(
           previousHigh: currentHighest,
           requiredMinimum: minNext,
           minimumNextBid: amt + auction.minIncrement,
+          sealed: committed.sealed,
         };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       break;
