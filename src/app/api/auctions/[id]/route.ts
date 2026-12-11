@@ -101,8 +101,9 @@ export async function GET(_req: Request, { params }: Args) {
     const visibleBids = bidsVisible ? auction.bids : [];
     const highestBid = bidsVisible ? auction.bids[0]?.amount ?? null : null;
     // Minimum next bid = current highest + minIncrement (or startPrice if no bids).
-    const nextMin =
-      (highestBid ?? auction.startPrice) + auction.minIncrement;
+    const nextMin = auction.sealedBids
+      ? auction.startPrice
+      : (highestBid ?? auction.startPrice) + auction.minIncrement;
 
     return NextResponse.json({
       auction: {
