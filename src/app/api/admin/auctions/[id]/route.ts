@@ -5,6 +5,7 @@ import { checkCsrf } from "@/lib/csrf";
 import { parseBig } from "@/lib/api-helpers";
 import { logAudit } from "@/lib/audit";
 import { hasPermission } from "@/lib/rbac";
+import { endAuction } from "@/lib/auction-service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -79,6 +80,9 @@ export async function GET(_req: Request, { params }: Params) {
       },
     });
   } catch (err: any) {
+    if (err?.message === "AUCTION_NOT_CANCELLABLE") {
+      return NextResponse.json({ success: false, error: "فقط مزایده زمان‌بندی‌شده یا در حال برگزاری قابل لغو است." }, { status: 409 });
+    }
     return NextResponse.json(
       { success: false, error: err?.message ?? "Server error" },
       { status: 500 },
@@ -162,6 +166,24 @@ export async function PATCH(req: Request, { params }: Params) {
     if (body.adminNotes !== undefined) {
       data.adminNotes = body.adminNotes === null || body.adminNotes === "" ? null : String(body.adminNotes);
     }
+    if (body.visibility !== undefined) {
+      if (body.visibility !== "PUBLIC" && body.visibility !== "INVITE_ONLY") {
+        return NextResponse.json({ success: false, error: "invalid visibility" }, { status: 400 });
+      }
+      data.visibility = body.visibility;
+      if (body.sealedBids === undefined) data.sealedBids = body.visibility === "INVITE_ONLY";
+    }
+    if (body.sealedBids !== undefined) {
+      if (typeof body.sealedBids !== "boolean") {
+        return NextResponse.json({ success: false, error: "sealedBids must be boolean" }, { status: 400 });
+      }
+      data.sealedBids = body.sealedBids;
+    }
+    const finalVisibility = data.visibility ?? existing.visibility;
+    const finalSealedBids = data.sealedBids ?? existing.sealedBids;
+    if (finalVisibility === "INVITE_ONLY" && !finalSealedBids) {
+      return NextResponse.json({ success: false, error: "private auctions must use sealed bids" }, { status: 400 });
+    }
     if (body.status !== undefined) {
       const status = String(body.status).trim().toUpperCase();
       if (!ALLOWED_STATUSES.includes(status)) {
@@ -170,31 +192,11 @@ export async function PATCH(req: Request, { params }: Params) {
           { status: 400 },
         );
       }
-      data.status = status;
-      // Admin force-end: set winner from current top bid if available
-      if (status === "ENDED" && !existing.winnerId) {
-        try {
-          const top = await db.auctionBid.findFirst({
-            where: { auctionId: id },
-            orderBy: { amount: "desc" },
-          });
-          if (top) {
-            data.winnerId = top.bidderId ?? null;
-            data.winnerName = top.bidderName;
-            data.winningBid = top.amount;
-            try {
-              await db.auctionBid.update({
-                where: { id: top.id },
-                data: { isWinning: true },
-              });
-            } catch {
-              /* non-fatal */
-            }
-          }
-        } catch {
-          /* non-fatal */
-        }
+      if (status === "ENDED") {
+        const ended = await endAuction(id, sessionUser.id);
+        return NextResponse.json({ success: true, data: serialize(ended) });
       }
+      data.status = status;
     }
 
     // Date sanity check
@@ -270,27 +272,38 @@ export async function DELETE(req: Request, { params }: Params) {
     const { id } = await params;
     const existing = await db.auction.findUnique({
       where: { id },
-      include: { _count: { select: { bids: true } } },
+      include: { _count: { select: { bids: true, invites: true } } },
     });
     if (!existing) {
       return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
     }
-    await db.auction.delete({ where: { id } });
+    const cancelled = await db.$transaction(async (tx) => {
+      const result = await tx.auction.updateMany({
+        where: { id, status: { in: ["SCHEDULED", "LIVE"] } },
+        data: { status: "CANCELLED" },
+      });
+      if (result.count !== 1) throw new Error("AUCTION_NOT_CANCELLABLE");
+      await tx.auctionInvite.updateMany({ where: { auctionId: id, status: "INVITED" }, data: { status: "REVOKED" } });
+      return tx.auction.findUnique({ where: { id } });
+    });
+    if (!cancelled) return NextResponse.json({ success: false, error: "Auction not found" }, { status: 404 });
 
     try {
       await logAudit({
+        actorId: sessionUser.id,
         actorType: "ADMIN",
-        action: "auction.delete",
+        action: "auction.cancel",
         entityType: "Auction",
         entityId: id,
-        before: serialize({ ...existing, _count: undefined }),
-        reason: `حذف مزایده و ${existing._count.bids} پیشنهاد مرتبط`,
+        before: { status: existing.status, inviteCount: existing._count.invites },
+        after: { status: "CANCELLED" },
+        reason: "مزایده لغو شد؛ پیشنهادها و سوابق حفظ شدند.",
       });
     } catch {
       /* non-fatal */
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, status: "CANCELLED" });
   } catch (err: any) {
     return NextResponse.json(
       { success: false, error: err?.message ?? "Server error" },
