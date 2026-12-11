@@ -5,6 +5,7 @@ import { checkCsrf } from "@/lib/csrf";
 import { parseBig } from "@/lib/api-helpers";
 import { logAudit } from "@/lib/audit";
 import { hasPermission } from "@/lib/rbac";
+import { endAuction } from "@/lib/auction-service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -188,31 +189,11 @@ export async function PATCH(req: Request, { params }: Params) {
           { status: 400 },
         );
       }
-      data.status = status;
-      // Admin force-end: set winner from current top bid if available
-      if (status === "ENDED" && !existing.winnerId) {
-        try {
-          const top = await db.auctionBid.findFirst({
-            where: { auctionId: id },
-            orderBy: { amount: "desc" },
-          });
-          if (top) {
-            data.winnerId = top.bidderId ?? null;
-            data.winnerName = top.bidderName;
-            data.winningBid = top.amount;
-            try {
-              await db.auctionBid.update({
-                where: { id: top.id },
-                data: { isWinning: true },
-              });
-            } catch {
-              /* non-fatal */
-            }
-          }
-        } catch {
-          /* non-fatal */
-        }
+      if (status === "ENDED") {
+        const ended = await endAuction(id, sessionUser.id);
+        return NextResponse.json({ success: true, data: serialize(ended) });
       }
+      data.status = status;
     }
 
     // Date sanity check
