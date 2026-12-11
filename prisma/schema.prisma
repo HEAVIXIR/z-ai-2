@@ -1147,6 +1147,8 @@ model Auction {
   endDate       DateTime
   // status
   status        String    @default("SCHEDULED") // SCHEDULED | LIVE | ENDED | CANCELLED
+  visibility    String    @default("PUBLIC") // PUBLIC | INVITE_ONLY
+  sealedBids    Boolean   @default(false)
   winnerId      String?
   winnerName    String?
   winningBid    BigInt?
@@ -1157,7 +1159,27 @@ model Auction {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   bids          AuctionBid[]
+  invites       AuctionInvite[]
   @@index([status])
+  @@index([visibility, status, endDate])
+}
+
+model AuctionInvite {
+  id          String   @id @default(cuid())
+  auctionId   String
+  auction     Auction  @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation("AuctionInviteUser", fields: [userId], references: [id], onDelete: Cascade)
+  companyId   String?
+  company     Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  invitedById String?
+  status      String   @default("INVITED") // INVITED | ACCEPTED | REVOKED | EXPIRED
+  expiresAt   DateTime
+  respondedAt DateTime?
+  createdAt   DateTime @default(now())
+  @@unique([auctionId, userId])
+  @@index([userId, status, expiresAt])
+  @@index([auctionId, status])
 }
 
 model AuctionBid {
@@ -1475,6 +1497,7 @@ model Company {
   reviews        Review[]
   memberships    CompanyMembership[]
   invitations    CompanyInvitation[]
+  auctionInvites AuctionInvite[]
 }
 
 // ════════════════════════════════════════════════════════════
@@ -1849,6 +1872,7 @@ model User {
   rfqs              RFQ[] @relation("UserRFQs")
   rfqQuotes         RFQQuote[] @relation("UserRFQQuotes")
   auctionBids       AuctionBid[] @relation("UserAuctionBids")
+  auctionInvites    AuctionInvite[] @relation("AuctionInviteUser")
   companyClaims     CompanyClaim[] @relation("UserCompanyClaims")
   sessions       Session[]
   verificationCodes VerificationCode[]
