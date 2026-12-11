@@ -26,7 +26,10 @@ export async function GET(_request: Request, { params }: Params) {
         sealedBids: true,
         endDate: true,
         listing: {
-          select: { id: true, title: true, categoryId: true, brandId: true, modelId: true, province: true, city: true },
+          select: {
+            id: true, title: true, categoryId: true, brandId: true, modelId: true, province: true, city: true,
+            attributeValues: { select: { attributeId: true, textValue: true, numberValue: true, booleanValue: true, optionId: true } },
+          },
         },
       },
     });
@@ -65,6 +68,7 @@ export async function GET(_request: Request, { params }: Params) {
           modelId: true,
           province: true,
           city: true,
+          attributeValues: { select: { attributeId: true, textValue: true, numberValue: true, booleanValue: true, optionId: true } },
           user: {
             select: {
               id: true,
@@ -117,6 +121,7 @@ export async function GET(_request: Request, { params }: Params) {
         modelId: auction.listing.modelId,
         province: auction.listing.province,
         city: auction.listing.city,
+        attributeValues: auction.listing.attributeValues,
       },
       descendantCategoryIds,
       requests,
