@@ -22,6 +22,7 @@ describe("private auction invitation audience", () => {
         modelId: "model-1",
         province: "تهران",
         city: "تهران",
+        attributeValues: [{ attributeId: "capacity", numberValue: 20 }],
       },
       descendantCategoryIds: ["mini-excavators"],
       requests: [
@@ -31,6 +32,7 @@ describe("private auction invitation audience", () => {
           modelId: "model-1",
           province: "تهران",
           city: "تهران",
+          attributeValues: [{ attributeId: "capacity", numberValue: 20 }],
           user: {
             id: "buyer-1",
             firstName: "علی",
@@ -62,6 +64,7 @@ describe("private auction invitation audience", () => {
     expect(candidates[0].userId).toBe("buyer-1");
     expect(candidates[0].sources).toEqual(["BUY_REQUEST", "VERIFIED_DEALER"]);
     expect(candidates[0].reasons).toContain("تطبیق برند");
+    expect(candidates[0].reasons).toContain("تطبیق 1 مشخصه فنی");
     expect(candidates[1].userId).toBe("dealer-2");
     expect(candidates[1].sources).toEqual(["VERIFIED_DEALER"]);
   });
