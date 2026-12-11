@@ -31,6 +31,12 @@ describe("Prisma Worker identity connection retry policy", () => {
     expect(isRetryableDatabaseIdentityError(error)).toBe(true);
   });
 
+  it("reads PostgreSQL SQLSTATE from Prisma meta.code", () => {
+    const error = { code: "P2010", meta: { code: "08P01", message: "server conn crashed?" } };
+    expect(getDatabaseIdentityErrorCode(error)).toBe("08P01");
+    expect(isRetryableDatabaseIdentityError(error)).toBe(true);
+  });
+
   it("rejects malformed codes and safely handles cyclic causes", () => {
     const cyclic: { code?: string; cause?: unknown } = { code: "not a SQLSTATE" };
     cyclic.cause = cyclic;
