@@ -23,8 +23,11 @@ describe("Admin dashboard Worker budget contract", () => {
     const dashboardPage = read("src/app/admin/dashboard/page.tsx");
     const navigationRoute = read("src/app/api/admin/navigation/route.ts");
 
-    expect(navigationRoute).toContain("getUserPermissions(user.id)");
-    expect(navigationRoute).toContain('userPermissions.has("admin.navigation.read")');
+    expect(navigationRoute).toContain("getCurrentUserWithAdminAccess()");
+    expect(navigationRoute).toContain("new Set(access.permissions)");
+    expect(navigationRoute).not.toContain("getUserPermissions");
+    expect(navigationRoute).toContain("unstable_cache");
+    expect(navigationRoute).toContain('["admin-navigation-source-v1"]');
     expect(navigationRoute).not.toContain("requirePermissionAndGetPermissions");
     expect(dashboardPage).toContain('icon: "megaphone"');
     expect(dashboardPage).toContain('icon: "settings"');
