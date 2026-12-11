@@ -88,9 +88,11 @@ export async function GET(_request: Request, { params }: Params) {
             is: {
               status: "ACTIVE",
               verified: true,
+              businessType: { contains: "DEALER", mode: "insensitive" },
               verifications: {
                 some: {
                   status: "VERIFIED",
+                  revokedAt: null,
                   OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
                 },
               },
