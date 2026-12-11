@@ -61,6 +61,7 @@ type Initial = {
   currentBid: string;
   minimumNextBid: string;
   bidCount: number;
+  sealedBids: boolean;
   bids: InitialBid[];
   listing: {
     id: string;
@@ -255,11 +256,15 @@ export default function AuctionDetailClient({ initial }: { initial: Initial }) {
         <div className="rounded-3xl border border-white/10 bg-[#111] p-5 lg:p-6">
           <div className="mb-4 flex items-center gap-2">
             <Users className="h-5 w-5 text-[#F58220]" />
-            <h2 className="text-base font-black text-white">تاریخچه پیشنهادها</h2>
-            <span className="text-xs text-white/40">({toFa(data.bidCount)} پیشنهاد)</span>
+            <h2 className="text-base font-black text-white">{data.sealedBids ? "پیشنهادهای محرمانه" : "تاریخچه پیشنهادها"}</h2>
+            {!data.sealedBids && <span className="text-xs text-white/40">({toFa(data.bidCount)} پیشنهاد)</span>}
           </div>
 
-          {data.bids.length === 0 ? (
+          {data.sealedBids ? (
+            <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center text-xs leading-7 text-white/55">
+              پیشنهاد شما فقط برای مدیر مزایده قابل مشاهده است. مبلغ و هویت پیشنهادهای سایر شرکت‌کنندگان تا پایان مزایده محرمانه می‌ماند.
+            </div>
+          ) : data.bids.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center text-xs text-white/40">
               هنوز پیشنهادی ثبت نشده. اولین پیشنهاد‌دهنده باشید!
             </div>
