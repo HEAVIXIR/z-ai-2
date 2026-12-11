@@ -1,6 +1,9 @@
 ALTER TABLE "Auction"
   ADD COLUMN "visibility" TEXT NOT NULL DEFAULT 'PUBLIC',
-  ADD COLUMN "sealedBids" BOOLEAN NOT NULL DEFAULT false;
+  ADD COLUMN "sealedBids" BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN "sellerDecision" TEXT NOT NULL DEFAULT 'PENDING',
+  ADD COLUMN "sellerDecisionAt" TIMESTAMP(3),
+  ADD COLUMN "sellerDecisionById" TEXT;
 
 CREATE INDEX "Auction_visibility_status_endDate_idx"
   ON "Auction"("visibility", "status", "endDate");
