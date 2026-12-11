@@ -14,6 +14,7 @@ type ListingMatchContext = {
   modelId?: string | null;
   province?: string | null;
   city?: string | null;
+  attributeValues?: Array<{ attributeId: string; textValue?: string | null; numberValue?: number | null; booleanValue?: boolean | null; optionId?: string | null }>;
 };
 
 type RequestCandidate = {
@@ -29,6 +30,7 @@ type RequestCandidate = {
   modelId: string | null;
   province: string | null;
   city: string | null;
+  attributeValues?: Array<{ attributeId: string; textValue?: string | null; numberValue?: number | null; booleanValue?: boolean | null; optionId?: string | null }>;
 };
 
 type DealerCandidate = {
@@ -75,6 +77,19 @@ export function rankAuctionInviteCandidates(input: {
     } else if (request.province && input.listing.province && request.province === input.listing.province) {
       score += 5;
       reasons.push("تطبیق استان");
+    }
+    const listingAttributes = new Map((input.listing.attributeValues ?? []).map((value) => [
+      value.attributeId,
+      String(value.optionId ?? value.textValue ?? value.numberValue ?? value.booleanValue ?? ""),
+    ]));
+    const matchingAttributes = (request.attributeValues ?? []).filter((value) => {
+      const listingValue = listingAttributes.get(value.attributeId);
+      const requestValue = String(value.optionId ?? value.textValue ?? value.numberValue ?? value.booleanValue ?? "");
+      return Boolean(listingValue) && listingValue === requestValue;
+    }).length;
+    if (matchingAttributes > 0) {
+      score += Math.min(25, matchingAttributes * 5);
+      reasons.push("تطبیق " + matchingAttributes + " مشخصه فنی");
     }
 
     const existing = candidates.get(user.id);
