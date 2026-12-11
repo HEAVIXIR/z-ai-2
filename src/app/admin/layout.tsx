@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { getCurrentUser } from "@/lib/auth";
-import { isAdmin } from "@/lib/authorization";
+import { getCurrentUserWithAdminAccess } from "@/lib/auth";
 import LogoutButton from "./LogoutButton";
 import AdminSidebarNav from "@/components/admin/AdminSidebarNav";
 import AdminNavigationProvider from "@/components/admin/AdminNavigationProvider";
@@ -29,12 +28,9 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   // STEP 03: RBAC-only path — no more AdminSession cookie fallback.
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
-  const adminOk = await isAdmin(user.id);
-  if (!adminOk) {
-    redirect("/dashboard");
-  }
+  const access = await getCurrentUserWithAdminAccess();
+  if (!access) redirect("/login");
+  if (!access.isAdmin) redirect("/dashboard");
 
   return (
     <ReactQueryProvider>
