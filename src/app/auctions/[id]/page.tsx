@@ -100,7 +100,7 @@ export default async function AuctionDetailPage({ params }: Args) {
 
   const highestBid = bidsVisible ? auction.bids[0]?.amount ?? null : null;
   const currentBid = highestBid ?? auction.startPrice;
-  const minimumNextBid = currentBid + auction.minIncrement;
+  const minimumNextBid = auction.sealedBids ? auction.startPrice : currentBid + auction.minIncrement;
 
   // Mask bidder names in history (except for the leading bid).
   const bidsMasked = visibleBids.map((b, idx) => ({
