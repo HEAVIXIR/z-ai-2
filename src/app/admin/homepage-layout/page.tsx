@@ -117,7 +117,7 @@ export default function HomepageLayoutClient() {
     setError(null);
     setSections((current) => current.map((section) => {
       if (section.id !== id) return section;
-      let root: Record<string, any>;
+      let root: Record<string, unknown>;
       try {
         const parsed = JSON.parse(section.config || "{}");
         if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid");
@@ -126,9 +126,10 @@ export default function HomepageLayoutClient() {
         setError("پیکربندی این سکشن JSON معتبر نیست؛ برای جلوگیری از حذف داده، فاصله آن ویرایش نشد.");
         return section;
       }
-      const design = root.design && typeof root.design === "object" && !Array.isArray(root.design) ? root.design : {};
-      const spacing = design.spacing && typeof design.spacing === "object" && !Array.isArray(design.spacing) ? design.spacing : {};
-      const breakpointValues = spacing[breakpoint] && typeof spacing[breakpoint] === "object" && !Array.isArray(spacing[breakpoint]) ? spacing[breakpoint] : {};
+      const design = root.design && typeof root.design === "object" && !Array.isArray(root.design) ? root.design as Record<string, unknown> : {};
+      const spacing = design.spacing && typeof design.spacing === "object" && !Array.isArray(design.spacing) ? design.spacing as Record<string, unknown> : {};
+      const rawBreakpointValues = spacing[breakpoint];
+      const breakpointValues = rawBreakpointValues && typeof rawBreakpointValues === "object" && !Array.isArray(rawBreakpointValues) ? rawBreakpointValues as Record<string, unknown> : {};
       return { ...section, config: JSON.stringify({ ...root, design: { ...design, spacing: { ...spacing, [breakpoint]: { ...breakpointValues, [side]: nextValue } } } }) };
     }));
   };
