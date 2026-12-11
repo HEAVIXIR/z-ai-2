@@ -184,6 +184,12 @@ export async function PATCH(req: Request, { params }: Params) {
     if (finalVisibility === "INVITE_ONLY" && !finalSealedBids) {
       return NextResponse.json({ success: false, error: "private auctions must use sealed bids" }, { status: 400 });
     }
+    if (finalVisibility === "INVITE_ONLY") {
+      const listing = await db.listing.findUnique({ where: { id: existing.listingId }, select: { status: true } });
+      if (!listing || listing.status !== "PUBLISHED") {
+        return NextResponse.json({ success: false, error: "مزایده خصوصی فقط برای آگهی تأییدشده و منتشرشده مجاز است." }, { status: 409 });
+      }
+    }
     if (body.status !== undefined) {
       const status = String(body.status).trim().toUpperCase();
       if (!ALLOWED_STATUSES.includes(status)) {
