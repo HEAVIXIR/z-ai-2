@@ -74,14 +74,21 @@ export default function AdminQuickAccess({ quickLinks }: Props) {
   const navigationError = Boolean(error);
 
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+    <section aria-label="دسترسی سریع" className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
       <h2 className="mb-4 text-lg font-black text-zinc-900">دسترسی سریع</h2>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <Link
+          href="/admin/resources/deals"
+          className="group flex min-h-24 flex-col items-center justify-center gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4 text-center transition hover:border-orange-400 hover:bg-orange-100"
+        >
+          <Handshake className="h-6 w-6 text-orange-600" />
+          <span className="text-xs font-bold text-zinc-800 group-hover:text-orange-700">معاملات</span>
+        </Link>
         {(loadingTransactions || navigationError || transactionItems.length > 0) && (
           <details className="group col-span-2 overflow-hidden rounded-xl border border-orange-200 bg-orange-50/60">
             <summary className="flex min-h-24 cursor-pointer list-none items-center justify-center gap-3 p-4 text-center marker:hidden">
               <Handshake className="h-7 w-7 shrink-0 text-orange-600" />
-              <span className="text-sm font-black text-zinc-800">معاملات</span>
+              <span className="text-sm font-black text-zinc-800">ابزارهای معاملاتی</span>
               {loadingTransactions ? (
                 <Loader2 className="h-4 w-4 animate-spin text-orange-600" />
               ) : (
