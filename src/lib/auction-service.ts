@@ -383,7 +383,7 @@ export async function placeBid(
           previousHigh: currentHighest,
           requiredMinimum: minNext,
           minimumNextBid: amt + auction.minIncrement,
-          sealed: committed.sealed,
+          sealed,
         };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       break;
