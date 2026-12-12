@@ -46,9 +46,13 @@ describe("Issue #534 private sealed auction contract", () => {
 
   it("keeps private auctions out of public discovery and gates detail access", () => {
     expect(publicList).toContain('visibility: "PUBLIC"');
-    expect(publicDetail).toContain('auction.visibility === "INVITE_ONLY"');
+    expect(publicDetail).toContain('if (base.visibility === "INVITE_ONLY")');
     expect(publicDetail).toContain("validInvite");
-    expect(page).toContain('auction.visibility === "INVITE_ONLY"');
+    expect(page).toContain('if (base.visibility === "INVITE_ONLY")');
+    expect(publicDetail).toContain('where: { id, visibility: "PUBLIC", listing: { status: "PUBLISHED" } }');
+    expect(page).toContain('where: { id, visibility: "PUBLIC", listing: { status: "PUBLISHED" } }');
+    expect(publicDetail).toContain("buildPrivateAuctionDto");
+    expect(page).toContain("PrivateAuctionDetailClient");
   });
 
   it("enforces invitations and keeps sealed competing bids private", () => {
@@ -59,20 +63,27 @@ describe("Issue #534 private sealed auction contract", () => {
     expect(bidService).toContain('where: { auctionId: auction.id }');
     expect(publicDetail).toContain("const visibleBids = bidsVisible ? auction.bids : []");
     expect(page).toContain("const visibleBids = bidsVisible ? auction.bids : []");
+    expect(bidService).toContain("minimumNextBid: committed.sealed ? undefined");
+    expect(read("src/app/api/auctions/[id]/bids/route.ts")).toContain('typeof bid.minimumNextBid === "string"');
   });
 
   it("does not expose sealed winning amounts or winner identity to invited bidders", () => {
-    expect(publicDetail).toContain("winningBid: bidsVisible && auction.winningBid");
-    expect(publicDetail).toContain("winnerName: bidsVisible ? auction.winnerName : null");
-    expect(page).toContain("winningBid: bidsVisible && auction.winningBid");
-    expect(page).toContain("winnerName: bidsVisible ? auction.winnerName : null");
+    const privateDto = read("src/lib/private-auction-dto.ts");
+    expect(privateDto).toContain("viewerMode: \"INVITEE\" | \"SELLER\" | \"ADMIN\"");
+    expect(privateDto).toContain("ownOffer");
+    expect(privateDto).toContain("rankedOffers");
+    expect(privateDto).not.toContain("bidderName:");
+    expect(privateDto).not.toContain("sellerPhone:");
+    expect(publicDetail).toContain("sellerExpectedPrice: base.listing.price");
+    expect(publicDetail).not.toContain("listing: {\n          ...base.listing");
   });
 
   it("requires published listing visibility and consistent sealed-bid mode", () => {
     expect(page).toContain('where: { id, listing: { status: "PUBLISHED" } }');
     const adminAuction = read("src/app/api/admin/auctions/[id]/route.ts");
     expect(adminAuction).toContain('finalVisibility === "PUBLIC" && finalSealedBids');
-    expect(bidService).toContain("sealed: committed.sealed");
+    expect(bidService).toContain("sealed: true");
+    expect(bidService).toContain("minimumNextBid: committed.sealed ? undefined");
   });
 
   it("sends audited invitations and requires an explicit seller decision", () => {
@@ -83,6 +94,9 @@ describe("Issue #534 private sealed auction contract", () => {
     expect(read("src/app/api/admin/auctions/[id]/route.ts")).toContain("logAuditStrict");
 
     expect(invitations).toContain("tx.notification.create");
+    expect(invitations).toContain("برای شرکت در یک حراجی خصوصی HEAVIX دعوت شده‌اید");
+    expect(invitations).not.toContain("auction.listing.title +");
+
     expect(invitations).toContain('auction.listing.status !== "PUBLISHED"');
     const inviteManager = read("src/components/admin/auctions/PrivateAuctionInviteManager.tsx");
     expect(inviteManager).toContain("candidates.slice(0, 100)");
