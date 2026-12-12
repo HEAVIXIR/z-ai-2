@@ -335,9 +335,27 @@ export async function placeBid(
                 },
                 select: { id: true, amount: true, createdAt: true, isWinning: true },
               });
+          const previousHigh = existingOwnBid?.amount ?? auction.startPrice;
+          await logAuditStrict({
+            actorId: bidderId,
+            actorType: "USER",
+            action: "marketplace.auction.bid",
+            entityType: "AuctionBid",
+            entityId: bid.id,
+            after: {
+              auctionId,
+              bidderId,
+              amount: amt.toString(),
+              previousHigh: previousHigh.toString(),
+              minNext: auction.startPrice.toString(),
+              isWinning: false,
+              sealed: true,
+            },
+            reason: "پیشنهاد محرمانه برای حراجی خصوصی",
+          }, tx);
           return {
             bid,
-            previousHigh: existingOwnBid?.amount ?? auction.startPrice,
+            previousHigh,
             requiredMinimum: auction.startPrice,
             minimumNextBid: auction.startPrice,
             sealed: true,
@@ -377,6 +395,23 @@ export async function placeBid(
           select: { id: true, amount: true, createdAt: true, isWinning: true },
         });
 
+        await logAuditStrict({
+          actorId: bidderId,
+          actorType: "USER",
+          action: "marketplace.auction.bid",
+          entityType: "AuctionBid",
+          entityId: bid.id,
+          after: {
+            auctionId,
+            bidderId,
+            amount: amt.toString(),
+            previousHigh: currentHighest.toString(),
+            minNext: minNext.toString(),
+            isWinning: bid.isWinning,
+            sealed: false,
+          },
+          reason: `پیشنهاد ${amt.toString()} تومان برای مزایده ${auctionId}`,
+        }, tx);
         return {
           bid,
           previousHigh: currentHighest,
@@ -399,30 +434,12 @@ export async function placeBid(
     throw new AuctionServiceError(409, 'ثبت پیشنهاد هم‌زمان است؛ لطفاً دوباره تلاش کنید.');
   }
 
-  await logAudit({
-    actorId: bidderId,
-    actorType: 'USER',
-    action: 'marketplace.auction.bid',
-    entityType: 'AuctionBid',
-    entityId: committed.bid.id,
-    after: {
-      auctionId,
-      bidderId,
-      amount: amt.toString(),
-      previousHigh: committed.previousHigh.toString(),
-      minNext: committed.requiredMinimum.toString(),
-      isWinning: committed.bid.isWinning,
-      sealed: committed.sealed,
-    },
-    reason: `پیشنهاد ${amt.toString()} تومان برای مزایده ${auctionId}`,
-  });
-
   return {
     id: committed.bid.id,
     amount: committed.bid.amount.toString(),
     createdAt: committed.bid.createdAt.toISOString(),
     isWinning: committed.bid.isWinning,
-    minimumNextBid: committed.minimumNextBid.toString(),
+    minimumNextBid: committed.sealed ? undefined : committed.minimumNextBid.toString(),
   };
 }
 
