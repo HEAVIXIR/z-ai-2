@@ -1,4 +1,3 @@
-// @ts-nocheck — HEAVIX Legacy: Owner=Migration, Scope=OldAdmin, Ticket=STEP-14.6-LEGACY
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -7,7 +6,12 @@ import { hasPermission } from "@/lib/rbac";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import AuctionDetailClient from "./AuctionDetailClient";
+import PrivateAuctionDetailClient from "./PrivateAuctionDetailClient";
 import { ArrowLeft, ArrowRight, Gavel } from "lucide-react";
+import {
+  buildPrivateAuctionDto,
+  buildPrivateTechnicalAttributes,
+} from "@/lib/private-auction-dto";
 
 export const dynamic = "force-dynamic";
 
@@ -17,46 +21,61 @@ interface Args {
 
 export const metadata = { title: "مزایده ماشین‌آلات — هویکس" };
 
-/* /auctions/[id] — public auction detail page.
-   Server component: fetches auction + listing + bids once and hands
-   to a client component for the countdown + bid form. */
+function maskName(name: string): string {
+  if (!name) return "ناشناس";
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2) + "****";
+  return `${parts[0]} ${parts[1][0]}.`;
+}
+
 export default async function AuctionDetailPage({ params }: Args) {
   const { id } = await params;
-
-  const [auction, headerCats] = await Promise.all([
+  const [base, headerCats] = await Promise.all([
     db.auction.findFirst({
       where: { id, listing: { status: "PUBLISHED" } },
-      include: {
+      select: {
+        id: true,
+        status: true,
+        visibility: true,
+        sealedBids: true,
+        sellerDecision: true,
+        winnerId: true,
+        startDate: true,
+        endDate: true,
         listing: {
           select: {
-            id: true,
             sellerId: true,
-            slug: true,
-            title: true,
-            shortDesc: true,
-            description: true,
-            condition: true,
+            price: true,
             year: true,
             workingHours: true,
-            city: true,
-            province: true,
-            price: true,
+            condition: true,
+            modelName: true,
             brand: { select: { name: true } },
-            category: { select: { name: true, icon: true } },
-            images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
+            model: { select: { name: true } },
+            category: { select: { name: true } },
+            attributeValues: {
+              select: {
+                textValue: true,
+                numberValue: true,
+                booleanValue: true,
+                dateValue: true,
+                unit: true,
+                optionId: true,
+                attribute: {
+                  select: {
+                    key: true,
+                    type: true,
+                    name: true,
+                    labelFa: true,
+                    visibleOnDetail: true,
+                    unit: true,
+                    options: { select: { id: true, value: true, label: true } },
+                  },
+                },
+              },
+            },
           },
         },
-        bids: {
-          orderBy: [{ amount: "desc" }, { createdAt: "asc" }],
-          select: {
-            id: true,
-            bidderName: true,
-            amount: true,
-            createdAt: true,
-            isWinning: true,
-          },
-        },
-        _count: { select: { bids: true } },
       },
     }),
     db.category.findMany({
@@ -66,29 +85,140 @@ export default async function AuctionDetailPage({ params }: Args) {
     }),
   ]);
 
-  if (!auction || auction.status === "CANCELLED") notFound();
+  if (!base || base.status === "CANCELLED") notFound();
 
   const viewer = await getCurrentUser();
   const isAdmin = viewer ? await hasPermission(viewer.id, "auction.read") : false;
-  const isSeller = Boolean(viewer && viewer.id === auction.listing.sellerId);
-  const validInvite = viewer && auction.visibility === "INVITE_ONLY"
-    ? await db.auctionInvite.findFirst({
-        where: {
-          auctionId: auction.id,
-          userId: viewer.id,
-          status: { in: ["INVITED", "ACCEPTED"] },
-          expiresAt: { gt: new Date() },
+  const isSeller = Boolean(viewer && viewer.id === base.listing.sellerId);
+  const now = new Date();
+
+  if (base.visibility === "INVITE_ONLY") {
+    const validInvite = viewer && !isSeller && !isAdmin
+      ? await db.auctionInvite.findFirst({
+          where: {
+            auctionId: base.id,
+            userId: viewer.id,
+            status: { in: ["INVITED", "ACCEPTED"] },
+            expiresAt: { gt: now },
+          },
+          select: { id: true, expiresAt: true },
+        })
+      : null;
+
+    if (!isAdmin && !isSeller && !validInvite) notFound();
+
+    const viewerMode = isSeller ? "SELLER" : isAdmin ? "ADMIN" : "INVITEE";
+    const [ownOffer, rankedOffers] = await Promise.all([
+      viewerMode === "INVITEE" && viewer
+        ? db.auctionBid.findFirst({
+            where: { auctionId: base.id, bidderId: viewer.id },
+            orderBy: { createdAt: "desc" },
+            select: { amount: true, createdAt: true },
+          })
+        : Promise.resolve(null),
+      viewerMode === "SELLER" && base.status === "ENDED"
+        ? db.auctionBid.findMany({
+            where: { auctionId: base.id },
+            orderBy: [{ amount: "desc" }, { createdAt: "asc" }],
+            select: { amount: true, createdAt: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const technicalAttributes = buildPrivateTechnicalAttributes({
+      categoryName: base.listing.category?.name,
+      brandName: base.listing.brand?.name,
+      modelName: base.listing.model?.name ?? base.listing.modelName,
+      year: base.listing.year,
+      workingHours: base.listing.workingHours,
+      condition: base.listing.condition,
+      attributeValues: base.listing.attributeValues.map((row) => ({
+        key: row.attribute.key,
+        type: row.attribute.type,
+        name: row.attribute.name,
+        labelFa: row.attribute.labelFa,
+        visibleOnDetail: row.attribute.visibleOnDetail,
+        unit: row.attribute.unit,
+        textValue: row.textValue,
+        numberValue: row.numberValue,
+        booleanValue: row.booleanValue,
+        dateValue: row.dateValue,
+        valueUnit: row.unit,
+        optionId: row.optionId,
+        options: row.attribute.options,
+      })),
+    });
+
+    const privateInitial = buildPrivateAuctionDto({
+      reference: base.id,
+      expiresAt: base.endDate,
+      sellerExpectedPrice: base.listing.price,
+      technicalAttributes,
+      status: base.status,
+      viewerMode,
+      canBid: viewerMode === "INVITEE" && base.status === "LIVE" &&
+        now >= base.startDate && now < base.endDate && Boolean(validInvite && validInvite.expiresAt > now),
+      ownOffer: ownOffer ? { amount: ownOffer.amount, createdAt: ownOffer.createdAt } : null,
+      rankedOffers,
+      canSellerDecide: viewerMode === "SELLER" && base.status === "ENDED" &&
+        Boolean(base.winnerId) && base.sellerDecision === "PENDING",
+      sellerDecision: viewerMode === "SELLER" ? base.sellerDecision : undefined,
+    });
+
+    return (
+      <div className="site-theme flex min-h-screen flex-col bg-[#0b0b0b]">
+        <Header categories={headerCats} />
+        <div className="flex-1 pt-24">
+          <PrivateAuctionDetailClient initial={privateInitial} />
+        </div>
+        <Footer />
+      </div>
+    );
+  }
+
+  // Public detail is loaded only after the visibility check. Private auctions
+  // never select public listing descriptions, locations, media or bidder names.
+  const auction = await db.auction.findFirst({
+    where: { id, visibility: "PUBLIC", listing: { status: "PUBLISHED" } },
+    include: {
+      listing: {
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          shortDesc: true,
+          description: true,
+          condition: true,
+          year: true,
+          workingHours: true,
+          city: true,
+          province: true,
+          price: true,
+          brand: { select: { name: true } },
+          category: { select: { name: true, icon: true } },
+          images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
         },
-        select: { id: true },
-      })
-    : null;
-  if (auction.visibility === "INVITE_ONLY" && !isAdmin && !isSeller && !validInvite) notFound();
+      },
+      bids: {
+        orderBy: [{ amount: "desc" }, { createdAt: "asc" }],
+        select: {
+          id: true,
+          bidderName: true,
+          amount: true,
+          createdAt: true,
+          isWinning: true,
+        },
+      },
+      _count: { select: { bids: true } },
+    },
+  });
+
+  if (!auction || auction.status === "CANCELLED") notFound();
 
   const canViewSealedBids = isAdmin || (isSeller && auction.status === "ENDED");
   const bidsVisible = !auction.sealedBids || canViewSealedBids;
   const visibleBids = bidsVisible ? auction.bids : [];
 
-  const now = new Date();
   const liveStatus =
     auction.status === "ENDED"
       ? "ENDED"
@@ -100,19 +230,16 @@ export default async function AuctionDetailPage({ params }: Args) {
 
   const highestBid = bidsVisible ? auction.bids[0]?.amount ?? null : null;
   const currentBid = highestBid ?? auction.startPrice;
-  const minimumNextBid = auction.sealedBids ? auction.startPrice : currentBid + auction.minIncrement;
-
-  // Mask bidder names in history (except for the leading bid).
-  const bidsMasked = visibleBids.map((b, idx) => ({
-    id: b.id,
-    bidderName:
-      idx === 0 || liveStatus === "ENDED"
-        ? b.bidderName
-        : maskName(b.bidderName),
-    amount: b.amount.toString(),
-    createdAt: b.createdAt.toISOString(),
-    isWinning: b.isWinning,
-    isLeading: idx === 0 && liveStatus === "LIVE",
+  const minimumNextBid = currentBid + auction.minIncrement;
+  const bidsMasked = visibleBids.map((bid, index) => ({
+    id: bid.id,
+    bidderName: index === 0 || liveStatus === "ENDED"
+      ? bid.bidderName
+      : maskName(bid.bidderName),
+    amount: bid.amount.toString(),
+    createdAt: bid.createdAt.toISOString(),
+    isWinning: bid.isWinning,
+    isLeading: index === 0 && liveStatus === "LIVE",
   }));
 
   const initial = {
@@ -133,17 +260,17 @@ export default async function AuctionDetailPage({ params }: Args) {
     minimumNextBid: minimumNextBid.toString(),
     bidCount: bidsVisible ? auction._count.bids : 0,
     sealedBids: auction.sealedBids,
-    sellerDecision: auction.sellerDecision,
-    canSellerDecide: isSeller && auction.status === "ENDED" && Boolean(auction.winnerId) && auction.sellerDecision === "PENDING",
+    sellerDecision: "PENDING",
+    canSellerDecide: false,
     bids: bidsMasked,
     listing: {
       ...auction.listing,
       price: auction.listing.price ? auction.listing.price.toString() : null,
-      images: auction.listing.images.map((img) => ({
-        id: img.id,
-        url: img.url,
-        alt: img.alt,
-        isPrimary: img.isPrimary,
+      images: auction.listing.images.map((image) => ({
+        id: image.id,
+        url: image.url,
+        alt: image.alt,
+        isPrimary: image.isPrimary,
       })),
     },
   };
@@ -151,7 +278,6 @@ export default async function AuctionDetailPage({ params }: Args) {
   return (
     <div className="site-theme flex min-h-screen flex-col bg-[#0b0b0b]">
       <Header categories={headerCats} />
-
       <main className="flex-1 pt-32">
         <div className="mx-auto max-w-[1280px] px-6 pb-16 lg:px-10">
           <nav className="mb-6 flex items-center gap-2 text-xs text-white/40">
@@ -178,17 +304,7 @@ export default async function AuctionDetailPage({ params }: Args) {
           <AuctionDetailClient initial={initial} />
         </div>
       </main>
-
       <Footer />
     </div>
   );
-}
-
-function maskName(name: string): string {
-  if (!name) return "ناشناس";
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) {
-    return parts[0].slice(0, 2) + "****";
-  }
-  return `${parts[0]} ${parts[1][0]}.`;
 }
