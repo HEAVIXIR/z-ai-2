@@ -12,8 +12,7 @@ describe("admin navigation integrity", () => {
     expect(source).toContain("if (stored && !stored.active) return []");
     expect(source).toContain("if (saved && !saved.active) return []");
     expect(source).toContain("merged-database-canonical");
-    expect(source).toContain("canonical-defaults-timeout");
-    expect(source).toContain("canonical-defaults-query-error");
+    expect(source).toContain("`canonical-defaults-${navigationFallbackReason}`");
     expect(source).toContain("userPermissions.has(item.permissionKey)");
   });
 
