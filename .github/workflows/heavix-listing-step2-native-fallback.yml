@@ -24,6 +24,7 @@ on:
 
 permissions:
   contents: read
+  issues: read
 
 concurrency:
   group: heavix-listing-step2-native-fallback-${{ github.event.pull_request.number || github.ref }}
@@ -42,19 +43,65 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Derive the exact branch Preview URL
+      - name: Resolve exact deployed Preview URL from Cloudflare PR status
         env:
-          HEAD_REF: ${{ github.head_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PREVIEW_URL_INPUT: ${{ inputs.preview_url }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if [ -n "$PREVIEW_URL_INPUT" ]; then
             echo "HEAVIX_PREVIEW_URL=$PREVIEW_URL_INPUT" >> "$GITHUB_ENV"
-          elif [ -n "$HEAD_REF" ]; then
-            slug="$(printf '%s' "$HEAD_REF" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9-]+/-/g; s/-+/-/g; s/^-//; s/-$//')"
-            test -n "$slug"
-            echo "HEAVIX_EXPECTED_PREVIEW_SLUG=$slug" >> "$GITHUB_ENV"
-            echo "HEAVIX_PREVIEW_URL=https://${slug}-heavix-preview.heavixir.workers.dev" >> "$GITHUB_ENV"
+          elif [ -n "$PR_NUMBER" ] && [ -n "$HEAD_SHA" ]; then
+            node --input-type=module <<'NODE'
+            const repo = process.env.GITHUB_REPOSITORY;
+            const prNumber = process.env.PR_NUMBER;
+            const headSha = process.env.HEAD_SHA;
+            const token = process.env.GITHUB_TOKEN;
+            const headers = {
+              accept: "application/vnd.github+json",
+              authorization: `Bearer ${token}`,
+              "X-GitHub-Api-Version": "2022-11-28",
+            };
+            const commitResponse = await fetch(`https://api.github.com/repos/${repo}/commits/${headSha}`, { headers });
+            if (!commitResponse.ok) throw new Error(`GitHub commit lookup failed: HTTP ${commitResponse.status}`);
+            const commit = await commitResponse.json();
+            const candidates = [headSha.slice(0, 7)];
+            const workflowOnlyCommit = Array.isArray(commit.files)
+              && commit.files.length > 0
+              && commit.files.every((file) => file.filename.startsWith(".github/"));
+            if (workflowOnlyCommit && commit.parents?.[0]?.sha) candidates.push(commit.parents[0].sha.slice(0, 7));
+
+            let resolved = null;
+            for (let attempt = 0; attempt < 42 && !resolved; attempt += 1) {
+              const commentsResponse = await fetch(
+                `https://api.github.com/repos/${repo}/issues/${prNumber}/comments?per_page=100&sort=created&direction=desc`,
+                { headers },
+              );
+              if (!commentsResponse.ok) throw new Error(`GitHub PR comments lookup failed: HTTP ${commentsResponse.status}`);
+              const comments = await commentsResponse.json();
+              const botComments = comments
+                .filter((comment) => comment.user?.login === "cloudflare-workers-and-pages[bot]")
+                .sort((a, b) => Date.parse(b.updated_at ?? b.created_at) - Date.parse(a.updated_at ?? a.created_at));
+              for (const comment of botComments) {
+                const matchedCommit = candidates.find((shortSha) => comment.body?.includes(shortSha));
+                if (!matchedCommit) continue;
+                const preview = comment.body.match(/<a href="(https:\/\/[^"]+-heavix-preview\\.heavixir\\.workers\\.dev)"[^>]*>Preview<\\/a>/i);
+                if (preview) {
+                  resolved = { url: preview[1], commit: matchedCommit };
+                  break;
+                }
+              }
+              if (!resolved) await new Promise((resolve) => setTimeout(resolve, 10_000));
+            }
+            if (!resolved) throw new Error("No deployed Cloudflare Preview URL was found for this PR commit within 7 minutes.");
+            await import("node:fs").then(({ default: fs }) => {
+              fs.appendFileSync(process.env.GITHUB_ENV, `HEAVIX_PREVIEW_URL=${resolved.url}\\n`);
+              fs.appendFileSync(process.env.GITHUB_ENV, `HEAVIX_PREVIEW_COMMIT=${resolved.commit}\\n`);
+            });
+            console.log(`Using deployed HEAVIX Preview ${resolved.url} for commit ${resolved.commit}`);
+            NODE
           else
             echo "HEAVIX_PREVIEW_URL=https://heavix-preview.heavixir.workers.dev" >> "$GITHUB_ENV"
           fi

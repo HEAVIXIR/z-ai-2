@@ -15,22 +15,54 @@ const branchHostPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*-heavix-preview\.heavixir\.w
 if (preview.protocol !== "https:" || (preview.hostname !== stableHost && !branchHostPattern.test(preview.hostname))) {
   throw new Error("Refusing to test outside the approved HEAVIX Preview Worker host.");
 }
-const expectedSlug = process.env.HEAVIX_EXPECTED_PREVIEW_SLUG;
-if (expectedSlug && preview.hostname !== `${expectedSlug}-heavix-preview.heavixir.workers.dev`) {
-  throw new Error("Preview host does not match the pull-request branch slug.");
-}
-
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({
   viewport: { width: 1440, height: 1000 },
   javaScriptEnabled: false,
 });
+// This is a UI-only probe. The listing page middleware requires a non-empty
+// user cookie to render; no authenticated API, mutation, or account data is used.
+await context.addCookies([{
+  name: "heavix-user",
+  value: "listing-wizard-acceptance-probe",
+  url: baseUrl,
+  httpOnly: true,
+  secure: true,
+  sameSite: "Lax",
+}]);
 const page = await context.newPage();
 const errors = [];
 page.on("pageerror", error => errors.push(error.message));
 page.on("console", message => {
   if (message.type() === "error") errors.push(message.text());
 });
+
+// Step 1 must render its transaction options from server data even with
+// JavaScript disabled; a loading shell here is the original multi-minute blocker.
+const step1Target = new URL("/listings/new", baseUrl);
+step1Target.searchParams.set("step", "1");
+const step1Response = await page.goto(step1Target.toString(), { waitUntil: "domcontentloaded", timeout: 30000 });
+if (!step1Response || step1Response.status() !== 200) {
+  throw new Error(`Listing Step 1 did not render: HTTP ${step1Response?.status() ?? "no response"}`);
+}
+const transactionInputs = page.locator('input[name="transactionType"]');
+const transactionTypeCount = await transactionInputs.count();
+const transactionTypes = await transactionInputs.evaluateAll((elements) => elements.map((element) => element.value));
+const missingRequiredTypes = ["SALE", "RENT", "WANTED"].filter((type) => !transactionTypes.includes(type));
+const pickerMarker = page.locator("[data-transaction-type-picker-hydrated]");
+const pickerHydration = await pickerMarker.getAttribute("data-transaction-type-picker-hydrated");
+const transactionTypeError = await page.getByText("دریافت فهرست نوع معامله در حال حاضر ممکن نیست", { exact: false }).count();
+if (transactionTypeCount < 7 || missingRequiredTypes.length || pickerHydration !== "false" || transactionTypeError > 0) {
+  throw new Error("Server-rendered Step 1 transaction types are incomplete: " + JSON.stringify({
+    transactionTypeCount, transactionTypes, missingRequiredTypes, pickerHydration, transactionTypeError,
+  }));
+}
+const step1Report = {
+  status: step1Response.status(),
+  transactionTypeCount,
+  transactionTypes,
+  serverRenderedWithoutJavaScript: true,
+};
 
 const target = new URL("/listings/new", baseUrl);
 target.searchParams.set("step", "2");
@@ -122,6 +154,7 @@ try {
 
   const report = {
     javascriptEnabled: false,
+    step1: step1Report,
     url: page.url(),
     selectedPath: selected,
     nextEnabled: true,
