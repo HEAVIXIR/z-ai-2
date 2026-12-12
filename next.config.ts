@@ -120,7 +120,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: false,
   webpack(config) {
     if (isCloudflareBuild) {
-      config.parallelism = 4;
+      config.parallelism = 2;
       config.experiments = {
         ...config.experiments,
         asyncWebAssembly: true,
