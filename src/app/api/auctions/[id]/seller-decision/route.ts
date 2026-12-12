@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { checkCsrf } from "@/lib/csrf";
 import { readBoundedJson } from "@/lib/read-bounded-json";
-import { logAudit } from "@/lib/audit";
+import { logAuditStrict } from "@/lib/audit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,34 +49,38 @@ export async function POST(request: Request, { params }: Params) {
       return NextResponse.json({ error: "Seller decision has already been recorded" }, { status: 409 });
     }
 
-    const updated = await db.auction.updateMany({
-      where: {
-        id,
-        status: "ENDED",
-        sellerDecision: "PENDING",
-        winnerId: { not: null },
-        listing: { sellerId: seller.id },
-      },
-      data: {
-        sellerDecision: decision,
-        sellerDecisionAt: new Date(),
-        sellerDecisionById: seller.id,
-      },
+    const updated = await db.$transaction(async (tx) => {
+      const result = await tx.auction.updateMany({
+        where: {
+          id,
+          status: "ENDED",
+          sellerDecision: "PENDING",
+          winnerId: { not: null },
+          listing: { sellerId: seller.id },
+        },
+        data: {
+          sellerDecision: decision,
+          sellerDecisionAt: new Date(),
+          sellerDecisionById: seller.id,
+        },
+      });
+      if (result.count !== 1) return false;
+
+      await logAuditStrict({
+        actorId: seller.id,
+        actorType: "USER",
+        action: "marketplace.auction.seller-decision",
+        entityType: "Auction",
+        entityId: id,
+        before: { sellerDecision: "PENDING" },
+        after: { sellerDecision: decision, winnerId: auction.winnerId, winningBid: auction.winningBid?.toString() ?? null },
+        reason: "Seller explicitly accepted or rejected the final sealed offer",
+      }, tx);
+      return true;
     });
-    if (updated.count !== 1) {
+    if (!updated) {
       return NextResponse.json({ error: "Seller decision was already recorded" }, { status: 409 });
     }
-
-    await logAudit({
-      actorId: seller.id,
-      actorType: "USER",
-      action: "marketplace.auction.seller-decision",
-      entityType: "Auction",
-      entityId: id,
-      before: { sellerDecision: "PENDING" },
-      after: { sellerDecision: decision, winnerId: auction.winnerId, winningBid: auction.winningBid.toString() },
-      reason: "Seller explicitly accepted or rejected the final sealed offer",
-    });
 
     return NextResponse.json({
       ok: true,
