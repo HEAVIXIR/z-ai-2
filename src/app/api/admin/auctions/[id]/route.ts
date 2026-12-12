@@ -184,6 +184,9 @@ export async function PATCH(req: Request, { params }: Params) {
     if (finalVisibility === "INVITE_ONLY" && !finalSealedBids) {
       return NextResponse.json({ success: false, error: "private auctions must use sealed bids" }, { status: 400 });
     }
+    if (finalVisibility === "PUBLIC" && finalSealedBids) {
+      return NextResponse.json({ success: false, error: "public auctions cannot use sealed bids" }, { status: 400 });
+    }
     if (finalVisibility === "INVITE_ONLY") {
       const listing = await db.listing.findUnique({ where: { id: existing.listingId }, select: { status: true } });
       if (!listing || listing.status !== "PUBLISHED") {
