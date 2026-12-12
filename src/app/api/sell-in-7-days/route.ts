@@ -7,6 +7,9 @@ import { rateLimit, retryAfterSeconds } from "@/lib/rate-limit";
 import { SELL_IN_7_DAYS_CREATE, SELL_IN_7_DAYS_TRACK } from "@/lib/rate-limit-presets";
 import { getClientIp, rateLimitKey } from "@/lib/request-context";
 import { validateListingAttributeValues } from "@/lib/listing-attributes";
+import { getAsset } from "@/lib/media-service";
+import { readRequestBodyWithinLimit } from "@/lib/request-body-limit";
+import { hashSell7UploadCapabilityToken, isSell7UploadCapabilityToken, SELL7_UPLOAD_MAX_IMAGE_BYTES, SELL7_UPLOAD_MAX_IMAGES } from "@/lib/sell7-upload-grant";
 import {
   createSellIn7DaysTrackingCode,
   toPublicSellIn7DaysTracking,
@@ -86,18 +89,22 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const declaredLength = Number(req.headers.get("content-length") ?? 0);
-  if (Number.isFinite(declaredLength) && declaredLength > 32_768) {
-    return NextResponse.json({ error: "حجم درخواست بیش از حد مجاز است." }, { status: 413 });
+  const declaredLength = req.headers.get("content-length");
+  if (declaredLength !== null) {
+    const declaredBytes = Number(declaredLength);
+    if (!Number.isFinite(declaredBytes) || declaredBytes < 0 || declaredBytes > 32_768) {
+      return NextResponse.json({ error: "حجم درخواست بیش از حد مجاز است." }, { status: 413 });
+    }
   }
 
   let body: any = {};
   try {
-    const rawBody = await req.text();
-    if (new TextEncoder().encode(rawBody).byteLength > 32_768) {
+    // Bound the actual stream even when Content-Length is absent or untrusted.
+    const requestBytes = await readRequestBodyWithinLimit(req, 32_768);
+    if (!requestBytes) {
       return NextResponse.json({ error: "حجم درخواست بیش از حد مجاز است." }, { status: 413 });
     }
-    body = JSON.parse(rawBody);
+    body = JSON.parse(new TextDecoder().decode(requestBytes));
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ error: "ساختار درخواست نامعتبر است." }, { status: 400 });
     }
@@ -205,6 +212,111 @@ export async function POST(req: NextRequest) {
     if (!brand) return NextResponse.json({ error: "برند نامعتبر است." }, { status: 400 });
   }
 
+  const uploadGrantToken =
+    typeof body.uploadGrantToken === "string" ? body.uploadGrantToken : "";
+  const assetIds = Array.isArray(body.assetIds) ? body.assetIds : [];
+  if (
+    !isSell7UploadCapabilityToken(uploadGrantToken) ||
+    assetIds.length < 3 ||
+    assetIds.length > 8 ||
+    assetIds.some((id: unknown) => typeof id !== "string" || !/^[a-f0-9]{24}$/.test(id)) ||
+    new Set(assetIds).size !== assetIds.length
+  ) {
+    return NextResponse.json(
+      { error: "برای ثبت درخواست، ۳ تا ۸ تصویر معتبر لازم است." },
+      { status: 400, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+
+  const tokenHash = hashSell7UploadCapabilityToken(uploadGrantToken);
+  let uploadGrant;
+  try {
+    uploadGrant = await db.sellIn7DaysUploadGrant.findUnique({
+      where: { tokenHash },
+      select: {
+        id: true,
+        tokenHash: true,
+        expiresAt: true,
+        maxUploads: true,
+        uploadCount: true,
+        consumedAt: true,
+        applicationId: true,
+      },
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "بررسی مجوز تصاویر در دسترس نیست." },
+      { status: 503, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+  if (!uploadGrant) {
+    return NextResponse.json({ error: "مجوز تصاویر معتبر نیست." }, { status: 403 });
+  }
+  const grantNow = new Date();
+  if (uploadGrant.consumedAt && uploadGrant.applicationId) {
+    const existingApplication = await db.sellIn7DaysApplication.findUnique({
+      where: { id: uploadGrant.applicationId },
+      select: { trackingCode: true, currentStep: true, status: true },
+    });
+    if (existingApplication) {
+      return NextResponse.json(
+        {
+          ok: true,
+          trackingCode: existingApplication.trackingCode,
+          prepaymentPaid: false,
+          currentStep: existingApplication.currentStep,
+          status: existingApplication.status,
+          idempotent: true,
+        },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    return NextResponse.json({ error: "درخواست متصل به مجوز یافت نشد." }, { status: 409 });
+  }
+  if (uploadGrant.expiresAt.getTime() <= grantNow.getTime()) {
+    return NextResponse.json({ error: "مهلت مجوز تصاویر پایان یافته است." }, { status: 410 });
+  }
+  if (uploadGrant.consumedAt || uploadGrant.applicationId) {
+    return NextResponse.json({ error: "این مجوز قبلاً استفاده شده است." }, { status: 409 });
+  }
+  if (
+    uploadGrant.uploadCount !== assetIds.length ||
+    assetIds.length > Math.min(SELL7_UPLOAD_MAX_IMAGES, uploadGrant.maxUploads)
+  ) {
+    return NextResponse.json(
+      { error: "تعداد تصاویر بارگذاری‌شده با فهرست تصاویر انتخابی مطابقت ندارد." },
+      { status: 409 },
+    );
+  }
+
+  let stagedAssets;
+  try {
+    stagedAssets = await Promise.all(assetIds.map((assetId: string) => getAsset(assetId)));
+  } catch {
+    return NextResponse.json(
+      { error: "بررسی تصاویر در فضای امن ناموفق بود." },
+      { status: 503, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+  if (
+    stagedAssets.some((asset) =>
+      !asset ||
+      asset.status !== "STAGED" ||
+      asset.visibility !== "PRIVATE" ||
+      asset.uploadedBy !== uploadGrant.id ||
+      asset.entityType !== "SellIn7DaysUploadGrant" ||
+      asset.entityId !== uploadGrant.id ||
+      asset.size <= 0 ||
+      asset.size > SELL7_UPLOAD_MAX_IMAGE_BYTES ||
+      !asset.relativePath.includes("/staging/")
+    )
+  ) {
+    return NextResponse.json(
+      { error: "یکی از تصاویر متعلق به این مجوز نیست یا وضعیت امن آن معتبر نیست." },
+      { status: 400, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+
   const prepaymentAmount = await getPrepaymentAmount();
   const trackingCode = await uniqueTrackingCode();
 
@@ -214,30 +326,60 @@ export async function POST(req: NextRequest) {
   const status = "PENDING_PREPAYMENT";
   const currentStep = 1;
 
-  const application = await db.sellIn7DaysApplication.create({
-    data: {
-      trackingCode,
-      sellerName,
-      sellerMobile,
-      sellerEmail,
-      deviceName,
-      categoryId,
-      brandId,
-      modelName,
-      year,
-      workingHours,
-      condition,
-      province,
-      city,
-      expectedPrice,
-      description,
-      attributeValues: JSON.parse(JSON.stringify(attributeValidation.values)),
-      prepaymentPaid,
-      prepaymentAmount,
-      status,
-      currentStep,
-    },
-  });
+  let application;
+  try {
+    application = await db.$transaction(async (tx) => {
+      const created = await tx.sellIn7DaysApplication.create({
+        data: {
+          trackingCode,
+          sellerName,
+          sellerMobile,
+          sellerEmail,
+          deviceName,
+          categoryId,
+          brandId,
+          modelName,
+          year,
+          workingHours,
+          condition,
+          province,
+          city,
+          expectedPrice,
+          description,
+          attributeValues: JSON.parse(JSON.stringify(attributeValidation.values)),
+          mediaAssetIds: assetIds,
+          prepaymentPaid,
+          prepaymentAmount,
+          status,
+          currentStep,
+        },
+      });
+
+      const consumed = await tx.sellIn7DaysUploadGrant.updateMany({
+        where: {
+          id: uploadGrant.id,
+          tokenHash,
+          expiresAt: { gt: grantNow },
+          consumedAt: null,
+          applicationId: null,
+          uploadCount: assetIds.length,
+        },
+        data: { applicationId: created.id, consumedAt: grantNow },
+      });
+      if (consumed.count !== 1) {
+        throw new Error("SELL7_UPLOAD_GRANT_ALREADY_CONSUMED");
+      }
+      return created;
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "SELL7_UPLOAD_GRANT_ALREADY_CONSUMED") {
+      return NextResponse.json(
+        { error: "مجوز تصاویر هم‌زمان در درخواست دیگری مصرف شده است." },
+        { status: 409, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    throw error;
+  }
 
   return NextResponse.json(
     {

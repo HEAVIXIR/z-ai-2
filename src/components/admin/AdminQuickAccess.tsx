@@ -70,18 +70,39 @@ export default function AdminQuickAccess({ quickLinks }: Props) {
   const { nav, loading, error } = useAdminNavigation();
   const transactionItems =
     nav?.groups.find((item) => item.key === "transactions")?.items ?? [];
+  const dealItem = transactionItems.find((item) => item.href === "/admin/resources/deals");
+  const sell7Item = transactionItems.find((item) => item.href === "/admin/sell-in-7-days");
+  const otherTransactionItems = transactionItems.filter((item) => !["/admin/resources/deals", "/admin/sell-in-7-days"].includes(item.href));
   const loadingTransactions = loading;
   const navigationError = Boolean(error);
 
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+    <section aria-label="دسترسی سریع" className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
       <h2 className="mb-4 text-lg font-black text-zinc-900">دسترسی سریع</h2>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {(loadingTransactions || navigationError || transactionItems.length > 0) && (
+        {dealItem && (
+          <Link
+            href={dealItem.href}
+            className="group flex min-h-24 flex-col items-center justify-center gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4 text-center transition hover:border-orange-400 hover:bg-orange-100"
+          >
+            <Handshake className="h-6 w-6 text-orange-600" />
+            <span className="text-xs font-bold text-zinc-800 group-hover:text-orange-700">{dealItem.titleFa}</span>
+          </Link>
+        )}
+        {sell7Item && (
+          <Link
+            href={sell7Item.href}
+            className="group flex min-h-24 flex-col items-center justify-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-center transition hover:border-emerald-400 hover:bg-emerald-100"
+          >
+            <Activity className="h-6 w-6 text-emerald-600" />
+            <span className="text-xs font-bold text-zinc-800 group-hover:text-emerald-700">{sell7Item.titleFa}</span>
+          </Link>
+        )}
+        {(loadingTransactions || navigationError || otherTransactionItems.length > 0) && (
           <details className="group col-span-2 overflow-hidden rounded-xl border border-orange-200 bg-orange-50/60">
             <summary className="flex min-h-24 cursor-pointer list-none items-center justify-center gap-3 p-4 text-center marker:hidden">
               <Handshake className="h-7 w-7 shrink-0 text-orange-600" />
-              <span className="text-sm font-black text-zinc-800">معاملات</span>
+              <span className="text-sm font-black text-zinc-800">ابزارهای معاملاتی</span>
               {loadingTransactions ? (
                 <Loader2 className="h-4 w-4 animate-spin text-orange-600" />
               ) : (
@@ -98,7 +119,7 @@ export default function AdminQuickAccess({ quickLinks }: Props) {
                 <p className="text-center text-xs text-zinc-500">در حال دریافت دسترسی‌های مجاز…</p>
               ) : (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {transactionItems.map((item) => {
+                  {otherTransactionItems.map((item) => {
                     const Icon = TRANSACTION_ICONS[item.href] ?? FolderTree;
                     return (
                       <Link

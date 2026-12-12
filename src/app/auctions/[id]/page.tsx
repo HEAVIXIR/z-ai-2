@@ -2,6 +2,8 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
+import { hasPermission } from "@/lib/rbac";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import AuctionDetailClient from "./AuctionDetailClient";
@@ -22,12 +24,13 @@ export default async function AuctionDetailPage({ params }: Args) {
   const { id } = await params;
 
   const [auction, headerCats] = await Promise.all([
-    db.auction.findUnique({
-      where: { id },
+    db.auction.findFirst({
+      where: { id, listing: { status: "PUBLISHED" } },
       include: {
         listing: {
           select: {
             id: true,
+            sellerId: true,
             slug: true,
             title: true,
             shortDesc: true,
@@ -65,6 +68,26 @@ export default async function AuctionDetailPage({ params }: Args) {
 
   if (!auction || auction.status === "CANCELLED") notFound();
 
+  const viewer = await getCurrentUser();
+  const isAdmin = viewer ? await hasPermission(viewer.id, "auction.read") : false;
+  const isSeller = Boolean(viewer && viewer.id === auction.listing.sellerId);
+  const validInvite = viewer && auction.visibility === "INVITE_ONLY"
+    ? await db.auctionInvite.findFirst({
+        where: {
+          auctionId: auction.id,
+          userId: viewer.id,
+          status: { in: ["INVITED", "ACCEPTED"] },
+          expiresAt: { gt: new Date() },
+        },
+        select: { id: true },
+      })
+    : null;
+  if (auction.visibility === "INVITE_ONLY" && !isAdmin && !isSeller && !validInvite) notFound();
+
+  const canViewSealedBids = isAdmin || (isSeller && auction.status === "ENDED");
+  const bidsVisible = !auction.sealedBids || canViewSealedBids;
+  const visibleBids = bidsVisible ? auction.bids : [];
+
   const now = new Date();
   const liveStatus =
     auction.status === "ENDED"
@@ -75,12 +98,12 @@ export default async function AuctionDetailPage({ params }: Args) {
           ? "ENDED"
           : "LIVE";
 
-  const highestBid = auction.bids[0]?.amount ?? null;
+  const highestBid = bidsVisible ? auction.bids[0]?.amount ?? null : null;
   const currentBid = highestBid ?? auction.startPrice;
-  const minimumNextBid = currentBid + auction.minIncrement;
+  const minimumNextBid = auction.sealedBids ? auction.startPrice : currentBid + auction.minIncrement;
 
   // Mask bidder names in history (except for the leading bid).
-  const bidsMasked = auction.bids.map((b, idx) => ({
+  const bidsMasked = visibleBids.map((b, idx) => ({
     id: b.id,
     bidderName:
       idx === 0 || liveStatus === "ENDED"
@@ -103,12 +126,15 @@ export default async function AuctionDetailPage({ params }: Args) {
     endDate: auction.endDate.toISOString(),
     status: auction.status,
     liveStatus,
-    winningBid: auction.winningBid ? auction.winningBid.toString() : null,
-    winnerName: auction.winnerName,
+    winningBid: bidsVisible && auction.winningBid ? auction.winningBid.toString() : null,
+    winnerName: bidsVisible ? auction.winnerName : null,
     inspectionReport: auction.inspectionReport,
     currentBid: currentBid.toString(),
     minimumNextBid: minimumNextBid.toString(),
-    bidCount: auction._count.bids,
+    bidCount: bidsVisible ? auction._count.bids : 0,
+    sealedBids: auction.sealedBids,
+    sellerDecision: auction.sellerDecision,
+    canSellerDecide: isSeller && auction.status === "ENDED" && Boolean(auction.winnerId) && auction.sellerDecision === "PENDING",
     bids: bidsMasked,
     listing: {
       ...auction.listing,

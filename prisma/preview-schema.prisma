@@ -1094,6 +1094,11 @@ model Auction {
   endDate       DateTime
   // status
   status        String    @default("SCHEDULED") // SCHEDULED | LIVE | ENDED | CANCELLED
+  visibility    String    @default("PUBLIC") // PUBLIC | INVITE_ONLY
+  sealedBids    Boolean   @default(false)
+  sellerDecision String   @default("PENDING") // PENDING | ACCEPTED | REJECTED
+  sellerDecisionAt DateTime?
+  sellerDecisionById String?
   winnerId      String?
   winnerName    String?
   winningBid    BigInt?
@@ -1104,7 +1109,27 @@ model Auction {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   bids          AuctionBid[]
+  invites       AuctionInvite[]
   @@index([status])
+  @@index([visibility, status, endDate])
+}
+
+model AuctionInvite {
+  id          String   @id @default(cuid())
+  auctionId   String
+  auction     Auction  @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation("AuctionInviteUser", fields: [userId], references: [id], onDelete: Cascade)
+  companyId   String?
+  company     Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  invitedById String?
+  status      String   @default("INVITED") // INVITED | ACCEPTED | REVOKED | EXPIRED
+  expiresAt   DateTime
+  respondedAt DateTime?
+  createdAt   DateTime @default(now())
+  @@unique([auctionId, userId])
+  @@index([userId, status, expiresAt])
+  @@index([auctionId, status])
 }
 
 model AuctionBid {
@@ -1422,6 +1447,7 @@ model Company {
   reviews        Review[]
   memberships    CompanyMembership[]
   invitations    CompanyInvitation[]
+  auctionInvites AuctionInvite[]
 }
 
 // ════════════════════════════════════════════════════════════
@@ -1796,6 +1822,7 @@ model User {
   rfqs              RFQ[] @relation("UserRFQs")
   rfqQuotes         RFQQuote[] @relation("UserRFQQuotes")
   auctionBids       AuctionBid[] @relation("UserAuctionBids")
+  auctionInvites    AuctionInvite[] @relation("AuctionInviteUser")
   companyClaims     CompanyClaim[] @relation("UserCompanyClaims")
   sessions       Session[]
   verificationCodes VerificationCode[]
@@ -2311,6 +2338,8 @@ model SellIn7DaysApplication {
   attributeValues  Json?
   listingId        String?
   listing          Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  mediaAssetIds    Json?
+  uploadGrant      SellIn7DaysUploadGrant?
   sellerName       String
   sellerMobile     String
   sellerEmail      String?
@@ -2328,7 +2357,7 @@ model SellIn7DaysApplication {
   prepaymentPaid   Boolean  @default(false)
   prepaymentAmount BigInt?
   status           String   @default("PENDING_PREPAYMENT") // PENDING_PREPAYMENT | PREPAYMENT_PAID | INSPECTION_SCHEDULED | INSPECTED | VALUATION_DONE | LISTED | SOLD | CANCELLED
-  currentStep      Int      @default(1) // 1-4
+  currentStep      Int      @default(1) // 1-5
   inspectionDate   DateTime?
   valuationPrice   BigInt?
   salePrice        BigInt?
@@ -2345,6 +2374,21 @@ model SellIn7DaysApplication {
 // PRICE ESTIMATION ENGINE (HEAVIX-PRICE-ESTIMATION-SPEC-V1.0)
 // PRICE-ENGINE task — additive, server-only via src/lib/price-engine.ts
 // ════════════════════════════════════════════════════════════
+
+model SellIn7DaysUploadGrant {
+  id            String   @id @default(cuid())
+  tokenHash     String   @unique
+  expiresAt     DateTime
+  maxUploads    Int      @default(8)
+  uploadCount   Int      @default(0)
+  applicationId String?  @unique
+  application   SellIn7DaysApplication? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  consumedAt    DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([expiresAt, consumedAt])
+}
 
 model PriceObservation {
   id              String   @id @default(cuid())
