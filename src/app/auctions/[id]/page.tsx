@@ -24,8 +24,8 @@ export default async function AuctionDetailPage({ params }: Args) {
   const { id } = await params;
 
   const [auction, headerCats] = await Promise.all([
-    db.auction.findUnique({
-      where: { id },
+    db.auction.findFirst({
+      where: { id, listing: { status: "PUBLISHED" } },
       include: {
         listing: {
           select: {
