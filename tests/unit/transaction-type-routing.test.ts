@@ -10,6 +10,7 @@ import {
   normalizeDemandIntent,
   requiresListingImage,
   requiresListingPrice,
+  minImagesForTransactionType,
 } from "@/lib/transaction-type-routing";
 
 describe("HEAVIX V1.1 transaction routing", () => {
@@ -148,5 +149,25 @@ describe("fail-closed demand-intent validation (API boundary)", () => {
     for (const legacy of ["WANTED", "QUOTE", "AUCTION", "SERVICE_OFFER"]) {
       expect(isValidDemandIntent(legacy)).toBe(false);
     }
+  });
+});
+
+describe("listing image minimum compatibility", () => {
+  it("preserves the established one-image minimum for SALE, RENT and AUCTION", () => {
+    expect(minImagesForTransactionType("SALE")).toBe(1);
+    expect(minImagesForTransactionType("RENT")).toBe(1);
+    expect(minImagesForTransactionType("AUCTION")).toBe(1);
+  });
+
+  it("requires no listing images for dedicated request and service flows", () => {
+    for (const key of ["WANTED", "QUOTE", "SERVICE_REQUEST", "SERVICE_OFFER"]) {
+      expect(minImagesForTransactionType(key)).toBe(0);
+    }
+  });
+
+  it("normalizes transaction keys and treats unknown values as zero", () => {
+    expect(minImagesForTransactionType(" sale ")).toBe(1);
+    expect(minImagesForTransactionType("unknown")).toBe(0);
+    expect(minImagesForTransactionType("")).toBe(0);
   });
 });
