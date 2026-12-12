@@ -5,6 +5,11 @@ import { getListingTaxonomy } from "@/lib/listing-taxonomy";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// Taxonomy is public and shared by every visitor. Keep the Worker off the hot
+// path for repeat requests while bounding edge staleness to one minute.
+const PUBLIC_TAXONOMY_CACHE_CONTROL =
+  "public, max-age=0, s-maxage=60, stale-while-revalidate=300";
+
 /* ============================================================
    GET /api/taxonomy — unified public Taxonomy V1.2 endpoint.
 
@@ -285,7 +290,7 @@ export async function GET(req: Request) {
 
       return NextResponse.json(
         { catalogRoots },
-        { headers: { "Cache-Control": "no-store, max-age=0" } },
+        { headers: { "Cache-Control": PUBLIC_TAXONOMY_CACHE_CONTROL } },
       );
     }
 
@@ -295,7 +300,7 @@ export async function GET(req: Request) {
     if (new URL(req.url).searchParams.get("scope") === "listing") {
       const data = await getListingTaxonomy();
       return NextResponse.json(data, {
-        headers: { "Cache-Control": "no-store, max-age=0" },
+        headers: { "Cache-Control": PUBLIC_TAXONOMY_CACHE_CONTROL },
       });
     }
 
@@ -304,7 +309,7 @@ export async function GET(req: Request) {
     // and transaction options for up to five minutes.
     const data = await buildPayload();
     return NextResponse.json(data, {
-      headers: { "Cache-Control": "no-store, max-age=0" },
+      headers: { "Cache-Control": PUBLIC_TAXONOMY_CACHE_CONTROL },
     });
   } catch (err: any) {
     return NextResponse.json(

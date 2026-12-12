@@ -23,6 +23,13 @@ describe("header taxonomy query contract", () => {
     expect(route).toContain("return NextResponse.json(\n        { catalogRoots }");
   });
 
+  it("uses a short shared edge cache for public taxonomy scopes", () => {
+    const route = read("src/app/api/taxonomy/route.ts");
+    expect(route).toContain("PUBLIC_TAXONOMY_CACHE_CONTROL");
+    expect(route).toContain("public, max-age=0, s-maxage=60, stale-while-revalidate=300");
+    expect(route.match(/PUBLIC_TAXONOMY_CACHE_CONTROL/g)?.length).toBe(4);
+  });
+
   it("does not fetch transaction, service or industry tables in the header scope", () => {
     const route = read("src/app/api/taxonomy/route.ts");
     const start = route.indexOf('searchParams.get("scope") === "header"');
