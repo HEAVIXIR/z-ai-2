@@ -110,7 +110,7 @@ export default function TransactionTypePicker({
     setTypes([]);
     (async () => {
       try {
-        const res = await fetch("/api/transaction-types", { cache: "no-store", signal: controller.signal });
+        const res = await fetch("/api/transaction-types", { cache: "default", signal: controller.signal });
         if (!res.ok) throw new Error("transaction types unavailable");
         const data = (await res.json()) as { types: TransactionTypeOption[] };
         if (!alive) return;
