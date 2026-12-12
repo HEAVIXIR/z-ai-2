@@ -7,9 +7,13 @@
  * The suite is skipped unless DATABASE_URL points to a PostgreSQL test database.
  * It creates isolated fixtures and removes them in afterAll; it never runs migrations.
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+const { mockGetCurrentUser } = vi.hoisted(() => ({ mockGetCurrentUser: vi.fn() }));
+vi.mock("@/lib/auth", () => ({ getCurrentUser: mockGetCurrentUser }));
+vi.mock("@/lib/csrf", () => ({ checkCsrf: () => true }));
 import { db } from "@/lib/db";
-import { placeBid } from "@/lib/auction-service";
+import { endAuction, placeBid } from "@/lib/auction-service";
+import { POST as sellerDecisionPost } from "@/app/api/auctions/[id]/seller-decision/route";
 
 const RUN =
   process.env.DATABASE_URL?.startsWith("postgresql://") ||
@@ -91,6 +95,7 @@ describe.skipIf(!RUN)("real PostgreSQL auction bid concurrency", () => {
     uninvited = await createUser("Uninvited");
     publicAuctionId = await createAuction(seller.id, "PUBLIC");
     sealedAuctionId = await createAuction(seller.id, "INVITE_ONLY", true);
+    auditEntityIds.push(sealedAuctionId);
 
     const expiresAt = new Date(Date.now() + 60 * 60_000);
     await db.auctionInvite.createMany({
@@ -177,6 +182,51 @@ describe.skipIf(!RUN)("real PostgreSQL auction bid concurrency", () => {
     expect(bids.find((bid) => bid.bidderId === bidderA.id)?.amount).toBe(1_500n);
     expect(bids.find((bid) => bid.bidderId === bidderB.id)?.amount).toBe(1_400n);
     expect(bids.every((bid) => !bid.isWinning)).toBe(true);
+  });
+
+  it("requires the seller's explicit decision after a private auction ends and never creates a deal automatically", async () => {
+    const makeRequest = (decision: "ACCEPTED" | "REJECTED") =>
+      new Request(`https://heavix.test/api/auctions/${sealedAuctionId}/seller-decision`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ decision }),
+      });
+    const params = { params: Promise.resolve({ id: sealedAuctionId }) };
+
+    mockGetCurrentUser.mockResolvedValue({ id: seller.id });
+    const beforeEnd = await sellerDecisionPost(makeRequest("ACCEPTED"), params);
+    expect(beforeEnd.status).toBe(409);
+
+    await db.auction.update({
+      where: { id: sealedAuctionId },
+      data: { endDate: new Date(Date.now() - 1_000) },
+    });
+    await endAuction(sealedAuctionId, seller.id);
+
+    const ended = await db.auction.findUnique({
+      where: { id: sealedAuctionId },
+      select: { status: true, sellerDecision: true, winnerId: true, winningBid: true },
+    });
+    expect(ended?.status).toBe("ENDED");
+    expect(ended?.sellerDecision).toBe("PENDING");
+    expect(ended?.winnerId).toBeTruthy();
+    expect(ended?.winningBid).toBe(1_500n);
+    expect(await db.deal.count({ where: { listingId: listingIds[1] } })).toBe(0);
+
+    mockGetCurrentUser.mockResolvedValue({ id: bidderA.id });
+    const nonSeller = await sellerDecisionPost(makeRequest("ACCEPTED"), params);
+    expect(nonSeller.status).toBe(403);
+
+    mockGetCurrentUser.mockResolvedValue({ id: seller.id });
+    const accepted = await sellerDecisionPost(makeRequest("ACCEPTED"), params);
+    expect(accepted.status).toBe(200);
+    const finalAuction = await db.auction.findUnique({
+      where: { id: sealedAuctionId },
+      select: { sellerDecision: true, sellerDecisionById: true },
+    });
+    expect(finalAuction?.sellerDecision).toBe("ACCEPTED");
+    expect(finalAuction?.sellerDecisionById).toBe(seller.id);
+    expect(await db.deal.count({ where: { listingId: listingIds[1] } })).toBe(0);
   });
 
   it("rejects a bidder who has no valid invitation to a private auction", async () => {
