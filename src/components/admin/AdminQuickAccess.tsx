@@ -70,6 +70,8 @@ export default function AdminQuickAccess({ quickLinks }: Props) {
   const { nav, loading, error } = useAdminNavigation();
   const transactionItems =
     nav?.groups.find((item) => item.key === "transactions")?.items ?? [];
+  const sell7Item = transactionItems.find((item) => item.href === "/admin/sell-in-7-days");
+  const otherTransactionItems = transactionItems.filter((item) => item.href !== "/admin/sell-in-7-days");
   const loadingTransactions = loading;
   const navigationError = Boolean(error);
 
@@ -84,7 +86,16 @@ export default function AdminQuickAccess({ quickLinks }: Props) {
           <Handshake className="h-6 w-6 text-orange-600" />
           <span className="text-xs font-bold text-zinc-800 group-hover:text-orange-700">معاملات</span>
         </Link>
-        {(loadingTransactions || navigationError || transactionItems.length > 0) && (
+        {sell7Item && (
+          <Link
+            href={sell7Item.href}
+            className="group flex min-h-24 flex-col items-center justify-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-center transition hover:border-emerald-400 hover:bg-emerald-100"
+          >
+            <Activity className="h-6 w-6 text-emerald-600" />
+            <span className="text-xs font-bold text-zinc-800 group-hover:text-emerald-700">{sell7Item.titleFa}</span>
+          </Link>
+        )}
+        {(loadingTransactions || navigationError || otherTransactionItems.length > 0) && (
           <details className="group col-span-2 overflow-hidden rounded-xl border border-orange-200 bg-orange-50/60">
             <summary className="flex min-h-24 cursor-pointer list-none items-center justify-center gap-3 p-4 text-center marker:hidden">
               <Handshake className="h-7 w-7 shrink-0 text-orange-600" />
@@ -105,7 +116,7 @@ export default function AdminQuickAccess({ quickLinks }: Props) {
                 <p className="text-center text-xs text-zinc-500">در حال دریافت دسترسی‌های مجاز…</p>
               ) : (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {transactionItems.map((item) => {
+                  {otherTransactionItems.map((item) => {
                     const Icon = TRANSACTION_ICONS[item.href] ?? FolderTree;
                     return (
                       <Link
