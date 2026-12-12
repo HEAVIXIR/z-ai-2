@@ -14,7 +14,12 @@ describe("Issue #534 campaign and admin dashboard contract", () => {
     );
     expect(quickAccess).toContain('aria-label="دسترسی سریع"');
     expect(quickAccess).toContain('"/admin/sell-in-7-days": Activity');
-    expect(quickAccess).toContain("{transactionItems.map");
+    expect(quickAccess).toContain('const sell7Item = transactionItems.find((item) => item.href === "/admin/sell-in-7-days")');
+    expect(quickAccess).toContain("href={sell7Item.href}");
+    expect(quickAccess).toContain("{otherTransactionItems.map");
+    expect(quickAccess.indexOf('href="/admin/resources/deals"')).toBeLessThan(
+      quickAccess.indexOf("{sell7Item &&"),
+    );
     expect(navigation).toContain("key: 'transactions'");
     expect(navigation).toContain("{ titleFa: 'فروش در ۷ روز', href: '/admin/sell-in-7-days', permissionKey: 'listing.read' }");
   });
