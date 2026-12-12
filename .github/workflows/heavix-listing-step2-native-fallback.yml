@@ -97,6 +97,7 @@ jobs:
                 "tsconfig.worker.json"].includes(filename);
             let expectedSha = headSha;
             let cursor = headSha;
+            const acceptableShas = [];
             for (let depth = 0; depth < 20 && cursor; depth += 1) {
               const response = await fetch(
                 `https://api.github.com/repos/${repo}/commits/${cursor}`,
@@ -106,8 +107,10 @@ jobs:
               const commit = await response.json();
               if ((commit.files || []).some((file) => isBuildRelevant(file.filename))) {
                 expectedSha = commit.sha;
+                acceptableShas.push(commit.sha);
                 break;
               }
+              acceptableShas.push(commit.sha);
               cursor = commit.parents?.[0]?.sha;
             }
             console.log(`Expected runtime build commit: ${expectedSha}`);
@@ -116,9 +119,9 @@ jobs:
               const builds = await cloudflareApi(
                 `/accounts/${accountId}/builds/workers/${scriptTag}/builds?page=1&per_page=100`,
               );
-              const matchingBuilds = builds.filter((item) =>
-                item.build_trigger_metadata?.commit_hash === expectedSha
-              );
+              const matchingBuilds = builds
+                .filter((item) => acceptableShas.includes(item.build_trigger_metadata?.commit_hash))
+                .sort((a, b) => Date.parse(b.created_on) - Date.parse(a.created_on));
               for (const build of matchingBuilds) {
                 if (build.status === "stopped" && build.build_outcome === "fail") {
                   throw new Error(`Cloudflare Preview build ${build.build_uuid} failed for ${expectedSha.slice(0, 7)}.`);
@@ -162,9 +165,9 @@ jobs:
                             || url.hostname.endsWith("-heavix-preview.heavixir.workers.dev"));
                       } catch { return false; }
                     });
-                    if (typeof tag === "string" && tag.length >= 7
-                      && (expectedSha.startsWith(tag) || tag.startsWith(expectedSha.slice(0, 7)))
-                      && previewUrl) {
+                    const tagMatchesRuntime = typeof tag === "string" && tag.length >= 7
+                      && acceptableShas.some((sha) => sha.startsWith(tag) || tag.startsWith(sha.slice(0, 7)));
+                    if (tagMatchesRuntime && previewUrl) {
                       resolved = { url: previewUrl, commit: expectedSha };
                       break;
                     }
