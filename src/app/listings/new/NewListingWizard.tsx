@@ -16,7 +16,7 @@ import AttributeFields, {
   getCachedAttributes,
 } from "@/components/listings/AttributeFields";
 import { toFa, toEnDigits } from "@/lib/format";
-import { isRequestTransactionType } from "@/lib/transaction-type-routing";
+import { isRequestTransactionType, minImagesForTransactionType } from "@/lib/transaction-type-routing";
 import { BRAND_STATUS_LABELS } from "@/lib/brand-labels";
 import type { ListingTaxonomyPayload } from "@/lib/listing-taxonomy";
 import {
@@ -734,14 +734,14 @@ export default function NewListingWizard({
         // (previously the string "0" was truthy and passed gating, only to be
         // rejected by the server at submit time).
         const rentPriceOk = Boolean(form.price) && /^\d+$/.test(digitsOnly(form.price)) && BigInt(digitsOnly(form.price) || "0") > 0n;
-        return Boolean(rentPriceOk && form.rentalPeriod && images.length >= 1);
+        return Boolean(rentPriceOk && form.rentalPeriod && images.length >= minImagesForTransactionType(transactionType));
       }
       if (isAuction) {
         // H.2.4d (P1 fix): mirror the server-side auction sanity checks
         // client-side (startPrice>0, minIncrement>0, reservePrice>=startPrice,
         // endDate>startDate, startDate not far in the past) so the user gets
         // inline feedback instead of a submit-time 400.
-        if (!(form.price && auction.minIncrement && auction.startDate && auction.endDate && images.length >= 1)) return false;
+        if (!(form.price && auction.minIncrement && auction.startDate && auction.endDate && images.length >= minImagesForTransactionType(transactionType))) return false;
         const startPrice = BigInt(digitsOnly(form.price) || "0");
         const minInc = BigInt(digitsOnly(auction.minIncrement) || "0");
         if (startPrice <= 0n || minInc <= 0n) return false;
@@ -760,7 +760,7 @@ export default function NewListingWizard({
       // SALE (default): price must be a positive integer string ("0" is not
       // a valid price). See H.2.4d for the rationale.
       const salePriceOk = Boolean(form.price) && /^\d+$/.test(digitsOnly(form.price)) && BigInt(digitsOnly(form.price) || "0") > 0n;
-      return Boolean(salePriceOk && images.length >= 1);
+      return Boolean(salePriceOk && images.length >= minImagesForTransactionType(transactionType));
     }
     return true;
   };
