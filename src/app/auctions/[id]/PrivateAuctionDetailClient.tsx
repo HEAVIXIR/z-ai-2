@@ -35,7 +35,7 @@ export default function PrivateAuctionDetailClient({
     event.preventDefault();
     setError(null);
     setSuccess(null);
-    const normalized = amount.replace(/[^\\d]/g, "");
+    const normalized = amount.replace(/[^\d]/g, "");
     if (!normalized || BigInt(normalized) <= 0n) {
       setError("مبلغ پیشنهاد معتبر نیست.");
       return;
@@ -156,7 +156,7 @@ export default function PrivateAuctionDetailClient({
                 inputMode="numeric"
                 dir="ltr"
                 value={amount}
-                onChange={(event) => setAmount(event.target.value.replace(/[^\\d]/g, ""))}
+                onChange={(event) => setAmount(event.target.value.replace(/[^\d]/g, ""))}
                 className="mt-2 h-12 w-full rounded-xl border border-zinc-200 px-3 text-left text-base font-bold text-zinc-900 outline-none focus:border-violet-500"
                 placeholder="مبلغ پیشنهادی"
                 disabled={submitting}
