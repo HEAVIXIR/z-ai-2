@@ -60,7 +60,8 @@ describe("Step 2 category picker native SSR", () => {
   it("server pre-fetches taxonomy", () => {
     const page = read("src/app/listings/new/page.tsx");
     expect(page).toContain("getListingTaxonomy");
-    expect(page).toContain("getListingCategoryPath");
+    expect(page).toContain("resolveListingCategoryPath");
+    expect(page).toContain("resolveListingCategoryPath(requestedTaxonomy, requestedCategoryPath, expectedLayer)");
     expect(page).toContain("wantsCategoryStep");
   });
 
