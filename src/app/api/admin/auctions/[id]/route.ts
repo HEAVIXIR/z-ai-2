@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { checkCsrf } from "@/lib/csrf";
 import { parseBig } from "@/lib/api-helpers";
-import { logAudit } from "@/lib/audit";
+import { logAuditStrict } from "@/lib/audit";
 import { hasPermission } from "@/lib/rbac";
 import { endAuction } from "@/lib/auction-service";
 import { readBoundedJson } from "@/lib/read-bounded-json";
@@ -232,28 +232,27 @@ export async function PATCH(req: Request, { params }: Params) {
       );
     }
 
-    const updated = await db.auction.update({
-      where: { id },
-      data,
-      include: {
-        listing: { select: { id: true, title: true, slug: true, price: true } },
-        _count: { select: { bids: true } },
-      },
-    });
-
-    try {
-      await logAudit({
+    const updated = await db.$transaction(async (tx) => {
+      const row = await tx.auction.update({
+        where: { id },
+        data,
+        include: {
+          listing: { select: { id: true, title: true, slug: true, price: true } },
+          _count: { select: { bids: true } },
+        },
+      });
+      await logAuditStrict({
+        actorId: sessionUser.id,
         actorType: "ADMIN",
         action: "auction.update",
         entityType: "Auction",
         entityId: id,
         before: serialize(existing),
-        after: serialize(updated),
+        after: serialize(row),
         reason: `ویرایش مزایده${data.status ? ` / تغییر وضعیت به ${data.status}` : ""}`,
-      });
-    } catch {
-      /* non-fatal */
-    }
+      }, tx);
+      return row;
+    });
 
     return NextResponse.json({
       success: true,
@@ -306,13 +305,13 @@ export async function DELETE(req: Request, { params }: Params) {
         data: { status: "CANCELLED" },
       });
       if (result.count !== 1) throw new Error("AUCTION_NOT_CANCELLABLE");
-      await tx.auctionInvite.updateMany({ where: { auctionId: id, status: "INVITED" }, data: { status: "REVOKED" } });
-      return tx.auction.findUnique({ where: { id } });
-    });
-    if (!cancelled) return NextResponse.json({ success: false, error: "Auction not found" }, { status: 404 });
-
-    try {
-      await logAudit({
+      await tx.auctionInvite.updateMany({
+        where: { auctionId: id, status: "INVITED" },
+        data: { status: "REVOKED" },
+      });
+      const row = await tx.auction.findUnique({ where: { id } });
+      if (!row) throw new Error("AUCTION_NOT_CANCELLABLE");
+      await logAuditStrict({
         actorId: sessionUser.id,
         actorType: "ADMIN",
         action: "auction.cancel",
@@ -321,10 +320,9 @@ export async function DELETE(req: Request, { params }: Params) {
         before: { status: existing.status, inviteCount: existing._count.invites },
         after: { status: "CANCELLED" },
         reason: "مزایده لغو شد؛ پیشنهادها و سوابق حفظ شدند.",
-      });
-    } catch {
-      /* non-fatal */
-    }
+      }, tx);
+      return row;
+    });
 
     return NextResponse.json({ success: true, status: "CANCELLED" });
   } catch (err: any) {
