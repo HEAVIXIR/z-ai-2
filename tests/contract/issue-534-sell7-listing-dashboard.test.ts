@@ -10,6 +10,7 @@ describe("Issue #534 campaign and admin dashboard contract", () => {
     const navigation = read("src/lib/admin/navigation-defaults.ts");
     expect(quickAccess).toContain('const dealItem = transactionItems.find((item) => item.href === "/admin/resources/deals")');
     expect(quickAccess).toContain("href={dealItem.href}");
+    expect(quickAccess).toContain(">معاملات</span>");
     expect(quickAccess.indexOf("{dealItem &&")).toBeLessThan(
       quickAccess.indexOf("{sell7Item &&"),
     );
