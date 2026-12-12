@@ -8,8 +8,14 @@
  * It creates isolated fixtures and removes them in afterAll; it never runs migrations.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-const { mockGetCurrentUser } = vi.hoisted(() => ({ mockGetCurrentUser: vi.fn() }));
-vi.mock("@/lib/auth", () => ({ getCurrentUser: mockGetCurrentUser }));
+const { mockGetCurrentUser, mockGetCurrentUserId } = vi.hoisted(() => ({
+  mockGetCurrentUser: vi.fn(),
+  mockGetCurrentUserId: vi.fn(),
+}));
+vi.mock("@/lib/auth", () => ({
+  getCurrentUser: mockGetCurrentUser,
+  getCurrentUserId: mockGetCurrentUserId,
+}));
 vi.mock("@/lib/csrf", () => ({ checkCsrf: () => true }));
 import { db } from "@/lib/db";
 import { endAuction, placeBid } from "@/lib/auction-service";
