@@ -92,11 +92,11 @@ describe('F-03 Behavioral: Full runtime-build.sh with real project', () => {
     const buildDir = mkdtempSync(join(tmpdir(), 'heavix-real-build-'));
 
     try {
+      const env = { ...process.env };
+      delete env.PROJECT_DIR;
+      env.BUILD_DIR = buildDir;
       const result = spawnSync('bash', [SCRIPT_PATH], {
-        env: {
-          ...process.env,
-          BUILD_DIR: buildDir,
-        },
+        env,
         encoding: 'utf8',
         timeout: 60_000,
       });
