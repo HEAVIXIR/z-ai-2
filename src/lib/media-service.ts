@@ -42,6 +42,7 @@ const ALLOWED_ENTITY_TYPES = new Set([
   "Page",
   "Store",
   "Generic",
+  "SellIn7DaysUploadGrant",
 ]);
 
 export type MediaVisibility = "PUBLIC" | "PRIVATE";
@@ -187,6 +188,8 @@ async function readAllAssets(limit = 1000): Promise<MediaAsset[]> {
 export interface UploadAssetInput {
   /** Raw uploaded bytes; callers enforce request limits before allocating. */
   file: Buffer;
+  /** Optional caller-provided 24-hex ID for safe retry of a capability upload. */
+  assetId?: string;
   uploadedBy: string | null;
   entityType?: string;
   entityId?: string;
@@ -195,6 +198,8 @@ export interface UploadAssetInput {
   /** Admin-managed assets are public; seller uploads must explicitly be private. */
   visibility?: MediaVisibility;
   actorType?: AuditActorType;
+  /** Optional audit principal override for capability-owned assets (e.g. anonymous grants). */
+  auditActorId?: string | null;
   /** Maximum durable optimized object size, derived server-side from the user's plan. */
   maxOutputBytes?: number;
 }
@@ -236,7 +241,10 @@ export async function uploadAsset(input: UploadAssetInput): Promise<UploadAssetR
     return { ok: false, ...classifyImageProcessingError(error) };
   }
 
-  const assetId = randomAssetId();
+  const assetId = input.assetId ?? randomAssetId();
+  if (!/^[a-f0-9]{24}$/.test(assetId)) {
+    return { ok: false, code: "MEDIA_FILE_INVALID", error: "شناسه رسانه نامعتبر است." };
+  }
   const safeName = sanitizeFilename(optimized.ext);
   const storedAt = new Date();
   const visibility: MediaVisibility = input.visibility === "PRIVATE" ? "PRIVATE" : "PUBLIC";
@@ -295,7 +303,7 @@ export async function uploadAsset(input: UploadAssetInput): Promise<UploadAssetR
 
   try {
     await logAuditStrict({
-      actorId: input.uploadedBy ?? null,
+      actorId: input.auditActorId !== undefined ? input.auditActorId : input.uploadedBy ?? null,
       actorType: input.actorType ?? (input.uploadedBy ? "USER" : "SYSTEM"),
       action: "media.upload",
       entityType: "MediaAsset",

@@ -97,6 +97,22 @@ export const SELL_IN_7_DAYS_TRACK: RateLimitPreset = {
   label: "sell-in-7-days-track",
 };
 
+/** Sell7 upload capability creation — 3 grants per hour per IP. */
+export const SELL_IN_7_DAYS_UPLOAD_INTENT: RateLimitPreset = {
+  limit: 3,
+  windowMs: HOUR,
+  scope: "ip",
+  label: "sell-in-7-days-upload-intent",
+};
+
+/** Sell7 private B2 image uploads/deletes — 24 operations per hour per IP. */
+export const SELL_IN_7_DAYS_UPLOAD: RateLimitPreset = {
+  limit: 24,
+  windowMs: HOUR,
+  scope: "ip",
+  label: "sell-in-7-days-upload",
+};
+
 
 /** Public comparison session creation — 12 per hour per IP. */
 export const COMPARE_CREATE: RateLimitPreset = {
@@ -246,6 +262,8 @@ export const RATE_LIMIT_PRESETS = {
   AI,
   SELL_IN_7_DAYS_CREATE,
   SELL_IN_7_DAYS_TRACK,
+  SELL_IN_7_DAYS_UPLOAD_INTENT,
+  SELL_IN_7_DAYS_UPLOAD,
   COMPARE_CREATE,
   COMPARE_ADD_ITEM,
   COMPARE_READ,

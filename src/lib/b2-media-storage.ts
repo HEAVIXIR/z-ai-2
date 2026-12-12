@@ -177,9 +177,9 @@ async function signature(
 }
 
 async function signedRequest(
-  method: "GET" | "PUT" | "DELETE",
+  method: "GET" | "PUT" | "DELETE" | "HEAD",
   key: string,
-  options: { body?: Uint8Array | string; contentType?: string; query?: Array<[string, string]>; extraHeaders?: Record<string, string> } = {},
+  options: { body?: Uint8Array | string; contentType?: string; query?: Array<[string, string]>; extraHeaders?: Record<string, string>; allowNotFound?: boolean } = {},
 ): Promise<Response> {
   const config = getB2MediaConfig();
   if (key) assertMediaKey(key, config);
@@ -243,6 +243,7 @@ async function signedRequest(
     body: requestBody,
     redirect: "manual",
   });
+  if (response.status === 404 && options.allowNotFound) return response;
   if (!response.ok) {
     // Read only the provider's short error code for diagnostics. Never log or
     // surface response bodies, request headers, credentials, or signed URLs.
@@ -268,6 +269,12 @@ export async function putB2MediaObject(
     throw new Error("B2 object content type is invalid.");
   }
   await signedRequest("PUT", key, { body, contentType });
+}
+
+/** HEAD-only existence check; never downloads media bytes. */
+export async function headB2MediaObject(key: string): Promise<boolean> {
+  const response = await signedRequest("HEAD", key, { allowNotFound: true });
+  return response.status !== 404;
 }
 
 export async function getB2MediaObject(key: string): Promise<Uint8Array> {

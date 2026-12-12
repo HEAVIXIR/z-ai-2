@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/lib/authorization";
 import { parseBig, parseNumber } from "@/lib/api-helpers";
 import { logAudit } from "@/lib/audit";
+import { createOrResumeSell7Listing } from "@/lib/sell7-listing-conversion";
 import { checkCsrf } from "@/lib/csrf";
 
 /* ============================================================
@@ -99,6 +100,7 @@ function serializeApp(a: any, attributeMap: Map<string, any> = new Map()) {
   return {
     id: a.id,
     listingId: a.listingId ?? null,
+    mediaAssetIds: Array.isArray(a.mediaAssetIds) ? a.mediaAssetIds.filter((id: unknown) => typeof id === "string").slice(0, 8) : [],
     technicalAttributes,
     trackingCode: a.trackingCode,
     sellerName: a.sellerName,
@@ -337,6 +339,11 @@ export async function PATCH(req: NextRequest) {
     data.status = "VALUATION_DONE";
     data.currentStep = 3;
   } else if (action === "markListed") {
+    const conversion = await createOrResumeSell7Listing(existing, user.id);
+    if (conversion.error) {
+      return NextResponse.json({ error: conversion.error, listingId: conversion.listingId ?? existing.listingId ?? null }, { status: conversion.status ?? 409 });
+    }
+    data.listingId = conversion.listingId;
     data.status = "LISTED";
     data.currentStep = 4;
   } else if (action === "markSold") {

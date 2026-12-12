@@ -44,6 +44,9 @@ export default function ListingImageUploader({
   const [policyError, setPolicyError] = useState<string | null>(null);
   const [policyRetryKey, setPolicyRetryKey] = useState(0);
   const maxImages = policy.maxImages;
+  const maxImageSizeLabel = policy.maxImageBytes < 1_000_000
+    ? `${Math.round(policy.maxImageBytes / 1000)} کیلوبایت`
+    : "۱ مگابایت";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -73,7 +76,10 @@ export default function ListingImageUploader({
                 ? PRO_LISTING_IMAGE_POLICY.maxListings
                 : FREE_LISTING_IMAGE_POLICY.maxListings,
           maxImages: Math.min(8, Math.max(1, next.maxImages)),
-          maxImageBytes: Math.min(2 * 1024 * 1024, Math.max(1, next.maxImageBytes)),
+          maxImageBytes: Math.min(
+            next.tier === "FREE" ? FREE_LISTING_IMAGE_POLICY.maxImageBytes : 1_000_000,
+            Math.max(1, next.maxImageBytes),
+          ),
           monthlyOrdinaryListings: Math.max(0, Number(next.monthlyOrdinaryListings ?? (
             next.tier === "PREMIUM" ? PREMIUM_LISTING_IMAGE_POLICY.monthlyOrdinaryListings :
             next.tier === "PRO" ? PRO_LISTING_IMAGE_POLICY.monthlyOrdinaryListings :
@@ -228,7 +234,7 @@ export default function ListingImageUploader({
           {uploading ? "در حال آپلود تصاویر واقعی..." : !policyReady ? "در حال بررسی محدودیت تصاویر..." : !policyAvailable ? "بارگذاری تصاویر موقتاً در دسترس نیست" : "تصاویر را انتخاب کنید"}
         </span>
         <span className="mt-1 text-[11px] text-white/30">
-          {policy.tier === "PREMIUM" ? "اشتراک پریمیوم" : policy.tier === "PRO" ? "اشتراک حرفه‌ای" : "اشتراک پایه"} · حداکثر {maxImages} عکس · هر عکس تا {policy.maxImageBytes / (1024 * 1024)} مگابایت · بهینه‌سازی خودکار
+          {policy.tier === "PREMIUM" ? "اشتراک پریمیوم" : policy.tier === "PRO" ? "اشتراک حرفه‌ای" : "اشتراک پایه"} · حداکثر {maxImages} عکس · هر عکس تا {maxImageSizeLabel} · بهینه‌سازی خودکار
         </span>
         {uploading && (
           <span className="mt-2 text-xs text-[#F58220]">

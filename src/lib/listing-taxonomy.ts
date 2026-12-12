@@ -156,66 +156,41 @@ export type ListingCategoryPathNode = ListingTaxonomyChild & {
  * Every id is revalidated against active categories, the expected layer and
  * the parent chain before it can preselect a category or unlock Step 3.
  */
-export async function getListingCategoryPath(
+export function resolveListingCategoryPath(
+  taxonomy: ListingTaxonomyPayload,
   ids: string[],
   expectedLayer: "CATALOG" | "SERVICE",
-): Promise<{ path: ListingCategoryPathNode[]; categoryId: string }> {
+): { path: ListingCategoryPathNode[]; categoryId: string } {
   const normalized = ids.map((id) => id.trim()).filter(Boolean);
   if (
-    normalized.length === 0 ||
-    normalized.length > 6 ||
-    new Set(normalized).size !== normalized.length
+    normalized.length === 0
+    || normalized.length > 6
+    || new Set(normalized).size !== normalized.length
   ) {
     return { path: [], categoryId: "" };
   }
 
-  const rows = await db.category.findMany({
-    where: {
-      id: { in: normalized },
-      active: true,
-      layer: expectedLayer,
-    },
-    select: {
-      id: true,
-      name: true,
-      nameEn: true,
-      slug: true,
-      icon: true,
-      level: true,
-      parentId: true,
-      children: {
-        where: { active: true },
-        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-        select: { id: true, name: true, nameEn: true, slug: true, icon: true },
-      },
-    },
-  });
-
-  const byId = new Map(rows.map((row) => [row.id, row]));
+  // The cached tree already contains only active categories from the selected
+  // layer. Traversing nested children validates the parent chain without a
+  // second database query during native Step 2 navigation.
+  let candidates: Array<ListingTaxonomyRoot | ListingTaxonomyChild> =
+    expectedLayer === "SERVICE" ? taxonomy.serviceRoots : taxonomy.catalogRoots;
   const path: ListingCategoryPathNode[] = [];
-  let parentId: string | null = null;
 
-  for (let index = 0; index < normalized.length; index += 1) {
-    const row = byId.get(normalized[index]);
-    if (!row || row.parentId !== parentId || row.level !== index) {
-      return { path: [], categoryId: "" };
-    }
-    const children = row.children.map((child) => ({
-      id: child.id,
-      name: child.name,
-      nameEn: child.nameEn,
-      slug: child.slug,
-      icon: child.icon,
-    }));
+  for (const id of normalized) {
+    const node = candidates.find((candidate) => candidate.id === id);
+    if (!node) return { path: [], categoryId: "" };
+
+    const children = node.children ?? [];
     path.push({
-      id: row.id,
-      name: row.name,
-      nameEn: row.nameEn,
-      slug: row.slug,
-      icon: row.icon,
+      id: node.id,
+      name: node.name,
+      nameEn: node.nameEn,
+      slug: node.slug,
+      icon: node.icon,
       children,
     });
-    parentId = row.id;
+    candidates = children;
   }
 
   const last = path[path.length - 1];

@@ -13,7 +13,7 @@ export interface ListingImagePolicy {
 export const FREE_LISTING_IMAGE_POLICY: ListingImagePolicy = {
   tier: "FREE",
   maxImages: 4,
-  maxImageBytes: 1 * 1024 * 1024,
+  maxImageBytes: 500_000,
   maxListings: 4,
   monthlyOrdinaryListings: 2,
   monthlyFeaturedListings: 0,
@@ -22,7 +22,7 @@ export const FREE_LISTING_IMAGE_POLICY: ListingImagePolicy = {
 export const PRO_LISTING_IMAGE_POLICY: ListingImagePolicy = {
   tier: "PRO",
   maxImages: 8,
-  maxImageBytes: 2 * 1024 * 1024,
+  maxImageBytes: 1_000_000,
   maxListings: 10,
   monthlyOrdinaryListings: 2,
   monthlyFeaturedListings: 4,
@@ -31,7 +31,7 @@ export const PRO_LISTING_IMAGE_POLICY: ListingImagePolicy = {
 export const PREMIUM_LISTING_IMAGE_POLICY: ListingImagePolicy = {
   tier: "PREMIUM",
   maxImages: 8,
-  maxImageBytes: 2 * 1024 * 1024,
+  maxImageBytes: 1_000_000,
   maxListings: 20,
   monthlyOrdinaryListings: 4,
   monthlyFeaturedListings: 8,

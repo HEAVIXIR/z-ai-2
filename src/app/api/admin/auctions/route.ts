@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { checkCsrf } from "@/lib/csrf";
 import { parseBig } from "@/lib/api-helpers";
 import { hasPermission } from "@/lib/rbac";
-import { logAudit } from "@/lib/audit";
+import { logAuditStrict } from "@/lib/audit";
+import { readBoundedJson } from "@/lib/read-bounded-json";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,7 +47,8 @@ export async function GET() {
             price: true,
           },
         },
-        _count: { select: { bids: true } },
+        bids: { orderBy: { amount: "desc" }, take: 1, select: { amount: true, bidderName: true, createdAt: true } },
+        _count: { select: { bids: true, invites: true } },
       },
     });
 
@@ -74,7 +77,16 @@ export async function GET() {
         minIncrement: a.minIncrement.toString(),
         winningBid: a.winningBid ? a.winningBid.toString() : null,
         statusLabel: STATUS_LABELS[a.status] ?? a.status,
+        visibility: a.visibility,
+        sealedBids: a.sealedBids,
+        sellerDecision: a.sellerDecision,
         bidCount: a._count.bids,
+        inviteCount: a._count.invites,
+        bestBid: a.bids[0] ? {
+          amount: a.bids[0].amount.toString(),
+          bidderName: a.bids[0].bidderName,
+          createdAt: a.bids[0].createdAt,
+        } : null,
         listing: {
           ...a.listing,
           price: a.listing.price ? a.listing.price.toString() : null,
@@ -99,6 +111,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  if (!checkCsrf(req)) return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
   const sessionUser = await getCurrentUser();
   if (!sessionUser) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -110,13 +123,22 @@ export async function POST(req: Request) {
     );
   }
   try {
-    const body = await req.json().catch(() => ({}));
+    const parsed = await readBoundedJson<Record<string, unknown>>(req, 16 * 1024);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    }
+    const body = parsed.value;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "invalid JSON body" }, { status: 400 });
+    }
     const listingId = String(body.listingId ?? "").trim();
     const title = String(body.title ?? "").trim();
     const startPrice = parseBig(body.startPrice);
     const minIncrement = parseBig(body.minIncrement);
-    const startDate = body.startDate ? new Date(body.startDate) : null;
-    const endDate = body.endDate ? new Date(body.endDate) : null;
+    const startDate = typeof body.startDate === "string" ? new Date(body.startDate) : null;
+    const visibility = body.visibility === "INVITE_ONLY" ? "INVITE_ONLY" : "PUBLIC";
+    const sealedBids = visibility === "INVITE_ONLY";
+    const endDate = typeof body.endDate === "string" ? new Date(body.endDate) : visibility === "INVITE_ONLY" && startDate ? new Date(startDate.getTime() + 24 * 60 * 60 * 1000) : null;
 
     if (!listingId) {
       return NextResponse.json({ error: "listingId is required" }, { status: 400 });
@@ -147,29 +169,46 @@ export async function POST(req: Request) {
     if (!listing) {
       return NextResponse.json({ error: "listing not found" }, { status: 404 });
     }
+    if (visibility === "INVITE_ONLY" && listing.status !== "PUBLISHED") {
+      return NextResponse.json({ error: "مزایده خصوصی فقط پس از تأیید و انتشار آگهی قابل ایجاد است." }, { status: 409 });
+    }
 
-    const auction = await db.auction.create({
-      data: {
-        listingId,
-        title,
-        description: body.description ? String(body.description) : null,
-        startPrice,
-        reservePrice: parseBig(body.reservePrice),
-        minIncrement,
-        startDate,
-        endDate,
-        status: "SCHEDULED",
-      },
-    });
+    const auction = await db.$transaction(async (tx) => {
+      const created = await tx.auction.create({
+        data: {
+          listingId,
+          title,
+          description: body.description ? String(body.description) : null,
+          startPrice,
+          reservePrice: parseBig(body.reservePrice),
+          minIncrement,
+          startDate,
+          endDate,
+          status: "SCHEDULED",
+          visibility,
+          sealedBids,
+        },
+      });
 
-    await logAudit({
-      actorId: sessionUser.id,
-      actorType: "ADMIN",
-      action: "admin.auctions.create",
-      entityType: "Auction",
-      entityId: auction.id,
-      after: { listingId: auction.listingId, title: auction.title, startPrice: auction.startPrice.toString(), startDate: auction.startDate, endDate: auction.endDate, status: auction.status },
-      reason: "via admin API",
+      await logAuditStrict({
+        actorId: sessionUser.id,
+        actorType: "ADMIN",
+        action: "admin.auctions.create",
+        entityType: "Auction",
+        entityId: created.id,
+        after: {
+          listingId: created.listingId,
+          title: created.title,
+          startPrice: created.startPrice.toString(),
+          startDate: created.startDate,
+          endDate: created.endDate,
+          status: created.status,
+          visibility: created.visibility,
+          sealedBids: created.sealedBids,
+        },
+        reason: "via admin API",
+      }, tx);
+      return created;
     });
 
     return NextResponse.json({

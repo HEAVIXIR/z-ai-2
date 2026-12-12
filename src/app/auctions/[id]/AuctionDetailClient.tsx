@@ -61,6 +61,9 @@ type Initial = {
   currentBid: string;
   minimumNextBid: string;
   bidCount: number;
+  sealedBids: boolean;
+  sellerDecision: string;
+  canSellerDecide: boolean;
   bids: InitialBid[];
   listing: {
     id: string;
@@ -88,6 +91,8 @@ export default function AuctionDetailClient({ initial }: { initial: Initial }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [decisionBusy, setDecisionBusy] = useState(false);
+  const [decisionError, setDecisionError] = useState<string | null>(null);
 
   // Tick every second for the countdown.
   useEffect(() => {
@@ -164,6 +169,24 @@ export default function AuctionDetailClient({ initial }: { initial: Initial }) {
     }
   };
 
+  const submitSellerDecision = async (decision: "ACCEPTED" | "REJECTED") => {
+    setDecisionBusy(true);
+    setDecisionError(null);
+    try {
+      const response = await fetch("/api/auctions/" + data.id + "/seller-decision", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "ثبت تصمیم فروشنده ناموفق بود");
+      setData((current) => ({ ...current, sellerDecision: decision, canSellerDecide: false }));
+    } catch (reason) {
+      setDecisionError(reason instanceof Error ? reason.message : "خطا در ثبت تصمیم");
+    } finally {
+      setDecisionBusy(false);
+    }
+  };
   const listing = data.listing;
   const heroImage = listing.images[0]?.url ?? null;
 
@@ -171,7 +194,24 @@ export default function AuctionDetailClient({ initial }: { initial: Initial }) {
     "h-12 w-full rounded-xl border border-white/10 bg-black/50 px-3 text-sm text-white outline-none transition focus:border-[#F58220] placeholder:text-white/25";
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
+    <div className="space-y-5">
+      {data.canSellerDecide && (
+        <section className="rounded-2xl border border-amber-400/30 bg-amber-400/5 p-5">
+          <h2 className="font-black text-white">تصمیم فروشنده درباره پیشنهاد نهایی</h2>
+          <p className="mt-2 text-xs leading-6 text-white/55">مزایده پایان یافته است. پذیرش یا رد پیشنهاد نهایی فقط با تأیید صریح شما انجام می‌شود؛ هیچ معامله یا پرداختی خودکار ایجاد نخواهد شد.</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" disabled={decisionBusy} onClick={() => submitSellerDecision("ACCEPTED")} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">پذیرش پیشنهاد</button>
+            <button type="button" disabled={decisionBusy} onClick={() => submitSellerDecision("REJECTED")} className="rounded-xl border border-rose-400/40 px-4 py-2 text-xs font-bold text-rose-300 disabled:opacity-50">رد پیشنهاد</button>
+          </div>
+          {decisionError && <p role="alert" className="mt-3 text-xs text-rose-300">{decisionError}</p>}
+        </section>
+      )}
+      {data.sellerDecision !== "PENDING" && data.sellerDecision && (
+        <p className="rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-white/60">
+          تصمیم فروشنده: {data.sellerDecision === "ACCEPTED" ? "پذیرفته شد" : data.sellerDecision === "REJECTED" ? "رد شد" : data.sellerDecision}
+        </p>
+      )}
+      <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
       {/* ── LEFT: listing info + bid history ── */}
       <div className="space-y-5">
         {/* Listing card */}
@@ -255,11 +295,15 @@ export default function AuctionDetailClient({ initial }: { initial: Initial }) {
         <div className="rounded-3xl border border-white/10 bg-[#111] p-5 lg:p-6">
           <div className="mb-4 flex items-center gap-2">
             <Users className="h-5 w-5 text-[#F58220]" />
-            <h2 className="text-base font-black text-white">تاریخچه پیشنهادها</h2>
-            <span className="text-xs text-white/40">({toFa(data.bidCount)} پیشنهاد)</span>
+            <h2 className="text-base font-black text-white">{data.sealedBids ? "پیشنهادهای محرمانه" : "تاریخچه پیشنهادها"}</h2>
+            {!data.sealedBids && <span className="text-xs text-white/40">({toFa(data.bidCount)} پیشنهاد)</span>}
           </div>
 
-          {data.bids.length === 0 ? (
+          {data.sealedBids ? (
+            <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center text-xs leading-7 text-white/55">
+              پیشنهاد شما فقط برای مدیر مزایده قابل مشاهده است. مبلغ و هویت پیشنهادهای سایر شرکت‌کنندگان تا پایان مزایده محرمانه می‌ماند.
+            </div>
+          ) : data.bids.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center text-xs text-white/40">
               هنوز پیشنهادی ثبت نشده. اولین پیشنهاد‌دهنده باشید!
             </div>
@@ -482,6 +526,7 @@ export default function AuctionDetailClient({ initial }: { initial: Initial }) {
           </div>
         )}
       </aside>
+      </div>
     </div>
   );
 }

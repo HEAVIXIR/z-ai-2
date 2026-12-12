@@ -1203,11 +1203,15 @@ export default function NewListingWizard({
                 onSubmit={step === 8 ? submit : undefined}
                 className="rounded-3xl border border-white/10 bg-[#111] p-6 lg:p-8"
               >
-                {step === 1 && <input type="hidden" name="wantedIntent" value={wanted.intent} />}
+                {step === 1 && transactionType === "WANTED" && (
+                  <input type="hidden" name="wantedIntent" value={wanted.intent} />
+                )}
                 {step === 2 && (
                   <>
                     <input type="hidden" name="transactionType" value={transactionType} />
-                    <input type="hidden" name="wantedIntent" value={wanted.intent} />
+                    {transactionType === "WANTED" && (
+                      <input type="hidden" name="wantedIntent" value={wanted.intent} />
+                    )}
                     <input type="hidden" name="categoryPath" value={categoryPath.map((item) => item.id).join(",")} />
                   </>
                 )}
