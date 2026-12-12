@@ -123,6 +123,8 @@ export default function AdminListingsClient() {
   const [listings, setListings] = useState<Listing[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const loadRequestRef = useRef(0);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -188,7 +190,9 @@ export default function AdminListingsClient() {
   useEffect(() => { setSelected(new Set()); }, [page]);
 
   const load = useCallback(async () => {
+    const requestId = ++loadRequestRef.current;
     setLoading(true);
+    setLoadError(null);
     try {
       const params = new URLSearchParams();
       params.set("limit", String(PAGE_SIZE));
@@ -201,18 +205,27 @@ export default function AdminListingsClient() {
       if (verifiedFilter === "yes") params.set("verified", "true");
       if (verifiedFilter === "hidden") params.set("showInLatest", "false");
       const res = await fetch(`/api/admin/listings?${params}`, { cache: "no-store" });
-      const json = await res.json();
-      // API returns { listings: [...], total, stats } (NOT { success, data }).
-      // Be defensive: accept either shape in case the response evolves.
-      const rows = Array.isArray(json.listings) ? json.listings : (Array.isArray(json.data) ? json.data : []);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(typeof json.error === "string" ? json.error : `HTTP ${res.status}`);
+      }
+      const rows = Array.isArray(json.listings)
+        ? json.listings
+        : Array.isArray(json.data)
+          ? json.data
+          : null;
+      if (!rows) throw new Error("پاسخ سرور برای فهرست آگهی‌ها معتبر نیست.");
+      if (requestId !== loadRequestRef.current) return;
       setListings(rows);
       setTotalFiltered(Number(json.total ?? rows.length));
       setStats(json.stats ?? null);
-    } catch {
-      setListings([]);
-      setTotalFiltered(0);
+    } catch (error) {
+      if (requestId === loadRequestRef.current) {
+        setLoadError(error instanceof Error ? error.message : "بارگذاری آگهی‌ها ناموفق بود.");
+      }
+    } finally {
+      if (requestId === loadRequestRef.current) setLoading(false);
     }
-    setLoading(false);
   }, [debouncedSearch, statusFilter, brandFilter, categoryFilter, sort, verifiedFilter, page]);
 
   useEffect(() => { load(); }, [load]);
@@ -458,6 +471,15 @@ export default function AdminListingsClient() {
         )}
       </div>
 
+      {loadError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <span>{loadError}</span>
+          <button type="button" onClick={() => void load()} className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-bold hover:bg-rose-100">
+            تلاش مجدد
+          </button>
+        </div>
+      )}
+
       {/* Table */}
       {loading ? (
         <div className="flex justify-center py-20">
@@ -696,7 +718,7 @@ export default function AdminListingsClient() {
                     </tr>
                   );
                 })}
-                {listings.length === 0 && (
+                {listings.length === 0 && !loadError && (
                   <tr>
                     <td colSpan={9} className="px-4 py-16 text-center text-zinc-400">
                       <AlertCircle className="mx-auto mb-3 h-10 w-10 text-zinc-300" />
