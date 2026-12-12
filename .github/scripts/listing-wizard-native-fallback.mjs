@@ -15,14 +15,10 @@ const branchHostPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*-heavix-preview\.heavixir\.w
 if (preview.protocol !== "https:" || (preview.hostname !== stableHost && !branchHostPattern.test(preview.hostname))) {
   throw new Error("Refusing to test outside the approved HEAVIX Preview Worker host.");
 }
+
 const browser = await chromium.launch({ headless: true });
-const context = await browser.newContext({
-  viewport: { width: 1440, height: 1000 },
-  javaScriptEnabled: false,
-});
-// This is a UI-only probe. The listing page middleware requires a non-empty
-// user cookie to render; no authenticated API, mutation, or account data is used.
-await context.addCookies([{
+const errors = [];
+const addProbeCookie = async (context) => context.addCookies([{
   name: "heavix-user",
   value: "listing-wizard-acceptance-probe",
   url: baseUrl,
@@ -30,51 +26,103 @@ await context.addCookies([{
   secure: true,
   sameSite: "Lax",
 }]);
-const page = await context.newPage();
-const errors = [];
-page.on("pageerror", error => errors.push(error.message));
-page.on("console", message => {
-  if (message.type() === "error") errors.push(message.text());
-});
 
-// Step 1 must render its transaction options from server data even with
-// JavaScript disabled; a loading shell here is the original multi-minute blocker.
 try {
-const step1Target = new URL("/listings/new", baseUrl);
-step1Target.searchParams.set("step", "1");
-const step1Response = await page.goto(step1Target.toString(), { waitUntil: "domcontentloaded", timeout: 30000 });
-if (!step1Response || step1Response.status() !== 200) {
-  throw new Error(`Listing Step 1 did not render: HTTP ${step1Response?.status() ?? "no response"}`);
-}
-const transactionInputs = page.locator('input[name="transactionType"]');
-const transactionTypeCount = await transactionInputs.count();
-const transactionTypes = await transactionInputs.evaluateAll((elements) => elements.map((element) => element.value));
-const missingRequiredTypes = ["SALE", "RENT", "WANTED"].filter((type) => !transactionTypes.includes(type));
-const pickerMarker = page.locator("[data-transaction-type-picker-hydrated]");
-const pickerHydration = await pickerMarker.getAttribute("data-transaction-type-picker-hydrated");
-const transactionTypeError = await page.getByText("دریافت فهرست نوع معامله در حال حاضر ممکن نیست", { exact: false }).count();
-if (transactionTypeCount < 7 || missingRequiredTypes.length || pickerHydration !== "false" || transactionTypeError > 0) {
-  throw new Error("Server-rendered Step 1 transaction types are incomplete: " + JSON.stringify({
-    transactionTypeCount, transactionTypes, missingRequiredTypes, pickerHydration, transactionTypeError,
-  }));
-}
-const step1Report = {
-  status: step1Response.status(),
-  transactionTypeCount,
-  transactionTypes,
-  serverRenderedWithoutJavaScript: true,
-};
+  // Step 1 uses a bounded client fallback when server prefetch exceeds its soft
+  // timeout. Verify that transaction types hydrate within 20 seconds.
+  const step1Context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  await addProbeCookie(step1Context);
+  const step1Page = await step1Context.newPage();
+  const step1Errors = [];
+  let transactionTypesApiStatus = null;
+  step1Page.on("pageerror", (error) => step1Errors.push(error.message));
+  step1Page.on("console", (message) => {
+    if (message.type() === "error") step1Errors.push(message.text());
+  });
+  step1Page.on("response", (response) => {
+    try {
+      if (new URL(response.url()).pathname === "/api/transaction-types") {
+        transactionTypesApiStatus = response.status();
+      }
+    } catch {
+      // Ignore non-URL browser responses.
+    }
+  });
 
-const target = new URL("/listings/new", baseUrl);
-target.searchParams.set("step", "2");
-target.searchParams.set("transactionType", "SALE");
-target.searchParams.set("wantedIntent", "SALE");
+  const step1Target = new URL("/listings/new", baseUrl);
+  step1Target.searchParams.set("step", "1");
+  const step1StartedAt = Date.now();
+  const step1Response = await step1Page.goto(step1Target.toString(), {
+    waitUntil: "domcontentloaded",
+    timeout: 30000,
+  });
+  if (!step1Response || step1Response.status() !== 200) {
+    throw new Error(`Listing Step 1 did not render: HTTP ${step1Response?.status() ?? "no response"}`);
+  }
+
+  const hydratedPicker = step1Page.locator('[data-transaction-type-picker-hydrated="true"]');
+  try {
+    await hydratedPicker.waitFor({ state: "visible", timeout: 20000 });
+  } catch {
+    const bodyText = (await step1Page.locator("body").innerText()).slice(0, 1800);
+    throw new Error("Step 1 transaction types did not become ready within 20s: " + JSON.stringify({
+      finalUrl: step1Page.url(),
+      transactionTypesApiStatus,
+      bodyText,
+    }));
+  }
+
+  const transactionInputs = step1Page.locator('input[name="transactionType"]');
+  const transactionTypeCount = await transactionInputs.count();
+  const transactionTypes = await transactionInputs.evaluateAll((elements) => elements.map((element) => element.value));
+  const missingRequiredTypes = ["SALE", "RENT", "WANTED"].filter((type) => !transactionTypes.includes(type));
+  const transactionTypeError = await step1Page.getByText(
+    "دریافت فهرست نوع معامله در حال حاضر ممکن نیست",
+    { exact: false },
+  ).count();
+  const step1ElapsedMs = Date.now() - step1StartedAt;
+  if (transactionTypeCount < 7 || missingRequiredTypes.length || transactionTypeError > 0 || step1Errors.length > 0) {
+    throw new Error("Step 1 transaction types are incomplete: " + JSON.stringify({
+      transactionTypeCount,
+      transactionTypes,
+      missingRequiredTypes,
+      transactionTypeError,
+      transactionTypesApiStatus,
+      step1ElapsedMs,
+      browserErrors: step1Errors,
+    }));
+  }
+  const step1Report = {
+    status: step1Response.status(),
+    transactionTypeCount,
+    transactionTypes,
+    transactionTypesApiStatus,
+    elapsedMs: step1ElapsedMs,
+    readyWithin20Seconds: true,
+    browserErrors: step1Errors,
+  };
+  await step1Context.close();
+
+  // Step 2 must retain native category links without JavaScript.
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    javaScriptEnabled: false,
+  });
+  await addProbeCookie(context);
+  const page = await context.newPage();
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+
+  const target = new URL("/listings/new", baseUrl);
+  target.searchParams.set("step", "2");
+  target.searchParams.set("transactionType", "SALE");
+  target.searchParams.set("wantedIntent", "SALE");
 
   let response = null;
   let pickerReady = false;
   let lastNavigationError = null;
-  // Cloudflare Worker Preview builds can take several minutes. Poll the exact
-  // branch preview rather than failing before the deployment is ready.
   for (let attempt = 0; attempt < 20; attempt += 1) {
     try {
       response = await page.goto(target.toString(), { waitUntil: "domcontentloaded", timeout: 15000 });
@@ -123,7 +171,7 @@ target.searchParams.set("wantedIntent", "SALE");
     }
 
     await option.click();
-    await page.waitForURL(url =>
+    await page.waitForURL((url) =>
       url.searchParams.get("selectCategoryPath") === expectedPath
         && url.searchParams.get("transactionType") === "SALE"
         && url.searchParams.get("wantedIntent") === "SALE",
@@ -148,21 +196,23 @@ target.searchParams.set("wantedIntent", "SALE");
     throw new Error("A terminal category was not reached; Step 2 Next remains disabled: " + JSON.stringify(selected));
   }
   await next.click();
-  await page.waitForURL(url => url.searchParams.get("step") === "3", { timeout: 30000 });
+  await page.waitForURL((url) => url.searchParams.get("step") === "3", { timeout: 30000 });
   await page.getByText("اطلاعات پایه", { exact: true }).first().waitFor({ state: "visible", timeout: 15000 });
   if (errors.length) throw new Error("Browser errors with JavaScript disabled: " + errors.join(" | "));
 
   const report = {
-    javascriptEnabled: false,
     step1: step1Report,
-    url: page.url(),
-    selectedPath: selected,
-    nextEnabled: true,
-    step3Reached: true,
-    nativeHrefPreservedTransactionType: true,
-    nativeHrefPreservedWantedIntent: true,
-    nativeNavigation: true,
-    browserErrors: errors,
+    step2: {
+      javascriptEnabled: false,
+      url: page.url(),
+      selectedPath: selected,
+      nextEnabled: true,
+      step3Reached: true,
+      nativeHrefPreservedTransactionType: true,
+      nativeHrefPreservedWantedIntent: true,
+      nativeNavigation: true,
+      browserErrors: errors,
+    },
   };
   fs.mkdirSync("artifacts/listing-wizard-native-fallback", { recursive: true });
   fs.writeFileSync("artifacts/listing-wizard-native-fallback/report.json", JSON.stringify(report, null, 2));
