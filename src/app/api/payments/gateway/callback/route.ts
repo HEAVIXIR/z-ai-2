@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { verifyPayment } from "@/lib/store-zarinpal";
 import { addSubscriptionPeriod } from "@/lib/subscription-period";
 import { trackError } from "@/lib/error-tracking";
+import { SUBSCRIPTION_CHECKOUT_ENABLED } from "@/lib/subscription-billing-readiness";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,6 +28,10 @@ export async function GET(req: Request) {
     const payment = await db.payment.findUnique({ where: { id: paymentId } });
     if (!payment || payment.type !== "SUBSCRIPTION" || payment.providerReference !== authority) return fail();
     if (payment.status === "PAID") return success();
+    // Checkout is globally fail-closed until immutable purchase snapshots and
+    // settlement activation are approved. A previously-created pending gateway
+    // request must not activate a subscription while this release gate is off.
+    if (!SUBSCRIPTION_CHECKOUT_ENABLED) return fail();
     if (payment.status !== "PENDING") return fail();
     if (payment.gateway === "MOCK" && !isMock) return fail();
     if (payment.gateway !== "MOCK" && isMock) return fail();
