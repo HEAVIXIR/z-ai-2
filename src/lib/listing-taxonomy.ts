@@ -197,7 +197,9 @@ export async function getListingCategoryPath(
 
   for (let index = 0; index < normalized.length; index += 1) {
     const row = byId.get(normalized[index]);
-    if (!row || row.parentId !== parentId || row.level !== index) {
+    // The parent chain is the canonical hierarchy. Category.level is a
+    // denormalized display field and legacy rows may be zero- or one-based.
+    if (!row || row.parentId !== parentId) {
       return { path: [], categoryId: "" };
     }
     const children = row.children.map((child) => ({
