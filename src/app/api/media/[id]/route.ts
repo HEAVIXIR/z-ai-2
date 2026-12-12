@@ -145,20 +145,24 @@ export async function GET(_request: Request, { params }: RouteContext) {
  *
  * Security:
  * - Requires authentication (getCurrentUser).
- * - CSRF check enforced.
- * - Ownership verified: asset.uploadedBy must match the authenticated user.
+ * - CSRF check enforced (checkCsrf).
+ * - Ownership verified at TWO levels:
+ *   1. Route level: asset.uploadedBy must match the authenticated user (fast reject)
+ *   2. Service level: deleteAsset re-reads the sidecar and revalidates
+ *      ownership + status + visibility against the exact snapshot it deletes
+ *      (prevents TOCTOU race with concurrent attachAsset)
  * - Only STAGED + PRIVATE assets can be deleted (attached assets must be
  *   removed through the listing/entity mutation flow).
- * - Calls deleteAsset which deletes the B2 binary object + sidecar + writes
- *   strict audit rows. The return value is checked — false success is
- *   never reported to the caller.
+ * - deleteAsset's return value is checked — false success is never reported.
+ * - Audit actorType is "USER" (not "ADMIN") — correct identity attribution.
+ * - Admins must use their dedicated /api/admin/media/[id] route (RBAC separation).
  *
  * Returns:
  * - 200 on success
  * - 401 if not authenticated
- * - 403 if CSRF fails or user does not own the asset
+ * - 403 if CSRF fails
  * - 404 if asset not found (or not owned — no existence leak)
- * - 409 if asset is not STAGED (already attached or in another state)
+ * - 409 if asset is not STAGED + PRIVATE
  * - 503 if B2 deletion fails
  */
 export async function DELETE(request: Request, { params }: RouteContext) {
@@ -182,28 +186,23 @@ export async function DELETE(request: Request, { params }: RouteContext) {
       );
     }
 
-    // 3. Fetch the asset sidecar from B2
-    // getAsset() returns a MediaAsset with status, visibility, uploadedBy,
-    // relativePath (B2 object key), and all sidecar fields. The sidecar is
-    // the source of truth — it is read from B2 metadata, not a local file.
+    // 3. Fetch the asset sidecar from B2 for a fast ownership pre-check.
+    // The service layer (deleteAsset) will re-read and revalidate — this
+    // route-level check is for early rejection, not the security boundary.
     const asset = await getAsset(id);
     if (!asset) {
       // Don't leak existence — return 404 for both "not found" and "not authorized"
       return new NextResponse(null, { status: 404 });
     }
 
-    // 4. Ownership check — only the uploader can delete their own staged media
-    // Media admins can also delete via the admin route (/api/admin/media/[id]).
-    // This seller route does NOT allow admin override — admins must use their
-    // dedicated route to ensure proper RBAC audit separation.
+    // 4. Route-level ownership pre-check (fast reject).
+    // The authoritative check is in deleteAsset's SELLER policy.
     if (asset.uploadedBy !== user.id) {
       return new NextResponse(null, { status: 404 });
     }
 
-    // 5. State check — only STAGED + PRIVATE assets can be deleted by sellers.
-    // ATTACHED assets are bound to a listing/entity and must be removed through
-    // the listing mutation flow (PATCH removeImages or DELETE listing).
-    // ACTIVE assets are admin-managed public media and cannot be deleted here.
+    // 5. Route-level state pre-check (fast reject).
+    // The authoritative check is in deleteAsset's SELLER policy.
     if (asset.status !== "STAGED" || asset.visibility !== "PRIVATE") {
       return NextResponse.json(
         { error: "این رسانه قابل حذف نیست؛ تنها تصاویر تأییدنشده قابل حذف هستند.", code: "MEDIA_NOT_STAGED" },
@@ -211,18 +210,20 @@ export async function DELETE(request: Request, { params }: RouteContext) {
       );
     }
 
-    // 6. Delete the asset from B2 (binary object + sidecar metadata).
-    // deleteAsset() returns { ok: boolean, error?: string }:
-    //   - Reads the sidecar (already fetched above, but deleteAsset reads it
-    //     again for its own audit before-state).
-    //   - Writes a strict "media.delete.requested" audit row.
-    //   - Calls deleteB2MediaObject(asset.relativePath) — deletes the BINARY.
-    //   - Calls deleteB2MediaObject(metadataKey(assetId)) — deletes the SIDECAR.
-    //   - Writes "media.delete.completed" audit on success, or
-    //     "media.delete.failed" audit on failure.
-    // We MUST check the return value — a false ok means B2 deletion failed
-    // and the object still exists. Never report success on a failed deletion.
-    const result = await deleteAsset(id, user.id);
+    // 6. Delete via the service layer with SELLER policy.
+    // deleteAsset performs a FRESH getAsset() read and revalidates:
+    //   - asset.uploadedBy === userId (ownership)
+    //   - asset.status === "STAGED" (not concurrently attached)
+    //   - asset.visibility === "PRIVATE" (not public)
+    // This closes the TOCTOU window between our route-level check (step 3-5)
+    // and the actual B2 deletion.
+    //
+    // actorType: "USER" ensures audit rows are attributed to the seller,
+    // not misattributed as "ADMIN" actions.
+    const result = await deleteAsset(id, user.id, {
+      actorType: "USER",
+      policy: "SELLER",
+    });
     if (!result.ok) {
       // deleteAsset already wrote a "media.delete.failed" audit row.
       // Return 503 so the client knows the deletion did not complete.
@@ -233,9 +234,9 @@ export async function DELETE(request: Request, { params }: RouteContext) {
     }
 
     // 7. Success — B2 object + sidecar deleted, audit completed by deleteAsset.
-    // No additional audit needed here — deleteAsset already wrote:
-    //   - media.delete.requested (before)
-    //   - media.delete.completed (after)
+    // deleteAsset wrote:
+    //   - media.delete.requested (before, with actorType="USER")
+    //   - media.delete.completed (after, with actorType="USER")
     return NextResponse.json({ ok: true, id });
   } catch (err: any) {
     trackError(err, { endpoint: "DELETE /api/media/[id]" });
