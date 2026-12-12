@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { checkCsrf } from "@/lib/csrf";
 import { parseBig } from "@/lib/api-helpers";
 import { hasPermission } from "@/lib/rbac";
-import { logAudit } from "@/lib/audit";
+import { logAuditStrict } from "@/lib/audit";
 import { readBoundedJson } from "@/lib/read-bounded-json";
 
 export const runtime = "nodejs";
@@ -173,30 +173,42 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "مزایده خصوصی فقط پس از تأیید و انتشار آگهی قابل ایجاد است." }, { status: 409 });
     }
 
-    const auction = await db.auction.create({
-      data: {
-        listingId,
-        title,
-        description: body.description ? String(body.description) : null,
-        startPrice,
-        reservePrice: parseBig(body.reservePrice),
-        minIncrement,
-        startDate,
-        endDate,
-        status: "SCHEDULED",
-        visibility,
-        sealedBids,
-      },
-    });
+    const auction = await db.$transaction(async (tx) => {
+      const created = await tx.auction.create({
+        data: {
+          listingId,
+          title,
+          description: body.description ? String(body.description) : null,
+          startPrice,
+          reservePrice: parseBig(body.reservePrice),
+          minIncrement,
+          startDate,
+          endDate,
+          status: "SCHEDULED",
+          visibility,
+          sealedBids,
+        },
+      });
 
-    await logAudit({
-      actorId: sessionUser.id,
-      actorType: "ADMIN",
-      action: "admin.auctions.create",
-      entityType: "Auction",
-      entityId: auction.id,
-      after: { listingId: auction.listingId, title: auction.title, startPrice: auction.startPrice.toString(), startDate: auction.startDate, endDate: auction.endDate, status: auction.status, visibility: auction.visibility, sealedBids: auction.sealedBids },
-      reason: "via admin API",
+      await logAuditStrict({
+        actorId: sessionUser.id,
+        actorType: "ADMIN",
+        action: "admin.auctions.create",
+        entityType: "Auction",
+        entityId: created.id,
+        after: {
+          listingId: created.listingId,
+          title: created.title,
+          startPrice: created.startPrice.toString(),
+          startDate: created.startDate,
+          endDate: created.endDate,
+          status: created.status,
+          visibility: created.visibility,
+          sealedBids: created.sealedBids,
+        },
+        reason: "via admin API",
+      }, tx);
+      return created;
     });
 
     return NextResponse.json({
