@@ -95,7 +95,6 @@ describe('F-03 Behavioral: Full runtime-build.sh with real project', () => {
       const result = spawnSync('bash', [SCRIPT_PATH], {
         env: {
           ...process.env,
-          PROJECT_DIR: process.cwd(),  // Use the real project
           BUILD_DIR: buildDir,
         },
         encoding: 'utf8',
