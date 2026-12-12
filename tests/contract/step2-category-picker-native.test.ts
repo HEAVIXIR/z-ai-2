@@ -60,14 +60,14 @@ describe("Step 2 category picker native SSR", () => {
   it("server pre-fetches taxonomy", () => {
     const page = read("src/app/listings/new/page.tsx");
     expect(page).toContain("getListingTaxonomy");
-    expect(page).toContain("getListingCategoryPath");
+    expect(page).toContain("resolveListingCategoryPath(requestedTaxonomy, requestedCategoryPath, expectedLayer)");
     expect(page).toContain("wantsCategoryStep");
   });
 
   it("server validates category path", () => {
     const tax = read("src/lib/listing-taxonomy.ts");
     expect(tax).toContain("expectedLayer");
-    expect(tax).toContain("row.parentId !== parentId");
+    expect(tax).toContain("nodes.find((candidate) => candidate.id === id)");
     expect(tax).toContain("last.children.length === 0");
   });
 });

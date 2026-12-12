@@ -31,7 +31,7 @@ describe("listing Step 2 native category selection fallback", () => {
     expect(page).toContain("initialCategoryPath={initialCategoryPath}");
     expect(page).toContain("initialCategoryId={initialCategoryId}");
     expect(taxonomy).toContain("active: true");
-    expect(taxonomy).toContain("layer: expectedLayer");
+    expect(taxonomy).toContain('expectedLayer === "SERVICE" ? taxonomy.serviceRoots : taxonomy.catalogRoots');
     expect(taxonomy).toContain("nodes.find((candidate) => candidate.id === id)");
     expect(taxonomy).toContain('expectedLayer === "SERVICE" ? taxonomy.serviceRoots : taxonomy.catalogRoots');
     expect(taxonomy).toContain("last.children.length === 0 ? last.id : \"\"");
