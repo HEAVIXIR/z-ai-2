@@ -6,15 +6,21 @@ const source = readFileSync(
   path.join(process.cwd(), "src/app/listings/page.tsx"),
   "utf8",
 );
+const cache = readFileSync(
+  path.join(process.cwd(), "src/lib/listing-directory-cache.ts"),
+  "utf8",
+);
 
 describe("listings page query parallelism contract", () => {
-  it("limits the initial category payload to the catalog layer", () => {
-    expect(source).toContain('where: { active: true, layer: "CATALOG" }');
+  it("limits the initial category payload to the catalog layer through the shared cache", () => {
+    expect(source).toContain("getCachedListingDirectoryCategories()");
+    expect(cache).toContain('where: { active: true, layer: "CATALOG" }');
   });
 
-  it("loads the selected province and its cities in the initial Promise.all", () => {
+  it("loads the selected province and its cities in the initial Promise.all through the shared cache", () => {
     expect(source).toContain("industryCategoryRows, selectedProvince] = await Promise.all([");
-    expect(source).toContain("sp.province\n      ? db.province.findUnique(");
+    expect(source).toContain("sp.province ? getCachedListingProvince(sp.province) : Promise.resolve(null)");
+    expect(cache).toContain("async (provinceId: string) => db.province.findUnique(");
     expect(source).toContain("const cities = selectedProvince?.cities ?? []");
     expect(source).not.toContain("const province = await db.province.findUnique(");
   });

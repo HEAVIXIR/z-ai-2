@@ -8,6 +8,16 @@ export const metadata: Metadata = {
   openGraph: { title: "بازار ماشین‌آلات سنگین — هویکس", description: "جستجوی آگهی‌های ماشین‌آلات سنگین در سراسر ایران.", type: "website", locale: "fa_IR" },
 };
 import { db } from "@/lib/db";
+import {
+  getCachedListingDirectoryBrands,
+  getCachedListingDirectoryCategories,
+  getCachedListingDirectoryIran,
+  getCachedListingDirectoryIndustries,
+  getCachedListingIndustryCategoryRows,
+  getCachedListingProvince,
+  getCachedListingFilterableAttributes,
+  getCachedListingAttributeDefinitions,
+} from "@/lib/listing-directory-cache";
 import { toFa } from "@/lib/format";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -73,129 +83,15 @@ export default async function ListingsPage({
   // HBR Taxonomy V1.1 — only CATALOG categories in the filter sidebar.
   // Resolve Iran for the province cascade.
   const [allBrands, allActiveCategories, iran, allIndustries, industryCategoryRows, selectedProvince] = await Promise.all([
-    db.brand.findMany({
-      where: { active: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, slug: true },
-    }),
-    // One category read serves both the CATALOG filter tree and the global header.
-    // Derive the two views in memory instead of issuing duplicate category queries.
-    db.category.findMany({
-      where: { active: true, layer: "CATALOG" },
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      select: {
-        id: true,
-        name: true,
-        nameEn: true,
-        slug: true,
-        parentId: true,
-        icon: true,
-        imageUrl: true,
-        level: true,
-        layer: true,
-        sortOrder: true,
-      },
-    }),
-    db.country.findFirst({
-      where: { OR: [{ code: "IR" }, { name: "ایران" }] },
-      include: {
-        provinces: {
-          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-          select: { id: true, name: true },
-        },
-      },
-    }),
-    db.applicationIndustry.findMany({
-      where: { active: true },
-      orderBy: [{ sortOrder: "asc" }, { nameFa: "asc" }],
-      select: { id: true, key: true, nameFa: true },
-    }),
-    // Resolve industry → catalog categories in the same initial query batch.
-    // The selected industry is supplied by ID or canonical key.
-    sp.industry
-      ? db.categoryApplicationIndustry.findMany({
-          where: {
-            applicationIndustry: { is: { OR: [{ id: sp.industry }, { key: sp.industry }] } },
-            category: { is: { active: true, layer: "CATALOG" } },
-          },
-          select: { categoryId: true },
-        })
-      : Promise.resolve([] as { categoryId: string }[]),
-    // Province/city choices depend only on the URL, not on the first batch.
-    // Fetch them concurrently instead of adding a sequential database round-trip.
-    sp.province
-      ? db.province.findUnique({
-          where: { id: sp.province },
-          include: {
-            cities: {
-              orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-              select: { id: true, name: true },
-            },
-          },
-        })
-      : Promise.resolve(null),
+    getCachedListingDirectoryBrands(),
+    getCachedListingDirectoryCategories(),
+    getCachedListingDirectoryIran(),
+    getCachedListingDirectoryIndustries(),
+    sp.industry ? getCachedListingIndustryCategoryRows(sp.industry) : Promise.resolve([] as { categoryId: string }[]),
+    sp.province ? getCachedListingProvince(sp.province) : Promise.resolve(null),
   ]);
-  const catalogCategories = allActiveCategories
-    .filter((category) => category.layer === "CATALOG")
-    .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "fa"));
-  // Reuse the already-loaded catalog rows for the global header.
-  // Keep the same root -> L1 -> L2 machinery structure as /api/taxonomy?scope=header.
-  type HeaderCategoryNode = {
-    id: string;
-    name: string;
-    nameEn: string | null;
-    slug: string;
-    icon: string | null;
-    imageUrl: string | null;
-    layer: string;
-    level: number;
-    parentId: string | null;
-    sortOrder: number;
-    children: HeaderCategoryNode[];
-  };
-  const headerNodes = new Map<string, HeaderCategoryNode>();
-  for (const category of allActiveCategories) {
-    if (category.level > 2) continue;
-    headerNodes.set(category.id, { ...category, children: [] });
-  }
-  const headerCategoryRoots: HeaderCategoryNode[] = [];
-  for (const category of allActiveCategories) {
-    if (category.level > 2) continue;
-    const node = headerNodes.get(category.id)!;
-    if (category.parentId && headerNodes.has(category.parentId)) {
-      headerNodes.get(category.parentId)!.children.push(node);
-    } else if (category.level === 0) {
-      headerCategoryRoots.push(node);
-    }
-  }
-  const headerCatalogRoots = headerCategoryRoots
-    .filter((root) => root.layer === "CATALOG")
-    .map((root) => ({
-      id: root.id,
-      name: root.name,
-      nameEn: root.nameEn,
-      slug: root.slug,
-      icon: root.icon,
-      imageUrl: root.imageUrl,
-      children: root.children.map((child) => ({
-        id: child.id,
-        name: child.name,
-        nameEn: child.nameEn,
-        slug: child.slug,
-        icon: child.icon,
-        ...(root.slug === "machinery" && child.children.length > 0
-          ? { children: child.children.map((grandchild) => ({
-              id: grandchild.id,
-              name: grandchild.name,
-              nameEn: grandchild.nameEn,
-              slug: grandchild.slug,
-              icon: grandchild.icon,
-            })) }
-          : {}),
-      })),
-    }));
+  const catalogCategories = allActiveCategories;
 
-  // The selected province and its cities were fetched in the initial query batch.
   const cities = selectedProvince?.cities ?? [];
 
   /* ── Dynamic attribute filters ──
@@ -217,41 +113,7 @@ export default async function ListingsPage({
       (c) => c.slug === sp.category || c.id === sp.category,
     );
     if (!cat) return [];
-    const links = await db.categoryAttribute.findMany({
-      where: {
-        categoryId: cat.id,
-        OR: [{ filterable: true }, { attribute: { filterable: true } }],
-      },
-      orderBy: [
-        { displayOrder: "asc" },
-        { attribute: { sortOrder: "asc" } },
-        { attribute: { name: "asc" } },
-      ],
-      include: {
-        attribute: {
-          include: {
-            options: {
-              orderBy: [{ sortOrder: "asc" }, { value: "asc" }],
-              select: { id: true, value: true, label: true },
-            },
-          },
-        },
-      },
-    });
-    return links.map((l) => ({
-      id: l.attribute.id,
-      key: l.attribute.key,
-      name: l.attribute.name,
-      nameEn: l.attribute.nameEn,
-      labelFa: l.attribute.labelFa,
-      type: l.attribute.type,
-      unit: l.attribute.unit,
-      options: l.attribute.options.map((o) => ({
-        id: o.id,
-        value: o.value,
-        label: o.label,
-      })),
-    }));
+    return getCachedListingFilterableAttributes(cat.id);
   })();
 
   /* Helper: read attr.* values from searchParams (handles both string and
@@ -357,10 +219,7 @@ export default async function ListingsPage({
   if (attrFilters.length > 0) {
     // Resolve attributeIds by key (or id).
     const keys = attrFilters.map((f) => f.key);
-    const defs = await db.attributeDefinition.findMany({
-      where: { OR: [{ key: { in: keys } }, { id: { in: keys } }] },
-      select: { id: true, key: true },
-    });
+    const defs = await getCachedListingAttributeDefinitions(keys);
     const idByKey = new Map<string, string>();
     for (const d of defs) {
       if (d.key) idByKey.set(d.key, d.id);
@@ -462,7 +321,7 @@ export default async function ListingsPage({
 
   return (
     <div className="site-theme flex min-h-screen flex-col bg-[#0b0b0b]">
-      <Header catalogRoots={headerCatalogRoots} />
+      <Header categories={[]} deferNonessentialDataUntilInteraction />
 
       <main className="flex-1 pt-32">
         <div className="mx-auto max-w-[1440px] px-6 lg:px-10">
