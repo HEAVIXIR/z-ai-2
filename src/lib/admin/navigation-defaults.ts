@@ -59,6 +59,7 @@ export const ADMIN_NAVIGATION_GROUPS: Group[] = [
   {
     key: 'transactions', titleFa: 'معاملات', icon: 'Wallet', sortOrder: 6,
     items: [
+      { titleFa: 'معاملات', href: '/admin/resources/deals', permissionKey: 'deal.read' },
       { titleFa: 'اتاق‌های معامله', href: '/admin/deal-rooms', permissionKey: 'deal.read' },
       { titleFa: 'کارشناسی', href: '/admin/inspections', permissionKey: 'inspection.read' },
       { titleFa: 'حمل‌ونقل', href: '/admin/transport', permissionKey: 'transport.read' },
