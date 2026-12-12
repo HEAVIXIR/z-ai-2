@@ -33,6 +33,9 @@ vi.mock("@/lib/media-service", () => ({
   getAsset: mocks.getAsset,
   uploadAsset: mocks.uploadAsset,
 }));
+vi.mock("@/lib/b2-media-storage", () => ({
+  headB2MediaObject: vi.fn(async () => true),
+}));
 
 import { POST } from "@/app/api/sell-in-7-days/uploads/route";
 import { createSell7UploadCapability } from "@/lib/sell7-upload-grant";
@@ -104,7 +107,7 @@ describe("POST /api/sell-in-7-days/uploads", () => {
       entityType: "SellIn7DaysUploadGrant",
       entityId: "grant-1",
       size: 3,
-      relativePath: "heavix/staging/grant-1/sample.webp",
+      relativePath: "heavix-media/staging/grant-1/sample.webp",
     });
 
     const response = await POST(createMultipartRequest(token));
