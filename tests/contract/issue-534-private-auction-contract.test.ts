@@ -21,6 +21,9 @@ describe("Issue #534 private sealed auction contract", () => {
     expect(updateRoute).toContain("readBoundedJson<Record<string, unknown>>(req, 16 * 1024)");
     expect(createRoute).not.toContain("req.json().catch");
     expect(updateRoute).not.toContain("req.json().catch");
+    expect(createRoute).toContain('typeof body.startDate === "string" ? new Date(body.startDate) : null');
+    expect(updateRoute).toContain('typeof body.startDate !== "string"');
+    expect(updateRoute).toContain('typeof body.endDate !== "string"');
   });
 
   it("does not turn auction API failures into a false empty state in the admin panel", () => {
