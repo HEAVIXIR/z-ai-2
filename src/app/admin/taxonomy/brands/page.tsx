@@ -384,7 +384,9 @@ export default async function TaxonomyBrandsPage({
       {totalPages > 1 && (
         <nav aria-label="صفحه‌بندی برندها" className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3">
           <span className="text-xs text-zinc-500">
-            نمایش {toFa((page - 1) * pageSize + 1)} تا {toFa(Math.min(page * pageSize, totalBrands))} از {toFa(totalBrands)} برند
+            {filteredCount === 0
+              ? "هیچ برندی با فیلترهای انتخابی یافت نشد"
+              : `نمایش ${toFa((page - 1) * pageSize + 1)} تا ${toFa(Math.min(page * pageSize, filteredCount))} از ${toFa(filteredCount)} نتیجه`}
           </span>
           <div className="flex items-center gap-2">
             {page > 1 ? (
