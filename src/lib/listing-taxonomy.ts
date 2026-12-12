@@ -156,6 +156,46 @@ export type ListingCategoryPathNode = ListingTaxonomyChild & {
  * Every id is revalidated against active categories, the expected layer and
  * the parent chain before it can preselect a category or unlock Step 3.
  */
+export function resolveListingCategoryPath(
+  taxonomy: ListingTaxonomyPayload,
+  ids: string[],
+  expectedLayer: "CATALOG" | "SERVICE",
+): { path: ListingCategoryPathNode[]; categoryId: string } {
+  const normalized = ids.map((id) => id.trim()).filter(Boolean);
+  if (
+    normalized.length === 0
+    || normalized.length > 6
+    || new Set(normalized).size !== normalized.length
+  ) {
+    return { path: [], categoryId: "" };
+  }
+
+  // Resolve from the already cached, active taxonomy tree. This avoids a
+  // second database round-trip after every native category-link navigation.
+  let candidates: Array<ListingTaxonomyRoot | ListingTaxonomyChild> =
+    expectedLayer === "SERVICE" ? taxonomy.serviceRoots : taxonomy.catalogRoots;
+  const path: ListingCategoryPathNode[] = [];
+
+  for (const id of normalized) {
+    const node = candidates.find((candidate) => candidate.id === id);
+    if (!node) return { path: [], categoryId: "" };
+    const children = node.children ?? [];
+    path.push({
+      id: node.id,
+      name: node.name,
+      nameEn: node.nameEn,
+      slug: node.slug,
+      icon: node.icon,
+      children,
+    });
+    candidates = children;
+  }
+
+  const last = path[path.length - 1];
+  if (!last) return { path: [], categoryId: "" };
+  return { path, categoryId: last.children.length === 0 ? last.id : "" };
+}
+
 export async function getListingCategoryPath(
   ids: string[],
   expectedLayer: "CATALOG" | "SERVICE",
