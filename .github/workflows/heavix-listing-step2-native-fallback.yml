@@ -15,6 +15,7 @@ on:
       - src/components/listings/CascadingCategoryPicker.tsx
       - src/lib/listing-taxonomy.ts
       - .github/scripts/listing-wizard-native-fallback.mjs
+      - .github/workflows/heavix-listing-step2-native-fallback.yml
   workflow_dispatch:
     inputs:
       preview_url:
@@ -68,10 +69,18 @@ jobs:
             if (!commitResponse.ok) throw new Error(`GitHub commit lookup failed: HTTP ${commitResponse.status}`);
             const commit = await commitResponse.json();
             const candidates = [headSha.slice(0, 7)];
-            const workflowOnlyCommit = Array.isArray(commit.files)
-              && commit.files.length > 0
-              && commit.files.every((file) => file.filename.startsWith(".github/"));
-            if (workflowOnlyCommit && commit.parents?.[0]?.sha) candidates.push(commit.parents[0].sha.slice(0, 7));
+            let cursor = commit;
+            for (let depth = 0; depth < 8; depth += 1) {
+              const workflowOnlyCommit = Array.isArray(cursor.files)
+                && cursor.files.length > 0
+                && cursor.files.every((file) => file.filename.startsWith(".github/"));
+              const parentSha = cursor.parents?.[0]?.sha;
+              if (!workflowOnlyCommit || !parentSha) break;
+              candidates.push(parentSha.slice(0, 7));
+              const parentResponse = await fetch(`https://api.github.com/repos/${repo}/commits/${parentSha}`, { headers });
+              if (!parentResponse.ok) throw new Error(`GitHub parent commit lookup failed: HTTP ${parentResponse.status}`);
+              cursor = await parentResponse.json();
+            }
 
             let resolved = null;
             for (let attempt = 0; attempt < 42 && !resolved; attempt += 1) {
