@@ -256,15 +256,10 @@ export async function placeBid(
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       committed = await db.$transaction(async (tx) => {
+        // Do not fetch any competing bid while processing a sealed auction.
+        // Public-auction leader lookup happens only after the sealed branch below.
         const auction = await tx.auction.findUnique({
           where: { id: auctionId },
-          include: {
-            bids: {
-              orderBy: [{ amount: 'desc' }, { createdAt: 'asc' }],
-              take: 1,
-              select: { id: true, amount: true, bidderId: true, isWinning: true },
-            },
-          },
         });
         if (!auction) {
           throw new AuctionServiceError(404, 'مزایده یافت نشد');
@@ -349,7 +344,11 @@ export async function placeBid(
           };
         }
 
-        const leading = auction.bids[0];
+        const leading = await tx.auctionBid.findFirst({
+          where: { auctionId: auction.id },
+          orderBy: [{ amount: "desc" }, { createdAt: "asc" }],
+          select: { id: true, amount: true, bidderId: true, isWinning: true },
+        });
         const currentHighest = leading ? leading.amount : auction.startPrice;
         const minNext = currentHighest + auction.minIncrement;
         if (amt < minNext) {
