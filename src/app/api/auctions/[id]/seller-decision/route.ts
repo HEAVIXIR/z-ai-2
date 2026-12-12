@@ -50,7 +50,13 @@ export async function POST(request: Request, { params }: Params) {
     }
 
     const updated = await db.auction.updateMany({
-      where: { id, status: "ENDED", sellerDecision: "PENDING" },
+      where: {
+        id,
+        status: "ENDED",
+        sellerDecision: "PENDING",
+        winnerId: { not: null },
+        listing: { sellerId: seller.id },
+      },
       data: {
         sellerDecision: decision,
         sellerDecisionAt: new Date(),
