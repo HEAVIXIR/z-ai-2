@@ -53,14 +53,22 @@ export default async function NewListingPage({
     .split(",").map((id) => id.trim()).filter(Boolean).slice(0, 6);
   const expectedLayer = categoryLayerForTransactionType(requestedType) === "SERVICE" ? "SERVICE" : "CATALOG";
 
-  // Step 1 stays lean. When a valid Step 2 navigation is requested, load its
-  // taxonomy in parallel with transaction types and render categories in the
-  // server HTML rather than depending on client hydration to start the fetch.
+  // Step 1 renders with ZERO database calls — transaction types are fetched
+  // client-side via the cached /api/transaction-types endpoint (#641 edge cache,
+  // 60s s-maxage + stale-while-revalidate). This eliminates the 1.8s soft-timeout
+  // DB dependency that blocked the initial page render.
+  //
+  // When a valid Step 2 navigation is requested (wantsCategoryStep=true), both
+  // transaction types and taxonomy are loaded server-side in parallel to validate
+  // the transaction type and render categories in the server HTML without
+  // depending on client hydration.
   const [initialTransactionTypes, requestedTaxonomy] = await Promise.all([
-    withSoftTimeout(
-      getActiveTransactionTypes().catch(() => null as TransactionTypeOption[] | null),
-      SERVER_PREFETCH_TIMEOUT_MS,
-    ),
+    wantsCategoryStep
+      ? withSoftTimeout(
+          getActiveTransactionTypes().catch(() => null as TransactionTypeOption[] | null),
+          SERVER_PREFETCH_TIMEOUT_MS,
+        )
+      : Promise.resolve(null),
     wantsCategoryStep
       ? withSoftTimeout(
           getListingTaxonomy().catch(() => null as ListingTaxonomyPayload | null),
@@ -102,4 +110,3 @@ export default async function NewListingPage({
     />
   );
 }
-
