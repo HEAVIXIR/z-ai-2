@@ -122,12 +122,12 @@ jobs:
             }
             if (!resolved) {
               console.log("No exact deployed Cloudflare Preview URL was published for this PR commit; browser acceptance is skipped, not failed.");
-              await import("node:fs").then(({ default: fs }) => fs.appendFileSync(process.env.GITHUB_OUTPUT, "available=false\\n"));
+              await import("node:fs").then(({ default: fs }) => fs.appendFileSync(process.env.GITHUB_OUTPUT, "available=false\n"));
             } else {
               await import("node:fs").then(({ default: fs }) => {
-                fs.appendFileSync(process.env.GITHUB_ENV, `HEAVIX_PREVIEW_URL=${resolved.url}\\n`);
-                fs.appendFileSync(process.env.GITHUB_ENV, `HEAVIX_PREVIEW_COMMIT=${resolved.commit}\\n`);
-                fs.appendFileSync(process.env.GITHUB_OUTPUT, "available=true\\n");
+                fs.appendFileSync(process.env.GITHUB_ENV, `HEAVIX_PREVIEW_URL=${resolved.url}\n`);
+                fs.appendFileSync(process.env.GITHUB_ENV, `HEAVIX_PREVIEW_COMMIT=${resolved.commit}\n`);
+                fs.appendFileSync(process.env.GITHUB_OUTPUT, "available=true\n");
               });
               console.log(`Using deployed HEAVIX Preview ${resolved.url} for commit ${resolved.commit}`);
             }
