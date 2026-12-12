@@ -27,7 +27,9 @@ const SAFE_ATTRIBUTE_TYPES = new Set([
 ]);
 
 const SENSITIVE_ATTRIBUTE_PATTERN =
-  /(serial|vin|chassis|engine[_\\s-]*number|plate|registration|owner|seller|phone|mobile|email|address|location|شناسه|سریال|شاسی|شماره.*موتور|پلاک|مالک|فروشنده|تلفن|موبایل|ایمیل|آدرس|موقعیت)/i;
+  /(serial|vin|chassis|engine[_\s-]*number|plate|registration|owner|seller|phone|mobile|email|address|location|شناسه|سریال|شاسی|شماره.*موتور|پلاک|مالک|فروشنده|تلفن|موبایل|ایمیل|آدرس|موقعیت)/i;
+const SENSITIVE_VALUE_PATTERN =
+  /(https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?\d[\d\s()-]{8,}\d))/i;
 
 function formatAttributeValue(input: PrivateAuctionTechnicalAttributeInput): string | null {
   if (input.optionId) {
