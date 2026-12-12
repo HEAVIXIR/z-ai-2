@@ -448,7 +448,10 @@ export async function endAuction(
 ): Promise<any> {
   if (!auctionId) throw new AuctionServiceError(400, "auctionId الزامی است");
 
-  const result = await db.$transaction(async (tx) => {
+  let result: any = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      result = await db.$transaction(async (tx) => {
     const existing = await tx.auction.findUnique({
       where: { id: auctionId },
       include: { listing: { select: { id: true, title: true, sellerId: true, slug: true, price: true } } },
@@ -491,7 +494,20 @@ export async function endAuction(
       });
     }
     return { auction, endedNow: true, topBid, meetsReserve };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      break;
+    } catch (error) {
+      const code = error && typeof error === "object" && "code" in error
+        ? String((error as { code?: unknown }).code)
+        : "";
+      if (code === "P2034" && attempt < 2) continue;
+      throw error;
+    }
+  }
+
+  if (!result) {
+    throw new AuctionServiceError(409, "پایان حراجی هم‌زمان است؛ لطفاً دوباره تلاش کنید.");
+  }
 
   if (result.endedNow) {
     await logAudit({
