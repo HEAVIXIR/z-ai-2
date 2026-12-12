@@ -369,21 +369,81 @@ export async function getAssetReadUrl(assetId: string): Promise<string | null> {
   return createB2MediaReadUrl(asset.relativePath, 300);
 }
 
+/**
+ * Deletion policy: who can delete what.
+ * - ADMIN: unrestricted — admin route can delete any asset regardless of
+ *   status, visibility, or ownership. Used by /api/admin/media/[id].
+ * - SELLER: restricted — only the original uploader can delete their own
+ *   STAGED + PRIVATE assets. Used by /api/media/[id] DELETE.
+ */
+export type DeletePolicy = "ADMIN" | "SELLER";
+
+export interface DeleteAssetOptions {
+  /** Who is performing the deletion — determines audit actorType and policy. */
+  actorType?: AuditActorType;
+  /** Deletion policy: ADMIN (unrestricted) or SELLER (owner + STAGED + PRIVATE only). */
+  policy?: DeletePolicy;
+}
+
+/**
+ * Delete a media asset from B2 (binary object + sidecar metadata).
+ *
+ * The function performs a FRESH getAsset() read and validates the deletion
+ * policy against that exact snapshot — it does NOT trust a stale asset passed
+ * by the caller. This prevents a TOCTOU race where the sidecar transitions
+ * (e.g. STAGED → ATTACHED via concurrent attachAsset) between the caller's
+ * check and the actual deletion.
+ *
+ * For SELLER policy:
+ *   - uploadedBy must match userId
+ *   - status must be STAGED
+ *   - visibility must be PRIVATE
+ *   If any check fails, returns { ok: false } without deleting anything.
+ *
+ * For ADMIN policy (default, backward-compatible):
+ *   - No ownership or status restrictions
+ *   - Audit actorType is ADMIN
+ *
+ * Returns { ok: true } only when both the B2 binary object and the sidecar
+ * metadata have been successfully deleted. A false `ok` means the B2 object
+ * still exists and must not be reported as deleted to the user.
+ */
 export async function deleteAsset(
   assetId: string,
   userId: string | null,
+  options?: DeleteAssetOptions,
 ): Promise<{ ok: boolean; error?: string }> {
+  const actorType: AuditActorType = options?.actorType ?? "ADMIN";
+  const policy: DeletePolicy = options?.policy ?? "ADMIN";
+
+  // Fresh read — the sidecar is the source of truth at deletion time.
+  // This closes the TOCTOU window between the route's initial getAsset()
+  // check and the service's actual deletion.
   const asset = await getAsset(assetId);
   if (!asset) return { ok: false, error: "رسانه یافت نشد." };
+
+  // Seller policy: enforce ownership + status + visibility at the service
+  // boundary, against the exact asset snapshot we are about to delete.
+  if (policy === "SELLER") {
+    if (!userId || asset.uploadedBy !== userId) {
+      return { ok: false, error: "مالکیت رسانه برای حذف معتبر نیست." };
+    }
+    if (asset.status !== "STAGED") {
+      return { ok: false, error: "این رسانه قابل حذف نیست؛ تنها تصاویر تأییدنشده قابل حذف هستند." };
+    }
+    if (asset.visibility !== "PRIVATE") {
+      return { ok: false, error: "این رسانه قابل حذف نیست." };
+    }
+  }
 
   try {
     await logAuditStrict({
       actorId: userId ?? null,
-      actorType: "ADMIN",
+      actorType,
       action: "media.delete.requested",
       entityType: "MediaAsset",
       entityId: assetId,
-      before: { filename: asset.filename, url: asset.url },
+      before: { filename: asset.filename, url: asset.url, status: asset.status, visibility: asset.visibility },
       after: { state: "REQUESTED" },
       reason: "درخواست حذف رسانه از فضای پایدار B2",
     });
@@ -402,11 +462,11 @@ export async function deleteAsset(
     try {
       await logAuditStrict({
         actorId: userId ?? null,
-        actorType: "ADMIN",
+        actorType,
         action: "media.delete.failed",
         entityType: "MediaAsset",
         entityId: assetId,
-        before: { filename: asset.filename, url: asset.url },
+        before: { filename: asset.filename, url: asset.url, status: asset.status, visibility: asset.visibility },
         after: { state: "FAILED" },
         reason: "حذف رسانه از فضای پایدار B2 ناموفق بود",
       });
@@ -422,11 +482,11 @@ export async function deleteAsset(
   try {
     await logAuditStrict({
       actorId: userId ?? null,
-      actorType: "ADMIN",
+      actorType,
       action: "media.delete.completed",
       entityType: "MediaAsset",
       entityId: assetId,
-      before: { filename: asset.filename, url: asset.url },
+      before: { filename: asset.filename, url: asset.url, status: asset.status, visibility: asset.visibility },
       after: { state: "DELETED" },
       reason: "حذف رسانه از فضای پایدار B2 تکمیل شد",
     });
