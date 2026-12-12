@@ -115,7 +115,7 @@ jobs:
               fs.appendFileSync(process.env.GITHUB_ENV, `HEAVIX_PREVIEW_COMMIT=${resolved.commit}\n`);
             });
             console.log(`Using deployed HEAVIX Preview ${resolved.url} for commit ${resolved.commit}`);
-            NODE
+          NODE
           else
             echo "HEAVIX_PREVIEW_URL=https://heavix-preview.heavixir.workers.dev" >> "$GITHUB_ENV"
           fi
