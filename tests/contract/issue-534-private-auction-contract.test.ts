@@ -33,6 +33,8 @@ describe("Issue #534 private sealed auction contract", () => {
     expect(bidService).toContain("tx.auctionInvite.findFirst");
     expect(bidService).toContain("if (sealed)");
     expect(bidService).toContain("existingOwnBid");
+    expect(bidService).toContain("Do not fetch any competing bid while processing a sealed auction");
+    expect(bidService).toContain('where: { auctionId: auction.id }');
     expect(publicDetail).toContain("const visibleBids = bidsVisible ? auction.bids : []");
     expect(page).toContain("const visibleBids = bidsVisible ? auction.bids : []");
   });
