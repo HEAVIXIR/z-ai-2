@@ -10,7 +10,7 @@ describe("Issue #534 campaign and admin dashboard contract", () => {
     const dashboard = read("src/app/admin/dashboard/page.tsx");
     expect(quickAccess.indexOf('href="/admin/resources/deals"')).toBeGreaterThanOrEqual(0);
     expect(quickAccess.indexOf('href="/admin/resources/deals"')).toBeLessThan(
-      quickAccess.indexOf('nav?.groups.find((item) => item.key === "transactions")'),
+      quickAccess.indexOf("{transactionItems.map"),
     );
     expect(quickAccess).toContain('aria-label="دسترسی سریع"');
     expect(dashboard).toContain('{ title: "فروش در ۷ روز", href: "/admin/sell-in-7-days",');
