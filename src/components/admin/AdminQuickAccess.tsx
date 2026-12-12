@@ -86,7 +86,7 @@ export default function AdminQuickAccess({ quickLinks }: Props) {
             className="group flex min-h-24 flex-col items-center justify-center gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4 text-center transition hover:border-orange-400 hover:bg-orange-100"
           >
             <Handshake className="h-6 w-6 text-orange-600" />
-            <span className="text-xs font-bold text-zinc-800 group-hover:text-orange-700">{dealItem.titleFa}</span>
+            <span className="text-xs font-bold text-zinc-800 group-hover:text-orange-700">معاملات</span>
           </Link>
         )}
         {sell7Item && (
