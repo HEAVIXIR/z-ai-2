@@ -57,6 +57,9 @@ describe("Issue #534 private sealed auction contract", () => {
     expect(invitations).toContain("marketplace.auction.invites.send");
     expect(invitations).toContain("tx.notification.create");
     expect(invitations).toContain('auction.listing.status !== "PUBLISHED"');
+    const inviteManager = read("src/components/admin/auctions/PrivateAuctionInviteManager.tsx");
+    expect(inviteManager).toContain("candidates.slice(0, 100)");
+    expect(inviteManager).toContain("Math.min(candidates.length, 100)");
     expect(sellerDecision).toContain('listing: { sellerId: seller.id }');
     expect(sellerDecision).toContain('sellerDecision: decision');
     expect(sellerDecision).toContain("updateMany");
