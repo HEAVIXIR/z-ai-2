@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { buildCanonicalAdminNavigation } from "@/lib/admin/navigation-defaults";
 
 const read = (path: string) => readFileSync(path, "utf8");
 
@@ -33,6 +34,19 @@ describe("admin control-plane resilience", () => {
     expect(listingsRoute).toContain("partial: totalResult.status !== \"fulfilled\"");
   });
 
+
+
+  it("builds a minimal canonical menu from only granted permissions", () => {
+    const permissions = ["admin.dashboard.read", "listing.read"];
+    const nav = buildCanonicalAdminNavigation(permissions);
+    expect(nav.standalone.map((item) => item.key)).toEqual(["dashboard", "listings"]);
+    for (const group of nav.groups) {
+      for (const item of group.items) {
+        expect(item.permissionKey).toBeTruthy();
+        expect(permissions).toContain(item.permissionKey);
+      }
+    }
+  });
 
   it("server-renders a permission-filtered canonical sidebar before client hydration", () => {
     expect(navigationDefaults).toContain("buildCanonicalAdminNavigation");
