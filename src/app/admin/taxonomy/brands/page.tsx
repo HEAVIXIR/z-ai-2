@@ -2,8 +2,6 @@ import Link from "next/link";
 import BrandManagementNav from "@/components/admin/BrandManagementNav";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
-import { canAll } from "@/lib/rbac";
 import { toFa } from "@/lib/format";
 import {
   Building2,
@@ -42,23 +40,25 @@ export default async function TaxonomyBrandsPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const sessionUser = await getCurrentUser();
-  const canManageBrandLogos = sessionUser
-    ? await canAll(sessionUser.id, ["brand.read", "brand.update"])
-    : false;
-  const statusFilter = sp.status || "";
-  const typeFilter = sp.type || "";
-  const verificationFilter = sp.verification || "";
+  const statusFilter = STATUS_OPTIONS.includes(sp.status || "") ? sp.status || "" : "";
+  const typeFilter = TYPE_OPTIONS.includes(sp.type || "") ? sp.type || "" : "";
+  const verificationFilter = VERIFICATION_OPTIONS.includes(sp.verification || "")
+    ? sp.verification || ""
+    : "";
+  const activeFilter = sp.active === "true" || sp.active === "false" ? sp.active : "";
+  const featuredFilter = sp.featured === "true" || sp.featured === "false" ? sp.featured : "";
   const industryFilter = sp.industry || "";
-  const q = sp.q || "";
+  const q = (sp.q || "").trim().slice(0, 100);
   const normalizedQ = q ? normalizeAliasValue(q) : "";
   const pageSize = 50;
-  const requestedPage = Number.parseInt(sp.page || "1", 10);
-  const page = Number.isFinite(requestedPage) ? Math.max(1, requestedPage) : 1;
+  const parsedPage = Number.parseInt(sp.page || "1", 10);
+  const requestedPage = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const where = {
     ...(statusFilter ? { status: statusFilter } : {}),
     ...(typeFilter ? { type: typeFilter } : {}),
     ...(verificationFilter ? { verification: verificationFilter } : {}),
+    ...(activeFilter ? { active: activeFilter === "true" } : {}),
+    ...(featuredFilter ? { featured: featuredFilter === "true" } : {}),
     ...(industryFilter ? { industries: { some: { industry: industryFilter } } } : {}),
     ...(q
       ? {
@@ -73,43 +73,49 @@ export default async function TaxonomyBrandsPage({
       : {}),
   } satisfies Prisma.BrandWhereInput;
 
-  // Load one bounded page; the count keeps the full 600+ brand catalog navigable.
-  const [brands, totalBrands, industries, categoriesCount, activeCount, verifiedCount, familiesCount] = await Promise.all([
-    db.brand.findMany({
-      where,
-      orderBy: [{ featured: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
-      include: {
-        domains: { select: { domain: true } },
-        industries: true,
-        brandFamily: { select: { id: true, name: true } },
-        _count: {
-          select: {
-            categories: true,
-            models: { where: { status: "ACTIVE" } },
-            listings: { where: { status: "PUBLISHED" } },
-          },
-        },
-      },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-    }),
+  // Keep the full catalog count separate from the filtered result count.
+  const [filteredCount, catalogCount, industries, categoriesCount, activeCount, verifiedCount, familiesCount] = await Promise.all([
     db.brand.count({ where }),
+    db.brand.count(),
     db.industry.findMany({
       orderBy: { sortOrder: "asc" },
       select: { key: true, nameFa: true, nameEn: true },
     }),
     db.category.count(),
     db.brand.count({ where: { active: true, status: "ACTIVE" } }),
-    db.brand.count({ where: { verification: "VERIFIED" } }),
+    db.brand.count({ where: { active: true, status: "ACTIVE", verification: "VERIFIED" } }),
     db.brandFamily.count(),
   ]);
-  const totalPages = Math.max(1, Math.ceil(totalBrands / pageSize));
+  const totalPages = Math.max(1, Math.ceil(filteredCount / pageSize));
+  const page = Math.min(requestedPage, totalPages);
+
+  // Fetch only the clamped page and use a unique tie-breaker for stable pagination.
+  const brands = await db.brand.findMany({
+    where,
+    orderBy: [{ featured: "desc" }, { sortOrder: "asc" }, { name: "asc" }, { id: "asc" }],
+    include: {
+      domains: { select: { domain: true } },
+      industries: true,
+      brandFamily: { select: { id: true, name: true } },
+      _count: {
+        select: {
+          categories: true,
+          models: { where: { status: "ACTIVE" } },
+          listings: { where: { status: "PUBLISHED" } },
+        },
+      },
+    },
+    skip: (page - 1) * pageSize,
+    take: pageSize,
+  });
   const pageUrl = (targetPage: number) => {
     const params = new URLSearchParams();
     if (statusFilter) params.set("status", statusFilter);
     if (typeFilter) params.set("type", typeFilter);
     if (verificationFilter) params.set("verification", verificationFilter);
     if (industryFilter) params.set("industry", industryFilter);
+    if (activeFilter) params.set("active", activeFilter);
+    if (featuredFilter) params.set("featured", featuredFilter);
     if (q) params.set("q", q);
     if (targetPage > 1) params.set("page", String(targetPage));
     const query = params.toString();
@@ -201,9 +207,9 @@ export default async function TaxonomyBrandsPage({
       {/* Stats header — consolidated from the old /admin/brands hub */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
-          { label: "کل برندها", value: totalBrands },
+          { label: "کل کاتالوگ", value: catalogCount },
           { label: "فعال", value: activeCount },
-          { label: "تأییدشده", value: verifiedCount },
+          { label: "تأییدشدهٔ فعال", value: verifiedCount },
           { label: "خانواده‌ها", value: familiesCount },
         ].map(({ label, value }) => (
           <div key={label} className="rounded-2xl border border-zinc-200 bg-white p-4">
@@ -216,11 +222,11 @@ export default async function TaxonomyBrandsPage({
         <div>
           <h1 className="text-2xl font-black text-zinc-900">برندها</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            {toFa(totalBrands)} برند · {toFa(categoriesCount)} دسته‌بندی · صفحه {toFa(page)} از {toFa(totalPages)}
+            {toFa(filteredCount)} نتیجه از {toFa(catalogCount)} برند کاتالوگ · {toFa(categoriesCount)} دسته‌بندی · صفحه {toFa(page)} از {toFa(totalPages)}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {canManageBrandLogos && <BatchLogoSearchButton />}
+          <BatchLogoSearchButton />
           <Link
             href="/admin/brands/new"
             className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#F58220] px-6 text-sm font-bold text-white transition hover:bg-[#ff8c38]"
@@ -239,6 +245,8 @@ export default async function TaxonomyBrandsPage({
         currentStatus={statusFilter}
         currentVerification={verificationFilter}
         currentIndustry={industryFilter}
+        currentActive={activeFilter}
+        currentFeatured={featuredFilter}
         currentQ={q}
       />
 
@@ -254,7 +262,8 @@ export default async function TaxonomyBrandsPage({
                 <th className="px-4 py-3 text-right font-bold">دسته‌ها</th>
                 <th className="px-4 py-3 text-right font-bold">مدل‌ها</th>
                 <th className="px-4 py-3 text-right font-bold">آگهی‌ها</th>
-                <th className="px-4 py-3 text-right font-bold">وضعیت</th>
+                <th className="px-4 py-3 text-right font-bold">وضعیت کاتالوگ</th>
+                <th className="px-4 py-3 text-right font-bold">نمایش عمومی</th>
                 <th className="px-4 py-3 text-right font-bold">تأیید</th>
                 <th className="px-4 py-3 text-center font-bold">عملیات</th>
               </tr>
@@ -340,6 +349,13 @@ export default async function TaxonomyBrandsPage({
                     {toFa(b._count.listings)}
                   </td>
                   <td className="px-4 py-3">{statusBadge(b.status)}</td>
+                  <td className="px-4 py-3">
+                    {b.active ? (
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">نمایش فعال</span>
+                    ) : (
+                      <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-500">غیرفعال</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3">{verificationBadge(b.verification)}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-center gap-2">
@@ -355,7 +371,7 @@ export default async function TaxonomyBrandsPage({
               ))}
               {brands.length === 0 && (
                 <tr>
-                  <td colSpan={10} className="px-4 py-12 text-center text-zinc-400">
+                  <td colSpan={11} className="px-4 py-12 text-center text-zinc-400">
                     برندی یافت نشد.
                   </td>
                 </tr>
@@ -368,7 +384,9 @@ export default async function TaxonomyBrandsPage({
       {totalPages > 1 && (
         <nav aria-label="صفحه‌بندی برندها" className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3">
           <span className="text-xs text-zinc-500">
-            نمایش {toFa((page - 1) * pageSize + 1)} تا {toFa(Math.min(page * pageSize, totalBrands))} از {toFa(totalBrands)} برند
+            {filteredCount === 0
+              ? "هیچ برندی با فیلترهای انتخابی یافت نشد"
+              : `نمایش ${toFa((page - 1) * pageSize + 1)} تا ${toFa(Math.min(page * pageSize, filteredCount))} از ${toFa(filteredCount)} نتیجه`}
           </span>
           <div className="flex items-center gap-2">
             {page > 1 ? (
