@@ -93,6 +93,7 @@ describe.skipIf(!RUN)("real PostgreSQL auction bid concurrency", () => {
   let uninvited: Awaited<ReturnType<typeof createUser>>;
   let publicAuctionId: string;
   let sealedAuctionId: string;
+  let racingAuctionId: string;
 
   beforeAll(async () => {
     seller = await createUser("Seller");
@@ -101,6 +102,7 @@ describe.skipIf(!RUN)("real PostgreSQL auction bid concurrency", () => {
     uninvited = await createUser("Uninvited");
     publicAuctionId = await createAuction(seller.id, "PUBLIC");
     sealedAuctionId = await createAuction(seller.id, "INVITE_ONLY", true);
+    racingAuctionId = await createAuction(seller.id, "PUBLIC");
     auditEntityIds.push(sealedAuctionId);
 
     const expiresAt = new Date(Date.now() + 60 * 60_000);
@@ -164,6 +166,32 @@ describe.skipIf(!RUN)("real PostgreSQL auction bid concurrency", () => {
     expect(bids[0].amount).toBe(1_100n);
     expect(bids.filter((bid) => bid.isWinning)).toHaveLength(1);
     expect(bids[0].isWinning).toBe(true);
+  });
+
+  it("retries a serializable end-auction conflict and never leaves an ended auction with an unranked bid", async () => {
+    const results = await Promise.allSettled([
+      placeBid(racingAuctionId, bidderA.id, 1_100n),
+      endAuction(racingAuctionId, seller.id),
+    ]);
+    expect(results[1].status).toBe("fulfilled");
+
+    const [auction, bids] = await Promise.all([
+      db.auction.findUnique({
+        where: { id: racingAuctionId },
+        select: { status: true, winnerId: true, winningBid: true },
+      }),
+      db.auctionBid.findMany({ where: { auctionId: racingAuctionId } }),
+    ]);
+    expect(auction?.status).toBe("ENDED");
+    if (bids.length === 0) {
+      expect(auction?.winnerId).toBeNull();
+      expect(auction?.winningBid).toBeNull();
+    } else {
+      expect(bids).toHaveLength(1);
+      expect(auction?.winnerId).toBe(bids[0].bidderId);
+      expect(auction?.winningBid).toBe(bids[0].amount);
+      expect(bids[0].isWinning).toBe(true);
+    }
   });
 
   it("keeps private sealed bids independent and permits only each bidder to revise their own offer", async () => {
