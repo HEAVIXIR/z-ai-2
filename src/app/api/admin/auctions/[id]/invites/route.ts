@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { checkCsrf } from "@/lib/csrf";
 import { readBoundedJson } from "@/lib/read-bounded-json";
-import { logAudit } from "@/lib/audit";
+import { logAuditStrict } from "@/lib/audit";
 import { getDescendantCategoryIds } from "@/lib/auction-invitation-matching";
 
 export const runtime = "nodejs";
@@ -163,17 +163,17 @@ export async function POST(request: Request, { params }: Params) {
           },
         });
       }
-      return { created, refreshed, totalActive: created + refreshed };
-    });
-
-    await logAudit({
-      actorId: admin.id,
-      actorType: "ADMIN",
-      action: "marketplace.auction.invites.send",
-      entityType: "Auction",
-      entityId: auctionId,
-      after: { userIds, ...result, expiresAt: auction.endDate.toISOString() },
-      reason: "Admin selected invitation-only auction participants",
+      const summary = { created, refreshed, totalActive: created + refreshed };
+      await logAuditStrict({
+        actorId: admin.id,
+        actorType: "ADMIN",
+        action: "marketplace.auction.invites.send",
+        entityType: "Auction",
+        entityId: auctionId,
+        after: { userIds, ...summary, expiresAt: auction.endDate.toISOString() },
+        reason: "Admin selected invitation-only auction participants",
+      }, tx);
+      return summary;
     });
 
     return NextResponse.json({ ok: true, ...result, expiresAt: auction.endDate.toISOString() });
