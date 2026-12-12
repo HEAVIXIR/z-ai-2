@@ -75,13 +75,14 @@ try {
   const transactionInputs = step1Page.locator('input[name="transactionType"]');
   const transactionTypeCount = await transactionInputs.count();
   const transactionTypes = await transactionInputs.evaluateAll((elements) => elements.map((element) => element.value));
-  const missingRequiredTypes = ["SALE", "RENT", "WANTED"].filter((type) => !transactionTypes.includes(type));
+  const canonicalTransactionTypes = ["SALE", "RENT", "WANTED", "QUOTE", "AUCTION", "SERVICE_REQUEST", "SERVICE_OFFER"];
+  const missingRequiredTypes = canonicalTransactionTypes.filter((type) => !transactionTypes.includes(type));
   const transactionTypeError = await step1Page.getByText(
     "دریافت فهرست نوع معامله در حال حاضر ممکن نیست",
     { exact: false },
   ).count();
   const step1ElapsedMs = Date.now() - step1StartedAt;
-  if (transactionTypeCount < 7 || missingRequiredTypes.length || transactionTypeError > 0 || step1Errors.length > 0) {
+  if (new Set(transactionTypes).size < canonicalTransactionTypes.length || missingRequiredTypes.length || transactionTypeError > 0 || step1Errors.length > 0) {
     throw new Error("Step 1 transaction types are incomplete: " + JSON.stringify({
       transactionTypeCount,
       transactionTypes,
