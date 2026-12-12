@@ -79,6 +79,9 @@ describe("Sell7 private upload grant contract", () => {
 
   it("atomically consumes a grant with exactly 3-8 verified private staged assets", () => {
     const route = read("src/app/api/sell-in-7-days/route.ts");
+    expect(route).toContain("readRequestBodyWithinLimit(req, 32_768)");
+    expect(route).toContain('import { readRequestBodyWithinLimit } from "@/lib/request-body-limit"');
+    expect(route).not.toContain("await req.text()");
     expect(route).toContain("assetIds.length < 3");
     expect(route).toContain("assetIds.length > 8");
     expect(route).toContain('asset.status !== "STAGED"');
