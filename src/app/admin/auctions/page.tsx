@@ -63,22 +63,27 @@ export default function AuctionsPage() {
   const [auctions, setAuctions] = useState<Auction[]>([]);
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [inviteAuction, setInviteAuction] = useState<Auction | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const res = await fetch("/api/admin/auctions");
-      const json = await res.json();
-      if (json.success) {
-        setAuctions(json.data || []);
-        setStats(json.stats);
+      const res = await fetch("/api/admin/auctions", { cache: "no-store" });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !Array.isArray(json.data)) {
+        setLoadError("دریافت اطلاعات حراجی‌ها ناموفق بود. اتصال و سطح دسترسی را بررسی و دوباره تلاش کنید.");
+        return;
       }
+      setAuctions(json.data);
+      setStats(json.stats ?? null);
     } catch {
-      /* ignore */
+      setLoadError("ارتباط با سرویس حراجی برقرار نشد. لطفاً دوباره تلاش کنید.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -127,9 +132,20 @@ export default function AuctionsPage() {
       )}
 
       {/* Auctions list */}
+      {loadError && auctions.length > 0 && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-800">
+          <span>{loadError} اطلاعات قبلی نمایش داده می‌شود.</span>
+          <button type="button" onClick={load} className="rounded-lg border border-amber-300 bg-white px-3 py-2">تلاش مجدد</button>
+        </div>
+      )}
       {loading ? (
         <div className="flex justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-[#F58220]" />
+        </div>
+      ) : loadError ? (
+        <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-10 text-center">
+          <p className="text-sm font-bold text-amber-800">{loadError}</p>
+          <button type="button" onClick={load} className="mt-4 rounded-xl bg-[#F58220] px-4 py-2 text-xs font-bold text-white">تلاش مجدد</button>
         </div>
       ) : auctions.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-12 text-center">
