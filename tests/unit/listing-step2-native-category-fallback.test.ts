@@ -26,7 +26,7 @@ describe("listing Step 2 native category selection fallback", () => {
     const picker = read("src/components/listings/CascadingCategoryPicker.tsx");
 
     expect(page).toContain('params.selectCategoryPath ? "2" : ""');
-    expect(page).toContain("getListingCategoryPath(requestedCategoryPath, expectedLayer)");
+    expect(page).toContain("resolveListingCategoryPath(requestedTaxonomy, requestedCategoryPath, expectedLayer)");
     expect(page).toContain("initialCategoryPath={initialCategoryPath}");
     expect(page).toContain("initialCategoryId={initialCategoryId}");
     expect(taxonomy).toContain("active: true");
