@@ -26,13 +26,14 @@ describe("listing Step 2 native category selection fallback", () => {
     const picker = read("src/components/listings/CascadingCategoryPicker.tsx");
 
     expect(page).toContain('params.selectCategoryPath ? "2" : ""');
-    expect(page).toContain("getListingCategoryPath(requestedCategoryPath, expectedLayer)");
+    expect(page).toContain("resolveListingCategoryPath(requestedTaxonomy, requestedCategoryPath, expectedLayer)");
+    expect(page).not.toContain("getListingCategoryPath(");
     expect(page).toContain("initialCategoryPath={initialCategoryPath}");
     expect(page).toContain("initialCategoryId={initialCategoryId}");
     expect(taxonomy).toContain("active: true");
     expect(taxonomy).toContain("layer: expectedLayer");
-    expect(taxonomy).toContain("row.parentId !== parentId");
-    expect(taxonomy).not.toContain("row.level !== index");
+    expect(taxonomy).toContain("nodes.find((candidate) => candidate.id === id)");
+    expect(taxonomy).toContain('expectedLayer === "SERVICE" ? taxonomy.serviceRoots : taxonomy.catalogRoots');
     expect(taxonomy).toContain("last.children.length === 0 ? last.id : \"\"");
     expect(picker).toContain("useState<CategoryPathItem[]>(selectedPath ?? [])");
   });
