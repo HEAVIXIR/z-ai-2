@@ -76,7 +76,12 @@ describe("Issue #534 private sealed auction contract", () => {
   });
 
   it("sends audited invitations and requires an explicit seller decision", () => {
+    expect(invitations).toContain("logAuditStrict");
     expect(invitations).toContain("marketplace.auction.invites.send");
+    expect(bidService).toContain("logAuditStrict");
+    expect(read("src/app/api/admin/auctions/route.ts")).toContain("logAuditStrict");
+    expect(read("src/app/api/admin/auctions/[id]/route.ts")).toContain("logAuditStrict");
+
     expect(invitations).toContain("tx.notification.create");
     expect(invitations).toContain('auction.listing.status !== "PUBLISHED"');
     const inviteManager = read("src/components/admin/auctions/PrivateAuctionInviteManager.tsx");
@@ -84,6 +89,7 @@ describe("Issue #534 private sealed auction contract", () => {
     expect(inviteManager).toContain("Math.min(candidates.length, 100)");
     expect(sellerDecision).toContain('listing: { sellerId: seller.id }');
     expect(sellerDecision).toContain('sellerDecision: decision');
+    expect(sellerDecision).toContain("logAuditStrict");
     expect(sellerDecision).toContain("updateMany");
     expect(sellerDecision).not.toContain("createOrder");
   });
