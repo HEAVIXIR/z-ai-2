@@ -179,6 +179,14 @@ describe("POST /api/admin/taxonomy/brands/bulk-feature", () => {
     });
   });
 
+  it("rejects malformed or oversized selected brand IDs before opening a transaction", async () => {
+    const response = await POST(
+      makeRequest({ mode: "selected", ids: ["x".repeat(65)], featured: true }),
+    );
+    expect(response.status).toBe(422);
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
   it("rejects a count greater than the catalog size", async () => {
     mocks.brandCount.mockResolvedValueOnce(2);
     const response = await POST(

@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin-guard";
 import { can } from "@/lib/authorization";
 import { checkCsrf } from "@/lib/csrf";
+import { readBoundedJson } from "@/lib/read-bounded-json";
 import { auditMutation } from "@/lib/audit-foundation";
 import { getHomepageCacheTags } from "@/lib/homepage-cache-tags";
 
@@ -38,7 +39,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
   }
 
-  const body = (await req.json().catch(() => null)) as Body | null;
+  const parsed = await readBoundedJson<Body>(req, 64 * 1024);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+  }
+  const body = parsed.value;
   if (!body || typeof body.featured !== "boolean") {
     return NextResponse.json({ error: "مقدار featured الزامی است." }, { status: 400 });
   }
@@ -62,9 +67,19 @@ export async function POST(req: Request) {
     }
   }
   if (mode === "selected") {
-    selectedIds = Array.isArray(body.ids)
-      ? [...new Set(body.ids.filter((id): id is string => typeof id === "string" && id.length > 0))]
-      : [];
+    const rawIds = Array.isArray(body.ids) ? body.ids : [];
+    if (rawIds.length > 1_000) {
+      return NextResponse.json(
+        { error: "حداکثر ۱۰۰۰ برند را می‌توان هم‌زمان انتخاب کرد." },
+        { status: 422 },
+      );
+    }
+    if (rawIds.some((id) =>
+      typeof id !== "string" || id.trim().length === 0 || id.trim().length > 64
+    )) {
+      return NextResponse.json({ error: "شناسهٔ برند نامعتبر است." }, { status: 422 });
+    }
+    selectedIds = [...new Set(rawIds.map((id) => (id as string).trim()))];
     if (selectedIds.length < 1 || selectedIds.length > 1000) {
       return NextResponse.json(
         { error: "باید بین ۱ تا ۱۰۰۰ برند معتبر انتخاب شود." },
