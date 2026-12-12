@@ -1,0 +1,148 @@
+name: HEAVIX Diagnostic Preview — Trace Sampling A/B
+
+on:
+  push:
+    branches:
+      - diagnostic/trace-sampling-ab-2026-12-01
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heavix-diagnostic-preview-trace-ab
+  cancel-in-progress: false
+
+jobs:
+  build-and-preview:
+    if: github.ref == 'refs/heads/diagnostic/trace-sampling-ab-2026-12-01'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - trace_sampling: "1"
+            variant: full
+            preview_name: diag-trace-full-2026-12-01
+          - trace_sampling: "0.1"
+            variant: ten-percent
+            preview_name: diag-trace-ten-percent-2026-12-01
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: heavix-diagnostic-trace-${{ matrix.variant }}
+      cancel-in-progress: false
+    env:
+      HEAVIX_BUILD_TARGET: cloudflare
+      HEAVIX_ENV: preview
+      NEXT_PUBLIC_SITE_URL: https://${{ matrix.preview_name }}-heavix-preview.heavixir.workers.dev
+      NODE_ENV: production
+      HEAVIX_NEXT_BUNDLER: webpack
+      UV_THREADPOOL_SIZE: "4"
+      CI: "1"
+    steps:
+      - name: Checkout diagnostic commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Verify isolated diagnostic branch and credentials
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "${GITHUB_REF_NAME}" = "diagnostic/trace-sampling-ab-2026-12-01"
+          test -n "${CLOUDFLARE_API_TOKEN}"
+          echo "Diagnostic-only branch guard passed."
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Install locked dependencies and generate Prisma clients
+        run: |
+          bun install --frozen-lockfile
+          bunx prisma generate --schema=prisma/schema.prisma
+          bunx prisma generate --schema=prisma/store/schema.prisma
+
+      - name: Build identical application with selected trace sampling
+        shell: bash
+        env:
+          TRACE_SAMPLING: ${{ matrix.trace_sampling }}
+        run: |
+          set -euo pipefail
+          if [ "${TRACE_SAMPLING}" = "0.1" ]; then
+            sed -i '/"traces": {/,/}/ s/"head_sampling_rate": 1/"head_sampling_rate": 0.1/' wrangler.jsonc
+          fi
+          echo "Selected trace sampling: ${TRACE_SAMPLING}"
+          grep -A2 '"traces": {' wrangler.jsonc
+          node scripts/patch-next-nft-concurrency.cjs
+          bun run build:cloudflare
+          test -s .open-next/worker.js
+          test -d .open-next/assets
+
+      - name: Deploy unique diagnostic Preview only
+        id: preview
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "3fe0437a0aab4bafb2e728e458f67ea0"
+          TRACE_SAMPLING: ${{ matrix.trace_sampling }}
+          PREVIEW_NAME: ${{ matrix.preview_name }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          output="$(bunx wrangler preview --name "${PREVIEW_NAME}" --worker-name "heavix-preview" --json)"
+          printf '%s\\n' "$output"
+          preview_url="$(printf '%s' "$output" | node -e '
+            let input = "";
+            process.stdin.setEncoding("utf8");
+            process.stdin.on("data", chunk => input += chunk);
+            process.stdin.on("end", () => {
+              for (let i = 0; i < input.length; i++) {
+                if (input[i] !== "{") continue;
+                try {
+                  const parsed = JSON.parse(input.slice(i));
+                  const url = parsed?.preview?.urls?.[0];
+                  if (typeof url === "string" && url.startsWith("https://")) {
+                    process.stdout.write(url);
+                    return;
+                  }
+                } catch (_) {}
+              }
+              process.stderr.write("Wrangler did not return preview.urls[0].\\n");
+              process.exit(1);
+            });
+          ')"
+          test -n "$preview_url"
+          echo "preview_url=$preview_url" >> "$GITHUB_OUTPUT"
+          echo "Diagnostic Preview URL: $preview_url" >> "$GITHUB_STEP_SUMMARY"
+          echo "Trace sampling: $TRACE_SAMPLING" >> "$GITHUB_STEP_SUMMARY"
+          echo "Variant: $VARIANT" >> "$GITHUB_STEP_SUMMARY"
+          echo "Production deployment: not invoked" >> "$GITHUB_STEP_SUMMARY"
+          echo "Database migrations/seeds: not invoked" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Basic isolated Preview smoke test
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.preview_url }}
+        run: |
+          set -euo pipefail
+          test -n "$PREVIEW_URL"
+          code="$(curl -sS --max-time 25 -o /dev/null -w '%{http_code}' "$PREVIEW_URL/" || true)"
+          echo "Root HTTP: $code" >> "$GITHUB_STEP_SUMMARY"
+          test "$code" = "200"
+
+      - name: Collect five sequential diagnostic samples
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.preview_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${PREVIEW_URL}"
+          for i in 1 2 3 4 5; do
+            result="$(curl -sS --max-time 25 -o /dev/null -w '%{http_code} %{time_total}' "${PREVIEW_URL}/")"
+            code="${result%% *}"
+            echo "sample=${i} status=${code} result=${result}" | tee -a "$GITHUB_STEP_SUMMARY"
+            test "${code}" = "200"
+            sleep 2
+          done
