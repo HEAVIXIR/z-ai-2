@@ -44,6 +44,13 @@ describe("Issue #534 private sealed auction contract", () => {
     expect(page).toContain("winnerName: bidsVisible ? auction.winnerName : null");
   });
 
+  it("requires published listing visibility and consistent sealed-bid mode", () => {
+    expect(page).toContain('where: { id, listing: { status: "PUBLISHED" } }');
+    const adminAuction = read("src/app/api/admin/auctions/[id]/route.ts");
+    expect(adminAuction).toContain('finalVisibility === "PUBLIC" && finalSealedBids');
+    expect(bidService).toContain("sealed: committed.sealed");
+  });
+
   it("sends audited invitations and requires an explicit seller decision", () => {
     expect(invitations).toContain("marketplace.auction.invites.send");
     expect(invitations).toContain("tx.notification.create");
