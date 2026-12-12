@@ -195,3 +195,54 @@ export const ADMIN_NAVIGATION_STANDALONES: Standalone[] = [
   // spread). Icon: FileText (added to AdminSidebarNav ICON_MAP).
   { key: 'articles', titleFa: 'مقالات', href: '/admin/articles', icon: 'FileText', sortOrder: 14.6, permissionKey: 'content.manage' },
 ];
+
+
+/**
+ * Build a permission-filtered canonical menu for the first server render.
+ * The client provider may replace this with persisted DB customizations once
+ * its API request completes; a failed client request never leaves the sidebar blank.
+ */
+export function buildCanonicalAdminNavigation(permissions: readonly string[]) {
+  const allowed = new Set(permissions);
+  const canSee = (permissionKey?: string | null) =>
+    !permissionKey || allowed.has(permissionKey);
+
+  const groups = ADMIN_NAVIGATION_GROUPS
+    .map((group) => ({
+      key: group.key,
+      titleFa: group.titleFa,
+      titleEn: group.key,
+      icon: group.icon,
+      sortOrder: group.sortOrder,
+      items: group.items
+        .map((item) => ({
+          key: `${group.key}_${item.href.replace(/[^a-z0-9]/gi, "_")}`,
+          titleFa: item.titleFa,
+          titleEn: item.href,
+          href: item.href,
+          icon: item.icon ?? null,
+          permissionKey: item.permissionKey ?? null,
+        }))
+        .filter((item) => canSee(item.permissionKey)),
+    }))
+    .filter((group) => group.items.length > 0)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+
+  const standalone = ADMIN_NAVIGATION_STANDALONES
+    .filter((item) => canSee(item.permissionKey))
+    .map((item) => ({
+      key: item.key,
+      titleFa: item.titleFa,
+      titleEn: item.key,
+      href: item.href,
+      icon: item.icon,
+      permissionKey: item.permissionKey ?? null,
+    }));
+
+  return {
+    groups,
+    standalone,
+    mode: "rbac",
+    source: "server-canonical-defaults",
+  };
+}
