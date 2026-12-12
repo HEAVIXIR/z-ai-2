@@ -310,7 +310,7 @@ export async function placeBid(
           if (amt < auction.startPrice) {
             throw new AuctionServiceError(
               400,
-              `مبلغ پیشنهاد باید حداقل ${auction.startPrice.toLocaleString('fa-IR')} تومان باشد`,
+              "مبلغ پیشنهاد کمتر از حداقل مجاز حراجی است.",
             );
           }
           const existingOwnBid = await tx.auctionBid.findFirst({
