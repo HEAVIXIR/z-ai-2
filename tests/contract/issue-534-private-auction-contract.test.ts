@@ -14,6 +14,25 @@ describe("Issue #534 private sealed auction contract", () => {
   const invitations = read("src/app/api/admin/auctions/[id]/invites/route.ts");
   const sellerDecision = read("src/app/api/auctions/[id]/seller-decision/route.ts");
 
+  it("bounds admin auction create/update JSON bodies before parsing", () => {
+    const createRoute = read("src/app/api/admin/auctions/route.ts");
+    const updateRoute = read("src/app/api/admin/auctions/[id]/route.ts");
+    expect(createRoute).toContain("readBoundedJson<Record<string, unknown>>(req, 16 * 1024)");
+    expect(updateRoute).toContain("readBoundedJson<Record<string, unknown>>(req, 16 * 1024)");
+    expect(createRoute).not.toContain("req.json().catch");
+    expect(updateRoute).not.toContain("req.json().catch");
+  });
+
+  it("does not turn auction API failures into a false empty state in the admin panel", () => {
+    const adminPage = read("src/app/admin/auctions/page.tsx");
+    expect(adminPage).toContain("const [loadError, setLoadError]");
+    expect(adminPage).toContain("!res.ok || !json?.success || !Array.isArray(json.data)");
+    expect(adminPage).toContain('role="alert"');
+    expect(adminPage).toContain("اطلاعات قبلی نمایش داده می‌شود");
+    expect(adminPage).toContain("onClick={load}");
+    expect(adminPage).not.toContain("/* ignore */");
+  });
+
   it("stores invite-only visibility, sealed bids and one invite per user/auction", () => {
     expect(schema).toContain('visibility    String    @default("PUBLIC")');
     expect(schema).toContain('sealedBids    Boolean   @default(false)');
