@@ -2,14 +2,13 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
+import {
+  buildPrivateAuctionDto,
+  buildPrivateTechnicalAttributes,
+} from "@/lib/private-auction-dto";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-/* ============================================================
-   /api/auctions/[id]  (PUBLIC)
-   GET — public auction detail with bid history.
-   ============================================================ */
 
 interface Args {
   params: Promise<{ id: string }>;
@@ -24,8 +23,7 @@ const STATUS_LABELS: Record<string, string> = {
 
 function deriveLiveStatus(a: { status: string; startDate: Date; endDate: Date }): "LIVE" | "UPCOMING" | "ENDED" {
   const now = new Date();
-  if (a.status === "ENDED") return "ENDED";
-  if (a.status === "CANCELLED") return "ENDED";
+  if (a.status === "ENDED" || a.status === "CANCELLED") return "ENDED";
   if (now < a.startDate) return "UPCOMING";
   if (now > a.endDate) return "ENDED";
   return "LIVE";
@@ -34,13 +32,153 @@ function deriveLiveStatus(a: { status: string; startDate: Date; endDate: Date })
 export async function GET(_req: Request, { params }: Args) {
   try {
     const { id } = await params;
-    const auction = await db.auction.findFirst({
+    const base = await db.auction.findFirst({
       where: { id, listing: { status: "PUBLISHED" } },
+      select: {
+        id: true,
+        status: true,
+        visibility: true,
+        sealedBids: true,
+        sellerDecision: true,
+        winnerId: true,
+        startPrice: true,
+        startDate: true,
+        endDate: true,
+        listing: {
+          select: {
+            sellerId: true,
+            price: true,
+            year: true,
+            workingHours: true,
+            condition: true,
+            modelName: true,
+            brand: { select: { name: true } },
+            model: { select: { name: true } },
+            category: { select: { name: true } },
+            attributeValues: {
+              select: {
+                textValue: true,
+                numberValue: true,
+                booleanValue: true,
+                dateValue: true,
+                unit: true,
+                optionId: true,
+                attribute: {
+                  select: {
+                    key: true,
+                    type: true,
+                    name: true,
+                    labelFa: true,
+                    visibleOnDetail: true,
+                    unit: true,
+                    options: { select: { id: true, value: true, label: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!base) return NextResponse.json({ error: "Auction not found" }, { status: 404 });
+    if (base.status === "CANCELLED") {
+      return NextResponse.json({ error: "این مزایده لغو شده است" }, { status: 410 });
+    }
+
+    const viewer = await getCurrentUser();
+    const isAdmin = viewer ? await hasPermission(viewer.id, "auction.read") : false;
+    const isSeller = Boolean(viewer && viewer.id === base.listing.sellerId);
+    const now = new Date();
+
+    if (base.visibility === "INVITE_ONLY") {
+      const validInvite = viewer && !isSeller
+        ? await db.auctionInvite.findFirst({
+            where: {
+              auctionId: base.id,
+              userId: viewer.id,
+              status: { in: ["INVITED", "ACCEPTED"] },
+              expiresAt: { gt: now },
+            },
+            select: { id: true, expiresAt: true },
+          })
+        : null;
+
+      if (!isAdmin && !isSeller && !validInvite) {
+        return NextResponse.json({ error: "Auction not found" }, { status: 404 });
+      }
+
+      const viewerMode = isSeller ? "SELLER" : validInvite ? "INVITEE" : "ADMIN";
+      const [ownOffer, rankedOffers] = await Promise.all([
+        viewerMode === "INVITEE" && viewer
+          ? db.auctionBid.findFirst({
+              where: { auctionId: base.id, bidderId: viewer.id },
+              orderBy: { createdAt: "desc" },
+              select: { amount: true, createdAt: true },
+            })
+          : Promise.resolve(null),
+        viewerMode === "SELLER" && base.status === "ENDED"
+          ? db.auctionBid.findMany({
+              where: { auctionId: base.id },
+              orderBy: [{ amount: "desc" }, { createdAt: "asc" }],
+              select: { amount: true, createdAt: true },
+            })
+          : Promise.resolve([]),
+      ]);
+
+      const technicalAttributes = buildPrivateTechnicalAttributes({
+        categoryName: base.listing.category?.name,
+        brandName: base.listing.brand?.name,
+        modelName: base.listing.model?.name ?? base.listing.modelName,
+        year: base.listing.year,
+        workingHours: base.listing.workingHours,
+        condition: base.listing.condition,
+        attributeValues: base.listing.attributeValues.map((row) => ({
+          key: row.attribute.key,
+          type: row.attribute.type,
+          name: row.attribute.name,
+          labelFa: row.attribute.labelFa,
+          visibleOnDetail: row.attribute.visibleOnDetail,
+          unit: row.attribute.unit,
+          textValue: row.textValue,
+          numberValue: row.numberValue,
+          booleanValue: row.booleanValue,
+          dateValue: row.dateValue,
+          valueUnit: row.unit,
+          optionId: row.optionId,
+          options: row.attribute.options,
+        })),
+      });
+
+      const dto = buildPrivateAuctionDto({
+        reference: base.id,
+        expiresAt: base.endDate,
+        sellerExpectedPrice: base.listing.price,
+        technicalAttributes,
+        status: base.status,
+        viewerMode,
+        canBid: viewerMode === "INVITEE" && base.status === "LIVE" &&
+          now >= base.startDate && now < base.endDate && Boolean(validInvite && validInvite.expiresAt > now),
+        ownOffer: ownOffer ? { amount: ownOffer.amount, createdAt: ownOffer.createdAt } : null,
+        rankedOffers,
+        canSellerDecide: viewerMode === "SELLER" && base.status === "ENDED" &&
+          Boolean(base.winnerId) && base.sellerDecision === "PENDING",
+        sellerDecision: viewerMode === "SELLER" ? base.sellerDecision : undefined,
+      });
+
+      return NextResponse.json({ auction: dto }, {
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    }
+
+    // Public auctions keep their established public detail contract. Private
+    // auctions never reach this query or its listing/media/bidder selections.
+    const auction = await db.auction.findFirst({
+      where: { id, visibility: "PUBLIC", listing: { status: "PUBLISHED" } },
       include: {
         listing: {
           select: {
             id: true,
-            sellerId: true,
             slug: true,
             title: true,
             shortDesc: true,
@@ -70,40 +208,12 @@ export async function GET(_req: Request, { params }: Args) {
       },
     });
 
-    if (!auction) {
-      return NextResponse.json({ error: "Auction not found" }, { status: 404 });
-    }
-    if (auction.status === "CANCELLED") {
-      return NextResponse.json({ error: "این مزایده لغو شده است" }, { status: 410 });
-    }
-
-    const viewer = await getCurrentUser();
-    const isAdmin = viewer ? await hasPermission(viewer.id, "auction.read") : false;
-    const isSeller = Boolean(viewer && viewer.id === auction.listing.sellerId);
-    const validInvite = viewer && auction.visibility === "INVITE_ONLY"
-      ? await db.auctionInvite.findFirst({
-          where: {
-            auctionId: auction.id,
-            userId: viewer.id,
-            status: { in: ["INVITED", "ACCEPTED"] },
-            expiresAt: { gt: new Date() },
-          },
-          select: { id: true },
-        })
-      : null;
-    if (auction.visibility === "INVITE_ONLY" && !isAdmin && !isSeller && !validInvite) {
-      return NextResponse.json({ error: "Auction not found" }, { status: 404 });
-    }
-
+    if (!auction) return NextResponse.json({ error: "Auction not found" }, { status: 404 });
     const derived = deriveLiveStatus(auction);
-    const canViewSealedBids = isAdmin || (isSeller && auction.status === "ENDED");
-    const bidsVisible = !auction.sealedBids || canViewSealedBids;
+    const bidsVisible = !auction.sealedBids || isAdmin;
     const visibleBids = bidsVisible ? auction.bids : [];
     const highestBid = bidsVisible ? auction.bids[0]?.amount ?? null : null;
-    // Minimum next bid = current highest + minIncrement (or startPrice if no bids).
-    const nextMin = auction.sealedBids
-      ? auction.startPrice
-      : (highestBid ?? auction.startPrice) + auction.minIncrement;
+    const nextMin = (highestBid ?? auction.startPrice) + auction.minIncrement;
 
     return NextResponse.json({
       auction: {
@@ -136,30 +246,24 @@ export async function GET(_req: Request, { params }: Args) {
           })),
         },
         sealedBids: auction.sealedBids,
-        bids: visibleBids.map((b, idx) => ({
-          id: b.id,
-          bidderName: idx === 0 ? b.bidderName : maskName(b.bidderName),
-          amount: b.amount.toString(),
-          createdAt: b.createdAt.toISOString(),
-          isWinning: b.isWinning,
-          isLeading: idx === 0 && derived === "LIVE",
+        bids: visibleBids.map((bid, index) => ({
+          id: bid.id,
+          bidderName: index === 0 ? bid.bidderName : maskName(bid.bidderName),
+          amount: bid.amount.toString(),
+          createdAt: bid.createdAt.toISOString(),
+          isWinning: bid.isWinning,
+          isLeading: index === 0 && derived === "LIVE",
         })),
       },
     });
-  } catch (err: any) {
-    return NextResponse.json(
-      { error: err?.message ?? "Server error" },
-      { status: 500 },
-    );
+  } catch {
+    return NextResponse.json({ error: "Unable to load auction" }, { status: 500 });
   }
 }
 
-/* Mask bidder name for non-leading bids: "علی رضایی" → "علی ر. */
 function maskName(name: string): string {
   if (!name) return "ناشناس";
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) {
-    return parts[0].slice(0, 2) + "****";
-  }
+  const parts = name.trim().split(/\\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2) + "****";
   return `${parts[0]} ${parts[1][0]}.`;
 }
