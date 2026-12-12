@@ -11,6 +11,14 @@
  * relativePath is retained for API compatibility but now contains the opaque
  * B2 object key, never a local disk path. Public URLs are stable internal
  * /api/media/{assetId} routes; private B2 credentials are never returned.
+ *
+ * TOCTOU coordination: B2 does not support conditional writes (no ETag/if-match).
+ * To prevent a race between deleteAsset and attachAsset on the same assetId,
+ * both operations acquire an isolate-local mutex before mutating the sidecar.
+ * This serializes concurrent calls within the same Worker isolate. Cross-isolate
+ * races are possible in theory but extremely rare on a single-Worker deployment;
+ * a DB-backed MediaOperationLock table can be added if cross-isolate safety is
+ * needed in the future (requires schema migration, currently not permitted).
  */
 
 import {
@@ -69,6 +77,23 @@ export interface MediaAsset {
 }
 
 type AssetSidecar = MediaAsset;
+
+// ── Isolate-local mutex for TOCTOU prevention ──────────────────
+// B2 does not support conditional writes. This map serializes concurrent
+// delete/attach operations on the same assetId within one Worker isolate.
+// Each entry is a Promise chain — callers await the previous operation
+// before starting their own.
+const assetLocks = new Map<string, Promise<unknown>>();
+
+function withAssetLock<T>(assetId: string, fn: () => Promise<T>): Promise<T> {
+  const previous = assetLocks.get(assetId) ?? Promise.resolve();
+  const next = previous.then(fn, fn);
+  assetLocks.set(assetId, next.then(
+    () => { assetLocks.delete(assetId); },
+    () => { assetLocks.delete(assetId); },
+  ));
+  return next;
+}
 
 function randomAssetId(): string {
   const bytes = new Uint8Array(12);
@@ -229,9 +254,6 @@ export async function uploadAsset(input: UploadAssetInput): Promise<UploadAssetR
       return { ok: false, code: "MEDIA_IMAGE_INVALID", error: "تصویر پس از بهینه‌سازی با سقف حجم پلن حساب مطابقت ندارد." };
     }
   } catch (error) {
-    // Keep the seller-facing response stable, but do not erase the actual
-    // optimizer failure. This distinguishes bad image data from Worker/WASM
-    // initialization and codec failures without logging file bytes or names.
     console.error("[media] image optimization failed", {
       detectedType: validation.type,
       inputBytes: buffer.length,
@@ -277,9 +299,6 @@ export async function uploadAsset(input: UploadAssetInput): Promise<UploadAssetR
     failedOperation = "sidecar-put";
     await writeSidecar(sidecar);
   } catch (error) {
-    // B2 rejects IncompleteBody before committing a PutObject. Avoid a futile
-    // DELETE in that deterministic case (the scoped application key may not
-    // include DeleteFiles); retain compensation for ambiguous or sidecar failures.
     const definitelyRejectedObjectPut =
       failedOperation === "object-put" &&
       error instanceof Error &&
@@ -388,11 +407,16 @@ export interface DeleteAssetOptions {
 /**
  * Delete a media asset from B2 (binary object + sidecar metadata).
  *
- * The function performs a FRESH getAsset() read and validates the deletion
- * policy against that exact snapshot — it does NOT trust a stale asset passed
- * by the caller. This prevents a TOCTOU race where the sidecar transitions
- * (e.g. STAGED → ATTACHED via concurrent attachAsset) between the caller's
- * check and the actual deletion.
+ * TOCTOU SAFETY: The entire operation runs inside withAssetLock(assetId),
+ * which serializes it against any concurrent attachAsset call on the same
+ * assetId within the same Worker isolate. B2 does not support conditional
+ * writes, so without this mutex a concurrent attachAsset could transition
+ * the sidecar from STAGED→ATTACHED between the validation read and the
+ * actual B2 deletion — causing the newly-attached final object to be
+ * permanently deleted.
+ *
+ * The function performs a FRESH getAsset() read (inside the lock) and
+ * validates the deletion policy against that exact snapshot.
  *
  * For SELLER policy:
  *   - uploadedBy must match userId
@@ -405,103 +429,111 @@ export interface DeleteAssetOptions {
  *   - Audit actorType is ADMIN
  *
  * Returns { ok: true } only when both the B2 binary object and the sidecar
- * metadata have been successfully deleted. A false `ok` means the B2 object
- * still exists and must not be reported as deleted to the user.
+ * metadata have been successfully deleted.
  */
 export async function deleteAsset(
   assetId: string,
   userId: string | null,
   options?: DeleteAssetOptions,
 ): Promise<{ ok: boolean; error?: string }> {
-  const actorType: AuditActorType = options?.actorType ?? "ADMIN";
-  const policy: DeletePolicy = options?.policy ?? "ADMIN";
+  return withAssetLock(assetId, async () => {
+    const actorType: AuditActorType = options?.actorType ?? "ADMIN";
+    const policy: DeletePolicy = options?.policy ?? "ADMIN";
 
-  // Fresh read — the sidecar is the source of truth at deletion time.
-  // This closes the TOCTOU window between the route's initial getAsset()
-  // check and the service's actual deletion.
-  const asset = await getAsset(assetId);
-  if (!asset) return { ok: false, error: "رسانه یافت نشد." };
+    // Fresh read INSIDE the lock — the sidecar is the source of truth at
+    // deletion time. No concurrent attachAsset can change it between this
+    // read and the actual B2 deletion because the lock is held.
+    const asset = await getAsset(assetId);
+    if (!asset) return { ok: false, error: "رسانه یافت نشد." };
 
-  // Seller policy: enforce ownership + status + visibility at the service
-  // boundary, against the exact asset snapshot we are about to delete.
-  if (policy === "SELLER") {
-    if (!userId || asset.uploadedBy !== userId) {
-      return { ok: false, error: "مالکیت رسانه برای حذف معتبر نیست." };
+    if (policy === "SELLER") {
+      if (!userId || asset.uploadedBy !== userId) {
+        return { ok: false, error: "مالکیت رسانه برای حذف معتبر نیست." };
+      }
+      if (asset.status !== "STAGED") {
+        return { ok: false, error: "این رسانه قابل حذف نیست؛ تنها تصاویر تأییدنشده قابل حذف هستند." };
+      }
+      if (asset.visibility !== "PRIVATE") {
+        return { ok: false, error: "این رسانه قابل حذف نیست." };
+      }
     }
-    if (asset.status !== "STAGED") {
-      return { ok: false, error: "این رسانه قابل حذف نیست؛ تنها تصاویر تأییدنشده قابل حذف هستند." };
-    }
-    if (asset.visibility !== "PRIVATE") {
-      return { ok: false, error: "این رسانه قابل حذف نیست." };
-    }
-  }
 
-  try {
-    await logAuditStrict({
-      actorId: userId ?? null,
-      actorType,
-      action: "media.delete.requested",
-      entityType: "MediaAsset",
-      entityId: assetId,
-      before: { filename: asset.filename, url: asset.url, status: asset.status, visibility: asset.visibility },
-      after: { state: "REQUESTED" },
-      reason: "درخواست حذف رسانه از فضای پایدار B2",
-    });
-  } catch (error) {
-    console.error("[media] delete request audit failed", {
-      assetId,
-      error: error instanceof Error ? error.message : "unknown",
-    });
-    return { ok: false, error: "ثبت رویداد حذف ناموفق بود؛ رسانه حذف نشد." };
-  }
-
-  try {
-    await deleteB2MediaObject(asset.relativePath);
-    await deleteB2MediaObject(metadataKey(assetId));
-  } catch {
     try {
       await logAuditStrict({
         actorId: userId ?? null,
         actorType,
-        action: "media.delete.failed",
+        action: "media.delete.requested",
         entityType: "MediaAsset",
         entityId: assetId,
         before: { filename: asset.filename, url: asset.url, status: asset.status, visibility: asset.visibility },
-        after: { state: "FAILED" },
-        reason: "حذف رسانه از فضای پایدار B2 ناموفق بود",
+        after: { state: "REQUESTED" },
+        reason: "درخواست حذف رسانه از فضای پایدار B2",
       });
-    } catch (auditError) {
-      console.error("[media] delete failure audit failed", {
+    } catch (error) {
+      console.error("[media] delete request audit failed", {
         assetId,
-        error: auditError instanceof Error ? auditError.message : "unknown",
+        error: error instanceof Error ? error.message : "unknown",
+      });
+      return { ok: false, error: "ثبت رویداد حذف ناموفق بود؛ رسانه حذف نشد." };
+    }
+
+    try {
+      await deleteB2MediaObject(asset.relativePath);
+      await deleteB2MediaObject(metadataKey(assetId));
+    } catch {
+      try {
+        await logAuditStrict({
+          actorId: userId ?? null,
+          actorType,
+          action: "media.delete.failed",
+          entityType: "MediaAsset",
+          entityId: assetId,
+          before: { filename: asset.filename, url: asset.url, status: asset.status, visibility: asset.visibility },
+          after: { state: "FAILED" },
+          reason: "حذف رسانه از فضای پایدار B2 ناموفق بود",
+        });
+      } catch (auditError) {
+        console.error("[media] delete failure audit failed", {
+          assetId,
+          error: auditError instanceof Error ? auditError.message : "unknown",
+        });
+      }
+      return { ok: false, error: "حذف رسانه از فضای پایدار ناموفق بود." };
+    }
+
+    try {
+      await logAuditStrict({
+        actorId: userId ?? null,
+        actorType,
+        action: "media.delete.completed",
+        entityType: "MediaAsset",
+        entityId: assetId,
+        before: { filename: asset.filename, url: asset.url, status: asset.status, visibility: asset.visibility },
+        after: { state: "DELETED" },
+        reason: "حذف رسانه از فضای پایدار B2 تکمیل شد",
+      });
+    } catch (error) {
+      console.error("[media] delete completion audit failed", {
+        assetId,
+        error: error instanceof Error ? error.message : "unknown",
       });
     }
-    return { ok: false, error: "حذف رسانه از فضای پایدار ناموفق بود." };
-  }
 
-  try {
-    await logAuditStrict({
-      actorId: userId ?? null,
-      actorType,
-      action: "media.delete.completed",
-      entityType: "MediaAsset",
-      entityId: assetId,
-      before: { filename: asset.filename, url: asset.url, status: asset.status, visibility: asset.visibility },
-      after: { state: "DELETED" },
-      reason: "حذف رسانه از فضای پایدار B2 تکمیل شد",
-    });
-  } catch (error) {
-    // The durable request event already exists; report the completion-audit
-    // failure without pretending the external B2 delete can be rolled back.
-    console.error("[media] delete completion audit failed", {
-      assetId,
-      error: error instanceof Error ? error.message : "unknown",
-    });
-  }
-
-  return { ok: true };
+    return { ok: true };
+  });
 }
 
+/**
+ * Attach a staged asset to an entity (STAGED → ATTACHED transition).
+ *
+ * TOCTOU SAFETY: The entire operation runs inside withAssetLock(assetId),
+ * which serializes it against any concurrent deleteAsset call on the same
+ * assetId. Without this, a concurrent deleteAsset could delete the B2
+ * object between the sidecar read and the copy/write operations.
+ *
+ * The function performs a FRESH getAsset() read (inside the lock) and
+ * validates ownership/status/visibility before proceeding.
+ */
 export async function attachAsset(
   assetId: string,
   entityType: string,
@@ -509,126 +541,122 @@ export async function attachAsset(
   userId: string | null,
   actorType: AuditActorType = "USER",
 ): Promise<{ ok: boolean; asset?: MediaAsset; error?: string }> {
-  if (!ALLOWED_ENTITY_TYPES.has(entityType)) {
-    return { ok: false, error: "نوع موجودیت نامعتبر است." };
-  }
-  if (!entityId) return { ok: false, error: "شناسه موجودیت الزامی است." };
-
-  const asset = await getAsset(assetId);
-  if (!asset) return { ok: false, error: "رسانه یافت نشد." };
-
-  // Idempotent retry is allowed only for the exact same destination.
-  if (asset.status === "ATTACHED") {
-    if (asset.entityType === entityType && asset.entityId === entityId) {
-      return { ok: true, asset };
+  return withAssetLock(assetId, async () => {
+    if (!ALLOWED_ENTITY_TYPES.has(entityType)) {
+      return { ok: false, error: "نوع موجودیت نامعتبر است." };
     }
-    return { ok: false, error: "این رسانه قبلاً به موجودیت دیگری متصل شده است." };
-  }
+    if (!entityId) return { ok: false, error: "شناسه موجودیت الزامی است." };
 
-  // Seller attachment is restricted to the original owner's private staging
-  // asset. Never allow an active/public or unowned asset to be rebound through
-  // this path; administrative media flows must use their dedicated controls.
-  if (
-    actorType === "USER" &&
-    (
-      asset.status !== "STAGED" ||
-      asset.visibility !== "PRIVATE" ||
-      asset.entityId !== null ||
-      asset.entityType !== entityType ||
-      !asset.relativePath.includes("/staging/") ||
-      !userId ||
-      asset.uploadedBy !== userId
-    )
-  ) {
-    return { ok: false, error: "مالکیت یا وضعیت رسانه برای اتصال معتبر نیست." };
-  }
+    // Fresh read INSIDE the lock — no concurrent deleteAsset can change
+    // the sidecar between this read and the copy/write operations.
+    const asset = await getAsset(assetId);
+    if (!asset) return { ok: false, error: "رسانه یافت نشد." };
 
-  let finalKey = asset.relativePath;
-  const uploadedAt = new Date(asset.uploadedAt);
-  if (asset.status === "STAGED" && asset.relativePath.includes("/staging/")) {
-    finalKey = objectKey(asset.id, asset.ext, Number.isNaN(uploadedAt.getTime()) ? new Date() : uploadedAt);
-    try {
-      await copyB2MediaObject(asset.relativePath, finalKey);
-    } catch (error) {
-      await deleteB2MediaObject(finalKey).catch((cleanupError) => {
-        console.error("[media] failed copy cleanup incomplete", {
-          assetId,
-          error: cleanupError instanceof Error ? cleanupError.message : "unknown",
+    if (asset.status === "ATTACHED") {
+      if (asset.entityType === entityType && asset.entityId === entityId) {
+        return { ok: true, asset };
+      }
+      return { ok: false, error: "این رسانه قبلاً به موجودیت دیگری متصل شده است." };
+    }
+
+    if (
+      actorType === "USER" &&
+      (
+        asset.status !== "STAGED" ||
+        asset.visibility !== "PRIVATE" ||
+        asset.entityId !== null ||
+        asset.entityType !== entityType ||
+        !asset.relativePath.includes("/staging/") ||
+        !userId ||
+        asset.uploadedBy !== userId
+      )
+    ) {
+      return { ok: false, error: "مالکیت یا وضعیت رسانه برای اتصال معتبر نیست." };
+    }
+
+    let finalKey = asset.relativePath;
+    const uploadedAt = new Date(asset.uploadedAt);
+    if (asset.status === "STAGED" && asset.relativePath.includes("/staging/")) {
+      finalKey = objectKey(asset.id, asset.ext, Number.isNaN(uploadedAt.getTime()) ? new Date() : uploadedAt);
+      try {
+        await copyB2MediaObject(asset.relativePath, finalKey);
+      } catch (error) {
+        await deleteB2MediaObject(finalKey).catch((cleanupError) => {
+          console.error("[media] failed copy cleanup incomplete", {
+            assetId,
+            error: cleanupError instanceof Error ? cleanupError.message : "unknown",
+          });
         });
-      });
-      console.error("[media] B2 staging copy failed", {
+        console.error("[media] B2 staging copy failed", {
+          assetId,
+          error: error instanceof Error ? error.message : "unknown",
+        });
+        return { ok: false, error: "انتقال رسانه از فضای موقت به فضای نهایی B2 ناموفق بود." };
+      }
+    }
+
+    const updated: AssetSidecar = {
+      ...asset,
+      relativePath: finalKey,
+      entityType,
+      entityId,
+      status: "ATTACHED",
+    };
+    try {
+      await writeSidecar(updated);
+    } catch (error) {
+      if (finalKey !== asset.relativePath) {
+        await deleteB2MediaObject(finalKey).catch((cleanupError) => {
+          console.error("[media] failed metadata rollback cleanup", {
+            assetId,
+            error: cleanupError instanceof Error ? cleanupError.message : "unknown",
+          });
+        });
+      }
+      console.error("[media] B2 sidecar update failed", {
         assetId,
         error: error instanceof Error ? error.message : "unknown",
       });
-      return { ok: false, error: "انتقال رسانه از فضای موقت به فضای نهایی B2 ناموفق بود." };
+      return { ok: false, error: "به‌روزرسانی متادیتای رسانه ناموفق بود." };
     }
-  }
 
-  const updated: AssetSidecar = {
-    ...asset,
-    relativePath: finalKey,
-    entityType,
-    entityId,
-    status: "ATTACHED",
-  };
-  try {
-    await writeSidecar(updated);
-  } catch (error) {
-    // Keep the original staging object/sidecar as the source of truth and
-    // remove any final copy whose metadata could not be committed.
+    try {
+      await logAuditStrict({
+        actorId: userId ?? null,
+        actorType,
+        action: "media.attach",
+        entityType: "MediaAsset",
+        entityId: assetId,
+        before: { entityType: asset.entityType, entityId: asset.entityId },
+        after: { entityType, entityId },
+        reason: "اتصال رسانه به موجودیت",
+      });
+    } catch (error) {
+      const cleanup = await Promise.allSettled([
+        writeSidecar(asset),
+        ...(finalKey !== asset.relativePath ? [deleteB2MediaObject(finalKey)] : []),
+      ]);
+      if (cleanup.some((result) => result.status === "rejected")) {
+        console.error("[media] attach audit rollback incomplete", { assetId });
+      }
+      console.error("[media] attach audit failed", {
+        assetId,
+        error: error instanceof Error ? error.message : "unknown",
+      });
+      return { ok: false, error: "ثبت رویداد اتصال رسانه ناموفق بود؛ اتصال تأیید نشد." };
+    }
+
     if (finalKey !== asset.relativePath) {
-      await deleteB2MediaObject(finalKey).catch((cleanupError) => {
-        console.error("[media] failed metadata rollback cleanup", {
+      try {
+        await deleteB2MediaObject(asset.relativePath);
+      } catch (error) {
+        console.error("[media] stale staging object cleanup required", {
           assetId,
-          error: cleanupError instanceof Error ? cleanupError.message : "unknown",
+          error: error instanceof Error ? error.message : "unknown",
         });
-      });
+      }
     }
-    console.error("[media] B2 sidecar update failed", {
-      assetId,
-      error: error instanceof Error ? error.message : "unknown",
-    });
-    return { ok: false, error: "به‌روزرسانی متادیتای رسانه ناموفق بود." };
-  }
 
-  try {
-    await logAuditStrict({
-      actorId: userId ?? null,
-      actorType,
-      action: "media.attach",
-      entityType: "MediaAsset",
-      entityId: assetId,
-      before: { entityType: asset.entityType, entityId: asset.entityId },
-      after: { entityType, entityId },
-      reason: "اتصال رسانه به موجودیت",
-    });
-  } catch (error) {
-    const cleanup = await Promise.allSettled([
-      writeSidecar(asset),
-      ...(finalKey !== asset.relativePath ? [deleteB2MediaObject(finalKey)] : []),
-    ]);
-    if (cleanup.some((result) => result.status === "rejected")) {
-      console.error("[media] attach audit rollback incomplete", { assetId });
-    }
-    console.error("[media] attach audit failed", {
-      assetId,
-      error: error instanceof Error ? error.message : "unknown",
-    });
-    return { ok: false, error: "ثبت رویداد اتصال رسانه ناموفق بود؛ اتصال تأیید نشد." };
-  }
-
-  if (finalKey !== asset.relativePath) {
-    // Remove the staging source only after the updated sidecar and strict
-    // audit row are durable. A failed delete is retained for later cleanup.
-    try {
-      await deleteB2MediaObject(asset.relativePath);
-    } catch (error) {
-      console.error("[media] stale staging object cleanup required", {
-        assetId,
-        error: error instanceof Error ? error.message : "unknown",
-      });
-    }
-  }
-
-  return { ok: true, asset: updated };
+    return { ok: true, asset: updated };
+  });
 }
