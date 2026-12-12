@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { isListingQuotaSchemaUnavailable } from "@/lib/listing-quota-schema";
 import { checkCsrf } from "@/lib/csrf";
 import { logAudit, logAuditStrict } from "@/lib/audit";
-import { categoryLayerForTransactionType, isRequestTransactionType, minImagesForTransactionType, requiresListingImage, requiresListingPrice, SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
+import { categoryLayerForTransactionType, isRequestTransactionType, minImagesForTransactionType, requiresListingPrice, SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
 import { getCurrentUser } from "@/lib/auth";
 import { toPublicListingDTO } from "@/lib/public-listing-dto";
 import { parseBig, parseNumber, slugify, uniqueSlug } from "@/lib/api-helpers";
