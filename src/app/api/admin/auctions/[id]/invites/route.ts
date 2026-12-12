@@ -42,12 +42,15 @@ export async function POST(request: Request, { params }: Params) {
         startDate: true,
         endDate: true,
         title: true,
-        listing: { select: { categoryId: true, title: true } },
+        listing: { select: { categoryId: true, title: true, status: true } },
       },
     });
     if (!auction) return NextResponse.json({ error: "Auction not found" }, { status: 404 });
     if (auction.visibility !== "INVITE_ONLY" || !auction.sealedBids) {
       return NextResponse.json({ error: "Only private sealed auctions can issue invitations" }, { status: 409 });
+    }
+    if (auction.listing.status !== "PUBLISHED") {
+      return NextResponse.json({ error: "Invitations require a currently published listing" }, { status: 409 });
     }
     if (auction.status === "ENDED" || auction.status === "CANCELLED" || now >= auction.endDate) {
       return NextResponse.json({ error: "Auction is no longer accepting invitations" }, { status: 409 });
