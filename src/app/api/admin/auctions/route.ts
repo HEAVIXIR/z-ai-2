@@ -5,6 +5,7 @@ import { checkCsrf } from "@/lib/csrf";
 import { parseBig } from "@/lib/api-helpers";
 import { hasPermission } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
+import { readBoundedJson } from "@/lib/read-bounded-json";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -122,7 +123,14 @@ export async function POST(req: Request) {
     );
   }
   try {
-    const body = await req.json().catch(() => ({}));
+    const parsed = await readBoundedJson<Record<string, unknown>>(req, 16 * 1024);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    }
+    const body = parsed.value;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "invalid JSON body" }, { status: 400 });
+    }
     const listingId = String(body.listingId ?? "").trim();
     const title = String(body.title ?? "").trim();
     const startPrice = parseBig(body.startPrice);
