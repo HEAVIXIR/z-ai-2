@@ -413,7 +413,7 @@ export async function placeBid(
       previousHigh: committed.previousHigh.toString(),
       minNext: committed.requiredMinimum.toString(),
       isWinning: committed.bid.isWinning,
-      sealed: false,
+      sealed: committed.sealed,
     },
     reason: `پیشنهاد ${amt.toString()} تومان برای مزایده ${auctionId}`,
   });
