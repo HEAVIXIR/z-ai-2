@@ -71,11 +71,20 @@ jobs:
             const candidates = [headSha.slice(0, 7)];
             let cursor = commit;
             for (let depth = 0; depth < 8; depth += 1) {
-              const workflowOnlyCommit = Array.isArray(cursor.files)
-                && cursor.files.length > 0
-                && cursor.files.every((file) => file.filename.startsWith(".github/"));
+              const previewRelevantCommit = Array.isArray(cursor.files) && cursor.files.some((file) => {
+                const name = file.filename;
+                return name.startsWith("src/")
+                  || name === "prisma/schema.prisma"
+                  || name === "prisma/preview-schema.prisma"
+                  || name.startsWith("prisma/migrations/")
+                  || name === "package.json"
+                  || name === "bun.lockb"
+                  || name === "wrangler.toml"
+                  || name.startsWith("next.config.")
+                  || name.startsWith("open-next.config.");
+              });
               const parentSha = cursor.parents?.[0]?.sha;
-              if (!workflowOnlyCommit || !parentSha) break;
+              if (previewRelevantCommit || !parentSha) break;
               candidates.push(parentSha.slice(0, 7));
               const parentResponse = await fetch(`https://api.github.com/repos/${repo}/commits/${parentSha}`, { headers });
               if (!parentResponse.ok) throw new Error(`GitHub parent commit lookup failed: HTTP ${parentResponse.status}`);
