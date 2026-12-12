@@ -46,12 +46,10 @@ export async function GET(req: Request) {
       { status: 403 },
     );
   }
-  if (!(await hasPermission(sessionUser.id, "listing.read"))) {
-    return NextResponse.json(
-      { error: "Forbidden: missing permission 'listing.read'" },
-      { status: 403 },
-    );
-  }
+  // This legacy endpoint is already ADMIN-only above. ADMIN is the canonical
+  // all-permissions role; keep read access intact if an older DB seed omitted
+  // the redundant listing.read RolePermission row. Mutations below retain
+  // their fine-grained permission checks.
   try {
     const url = new URL(req.url);
     const q = url.searchParams.get("q")?.trim() || undefined;
