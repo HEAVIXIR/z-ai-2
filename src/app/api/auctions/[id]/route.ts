@@ -108,7 +108,7 @@ export async function GET(_req: Request, { params }: Args) {
         return NextResponse.json({ error: "Auction not found" }, { status: 404 });
       }
 
-      const viewerMode = isSeller ? "SELLER" : validInvite ? "INVITEE" : "ADMIN";
+      const viewerMode = isSeller ? "SELLER" : isAdmin ? "ADMIN" : validInvite ? "INVITEE" : "ADMIN";
       const [ownOffer, rankedOffers] = await Promise.all([
         viewerMode === "INVITEE" && viewer
           ? db.auctionBid.findFirst({
@@ -263,7 +263,7 @@ export async function GET(_req: Request, { params }: Args) {
 
 function maskName(name: string): string {
   if (!name) return "ناشناس";
-  const parts = name.trim().split(/\\s+/);
+  const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0].slice(0, 2) + "****";
   return `${parts[0]} ${parts[1][0]}.`;
 }
