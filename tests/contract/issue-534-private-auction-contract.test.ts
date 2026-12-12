@@ -37,6 +37,13 @@ describe("Issue #534 private sealed auction contract", () => {
     expect(page).toContain("const visibleBids = bidsVisible ? auction.bids : []");
   });
 
+  it("does not expose sealed winning amounts or winner identity to invited bidders", () => {
+    expect(publicDetail).toContain("winningBid: bidsVisible && auction.winningBid");
+    expect(publicDetail).toContain("winnerName: bidsVisible ? auction.winnerName : null");
+    expect(page).toContain("winningBid: bidsVisible && auction.winningBid");
+    expect(page).toContain("winnerName: bidsVisible ? auction.winnerName : null");
+  });
+
   it("sends audited invitations and requires an explicit seller decision", () => {
     expect(invitations).toContain("marketplace.auction.invites.send");
     expect(invitations).toContain("tx.notification.create");

@@ -119,7 +119,7 @@ export async function GET(_req: Request, { params }: Args) {
         statusLabel: STATUS_LABELS[auction.status] ?? auction.status,
         liveStatus: derived,
         winningBid: bidsVisible && auction.winningBid ? auction.winningBid.toString() : null,
-        winnerName: auction.winnerName,
+        winnerName: bidsVisible ? auction.winnerName : null,
         inspectionReport: auction.inspectionReport,
         currentBid: highestBid ? highestBid.toString() : auction.startPrice.toString(),
         minimumNextBid: nextMin.toString(),
