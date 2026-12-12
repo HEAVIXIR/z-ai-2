@@ -299,7 +299,7 @@ export async function DELETE(req: Request, { params }: Params) {
     if (!existing) {
       return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
     }
-    const cancelled = await db.$transaction(async (tx) => {
+    await db.$transaction(async (tx) => {
       const result = await tx.auction.updateMany({
         where: { id, status: { in: ["SCHEDULED", "LIVE"] } },
         data: { status: "CANCELLED" },
@@ -326,8 +326,14 @@ export async function DELETE(req: Request, { params }: Params) {
 
     return NextResponse.json({ success: true, status: "CANCELLED" });
   } catch (err: any) {
+    if (err?.message === "AUCTION_NOT_CANCELLABLE") {
+      return NextResponse.json(
+        { success: false, error: "فقط مزایده زمان‌بندی‌شده یا در حال برگزاری قابل لغو است." },
+        { status: 409 },
+      );
+    }
     return NextResponse.json(
-      { success: false, error: err?.message ?? "Server error" },
+      { success: false, error: "Unable to cancel auction" },
       { status: 500 },
     );
   }
