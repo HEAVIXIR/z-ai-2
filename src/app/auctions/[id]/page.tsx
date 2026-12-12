@@ -93,7 +93,7 @@ export default async function AuctionDetailPage({ params }: Args) {
   const now = new Date();
 
   if (base.visibility === "INVITE_ONLY") {
-    const validInvite = viewer && !isSeller && !isAdmin
+    const validInvite = viewer && !isSeller && !isAdmin && !isAdmin
       ? await db.auctionInvite.findFirst({
           where: {
             auctionId: base.id,
