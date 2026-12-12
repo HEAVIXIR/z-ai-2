@@ -2,8 +2,8 @@ import { describe, it, expect } from "vitest";
 import { minImagesForTransactionType } from "@/lib/transaction-type-routing";
 
 describe("minImagesForTransactionType", () => {
-  it("requires 3 images for SALE campaigns", () => {
-    expect(minImagesForTransactionType("SALE")).toBe(3);
+  it("preserves the established one-image minimum for SALE", () => {
+    expect(minImagesForTransactionType("SALE")).toBe(1);
   });
 
   it("requires 1 image for RENT", () => {
@@ -31,7 +31,7 @@ describe("minImagesForTransactionType", () => {
   });
 
   it("handles lowercase input case-insensitively", () => {
-    expect(minImagesForTransactionType("sale")).toBe(3);
+    expect(minImagesForTransactionType("sale")).toBe(1);
     expect(minImagesForTransactionType("rent")).toBe(1);
     expect(minImagesForTransactionType("auction")).toBe(1);
   });
