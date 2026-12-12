@@ -7,7 +7,6 @@ import { getAsset, deleteAsset } from "@/lib/media-service";
 import { createB2MediaReadUrl } from "@/lib/b2-media-storage";
 import { storeDb } from "@/lib/store-db";
 import { parseStoredPartImageUrls } from "@/lib/store-part-media";
-import { logAudit } from "@/lib/audit";
 import { trackError } from "@/lib/error-tracking";
 
 export const runtime = "nodejs";
@@ -150,15 +149,17 @@ export async function GET(_request: Request, { params }: RouteContext) {
  * - Ownership verified: asset.uploadedBy must match the authenticated user.
  * - Only STAGED + PRIVATE assets can be deleted (attached assets must be
  *   removed through the listing/entity mutation flow).
- * - Calls deleteAsset which handles B2 object deletion, sidecar cleanup,
- *   and audit logging.
+ * - Calls deleteAsset which deletes the B2 binary object + sidecar + writes
+ *   strict audit rows. The return value is checked — false success is
+ *   never reported to the caller.
  *
  * Returns:
  * - 200 on success
  * - 401 if not authenticated
  * - 403 if CSRF fails or user does not own the asset
- * - 404 if asset not found
+ * - 404 if asset not found (or not owned — no existence leak)
  * - 409 if asset is not STAGED (already attached or in another state)
+ * - 503 if B2 deletion fails
  */
 export async function DELETE(request: Request, { params }: RouteContext) {
   try {
@@ -181,7 +182,10 @@ export async function DELETE(request: Request, { params }: RouteContext) {
       );
     }
 
-    // 3. Fetch the asset
+    // 3. Fetch the asset sidecar from B2
+    // getAsset() returns a MediaAsset with status, visibility, uploadedBy,
+    // relativePath (B2 object key), and all sidecar fields. The sidecar is
+    // the source of truth — it is read from B2 metadata, not a local file.
     const asset = await getAsset(id);
     if (!asset) {
       // Don't leak existence — return 404 for both "not found" and "not authorized"
@@ -189,44 +193,49 @@ export async function DELETE(request: Request, { params }: RouteContext) {
     }
 
     // 4. Ownership check — only the uploader can delete their own staged media
+    // Media admins can also delete via the admin route (/api/admin/media/[id]).
+    // This seller route does NOT allow admin override — admins must use their
+    // dedicated route to ensure proper RBAC audit separation.
     if (asset.uploadedBy !== user.id) {
-      // Check if user is a media admin (they have a separate admin DELETE route)
-      const isMediaAdmin = await can(user.id, "media.manage");
-      if (!isMediaAdmin) {
-        // Don't leak existence
-        return new NextResponse(null, { status: 404 });
-      }
-      // Media admins should use the admin route, not this seller route.
-      // But we allow it for convenience with audit.
+      return new NextResponse(null, { status: 404 });
     }
 
-    // 5. State check — only STAGED + PRIVATE assets can be deleted by sellers
-    if (asset.status !== "STAGED") {
+    // 5. State check — only STAGED + PRIVATE assets can be deleted by sellers.
+    // ATTACHED assets are bound to a listing/entity and must be removed through
+    // the listing mutation flow (PATCH removeImages or DELETE listing).
+    // ACTIVE assets are admin-managed public media and cannot be deleted here.
+    if (asset.status !== "STAGED" || asset.visibility !== "PRIVATE") {
       return NextResponse.json(
         { error: "این رسانه قابل حذف نیست؛ تنها تصاویر تأییدنشده قابل حذف هستند.", code: "MEDIA_NOT_STAGED" },
         { status: 409 },
       );
     }
 
-    // 6. Delete the asset (B2 object + sidecar + audit)
-    await deleteAsset(id, user.id);
-
-    // 7. Audit
-    try {
-      await logAudit({
-        actorId: user.id,
-        actorType: "USER",
-        action: "media.seller.delete",
-        entityType: "MediaAsset",
-        entityId: id,
-        before: { status: asset.status, visibility: asset.visibility, uploadedBy: asset.uploadedBy },
-        reason: "حذف رسانه تأییدنشده توسط فروشنده",
-      });
-    } catch (auditError) {
-      // Audit failure must not block the deletion (already committed in B2)
-      console.error("[media/delete] audit deferred:", auditError instanceof Error ? auditError.message : "unknown");
+    // 6. Delete the asset from B2 (binary object + sidecar metadata).
+    // deleteAsset() returns { ok: boolean, error?: string }:
+    //   - Reads the sidecar (already fetched above, but deleteAsset reads it
+    //     again for its own audit before-state).
+    //   - Writes a strict "media.delete.requested" audit row.
+    //   - Calls deleteB2MediaObject(asset.relativePath) — deletes the BINARY.
+    //   - Calls deleteB2MediaObject(metadataKey(assetId)) — deletes the SIDECAR.
+    //   - Writes "media.delete.completed" audit on success, or
+    //     "media.delete.failed" audit on failure.
+    // We MUST check the return value — a false ok means B2 deletion failed
+    // and the object still exists. Never report success on a failed deletion.
+    const result = await deleteAsset(id, user.id);
+    if (!result.ok) {
+      // deleteAsset already wrote a "media.delete.failed" audit row.
+      // Return 503 so the client knows the deletion did not complete.
+      return NextResponse.json(
+        { error: result.error ?? "حذف رسانه از فضای پایدار ناموفق بود." },
+        { status: 503 },
+      );
     }
 
+    // 7. Success — B2 object + sidecar deleted, audit completed by deleteAsset.
+    // No additional audit needed here — deleteAsset already wrote:
+    //   - media.delete.requested (before)
+    //   - media.delete.completed (after)
     return NextResponse.json({ ok: true, id });
   } catch (err: any) {
     trackError(err, { endpoint: "DELETE /api/media/[id]" });
