@@ -54,6 +54,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "3fe0437a0aab4bafb2e728e458f67ea0"
           CLOUDFLARE_SCRIPT_TAG: "40270a318ea94b0a9102bc3c4b34f0cf"
+          CLOUDFLARE_PREVIEW_NAME: "integration/preview-readiness-workerd-2026-11-15"
         run: |
           set -euo pipefail
           if [ -n "$PREVIEW_URL_INPUT" ]; then
@@ -126,53 +127,41 @@ jobs:
                 if (build.status === "stopped" && build.build_outcome === "fail") {
                   throw new Error(`Cloudflare Preview build ${build.build_uuid} failed for ${expectedSha.slice(0, 7)}.`);
                 }
-                if (build.status !== "stopped" || build.build_outcome !== "success") continue;
-                const detail = await cloudflareApi(
-                  `/accounts/${accountId}/builds/builds/${build.build_uuid}`,
-                );
-                const previewUrl = detail.preview_url;
-                if (typeof previewUrl === "string") {
-                  try {
-                    const url = new URL(previewUrl);
-                    if (url.protocol === "https:"
-                      && (url.hostname === "heavix-preview.heavixir.workers.dev"
-                        || url.hostname.endsWith("-heavix-preview.heavixir.workers.dev"))) {
-                      resolved = { url: previewUrl, commit: expectedSha };
-                      break;
-                    }
-                  } catch { /* Ignore malformed Preview URLs. */ }
-                }
               }
-              if (!resolved && branchName) {
-                const previews = await cloudflareApi(
-                  `/accounts/${accountId}/workers/workers/heavix-preview/previews?page=1&per_page=100`,
+              const previews = await cloudflareApi(
+                `/accounts/${accountId}/workers/workers/heavix-preview/previews?page=1&per_page=100`,
+              );
+              const candidateNames = new Set(
+                [branchName, process.env.CLOUDFLARE_PREVIEW_NAME].filter(Boolean),
+              );
+              const candidates = previews.filter((item) =>
+                candidateNames.has(item.name) || candidateNames.has(item.slug)
+              );
+              for (const preview of candidates) {
+                const deployments = await cloudflareApi(
+                  `/accounts/${accountId}/workers/workers/heavix-preview/previews/${preview.id}/deployments?page=1&per_page=20`,
                 );
-                const preview = previews.find((item) => item.name === branchName || item.slug === branchName);
-                if (preview) {
-                  const deployments = await cloudflareApi(
-                    `/accounts/${accountId}/workers/workers/heavix-preview/previews/${preview.id}/deployments?page=1&per_page=20`,
+                for (const deployment of deployments.slice(0, 10)) {
+                  const detail = await cloudflareApi(
+                    `/accounts/${accountId}/workers/workers/heavix-preview/previews/${preview.id}/deployments/${deployment.id}`,
                   );
-                  for (const deployment of deployments.slice(0, 10)) {
-                    const detail = await cloudflareApi(
-                      `/accounts/${accountId}/workers/workers/heavix-preview/previews/${preview.id}/deployments/${deployment.id}`,
-                    );
-                    const tag = detail.annotations?.["workers/tag"] ?? "";
-                    const previewUrl = detail.urls?.find((value) => {
-                      try {
-                        const url = new URL(value);
-                        return url.protocol === "https:"
-                          && (url.hostname === "heavix-preview.heavixir.workers.dev"
-                            || url.hostname.endsWith("-heavix-preview.heavixir.workers.dev"));
-                      } catch { return false; }
-                    });
-                    const tagMatchesRuntime = typeof tag === "string" && tag.length >= 7
-                      && acceptableShas.some((sha) => sha.startsWith(tag) || tag.startsWith(sha.slice(0, 7)));
-                    if (tagMatchesRuntime && previewUrl) {
-                      resolved = { url: previewUrl, commit: expectedSha };
-                      break;
-                    }
+                  const tag = detail.annotations?.["workers/tag"] ?? "";
+                  const previewUrl = detail.urls?.find((value) => {
+                    try {
+                      const url = new URL(value);
+                      return url.protocol === "https:"
+                        && (url.hostname === "heavix-preview.heavixir.workers.dev"
+                          || url.hostname.endsWith("-heavix-preview.heavixir.workers.dev"));
+                    } catch { return false; }
+                  });
+                  const tagMatchesRuntime = typeof tag === "string" && tag.length >= 7
+                    && acceptableShas.some((sha) => sha.startsWith(tag) || tag.startsWith(sha.slice(0, 7)));
+                  if (tagMatchesRuntime && previewUrl) {
+                    resolved = { url: previewUrl, commit: expectedSha };
+                    break;
                   }
                 }
+                if (resolved) break;
               }
               if (!resolved) await new Promise((resolve) => setTimeout(resolve, 10_000));
             }
