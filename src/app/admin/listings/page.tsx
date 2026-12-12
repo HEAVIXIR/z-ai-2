@@ -30,6 +30,9 @@ export default async function AdminListingsPage() {
     return <AdminListingsClient initialError="مجوز listing.read برای این حساب فعال نیست. دسترسی‌های نقش مدیر باید با Seed استاندارد RBAC همگام شود." />;
   }
 
+  let initialData: AdminListingsInitialData | undefined;
+  let initialError: string | null = null;
+
   try {
     const rows = await withTimeout(
       db.listing.findMany({
@@ -78,32 +81,32 @@ export default async function AdminListingsPage() {
     );
 
     if (!rows) {
-      return <AdminListingsClient initialError="دریافت اولیه آگهی‌ها بیش از ۲٫۵ ثانیه طول کشید؛ در حال تلاش از مسیر API." />;
+      initialError = "دریافت اولیه آگهی‌ها بیش از ۲٫۵ ثانیه طول کشید؛ در حال تلاش از مسیر API.";
+    } else {
+      const listings = rows.map((row) => {
+        const { _count, ...listing } = row;
+        return {
+          ...listing,
+          description: null,
+          price: listing.price != null ? listing.price.toString() : null,
+          imageCount: Number(_count?.images ?? listing.images?.length ?? 0),
+          images: (listing.images ?? []).map((image) => ({ ...image })),
+        } as unknown as Listing;
+      });
+
+      const totalResult = await withTimeout(db.listing.count(), 1_000);
+      initialData = {
+        listings,
+        total: totalResult ?? listings.length,
+        stats: null,
+      };
     }
-
-    const listings = rows.map((row) => {
-      const { _count, ...listing } = row;
-      return {
-        ...listing,
-        description: null,
-        price: listing.price != null ? listing.price.toString() : null,
-        imageCount: Number(_count?.images ?? listing.images?.length ?? 0),
-        images: (listing.images ?? []).map((image) => ({ ...image })),
-      } as unknown as Listing;
-    });
-
-    const totalResult = await withTimeout(db.listing.count(), 1_000);
-    const initialData: AdminListingsInitialData = {
-      listings,
-      total: totalResult ?? listings.length,
-      stats: null,
-    };
-
-    return <AdminListingsClient initialData={initialData} />;
   } catch (error) {
     console.error("[admin/listings-page] initial server read failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
-    return <AdminListingsClient initialError="دریافت اولیه آگهی‌ها از پایگاه داده ناموفق بود؛ مسیر API نیز برای تلاش مجدد فعال است." />;
+    initialError = "دریافت اولیه آگهی‌ها از پایگاه داده ناموفق بود؛ مسیر API نیز برای تلاش مجدد فعال است.";
   }
+
+  return <AdminListingsClient initialData={initialData} initialError={initialError} />;
 }
