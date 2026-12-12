@@ -32,8 +32,8 @@
  *     | `marketplace.auction.end`.
  *   - entityType: `Auction`.
  *   - actorType: `ADMIN` for create/end; `USER` for bid.
- *   - All audits are best-effort (a thrown audit helper NEVER fails
- *     the service mutation).
+ *   - Auction close audit is strict and shares the serializable transaction.
+ *     Create/bid audits retain their existing best-effort compatibility path.
  *
  * All DB calls go through the main HEAVIX PrismaClient (db) — the
  * Auction model lives in the main schema, NOT in store-schema.
