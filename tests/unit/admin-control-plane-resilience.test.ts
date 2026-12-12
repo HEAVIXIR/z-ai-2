@@ -10,8 +10,8 @@ describe("admin control-plane resilience", () => {
   const listingsClient = read("src/app/admin/listings/AdminListingsClient.tsx");
 
   it("uses the ADMIN role as the navigation gate and filters destinations by canonical grants", () => {
-    expect(navigationRoute).toContain("if (!access.isAdmin)");
-    expect(navigationRoute).toContain("new Set([...PERMISSIONS, ...access.permissions])");
+    expect(navigationRoute).toContain("new Set(access.permissions)");
+    expect(navigationRoute).toContain('userPermissions.has("admin.navigation.read")');
     expect(navigationRoute).toContain("filterItems");
     expect(navigationRoute).toContain("withNavigationReadTimeout(getCachedAdminNavigationRows(), 1_200)");
     expect(navigationRoute).toContain("canonical-defaults-");
