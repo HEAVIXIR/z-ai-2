@@ -6,6 +6,7 @@ const require = createRequire(import.meta.url);
 const installDir = process.env.PLAYWRIGHT_INSTALL_DIR;
 if (!installDir) throw new Error("PLAYWRIGHT_INSTALL_DIR is required.");
 const { chromium } = require(path.join(installDir, "playwright"));
+// HEAVIX_PREVIEW_URL is resolved from the exact deployed Cloudflare PR commit; do not infer a branch-slug URL.
 const baseUrl = process.env.HEAVIX_PREVIEW_URL;
 if (!baseUrl) throw new Error("HEAVIX_PREVIEW_URL is required.");
 
