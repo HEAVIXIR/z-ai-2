@@ -41,7 +41,7 @@
 
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { logAuditStrict } from "@/lib/audit";
+import { logAudit, logAuditStrict } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
 
 // ── Service error (maps to HTTP status in route handler) ──
