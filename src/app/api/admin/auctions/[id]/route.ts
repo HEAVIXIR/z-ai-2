@@ -6,6 +6,7 @@ import { parseBig } from "@/lib/api-helpers";
 import { logAudit } from "@/lib/audit";
 import { hasPermission } from "@/lib/rbac";
 import { endAuction } from "@/lib/auction-service";
+import { readBoundedJson } from "@/lib/read-bounded-json";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -113,7 +114,14 @@ export async function PATCH(req: Request, { params }: Params) {
   }
   try {
     const { id } = await params;
-    const body = await req.json().catch(() => ({}));
+    const parsed = await readBoundedJson<Record<string, unknown>>(req, 16 * 1024);
+    if (!parsed.ok) {
+      return NextResponse.json({ success: false, error: parsed.error }, { status: parsed.status });
+    }
+    const body = parsed.value;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: "invalid JSON body" }, { status: 400 });
+    }
 
     const existing = await db.auction.findUnique({ where: { id } });
     if (!existing) {
