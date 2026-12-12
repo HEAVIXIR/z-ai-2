@@ -11,6 +11,8 @@ import path from "path";
 import { promises as fs } from "fs";
 import crypto from "crypto";
 import { logAudit } from "@/lib/audit";
+import { revalidateTag } from "next/cache";
+import { HOMEPAGE_CACHE_TAGS } from "@/lib/homepage-cache-tags";
 
 /* ============================================================
    POST /api/admin/categories/[id]/generate-image
@@ -112,6 +114,13 @@ async function _doPost(
       where: { id: category.id },
       data: { imageUrl },
     });
+    // The public listing taxonomy includes imageUrl; invalidate its shared
+    // server cache after an admin-generated category image is persisted.
+    try {
+      revalidateTag(HOMEPAGE_CACHE_TAGS.categories, "default");
+    } catch (error) {
+      console.error("[admin/categories/generate-image] taxonomy cache invalidation failed:", error);
+    }
     await logAudit({
       actorId: sessionUser.id,
       actorType: "ADMIN",

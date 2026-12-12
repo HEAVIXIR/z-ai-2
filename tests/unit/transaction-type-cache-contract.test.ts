@@ -38,6 +38,6 @@ describe("active transaction type read cache contract", () => {
   it("preserves the public response shape and enables short-lived edge caching", () => {
     const route = read("src/app/api/transaction-types/route.ts");
     expect(route).toContain("{ types }");
-    expect(route).toContain('"Cache-Control": "public, s-maxage=60, stale-while-revalidate=300"');
+    expect(route).toContain('"Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"');
   });
 });

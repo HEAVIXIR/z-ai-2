@@ -124,7 +124,7 @@ describe("HEAVIX listing taxonomy and domain-form contracts", () => {
     const cache = read("src/lib/transaction-type-cache.ts");
     expect(route).toContain("getActiveTransactionTypes()");
     expect(route).toContain('export const dynamic = "force-dynamic"');
-    expect(route).toContain('"Cache-Control": "public, s-maxage=60, stale-while-revalidate=300"');
+    expect(route).toContain('"Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300"');
     expect(cache).toContain("where: { active: true }");
     expect(cache).toContain('orderBy: [{ sortOrder: "asc" }, { nameFa: "asc" }]');
     expect(cache).toContain("unstable_cache(");
