@@ -118,7 +118,6 @@ try {
   const target = new URL("/listings/new", baseUrl);
   target.searchParams.set("step", "2");
   target.searchParams.set("transactionType", "SALE");
-  target.searchParams.set("wantedIntent", "SALE");
 
   let response = null;
   let pickerReady = false;
@@ -165,16 +164,22 @@ try {
     const nativeHref = new URL(href, baseUrl);
     const expectedPath = [...selected.map((item) => item.id), id].join(",");
     if (nativeHref.searchParams.get("transactionType") !== "SALE"
-        || nativeHref.searchParams.get("wantedIntent") !== "SALE"
+        || nativeHref.searchParams.has("wantedIntent")
         || nativeHref.searchParams.get("selectCategoryPath") !== expectedPath) {
-      throw new Error("Native category href did not preserve transaction type, intent, and selected path.");
+      throw new Error("Native category href did not preserve transaction type and selected path, or included an irrelevant WANTED intent: " + JSON.stringify({
+        href,
+        transactionType: nativeHref.searchParams.get("transactionType"),
+        wantedIntent: nativeHref.searchParams.get("wantedIntent"),
+        selectCategoryPath: nativeHref.searchParams.get("selectCategoryPath"),
+        expectedPath,
+      }));
     }
 
     await option.click();
     await page.waitForURL((url) =>
       url.searchParams.get("selectCategoryPath") === expectedPath
         && url.searchParams.get("transactionType") === "SALE"
-        && url.searchParams.get("wantedIntent") === "SALE",
+        && !url.searchParams.has("wantedIntent"),
       { timeout: 30000 },
     );
 
@@ -209,7 +214,7 @@ try {
       nextEnabled: true,
       step3Reached: true,
       nativeHrefPreservedTransactionType: true,
-      nativeHrefPreservedWantedIntent: true,
+      nativeHrefOmitsIrrelevantWantedIntent: true,
       nativeNavigation: true,
       browserErrors: errors,
     },
