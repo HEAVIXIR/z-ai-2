@@ -67,32 +67,7 @@ jobs:
               authorization: `Bearer ${token}`,
               "X-GitHub-Api-Version": "2022-11-28",
             };
-            const commitResponse = await fetch(`https://api.github.com/repos/${repo}/commits/${headSha}`, { headers });
-            if (!commitResponse.ok) throw new Error(`GitHub commit lookup failed: HTTP ${commitResponse.status}`);
-            const commit = await commitResponse.json();
             const candidates = [headSha.slice(0, 7)];
-            let cursor = commit;
-            for (let depth = 0; depth < 8; depth += 1) {
-              const previewRelevantCommit = Array.isArray(cursor.files) && cursor.files.some((file) => {
-                const name = file.filename;
-                return name.startsWith("src/")
-                  || name === "prisma/schema.prisma"
-                  || name === "prisma/preview-schema.prisma"
-                  || name.startsWith("prisma/migrations/")
-                  || name === "package.json"
-                  || name === "bun.lockb"
-                  || name === "wrangler.toml"
-                  || name.startsWith("next.config.")
-                  || name.startsWith("open-next.config.");
-              });
-              const parentSha = cursor.parents?.[0]?.sha;
-              if (previewRelevantCommit || !parentSha) break;
-              candidates.push(parentSha.slice(0, 7));
-              const parentResponse = await fetch(`https://api.github.com/repos/${repo}/commits/${parentSha}`, { headers });
-              if (!parentResponse.ok) throw new Error(`GitHub parent commit lookup failed: HTTP ${parentResponse.status}`);
-              cursor = await parentResponse.json();
-            }
-
             let resolved = null;
             for (let attempt = 0; attempt < 42 && !resolved; attempt += 1) {
               const commentsResponse = await fetch(
@@ -105,31 +80,36 @@ jobs:
                 .filter((comment) => comment.user?.login === "cloudflare-workers-and-pages[bot]")
                 .sort((a, b) => Date.parse(b.updated_at ?? b.created_at) - Date.parse(a.updated_at ?? a.created_at));
               for (const comment of botComments) {
-                const matchedCommit = candidates.find((shortSha) => comment.body?.includes(shortSha));
-                if (!matchedCommit) continue;
-                const preview = comment.body.match(/<a href="(https:\/\/[^"]+)"[^>]*>Preview<\/a>/i);
-                if (preview) {
-                  const previewUrl = new URL(preview[1]);
-                  if (previewUrl.protocol === "https:"
-                      && (previewUrl.hostname === "heavix-preview.heavixir.workers.dev"
-                        || previewUrl.hostname.endsWith("-heavix-preview.heavixir.workers.dev"))) {
-                    resolved = { url: previewUrl.toString(), commit: matchedCommit };
-                    break;
-                  }
-                }
+                const encoded = comment.body?.match(/\\[cloudflare-bot-data\\]: #([A-Za-z0-9+/=]+)/);
+                if (!encoded) continue;
+                try {
+                  const payload = JSON.parse(Buffer.from(encoded[1], "base64").toString("utf8"));
+                  const row = payload.rows?.find((item) =>
+                    typeof item.commit_hash === "string" && item.commit_hash.startsWith(headSha)
+                    && item.status === "Deployed"
+                  );
+                  const previewUrl = row?.deployment_urls?.find((value) => {
+                    try {
+                      const url = new URL(value);
+                      return url.protocol === "https:"
+                        && (url.hostname === "heavix-preview.heavixir.workers.dev"
+                          || url.hostname.endsWith("-heavix-preview.heavixir.workers.dev"));
+                    } catch { return false; }
+                  });
+                  if (previewUrl) { resolved = { url: previewUrl, commit: headSha }; break; }
+                } catch { /* Ignore malformed or outdated Cloudflare bot metadata. */ }
               }
               if (!resolved) await new Promise((resolve) => setTimeout(resolve, 10_000));
             }
             if (!resolved) {
-              console.log("No exact deployed Cloudflare Preview URL was published for this PR commit; browser acceptance is skipped, not failed.");
-              await import("node:fs").then(({ default: fs }) => fs.appendFileSync(process.env.GITHUB_OUTPUT, "available=false" + String.fromCharCode(10)));
+              throw new Error(`No deployed Cloudflare Preview exists for exact PR HEAD ${headSha.slice(0, 7)} after 7 minutes; refusing to test a stale deployment or report a false pass.`);
             } else {
               await import("node:fs").then(({ default: fs }) => {
                 fs.appendFileSync(process.env.GITHUB_ENV, `HEAVIX_PREVIEW_URL=${resolved.url}` + String.fromCharCode(10));
                 fs.appendFileSync(process.env.GITHUB_ENV, `HEAVIX_PREVIEW_COMMIT=${resolved.commit}` + String.fromCharCode(10));
                 fs.appendFileSync(process.env.GITHUB_OUTPUT, "available=true" + String.fromCharCode(10));
               });
-              console.log(`Using deployed HEAVIX Preview ${resolved.url} for commit ${resolved.commit}`);
+              console.log(`Using exact deployed HEAVIX Preview ${resolved.url} for commit ${resolved.commit}`);
             }
           NODE
           else
