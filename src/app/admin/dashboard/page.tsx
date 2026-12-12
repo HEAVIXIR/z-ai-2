@@ -14,7 +14,6 @@ export const dynamic = "force-dynamic";
  * Authorization is enforced by src/app/admin/layout.tsx.
  */
 const quickLinks = [
-  { title: "فروش در ۷ روز", href: "/admin/sell-in-7-days", icon: "activity", color: "text-orange-600" },
   { title: "آگهی‌ها", href: "/admin/listings", icon: "megaphone", color: "text-orange-600" },
   { title: "خدمات", href: "/admin/services", icon: "wrench", color: "text-emerald-600" },
   { title: "برندها", href: "/admin/brands", icon: "building", color: "text-violet-600" },
