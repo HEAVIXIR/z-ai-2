@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import crypto from "node:crypto";
 import { db } from "@/lib/db";
 import { hashSessionToken } from "@/lib/session-token";
+import { deriveAdminAccess } from "@/lib/admin-access";
 
 export const USER_COOKIE = "heavix-user";
 const USER_SESSION_MAX_AGE = 60 * 60 * 24 * 7;
@@ -95,6 +96,73 @@ export async function getCurrentUser() {
       return null;
     }
     return session.user;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve the authenticated user, ADMIN role, and effective RBAC permissions
+ * in one database roundtrip for admin layout/navigation requests.
+ *
+ * The nested access data is loaded only for these admin entry points; the
+ * general getCurrentUser() path stays narrow for ordinary application routes.
+ */
+export async function getCurrentUserWithAdminAccess() {
+  const store = await cookies();
+  const token = store.get(USER_COOKIE)?.value;
+  if (!token) return null;
+
+  try {
+    const tokenHash = hashSessionToken(token);
+    const include = {
+      user: {
+        include: {
+          userRoles: {
+            include: {
+              role: {
+                include: {
+                  permissions: {
+                    include: { permission: { select: { key: true } } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    } as const;
+
+    let session = await db.session.findUnique({
+      where: { token: tokenHash },
+      include,
+    });
+
+    // Preserve the one-time migration path for legacy raw-token sessions.
+    if (!session) {
+      session = await db.session.findUnique({ where: { token }, include });
+      if (session) {
+        const migration = await db.session.updateMany({
+          where: { id: session.id, token },
+          data: { token: tokenHash },
+        });
+        if (migration.count === 0) {
+          session = await db.session.findUnique({
+            where: { token: tokenHash },
+            include,
+          });
+        }
+      }
+    }
+
+    if (!session) return null;
+    if (session.expiresAt.getTime() < Date.now() || session.user.status !== "ACTIVE") {
+      await db.session.delete({ where: { id: session.id } }).catch(() => {});
+      return null;
+    }
+
+    const { userRoles, ...user } = session.user;
+    return { user, ...deriveAdminAccess(userRoles) };
   } catch {
     return null;
   }

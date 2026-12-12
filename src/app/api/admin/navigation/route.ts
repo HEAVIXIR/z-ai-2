@@ -8,9 +8,9 @@
  */
 
 import { NextResponse } from 'next/server';
+import { unstable_cache } from 'next/cache';
 import { db } from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth';
-import { getUserPermissions } from '@/lib/rbac';
+import { getCurrentUserWithAdminAccess } from '@/lib/auth';
 import { ADMIN_NAVIGATION_GROUPS, ADMIN_NAVIGATION_STANDALONES } from '@/lib/admin/navigation-defaults';
 
 export const dynamic = 'force-dynamic';
@@ -24,35 +24,8 @@ const LEGACY_BRAND_NAV_HREFS = new Set([
   '/admin/home/trusted-brands',
 ]);
 
-export async function GET(req?: Request) {
-  const requestId = req?.headers.get("cf-ray") || crypto.randomUUID();
-  const requestStartedAt = Date.now();
-  let stageStartedAt = Date.now();
-  const timings: Record<string, number> = {};
-  const user = await getCurrentUser();
-  timings.authMs = Date.now() - stageStartedAt;
-  if (!user) {
-    return NextResponse.json(
-      { ok: false, error: "Not authenticated" },
-      { status: 401 },
-    );
-  }
-
-  stageStartedAt = Date.now();
-  const userPermissions = new Set(await getUserPermissions(user.id));
-  timings.permissionMs = Date.now() - stageStartedAt;
-  if (!userPermissions.has("admin.navigation.read")) {
-    return NextResponse.json(
-      { ok: false, error: "Forbidden" },
-      { status: 403 },
-      );
-  }
-
-  // Read active AND inactive rows. An inactive stored row is an intentional
-  // administrator decision; a missing row is a seed gap and may use canonical
-  // defaults. This repairs partial seeds without resurrecting disabled items.
-  stageStartedAt = Date.now();
-  const [storedGroups, storedStandalone] = await Promise.all([
+const getCachedAdminNavigationRows = unstable_cache(
+  async () => Promise.all([
     db.adminNavigationGroup.findMany({
       orderBy: { sortOrder: "asc" },
       select: {
@@ -91,8 +64,39 @@ export async function GET(req?: Request) {
         sortOrder: true,
       },
     }),
-  ]);
-  timings.navigationQueryMs = Date.now() - stageStartedAt;
+  ]),
+  ["admin-navigation-source-v1"],
+  { revalidate: 60, tags: ["admin:navigation"] },
+);
+
+export async function GET(req?: Request) {
+  const requestId = req?.headers.get("cf-ray") || crypto.randomUUID();
+  const requestStartedAt = Date.now();
+  const timings: Record<string, number> = {};
+  const accessStartedAt = Date.now();
+  const access = await getCurrentUserWithAdminAccess();
+  timings.authAndPermissionsMs = Date.now() - accessStartedAt;
+  if (!access) {
+    return NextResponse.json(
+      { ok: false, error: "Not authenticated" },
+      { status: 401 },
+    );
+  }
+
+  const userPermissions = new Set(access.permissions);
+  if (!userPermissions.has("admin.navigation.read")) {
+    return NextResponse.json(
+      { ok: false, error: "Forbidden" },
+      { status: 403 },
+    );
+  }
+
+  // Read active AND inactive rows. An inactive stored row is an intentional
+  // administrator decision; a missing row is a seed gap and may use canonical
+  // defaults. This repairs partial seeds without resurrecting disabled items.
+  const navigationQueryStartedAt = Date.now();
+  const [storedGroups, storedStandalone] = await getCachedAdminNavigationRows();
+  timings.navigationQueryMs = Date.now() - navigationQueryStartedAt;
 
   type NavigationItem = {
     key: string;
@@ -244,8 +248,7 @@ export async function GET(req?: Request) {
       JSON.stringify({
         requestId,
         totalMs,
-        authMs: timings.authMs,
-        permissionMs: timings.permissionMs,
+        authAndPermissionsMs: timings.authAndPermissionsMs,
         navigationQueryMs: timings.navigationQueryMs,
         groupCount: resultGroups.length,
         itemCount: resultGroups.reduce((count, group) => count + group.items.length, 0) + resultStandalone.length,

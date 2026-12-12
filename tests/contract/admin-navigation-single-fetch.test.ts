@@ -22,8 +22,10 @@ const quickAccess = readFileSync(
 
 describe("admin navigation performance contract", () => {
   it("resolves navigation permission once and narrows database selects", () => {
-    expect(api.match(/getUserPermissions\(user\.id\)/g)).toHaveLength(1);
+    expect(api.match(/getCurrentUserWithAdminAccess\(\)/g)).toHaveLength(1);
+    expect(api).not.toContain("getUserPermissions");
     expect(api).not.toContain("requirePermission");
+    expect(api).toContain("new Set(access.permissions)");
     expect(api).toContain('userPermissions.has("admin.navigation.read")');
     expect(api).toContain("HEAVIX_ADMIN_NAV_SLOW");
     expect(api).toContain("navigationQueryMs");
