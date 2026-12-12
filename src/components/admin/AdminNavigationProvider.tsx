@@ -64,10 +64,13 @@ export default function AdminNavigationProvider({
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 8_000);
 
     fetch("/api/admin/navigation", {
       credentials: "include",
       cache: "no-store",
+      signal: controller.signal,
     })
       .then(async (response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -83,16 +86,20 @@ export default function AdminNavigationProvider({
           throw new Error("Invalid navigation response");
         }
         setNav(payload.data as AdminNavResponse);
+        setError(null);
       })
       .catch(() => {
-        if (active) setError("بارگذاری منوی کنترل پنل ناموفق بود.");
+        if (active) setError("بارگذاری منوی کنترل پنل ناموفق بود؛ دوباره تلاش کنید.");
       })
       .finally(() => {
+        window.clearTimeout(timeout);
         if (active) setLoading(false);
       });
 
     return () => {
       active = false;
+      controller.abort();
+      window.clearTimeout(timeout);
     };
   }, []);
 
