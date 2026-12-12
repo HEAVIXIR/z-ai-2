@@ -75,7 +75,7 @@ export function buildPrivateTechnicalAttributes(input: {
     }
     const value = formatAttributeValue(item);
     const label = item.labelFa?.trim() || item.name.trim();
-    if (!value || !label || SENSITIVE_ATTRIBUTE_PATTERN.test(label)) continue;
+    if (!value || !label || SENSITIVE_ATTRIBUTE_PATTERN.test(label) || SENSITIVE_VALUE_PATTERN.test(value)) continue;
     output.push({
       label,
       value,
