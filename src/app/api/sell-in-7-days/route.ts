@@ -8,6 +8,7 @@ import { SELL_IN_7_DAYS_CREATE, SELL_IN_7_DAYS_TRACK } from "@/lib/rate-limit-pr
 import { getClientIp, rateLimitKey } from "@/lib/request-context";
 import { validateListingAttributeValues } from "@/lib/listing-attributes";
 import { getAsset } from "@/lib/media-service";
+import { readRequestBodyWithinLimit } from "@/lib/request-body-limit";
 import { hashSell7UploadCapabilityToken, isSell7UploadCapabilityToken, SELL7_UPLOAD_MAX_IMAGE_BYTES, SELL7_UPLOAD_MAX_IMAGES } from "@/lib/sell7-upload-grant";
 import {
   createSellIn7DaysTrackingCode,
@@ -88,18 +89,22 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const declaredLength = Number(req.headers.get("content-length") ?? 0);
-  if (Number.isFinite(declaredLength) && declaredLength > 32_768) {
-    return NextResponse.json({ error: "حجم درخواست بیش از حد مجاز است." }, { status: 413 });
+  const declaredLength = req.headers.get("content-length");
+  if (declaredLength !== null) {
+    const declaredBytes = Number(declaredLength);
+    if (!Number.isFinite(declaredBytes) || declaredBytes < 0 || declaredBytes > 32_768) {
+      return NextResponse.json({ error: "حجم درخواست بیش از حد مجاز است." }, { status: 413 });
+    }
   }
 
   let body: any = {};
   try {
-    const rawBody = await req.text();
-    if (new TextEncoder().encode(rawBody).byteLength > 32_768) {
+    // Bound the actual stream even when Content-Length is absent or untrusted.
+    const requestBytes = await readRequestBodyWithinLimit(req, 32_768);
+    if (!requestBytes) {
       return NextResponse.json({ error: "حجم درخواست بیش از حد مجاز است." }, { status: 413 });
     }
-    body = JSON.parse(rawBody);
+    body = JSON.parse(new TextDecoder().decode(requestBytes));
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ error: "ساختار درخواست نامعتبر است." }, { status: 400 });
     }
