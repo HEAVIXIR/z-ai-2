@@ -43,9 +43,10 @@ export default function PrivateAuctionInviteManager({
     return () => { active = false; };
   }, [auctionId]);
 
+  const selectionLimit = Math.min(candidates.length, 100);
   const allSelected = useMemo(
-    () => candidates.length > 0 && selected.length === candidates.length,
-    [candidates.length, selected.length],
+    () => selectionLimit > 0 && selected.length === selectionLimit,
+    [selectionLimit, selected.length],
   );
 
   const toggle = (id: string) => {
@@ -90,7 +91,7 @@ export default function PrivateAuctionInviteManager({
         </header>
         <div className="flex items-center justify-between gap-3 border-b border-zinc-100 px-5 py-3">
           <p className="text-xs text-zinc-500">مخاطبان از درخواست‌های خرید ۹۰ روز اخیر و دیلرهای تأییدشده با عضویت فعال انتخاب شده‌اند.</p>
-          <button type="button" onClick={() => setSelected(allSelected ? [] : candidates.map((candidate) => candidate.userId))} disabled={!candidates.length} className="shrink-0 text-xs font-bold text-orange-600 disabled:opacity-40">
+          <button type="button" onClick={() => setSelected(allSelected ? [] : candidates.slice(0, 100).map((candidate) => candidate.userId))} disabled={!candidates.length} className="shrink-0 text-xs font-bold text-orange-600 disabled:opacity-40">
             {allSelected ? "لغو انتخاب همه" : "انتخاب همه"}
           </button>
         </div>
