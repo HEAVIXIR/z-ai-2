@@ -135,10 +135,10 @@ export async function POST(req: Request) {
     const title = String(body.title ?? "").trim();
     const startPrice = parseBig(body.startPrice);
     const minIncrement = parseBig(body.minIncrement);
-    const startDate = body.startDate ? new Date(body.startDate) : null;
+    const startDate = typeof body.startDate === "string" || typeof body.startDate === "number" ? new Date(body.startDate) : null;
     const visibility = body.visibility === "INVITE_ONLY" ? "INVITE_ONLY" : "PUBLIC";
     const sealedBids = visibility === "INVITE_ONLY";
-    const endDate = body.endDate ? new Date(body.endDate) : visibility === "INVITE_ONLY" && startDate ? new Date(startDate.getTime() + 24 * 60 * 60 * 1000) : null;
+    const endDate = typeof body.endDate === "string" || typeof body.endDate === "number" ? new Date(body.endDate) : visibility === "INVITE_ONLY" && startDate ? new Date(startDate.getTime() + 24 * 60 * 60 * 1000) : null;
 
     if (!listingId) {
       return NextResponse.json({ error: "listingId is required" }, { status: 400 });
