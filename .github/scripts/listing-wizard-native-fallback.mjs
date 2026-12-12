@@ -203,6 +203,9 @@ try {
   }
   await next.click();
   await page.waitForURL((url) => url.searchParams.get("step") === "3", { timeout: 30000 });
+  if (new URL(page.url()).searchParams.has("wantedIntent")) {
+    throw new Error("SALE Step 3 unexpectedly retained a WANTED-only intent parameter.");
+  }
   await page.getByText("اطلاعات پایه", { exact: true }).first().waitFor({ state: "visible", timeout: 15000 });
   if (errors.length) throw new Error("Browser errors with JavaScript disabled: " + errors.join(" | "));
 
@@ -214,6 +217,7 @@ try {
       selectedPath: selected,
       nextEnabled: true,
       step3Reached: true,
+      step3OmitsIrrelevantWantedIntent: true,
       nativeHrefPreservedTransactionType: true,
       nativeHrefOmitsIrrelevantWantedIntent: true,
       nativeNavigation: true,
