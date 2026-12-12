@@ -683,6 +683,8 @@ jobs:
         env:
           DB_PASSWORD: test-password-not-real
           HEAVIX_DOMAIN: test.heavix.example.com
+          HEAVIX_HTTP_HOST_PORT: "18080"
+          HEAVIX_HTTPS_HOST_PORT: "18443"
         run: |
           set -euo pipefail
           cleanup() {
@@ -709,7 +711,7 @@ jobs:
 
           # Test THROUGH Caddy → app:3000 → /api/health
           # Must get HTTP 200 — NOT 308 (redirect only), NOT 502/503 (upstream down)
-          HTTP_CODE=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:80/api/health || true)
+          HTTP_CODE=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:18080/api/health || true)
           if [ "$HTTP_CODE" != "200" ]; then
             echo "FAIL: Expected HTTP 200 from Caddy→app /api/health, got $HTTP_CODE"
             docker compose -f docker-compose.prod.yml logs caddy

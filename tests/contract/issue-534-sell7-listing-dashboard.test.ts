@@ -5,15 +5,18 @@ import { describe, expect, it } from "vitest";
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 
 describe("Issue #534 campaign and admin dashboard contract", () => {
-  it("places Deals control plane first and Sell in 7 Days as an independent quick link", () => {
+  it("places Deals first and keeps Sell in 7 Days in permission-filtered transaction navigation", () => {
     const quickAccess = read("src/components/admin/AdminQuickAccess.tsx");
-    const dashboard = read("src/app/admin/dashboard/page.tsx");
+    const navigation = read("src/lib/admin/navigation-defaults.ts");
     expect(quickAccess.indexOf('href="/admin/resources/deals"')).toBeGreaterThanOrEqual(0);
     expect(quickAccess.indexOf('href="/admin/resources/deals"')).toBeLessThan(
       quickAccess.indexOf("{transactionItems.map"),
     );
     expect(quickAccess).toContain('aria-label="دسترسی سریع"');
-    expect(dashboard).toContain('{ title: "فروش در ۷ روز", href: "/admin/sell-in-7-days",');
+    expect(quickAccess).toContain('"/admin/sell-in-7-days": Activity');
+    expect(quickAccess).toContain("{transactionItems.map");
+    expect(navigation).toContain("key: 'transactions'");
+    expect(navigation).toContain("{ titleFa: 'فروش در ۷ روز', href: '/admin/sell-in-7-days', permissionKey: 'listing.read' }");
   });
 
   it("requires three private B2 images and links the campaign to one canonical Listing", () => {
