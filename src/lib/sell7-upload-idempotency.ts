@@ -20,17 +20,18 @@ export async function checkSell7IdempotentAsset(
   grantId: string,
   headObject: (key: string) => Promise<boolean>,
 ): Promise<Sell7IdempotentCheck> {
-  const belongsToGrant =
-    asset.status === "STAGED" &&
-    asset.visibility === "PRIVATE" &&
-    asset.uploadedBy === grantId &&
-    asset.entityType === "SellIn7DaysUploadGrant" &&
-    asset.entityId === grantId &&
-    asset.size > 0 &&
-    asset.size <= 500_000 &&
-    typeof asset.relativePath === "string" &&
-    asset.relativePath.startsWith("heavix-media/") &&
-    asset.relativePath.includes("/staging/");
-  if (!belongsToGrant) return "INVALID";
-  return (await headObject(asset.relativePath)) ? "READY" : "MISSING_OBJECT";
+  const relativePath = asset.relativePath;
+  if (
+    asset.status !== "STAGED" ||
+    asset.visibility !== "PRIVATE" ||
+    asset.uploadedBy !== grantId ||
+    asset.entityType !== "SellIn7DaysUploadGrant" ||
+    asset.entityId !== grantId ||
+    asset.size <= 0 ||
+    asset.size > 500_000 ||
+    typeof relativePath !== "string" ||
+    !relativePath.startsWith("heavix-media/") ||
+    !relativePath.includes("/staging/")
+  ) return "INVALID";
+  return (await headObject(relativePath)) ? "READY" : "MISSING_OBJECT";
 }
