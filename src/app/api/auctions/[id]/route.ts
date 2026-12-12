@@ -92,7 +92,7 @@ export async function GET(_req: Request, { params }: Args) {
     const now = new Date();
 
     if (base.visibility === "INVITE_ONLY") {
-      const validInvite = viewer && !isSeller
+      const validInvite = viewer && !isSeller && !isAdmin
         ? await db.auctionInvite.findFirst({
             where: {
               auctionId: base.id,
