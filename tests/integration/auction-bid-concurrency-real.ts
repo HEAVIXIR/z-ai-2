@@ -124,12 +124,17 @@ describe.skipIf(!RUN)("real PostgreSQL auction bid concurrency", () => {
           select: { id: true },
         }).catch(() => [])
       : [];
-    auditEntityIds.push(...bids.map((bid) => bid.id));
+    auditEntityIds.push(...auctionIds, ...bids.map((bid) => bid.id));
 
     const errors: unknown[] = [];
     const cleanup = [
       () => auditEntityIds.length
         ? db.auditLog.deleteMany({ where: { entityId: { in: auditEntityIds } } })
+        : Promise.resolve(),
+      () => userIds.length && auctionIds.length
+        ? db.notification.deleteMany({
+            where: { userId: userIds[0], link: { in: auctionIds.map((id) => `/auctions/${id}`) } },
+          })
         : Promise.resolve(),
       () => auctionIds.length
         ? db.auction.deleteMany({ where: { id: { in: auctionIds } } })
