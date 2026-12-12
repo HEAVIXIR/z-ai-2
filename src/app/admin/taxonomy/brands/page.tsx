@@ -40,11 +40,9 @@ export default async function TaxonomyBrandsPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const statusFilter = STATUS_OPTIONS.includes(sp.status || "") ? sp.status || "" : "";
-  const typeFilter = TYPE_OPTIONS.includes(sp.type || "") ? sp.type || "" : "";
-  const verificationFilter = VERIFICATION_OPTIONS.includes(sp.verification || "")
-    ? sp.verification || ""
-    : "";
+  const statusFilter = STATUS_OPTIONS.find((value) => value === sp.status) ?? "";
+  const typeFilter = TYPE_OPTIONS.find((value) => value === sp.type) ?? "";
+  const verificationFilter = VERIFICATION_OPTIONS.find((value) => value === sp.verification) ?? "";
   const activeFilter = sp.active === "true" || sp.active === "false" ? sp.active : "";
   const featuredFilter = sp.featured === "true" || sp.featured === "false" ? sp.featured : "";
   const industryFilter = sp.industry || "";
