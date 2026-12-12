@@ -8,6 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const SERVER_PREFETCH_TIMEOUT_MS = 1_800;
+const SERVER_TAXONOMY_PREFETCH_TIMEOUT_MS = 8_000;
 
 /**
  * Bound server-side prefetch so a slow database cannot hold the whole listing
@@ -63,14 +64,14 @@ export default async function NewListingPage({
     wantsCategoryStep
       ? withSoftTimeout(
           getListingTaxonomy().catch(() => null as ListingTaxonomyPayload | null),
-          SERVER_PREFETCH_TIMEOUT_MS,
+          SERVER_TAXONOMY_PREFETCH_TIMEOUT_MS,
         )
       : Promise.resolve(null),
   ]);
   const requestedSelection = wantsCategoryStep && requestedCategoryPath.length > 0
     ? await withSoftTimeout(
         getListingCategoryPath(requestedCategoryPath, expectedLayer).catch(() => null),
-        SERVER_PREFETCH_TIMEOUT_MS,
+        SERVER_TAXONOMY_PREFETCH_TIMEOUT_MS,
       )
     : null;
   const validTransactionType = Boolean(
