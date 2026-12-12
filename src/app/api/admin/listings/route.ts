@@ -94,50 +94,53 @@ export async function GET(req: Request) {
 
     // Explicit projection avoids selecting newly-added columns that may not
     // exist in a not-yet-migrated Preview database, and keeps list payloads small.
-    const [listings, total, statsRows] = await Promise.all([
-      db.listing.findMany({
-        where,
-        select: {
-          id: true,
-          slug: true,
-          title: true,
-          shortDesc: true,
-          price: true,
-          priceType: true,
-          listingType: true,
-          status: true,
-          featured: true,
-          verified: true,
-          showInLatest: true,
-          condition: true,
-          province: true,
-          city: true,
-          year: true,
-          workingHours: true,
-          viewCount: true,
-          favoriteCount: true,
-          sellerPhone: true,
-          sellerName: true,
-          sourceUrl: true,
-          sourceSite: true,
-          adminNotes: true,
-          publishedAt: true,
-          expiresAt: true,
-          soldAt: true,
-          createdAt: true,
-          brand: { select: { id: true, name: true } },
-          category: { select: { id: true, name: true, icon: true } },
-          _count: { select: { images: true } },
-          images: {
-            orderBy: { sortOrder: "asc" },
-            take: 1,
-            select: { id: true, url: true, isPrimary: true, sortOrder: true },
-          },
+    const listings = await db.listing.findMany({
+      where,
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        shortDesc: true,
+        price: true,
+        priceType: true,
+        listingType: true,
+        status: true,
+        featured: true,
+        verified: true,
+        showInLatest: true,
+        condition: true,
+        province: true,
+        city: true,
+        year: true,
+        workingHours: true,
+        viewCount: true,
+        favoriteCount: true,
+        sellerPhone: true,
+        sellerName: true,
+        sourceUrl: true,
+        sourceSite: true,
+        adminNotes: true,
+        publishedAt: true,
+        expiresAt: true,
+        soldAt: true,
+        createdAt: true,
+        brand: { select: { id: true, name: true } },
+        category: { select: { id: true, name: true, icon: true } },
+        _count: { select: { images: true } },
+        images: {
+          orderBy: { sortOrder: "asc" },
+          take: 1,
+          select: { id: true, url: true, isPrimary: true, sortOrder: true },
         },
-        orderBy,
-        take: limit,
-        skip: offset,
-      }),
+      },
+      orderBy,
+      take: limit,
+      skip: offset,
+    });
+
+    // Counts and global stats are supplementary. A failure in either must not
+    // turn a successfully fetched listing page into an HTTP 500/empty screen.
+    const [totalResult, statsResult] = await Promise.allSettled([
       db.listing.count({ where }),
       db.$queryRaw<Array<{
         total: number;
@@ -165,26 +168,32 @@ export async function GET(req: Request) {
         FROM "Listing"
       `,
     ]);
-    const aggregate = statsRows[0] ?? {
-      total: 0, featured: 0, verified: 0, published: 0, sold: 0,
-      pending: 0, draft: 0, paused: 0, hiddenFromLatest: 0, totalViews: 0n,
-    };
+    const total = totalResult.status === "fulfilled" ? totalResult.value : listings.length;
+    const aggregate = statsResult.status === "fulfilled" ? statsResult.value[0] : null;
+    if (totalResult.status === "rejected" || statsResult.status === "rejected") {
+      console.warn("[admin/listings] optional count/stat query failed", {
+        countFailed: totalResult.status === "rejected",
+        statsFailed: statsResult.status === "rejected",
+      });
+    }
+    const stats = aggregate ? {
+      total: aggregate.total,
+      featured: aggregate.featured,
+      verified: aggregate.verified,
+      published: aggregate.published,
+      sold: aggregate.sold,
+      pending: aggregate.pending,
+      draft: aggregate.draft,
+      paused: aggregate.paused,
+      hiddenFromLatest: aggregate.hiddenFromLatest,
+      totalViews: Number(aggregate.totalViews ?? 0),
+    } : null;
 
     return NextResponse.json({
       listings: listings.map(serialize),
       total,
-      stats: {
-        total: aggregate.total,
-        featured: aggregate.featured,
-        verified: aggregate.verified,
-        published: aggregate.published,
-        sold: aggregate.sold,
-        pending: aggregate.pending,
-        draft: aggregate.draft,
-        paused: aggregate.paused,
-        hiddenFromLatest: aggregate.hiddenFromLatest,
-        totalViews: Number(aggregate.totalViews ?? 0),
-      },
+      stats,
+      partial: totalResult.status !== "fulfilled" || statsResult.status !== "fulfilled",
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (err: any) {
     console.error("[admin/listings] GET failed", err);
