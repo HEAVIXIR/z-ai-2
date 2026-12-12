@@ -19,6 +19,12 @@
  * races are possible in theory but extremely rare on a single-Worker deployment;
  * a DB-backed MediaOperationLock table can be added if cross-isolate safety is
  * needed in the future (requires schema migration, currently not permitted).
+ *
+ * KNOWN LIMITATION: The mutex is isolate-local only. It does NOT protect
+ * against cross-isolate concurrent access (multiple Worker instances). This
+ * is documented as an unresolved risk, not a security guarantee. If
+ * cross-isolate safety is required, a DB-backed coordination mechanism
+ * (e.g. a MediaOperationLock table with conditional UPDATE) must be added.
  */
 
 import {
@@ -81,17 +87,30 @@ type AssetSidecar = MediaAsset;
 // ── Isolate-local mutex for TOCTOU prevention ──────────────────
 // B2 does not support conditional writes. This map serializes concurrent
 // delete/attach operations on the same assetId within one Worker isolate.
-// Each entry is a Promise chain — callers await the previous operation
-// before starting their own.
+//
+// The Map stores the CLEANUP promise of the latest caller. On settle, the
+// cleanup only deletes the Map entry if it still points to ITS OWN cleanup
+// promise — preventing A's cleanup from deleting B's entry while B is
+// still running (the A/B/C race found in review #6315350877).
+//
+// KNOWN LIMITATION: isolate-local only. Does NOT protect against
+// cross-isolate concurrent access. Documented as unresolved risk.
 const assetLocks = new Map<string, Promise<unknown>>();
 
 function withAssetLock<T>(assetId: string, fn: () => Promise<T>): Promise<T> {
   const previous = assetLocks.get(assetId) ?? Promise.resolve();
   const next = previous.then(fn, fn);
-  assetLocks.set(assetId, next.then(
-    () => { assetLocks.delete(assetId); },
-    () => { assetLocks.delete(assetId); },
-  ));
+  // Our own cleanup promise — identity-compare ensures only the owner
+  // of the current Map entry can delete it.
+  const cleanup = next.then(
+    () => undefined,
+    () => undefined,
+  ).then(() => {
+    if (assetLocks.get(assetId) === cleanup) {
+      assetLocks.delete(assetId);
+    }
+  });
+  assetLocks.set(assetId, cleanup);
   return next;
 }
 
@@ -162,8 +181,6 @@ function parseSidecar(bytes: Uint8Array): AssetSidecar | null {
       return null;
     }
 
-    // Fail closed on impossible visibility/status combinations. Unknown or
-    // malformed metadata must never silently become a public active asset.
     if (parsed.status === "STAGED" && (parsed.visibility !== "PRIVATE" || !parsed.relativePath.includes("/staging/"))) {
       return null;
     }
@@ -203,7 +220,6 @@ async function readAllAssets(limit = 1000): Promise<MediaAsset[]> {
       const sidecar = parseSidecar(await getB2MediaObject(key));
       if (sidecar) assets.push(sidecar);
     } catch {
-      // One missing/corrupt sidecar must not hide all other media records.
     }
   }
   assets.sort((a, b) => (a.uploadedAt < b.uploadedAt ? 1 : a.uploadedAt > b.uploadedAt ? -1 : 0));
@@ -211,21 +227,16 @@ async function readAllAssets(limit = 1000): Promise<MediaAsset[]> {
 }
 
 export interface UploadAssetInput {
-  /** Raw uploaded bytes; callers enforce request limits before allocating. */
   file: Buffer;
-  /** Optional caller-provided 24-hex ID for safe retry of a capability upload. */
   assetId?: string;
   uploadedBy: string | null;
   entityType?: string;
   entityId?: string;
   altText?: string;
   originalFilename?: string;
-  /** Admin-managed assets are public; seller uploads must explicitly be private. */
   visibility?: MediaVisibility;
   actorType?: AuditActorType;
-  /** Optional audit principal override for capability-owned assets (e.g. anonymous grants). */
   auditActorId?: string | null;
-  /** Maximum durable optimized object size, derived server-side from the user's plan. */
   maxOutputBytes?: number;
 }
 
@@ -388,49 +399,13 @@ export async function getAssetReadUrl(assetId: string): Promise<string | null> {
   return createB2MediaReadUrl(asset.relativePath, 300);
 }
 
-/**
- * Deletion policy: who can delete what.
- * - ADMIN: unrestricted — admin route can delete any asset regardless of
- *   status, visibility, or ownership. Used by /api/admin/media/[id].
- * - SELLER: restricted — only the original uploader can delete their own
- *   STAGED + PRIVATE assets. Used by /api/media/[id] DELETE.
- */
 export type DeletePolicy = "ADMIN" | "SELLER";
 
 export interface DeleteAssetOptions {
-  /** Who is performing the deletion — determines audit actorType and policy. */
   actorType?: AuditActorType;
-  /** Deletion policy: ADMIN (unrestricted) or SELLER (owner + STAGED + PRIVATE only). */
   policy?: DeletePolicy;
 }
 
-/**
- * Delete a media asset from B2 (binary object + sidecar metadata).
- *
- * TOCTOU SAFETY: The entire operation runs inside withAssetLock(assetId),
- * which serializes it against any concurrent attachAsset call on the same
- * assetId within the same Worker isolate. B2 does not support conditional
- * writes, so without this mutex a concurrent attachAsset could transition
- * the sidecar from STAGED→ATTACHED between the validation read and the
- * actual B2 deletion — causing the newly-attached final object to be
- * permanently deleted.
- *
- * The function performs a FRESH getAsset() read (inside the lock) and
- * validates the deletion policy against that exact snapshot.
- *
- * For SELLER policy:
- *   - uploadedBy must match userId
- *   - status must be STAGED
- *   - visibility must be PRIVATE
- *   If any check fails, returns { ok: false } without deleting anything.
- *
- * For ADMIN policy (default, backward-compatible):
- *   - No ownership or status restrictions
- *   - Audit actorType is ADMIN
- *
- * Returns { ok: true } only when both the B2 binary object and the sidecar
- * metadata have been successfully deleted.
- */
 export async function deleteAsset(
   assetId: string,
   userId: string | null,
@@ -440,9 +415,6 @@ export async function deleteAsset(
     const actorType: AuditActorType = options?.actorType ?? "ADMIN";
     const policy: DeletePolicy = options?.policy ?? "ADMIN";
 
-    // Fresh read INSIDE the lock — the sidecar is the source of truth at
-    // deletion time. No concurrent attachAsset can change it between this
-    // read and the actual B2 deletion because the lock is held.
     const asset = await getAsset(assetId);
     if (!asset) return { ok: false, error: "رسانه یافت نشد." };
 
@@ -523,17 +495,6 @@ export async function deleteAsset(
   });
 }
 
-/**
- * Attach a staged asset to an entity (STAGED → ATTACHED transition).
- *
- * TOCTOU SAFETY: The entire operation runs inside withAssetLock(assetId),
- * which serializes it against any concurrent deleteAsset call on the same
- * assetId. Without this, a concurrent deleteAsset could delete the B2
- * object between the sidecar read and the copy/write operations.
- *
- * The function performs a FRESH getAsset() read (inside the lock) and
- * validates ownership/status/visibility before proceeding.
- */
 export async function attachAsset(
   assetId: string,
   entityType: string,
@@ -547,8 +508,6 @@ export async function attachAsset(
     }
     if (!entityId) return { ok: false, error: "شناسه موجودیت الزامی است." };
 
-    // Fresh read INSIDE the lock — no concurrent deleteAsset can change
-    // the sidecar between this read and the copy/write operations.
     const asset = await getAsset(assetId);
     if (!asset) return { ok: false, error: "رسانه یافت نشد." };
 
