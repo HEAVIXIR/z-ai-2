@@ -67,7 +67,7 @@ describe("Step 2 category picker native SSR", () => {
   it("server validates category path", () => {
     const tax = read("src/lib/listing-taxonomy.ts");
     expect(tax).toContain("expectedLayer");
-    expect(tax).toContain("nodes.find((candidate) => candidate.id === id)");
+    expect(tax).toContain("candidates.find((candidate) => candidate.id === id)");
     expect(tax).toContain("last.children.length === 0");
   });
 });
