@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
+import { canAll, hasPermission } from "@/lib/rbac";
 import BrandManagementNav from "@/components/admin/BrandManagementNav";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -40,6 +43,11 @@ export default async function TaxonomyBrandsPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
+  const sessionUser = await getCurrentUser();
+  if (!sessionUser || !(await hasPermission(sessionUser.id, "brand.read"))) notFound();
+  const canManageBrands = await hasPermission(sessionUser.id, "brand.update");
+  const canCreateBrands = await hasPermission(sessionUser.id, "brand.create");
+  const canManageBrandLogos = await canAll(sessionUser.id, ["brand.read", "brand.update"]);
   const statusFilter = STATUS_OPTIONS.find((value) => value === sp.status) ?? "";
   const typeFilter = TYPE_OPTIONS.find((value) => value === sp.type) ?? "";
   const verificationFilter = VERIFICATION_OPTIONS.find((value) => value === sp.verification) ?? "";
@@ -198,10 +206,12 @@ export default async function TaxonomyBrandsPage({
   return (
     <div className="space-y-6">
       <BrandManagementNav active="brands" />
-      <BrandBulkFeatureControl
-        activeBrands={activeCount}
-        brandOptions={brands.filter((brand) => brand.active && brand.status === "ACTIVE").map((brand) => ({ id: brand.id, name: brand.name }))}
-      />
+      {canManageBrands && (
+        <BrandBulkFeatureControl
+          activeBrands={activeCount}
+          brandOptions={brands.filter((brand) => brand.active && brand.status === "ACTIVE").map((brand) => ({ id: brand.id, name: brand.name }))}
+        />
+      )}
       {/* Stats header — consolidated from the old /admin/brands hub */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
@@ -224,13 +234,15 @@ export default async function TaxonomyBrandsPage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <BatchLogoSearchButton />
-          <Link
-            href="/admin/brands/new"
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#F58220] px-6 text-sm font-bold text-white transition hover:bg-[#ff8c38]"
-          >
-            + برند جدید
-          </Link>
+          {canManageBrandLogos && <BatchLogoSearchButton />}
+          {canCreateBrands && (
+            <Link
+              href="/admin/brands/new"
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#F58220] px-6 text-sm font-bold text-white transition hover:bg-[#ff8c38]"
+            >
+              + برند جدید
+            </Link>
+          )}
         </div>
       </div>
 
