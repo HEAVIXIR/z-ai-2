@@ -158,30 +158,24 @@ export async function PATCH(req: Request, { params }: Params) {
       data.minIncrement = v;
     }
     if (body.startDate !== undefined) {
-      if (body.startDate === null) {
-        data.startDate = null;
-      } else if (typeof body.startDate === "string" || typeof body.startDate === "number") {
-        const d = new Date(body.startDate);
-        if (isNaN(d.getTime())) {
-          return NextResponse.json({ success: false, error: "invalid startDate" }, { status: 400 });
-        }
-        data.startDate = d;
-      } else {
+      if (typeof body.startDate !== "string") {
         return NextResponse.json({ success: false, error: "invalid startDate" }, { status: 400 });
       }
+      const d = new Date(body.startDate);
+      if (isNaN(d.getTime())) {
+        return NextResponse.json({ success: false, error: "invalid startDate" }, { status: 400 });
+      }
+      data.startDate = d;
     }
     if (body.endDate !== undefined) {
-      if (body.endDate === null) {
-        data.endDate = null;
-      } else if (typeof body.endDate === "string" || typeof body.endDate === "number") {
-        const d = new Date(body.endDate);
-        if (isNaN(d.getTime())) {
-          return NextResponse.json({ success: false, error: "invalid endDate" }, { status: 400 });
-        }
-        data.endDate = d;
-      } else {
+      if (typeof body.endDate !== "string") {
         return NextResponse.json({ success: false, error: "invalid endDate" }, { status: 400 });
       }
+      const d = new Date(body.endDate);
+      if (isNaN(d.getTime())) {
+        return NextResponse.json({ success: false, error: "invalid endDate" }, { status: 400 });
+      }
+      data.endDate = d;
     }
     if (body.adminNotes !== undefined) {
       data.adminNotes = body.adminNotes === null || body.adminNotes === "" ? null : String(body.adminNotes);
