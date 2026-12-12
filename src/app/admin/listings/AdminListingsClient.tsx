@@ -50,7 +50,7 @@ import {
 
 type Image = { id: string; url: string; isPrimary: boolean; sortOrder: number };
 
-type Listing = {
+export type Listing = {
   id: string;
   slug: string;
   title: string;
@@ -85,7 +85,7 @@ type Listing = {
   imageCount: number;
 };
 
-type Stats = {
+export type Stats = {
   total: number;
   published: number;
   draft: number;
@@ -119,16 +119,29 @@ const CONDITIONS: Record<string, string> = {
 
 const PAGE_SIZE = 25;
 
-export default function AdminListingsClient() {
-  const [listings, setListings] = useState<Listing[]>([]);
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+export type AdminListingsInitialData = {
+  listings: Listing[];
+  total: number;
+  stats: Stats | null;
+};
+
+export default function AdminListingsClient({
+  initialData,
+  initialError = null,
+}: {
+  initialData?: AdminListingsInitialData;
+  initialError?: string | null;
+}) {
+  const [listings, setListings] = useState<Listing[]>(initialData?.listings ?? []);
+  const [stats, setStats] = useState<Stats | null>(initialData?.stats ?? null);
+  const [loading, setLoading] = useState(!initialData && !initialError);
+  const [loadError, setLoadError] = useState<string | null>(initialError);
   const loadRequestRef = useRef(0);
+  const skipInitialLoadRef = useRef(Boolean(initialData));
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [totalFiltered, setTotalFiltered] = useState(0);
+  const [totalFiltered, setTotalFiltered] = useState(initialData?.total ?? 0);
   const [statusFilter, setStatusFilter] = useState("");
   const [sort, setSort] = useState("createdAt");
   const [editing, setEditing] = useState<Listing | null>(null);
@@ -228,7 +241,13 @@ export default function AdminListingsClient() {
     }
   }, [debouncedSearch, statusFilter, brandFilter, categoryFilter, sort, verifiedFilter, page]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (skipInitialLoadRef.current) {
+      skipInitialLoadRef.current = false;
+      return;
+    }
+    void load();
+  }, [load]);
 
   const action = async (id: string, act: string, extra?: any) => {
     try {
@@ -325,7 +344,7 @@ export default function AdminListingsClient() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-zinc-900">آگهی‌ها</h1>
-          <p className="mt-1 text-sm text-zinc-500">{stats?.total ?? 0} آگهی کل · {listings.length} نمایش داده شده</p>
+          <p className="mt-1 text-sm text-zinc-500">{stats?.total ?? totalFiltered} آگهی کل · {listings.length} نمایش داده شده</p>
         </div>
         <Link href="/admin/ai-scraper" className="inline-flex items-center gap-2 rounded-xl border border-[#F58220]/40 bg-white px-4 py-2.5 text-sm font-bold text-[#C65E0A] transition hover:bg-[#FFF7ED]"><Sparkles className="h-4 w-4" /> استخراج هوشمند از وب</Link>
         <Link href="/listings/new" className="inline-flex items-center gap-2 rounded-xl bg-[#F58220] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#ff8c38]">
