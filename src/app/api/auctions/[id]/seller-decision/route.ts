@@ -34,7 +34,7 @@ export async function POST(request: Request, { params }: Params) {
         sellerDecision: true,
         winnerId: true,
         winningBid: true,
-        listing: { select: { id: true, sellerId: true, title: true } },
+        listing: { select: { sellerId: true } },
       },
     });
     if (!auction) return NextResponse.json({ error: "Auction not found" }, { status: 404 });
