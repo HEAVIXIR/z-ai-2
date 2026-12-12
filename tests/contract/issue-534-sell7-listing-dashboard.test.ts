@@ -20,7 +20,8 @@ describe("Issue #534 campaign and admin dashboard contract", () => {
     const conversion = read("src/lib/sell7-listing-conversion.ts");
     const adminRoute = read("src/app/api/admin/sell-in-7-days/route.ts");
     expect(conversion).toContain("assetIds.length < 3");
-    expect(conversion).toContain('asset.entityType !== "SellIn7DaysUploadGrant"');
+    expect(conversion).toContain('asset.entityType === "SellIn7DaysUploadGrant"');
+    expect(conversion).toContain("asset.uploadedBy === grant.id");
     expect(conversion).toContain('attachAsset(assetIds[index], "Listing", listing.id');
     expect(conversion).toContain('status: "PENDING_REVIEW"');
     expect(conversion).toContain("listingAttributeValue.createMany");
