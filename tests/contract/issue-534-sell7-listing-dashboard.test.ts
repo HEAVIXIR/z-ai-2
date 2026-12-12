@@ -8,10 +8,12 @@ describe("Issue #534 campaign and admin dashboard contract", () => {
   it("places Deals first and keeps Sell in 7 Days in permission-filtered transaction navigation", () => {
     const quickAccess = read("src/components/admin/AdminQuickAccess.tsx");
     const navigation = read("src/lib/admin/navigation-defaults.ts");
-    expect(quickAccess.indexOf('href="/admin/resources/deals"')).toBeGreaterThanOrEqual(0);
-    expect(quickAccess.indexOf('href="/admin/resources/deals"')).toBeLessThan(
-      quickAccess.indexOf("{transactionItems.map"),
+    expect(quickAccess).toContain('const dealItem = transactionItems.find((item) => item.href === "/admin/resources/deals")');
+    expect(quickAccess).toContain("href={dealItem.href}");
+    expect(quickAccess.indexOf("{dealItem &&")).toBeLessThan(
+      quickAccess.indexOf("{sell7Item &&"),
     );
+    expect(navigation).toContain("href: '/admin/resources/deals', permissionKey: 'deal.read'");
     expect(quickAccess).toContain('aria-label="دسترسی سریع"');
     expect(quickAccess).toContain('"/admin/sell-in-7-days": Activity');
     expect(quickAccess).toContain('const sell7Item = transactionItems.find((item) => item.href === "/admin/sell-in-7-days")');
