@@ -55,11 +55,13 @@ export function useAdminNavigation() {
  */
 export default function AdminNavigationProvider({
   children,
+  initialNav = null,
 }: {
   children: ReactNode;
+  initialNav?: AdminNavResponse | null;
 }) {
-  const [nav, setNav] = useState<AdminNavResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [nav, setNav] = useState<AdminNavResponse | null>(initialNav);
+  const [loading, setLoading] = useState(!initialNav);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -107,7 +109,7 @@ export default function AdminNavigationProvider({
       controller.abort();
       window.clearTimeout(timeout);
     };
-  }, []);
+  }, [initialNav]);
 
   return (
     <AdminNavigationContext.Provider value={{ nav, loading, error }}>
