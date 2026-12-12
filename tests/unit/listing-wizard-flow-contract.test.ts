@@ -51,7 +51,9 @@ describe("HEAVIX listing wizard end-to-end source contract", () => {
     const api = read("src/app/api/listings/route.ts");
     expect(page).toContain("required={!isRequestFlow && !isServiceFlow}");
     expect(uploader).toContain("required = false");
-    expect(api).toContain("requiresListingImage(transactionType.key)");
+    expect(api).toContain("minImagesForTransactionType(transactionType.key)");
+    expect(api).toContain("MINIMUM_LISTING_IMAGES_REQUIRED");
+    expect(api).toContain("submittedImageCount < minImages");
     expect(api).toContain("asset.uploadedBy !== user.id");
     expect(api).toContain('asset.status !== "STAGED"');
     expect(api).toContain("attachAsset(asset.id, \"Listing\", listing.id, user.id)");
