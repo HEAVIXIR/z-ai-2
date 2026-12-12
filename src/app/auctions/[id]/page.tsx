@@ -219,7 +219,7 @@ export default async function AuctionDetailPage({ params }: Args) {
   const bidsVisible = !auction.sealedBids || canViewSealedBids;
   const visibleBids = bidsVisible ? auction.bids : [];
 
-  const liveStatus =
+  const liveStatus: "LIVE" | "UPCOMING" | "ENDED" =
     auction.status === "ENDED"
       ? "ENDED"
       : now < auction.startDate
