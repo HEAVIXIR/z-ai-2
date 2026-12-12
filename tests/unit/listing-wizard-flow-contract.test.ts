@@ -127,7 +127,7 @@ describe("Listing wizard server-render boundary", () => {
     expect(wizard).toContain('name={step <= 2 ? "step" : undefined}');
     expect(wizard).toContain('value={step === 1 ? "2" : step === 2 ? "3" : undefined}');
     expect(route).toContain("wantsCategoryStep && validTransactionType");
-    expect(route).toContain("getListingCategoryPath(requestedCategoryPath, expectedLayer)");
+    expect(route).toContain("resolveListingCategoryPath(requestedTaxonomy, requestedCategoryPath, expectedLayer)");
     expect(route).toContain("getListingTaxonomy().catch(() => null as ListingTaxonomyPayload | null)");
     expect(wizard).toContain("initialTaxonomy && taxonomyRetryKey === 0");
     expect(wizard).toContain("initialTaxonomy?.catalogRoots ?? []");
