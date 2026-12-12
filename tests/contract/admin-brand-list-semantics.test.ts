@@ -29,7 +29,7 @@ describe("admin brand catalog semantics", () => {
 
   it("debounces brand search and resets pagination when a filter changes", () => {
     expect(filters).toContain("window.setTimeout");
-    expect(filters).toContain("}, 300)");
+    expect(filters).toContain("update(\"q\", normalized), 300)");
     expect(filters).toContain('if (key !== "page") params.delete("page")');
   });
 });
