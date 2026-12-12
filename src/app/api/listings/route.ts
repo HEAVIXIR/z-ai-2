@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { isListingQuotaSchemaUnavailable } from "@/lib/listing-quota-schema";
 import { checkCsrf } from "@/lib/csrf";
 import { logAudit, logAuditStrict } from "@/lib/audit";
-import { categoryLayerForTransactionType, isRequestTransactionType, requiresListingImage, requiresListingPrice, SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
+import { categoryLayerForTransactionType, isRequestTransactionType, minImagesForTransactionType, requiresListingImage, requiresListingPrice, SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
 import { getCurrentUser } from "@/lib/auth";
 import { toPublicListingDTO } from "@/lib/public-listing-dto";
 import { parseBig, parseNumber, slugify, uniqueSlug } from "@/lib/api-helpers";
@@ -631,12 +631,13 @@ export async function POST(req: Request) {
       );
     }
 
-    if (
-      requiresListingImage(transactionType.key) &&
-      rawImages.length === 0 &&
-      rawAssetIds.length === 0
-    ) {
-      return NextResponse.json({ error: "حداقل یک تصویر برای این نوع آگهی الزامی است." }, { status: 400 });
+    const minImages = minImagesForTransactionType(transactionType.key);
+    const submittedImageCount = rawImages.length + rawAssetIds.length;
+    if (submittedImageCount < minImages) {
+      return NextResponse.json(
+        { error: `حداقل ${minImages} تصویر برای این نوع آگهی الزامی است.`, code: "MINIMUM_LISTING_IMAGES_REQUIRED", required: minImages, current: submittedImageCount },
+        { status: 400 },
+      );
     }
 
     const imageUrlsAreStableB2Urls = rawImages.every((image: any) =>
