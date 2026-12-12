@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type Industry = { key: string; nameFa: string; nameEn: string | null };
 
@@ -15,6 +15,8 @@ interface Props {
   currentStatus: string;
   currentVerification: string;
   currentIndustry: string;
+  currentActive: string;
+  currentFeatured: string;
   currentQ: string;
 }
 
@@ -30,29 +32,43 @@ export function BrandListFilters({
   currentStatus,
   currentVerification,
   currentIndustry,
+  currentActive,
+  currentFeatured,
   currentQ,
 }: Props) {
   const router = useRouter();
   const sp = useSearchParams();
+  const [query, setQuery] = useState(currentQ);
+
+  useEffect(() => setQuery(currentQ), [currentQ]);
 
   const update = useCallback(
     (key: string, value: string) => {
       const params = new URLSearchParams(sp?.toString() ?? "");
       if (value) params.set(key, value);
       else params.delete(key);
+      if (key !== "page") params.delete("page");
       router.push(`/admin/taxonomy/brands?${params.toString()}`);
     },
     [router, sp],
   );
 
+  useEffect(() => {
+    const normalized = query.trim().slice(0, 100);
+    if (normalized === currentQ) return;
+    const timer = window.setTimeout(() => update("q", normalized), 300);
+    return () => window.clearTimeout(timer);
+  }, [query, currentQ, update]);
+
   const reset = () => {
+    setQuery("");
     router.push("/admin/taxonomy/brands");
   };
 
   const selectCls =
     "h-10 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-bold text-zinc-700 outline-none transition focus:border-[#F58220]";
   const hasAny =
-    currentType || currentStatus || currentVerification || currentIndustry || currentQ;
+    currentType || currentStatus || currentVerification || currentIndustry || currentActive || currentFeatured || currentQ;
 
   return (
     <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
@@ -63,8 +79,9 @@ export function BrandListFilters({
         <div className="relative">
           <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
           <input
-            value={currentQ}
-            onChange={(e) => update("q", e.target.value)}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
             placeholder="نام، نام انگلیسی یا نام کوتاه..."
             className="h-10 w-full rounded-xl border border-zinc-200 bg-white pr-9 pl-3 text-xs text-zinc-800 outline-none focus:border-[#F58220]"
           />
@@ -104,6 +121,36 @@ export function BrandListFilters({
               {s}
             </option>
           ))}
+        </select>
+      </div>
+
+      <div className="min-w-[140px]">
+        <label className="mb-1 block text-[10px] font-bold text-zinc-500">
+          نمایش عمومی
+        </label>
+        <select
+          value={currentActive}
+          onChange={(e) => update("active", e.target.value)}
+          className={selectCls}
+        >
+          <option value="">همه</option>
+          <option value="true">فعال</option>
+          <option value="false">غیرفعال</option>
+        </select>
+      </div>
+
+      <div className="min-w-[140px]">
+        <label className="mb-1 block text-[10px] font-bold text-zinc-500">
+          ویژه
+        </label>
+        <select
+          value={currentFeatured}
+          onChange={(e) => update("featured", e.target.value)}
+          className={selectCls}
+        >
+          <option value="">همه</option>
+          <option value="true">ویژه</option>
+          <option value="false">غیرویژه</option>
         </select>
       </div>
 
