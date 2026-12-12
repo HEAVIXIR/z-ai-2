@@ -1,7 +1,7 @@
 import NewListingWizard from "./NewListingWizard";
 import type { TransactionTypeOption } from "@/components/listings/TransactionTypePicker";
 import { getActiveTransactionTypes } from "@/lib/transaction-type-cache";
-import { getListingTaxonomy, getListingCategoryPath, type ListingTaxonomyPayload } from "@/lib/listing-taxonomy";
+import { getListingTaxonomy, resolveListingCategoryPath, type ListingTaxonomyPayload } from "@/lib/listing-taxonomy";
 import { categoryLayerForTransactionType } from "@/lib/transaction-type-routing";
 
 export const runtime = "nodejs";
@@ -68,11 +68,8 @@ export default async function NewListingPage({
         )
       : Promise.resolve(null),
   ]);
-  const requestedSelection = wantsCategoryStep && requestedCategoryPath.length > 0
-    ? await withSoftTimeout(
-        getListingCategoryPath(requestedCategoryPath, expectedLayer).catch(() => null),
-        SERVER_TAXONOMY_PREFETCH_TIMEOUT_MS,
-      )
+  const requestedSelection = wantsCategoryStep && requestedCategoryPath.length > 0 && requestedTaxonomy
+    ? resolveListingCategoryPath(requestedTaxonomy, requestedCategoryPath, expectedLayer)
     : null;
   const validTransactionType = Boolean(
     requestedType && initialTransactionTypes?.some((item) => item.key === requestedType),
