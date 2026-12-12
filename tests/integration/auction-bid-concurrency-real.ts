@@ -1,0 +1,189 @@
+/**
+ * Real PostgreSQL acceptance for public and sealed auction bid concurrency.
+ *
+ * Run:
+ *   bunx vitest run --config vitest.integration.config.ts tests/integration/auction-bid-concurrency-real.ts
+ *
+ * The suite is skipped unless DATABASE_URL points to a PostgreSQL test database.
+ * It creates isolated fixtures and removes them in afterAll; it never runs migrations.
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { db } from "@/lib/db";
+import { placeBid } from "@/lib/auction-service";
+
+const RUN =
+  process.env.DATABASE_URL?.startsWith("postgresql://") ||
+  process.env.DATABASE_URL?.startsWith("postgres://");
+
+const suffix = `auction-concurrency-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+const userIds: string[] = [];
+const auctionIds: string[] = [];
+const listingIds: string[] = [];
+const auditEntityIds: string[] = [];
+
+async function createUser(label: string) {
+  const index = userIds.length + 1;
+  const user = await db.user.create({
+    data: {
+      firstName: "Auction",
+      lastName: label,
+      email: `${suffix}-${label.toLowerCase()}-${index}@example.test`,
+      mobile: `09${String(Date.now()).slice(-8)}${index}`,
+      passwordHash: "integration-test-only",
+      status: "ACTIVE",
+      role: label === "Seller" ? "SELLER" : "BUYER",
+    },
+    select: { id: true, firstName: true, lastName: true, mobile: true },
+  });
+  userIds.push(user.id);
+  return user;
+}
+
+async function createAuction(
+  sellerId: string,
+  visibility: "PUBLIC" | "INVITE_ONLY",
+  sealedBids = false,
+) {
+  const listing = await db.listing.create({
+    data: {
+      slug: `${suffix}-${visibility.toLowerCase()}-${Date.now()}`,
+      title: `Integration ${visibility} auction listing`,
+      sellerId,
+      sellerName: "Auction Seller",
+      status: "PUBLISHED",
+      listingType: "AUCTION",
+    },
+    select: { id: true },
+  });
+  listingIds.push(listing.id);
+
+  const now = new Date();
+  const auction = await db.auction.create({
+    data: {
+      listingId: listing.id,
+      title: `Integration ${visibility} auction`,
+      startPrice: 1_000n,
+      minIncrement: 100n,
+      startDate: new Date(now.getTime() - 60_000),
+      endDate: new Date(now.getTime() + 60 * 60_000),
+      status: "LIVE",
+      visibility,
+      sealedBids,
+    },
+    select: { id: true },
+  });
+  auctionIds.push(auction.id);
+  return auction.id;
+}
+
+describe.skipIf(!RUN)("real PostgreSQL auction bid concurrency", () => {
+  let seller: Awaited<ReturnType<typeof createUser>>;
+  let bidderA: Awaited<ReturnType<typeof createUser>>;
+  let bidderB: Awaited<ReturnType<typeof createUser>>;
+  let uninvited: Awaited<ReturnType<typeof createUser>>;
+  let publicAuctionId: string;
+  let sealedAuctionId: string;
+
+  beforeAll(async () => {
+    seller = await createUser("Seller");
+    bidderA = await createUser("BidderA");
+    bidderB = await createUser("BidderB");
+    uninvited = await createUser("Uninvited");
+    publicAuctionId = await createAuction(seller.id, "PUBLIC");
+    sealedAuctionId = await createAuction(seller.id, "INVITE_ONLY", true);
+
+    const expiresAt = new Date(Date.now() + 60 * 60_000);
+    await db.auctionInvite.createMany({
+      data: [bidderA, bidderB].map((bidder) => ({
+        auctionId: sealedAuctionId,
+        userId: bidder.id,
+        status: "INVITED",
+        expiresAt,
+      })),
+    });
+  });
+
+  afterAll(async () => {
+    // Capture bid IDs before cascade deletion so their audit rows can also be removed.
+    const bids = auctionIds.length
+      ? await db.auctionBid.findMany({
+          where: { auctionId: { in: auctionIds } },
+          select: { id: true },
+        }).catch(() => [])
+      : [];
+    auditEntityIds.push(...bids.map((bid) => bid.id));
+
+    const errors: unknown[] = [];
+    const cleanup = [
+      () => auditEntityIds.length
+        ? db.auditLog.deleteMany({ where: { entityId: { in: auditEntityIds } } })
+        : Promise.resolve(),
+      () => auctionIds.length
+        ? db.auction.deleteMany({ where: { id: { in: auctionIds } } })
+        : Promise.resolve(),
+      () => listingIds.length
+        ? db.listing.deleteMany({ where: { id: { in: listingIds } } })
+        : Promise.resolve(),
+      () => userIds.length
+        ? db.user.deleteMany({ where: { id: { in: userIds } } })
+        : Promise.resolve(),
+    ];
+    for (const operation of cleanup) {
+      try { await operation(); } catch (error) { errors.push(error); }
+    }
+    if (errors.length) throw new AggregateError(errors, "Auction integration fixture cleanup failed");
+  });
+
+  it("serializes two identical public bids to exactly one winner", async () => {
+    const results = await Promise.allSettled([
+      placeBid(publicAuctionId, bidderA.id, 1_100n),
+      placeBid(publicAuctionId, bidderB.id, 1_100n),
+    ]);
+
+    const fulfilled = results.filter((result) => result.status === "fulfilled");
+    const rejected = results.filter((result) => result.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+
+    const bids = await db.auctionBid.findMany({
+      where: { auctionId: publicAuctionId },
+      orderBy: { createdAt: "asc" },
+    });
+    expect(bids).toHaveLength(1);
+    expect(bids[0].amount).toBe(1_100n);
+    expect(bids.filter((bid) => bid.isWinning)).toHaveLength(1);
+    expect(bids[0].isWinning).toBe(true);
+  });
+
+  it("keeps private sealed bids independent and permits only each bidder to revise their own offer", async () => {
+    const [resultA, resultB] = await Promise.all([
+      placeBid(sealedAuctionId, bidderA.id, 1_300n),
+      placeBid(sealedAuctionId, bidderB.id, 1_400n),
+    ]);
+
+    expect(resultA.isWinning).toBe(false);
+    expect(resultB.isWinning).toBe(false);
+    expect(resultA.minimumNextBid).toBe("1000");
+    expect(resultB.minimumNextBid).toBe("1000");
+
+    const revised = await placeBid(sealedAuctionId, bidderA.id, 1_500n);
+    expect(revised.id).toBe(resultA.id);
+
+    const bids = await db.auctionBid.findMany({
+      where: { auctionId: sealedAuctionId },
+      orderBy: { bidderId: "asc" },
+    });
+    expect(bids).toHaveLength(2);
+    expect(bids.find((bid) => bid.bidderId === bidderA.id)?.amount).toBe(1_500n);
+    expect(bids.find((bid) => bid.bidderId === bidderB.id)?.amount).toBe(1_400n);
+    expect(bids.every((bid) => !bid.isWinning)).toBe(true);
+  });
+
+  it("rejects a bidder who has no valid invitation to a private auction", async () => {
+    await expect(placeBid(sealedAuctionId, uninvited.id, 1_600n)).rejects.toMatchObject({
+      status: 403,
+    });
+    const bidCount = await db.auctionBid.count({ where: { auctionId: sealedAuctionId } });
+    expect(bidCount).toBe(2);
+  });
+});
