@@ -157,7 +157,7 @@ export async function POST(request: Request, { params }: Params) {
             userId,
             type: "AUCTION_INVITE",
             title: "دعوت به مزایده خصوصی HEAVIX",
-            body: "برای شرکت در مزایده خصوصی دستگاه «" + auction.listing.title + "» دعوت شده‌اید. پیشنهاد شما تا پایان مهلت محرمانه می‌ماند.",
+            body: "برای شرکت در یک حراجی خصوصی HEAVIX دعوت شده‌اید. مشخصات فنی، قیمت مورد انتظار و مهلت در صفحه امن نمایش داده می‌شود.",
             link: "/auctions/" + auctionId,
             data: JSON.stringify({ auctionId, expiresAt: auction.endDate.toISOString() }),
           },
