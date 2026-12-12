@@ -12,7 +12,6 @@ import { unstable_cache } from 'next/cache';
 import { db } from '@/lib/db';
 import { getCurrentUserWithAdminAccess } from '@/lib/auth';
 import { ADMIN_NAVIGATION_GROUPS, ADMIN_NAVIGATION_STANDALONES } from '@/lib/admin/navigation-defaults';
-import { PERMISSIONS } from '@/lib/authorization/permissions';
 
 export const dynamic = 'force-dynamic';
 
@@ -101,18 +100,13 @@ export async function GET(req?: Request) {
     );
   }
 
-  if (!access.isAdmin) {
+  const userPermissions = new Set(access.permissions);
+  if (!userPermissions.has("admin.navigation.read")) {
     return NextResponse.json(
-      { ok: false, error: "Forbidden: admin access required" },
+      { ok: false, error: "Forbidden" },
       { status: 403 },
     );
   }
-  // ADMIN role is the authorization boundary for opening the control plane.
-  // Individual destinations remain filtered by their own effective permissions.
-  // The ADMIN role is defined as the complete permission set. Keep the
-  // control-plane navigation usable even if a legacy/incomplete DB seed omitted
-  // RolePermission rows; direct resource APIs still enforce their own gates.
-  const userPermissions = new Set([...PERMISSIONS, ...access.permissions]);
 
   // Read active AND inactive rows. An inactive stored row is an intentional
   // administrator decision; a missing row is a seed gap and may use canonical
