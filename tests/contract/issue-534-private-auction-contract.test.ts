@@ -54,6 +54,8 @@ describe("Issue #534 private sealed auction contract", () => {
   it("sends audited invitations and requires an explicit seller decision", () => {
     expect(invitations).toContain("marketplace.auction.invites.send");
     expect(invitations).toContain("tx.notification.create");
+    expect(invitations).toContain('auction.listing.status !== "PUBLISHED"');
+    expect(sellerDecision).toContain('listing: { sellerId: seller.id }');
     expect(sellerDecision).toContain('sellerDecision: decision');
     expect(sellerDecision).toContain("updateMany");
     expect(sellerDecision).not.toContain("createOrder");
