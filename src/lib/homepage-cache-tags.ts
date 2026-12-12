@@ -28,6 +28,7 @@ export const HOMEPAGE_CACHE_TAGS = {
   requests: 'home:requests',
   settings: 'home:settings',
   sections: 'home:sections',
+  layoutSettings: 'home:layout-settings',
   hero: 'home:hero',
   catConfig: 'home:cat-config',
   articles: 'home:articles',
