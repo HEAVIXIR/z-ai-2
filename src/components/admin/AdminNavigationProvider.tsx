@@ -88,8 +88,14 @@ export default function AdminNavigationProvider({
         setNav(payload.data as AdminNavResponse);
         setError(null);
       })
-      .catch(() => {
-        if (active) setError("بارگذاری منوی کنترل پنل ناموفق بود؛ دوباره تلاش کنید.");
+      .catch((error: unknown) => {
+        if (!active) return;
+        const message = error instanceof Error ? error.message : "";
+        setError(
+          message.includes("HTTP 403")
+            ? "مجوز admin.navigation.read برای این حساب فعال نیست. دسترسی‌های نقش مدیر باید با Seed استاندارد RBAC همگام شود."
+            : "بارگذاری منوی کنترل پنل ناموفق بود؛ دوباره تلاش کنید.",
+        );
       })
       .finally(() => {
         window.clearTimeout(timeout);
