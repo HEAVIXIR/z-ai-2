@@ -39,6 +39,7 @@ page.on("console", message => {
 
 // Step 1 must render its transaction options from server data even with
 // JavaScript disabled; a loading shell here is the original multi-minute blocker.
+try {
 const step1Target = new URL("/listings/new", baseUrl);
 step1Target.searchParams.set("step", "1");
 const step1Response = await page.goto(step1Target.toString(), { waitUntil: "domcontentloaded", timeout: 30000 });
@@ -69,7 +70,6 @@ target.searchParams.set("step", "2");
 target.searchParams.set("transactionType", "SALE");
 target.searchParams.set("wantedIntent", "SALE");
 
-try {
   let response = null;
   let pickerReady = false;
   let lastNavigationError = null;
