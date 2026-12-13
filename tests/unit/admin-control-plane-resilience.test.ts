@@ -27,6 +27,12 @@ describe("admin control-plane resilience", () => {
     expect(navigationProvider).toContain("controller.abort()");
   });
 
+  it("keeps the canonical server-rendered sidebar visible when DB navigation refresh fails", () => {
+    expect(sidebar.result.content).toContain("if (error && !nav)");
+    expect(sidebar.result.content).toContain("منوی پایه نمایش داده شده است");
+    expect(sidebar.result.content).toContain('role="status"');
+  });
+
   it("keeps successfully loaded listing rows independent of optional count/stat failures", () => {
     expect(listingsRoute).toContain("const listings = await db.listing.findMany");
     expect(listingsRoute).toContain("Promise.allSettled([");
