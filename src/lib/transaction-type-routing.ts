@@ -196,17 +196,15 @@ export function requiresListingPrice(key: string): boolean {
 
 /**
  * Minimum image count required for a listing of this transaction type.
- * SALE campaigns require at least 3 real images. RENT and AUCTION require 1.
- * Request types (WANTED, QUOTE, SERVICE_REQUEST) and SERVICE_OFFER require 0
- * (they don't create a Listing with ListingImage rows).
+ * SALE, RENT and AUCTION require one image, matching the established listing
+ * flow. Request types (WANTED, QUOTE, SERVICE_REQUEST) and SERVICE_OFFER
+ * require zero because their media is handled by their dedicated flows.
  *
- * Used by both the listing wizard client gate and the POST /api/listings
- * server validation to enforce the business rule: sell campaigns must have
- * at least 3 real images before submission.
+ * Keep this rule shared by the wizard and POST /api/listings so the client
+ * never blocks a listing that the server would otherwise accept.
  */
 export function minImagesForTransactionType(key: string): number {
   const normalized = String(key ?? "").trim().toUpperCase();
-  if (normalized === "SALE") return 3;
-  if (normalized === "RENT" || normalized === "AUCTION") return 1;
+  if (normalized === "SALE" || normalized === "RENT" || normalized === "AUCTION") return 1;
   return 0;
 }
