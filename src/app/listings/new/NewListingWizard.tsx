@@ -350,10 +350,16 @@ export default function NewListingWizard({
 
   // Load transaction types independently from category/service taxonomy.
   // Both requests start together; a slow category query must never hold Step 1.
+  //
+  // SSR data (from DB or the canonical seed in page.tsx) is used for the first
+  // paint so Step 1 is never blocked on a DB round-trip. After hydration, a
+  // non-blocking background reconciliation fetch ensures admin deactivations
+  // are respected: if the DB says a canonical type is inactive, it is silently
+  // removed from the picker. The picker never shows a loading state during
+  // this fetch because `transactionTypes` is already initialised from SSR data.
+  // On explicit retry (taxonomyRetryKey > 0), clear the current types to show
+  // the loading state while the fetch is in flight.
   useEffect(() => {
-    // Server-rendered active types are authoritative on first paint. Avoid a
-    // duplicate client round-trip unless preload failed/was empty or the user retries.
-    if (initialTransactionTypes && initialTransactionTypes.length > 0 && taxonomyRetryKey === 0) return;
     let alive = true;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10_000);
@@ -366,9 +372,17 @@ export default function NewListingWizard({
         });
         if (!res.ok) throw new Error("transaction types unavailable");
         const data = (await res.json()) as { types?: TransactionTypeOption[] };
-        if (alive) setTransactionTypes(data.types ?? []);
+        if (!alive) return;
+        const received = data.types ?? [];
+        // Only reconcile with a non-empty DB response. An empty response
+        // likely indicates a service issue; keep SSR/seed data and let the
+        // server validate at submit time.
+        if (received.length > 0) {
+          setTransactionTypes(received);
+        }
       } catch {
-        if (alive) setTransactionTypes([]);
+        // Keep SSR/seed data on failure — the server validates at submit time.
+        if (alive && taxonomyRetryKey > 0) setTransactionTypes([]);
       }
     })();
     return () => {
@@ -376,7 +390,19 @@ export default function NewListingWizard({
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [initialTransactionTypes, taxonomyRetryKey]);
+  }, [taxonomyRetryKey]);
+
+  // If the background reconciliation fetch removes the currently selected
+  // transaction type (admin deactivated it after the SSR seed rendered),
+  // clear the selection so the user cannot proceed with an inactive type.
+  // The server validates at submit time regardless, but this prevents a
+  // confusing UX where the user advances with a type that no longer exists.
+  useEffect(() => {
+    if (!transactionType || !transactionTypes || transactionTypes.length === 0) return;
+    if (!transactionTypes.some((t) => t.key === transactionType)) {
+      setTransactionType("");
+    }
+  }, [transactionType, transactionTypes]);
 
   // Category and service taxonomy are not needed for Step 1. Defer this
   // potentially expensive database-backed request until the user advances,
