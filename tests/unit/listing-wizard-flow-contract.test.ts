@@ -155,10 +155,10 @@ describe("Listing wizard server-render boundary", () => {
     const wizard = read("src/app/listings/new/NewListingWizard.tsx");
     expect(wizard).toContain('setTimeout(() => controller.abort(), 10_000)');
     expect(wizard).toContain('fetch("/api/transaction-types"');
-    // Background reconciliation: the DB response updates the list via an
-    // intermediate `received` variable (guards against empty responses).
-    expect(wizard).toContain("data.types ?? []");
-    expect(wizard).toContain("setTransactionTypes(received)");
+    // A valid empty DB response is authoritative and must replace the seed.
+    expect(wizard).toContain("Array.isArray(data.types)");
+    expect(wizard).toContain("setTransactionTypes(data.types as TransactionTypeOption[])");
+    expect(wizard).not.toContain("if (received.length > 0)");
     expect(wizard).toContain("setTaxonomyRetryKey((current) => current + 1)");
   });
 });
