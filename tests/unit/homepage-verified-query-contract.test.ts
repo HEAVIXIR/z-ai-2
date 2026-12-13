@@ -9,7 +9,7 @@ const source = readFileSync(
 
 describe("homepage verified listing query contract", () => {
   it("uses one configured verified-section query rather than two candidate reads", () => {
-    expect(source).toContain('withHomepageQueryDiagnostics("listing.verified-section"');
+    expect(source).toContain('withHomepageFallback("listing.verified-section"');
     expect(source).not.toContain("verifiedStrictRows");
     expect(source).not.toContain("verifiedInclusiveRows");
     expect(source).not.toContain("selectVerifiedListings(");
