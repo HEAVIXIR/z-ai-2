@@ -112,9 +112,11 @@ export default function AdminSidebarNav() {
     );
   }
 
-  if (error) {
+  // Keep the server-rendered, permission-filtered canonical menu visible if
+  // the optional DB-personalization refresh fails after hydration.
+  if (error && !nav) {
     return (
-      <div className="p-4 text-center text-xs text-rose-400">
+      <div role="alert" className="p-4 text-center text-xs text-rose-400">
         خطا در بارگذاری منو: {error}
       </div>
     );
@@ -124,6 +126,15 @@ export default function AdminSidebarNav() {
 
   return (
     <div className="space-y-1">
+      {error && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mx-2 mb-2 rounded-lg border border-amber-700/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-200"
+        >
+          منوی پایه نمایش داده شده است؛ دریافت تنظیمات ذخیره‌شده منو ناموفق بود.
+        </div>
+      )}
       {/* Sidebar collapse toggle — wired to AdminPreference.sidebarCollapsed */}
       <button
         onClick={toggleSidebar}
