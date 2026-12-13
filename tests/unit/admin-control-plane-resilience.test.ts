@@ -31,7 +31,7 @@ describe("admin control-plane resilience", () => {
   it("keeps the canonical server-rendered sidebar visible when DB navigation refresh fails", () => {
     expect(sidebarNav).toContain("if (error && !nav)");
     expect(sidebarNav).toContain("منوی پایه نمایش داده شده است");
-    expect(sidebarNav).toContain("role="status"");
+    expect(sidebarNav).toContain('role="status"');
   });
 
   it("keeps successfully loaded listing rows independent of optional count/stat failures", () => {
@@ -79,7 +79,7 @@ describe("admin control-plane resilience", () => {
     expect(listingsClient).toContain("const [loadError, setLoadError]");
     expect(listingsClient).toContain("if (!res.ok)");
     expect(listingsClient).toContain("setLoadError(error instanceof Error");
-    expect(listingsClient).toContain("role="alert"");
+    expect(listingsClient).toContain('role="alert"');
     expect(listingsClient).toContain("listings.length === 0 && !loadError");
   });
 });
