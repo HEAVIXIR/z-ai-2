@@ -54,6 +54,9 @@ describe("admin control-plane resilience", () => {
     expect(adminLayout).toContain("<AdminNavigationProvider initialNav={initialNav}>");
     expect(navigationProvider).toContain("initialNav?: AdminNavResponse | null");
     expect(navigationProvider).toContain("useState<AdminNavResponse | null>(initialNav)");
+    expect(navigationProvider).toContain("initialError?: string | null");
+    expect(navigationProvider).toContain("if (initialError)");
+    expect(adminLayout).toContain("initialError={initialNavError}");
   });
 
   it("server-renders the first bounded listing page and keeps client filtering available", () => {
