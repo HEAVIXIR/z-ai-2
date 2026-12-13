@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   sanitizeHomepageQueryError,
   withHomepageQueryDiagnostics,
@@ -140,5 +141,18 @@ describe("homepage query diagnostics", () => {
     expect(JSON.stringify(log.mock.calls[0][1])).not.toContain("secret");
     expect(JSON.stringify(log.mock.calls[0][1])).toContain("P2022");
     log.mockRestore();
+  });
+});
+
+
+describe("homepage optional query resilience", () => {
+  it("uses safe section fallbacks instead of failing the whole homepage Promise.all", () => {
+    const source = readFileSync("src/app/page.tsx", "utf8");
+    expect(source).toContain("async function withHomepageFallback<T>");
+    expect(source).toContain('withHomepageFallback("listing.latest", getCachedLatestHomepageRows, [])');
+    expect(source).toContain('withHomepageFallback("request.active", getCachedActiveRequests, [])');
+    expect(source).toContain('withHomepageFallback("homepage.sections", getCachedHomePageSections, [])');
+    expect(source).toContain('withHomepageFallback("listing.verified-section", () => getCachedVerifiedHomepageRows(verifiedOnlyFlag), [])');
+    expect(source).toContain('[homepage-section-fallback]');
   });
 });

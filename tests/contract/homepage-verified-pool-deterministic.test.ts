@@ -11,7 +11,7 @@ const helperSource = readFileSync(
 
 describe("homepage verified-section — configured query contract", () => {
   it("uses one configured verified-section query in the dependent batch", () => {
-    expect(pageSource).toContain('withHomepageQueryDiagnostics("listing.verified-section"');
+    expect(pageSource).toContain('withHomepageFallback("listing.verified-section"');
     expect(pageSource).toContain("const [machineCategoryCards, trustedBrandRows, activeStats, heroCardListingRows, verifiedRows] = await Promise.all([");
     expect(pageSource).not.toContain("verifiedStrictRows");
     expect(pageSource).not.toContain("verifiedInclusiveRows");

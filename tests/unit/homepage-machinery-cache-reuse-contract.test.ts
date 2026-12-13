@@ -9,7 +9,7 @@ const source = readFileSync(
 
 describe("homepage machinery category query reuse contract", () => {
   it("reuses the machinery root from catalog rows loaded in batch 1", () => {
-    expect(source).toContain('withHomepageQueryDiagnostics("category.catalog", getCachedCatalogCategories)');
+    expect(source).toContain('withHomepageFallback("category.catalog", getCachedCatalogCategories');
     expect(source).toContain('const machinery = allCategories.find((category) => category.slug === "machinery")');
     expect(source).not.toContain("getCachedMachineryRoot");
     expect(source).not.toContain('withHomepageQueryDiagnostics("category.machinery-root"');
