@@ -142,3 +142,16 @@ describe("homepage query diagnostics", () => {
     log.mockRestore();
   });
 });
+
+
+describe("homepage optional query resilience", () => {
+  it("uses safe section fallbacks instead of failing the whole homepage Promise.all", () => {
+    const source = readFileSync("src/app/page.tsx", "utf8");
+    expect(source).toContain("async function withHomepageFallback<T>");
+    expect(source).toContain('withHomepageFallback("listing.latest", getCachedLatestHomepageRows, [])');
+    expect(source).toContain('withHomepageFallback("request.active", getCachedActiveRequests, [])');
+    expect(source).toContain('withHomepageFallback("homepage.sections", getCachedHomePageSections, [])');
+    expect(source).toContain('withHomepageFallback("listing.verified-section", () => getCachedVerifiedHomepageRows(verifiedOnlyFlag), [])');
+    expect(source).toContain('[homepage-section-fallback]');
+  });
+});
