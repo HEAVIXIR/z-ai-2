@@ -13,10 +13,9 @@ describe("listing wizard first-step bundle and server prefetch", () => {
     expect(route).toContain("initialTransactionTypes={initialTransactionTypes}");
     expect(route).toContain("initialStep={initialStep}");
     expect(route).toContain("SERVER_PREFETCH_TIMEOUT_MS = 1_200");
-    // Canonical seed eliminates the 5s client waterfall on cold Worker isolates:
-    // when the prefetch times out, the wizard receives the seed instead of null,
-    // so its useEffect short-circuits and no redundant /api/transaction-types
-    // fetch is fired from the client.
+    // Canonical seed keeps the first SSR render usable when the bounded
+    // prefetch times out. After hydration, the wizard still performs a
+    // non-blocking /api/transaction-types reconciliation against active DB state.
     expect(route).toContain("STATIC_TRANSACTION_TYPE_SEED");
     expect(route).toContain("?? STATIC_TRANSACTION_TYPE_SEED");
     expect(route).toContain("withSoftTimeout(");
