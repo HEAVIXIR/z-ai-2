@@ -9,16 +9,19 @@ const cachedQueriesSource = readFileSync(path.join(root, "src/lib/homepage-cache
 
 describe("public homepage renderer contracts", () => {
   it("uses the canonical database-backed homepage composition and cached independent sources", () => {
-    expect(homepageSource).toContain('withHomepageQueryDiagnostics("homepage.sections", getCachedHomePageSections)');
-    expect(homepageSource).toContain('withHomepageQueryDiagnostics("category.catalog", getCachedCatalogCategories)');
-    expect(homepageSource).toContain('withHomepageQueryDiagnostics("brand.top", getCachedTopBrands)');
-    expect(homepageSource).toContain('withHomepageQueryDiagnostics("request.active", getCachedActiveRequests)');
-    expect(homepageSource).toContain('withHomepageQueryDiagnostics("article.published", getCachedArticles)');
+    expect(homepageSource).toContain('withHomepageFallback("homepage.sections", getCachedHomePageSections');
+    expect(homepageSource).toContain('withHomepageFallback("category.catalog", getCachedCatalogCategories');
+    expect(homepageSource).toContain('withHomepageFallback("brand.top", getCachedTopBrands');
+    expect(homepageSource).toContain('withHomepageFallback("request.active", getCachedActiveRequests');
+    expect(homepageSource).toContain('withHomepageFallback("article.published", getCachedArticles');
+    expect(homepageSource).toContain("async function withHomepageFallback");
+    expect(homepageSource).toContain("withHomepageQueryDiagnostics(queryName, operation)");
+    expect(homepageSource).toContain("[homepage-section-fallback]");
     expect(homepageSource).toContain("db.listing.findMany");
-    expect(homepageSource).toContain('withHomepageQueryDiagnostics("listing.stats", getCachedListingStats)');
+    expect(homepageSource).toContain('withHomepageFallback("listing.stats", getCachedListingStats');
     expect(cachedQueriesSource).toContain('db.listing.groupBy({');
-    expect(homepageSource).toContain('withHomepageQueryDiagnostics("brand.active-count", getCachedBrandCount)');
-    expect(homepageSource).toContain('withHomepageQueryDiagnostics("category.active-count", getCachedActiveCategoryCount)');
+    expect(homepageSource).toContain('withHomepageFallback("brand.active-count", getCachedBrandCount');
+    expect(homepageSource).toContain('withHomepageFallback("category.active-count", getCachedActiveCategoryCount');
     expect(cachedQueriesSource).toContain("getCachedActiveCategoryCount");
     expect(homepageSource).not.toContain('withHomepageQueryDiagnostics("listing.published-count"');
     expect(homepageSource).not.toContain('withHomepageQueryDiagnostics("listing.featured-count"');
