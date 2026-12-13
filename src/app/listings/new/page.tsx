@@ -83,9 +83,9 @@ export default async function NewListingPage({
   // Prefer server-rendered transaction types so Step 1 is usable immediately
   // on warm/cacheable paths. The lookup is bounded to 1.2s; on a cold Worker
   // isolate the cache miss + DB round-trip may exceed this, in which case
-  // the canonical seed below is used so the wizard never falls back to a
-  // redundant client-side /api/transaction-types fetch (the source of the
-  // 5.19s readiness observed on the d337cba preview).
+  // the canonical seed below is used for immediate SSR rendering. The
+  // wizard separately reconciles the active list after hydration; that
+  // background request does not gate Step 1 readiness.
   // Taxonomy remains deferred until Step 2/3 so Step 1 never waits on category data.
   const [prefetchedTransactionTypes, requestedTaxonomy] = await Promise.all([
     withSoftTimeout(
@@ -101,9 +101,9 @@ export default async function NewListingPage({
   ]);
   // Fall back to the canonical seed when the prefetch timed out or failed.
   // This keeps Step 1 usable within the <2s target on cold Worker isolates
-  // and prevents NewListingWizard's useEffect from firing a redundant
-  // /api/transaction-types fetch (which stacked ~3s on top of the 1.2s
-  // server wait in the pre-seed waterfall).
+  // while the wizard reconciles the active list after hydration without blocking
+  // the first paint. The background request is intentionally retained so
+  // database deactivations override the seed.
   const initialTransactionTypes = prefetchedTransactionTypes ?? STATIC_TRANSACTION_TYPE_SEED;
   // Resolve the submitted path from the same cached taxonomy payload used to
   // render Step 2. A second DB query here could exceed the soft timeout and
