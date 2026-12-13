@@ -20,11 +20,10 @@ const SERVER_TAXONOMY_PREFETCH_TIMEOUT_MS = 8_000;
  * (e.g. "SALE"), not by row id.
  *
  * This eliminates the 5s+ client-side waterfall observed on cold Worker
- * previews: previously, when the 1.8s prefetch timed out and returned null,
- * NewListingWizard fired a redundant /api/transaction-types fetch from the
- * client, stacking a second round-trip + hydration on top of the already
- * spent server wait. With the seed, Step 1 renders immediately from SSR data
- * and the wizard's useEffect short-circuits (no client fetch).
+ * previews by rendering the canonical options in SSR HTML when the bounded
+ * database prefetch times out. After hydration, the wizard performs a
+ * non-blocking /api/transaction-types reconciliation so active database
+ * state (including admin deactivations) remains authoritative.
  */
 const STATIC_TRANSACTION_TYPE_SEED: TransactionTypeOption[] = [
   { id: "static-sale", key: "SALE", nameFa: "فروش", nameEn: "Sale", description: null, icon: "🏷️", sortOrder: 1 },
