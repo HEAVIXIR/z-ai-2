@@ -7,6 +7,7 @@ const read = (path: string) => readFileSync(path, "utf8");
 describe("admin control-plane resilience", () => {
   const navigationRoute = read("src/app/api/admin/navigation/route.ts");
   const navigationProvider = read("src/components/admin/AdminNavigationProvider.tsx");
+  const sidebarNav = read("src/components/admin/AdminSidebarNav.tsx");
   const listingsRoute = read("src/app/api/admin/listings/route.ts");
   const listingsClient = read("src/app/admin/listings/AdminListingsClient.tsx");
   const listingsPage = read("src/app/admin/listings/page.tsx");
@@ -28,9 +29,9 @@ describe("admin control-plane resilience", () => {
   });
 
   it("keeps the canonical server-rendered sidebar visible when DB navigation refresh fails", () => {
-    expect(sidebar.result.content).toContain("if (error && !nav)");
-    expect(sidebar.result.content).toContain("منوی پایه نمایش داده شده است");
-    expect(sidebar.result.content).toContain('role="status"');
+    expect(sidebarNav).toContain("if (error && !nav)");
+    expect(sidebarNav).toContain("منوی پایه نمایش داده شده است");
+    expect(sidebarNav).toContain("role="status"");
   });
 
   it("keeps successfully loaded listing rows independent of optional count/stat failures", () => {
@@ -78,7 +79,7 @@ describe("admin control-plane resilience", () => {
     expect(listingsClient).toContain("const [loadError, setLoadError]");
     expect(listingsClient).toContain("if (!res.ok)");
     expect(listingsClient).toContain("setLoadError(error instanceof Error");
-    expect(listingsClient).toContain("role=\"alert\"");
+    expect(listingsClient).toContain("role="alert"");
     expect(listingsClient).toContain("listings.length === 0 && !loadError");
   });
 });
