@@ -51,7 +51,7 @@ describe("admin control-plane resilience", () => {
     expect(navigationDefaults).toContain("buildCanonicalAdminNavigation");
     expect(navigationDefaults).toContain("allowed.has(permissionKey)");
     expect(adminLayout).toContain("buildCanonicalAdminNavigation(access.permissions)");
-    expect(adminLayout).toContain("<AdminNavigationProvider initialNav={initialNav}>");
+    expect(adminLayout).toContain("<AdminNavigationProvider initialNav={initialNav} initialError={initialNavError}>");
     expect(navigationProvider).toContain("initialNav?: AdminNavResponse | null");
     expect(navigationProvider).toContain("useState<AdminNavResponse | null>(initialNav)");
     expect(navigationProvider).toContain("initialError?: string | null");
