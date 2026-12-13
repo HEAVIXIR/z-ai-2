@@ -34,11 +34,10 @@ export type TransactionTypeReconciliationResult = {
  * malformed payloads are NOT authoritative: the caller preserves SSR/seed
  * data.
  *
- * This function is extracted from NewListingWizard's background
- * reconciliation useEffect so the decision logic is unit-testable without
- * a DOM environment (vitest runs with `environment: "node"`). The wizard's
- * source-contract tests verify it mirrors this logic; wiring the wizard to
- * call this function directly is a follow-up refactor.
+ * This pure function is called directly by NewListingWizard's background
+ * reconciliation useEffect. The same decision logic is therefore exercised
+ * by the unit tests and used by the production wizard, without requiring a
+ * DOM environment (vitest runs with `environment: "node"`).
  */
 export function reconcileTransactionTypesFromResponse(
   response: TransactionTypeApiResponse | null,
