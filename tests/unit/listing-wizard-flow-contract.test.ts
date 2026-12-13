@@ -155,9 +155,11 @@ describe("Listing wizard server-render boundary", () => {
     const wizard = read("src/app/listings/new/NewListingWizard.tsx");
     expect(wizard).toContain('setTimeout(() => controller.abort(), 10_000)');
     expect(wizard).toContain('fetch("/api/transaction-types"');
-    // A valid empty DB response is authoritative and must replace the seed.
-    expect(wizard).toContain("Array.isArray(data.types)");
-    expect(wizard).toContain("setTransactionTypes(data.types as TransactionTypeOption[])");
+    // The wizard delegates to the extracted pure function — no duplicate logic.
+    expect(wizard).toContain("reconcileTransactionTypesFromResponse");
+    expect(wizard).toContain("result.authoritative");
+    expect(wizard).not.toContain("Array.isArray(data.types)");
+    expect(wizard).not.toContain("setTransactionTypes(data.types as TransactionTypeOption[])");
     expect(wizard).not.toContain("if (received.length > 0)");
     expect(wizard).toContain("setTaxonomyRetryKey((current) => current + 1)");
   });
