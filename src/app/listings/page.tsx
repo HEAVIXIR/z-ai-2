@@ -24,6 +24,7 @@ import Footer from "@/components/layout/Footer";
 import ListingCard, { type ListingCardData } from "@/components/listings/ListingCard";
 import SavedSearchButton from "@/components/listings/SavedSearchButton";
 import { ArrowRight, Search, X, Sliders } from "lucide-react";
+import { SUPPLY_LISTING_TYPES, isSupplyListingType } from "@/lib/transaction-type-routing";
 
 export const dynamic = "force-dynamic";
 
@@ -51,9 +52,7 @@ const TRANSACTION_CHIPS: { key: string; label: string }[] = [
   { key: "SALE", label: "فروش" },
   { key: "RENT", label: "اجاره" },
   { key: "AUCTION", label: "مزایده" },
-  { key: "WANTED", label: "درخواست" },
-  { key: "QUOTE", label: "پیشنهاد قیمت" },
-  { key: "SERVICE_REQUEST", label: "درخواست خدمت" },
+  { key: "SERVICE_OFFER", label: "ارائه خدمت" },
 ];
 
 export default async function ListingsPage({
@@ -131,7 +130,11 @@ export default async function ListingsPage({
     catalogCategories.filter((c) => c.parentId === id);
 
   /* Build where clause */
-  const where: Record<string, unknown> = { status: "PUBLISHED" };
+  const where: Record<string, unknown> = {
+    status: "PUBLISHED",
+    // The public catalog contains supply listings only; demand belongs to /requests.
+    listingType: { in: [...SUPPLY_LISTING_TYPES] },
+  };
 
   if (sp.q) {
     where.OR = [
@@ -164,7 +167,10 @@ export default async function ListingsPage({
 
   // HBR V1.1 transaction filter — supports both legacy `type` and new `transaction`.
   const txKey = sp.transaction ?? sp.type;
-  if (txKey) where.listingType = txKey;
+  if (txKey) {
+    const normalizedTxKey = txKey.trim().toUpperCase();
+    where.listingType = isSupplyListingType(normalizedTxKey) ? normalizedTxKey : { in: [] };
+  }
 
   // HBR V1.1 location filter (Listing.province/city are String? — store IDs).
   if (sp.province) where.province = sp.province;
@@ -262,10 +268,25 @@ export default async function ListingsPage({
       where,
       orderBy: [{ featured: "desc" }, { publishedAt: { sort: "desc", nulls: "last" } }],
       take: 60,
-      include: {
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        price: true,
+        priceType: true,
+        year: true,
+        city: true,
+        workingHours: true,
+        featured: true,
+        viewCount: true,
+        favoriteCount: true,
         brand: { select: { name: true } },
-        category: { select: { icon: true, name: true } },
-        images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
+        category: { select: { icon: true } },
+        images: {
+          orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
+          take: 1,
+          select: { url: true },
+        },
       },
     }),
     filterableAttrsPromise,
