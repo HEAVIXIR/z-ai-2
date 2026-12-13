@@ -175,7 +175,13 @@ describe("listing Step 1 bounded transaction prefetch", () => {
     expect(page).toContain("STATIC_TRANSACTION_TYPE_SEED");
     expect(page).toContain("?? STATIC_TRANSACTION_TYPE_SEED");
     expect(wizard).toContain('fetch("/api/transaction-types"');
-    expect(wizard).toContain("if (initialTransactionTypes && initialTransactionTypes.length > 0");
+    // Background reconciliation: the wizard always fires a non-blocking fetch
+    // after hydration to respect admin deactivations. The early-return
+    // short-circuit that previously skipped the fetch when SSR data was
+    // present is intentionally removed — the DB is the authority on active
+    // status, not the static seed.
+    expect(wizard).toContain("background reconciliation");
+    expect(wizard).not.toContain("initialTransactionTypes && initialTransactionTypes.length > 0 && taxonomyRetryKey === 0) return");
   });
 });
 
