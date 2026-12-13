@@ -71,8 +71,8 @@ export const dynamic = "force-dynamic";
 async function withHomepageFallback<T>(
   queryName: string,
   operation: () => T | PromiseLike<T>,
-  fallback: T,
-): Promise<Awaited<T> | T> {
+  fallback: Awaited<T>,
+): Promise<Awaited<T>> {
   try {
     return await withHomepageQueryDiagnostics(queryName, operation);
   } catch {
@@ -219,7 +219,7 @@ export default async function HomePage() {
     withHomepageFallback("config.site-settings", getCachedSiteSettings, null),
     shouldSkipFeaturedExpiryColumnQuery()
       ? Promise.resolve([])
-      : withHomepageFallback("listing.featured", getCachedFeaturedHomepageRows, []).catch((error) => {
+      : withHomepageQueryDiagnostics("listing.featured", getCachedFeaturedHomepageRows).catch((error) => {
           // Fail closed only for promotions when the Preview schema is behind.
           const diagnostic = sanitizeHomepageQueryError("listing.featured", error);
           if (diagnostic.databaseCode === "42703" && diagnostic.column === "Listing.featuredUntil") {
