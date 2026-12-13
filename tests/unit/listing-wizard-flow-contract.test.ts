@@ -165,11 +165,17 @@ describe("listing Step 1 bounded transaction prefetch", () => {
   it("server-prefetches transaction types with a strict timeout and keeps taxonomy deferred", () => {
     const page = read("src/app/listings/new/page.tsx");
     const wizard = read("src/app/listings/new/NewListingWizard.tsx");
-    expect(page).toContain("const SERVER_PREFETCH_TIMEOUT_MS = 1_800;");
+    expect(page).toContain("const SERVER_PREFETCH_TIMEOUT_MS = 1_200;");
     expect(page).toContain("getActiveTransactionTypes().catch");
     expect(page).toContain("SERVER_PREFETCH_TIMEOUT_MS");
     expect(page).toContain("wantsCategoryStep");
+    // Canonical seed fallback eliminates the 5s client-side waterfall:
+    // when the prefetch times out, the wizard receives the seed (7 canonical
+    // HBR V1.1 types) instead of null, so its useEffect short-circuits.
+    expect(page).toContain("STATIC_TRANSACTION_TYPE_SEED");
+    expect(page).toContain("?? STATIC_TRANSACTION_TYPE_SEED");
     expect(wizard).toContain('fetch("/api/transaction-types"');
     expect(wizard).toContain("if (initialTransactionTypes && initialTransactionTypes.length > 0");
   });
 });
+
