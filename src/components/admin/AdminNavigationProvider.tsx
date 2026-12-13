@@ -56,15 +56,26 @@ export function useAdminNavigation() {
 export default function AdminNavigationProvider({
   children,
   initialNav = null,
+  initialError = null,
 }: {
   children: ReactNode;
   initialNav?: AdminNavResponse | null;
+  initialError?: string | null;
 }) {
   const [nav, setNav] = useState<AdminNavResponse | null>(initialNav);
-  const [loading, setLoading] = useState(!initialNav);
-  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(!initialNav && !initialError);
+  const [error, setError] = useState<string | null>(initialError);
 
   useEffect(() => {
+    // The server already knows when the authenticated ADMIN role lacks the
+    // navigation grant. Do not issue a guaranteed-403 API request or leave
+    // the sidebar in a loading state while repeating the same RBAC lookup.
+    if (initialError) {
+      setLoading(false);
+      setError(initialError);
+      return;
+    }
+
     let active = true;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 8_000);
@@ -109,7 +120,7 @@ export default function AdminNavigationProvider({
       controller.abort();
       window.clearTimeout(timeout);
     };
-  }, [initialNav]);
+  }, [initialNav, initialError]);
 
   return (
     <AdminNavigationContext.Provider value={{ nav, loading, error }}>
