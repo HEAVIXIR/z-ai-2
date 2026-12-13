@@ -174,7 +174,8 @@ describe("listing Step 1 bounded transaction prefetch", () => {
     expect(page).toContain("wantsCategoryStep");
     // Canonical seed fallback eliminates the 5s client-side waterfall:
     // when the prefetch times out, the wizard receives the seed (7 canonical
-    // HBR V1.1 types) instead of null, so its useEffect short-circuits.
+    // HBR V1.1 types) instead of null; hydration then reconciles the list
+    // against the database without blocking the initial picker render.
     expect(page).toContain("STATIC_TRANSACTION_TYPE_SEED");
     expect(page).toContain("?? STATIC_TRANSACTION_TYPE_SEED");
     expect(wizard).toContain('fetch("/api/transaction-types"');
