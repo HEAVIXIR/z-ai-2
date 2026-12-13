@@ -14,11 +14,13 @@ describe("listing wizard loads transaction types independently", () => {
 
   it("starts a dedicated transaction-type request from the listing wizard", () => {
     expect(wizard).toContain('fetch("/api/transaction-types"');
-    // Background reconciliation: the wizard fetches /api/transaction-types
-    // after hydration and updates the list with the DB response via an
-    // intermediate `received` variable (guards against empty responses).
-    expect(wizard).toContain("data.types ?? []");
-    expect(wizard).toContain("setTransactionTypes(received)");
+    // A successful empty array is authoritative and must clear the SSR seed.
+    // Malformed payloads fail closed and preserve SSR data.
+    expect(wizard).toContain("Array.isArray(data.types)");
+    expect(wizard).toContain("setTransactionTypes(data.types as TransactionTypeOption[])");
+    expect(wizard).not.toContain("if (received.length > 0)");
+    expect(wizard).toContain("if (!transactionType || !transactionTypes) return;");
+    expect(wizard).toContain("!transactionTypes.some((t) => t.key === transactionType)");
     expect(wizard).toContain("setTransactionTypes(null)");
     expect(wizard).toContain("setTransactionTypes([])");
   });
