@@ -7,13 +7,40 @@ import { categoryLayerForTransactionType } from "@/lib/transaction-type-routing"
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const SERVER_PREFETCH_TIMEOUT_MS = 1_800;
+const SERVER_PREFETCH_TIMEOUT_MS = 1_200;
 const SERVER_TAXONOMY_PREFETCH_TIMEOUT_MS = 8_000;
 
 /**
+ * Canonical transaction-type seed used when the server prefetch times out or
+ * the shared Next data cache is cold on a Worker isolate. Transaction types
+ * are quasi-static (7 canonical HBR V1.1 keys); their labels and icons are
+ * normalised by TransactionTypePicker from canonical maps, so the seed is
+ * visually identical to the DB payload for Step 1. The synthetic ids are
+ * never sent to the server — the wizard persists `transactionType` by key
+ * (e.g. "SALE"), not by row id.
+ *
+ * This eliminates the 5s+ client-side waterfall observed on cold Worker
+ * previews: previously, when the 1.8s prefetch timed out and returned null,
+ * NewListingWizard fired a redundant /api/transaction-types fetch from the
+ * client, stacking a second round-trip + hydration on top of the already
+ * spent server wait. With the seed, Step 1 renders immediately from SSR data
+ * and the wizard's useEffect short-circuits (no client fetch).
+ */
+const STATIC_TRANSACTION_TYPE_SEED: TransactionTypeOption[] = [
+  { id: "static-sale", key: "SALE", nameFa: "فروش", nameEn: "Sale", description: null, icon: "🏷️", sortOrder: 1 },
+  { id: "static-rent", key: "RENT", nameFa: "اجاره", nameEn: "Rent", description: null, icon: "🔑", sortOrder: 2 },
+  { id: "static-wanted", key: "WANTED", nameFa: "درخواست خرید", nameEn: "Wanted", description: null, icon: "📢", sortOrder: 3 },
+  { id: "static-quote", key: "QUOTE", nameFa: "پیشنهاد قیمت", nameEn: "Quote", description: null, icon: "📄", sortOrder: 4 },
+  { id: "static-auction", key: "AUCTION", nameFa: "مزایده", nameEn: "Auction", description: null, icon: "🔨", sortOrder: 5 },
+  { id: "static-service-request", key: "SERVICE_REQUEST", nameFa: "درخواست خدمت", nameEn: "Service Request", description: null, icon: "🛠️", sortOrder: 6 },
+  { id: "static-service-offer", key: "SERVICE_OFFER", nameFa: "ارائه خدمت", nameEn: "Service Offer", description: null, icon: "🧰", sortOrder: 7 },
+];
+
+/**
  * Bound server-side prefetch so a slow database cannot hold the whole listing
- * page hostage. The shared cache may still complete in the background; the
- * client wizard has its own bounded retry path when this returns null.
+ * page hostage. The shared cache may still complete in the background; when
+ * the prefetch times out, the canonical seed above keeps Step 1 usable
+ * without a redundant client-side fetch.
  */
 async function withSoftTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T | null> {
   let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -54,11 +81,13 @@ export default async function NewListingPage({
   const expectedLayer = categoryLayerForTransactionType(requestedType) === "SERVICE" ? "SERVICE" : "CATALOG";
 
   // Prefer server-rendered transaction types so Step 1 is usable immediately
-  // on warm/cacheable paths. The lookup is strictly bounded to 1.8s; a slow DB
-  // never holds the page open, and NewListingWizard falls back to the public
-  // /api/transaction-types endpoint when this prefetch times out or fails.
+  // on warm/cacheable paths. The lookup is bounded to 1.2s; on a cold Worker
+  // isolate the cache miss + DB round-trip may exceed this, in which case
+  // the canonical seed below is used so the wizard never falls back to a
+  // redundant client-side /api/transaction-types fetch (the source of the
+  // 5.19s readiness observed on the d337cba preview).
   // Taxonomy remains deferred until Step 2/3 so Step 1 never waits on category data.
-  const [initialTransactionTypes, requestedTaxonomy] = await Promise.all([
+  const [prefetchedTransactionTypes, requestedTaxonomy] = await Promise.all([
     withSoftTimeout(
       getActiveTransactionTypes().catch(() => null as TransactionTypeOption[] | null),
       SERVER_PREFETCH_TIMEOUT_MS,
@@ -70,6 +99,12 @@ export default async function NewListingPage({
         )
       : Promise.resolve(null),
   ]);
+  // Fall back to the canonical seed when the prefetch timed out or failed.
+  // This keeps Step 1 usable within the <2s target on cold Worker isolates
+  // and prevents NewListingWizard's useEffect from firing a redundant
+  // /api/transaction-types fetch (which stacked ~3s on top of the 1.2s
+  // server wait in the pre-seed waterfall).
+  const initialTransactionTypes = prefetchedTransactionTypes ?? STATIC_TRANSACTION_TYPE_SEED;
   // Resolve the submitted path from the same cached taxonomy payload used to
   // render Step 2. A second DB query here could exceed the soft timeout and
   // silently discard the user's native-navigation selection.
@@ -77,7 +112,7 @@ export default async function NewListingPage({
     ? resolveListingCategoryPath(requestedTaxonomy, requestedCategoryPath, expectedLayer)
     : null;
   const validTransactionType = Boolean(
-    requestedType && initialTransactionTypes?.some((item) => item.key === requestedType),
+    requestedType && initialTransactionTypes.some((item) => item.key === requestedType),
   );
   const hasValidCategorySelection = Boolean(requestedSelection?.categoryId);
   const initialStep = requestedStep === "3" && hasValidCategorySelection && validTransactionType
