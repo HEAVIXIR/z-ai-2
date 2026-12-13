@@ -78,7 +78,9 @@ function isCloudflareBranchPreviewOrigin(value: string | null): boolean {
     const parsed = new URL(origin);
     return (
       parsed.protocol === "https:" &&
-      parsed.hostname.toLowerCase().endsWith(".heavix-preview.heavixir.workers.dev")
+      /^[a-z0-9][a-z0-9-]*-heavix-preview\\.heavixir\\.workers\\.dev$/.test(
+        parsed.hostname.toLowerCase(),
+      )
     );
   } catch {
     return false;
