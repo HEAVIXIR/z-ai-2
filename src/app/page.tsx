@@ -67,6 +67,21 @@ type TickerBrand = {
 
 export const dynamic = "force-dynamic";
 
+/** Keep optional homepage sections from taking down the entire public landing page. */
+async function withHomepageFallback<T>(
+  queryName: string,
+  operation: () => T | PromiseLike<T>,
+  fallback: T,
+): Promise<Awaited<T> | T> {
+  try {
+    return await withHomepageQueryDiagnostics(queryName, operation);
+  } catch {
+    // withHomepageQueryDiagnostics already emits a privacy-safe failure record.
+    console.warn("[homepage-section-fallback]", { query: queryName });
+    return fallback;
+  }
+}
+
 const listingSelect = {
   id: true,
   slug: true,
@@ -198,13 +213,13 @@ export default async function HomePage() {
     listingStatsRows, brandCount, categoryCount,
     requestRows, articleRows, hotSearchRows, homeSections, heroConfig, homepageLayoutSettings,
   ] = await Promise.all([
-    withHomepageQueryDiagnostics("brand.top", getCachedTopBrands),
-    withHomepageQueryDiagnostics("category.catalog", getCachedCatalogCategories),
-    withHomepageQueryDiagnostics("config.home-category", getCachedHomeCategoryConfig),
-    withHomepageQueryDiagnostics("config.site-settings", getCachedSiteSettings),
+    withHomepageFallback("brand.top", getCachedTopBrands, []),
+    withHomepageFallback("category.catalog", getCachedCatalogCategories, []),
+    withHomepageFallback("config.home-category", getCachedHomeCategoryConfig, null),
+    withHomepageFallback("config.site-settings", getCachedSiteSettings, null),
     shouldSkipFeaturedExpiryColumnQuery()
       ? Promise.resolve([])
-      : withHomepageQueryDiagnostics("listing.featured", getCachedFeaturedHomepageRows).catch((error) => {
+      : withHomepageFallback("listing.featured", getCachedFeaturedHomepageRows, []).catch((error) => {
           // Fail closed only for promotions when the Preview schema is behind.
           const diagnostic = sanitizeHomepageQueryError("listing.featured", error);
           if (diagnostic.databaseCode === "42703" && diagnostic.column === "Listing.featuredUntil") {
@@ -213,19 +228,19 @@ export default async function HomePage() {
             return [];
           }
           throw error;
-        }),
-    withHomepageQueryDiagnostics("listing.latest", getCachedLatestHomepageRows),
+        }).catch(() => []),
+    withHomepageFallback("listing.latest", getCachedLatestHomepageRows, []),
     // T2 aggregate counts retain their five-minute cache. Public T3 listing cards
     // use a short shared 30-second cache with mutation-tag invalidation.
-    withHomepageQueryDiagnostics("listing.stats", getCachedListingStats),
-    withHomepageQueryDiagnostics("brand.active-count", getCachedBrandCount),
-    withHomepageQueryDiagnostics("category.active-count", getCachedActiveCategoryCount),
-    withHomepageQueryDiagnostics("request.active", getCachedActiveRequests),
-    withHomepageQueryDiagnostics("article.published", getCachedArticles),
-    withHomepageQueryDiagnostics("search.hot", getCachedHotSearches),
-    withHomepageQueryDiagnostics("homepage.sections", getCachedHomePageSections),
-    withHomepageQueryDiagnostics("homepage.hero-config", getCachedHeroConfig),
-    withHomepageQueryDiagnostics("homepage.layout-settings", getCachedHomepageLayoutSettings),
+    withHomepageFallback("listing.stats", getCachedListingStats, []),
+    withHomepageFallback("brand.active-count", getCachedBrandCount, 0),
+    withHomepageFallback("category.active-count", getCachedActiveCategoryCount, 0),
+    withHomepageFallback("request.active", getCachedActiveRequests, []),
+    withHomepageFallback("article.published", getCachedArticles, []),
+    withHomepageFallback("search.hot", getCachedHotSearches, []),
+    withHomepageFallback("homepage.sections", getCachedHomePageSections, []),
+    withHomepageFallback("homepage.hero-config", getCachedHeroConfig, null),
+    withHomepageFallback("homepage.layout-settings", getCachedHomepageLayoutSettings, null),
   ]);
   stageTimer.mark("batch1");
   // Derive homepage statistics from the grouped listing query and the
@@ -258,7 +273,7 @@ export default async function HomePage() {
   ].filter((id): id is string => typeof id === "string" && id.length > 0);
 
   const [machineCategoryCards, trustedBrandRows, activeStats, heroCardListingRows, verifiedRows] = await Promise.all([
-    withHomepageQueryDiagnostics("category.machine-cards", async (): Promise<MachineCategoryCard[]> => {
+    withHomepageFallback("category.machine-cards", async (): Promise<MachineCategoryCard[]> => {
       // The catalog query in batch 1 already contains the machinery root.
       // Reuse it instead of performing a separate root lookup.
       const machinery = allCategories.find((category) => category.slug === "machinery");
@@ -289,10 +304,10 @@ export default async function HomePage() {
         listingCount: getCategoryListingCount(c.id),
       }));
     }),
-    withHomepageQueryDiagnostics("brand.trusted", async () => {
+    withHomepageFallback("brand.trusted", async () => {
       const [displayBrands, featuredBrands] = await Promise.all([
-        withHomepageQueryDiagnostics("brand.display-ids", getCachedBrandDisplayIds),
-        withHomepageQueryDiagnostics("brand.featured-ids", getCachedFeaturedBrandIds),
+        withHomepageFallback("brand.display-ids", getCachedBrandDisplayIds, []),
+        withHomepageFallback("brand.featured-ids", getCachedFeaturedBrandIds, []),
       ]);
       const explicitDisplayIds = new Set(displayBrands.map((d) => d.brandId));
       const ids = Array.from(new Set<string>([
@@ -301,16 +316,16 @@ export default async function HomePage() {
         // configures that brand homepage visibility.
         ...featuredBrands.filter((b) => !explicitDisplayIds.has(b.id)).map((b) => b.id),
       ]));
-      return ids.length ? withHomepageQueryDiagnostics("brand.trusted-by-ids", () => getCachedTrustedBrands(ids)) : [];
+      return ids.length ? await withHomepageFallback("brand.trusted-by-ids", () => getCachedTrustedBrands(ids), []) : [];
     }),
-    getActiveStats({ listings: activeListings, brands: brandCount, categories: categoryCount }),
+    withHomepageFallback("stats.active", () => getActiveStats({ listings: activeListings, brands: brandCount, categories: categoryCount }), []),
     heroCardListingIds.length > 0
-      ? withHomepageQueryDiagnostics("listing.hero-cards", () => getCachedHeroCardHomepageRows(heroCardListingIds))
+      ? withHomepageFallback("listing.hero-cards", () => getCachedHeroCardHomepageRows(heroCardListingIds), [])
       : Promise.resolve([]),
     // Fetch only the verified-section variant selected by the admin setting.
     // This replaces two parallel listing reads with one read in the existing
     // dependent batch, preserving the same result and the same two-batch flow.
-    withHomepageQueryDiagnostics("listing.verified-section", () => getCachedVerifiedHomepageRows(verifiedOnlyFlag)),
+    withHomepageFallback("listing.verified-section", () => getCachedVerifiedHomepageRows(verifiedOnlyFlag), []),
   ]);
   stageTimer.mark("batch2");
   const trustedBrands: TrustedBrand[] = trustedBrandRows.map((b) => ({
