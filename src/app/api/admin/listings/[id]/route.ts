@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { checkCsrf } from "@/lib/csrf";
 import { addOneCalendarMonth } from "@/lib/listing-featured-expiry";
 import { logAudit } from "@/lib/audit";
+import { attachAsset, deleteListingMediaAssets, listingMediaAssetIdFromUrl } from "@/lib/media-service";
 import { hasPermission } from "@/lib/rbac";
 import { isAdmin } from "@/lib/authorization";
 import { parseBig, parseNumber, slugify } from "@/lib/api-helpers";
@@ -546,19 +547,54 @@ export async function PATCH(req: Request, { params }: Params) {
     // Image management
     if (body.addImages && Array.isArray(body.addImages)) {
       const existingCount = await db.listingImage.count({ where: { listingId: id } });
+      const incomingImages = body.addImages.map((img: any) => ({
+        url: String(img.url ?? img),
+        alt: img.alt ?? null,
+      }));
+      for (const image of incomingImages) {
+        const assetId = listingMediaAssetIdFromUrl(image.url);
+        if (!assetId) continue;
+        const attached = await attachAsset(assetId, "Listing", id, user?.id ?? null, "ADMIN");
+        if (!attached.ok) {
+          return NextResponse.json(
+            { error: attached.error ?? "اتصال تصویر به آگهی ناموفق بود." },
+            { status: 503 },
+          );
+        }
+      }
       await db.listingImage.createMany({
-        data: body.addImages.map((img: any, idx: number) => ({
+        data: incomingImages.map((img, idx) => ({
           listingId: id,
-          url: String(img.url ?? img),
-          alt: img.alt ?? null,
-          isPrimary: img.isPrimary ?? (existingCount === 0 && idx === 0),
-          sortOrder: img.sortOrder ?? existingCount + idx,
+          url: img.url,
+          alt: img.alt,
+          isPrimary: body.addImages[idx]?.isPrimary ?? (existingCount === 0 && idx === 0),
+          sortOrder: body.addImages[idx]?.sortOrder ?? existingCount + idx,
         })),
       });
     }
     if (body.removeImages && Array.isArray(body.removeImages)) {
+      const removeImageIds = body.removeImages.map(String);
+      const imagesToRemove = await db.listingImage.findMany({
+        where: { listingId: id, id: { in: removeImageIds } },
+        select: { id: true, url: true },
+      });
+      if (imagesToRemove.length !== new Set(removeImageIds).size) {
+        return NextResponse.json({ error: "یک یا چند تصویر متعلق به این آگهی نیست." }, { status: 404 });
+      }
+      const mediaCleanup = await deleteListingMediaAssets({
+        urls: imagesToRemove.map((image) => image.url),
+        listingId: id,
+        actorId: user?.id ?? null,
+        actorType: "ADMIN",
+      });
+      if (!mediaCleanup.ok) {
+        return NextResponse.json(
+          { error: "پاک‌سازی رسانه‌های B2 کامل نشد؛ تغییر تصاویر ثبت نشد.", mediaCleanup },
+          { status: 503 },
+        );
+      }
       await db.listingImage.deleteMany({
-        where: { id: { in: body.removeImages.map(String) } },
+        where: { listingId: id, id: { in: removeImageIds } },
       });
     await logAudit({
       actorId: user?.id ?? null,
@@ -719,6 +755,22 @@ export async function DELETE(req: Request, { params }: Params) {
   }
   try {
     const { id } = await params;
+    const listingImages = await db.listingImage.findMany({
+      where: { listingId: id },
+      select: { url: true },
+    });
+    const mediaCleanup = await deleteListingMediaAssets({
+      urls: listingImages.map((image) => image.url),
+      listingId: id,
+      actorId: sessionUser.id,
+      actorType: "ADMIN",
+    });
+    if (!mediaCleanup.ok) {
+      return NextResponse.json(
+        { error: "پاک‌سازی رسانه‌های آگهی کامل نشد؛ آگهی حذف نشد.", mediaCleanup },
+        { status: 503 },
+      );
+    }
     await db.listing.delete({ where: { id } });
     await logAudit({
       actorId: sessionUser?.id ?? null,

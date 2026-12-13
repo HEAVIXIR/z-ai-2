@@ -183,6 +183,17 @@ describe("HEAVIX scoped Backblaze B2 media adapter", () => {
     expect(url).toContain("/heavix-dev-assets/heavix-media/staging/user-1/asset.webp");
   });
 
+  it("treats deletion of an already-missing object as successful for safe retries", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 404 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(deleteB2MediaObject("heavix-media/objects/already-deleted.webp")).resolves.toBeUndefined();
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.method).toBe("DELETE");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("creates short-lived private read URLs without including the secret key", async () => {
     const url = await createB2MediaReadUrl("heavix-media/objects/asset.webp", 300);
 

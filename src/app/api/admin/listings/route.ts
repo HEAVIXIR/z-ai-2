@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { checkCsrf } from "@/lib/csrf";
 import { logAudit } from "@/lib/audit";
+import { deleteListingMediaAssets } from "@/lib/media-service";
 import { hasPermission } from "@/lib/rbac";
 import { isAdmin } from "@/lib/authorization";
 import { parseBig, parseBool, parseNumber } from "@/lib/api-helpers";
@@ -243,12 +244,45 @@ export async function POST(req: Request) {
       case "pause": data = { status: "PAUSED" }; break;
       case "extend": data = { expiresAt: extendedAt }; break;
       case "markSold": data = { status: "SOLD", soldAt: now }; break;
-      case "delete":
-        await db.listing.deleteMany({ where: { id: { in: ids } } });
+      case "delete": {
+        const uniqueIds = [...new Set(ids.map(String))];
+        if (uniqueIds.length !== ids.length || uniqueIds.length > 100) {
+          return NextResponse.json({ error: "برای حذف گروهی حداکثر ۱۰۰ آگهی یکتا ارسال کنید." }, { status: 400 });
+        }
+        const listingsToDelete = await db.listing.findMany({
+          where: { id: { in: uniqueIds } },
+          select: { id: true, images: { select: { url: true } } },
+        });
+        if (listingsToDelete.length !== uniqueIds.length) {
+          return NextResponse.json({ error: "یک یا چند آگهی یافت نشد." }, { status: 404 });
+        }
+        for (const listing of listingsToDelete) {
+          const mediaCleanup = await deleteListingMediaAssets({
+            urls: listing.images.map((image) => image.url),
+            listingId: listing.id,
+            actorId: sessionUser.id,
+            actorType: "ADMIN",
+          });
+          if (!mediaCleanup.ok) {
+            return NextResponse.json(
+              { error: "پاک‌سازی رسانهٔ یکی از آگهی‌ها کامل نشد؛ حذف گروهی متوقف شد.", listingId: listing.id, mediaCleanup },
+              { status: 503 },
+            );
+          }
+        }
+        await db.listing.deleteMany({ where: { id: { in: uniqueIds } } });
+        await logAudit({
+          actorId: sessionUser.id,
+          actorType: "ADMIN",
+          action: "marketplace.listing.bulk_deleteMany",
+          entityType: "Listing",
+          after: { bulk: true, count: uniqueIds.length },
+        });
         // STEP 15-B.5.4-C.2-P3: Invalidate Homepage cache
         try { revalidateTag(HOMEPAGE_CACHE_TAGS.listings, 'default'); } catch (e) { console.error('[admin/listings] revalidateTag failed:', e); }
 
-        return NextResponse.json({ ok: true, action, count: ids.length });
+        return NextResponse.json({ ok: true, action, count: uniqueIds.length });
+      }
       default:
         return NextResponse.json({ error: "Unknown action" }, { status: 400 });
     }

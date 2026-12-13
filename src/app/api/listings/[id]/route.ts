@@ -4,7 +4,7 @@ import { revalidateTag } from 'next/cache';
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { checkCsrf } from "@/lib/csrf";
-import { getAsset, attachAsset } from "@/lib/media-service";
+import { getAsset, attachAsset, deleteListingMediaAssets } from "@/lib/media-service";
 import { isAuthenticated, getCurrentUserId } from "@/lib/auth";
 import { isAdmin as rbacIsAdmin } from "@/lib/authorization";
 import { parseBig, parseNumber, slugify } from "@/lib/api-helpers";
@@ -608,6 +608,23 @@ export async function PATCH(req: Request, { params }: Args) {
       if (new Set(ids).size !== ids.length) {
         return NextResponse.json({ error: "شناسه تصویر تکراری است." }, { status: 400 });
       }
+      const imagesToRemove = await db.listingImage.findMany({
+        where: { listingId: id, id: { in: ids } },
+        select: { url: true },
+      });
+      const mediaCleanup = await deleteListingMediaAssets({
+        urls: imagesToRemove.map((image) => image.url),
+        listingId: id,
+        actorId: auth.userId,
+        actorType: auth.isAdmin ? "ADMIN" : "USER",
+        ownerId: auth.isAdmin ? undefined : auth.userId,
+      });
+      if (!mediaCleanup.ok) {
+        return NextResponse.json(
+          { error: "پاک‌سازی رسانه‌های B2 کامل نشد؛ تغییر تصاویر ثبت نشد.", mediaCleanup },
+          { status: 503 },
+        );
+      }
       await db.listingImage.deleteMany({
         where: { listingId: id, id: { in: ids } },
       });
@@ -724,6 +741,23 @@ export async function DELETE(req: Request, { params }: Args) {
     const auth = await authorize(id);
     if (!auth.ok) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+    const listingImages = await db.listingImage.findMany({
+      where: { listingId: id },
+      select: { url: true },
+    });
+    const mediaCleanup = await deleteListingMediaAssets({
+      urls: listingImages.map((image) => image.url),
+      listingId: id,
+      actorId: auth.userId,
+      actorType: auth.isAdmin ? "ADMIN" : "USER",
+      ownerId: auth.isAdmin ? undefined : auth.userId,
+    });
+    if (!mediaCleanup.ok) {
+      return NextResponse.json(
+        { error: "پاک‌سازی رسانه‌های آگهی کامل نشد؛ آگهی حذف نشد.", mediaCleanup },
+        { status: 503 },
+      );
     }
     await db.listing.delete({ where: { id } });
     // STEP 15-B.5.4-C.2-P3: Invalidate Homepage cache

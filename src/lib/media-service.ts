@@ -399,11 +399,13 @@ export async function getAssetReadUrl(assetId: string): Promise<string | null> {
   return createB2MediaReadUrl(asset.relativePath, 300);
 }
 
-export type DeletePolicy = "ADMIN" | "SELLER";
+export type DeletePolicy = "ADMIN" | "SELLER" | "LISTING_OWNER" | "LISTING_ADMIN";
 
 export interface DeleteAssetOptions {
   actorType?: AuditActorType;
   policy?: DeletePolicy;
+  /** Required for listing-scoped deletion of an attached asset. */
+  expectedEntityId?: string;
 }
 
 export async function deleteAsset(
@@ -416,7 +418,12 @@ export async function deleteAsset(
     const policy: DeletePolicy = options?.policy ?? "ADMIN";
 
     const asset = await getAsset(assetId);
-    if (!asset) return { ok: false, error: "رسانه یافت نشد." };
+    if (!asset) {
+      // Listing deletion is retry-safe: a previous attempt may have deleted
+      // the B2 object but failed before the related DB mutation completed.
+      if (policy === "LISTING_OWNER" || policy === "LISTING_ADMIN") return { ok: true };
+      return { ok: false, error: "رسانه یافت نشد." };
+    }
 
     if (policy === "SELLER") {
       if (!userId || asset.uploadedBy !== userId) {
@@ -427,6 +434,28 @@ export async function deleteAsset(
       }
       if (asset.visibility !== "PRIVATE") {
         return { ok: false, error: "این رسانه قابل حذف نیست." };
+      }
+    }
+
+    if (policy === "LISTING_OWNER" || policy === "LISTING_ADMIN") {
+      const isSellerAttachedAsset =
+        policy === "LISTING_OWNER" && asset.status === "ATTACHED" && asset.visibility === "PRIVATE";
+      const isAdminListingAsset =
+        policy === "LISTING_ADMIN" &&
+        (
+          (asset.status === "ACTIVE" && asset.visibility === "PUBLIC") ||
+          (asset.status === "ATTACHED" && (asset.visibility === "PRIVATE" || asset.visibility === "PUBLIC"))
+        );
+      if (
+        !options?.expectedEntityId ||
+        asset.entityType !== "Listing" ||
+        asset.entityId !== options.expectedEntityId ||
+        (!isSellerAttachedAsset && !isAdminListingAsset)
+      ) {
+        return { ok: false, error: "رسانه به این آگهی متصل نیست یا وضعیت آن برای حذف معتبر نیست." };
+      }
+      if (policy === "LISTING_OWNER" && (!userId || asset.uploadedBy !== userId)) {
+        return { ok: false, error: "مالکیت رسانه برای حذف معتبر نیست." };
       }
     }
 
@@ -493,6 +522,52 @@ export async function deleteAsset(
 
     return { ok: true };
   });
+}
+
+
+
+/** Extract only canonical internal media URLs; external/legacy URLs are ignored. */
+export function listingMediaAssetIdFromUrl(url: string): string | null {
+  if (!url.startsWith("/api/media/")) return null;
+  const match = /^\/api\/media\/([a-f0-9]{24})$/.exec(url);
+  return match?.[1] ?? null;
+}
+
+/**
+ * Delete B2 objects referenced by a listing's image rows. The caller must
+ * load those rows scoped to the listing before calling this function.
+ * Asset sidecars are revalidated inside deleteAsset under the asset mutex.
+ */
+export async function deleteListingMediaAssets(input: {
+  urls: string[];
+  listingId: string;
+  actorId: string | null;
+  actorType: AuditActorType;
+  ownerId?: string;
+}): Promise<{ ok: boolean; deleted: number; skipped: number; failed: number }> {
+  const ids = new Set<string>();
+  let skipped = 0;
+  for (const url of input.urls) {
+    const assetId = listingMediaAssetIdFromUrl(url);
+    if (assetId) ids.add(assetId);
+    else skipped += 1;
+    if (url.startsWith("/api/media/") && !assetId) {
+      return { ok: false, deleted: 0, skipped, failed: 1 };
+    }
+  }
+
+  let deleted = 0;
+  let failed = 0;
+  for (const assetId of ids) {
+    const result = await deleteAsset(assetId, input.actorId, {
+      actorType: input.actorType,
+      policy: input.ownerId ? "LISTING_OWNER" : "LISTING_ADMIN",
+      expectedEntityId: input.listingId,
+    });
+    if (result.ok) deleted += 1;
+    else failed += 1;
+  }
+  return { ok: failed === 0, deleted, skipped, failed };
 }
 
 export async function attachAsset(
