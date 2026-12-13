@@ -31,3 +31,22 @@ describe("listings page query parallelism contract", () => {
     expect(source).toContain("filterableAttrsPromise,");
   });
 });
+
+
+describe("public listings query boundaries", () => {
+  it("limits the public catalog to supply transaction types", () => {
+    const page = readFileSync("src/app/listings/page.tsx", "utf8");
+    expect(page).toContain("listingType: { in: [...SUPPLY_LISTING_TYPES] }");
+    expect(page).toContain("isSupplyListingType(normalizedTxKey)");
+    expect(page).toContain('{ in: [] }');
+    expect(page).not.toContain('{ key: "WANTED", label: "درخواست" }');
+    expect(page).toContain('{ key: "SERVICE_OFFER", label: "ارائه خدمت" }');
+  });
+
+  it("projects only the fields required by listing cards and the first image", () => {
+    const page = readFileSync("src/app/listings/page.tsx", "utf8");
+    expect(page).toContain("favoriteCount: true");
+    expect(page).toContain("select: { url: true }");
+    expect(page).not.toContain("include: {\n        brand:");
+  });
+});
