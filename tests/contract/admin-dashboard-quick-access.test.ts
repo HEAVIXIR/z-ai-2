@@ -28,7 +28,8 @@ describe("admin dashboard quick access", () => {
     expect(provider).toContain('fetch("/api/admin/navigation"');
     expect(sidebar).not.toContain('fetch("/api/admin/navigation"');
     expect(quickAccess).not.toContain('fetch("/api/admin/navigation"');
-    expect(layout).toContain("<AdminNavigationProvider initialNav={initialNav}>");
+    expect(layout).toContain("<AdminNavigationProvider initialNav={initialNav} initialError={initialNavError}>");
+    expect(provider).toContain("if (initialError)");
     expect(layout).toContain("</AdminNavigationProvider>");
     expect(layout).toContain("buildCanonicalAdminNavigation(access.permissions)");
   });
