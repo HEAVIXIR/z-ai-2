@@ -911,6 +911,35 @@ export default function NewListingWizard({
         return;
       }
 
+      // A replay can happen when the listing transaction committed but the
+      // browser lost the original response. Reconcile the durable ListingImage
+      // manifest before showing success; otherwise a prior B2 attachment failure
+      // would be silently hidden by the idempotent fast path.
+      if (data.idempotentReplay && !isDemandSubmission && data.id) {
+        const replayListingId = String(data.id);
+        setMediaRepairEntityId(replayListingId);
+        try {
+          const mediaResponse = await fetch(
+            `/api/listings/${encodeURIComponent(replayListingId)}/media`,
+            { method: "POST" },
+          );
+          const mediaResult = await mediaResponse.json().catch(() => ({}));
+          const pendingCount = Number(mediaResult.pendingCount) || 0;
+          if ((!mediaResponse.ok && mediaResponse.status !== 202) || pendingCount > 0) {
+            setMediaWarning(
+              `${pendingCount || 1} تصویر هنوز به آگهی متصل نشده است. آگهی ذخیره شده؛ بازیابی تصاویر را دوباره امتحان کنید.`,
+            );
+          } else {
+            setMediaRepairEntityId(null);
+            setMediaWarning(null);
+          }
+        } catch {
+          setMediaWarning(
+            "وضعیت اتصال تصاویر هنوز تأیید نشده است. آگهی ذخیره شده؛ بازیابی تصاویر را دوباره امتحان کنید.",
+          );
+        }
+      }
+
       if (selectedPlanCode !== "BASIC") {
         if (!paymentIdempotencyKeyRef.current) {
           paymentIdempotencyKeyRef.current = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
