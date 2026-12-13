@@ -14,10 +14,17 @@ describe("listing wizard loads transaction types independently", () => {
 
   it("starts a dedicated transaction-type request from the listing wizard", () => {
     expect(wizard).toContain('fetch("/api/transaction-types"');
-    // A successful empty array is authoritative and must clear the SSR seed.
-    // Malformed payloads fail closed and preserve SSR data.
-    expect(wizard).toContain("Array.isArray(data.types)");
-    expect(wizard).toContain("setTransactionTypes(data.types as TransactionTypeOption[])");
+    // The wizard delegates the authoritative-vs-preserve decision to the
+    // extracted pure function (src/lib/transaction-type-reconciliation.ts)
+    // so the wizard and unit tests share a single source of truth. A valid
+    // empty array (types: []) is authoritative and clears the SSR seed;
+    // only transport/HTTP/malformed failures preserve the seed.
+    expect(wizard).toContain("reconcileTransactionTypesFromResponse");
+    expect(wizard).toContain("result.authoritative");
+    expect(wizard).toContain("setTransactionTypes(result.types)");
+    // The old inline logic must not exist in the wizard (it lives in the lib).
+    expect(wizard).not.toContain("Array.isArray(data.types)");
+    expect(wizard).not.toContain("setTransactionTypes(data.types as TransactionTypeOption[])");
     expect(wizard).not.toContain("if (received.length > 0)");
     expect(wizard).toContain("if (!transactionType || !transactionTypes) return;");
     expect(wizard).toContain("!transactionTypes.some((t) => t.key === transactionType)");
