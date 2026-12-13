@@ -371,15 +371,16 @@ export default function NewListingWizard({
           signal: controller.signal,
         });
         if (!res.ok) throw new Error("transaction types unavailable");
-        const data = (await res.json()) as { types?: TransactionTypeOption[] };
+        const data = (await res.json()) as { types?: unknown };
         if (!alive) return;
-        const received = data.types ?? [];
-        // Only reconcile with a non-empty DB response. An empty response
-        // likely indicates a service issue; keep SSR/seed data and let the
-        // server validate at submit time.
-        if (received.length > 0) {
-          setTransactionTypes(received);
+        // A successful empty array is authoritative: admins may deactivate
+        // every transaction type. Preserve SSR/seed data only for transport,
+        // HTTP, or malformed-payload failures — never override a valid DB
+        // response based on its length.
+        if (!Array.isArray(data.types)) {
+          throw new Error("invalid transaction types payload");
         }
+        setTransactionTypes(data.types as TransactionTypeOption[]);
       } catch {
         // Keep SSR/seed data on failure — the server validates at submit time.
         if (alive && taxonomyRetryKey > 0) setTransactionTypes([]);
@@ -398,7 +399,7 @@ export default function NewListingWizard({
   // The server validates at submit time regardless, but this prevents a
   // confusing UX where the user advances with a type that no longer exists.
   useEffect(() => {
-    if (!transactionType || !transactionTypes || transactionTypes.length === 0) return;
+    if (!transactionType || !transactionTypes) return;
     if (!transactionTypes.some((t) => t.key === transactionType)) {
       setTransactionType("");
     }
