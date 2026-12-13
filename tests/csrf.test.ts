@@ -77,6 +77,7 @@ describe("checkCsrf", () => {
   it("does not enable branch Preview origins in Production", () => {
     process.env.NODE_ENV = "production";
     process.env.HEAVIX_ENV = "production";
+    delete process.env.VERCEL_ENV;
     process.env.NEXT_PUBLIC_SITE_URL = "https://heavix.ir";
     const origin = "https://b5668384-heavix-preview.heavixir.workers.dev";
     const req = new Request(`${origin}/api/auth/login`, {
