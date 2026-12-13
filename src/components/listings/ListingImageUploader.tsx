@@ -34,6 +34,8 @@ export default function ListingImageUploader({
   entityType = "Listing",
 }: Props) {
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const uploadedAssetsRef = useRef<UploadedMediaAsset[]>([]);
+  const [removingImageUrl, setRemovingImageUrl] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState({ completed: 0, total: 0 });
   const [error, setError] = useState<string | null>(null);
@@ -182,7 +184,8 @@ export default function ListingImageUploader({
 
       if (uploaded.length) {
         onChange([...images, ...uploaded].slice(0, maxImages));
-        onAssetsChange?.(uploadedAssets);
+        uploadedAssetsRef.current = [...uploadedAssetsRef.current, ...uploadedAssets];
+        onAssetsChange?.(uploadedAssetsRef.current);
       }
 
       if (hasFailure) {
@@ -206,6 +209,30 @@ export default function ListingImageUploader({
       setUploading(false);
       onUploadingChange?.(false);
       if (inputRef.current) inputRef.current.value = "";
+    }
+  };
+
+  const removeImage = async (imageUrl: string, index: number) => {
+    if (uploading || removingImageUrl) return;
+    setError(null);
+    setRemovingImageUrl(imageUrl);
+    try {
+      const pathname = new URL(imageUrl, window.location.origin).pathname;
+      const match = /^\/api\/media\/([a-f0-9]{24})$/.exec(pathname);
+      if (match) {
+        const response = await fetch(`/api/media/${match[1]}`, { method: "DELETE" });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok) {
+          throw new Error(payload?.error ?? "حذف تصویر از فضای ذخیره‌سازی ناموفق بود.");
+        }
+        uploadedAssetsRef.current = uploadedAssetsRef.current.filter((asset) => asset.assetId !== match[1]);
+        onAssetsChange?.(uploadedAssetsRef.current);
+      }
+      onChange(images.filter((_, itemIndex) => itemIndex !== index));
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : "حذف تصویر ناموفق بود.");
+    } finally {
+      setRemovingImageUrl(null);
     }
   };
 
@@ -298,8 +325,8 @@ export default function ListingImageUploader({
               <button
                 type="button"
                 aria-label={`حذف تصویر ${index + 1}`}
-                disabled={uploading}
-                onClick={() => onChange(images.filter((_, itemIndex) => itemIndex !== index))}
+                disabled={uploading || removingImageUrl !== null}
+                onClick={() => void removeImage(imageUrl, index)}
                 className="absolute left-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-black/75 text-white/80 transition hover:bg-red-500 hover:text-white disabled:opacity-50"
               >
                 <X className="h-3.5 w-3.5" />

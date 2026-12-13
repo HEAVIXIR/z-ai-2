@@ -74,6 +74,8 @@ import { putB2MediaObject } from "@/lib/b2-media-storage";
 import {
   attachAsset,
   deleteAsset,
+  deleteListingMediaAssets,
+  listingMediaAssetIdFromUrl,
   getAsset,
   getAssetReadUrl,
   listAssets,
@@ -339,4 +341,125 @@ describe("B2 sidecar integrity", () => {
       );
       expect(await getAsset(id)).toBeNull();
     });
+});
+
+
+describe("listing-scoped B2 media cleanup", () => {
+  it("extracts only canonical internal media asset URLs", () => {
+    expect(listingMediaAssetIdFromUrl("/api/media/" + "a".repeat(24))).toBe("a".repeat(24));
+    expect(listingMediaAssetIdFromUrl("https://cdn.example/image.png")).toBeNull();
+    expect(listingMediaAssetIdFromUrl("/api/media/not-an-id")).toBeNull();
+    expect(listingMediaAssetIdFromUrl("/api/media/" + "A".repeat(24))).toBeNull();
+    expect(listingMediaAssetIdFromUrl("/api/media/" + "a".repeat(24) + "?x=1")).toBeNull();
+  });
+
+  it("deletes only an attached private asset owned by the seller and bound to that listing", async () => {
+    const uploaded = await uploadAsset({
+      file: Buffer.from("seller listing image"),
+      uploadedBy: "seller_listing_owner",
+      entityType: "Listing",
+      visibility: "PRIVATE",
+      actorType: "USER",
+    });
+    const attached = await attachAsset(uploaded.asset!.id, "Listing", "listing_owned", "seller_listing_owner");
+    expect(attached.ok).toBe(true);
+
+    const denied = await deleteListingMediaAssets({
+      urls: [uploaded.asset!.url],
+      listingId: "listing_other",
+      actorId: "seller_listing_owner",
+      actorType: "USER",
+      ownerId: "seller_listing_owner",
+    });
+    expect(denied.ok).toBe(false);
+    expect(await getAsset(uploaded.asset!.id)).not.toBeNull();
+
+    const removed = await deleteListingMediaAssets({
+      urls: [uploaded.asset!.url, uploaded.asset!.url],
+      listingId: "listing_owned",
+      actorId: "seller_listing_owner",
+      actorType: "USER",
+      ownerId: "seller_listing_owner",
+    });
+    expect(removed).toMatchObject({ ok: true, deleted: 1, failed: 0 });
+    expect(await getAsset(uploaded.asset!.id)).toBeNull();
+  });
+
+  it("allows admin cleanup of a public ACTIVE asset only when its Listing binding matches", async () => {
+    const uploaded = await uploadAsset({
+      file: Buffer.from("admin listing image"),
+      uploadedBy: "admin_listing_owner",
+      actorType: "ADMIN",
+      entityType: "Listing",
+      entityId: "listing_admin",
+    });
+    expect(uploaded.asset?.status).toBe("ACTIVE");
+
+    const denied = await deleteListingMediaAssets({
+      urls: [uploaded.asset!.url],
+      listingId: "listing_other",
+      actorId: "admin_listing_owner",
+      actorType: "ADMIN",
+    });
+    expect(denied.ok).toBe(false);
+    expect(await getAsset(uploaded.asset!.id)).not.toBeNull();
+
+    const removed = await deleteListingMediaAssets({
+      urls: [uploaded.asset!.url],
+      listingId: "listing_admin",
+      actorId: "admin_listing_owner",
+      actorType: "ADMIN",
+    });
+    expect(removed).toMatchObject({ ok: true, deleted: 1, failed: 0 });
+    expect(await getAsset(uploaded.asset!.id)).toBeNull();
+  });
+
+  it("cleans a public admin upload after it is attached to a listing", async () => {
+    const uploaded = await uploadAsset({
+      file: Buffer.from("admin uploaded listing image"),
+      uploadedBy: "admin_attach",
+      actorType: "ADMIN",
+    });
+    const attached = await attachAsset(
+      uploaded.asset!.id,
+      "Listing",
+      "listing_admin_attached",
+      "admin_attach",
+      "ADMIN",
+    );
+    expect(attached.ok).toBe(true);
+    expect(attached.asset?.status).toBe("ATTACHED");
+    expect(attached.asset?.visibility).toBe("PUBLIC");
+
+    const removed = await deleteListingMediaAssets({
+      urls: [uploaded.asset!.url],
+      listingId: "listing_admin_attached",
+      actorId: "admin_attach",
+      actorType: "ADMIN",
+    });
+    expect(removed).toMatchObject({ ok: true, deleted: 1, failed: 0 });
+    expect(await getAsset(uploaded.asset!.id)).toBeNull();
+  });
+
+  it("treats a previously deleted listing asset as successful on retry", async () => {
+    const first = await uploadAsset({
+      file: Buffer.from("retry image"),
+      uploadedBy: "admin_retry",
+      actorType: "ADMIN",
+      entityType: "Listing",
+      entityId: "listing_retry",
+    });
+    const input = {
+      urls: [first.asset!.url],
+      listingId: "listing_retry",
+      actorId: "admin_retry",
+      actorType: "ADMIN" as const,
+    };
+    expect((await deleteListingMediaAssets(input)).ok).toBe(true);
+    expect(await deleteListingMediaAssets(input)).toMatchObject({
+      ok: true,
+      deleted: 1,
+      failed: 0,
+    });
+  });
 });

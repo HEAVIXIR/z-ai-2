@@ -283,7 +283,9 @@ export async function getB2MediaObject(key: string): Promise<Uint8Array> {
 }
 
 export async function deleteB2MediaObject(key: string): Promise<void> {
-  await signedRequest("DELETE", key);
+  // S3 DELETE is idempotent; tolerate an already-removed object so a retry
+  // can finish deleting its metadata sidecar after a partial prior attempt.
+  await signedRequest("DELETE", key, { allowNotFound: true });
 }
 
 /** Copy a staged object to its final key within the same private bucket. */
