@@ -303,7 +303,7 @@ export default async function HomePage() {
         description: c.description,
         listingCount: getCategoryListingCount(c.id),
       }));
-    }),
+    }, []),
     withHomepageFallback("brand.trusted", async () => {
       const [displayBrands, featuredBrands] = await Promise.all([
         withHomepageFallback("brand.display-ids", getCachedBrandDisplayIds, []),
@@ -317,7 +317,7 @@ export default async function HomePage() {
         ...featuredBrands.filter((b) => !explicitDisplayIds.has(b.id)).map((b) => b.id),
       ]));
       return ids.length ? await withHomepageFallback("brand.trusted-by-ids", () => getCachedTrustedBrands(ids), []) : [];
-    }),
+    }, []),
     withHomepageFallback("stats.active", () => getActiveStats({ listings: activeListings, brands: brandCount, categories: categoryCount }), []),
     heroCardListingIds.length > 0
       ? withHomepageFallback("listing.hero-cards", () => getCachedHeroCardHomepageRows(heroCardListingIds), [])
