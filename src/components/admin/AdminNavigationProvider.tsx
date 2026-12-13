@@ -55,19 +55,35 @@ export function useAdminNavigation() {
  */
 export default function AdminNavigationProvider({
   children,
+  initialNav = null,
+  initialError = null,
 }: {
   children: ReactNode;
+  initialNav?: AdminNavResponse | null;
+  initialError?: string | null;
 }) {
-  const [nav, setNav] = useState<AdminNavResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [nav, setNav] = useState<AdminNavResponse | null>(initialNav);
+  const [loading, setLoading] = useState(!initialNav && !initialError);
+  const [error, setError] = useState<string | null>(initialError);
 
   useEffect(() => {
+    // The server already knows when the authenticated ADMIN role lacks the
+    // navigation grant. Do not issue a guaranteed-403 API request or leave
+    // the sidebar in a loading state while repeating the same RBAC lookup.
+    if (initialError) {
+      setLoading(false);
+      setError(initialError);
+      return;
+    }
+
     let active = true;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 8_000);
 
     fetch("/api/admin/navigation", {
       credentials: "include",
       cache: "no-store",
+      signal: controller.signal,
     })
       .then(async (response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -83,18 +99,28 @@ export default function AdminNavigationProvider({
           throw new Error("Invalid navigation response");
         }
         setNav(payload.data as AdminNavResponse);
+        setError(null);
       })
-      .catch(() => {
-        if (active) setError("بارگذاری منوی کنترل پنل ناموفق بود.");
+      .catch((error: unknown) => {
+        if (!active) return;
+        const message = error instanceof Error ? error.message : "";
+        setError(
+          message.includes("HTTP 403")
+            ? "مجوز admin.navigation.read برای این حساب فعال نیست. دسترسی‌های نقش مدیر باید با Seed استاندارد RBAC همگام شود."
+            : "بارگذاری منوی کنترل پنل ناموفق بود؛ دوباره تلاش کنید.",
+        );
       })
       .finally(() => {
+        window.clearTimeout(timeout);
         if (active) setLoading(false);
       });
 
     return () => {
       active = false;
+      controller.abort();
+      window.clearTimeout(timeout);
     };
-  }, []);
+  }, [initialNav, initialError]);
 
   return (
     <AdminNavigationContext.Provider value={{ nav, loading, error }}>

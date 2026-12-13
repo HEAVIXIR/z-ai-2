@@ -6,6 +6,7 @@ import LogoutButton from "./LogoutButton";
 import AdminSidebarNav from "@/components/admin/AdminSidebarNav";
 import AdminNavigationProvider from "@/components/admin/AdminNavigationProvider";
 import { ReactQueryProvider } from "@/components/admin/react-query-provider";
+import { buildCanonicalAdminNavigation } from "@/lib/admin/navigation-defaults";
 
 /* =========================================================
    ADMIN LAYOUT — Aria-style RTL sidebar + topbar.
@@ -31,10 +32,17 @@ export default async function AdminLayout({
   const access = await getCurrentUserWithAdminAccess();
   if (!access) redirect("/login");
   if (!access.isAdmin) redirect("/dashboard");
+  const hasNavigationRead = access.permissions.includes("admin.navigation.read");
+  const initialNav = hasNavigationRead
+    ? buildCanonicalAdminNavigation(access.permissions)
+    : null;
+  const initialNavError = hasNavigationRead
+    ? null
+    : "مجوز admin.navigation.read برای این حساب فعال نیست. دسترسی‌های نقش مدیر باید با Seed استاندارد RBAC همگام شود.";
 
   return (
     <ReactQueryProvider>
-      <AdminNavigationProvider>
+      <AdminNavigationProvider initialNav={initialNav} initialError={initialNavError}>
       <div
         dir="rtl"
         className="min-h-screen bg-zinc-100 text-zinc-900"

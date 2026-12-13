@@ -69,6 +69,23 @@ const getCachedAdminNavigationRows = unstable_cache(
   { revalidate: 60, tags: ["admin:navigation"] },
 );
 
+async function withNavigationReadTimeout<T>(
+  task: Promise<T>,
+  timeoutMs: number,
+): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      task,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function GET(req?: Request) {
   const requestId = req?.headers.get("cf-ray") || crypto.randomUUID();
   const requestStartedAt = Date.now();
@@ -95,7 +112,20 @@ export async function GET(req?: Request) {
   // administrator decision; a missing row is a seed gap and may use canonical
   // defaults. This repairs partial seeds without resurrecting disabled items.
   const navigationQueryStartedAt = Date.now();
-  const [storedGroups, storedStandalone] = await getCachedAdminNavigationRows();
+  let storedRows: Awaited<ReturnType<typeof getCachedAdminNavigationRows>> | null = null;
+  let navigationFallbackReason: "timeout" | "query-error" | null = null;
+  try {
+    storedRows = await withNavigationReadTimeout(getCachedAdminNavigationRows(), 1_200);
+    if (!storedRows) navigationFallbackReason = "timeout";
+  } catch (error) {
+    navigationFallbackReason = "query-error";
+    console.error("[HEAVIX_ADMIN_NAV_READ_FAILED]", {
+      requestId,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+  }
+  const storedGroups = storedRows?.[0] ?? [];
+  const storedStandalone = storedRows?.[1] ?? [];
   timings.navigationQueryMs = Date.now() - navigationQueryStartedAt;
 
   type NavigationItem = {
@@ -263,7 +293,11 @@ export async function GET(req?: Request) {
         groups: resultGroups,
         standalone: resultStandalone,
         mode: "rbac",
-        source: hasStoredNavigation ? "merged-database-canonical" : "canonical-defaults",
+        source: navigationFallbackReason
+          ? `canonical-defaults-${navigationFallbackReason}`
+          : hasStoredNavigation
+            ? "merged-database-canonical"
+            : "canonical-defaults",
       },
     },
     {
