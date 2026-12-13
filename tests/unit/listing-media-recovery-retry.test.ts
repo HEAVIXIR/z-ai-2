@@ -277,6 +277,13 @@ describe("listing creation wizard media recovery wiring", () => {
     expect(wizard).toContain("result.pendingCount");
     expect(wizard).toContain("retryMediaAttachment");
   });
+
+  it("reconciles listing media on an idempotent replay before reporting success", () => {
+    expect(wizard).toContain("if (data.idempotentReplay && !isDemandSubmission && data.id)");
+    expect(wizard).toContain('`/api/listings/${encodeURIComponent(replayListingId)}/media`');
+    expect(wizard).toContain("const pendingCount = Number(mediaResult.pendingCount) || 0");
+    expect(wizard).toContain("setMediaRepairEntityId(null)");
+  });
 });
 
 
