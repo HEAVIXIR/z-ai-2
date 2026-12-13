@@ -99,10 +99,13 @@ export default async function NewListingPage({
       : Promise.resolve(null),
   ]);
   // Fall back to the canonical seed when the prefetch timed out or failed.
-  // This keeps Step 1 usable within the <2s target on cold Worker isolates
-  // while the wizard reconciles the active list after hydration without blocking
-  // the first paint. The background request is intentionally retained so
-  // database deactivations override the seed.
+  // This targets sub-2s Step 1 readiness on warm Worker isolates; cold-start
+  // timing varies with isolate initialisation and has been observed between
+  // ~1.9s (warm) and ~3.4s (freshly deployed). The seed is a best-effort
+  // fast path, not a guarantee. After hydration, the wizard reconciles the
+  // active list against the database without blocking the first paint; the
+  // background request is intentionally retained so admin deactivations
+  // override the seed.
   const initialTransactionTypes = prefetchedTransactionTypes ?? STATIC_TRANSACTION_TYPE_SEED;
   // Resolve the submitted path from the same cached taxonomy payload used to
   // render Step 2. A second DB query here could exceed the soft timeout and
