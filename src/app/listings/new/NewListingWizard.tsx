@@ -378,6 +378,8 @@ export default function NewListingWizard({
         // and clears the SSR seed; only transport/HTTP/malformed failures
         // preserve the seed.
         const data = res.ok ? await res.json().catch(() => null) : null;
+        // The effect may have been cleaned up while the response body was read.
+        if (!alive) return;
         const result = reconcileTransactionTypesFromResponse(
           data !== null ? { ok: res.ok, data } : null,
         );
