@@ -19,6 +19,7 @@ import { toFa, toEnDigits } from "@/lib/format";
 import { isRequestTransactionType, minImagesForTransactionType } from "@/lib/transaction-type-routing";
 import { BRAND_STATUS_LABELS } from "@/lib/brand-labels";
 import type { ListingTaxonomyPayload } from "@/lib/listing-taxonomy";
+import { reconcileTransactionTypesFromResponse } from "@/lib/transaction-type-reconciliation";
 import {
   ArrowRight,
   ArrowLeft,
@@ -370,17 +371,19 @@ export default function NewListingWizard({
           cache: "default",
           signal: controller.signal,
         });
-        if (!res.ok) throw new Error("transaction types unavailable");
-        const data = (await res.json()) as { types?: unknown };
         if (!alive) return;
-        // A successful empty array is authoritative: admins may deactivate
-        // every transaction type. Preserve SSR/seed data only for transport,
-        // HTTP, or malformed-payload failures — never override a valid DB
-        // response based on its length.
-        if (!Array.isArray(data.types)) {
-          throw new Error("invalid transaction types payload");
+        // Delegate the authoritative-vs-preserve decision to the extracted
+        // pure function so the wizard and the unit tests share a single
+        // source of truth. A valid empty array (types: []) is authoritative
+        // and clears the SSR seed; only transport/HTTP/malformed failures
+        // preserve the seed.
+        const data = res.ok ? await res.json().catch(() => null) : null;
+        const result = reconcileTransactionTypesFromResponse(
+          data !== null ? { ok: res.ok, data } : null,
+        );
+        if (result.authoritative) {
+          setTransactionTypes(result.types);
         }
-        setTransactionTypes(data.types as TransactionTypeOption[]);
       } catch {
         // Keep SSR/seed data on failure — the server validates at submit time.
         if (alive && taxonomyRetryKey > 0) setTransactionTypes([]);
