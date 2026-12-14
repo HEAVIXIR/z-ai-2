@@ -541,7 +541,12 @@ async function main(): Promise<void> {
     if (listingId) {
       await attemptCleanup("ListingImage cleanup", () => prisma.listingImage.deleteMany({ where: { listingId: listingId! } }));
       await attemptCleanup("quota usage cleanup", () => prisma.listingQuotaUsage.deleteMany({ where: { listingId: listingId! } }));
+      await attemptCleanup("analytics event cleanup", () => prisma.analyticsEvent.deleteMany({ where: { listingId: listingId! } }));
       await attemptCleanup("Listing cleanup", () => prisma.listing.deleteMany({ where: { id: listingId! } }));
+    }
+    const auditEntityIds = [listingId, assetId].filter((id): id is string => Boolean(id));
+    if (auditEntityIds.length > 0) {
+      await attemptCleanup("audit receipt cleanup", () => prisma.auditLog.deleteMany({ where: { entityId: { in: auditEntityIds } } }));
     }
     if (createdSessionHashes.length > 0) {
       await attemptCleanup("session cleanup", () => prisma.session.deleteMany({ where: { token: { in: createdSessionHashes } } }));
