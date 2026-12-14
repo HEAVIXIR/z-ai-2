@@ -523,35 +523,69 @@ async function main(): Promise<void> {
       }
     };
 
-    // Attempt every independent cleanup even when B2 or one DB delete fails.
+    // Do not remove the database ownership trail if B2 deletion fails.
+    // Keeping the Listing + ListingImage + taxonomy fixtures makes the exact
+    // asset/listing pair recoverable for a later cleanup retry.
+    let b2CleanupSucceeded = !assetId;
     if (assetId && cleanupAdminId) {
-      await attemptCleanup("B2 asset cleanup", async () => {
-        const asset = await getAsset(assetId!);
+      try {
+        const asset = await getAsset(assetId);
         const deleted = asset?.status === "ATTACHED" && listingId
-          ? await deleteAsset(assetId!, cleanupAdminId, {
+          ? await deleteAsset(assetId, cleanupAdminId, {
               actorType: "ADMIN",
               policy: "LISTING_ADMIN",
               expectedEntityId: listingId,
             })
-          : await deleteAsset(assetId!, cleanupAdminId);
+          : await deleteAsset(assetId, cleanupAdminId);
         if (!deleted.ok) throw new Error(deleted.error ?? "unknown media deletion error");
-      });
+        b2CleanupSucceeded = true;
+      } catch (error) {
+        b2CleanupSucceeded = false;
+        cleanupErrors.push(new Error(
+          `B2 asset cleanup (assetId=${assetId}, listingId=${listingId ?? "not-created"}): ${error instanceof Error ? error.message : String(error)}`,
+        ));
+      }
     }
 
-    if (listingId) {
-      await attemptCleanup("ListingImage cleanup", () => prisma.listingImage.deleteMany({ where: { listingId: listingId! } }));
-      await attemptCleanup("quota usage cleanup", () => prisma.listingQuotaUsage.deleteMany({ where: { listingId: listingId! } }));
-      await attemptCleanup("analytics event cleanup", () => prisma.analyticsEvent.deleteMany({ where: { listingId: listingId! } }));
-      await attemptCleanup("Listing cleanup", () => prisma.listing.deleteMany({ where: { id: listingId! } }));
+    let listingCleanupSucceeded = !listingId;
+    if (listingId && b2CleanupSucceeded) {
+      try {
+        const auditEntityIds = [listingId, assetId].filter((id): id is string => Boolean(id));
+        await prisma.$transaction(async (tx) => {
+          await tx.listingImage.deleteMany({ where: { listingId: listingId! } });
+          await tx.listingQuotaUsage.deleteMany({ where: { listingId: listingId! } });
+          await tx.analyticsEvent.deleteMany({ where: { listingId: listingId! } });
+          if (auditEntityIds.length > 0) {
+            await tx.auditLog.deleteMany({ where: { entityId: { in: auditEntityIds } } });
+          }
+          await tx.listing.deleteMany({ where: { id: listingId! } });
+        });
+        listingCleanupSucceeded = true;
+      } catch (error) {
+        cleanupErrors.push(new Error(
+          `listing graph cleanup (listingId=${listingId}, assetId=${assetId ?? "none"}): ${error instanceof Error ? error.message : String(error)}`,
+        ));
+      }
+    } else if (listingId && !b2CleanupSucceeded) {
+      cleanupErrors.push(new Error(
+        `listing graph retained for safe retry because B2 cleanup failed (listingId=${listingId}, assetId=${assetId ?? "none"})`,
+      ));
     }
-    const auditEntityIds = [listingId, assetId].filter((id): id is string => Boolean(id));
-    if (auditEntityIds.length > 0) {
-      await attemptCleanup("audit receipt cleanup", () => prisma.auditLog.deleteMany({ where: { entityId: { in: auditEntityIds } } }));
+
+    // If upload succeeded but listing creation did not, remove the B2 audit
+    // receipt only after the standalone asset itself was deleted.
+    if (!listingId && assetId && b2CleanupSucceeded) {
+      await attemptCleanup("asset audit receipt cleanup", () =>
+        prisma.auditLog.deleteMany({ where: { entityId: assetId! } }),
+      );
     }
     if (createdSessionHashes.length > 0) {
       await attemptCleanup("session cleanup", () => prisma.session.deleteMany({ where: { token: { in: createdSessionHashes } } }));
     }
 
+    // Keep taxonomy/location fixtures if the listing graph was retained after
+    // a failed B2 or database cleanup; deleting them would break retryability.
+    if (listingCleanupSucceeded) {
     // Remove only fixture rows created by this invocation, in FK-safe order.
     if (createdFixtureIds.categoryAttributeId) {
       await attemptCleanup("category attribute fixture cleanup", () => prisma.categoryAttribute.deleteMany({ where: { id: createdFixtureIds.categoryAttributeId! } }));
@@ -576,6 +610,7 @@ async function main(): Promise<void> {
     }
     if (createdFixtureIds.subscriptionPlanId) {
       await attemptCleanup("BASIC plan fixture cleanup", () => prisma.subscriptionPlan.deleteMany({ where: { id: createdFixtureIds.subscriptionPlanId! } }));
+    }
     }
 
     if (cleanupErrors.length > 0) {
