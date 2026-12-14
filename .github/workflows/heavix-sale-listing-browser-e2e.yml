@@ -52,6 +52,7 @@ jobs:
        contains(fromJSON('["test/sale-listing-browser-acceptance-2026-12-13","test/sale-listing-steps-5-8-acceptance-2026-12-14"]'), github.event.pull_request.head.ref) &&
        github.event.pull_request.base.ref == 'integration/preview-readiness-workerd-2026-11-15') ||
       github.ref == 'refs/heads/test/sale-listing-browser-acceptance-2026-12-13' ||
+      github.ref == 'refs/heads/test/sale-listing-steps-5-8-acceptance-2026-12-14' ||
       github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
     environment: b2-media-isolated-test
     runs-on: ubuntu-24.04
