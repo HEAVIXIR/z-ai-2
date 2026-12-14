@@ -209,7 +209,7 @@ async function runSaleWizardCategoryAndDetailsUi(
   page: PageLike,
   input: { rootName: string; childName: string; leafName: string; title: string },
 ): Promise<{ ok: boolean; detail: string }> {
-  return page.evaluate<typeof input, { ok: boolean; detail: string }>(`(async (fixture) => {
+  const browserScript = `(async () => {\n    const fixture = ${JSON.stringify(input)};
     const pause = () => new Promise(resolve => window.setTimeout(resolve, 100));
     const waitFor = async (predicate, label) => {
       for (let attempt = 0; attempt < 180; attempt++) {
@@ -266,7 +266,8 @@ async function runSaleWizardCategoryAndDetailsUi(
           "; body=" + (document.body?.innerText ?? "").slice(0, 1000),
       };
     }
-  })`, input);
+  })()`;
+  return page.evaluate<null, { ok: boolean; detail: string }>(browserScript, null);
 }
 
 /* ── Main acceptance flow ── */
