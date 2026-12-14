@@ -259,21 +259,38 @@ async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; de
       if (!catalogRoot || !serviceRoot) throw new Error("isolated catalog/service taxonomy fixtures are missing");
       await waitFor(() => {
         const picker = document.querySelector('[data-testid="category-picker"]');
-        return !!picker && Array.from(picker.querySelectorAll("button[data-category-name]"))
-          .some(item => item.getAttribute("data-category-name") === catalogRoot.name);
-      }, "hydrated cascading category picker root button");
+        return !!picker && picker.getAttribute("data-hydrated") === "true" &&
+          Array.from(picker.querySelectorAll('a[data-category-name]'))
+            .some(item => item.getAttribute("data-category-name") === catalogRoot.name);
+      }, "hydrated cascading category picker root link");
       const picker = document.querySelector('[data-testid="category-picker"]');
-      const rootButton = picker
-        ? Array.from(picker.querySelectorAll("button[data-category-name]")).find(item => item.getAttribute("data-category-name") === catalogRoot.name)
+      const rootLink = picker
+        ? Array.from(picker.querySelectorAll('a[data-category-name]')).find(item => item.getAttribute("data-category-name") === catalogRoot.name)
         : null;
-      if (!rootButton) throw new Error("marketplace root is not rendered after category picker hydration: " + catalogRoot.name);
-      rootButton.click();
-      await waitFor(() => document.body.innerText.includes(catalogRoot.name), "selected marketplace root");
+      if (!rootLink) throw new Error("marketplace root link is not rendered after category picker hydration: " + catalogRoot.name);
+      rootLink.click();
+
+      // The real picker renders anchors, not buttons. Walk the actual cascading
+      // levels until a terminal category is selected; do not assume every
+      // canonical CATALOG root is itself a leaf.
+      for (let level = 0; level < 6; level++) {
+        await waitFor(() => !document.body.innerText.includes("در حال دریافت سطح بعدی"), "category child request to settle");
+        const nextStep = document.querySelector('button[name="step"]');
+        if (nextStep && !nextStep.disabled) break;
+        const sections = picker ? Array.from(picker.querySelectorAll("section")) : [];
+        const lastSection = sections[sections.length - 1];
+        const childLink = lastSection?.querySelector('a[data-category-name]');
+        if (!childLink) {
+          throw new Error("category picker has no selectable child at level " + (level + 2) +
+            "; selected path: " + (picker?.innerText ?? "").replace(/\\s+/g, " ").trim());
+        }
+        childLink.click();
+      }
       await waitFor(() => {
         const nextStep = document.querySelector('button[name="step"]');
         return !!nextStep && !nextStep.disabled;
       }, "terminal category selected and next step enabled");
-      return { ok: true, detail: "Catalog root selected: " + catalogRoot.name };
+      return { ok: true, detail: "Catalog root selected: " + catalogRoot.name + " → terminal category" };
     } catch (error) { return { ok: false, detail: error instanceof Error ? error.message : String(error) }; }
   })()`, null);
   if (!categoryStep.ok) return categoryStep;
