@@ -155,7 +155,12 @@ describe("Listing wizard server-render boundary", () => {
     const wizard = read("src/app/listings/new/NewListingWizard.tsx");
     expect(wizard).toContain('setTimeout(() => controller.abort(), 10_000)');
     expect(wizard).toContain('fetch("/api/transaction-types"');
-    expect(wizard).toContain("setTransactionTypes(data.types ?? [])");
+    // The wizard delegates to the extracted pure function — no duplicate logic.
+    expect(wizard).toContain("reconcileTransactionTypesFromResponse");
+    expect(wizard).toContain("result.authoritative");
+    expect(wizard).not.toContain("Array.isArray(data.types)");
+    expect(wizard).not.toContain("setTransactionTypes(data.types as TransactionTypeOption[])");
+    expect(wizard).not.toContain("if (received.length > 0)");
     expect(wizard).toContain("setTaxonomyRetryKey((current) => current + 1)");
   });
 });
@@ -165,11 +170,24 @@ describe("listing Step 1 bounded transaction prefetch", () => {
   it("server-prefetches transaction types with a strict timeout and keeps taxonomy deferred", () => {
     const page = read("src/app/listings/new/page.tsx");
     const wizard = read("src/app/listings/new/NewListingWizard.tsx");
-    expect(page).toContain("const SERVER_PREFETCH_TIMEOUT_MS = 1_800;");
+    expect(page).toContain("const SERVER_PREFETCH_TIMEOUT_MS = 1_200;");
     expect(page).toContain("getActiveTransactionTypes().catch");
     expect(page).toContain("SERVER_PREFETCH_TIMEOUT_MS");
     expect(page).toContain("wantsCategoryStep");
+    // Canonical seed fallback eliminates the 5s client-side waterfall:
+    // when the prefetch times out, the wizard receives the seed (7 canonical
+    // HBR V1.1 types) instead of null; hydration then reconciles the list
+    // against the database without blocking the initial picker render.
+    expect(page).toContain("STATIC_TRANSACTION_TYPE_SEED");
+    expect(page).toContain("?? STATIC_TRANSACTION_TYPE_SEED");
     expect(wizard).toContain('fetch("/api/transaction-types"');
-    expect(wizard).toContain("if (initialTransactionTypes && initialTransactionTypes.length > 0");
+    // Background reconciliation: the wizard always fires a non-blocking fetch
+    // after hydration to respect admin deactivations. The early-return
+    // short-circuit that previously skipped the fetch when SSR data was
+    // present is intentionally removed — the DB is the authority on active
+    // status, not the static seed.
+    expect(wizard).toContain("background reconciliation");
+    expect(wizard).not.toContain("initialTransactionTypes && initialTransactionTypes.length > 0 && taxonomyRetryKey === 0) return");
   });
 });
+

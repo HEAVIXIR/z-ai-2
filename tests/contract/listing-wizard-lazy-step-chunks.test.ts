@@ -12,7 +12,12 @@ describe("listing wizard first-step bundle and server prefetch", () => {
     expect(route).toContain("getActiveTransactionTypes()");
     expect(route).toContain("initialTransactionTypes={initialTransactionTypes}");
     expect(route).toContain("initialStep={initialStep}");
-    expect(route).toContain("SERVER_PREFETCH_TIMEOUT_MS = 1_800");
+    expect(route).toContain("SERVER_PREFETCH_TIMEOUT_MS = 1_200");
+    // Canonical seed keeps the first SSR render usable when the bounded
+    // prefetch times out. After hydration, the wizard still performs a
+    // non-blocking /api/transaction-types reconciliation against active DB state.
+    expect(route).toContain("STATIC_TRANSACTION_TYPE_SEED");
+    expect(route).toContain("?? STATIC_TRANSACTION_TYPE_SEED");
     expect(route).toContain("withSoftTimeout(");
   });
 
@@ -34,3 +39,4 @@ describe("listing wizard first-step bundle and server prefetch", () => {
     expect(wizard).toContain("types={transactionTypes}");
   });
 });
+

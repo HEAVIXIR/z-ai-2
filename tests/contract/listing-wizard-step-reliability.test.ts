@@ -37,10 +37,15 @@ describe("Listing wizard eight-step source contract", () => {
   });
 
   it("bounds server-side prefetch so a slow database cannot block the first step indefinitely", () => {
-    expect(route).toContain("SERVER_PREFETCH_TIMEOUT_MS = 1_800");
+    expect(route).toContain("SERVER_PREFETCH_TIMEOUT_MS = 1_200");
     expect(route).toContain("withSoftTimeout(");
     expect(route).toContain("Promise.race([");
     expect(route).toContain("clearTimeout(timeout)");
+    // Canonical seed fallback: when the prefetch times out on a cold Worker
+    // isolate, the wizard receives the seed instead of null, eliminating the
+    // redundant client-side /api/transaction-types fetch (5s waterfall).
+    expect(route).toContain("STATIC_TRANSACTION_TYPE_SEED");
+    expect(route).toContain("?? STATIC_TRANSACTION_TYPE_SEED");
   });
 
   it("uses industrial marketplace language rather than machine-only wording", () => {
@@ -150,3 +155,4 @@ describe("city-aware map and model catalog fallback", () => {
     expect(uploadRoute).toContain("خطای داخلی هنگام بارگذاری تصویر.");
   });
 });
+
