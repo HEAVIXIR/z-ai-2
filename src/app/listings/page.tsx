@@ -267,7 +267,7 @@ export default async function ListingsPage({
     db.listing.findMany({
       where,
       orderBy: [{ featured: "desc" }, { publishedAt: { sort: "desc", nulls: "last" } }],
-      take: 60,
+      take: 24,
       select: {
         id: true,
         slug: true,
