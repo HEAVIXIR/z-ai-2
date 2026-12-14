@@ -1,12 +1,13 @@
 /**
  * HEAVIX — isolated Chromium acceptance test for SALE listing creation.
  *
- * This is an initial Chromium acceptance harness against a local Next.js server
- * and disposable PostgreSQL database. It exercises Wizard Step 1 SALE selection,
- * then validates the remaining listing lifecycle through authenticated browser
- * API requests: B2 staging, listing persistence, asset attachment, idempotency,
- * quota accounting, moderation, and public visibility. Wizard Steps 2–8 are not
- * yet driven through their visible UI controls.
+ * This Chromium acceptance harness runs against a local Next.js server and
+ * disposable PostgreSQL database. It drives visible Wizard Steps 1–4 (SALE,
+ * canonical three-level CATALOG path, required basic details, and technical
+ * attributes), then validates the remaining listing lifecycle through
+ * authenticated browser API requests: B2 staging, listing persistence, asset
+ * attachment, idempotency, quota accounting, moderation, and public visibility.
+ * Wizard Steps 5–8 are not yet driven through their visible UI controls.
  *
  * No production/Preview endpoint is used. No test-only auth bypass is added.
  *
