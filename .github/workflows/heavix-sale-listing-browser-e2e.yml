@@ -9,6 +9,7 @@ on:
       - scripts/e2e/sale-listing-browser-acceptance.ts
       - scripts/e2e/initialize-image-wasm.mjs
       - src/app/listings/new/page.tsx
+      - src/app/listings/new/NewListingWizard.tsx
       - src/app/api/listings/route.ts
       - src/app/api/media/staging/route.ts
       - src/app/api/admin/listings/**
@@ -26,6 +27,7 @@ on:
       - scripts/e2e/sale-listing-browser-acceptance.ts
       - scripts/e2e/initialize-image-wasm.mjs
       - src/app/listings/new/page.tsx
+      - src/app/listings/new/NewListingWizard.tsx
       - src/app/api/listings/route.ts
       - src/app/api/media/staging/route.ts
       - src/app/api/admin/listings/**
