@@ -3250,6 +3250,293 @@ const missingTerminalLeafForms: Template[] = [
     { key: "heating_capacity_kw", fa: "ظرفیت گرمایش", en: "Heating Capacity", type: "DECIMAL", unit: "KW" },
     { key: "refrigerant_type", fa: "نوع مبرد", en: "Refrigerant Type", type: "TEXT" },
   ]),
+  // Dedicated technical forms for all newly added mining L3 terminal categories.
+  leafForm("crawler-mining-excavator", "بیل معدنی زنجیری", [
+    { key: "bucket_capacity_m3", fa: "ظرفیت باکت", en: "Bucket Capacity", type: "DECIMAL", unit: "M3", filterable: true },
+    { key: "track_shoe_width_mm", fa: "عرض کفشک زنجیر", en: "Track Shoe Width", type: "DECIMAL", unit: "MM", filterable: true },
+    { key: "operating_weight_ton", fa: "وزن عملیاتی", en: "Operating Weight", type: "DECIMAL", unit: "TON", filterable: true }
+  ]),
+  leafForm("hydraulic-mining-excavator", "بیل معدنی هیدرولیکی", [
+    { key: "hydraulic_flow_lpm", fa: "دبی هیدرولیک", en: "Hydraulic Flow", type: "DECIMAL", unit: "LPM", filterable: true },
+    { key: "hydraulic_pressure_bar", fa: "فشار هیدرولیک", en: "Hydraulic Pressure", type: "DECIMAL", unit: "BAR", filterable: true },
+    { key: "bucket_capacity_m3", fa: "ظرفیت باکت", en: "Bucket Capacity", type: "DECIMAL", unit: "M3", filterable: true }
+  ]),
+  leafForm("electric-mining-excavator", "بیل معدنی برقی", [
+    { key: "motor_power_kw", fa: "توان موتور الکتریکی", en: "Electric Motor Power", type: "DECIMAL", unit: "KW", filterable: true },
+    { key: "supply_voltage_v", fa: "ولتاژ تغذیه", en: "Supply Voltage", type: "DECIMAL", unit: "V", filterable: true },
+    { key: "bucket_capacity_m3", fa: "ظرفیت باکت", en: "Bucket Capacity", type: "DECIMAL", unit: "M3", filterable: true }
+  ]),
+  leafForm("ultra-class-mining-excavator", "بیل معدنی فوق‌سنگین", [
+    { key: "operating_weight_ton", fa: "وزن عملیاتی", en: "Operating Weight", type: "DECIMAL", unit: "TON", filterable: true },
+    { key: "bucket_capacity_m3", fa: "ظرفیت باکت", en: "Bucket Capacity", type: "DECIMAL", unit: "M3", filterable: true },
+    { key: "rated_payload_ton", fa: "ظرفیت بار نامی", en: "Rated Payload", type: "DECIMAL", unit: "TON", filterable: true }
+  ]),
+  leafForm("mass-excavation-mining-excavator", "بیل معدنی خاکبرداری حجیم", [
+    { key: "mass_excavation_capacity_m3_h", fa: "ظرفیت خاکبرداری حجمی", en: "Mass Excavation Capacity", type: "DECIMAL", unit: "M3/H", filterable: true },
+    { key: "bucket_capacity_m3", fa: "ظرفیت باکت", en: "Bucket Capacity", type: "DECIMAL", unit: "M3", filterable: true },
+    { key: "engine_power_kw", fa: "توان موتور", en: "Engine Power", type: "DECIMAL", unit: "KW", filterable: true }
+  ]),
+  leafForm("wheel-mining-loader", "لودر چرخ‌لاستیکی معدنی", [
+    { key: "bucket_capacity_m3", fa: "ظرفیت باکت", en: "Bucket Capacity", type: "DECIMAL", unit: "M3", filterable: true },
+    { key: "rated_payload_ton", fa: "بار نامی", en: "Rated Payload", type: "DECIMAL", unit: "TON", filterable: true },
+    { key: "tire_size", fa: "سایز تایر معدنی", en: "Mining Tire Size", type: "TEXT" }
+  ]),
+  leafForm("underground-mining-loader", "لودر زیرزمینی معدنی", [
+    { key: "payload_ton", fa: "ظرفیت بار", en: "Payload Capacity", type: "DECIMAL", unit: "TON", filterable: true },
+    { key: "overall_width_mm", fa: "عرض کلی دستگاه", en: "Overall Width", type: "DECIMAL", unit: "MM", filterable: true },
+    { key: "fire_suppression", fa: "سامانه اطفای حریق", en: "Fire Suppression", type: "BOOLEAN" }
+  ]),
+  leafForm("electric-mining-loader", "لودر برقی معدنی", [
+    { key: "motor_power_kw", fa: "توان محرک برقی", en: "Electric Drive Power", type: "DECIMAL", unit: "KW", filterable: true },
+    { key: "battery_capacity_kwh", fa: "ظرفیت باتری", en: "Battery Capacity", type: "DECIMAL", unit: "KWH", filterable: true },
+    { key: "payload_ton", fa: "ظرفیت بار", en: "Payload Capacity", type: "DECIMAL", unit: "TON", filterable: true }
+  ]),
+  leafForm("high-capacity-mining-loader", "لودر معدنی ظرفیت‌بالا", [
+    { key: "rated_payload_ton", fa: "ظرفیت بار نامی", en: "Rated Payload", type: "DECIMAL", unit: "TON", filterable: true },
+    { key: "bucket_capacity_m3", fa: "ظرفیت باکت", en: "Bucket Capacity", type: "DECIMAL", unit: "M3", filterable: true },
+    { key: "cycle_time_s", fa: "زمان سیکل بارگیری", en: "Loading Cycle Time", type: "DECIMAL", unit: "S", filterable: true }
+  ]),
+  leafForm("front-end-mining-loader", "لودر جلویی معدنی", [
+    { key: "bucket_capacity_m3", fa: "ظرفیت باکت جلو", en: "Front Bucket Capacity", type: "DECIMAL", unit: "M3", filterable: true },
+    { key: "breakout_force_kn", fa: "نیروی کندن", en: "Breakout Force", type: "DECIMAL", unit: "KN", filterable: true },
+    { key: "dump_height_m", fa: "ارتفاع تخلیه", en: "Dump Height", type: "DECIMAL", unit: "M", filterable: true }
+  ]),
+  leafForm("track-mining-dozer", "بولدوزر زنجیری معدنی", [
+    { key: "blade_capacity_m3", fa: "ظرفیت تیغه", en: "Blade Capacity", type: "DECIMAL", unit: "M3", filterable: true },
+    { key: "track_shoe_width_mm", fa: "عرض کفشک زنجیر", en: "Track Shoe Width", type: "DECIMAL", unit: "MM", filterable: true },
+    { key: "drawbar_pull_kn", fa: "نیروی کشش", en: "Drawbar Pull", type: "DECIMAL", unit: "KN", filterable: true }
+  ]),
+  leafForm("heavy-mining-dozer", "بولدوزر فوق‌سنگین معدنی", [
+    { key: "operating_weight_ton", fa: "وزن عملیاتی", en: "Operating Weight", type: "DECIMAL", unit: "TON", filterable: true },
+    { key: "blade_capacity_m3", fa: "ظرفیت تیغه", en: "Blade Capacity", type: "DECIMAL", unit: "M3", filterable: true },
+    { key: "engine_power_kw", fa: "توان موتور", en: "Engine Power", type: "DECIMAL", unit: "KW", filterable: true }
+  ]),
+  leafForm("ripper-mining-dozer", "بولدوزر ریپر معدنی", [
+    { key: "ripper_shank_count", fa: "تعداد شاخه ریپر", en: "Ripper Shank Count", type: "INTEGER" },
+    { key: "ripping_depth_mm", fa: "عمق ریپر", en: "Ripping Depth", type: "DECIMAL", unit: "MM", filterable: true },
+    { key: "drawbar_pull_kn", fa: "نیروی کشش", en: "Drawbar Pull", type: "DECIMAL", unit: "KN", filterable: true }
+  ]),
+  leafForm("low-ground-pressure-mining-dozer", "بولدوزر کم‌فشار معدنی", [
+    { key: "ground_pressure_kpa", fa: "فشار وارد بر زمین", en: "Ground Pressure", type: "DECIMAL", unit: "KPA", filterable: true },
+    { key: "track_width_mm", fa: "عرض زنجیر", en: "Track Width", type: "DECIMAL", unit: "MM", filterable: true },
+    { key: "operating_weight_ton", fa: "وزن عملیاتی", en: "Operating Weight", type: "DECIMAL", unit: "TON", filterable: true }
+  ]),
+  leafForm("haul-road-grader", "گریدر مسیر حمل معدنی", [
+    { key: "moldboard_width_m", fa: "عرض تیغه مرکزی", en: "Moldboard Width", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "engine_power_kw", fa: "توان موتور", en: "Engine Power", type: "DECIMAL", unit: "KW", filterable: true },
+    { key: "operating_weight_ton", fa: "وزن عملیاتی", en: "Operating Weight", type: "DECIMAL", unit: "TON", filterable: true }
+  ]),
+  leafForm("heavy-duty-mining-grader", "گریدر فوق‌سنگین معدنی", [
+    { key: "operating_weight_ton", fa: "وزن عملیاتی", en: "Operating Weight", type: "DECIMAL", unit: "TON", filterable: true },
+    { key: "moldboard_width_m", fa: "عرض تیغه", en: "Moldboard Width", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "engine_power_kw", fa: "توان موتور", en: "Engine Power", type: "DECIMAL", unit: "KW", filterable: true }
+  ]),
+  leafForm("underground-mining-grader", "گریدر زیرزمینی", [
+    { key: "overall_height_mm", fa: "ارتفاع کلی", en: "Overall Height", type: "DECIMAL", unit: "MM", filterable: true },
+    { key: "moldboard_width_m", fa: "عرض تیغه", en: "Moldboard Width", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "turning_radius_m", fa: "شعاع گردش", en: "Turning Radius", type: "DECIMAL", unit: "M", filterable: true }
+  ]),
+  leafForm("articulated-mining-grader", "گریدر مفصلی معدنی", [
+    { key: "articulation_angle_deg", fa: "زاویه مفصل‌بندی", en: "Articulation Angle", type: "DECIMAL", unit: "DEG", filterable: true },
+    { key: "moldboard_width_m", fa: "عرض تیغه", en: "Moldboard Width", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "engine_power_kw", fa: "توان موتور", en: "Engine Power", type: "DECIMAL", unit: "KW", filterable: true }
+  ]),
+  leafForm("bucket-wheel-excavator", "بیل چرخ‌زنجیری سطلی", [
+    { key: "bucket_wheel_diameter_m", fa: "قطر چرخ سطلی", en: "Bucket Wheel Diameter", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "excavation_capacity_t_h", fa: "ظرفیت استخراج", en: "Excavation Capacity", type: "DECIMAL", unit: "T/H", filterable: true },
+    { key: "boom_length_m", fa: "طول بوم", en: "Boom Length", type: "DECIMAL", unit: "M", filterable: true }
+  ]),
+  leafForm("dragline-excavator", "دراگلاین معدنی", [
+    { key: "boom_length_m", fa: "طول بوم", en: "Boom Length", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "bucket_capacity_m3", fa: "ظرفیت جام", en: "Bucket Capacity", type: "DECIMAL", unit: "M3", filterable: true },
+    { key: "dump_radius_m", fa: "شعاع تخلیه", en: "Dump Radius", type: "DECIMAL", unit: "M", filterable: true }
+  ]),
+  leafForm("bucket-chain-excavator", "بیل زنجیری سطلی", [
+    { key: "bucket_chain_capacity_t_h", fa: "ظرفیت زنجیر سطلی", en: "Bucket Chain Capacity", type: "DECIMAL", unit: "T/H", filterable: true },
+    { key: "cutting_depth_m", fa: "عمق برش", en: "Cutting Depth", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "conveyor_capacity_t_h", fa: "ظرفیت نوار تخلیه", en: "Discharge Conveyor Capacity", type: "DECIMAL", unit: "T/H", filterable: true }
+  ]),
+  leafForm("surface-miner", "ماشین استخراج سطحی", [
+    { key: "cutting_width_m", fa: "عرض برش", en: "Cutting Width", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "cutting_depth_mm", fa: "عمق برش", en: "Cutting Depth", type: "DECIMAL", unit: "MM", filterable: true },
+    { key: "production_capacity_t_h", fa: "ظرفیت تولید", en: "Production Capacity", type: "DECIMAL", unit: "T/H", filterable: true }
+  ]),
+  leafForm("continuous-miner", "ماینر پیوسته", [
+    { key: "cutting_width_m", fa: "عرض برش", en: "Cutting Width", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "cutting_height_m", fa: "ارتفاع برش", en: "Cutting Height", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "production_capacity_t_h", fa: "ظرفیت استخراج", en: "Production Capacity", type: "DECIMAL", unit: "T/H", filterable: true }
+  ]),
+  leafForm("longwall-shearer", "شیرر لانگ‌وال", [
+    { key: "cutting_height_m", fa: "ارتفاع برش", en: "Cutting Height", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "shearer_power_kw", fa: "توان شیرر", en: "Shearer Power", type: "DECIMAL", unit: "KW", filterable: true },
+    { key: "haulage_speed_m_min", fa: "سرعت پیشروی", en: "Haulage Speed", type: "DECIMAL", unit: "M/MIN", filterable: true }
+  ]),
+  leafForm("roadheader-miner", "رودهدر معدنی", [
+    { key: "cutting_head_power_kw", fa: "توان هد برش", en: "Cutting Head Power", type: "DECIMAL", unit: "KW", filterable: true },
+    { key: "cutting_height_m", fa: "ارتفاع برش", en: "Cutting Height", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "cutting_width_m", fa: "عرض برش", en: "Cutting Width", type: "DECIMAL", unit: "M", filterable: true }
+  ]),
+  leafForm("highwall-miner", "ماینر دیواره بلند", [
+    { key: "maximum_cut_depth_m", fa: "حداکثر عمق برش", en: "Maximum Cut Depth", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "production_capacity_t_h", fa: "ظرفیت استخراج", en: "Production Capacity", type: "DECIMAL", unit: "T/H", filterable: true },
+    { key: "conveyor_length_m", fa: "طول نوار انتقال", en: "Conveyor Length", type: "DECIMAL", unit: "M", filterable: true }
+  ]),
+  leafForm("auger-miner", "ماینر مته‌ای", [
+    { key: "auger_diameter_mm", fa: "قطر مته", en: "Auger Diameter", type: "DECIMAL", unit: "MM", filterable: true },
+    { key: "maximum_cut_depth_m", fa: "حداکثر عمق حفاری", en: "Maximum Cut Depth", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "production_capacity_t_h", fa: "ظرفیت استخراج", en: "Production Capacity", type: "DECIMAL", unit: "T/H", filterable: true }
+  ]),
+  leafForm("mine-haul-truck", "کامیون حمل معدنی", [
+    { key: "payload_ton", fa: "ظرفیت بار مفید", en: "Payload Capacity", type: "DECIMAL", unit: "TON", filterable: true },
+    { key: "body_volume_m3", fa: "حجم اتاق بار", en: "Body Volume", type: "DECIMAL", unit: "M3", filterable: true },
+    { key: "engine_power_kw", fa: "توان موتور", en: "Engine Power", type: "DECIMAL", unit: "KW", filterable: true }
+  ]),
+  leafForm("underground-articulated-truck", "کامیون مفصلی زیرزمینی", [
+    { key: "payload_ton", fa: "ظرفیت بار مفید", en: "Payload Capacity", type: "DECIMAL", unit: "TON", filterable: true },
+    { key: "overall_width_mm", fa: "عرض کلی", en: "Overall Width", type: "DECIMAL", unit: "MM", filterable: true },
+    { key: "turning_radius_m", fa: "شعاع گردش", en: "Turning Radius", type: "DECIMAL", unit: "M", filterable: true }
+  ]),
+  leafForm("mine-water-truck", "کامیون آب‌پاش معدن", [
+    { key: "water_tank_capacity_l", fa: "ظرفیت مخزن آب", en: "Water Tank Capacity", type: "DECIMAL", unit: "L", filterable: true },
+    { key: "spray_flow_lpm", fa: "دبی پاشش", en: "Spray Flow", type: "DECIMAL", unit: "LPM", filterable: true },
+    { key: "payload_ton", fa: "ظرفیت بار", en: "Payload Capacity", type: "DECIMAL", unit: "TON", filterable: true }
+  ]),
+  leafForm("mine-service-truck", "کامیون خدمات معدن", [
+    { key: "service_body_type", fa: "نوع اتاق خدماتی", en: "Service Body Type", type: "SELECT" },
+    { key: "payload_ton", fa: "ظرفیت حمل", en: "Payload Capacity", type: "DECIMAL", unit: "TON", filterable: true },
+    { key: "service_equipment", fa: "تجهیزات نصب‌شده", en: "Installed Service Equipment", type: "TEXT" }
+  ]),
+  leafForm("mine-personnel-carrier", "خودروی حمل پرسنل معدن", [
+    { key: "passenger_capacity", fa: "ظرفیت سرنشین", en: "Passenger Capacity", type: "INTEGER", unit: "PERSON" },
+    { key: "drive_type", fa: "نوع محرک", en: "Drive Type", type: "SELECT" },
+    { key: "underground_safety_standard", fa: "استاندارد ایمنی معدن", en: "Mine Safety Standard", type: "TEXT" }
+  ]),
+  leafForm("roof-bolter", "دستگاه پیچ‌سنگ", [
+    { key: "bolt_length_m", fa: "طول پیچ سنگ", en: "Bolt Length", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "drilling_depth_m", fa: "عمق حفاری", en: "Drilling Depth", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "bolting_rate_per_hour", fa: "نرخ نصب پیچ", en: "Bolting Rate", type: "DECIMAL", unit: "BOLT/H", filterable: true }
+  ]),
+  leafForm("mine-scaler", "دستگاه لق‌گیری سقف و دیواره", [
+    { key: "scaling_reach_m", fa: "برد لق‌گیری", en: "Scaling Reach", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "boom_configuration", fa: "پیکربندی بوم", en: "Boom Configuration", type: "TEXT" },
+    { key: "carrier_type", fa: "نوع شاسی", en: "Carrier Type", type: "SELECT" }
+  ]),
+  leafForm("underground-shotcrete-machine", "دستگاه شاتکریت زیرزمینی", [
+    { key: "concrete_output_m3_h", fa: "ظرفیت پاشش بتن", en: "Concrete Output", type: "DECIMAL", unit: "M3/H", filterable: true },
+    { key: "maximum_aggregate_size_mm", fa: "حداکثر اندازه سنگدانه", en: "Maximum Aggregate Size", type: "DECIMAL", unit: "MM", filterable: true },
+    { key: "boom_reach_m", fa: "برد بوم", en: "Boom Reach", type: "DECIMAL", unit: "M", filterable: true }
+  ]),
+  leafForm("bolter-miner", "بولتر ماینر", [
+    { key: "cutting_power_kw", fa: "توان برش", en: "Cutting Power", type: "DECIMAL", unit: "KW", filterable: true },
+    { key: "bolting_capacity", fa: "ظرفیت نصب پیچ", en: "Bolting Capacity", type: "TEXT" },
+    { key: "cutting_height_m", fa: "ارتفاع برش", en: "Cutting Height", type: "DECIMAL", unit: "M", filterable: true }
+  ]),
+  leafForm("mine-underground-utility-vehicle", "خودروی خدمات زیرزمینی", [
+    { key: "payload_ton", fa: "ظرفیت بار", en: "Payload Capacity", type: "DECIMAL", unit: "TON", filterable: true },
+    { key: "overall_height_mm", fa: "ارتفاع کلی", en: "Overall Height", type: "DECIMAL", unit: "MM", filterable: true },
+    { key: "drive_type", fa: "نوع محرک", en: "Drive Type", type: "SELECT" }
+  ]),
+  leafForm("underground-rock-breaker", "سنگ‌شکن و پیکور زیرزمینی", [
+    { key: "impact_energy_j", fa: "انرژی ضربه", en: "Impact Energy", type: "DECIMAL", unit: "J", filterable: true },
+    { key: "hydraulic_flow_lpm", fa: "دبی هیدرولیک", en: "Hydraulic Flow", type: "DECIMAL", unit: "LPM", filterable: true },
+    { key: "carrier_weight_ton", fa: "وزن ماشین حامل", en: "Carrier Weight", type: "DECIMAL", unit: "TON", filterable: true }
+  ]),
+  leafForm("production-drill-rig", "دریل تولیدی معدن", [
+    { key: "hole_diameter_mm", fa: "قطر چال", en: "Hole Diameter", type: "DECIMAL", unit: "MM", filterable: true },
+    { key: "drilling_depth_m", fa: "عمق حفاری", en: "Drilling Depth", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "drilling_rate_m_h", fa: "سرعت حفاری", en: "Drilling Rate", type: "DECIMAL", unit: "M/H", filterable: true }
+  ]),
+  leafForm("long-hole-drill-rig", "دریل چال بلند", [
+    { key: "hole_diameter_mm", fa: "قطر چال", en: "Hole Diameter", type: "DECIMAL", unit: "MM", filterable: true },
+    { key: "maximum_hole_length_m", fa: "حداکثر طول چال", en: "Maximum Hole Length", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "feed_force_kn", fa: "نیروی پیشروی", en: "Feed Force", type: "DECIMAL", unit: "KN", filterable: true }
+  ]),
+  leafForm("underground-jumbo-drill", "جامبو حفاری زیرزمینی", [
+    { key: "boom_count", fa: "تعداد بوم حفاری", en: "Drill Boom Count", type: "INTEGER" },
+    { key: "drilling_coverage_m2", fa: "سطح پوشش حفاری", en: "Drilling Coverage", type: "DECIMAL", unit: "M2", filterable: true },
+    { key: "hole_diameter_mm", fa: "قطر چال", en: "Hole Diameter", type: "DECIMAL", unit: "MM", filterable: true }
+  ]),
+  leafForm("mine-raise-boring-rig", "دستگاه حفاری چاه قائم", [
+    { key: "reaming_diameter_m", fa: "قطر نهایی چاه", en: "Reaming Diameter", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "boring_depth_m", fa: "عمق حفاری", en: "Boring Depth", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "thrust_force_kn", fa: "نیروی رانش", en: "Thrust Force", type: "DECIMAL", unit: "KN", filterable: true }
+  ]),
+  leafForm("explosive-charging-unit", "واحد شارژ مواد انفجاری", [
+    { key: "charging_capacity_kg_min", fa: "ظرفیت شارژ", en: "Charging Capacity", type: "DECIMAL", unit: "KG/MIN", filterable: true },
+    { key: "carrier_type", fa: "نوع شاسی", en: "Carrier Type", type: "SELECT" },
+    { key: "emulsion_system", fa: "سامانه مواد", en: "Explosive Delivery System", type: "TEXT" }
+  ]),
+  leafForm("stemming-machine", "دستگاه گل‌گذاری چال", [
+    { key: "stemming_rate_m_min", fa: "سرعت گل‌گذاری", en: "Stemming Rate", type: "DECIMAL", unit: "M/MIN", filterable: true },
+    { key: "material_hopper_l", fa: "ظرفیت مخزن مواد", en: "Material Hopper Capacity", type: "DECIMAL", unit: "L", filterable: true },
+    { key: "hole_diameter_range_mm", fa: "محدوده قطر چال", en: "Hole Diameter Range", type: "TEXT" }
+  ]),
+  leafForm("blast-hole-plugging-machine", "دستگاه مسدودسازی چال", [
+    { key: "plug_diameter_range_mm", fa: "محدوده قطر مسدودسازی", en: "Plug Diameter Range", type: "TEXT" },
+    { key: "installation_depth_m", fa: "عمق نصب", en: "Installation Depth", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "cycle_time_s", fa: "زمان سیکل", en: "Cycle Time", type: "DECIMAL", unit: "S", filterable: true }
+  ]),
+  leafForm("mine-tire-handler", "تایر هندلر معدنی", [
+    { key: "maximum_tire_diameter_mm", fa: "حداکثر قطر تایر", en: "Maximum Tire Diameter", type: "DECIMAL", unit: "MM", filterable: true },
+    { key: "lifting_capacity_ton", fa: "ظرفیت بالابری", en: "Lifting Capacity", type: "DECIMAL", unit: "TON", filterable: true },
+    { key: "handling_reach_m", fa: "برد جابه‌جایی", en: "Handling Reach", type: "DECIMAL", unit: "M", filterable: true }
+  ]),
+  leafForm("mine-lubrication-truck", "کامیون روانکاری معدن", [
+    { key: "lubricant_tank_capacity_l", fa: "ظرفیت مخزن روانکار", en: "Lubricant Tank Capacity", type: "DECIMAL", unit: "L", filterable: true },
+    { key: "dispensing_flow_lpm", fa: "دبی تزریق", en: "Dispensing Flow", type: "DECIMAL", unit: "LPM", filterable: true },
+    { key: "lubricant_types", fa: "انواع روانکار", en: "Lubricant Types", type: "MULTI_SELECT" }
+  ]),
+  leafForm("mine-washdown-unit", "دستگاه شست‌وشوی ماشین معدن", [
+    { key: "water_flow_lpm", fa: "دبی آب", en: "Water Flow", type: "DECIMAL", unit: "LPM", filterable: true },
+    { key: "working_pressure_bar", fa: "فشار کاری", en: "Working Pressure", type: "DECIMAL", unit: "BAR", filterable: true },
+    { key: "tank_capacity_l", fa: "ظرفیت مخزن", en: "Tank Capacity", type: "DECIMAL", unit: "L", filterable: true }
+  ]),
+  leafForm("mine-maintenance-vehicle", "خودروی تعمیرات معدن", [
+    { key: "service_payload_ton", fa: "ظرفیت حمل خدماتی", en: "Service Payload", type: "DECIMAL", unit: "TON", filterable: true },
+    { key: "workshop_equipment", fa: "تجهیزات کارگاهی", en: "Workshop Equipment", type: "MULTI_SELECT" },
+    { key: "power_supply_kw", fa: "توان برق قابل ارائه", en: "Available Electrical Power", type: "DECIMAL", unit: "KW", filterable: true }
+  ]),
+  leafForm("mobile-mining-crusher", "سنگ‌شکن سیار معدنی", [
+    { key: "throughput_t_h", fa: "ظرفیت خردایش", en: "Throughput Capacity", type: "DECIMAL", unit: "T/H", filterable: true },
+    { key: "feed_size_mm", fa: "اندازه خوراک", en: "Feed Size", type: "DECIMAL", unit: "MM", filterable: true },
+    { key: "product_size_mm", fa: "اندازه محصول", en: "Product Size", type: "TEXT" }
+  ]),
+  leafForm("mobile-mining-screen", "سرند سیار معدنی", [
+    { key: "screening_capacity_t_h", fa: "ظرفیت سرند", en: "Screening Capacity", type: "DECIMAL", unit: "T/H", filterable: true },
+    { key: "deck_count", fa: "تعداد طبقات", en: "Screen Deck Count", type: "INTEGER" },
+    { key: "screen_area_m2", fa: "سطح سرند", en: "Screen Area", type: "DECIMAL", unit: "M2", filterable: true }
+  ]),
+  leafForm("mobile-mining-conveyor", "نوار نقاله سیار معدنی", [
+    { key: "conveying_capacity_t_h", fa: "ظرفیت انتقال", en: "Conveying Capacity", type: "DECIMAL", unit: "T/H", filterable: true },
+    { key: "belt_width_mm", fa: "عرض تسمه", en: "Belt Width", type: "DECIMAL", unit: "MM", filterable: true },
+    { key: "conveyor_length_m", fa: "طول نوار", en: "Conveyor Length", type: "DECIMAL", unit: "M", filterable: true }
+  ]),
+  leafForm("mobile-mineral-washing-plant", "واحد شست‌وشوی سیار مواد معدنی", [
+    { key: "washing_capacity_t_h", fa: "ظرفیت شست‌وشو", en: "Washing Capacity", type: "DECIMAL", unit: "T/H", filterable: true },
+    { key: "water_consumption_m3_h", fa: "مصرف آب", en: "Water Consumption", type: "DECIMAL", unit: "M3/H", filterable: true },
+    { key: "process_stages", fa: "مراحل فرآوری", en: "Process Stages", type: "MULTI_SELECT" }
+  ]),
+  leafForm("mine-ventilation-fan", "فن تهویه معدن", [
+    { key: "airflow_m3_s", fa: "دبی هوا", en: "Airflow", type: "DECIMAL", unit: "M3/S", filterable: true },
+    { key: "static_pressure_pa", fa: "فشار استاتیک", en: "Static Pressure", type: "DECIMAL", unit: "PA", filterable: true },
+    { key: "motor_power_kw", fa: "توان موتور", en: "Motor Power", type: "DECIMAL", unit: "KW", filterable: true }
+  ]),
+  leafForm("mine-dewatering-pump", "پمپ آبکشی معدن", [
+    { key: "flow_rate_m3_h", fa: "دبی پمپ", en: "Pump Flow Rate", type: "DECIMAL", unit: "M3/H", filterable: true },
+    { key: "total_dynamic_head_m", fa: "هد کل", en: "Total Dynamic Head", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "solids_handling_mm", fa: "حداکثر ذرات جامد", en: "Solids Handling Size", type: "DECIMAL", unit: "MM", filterable: true }
+  ]),
+  leafForm("mine-dust-suppression-unit", "واحد مهار گردوغبار معدن", [
+    { key: "suppression_flow_lpm", fa: "دبی مهار گردوغبار", en: "Suppression Flow", type: "DECIMAL", unit: "LPM", filterable: true },
+    { key: "coverage_distance_m", fa: "برد پوشش", en: "Coverage Distance", type: "DECIMAL", unit: "M", filterable: true },
+    { key: "droplet_size_micron", fa: "اندازه قطرات", en: "Droplet Size", type: "DECIMAL", unit: "MICRON", filterable: true }
+  ]),
+  leafForm("mine-rescue-vehicle", "خودروی امداد و نجات معدن", [
+    { key: "crew_capacity", fa: "ظرفیت تیم امداد", en: "Rescue Crew Capacity", type: "INTEGER", unit: "PERSON" },
+    { key: "breathing_air_capacity_l", fa: "ظرفیت هوای تنفسی", en: "Breathing Air Capacity", type: "DECIMAL", unit: "L", filterable: true },
+    { key: "operating_range_km", fa: "برد عملیاتی", en: "Operating Range", type: "DECIMAL", unit: "KM", filterable: true }
+  ]),
+
 ];
 
 const duplicateAddedLeafSlugs = missingTerminalLeafForms
