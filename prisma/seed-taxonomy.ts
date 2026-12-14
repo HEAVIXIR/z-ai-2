@@ -238,7 +238,25 @@ const COMMON_ATTRIBUTES = [
 ];
 
 async function main() {
-  console.log("🌱 Seeding HEAVIX Taxonomy v4 (16 domains)...");
+  // LEGACY DESTRUCTIVE RESET GUARD:
+  // This historical v4 script deletes every Category and attribute row before
+  // rebuilding the old taxonomy. It is not the canonical Preview/Production
+  // seed and must never be run against a hosted database.
+  const confirmed = process.argv.includes("--confirm-destructive-reset");
+  if (!confirmed) {
+    throw new Error("Refusing destructive taxonomy reset. This legacy script requires --confirm-destructive-reset and a disposable local development database.");
+  }
+  if (process.env.HEAVIX_ENV !== "development" || process.env.NODE_ENV === "production") {
+    throw new Error("Refusing legacy taxonomy reset: HEAVIX_ENV must be exactly development and NODE_ENV must not be production.");
+  }
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error("DATABASE_URL is required for local database identity validation.");
+  const databaseHost = new URL(databaseUrl).hostname.toLowerCase();
+  if (!["localhost", "127.0.0.1", "::1"].includes(databaseHost)) {
+    throw new Error(`Refusing destructive taxonomy reset against non-local host: ${databaseHost}`);
+  }
+
+  console.log("🌱 Seeding HEAVIX Taxonomy v4 (16 domains) — LOCAL DESTRUCTIVE RESET...");
 
   // Clean slate
   await db.categoryAttribute.deleteMany({});
