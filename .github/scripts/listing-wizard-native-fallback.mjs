@@ -28,8 +28,8 @@ const addProbeCookie = async (context) => context.addCookies([{
 }]);
 
 try {
-  // Step 1 uses a bounded client fallback when server prefetch exceeds its soft
-  // timeout. Verify that transaction types hydrate within 20 seconds.
+  // Step 1 must render from SSR data/seed without a multi-second client waterfall.
+  // Keep a 20s hard timeout for diagnostics, but enforce a 5s readiness budget.
   const step1Context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   await addProbeCookie(step1Context);
   const step1Page = await step1Context.newPage();
@@ -82,6 +82,17 @@ try {
     { exact: false },
   ).count();
   const step1ElapsedMs = Date.now() - step1StartedAt;
+  const step1ReadyBudgetMs = 5_000;
+  if (step1ElapsedMs > step1ReadyBudgetMs) {
+    throw new Error("Step 1 exceeded the 5s transaction-picker readiness budget: " + JSON.stringify({
+      transactionTypeCount,
+      transactionTypes,
+      transactionTypesApiStatus,
+      step1ElapsedMs,
+      step1ReadyBudgetMs,
+      browserErrors: step1Errors,
+    }));
+  }
   if (new Set(transactionTypes).size < canonicalTransactionTypes.length || missingRequiredTypes.length || transactionTypeError > 0 || step1Errors.length > 0) {
     throw new Error("Step 1 transaction types are incomplete: " + JSON.stringify({
       transactionTypeCount,
@@ -99,7 +110,7 @@ try {
     transactionTypes,
     transactionTypesApiStatus,
     elapsedMs: step1ElapsedMs,
-    readyWithin20Seconds: true,
+    readyWithin5Seconds: true,
     browserErrors: step1Errors,
   };
   await step1Context.close();
