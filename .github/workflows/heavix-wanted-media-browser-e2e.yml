@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - feat/buyrequest-media-staging-2026-11-20
+      - fix/wanted-media-picker-e2e-2026-12-14
       - integration/preview-readiness-workerd-2026-11-15
     paths:
       - .github/workflows/heavix-wanted-media-browser-e2e.yml
@@ -37,7 +38,7 @@ jobs:
   wanted-media-browser-e2e:
     if: >-
       (github.event_name == 'push' &&
-       (github.ref == 'refs/heads/feat/buyrequest-media-staging-2026-11-20' || github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15')) ||
+       (github.ref == 'refs/heads/feat/buyrequest-media-staging-2026-11-20' || github.ref == 'refs/heads/fix/wanted-media-picker-e2e-2026-12-14' || github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15')) ||
       (github.event_name == 'workflow_dispatch' &&
        github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15' &&
        inputs.confirm_isolated_media_e2e == true)
@@ -89,7 +90,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$GITHUB_REF" in
-            refs/heads/feat/buyrequest-media-staging-2026-11-20|refs/heads/integration/preview-readiness-workerd-2026-11-15) ;;
+            refs/heads/feat/buyrequest-media-staging-2026-11-20|refs/heads/fix/wanted-media-picker-e2e-2026-12-14|refs/heads/integration/preview-readiness-workerd-2026-11-15) ;;
             *) echo "FAIL: browser acceptance is restricted to the approved feature or Integration branch."; exit 1 ;;
           esac
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
