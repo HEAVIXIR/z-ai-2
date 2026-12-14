@@ -146,7 +146,7 @@ export default function NewListingWizard({
   const [plansError, setPlansError] = useState<string | null>(null);
   const [subscriptionCheckoutEnabled, setSubscriptionCheckoutEnabled] = useState(false);
   const [selectedPlanCode, setSelectedPlanCode] = useState("BASIC");
-  const [listingQuota, setListingQuota] = useState<{ quotas: { ordinary: { limit: number; used: number; remaining: number }; featured: { limit: number; used: number; remaining: number; durationMonths: number } } } | null>(null);
+  const [listingQuota, setListingQuota] = useState<{ isQuotaExempt?: boolean; quotas: { ordinary: { limit: number; used: number; remaining: number }; featured: { limit: number; used: number; remaining: number; durationMonths: number } } } | null>(null);
   const [quotaLoading, setQuotaLoading] = useState(true);
   const [quotaLoadError, setQuotaLoadError] = useState<string | null>(null);
   const [quotaRetryKey, setQuotaRetryKey] = useState(0);
@@ -187,6 +187,10 @@ export default function NewListingWizard({
       .then((payload) => {
         if (!active) return;
         setListingQuota(payload);
+        if (payload.isQuotaExempt === true) {
+          setSubscriptionCheckoutEnabled(true);
+          setSelectedPlanCode("PREMIUM");
+        }
         setQuotaLoadError(null);
         if (payload.quotas?.featured?.remaining <= 0) setFeaturedListing(false);
       })
@@ -972,7 +976,7 @@ export default function NewListingWizard({
         }
       }
 
-      if (selectedPlanCode !== "BASIC") {
+      if (selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt) {
         if (!paymentIdempotencyKeyRef.current) {
           paymentIdempotencyKeyRef.current = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
             ? crypto.randomUUID()
@@ -2078,8 +2082,8 @@ export default function NewListingWizard({
                       ثبت آگهی عادی رایگان است. اشتراک‌های حرفه‌ای و ویژه امکانات و سهمیه‌های حساب را فعال می‌کنند؛ مبلغ پرداخت از کاتالوگ معتبر سرور دریافت می‌شود.
                     </div>
                     <div className="mt-4 rounded-xl border border-white/10 bg-black/20 p-4">
-                      <p className="text-sm font-bold text-white">سهمیه ماهانه حساب فعلی</p>
-                      <p className="mt-1 text-[11px] leading-5 text-white/45">این سهمیه متعلق به اشتراک فعال فعلی شماست؛ اشتراکی که در همین فرم خریداری می‌کنید، پس از تأیید پرداخت برای ثبت آگهی‌های بعدی قابل استفاده خواهد بود.</p>
+                      <p className="text-sm font-bold text-white">{listingQuota?.isQuotaExempt ? "دسترسی مالک و مدیر" : "سهمیه ماهانه حساب فعلی"}</p>
+                      <p className="mt-1 text-[11px] leading-5 text-white/45">{listingQuota?.isQuotaExempt ? "حساب مالک برای ثبت آگهی پایه، ویژه و پرمیوم محدودیت تعداد یا سهمیه ماهانه ندارد." : "این سهمیه متعلق به اشتراک فعال فعلی شماست؛ اشتراکی که در همین فرم خریداری می‌کنید، پس از تأیید پرداخت برای ثبت آگهی‌های بعدی قابل استفاده خواهد بود."}</p>
                       {isDemandSubmission ? (
                         <p className="mt-2 text-xs leading-6 text-white/55">درخواست‌های خرید و خدمت از سهمیه آگهی‌های عرضه کسر نمی‌شوند.</p>
                       ) : quotaLoading ? (
@@ -2088,10 +2092,10 @@ export default function NewListingWizard({
                         <>
                           <div className="mt-3 grid gap-2 sm:grid-cols-2">
                             <div className="rounded-lg bg-white/[0.04] p-3 text-xs text-white/65">
-                              آگهی عادی: <strong className="text-white">{toFa(listingQuota.quotas.ordinary.remaining)}</strong> از {toFa(listingQuota.quotas.ordinary.limit)} باقی‌مانده
+                              {listingQuota.isQuotaExempt ? <>آگهی پایه: <strong className="text-white">بدون محدودیت</strong></> : <>آگهی عادی: <strong className="text-white">{toFa(listingQuota.quotas.ordinary.remaining)}</strong> از {toFa(listingQuota.quotas.ordinary.limit)} باقی‌مانده</>}
                             </div>
                             <div className="rounded-lg bg-white/[0.04] p-3 text-xs text-white/65">
-                              آگهی ویژه: <strong className="text-white">{toFa(listingQuota.quotas.featured.remaining)}</strong> از {toFa(listingQuota.quotas.featured.limit)} باقی‌مانده
+                              {listingQuota.isQuotaExempt ? <>آگهی ویژه و پرمیوم: <strong className="text-white">بدون محدودیت</strong></> : <>آگهی ویژه: <strong className="text-white">{toFa(listingQuota.quotas.featured.remaining)}</strong> از {toFa(listingQuota.quotas.featured.limit)} باقی‌مانده</>}
                             </div>
                           </div>
                           {listingQuota.quotas.featured.remaining > 0 && (
@@ -2103,7 +2107,7 @@ export default function NewListingWizard({
                                 className="mt-1 h-4 w-4 accent-[#F58220]"
                               />
                               <span>
-                                <span className="block text-sm font-bold text-white">استفاده از سهمیه آگهی ویژه</span>
+                                <span className="block text-sm font-bold text-white">{listingQuota.isQuotaExempt ? "ثبت آگهی ویژه بدون محدودیت" : "استفاده از سهمیه آگهی ویژه"}</span>
                                 <span className="mt-1 block text-xs leading-5 text-white/55">این آگهی پس از تأیید و انتشار به مدت یک ماه ویژه نمایش داده می‌شود.</span>
                               </span>
                             </label>
@@ -2366,7 +2370,7 @@ export default function NewListingWizard({
                       ) : (
                         <Upload className="h-4 w-4" />
                       )}
-                      {submitting ? (selectedPlanCode !== "BASIC" ? "در حال ثبت و انتقال به پرداخت..." : "در حال ثبت...") : (selectedPlanCode !== "BASIC" ? "ثبت آگهی و پرداخت اشتراک" : "ثبت نهایی آگهی رایگان")}
+                      {submitting ? (selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt ? "در حال ثبت و انتقال به پرداخت..." : "در حال ثبت...") : (listingQuota?.isQuotaExempt ? "ثبت نهایی آگهی بدون محدودیت" : selectedPlanCode !== "BASIC" ? "ثبت آگهی و پرداخت اشتراک" : "ثبت نهایی آگهی رایگان")}
                     </button>
                   )}
                 </div>
