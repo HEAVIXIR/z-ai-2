@@ -43,6 +43,48 @@ describe("HEAVIX machine taxonomy boundaries", () => {
     }
   });
 
+  it("provides mining-specific third-level variants across operational equipment families", () => {
+    const requiredMiningLeafSlugs = [
+      "crawler-mining-excavator",
+      "hydraulic-mining-excavator",
+      "electric-mining-excavator",
+      "ultra-class-mining-excavator",
+      "wheel-mining-loader",
+      "underground-mining-loader",
+      "electric-mining-loader",
+      "track-mining-dozer",
+      "heavy-mining-dozer",
+      "ripper-mining-dozer",
+      "haul-road-grader",
+      "heavy-duty-mining-grader",
+      "underground-mining-grader",
+      "articulated-mining-grader",
+      "bucket-wheel-excavator",
+      "dragline-excavator",
+      "continuous-miner",
+      "longwall-shearer",
+      "mine-haul-truck",
+      "underground-articulated-truck",
+      "mine-water-truck",
+      "roof-bolter",
+      "mine-scaler",
+      "underground-shotcrete-machine",
+      "production-drill-rig",
+      "long-hole-drill-rig",
+      "underground-jumbo-drill",
+      "explosive-charging-unit",
+      "mine-tire-handler",
+      "mine-lubrication-truck",
+      "mobile-mining-crusher",
+      "mobile-mining-screen",
+      "mine-ventilation-fan",
+      "mine-dewatering-pump",
+    ];
+    for (const slug of requiredMiningLeafSlugs) {
+      expect(mining, `missing mining subtype: ${slug}`).toContain(`"slug": "${slug}"`);
+    }
+  });
+
   it("does not define duplicate category slugs in the canonical tree", () => {
     const slugs = [...tree.matchAll(/"slug": "([^"]+)"/g)].map((match) => match[1]);
     expect(new Set(slugs).size).toBe(slugs.length);
