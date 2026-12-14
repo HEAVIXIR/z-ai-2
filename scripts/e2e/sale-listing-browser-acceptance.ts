@@ -360,6 +360,8 @@ async function runSaleWizardFinalStepsUi(
     }, { index, optionText });
 
   try {
+    // The previous helper leaves the wizard on Step 4 with its Next control enabled.
+    await page.click(nextButtonSelector);
     const step5 = await waitForText("موقعیت کالا، خدمت یا پروژه");
     if (!step5.ok) return step5;
 
@@ -383,12 +385,25 @@ async function runSaleWizardFinalStepsUi(
     }
 
     const locationState = await page.evaluate<null, { ok: boolean; detail: string }>(() => {
-      const selects = Array.from(document.querySelectorAll("select")) as HTMLSelectElement[];
-      const next = Array.from(document.querySelectorAll("button")).find((button) => button.textContent?.includes("مرحله بعد"));
-      return {
-        ok: selects.length >= 3 && selects[0].value !== "" && selects[1].value !== "" && selects[2].value !== "" && Boolean(next && !next.disabled),
-        detail: "country/province/city selected; next=" + String(Boolean(next && !next.disabled)),
-      };
+      return new Promise((resolve) => {
+        let attempt = 0;
+        const poll = () => {
+          const selects = Array.from(document.querySelectorAll("select")) as HTMLSelectElement[];
+          const next = Array.from(document.querySelectorAll("button")).find((button) => button.textContent?.includes("مرحله بعد"));
+          const ready = selects.length >= 3 && selects[0].value !== "" && selects[1].value !== "" && selects[2].value !== "" && Boolean(next && !next.disabled);
+          if (ready) {
+            resolve({ ok: true, detail: "country/province/city selected; next enabled" });
+            return;
+          }
+          attempt += 1;
+          if (attempt >= 100) {
+            resolve({ ok: false, detail: "country/province/city selection did not enable Next" });
+            return;
+          }
+          window.setTimeout(poll, 100);
+        };
+        poll();
+      });
     }, null);
     if (!locationState.ok) return { ok: false, detail: "Step 5 location selection did not enable Next: " + locationState.detail };
     await page.click(nextButtonSelector);
@@ -438,8 +453,23 @@ async function runSaleWizardFinalStepsUi(
     if (!imageReady.ok || !imageReady.imageUrl) return { ok: false, detail: imageReady.detail };
 
     const step6Ready = await page.evaluate<null, boolean>(() => {
-      const next = Array.from(document.querySelectorAll("button")).find((button) => button.textContent?.includes("مرحله بعد"));
-      return Boolean(next && !next.disabled);
+      return new Promise((resolve) => {
+        let attempt = 0;
+        const poll = () => {
+          const next = Array.from(document.querySelectorAll("button")).find((button) => button.textContent?.includes("مرحله بعد"));
+          if (next && !next.disabled) {
+            resolve(true);
+            return;
+          }
+          attempt += 1;
+          if (attempt >= 100) {
+            resolve(false);
+            return;
+          }
+          window.setTimeout(poll, 100);
+        };
+        poll();
+      });
     }, null);
     if (!step6Ready) return { ok: false, detail: "Step 6 did not enable Next after price and image upload" };
     await page.click(nextButtonSelector);
