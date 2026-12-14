@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - test/sale-listing-browser-acceptance-2026-12-13
+      - integration/preview-readiness-workerd-2026-11-15
     paths:
       - .github/workflows/heavix-sale-listing-browser-e2e.yml
       - scripts/e2e/sale-listing-browser-acceptance.ts
@@ -28,7 +29,9 @@ concurrency:
 
 jobs:
   sale-listing-browser-e2e:
-    if: github.ref == 'refs/heads/test/sale-listing-browser-acceptance-2026-12-13'
+    if: >-
+      github.ref == 'refs/heads/test/sale-listing-browser-acceptance-2026-12-13' ||
+      github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
     environment: b2-media-isolated-test
     runs-on: ubuntu-24.04
     timeout-minutes: 30
