@@ -63,10 +63,6 @@ const TREE: L1[] = [
             "slug": "excavator-long-reach"
           },
           {
-            "name": "بیل مکانیکی معدنی",
-            "slug": "excavator-mining"
-          },
-          {
             "name": "بیل مکانیکی تخریب",
             "slug": "excavator-demolition"
           },
@@ -129,10 +125,6 @@ const TREE: L1[] = [
             "slug": "industrial-loader"
           },
           {
-            "name": "معدنی",
-            "slug": "mining-loader"
-          },
-          {
             "name": "زیرزمینی",
             "slug": "underground-loader"
           },
@@ -163,10 +155,6 @@ const TREE: L1[] = [
             "slug": "heavy-dozer"
           },
           {
-            "name": "بلدوزر معدنی",
-            "slug": "mining-dozer"
-          },
-          {
             "name": "Pipe",
             "slug": "pipe-dozer"
           },
@@ -195,14 +183,6 @@ const TREE: L1[] = [
           {
             "name": "سنگین",
             "slug": "heavy-grader"
-          },
-          {
-            "name": "معدنی",
-            "slug": "mining-grader"
-          },
-          {
-            "name": "مخصوص معدن",
-            "slug": "quarry-grader"
           },
           {
             "name": "GPS",
@@ -341,6 +321,10 @@ const TREE: L1[] = [
     "sortOrder": 2,
     "l2": [
       {
+        "name": "بیل معدنی",
+        "slug": "excavator-mining"
+      },
+      {
         "name": "دامپتراک",
         "slug": "dump-truck",
         "l3": [
@@ -371,6 +355,24 @@ const TREE: L1[] = [
           {
             "name": "Ultra-Class",
             "slug": "ultra-class-mining-truck"
+          }
+        ]
+      },
+      {
+        "name": "لودر معدنی",
+        "slug": "mining-loader"
+      },
+      {
+        "name": "بولدوزر معدنی",
+        "slug": "mining-dozer"
+      },
+      {
+        "name": "گریدر معدنی",
+        "slug": "mining-grader",
+        "l3": [
+          {
+            "name": "گریدر مخصوص معدن",
+            "slug": "quarry-grader"
           }
         ]
       },
@@ -1215,6 +1217,42 @@ const TREE: L1[] = [
     ]
   }
 ];
+
+// Taxonomy regression guard: road construction and mining are independent L1
+// groups. Mining-specific machine families must never be nested under road work.
+function assertMiningRoadSeparation() {
+  const road = TREE.find((group) => group.slug === "road-construction");
+  const mining = TREE.find((group) => group.slug === "mining-machinery");
+  if (!road || !mining) throw new Error("Missing canonical road/mining taxonomy roots.");
+  const requiredMiningFamilies = [
+    "excavator-mining",
+    "dump-truck",
+    "mining-loader",
+    "mining-dozer",
+    "mining-grader",
+  ];
+  for (const slug of requiredMiningFamilies) {
+    if (!mining.l2.some((family) => family.slug === slug)) {
+      throw new Error(`Required mining family ${slug} is missing under mining-machinery.`);
+    }
+    if (road.l2.some((family) => family.slug === slug || family.l3?.some((variant) => variant.slug === slug))) {
+      throw new Error(`Mining family ${slug} must not appear under road-construction.`);
+    }
+  }
+  const allSlugs: string[] = [];
+  for (const group of TREE) {
+    allSlugs.push(group.slug);
+    for (const family of group.l2) {
+      allSlugs.push(family.slug);
+      for (const variant of family.l3 ?? []) allSlugs.push(variant.slug);
+    }
+  }
+  if (new Set(allSlugs).size !== allSlugs.length) {
+    throw new Error("Duplicate category slug detected in definitive machine taxonomy.");
+  }
+}
+
+assertMiningRoadSeparation();
 
 // ────────────────────────────────────────────────────────────
 // Old L1 slugs under machinery that do NOT exist in the new 16-group structure.
