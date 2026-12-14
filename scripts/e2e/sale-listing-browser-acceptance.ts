@@ -219,43 +219,47 @@ async function runSaleWizardCategoryAndDetailsUi(
     return { ok: false, detail: "Timed out waiting for ${label}; url=" + location.href + "; body=" + (document.body?.innerText ?? "").slice(0, 900) };
   })()`, null);
 
+  const waitForQueryChange = async (key: string, previous: string | null) => {
+    await page.waitForURL((url) => url.searchParams.get(key) !== previous);
+  };
+  const readQuery = async (key: string) =>
+    page.evaluate<string | null, string | null>((name) => new URL(location.href).searchParams.get(name), key);
+
   try {
-    // Let Playwright own the Next-button click so a full navigation cannot
-    // destroy an in-flight page.evaluate execution context.
+    // Next.js updates the URL as part of wizard transitions. Wait for the
+    // router transition to finish before evaluating the newly rendered step.
     const step1 = await waitForStep("enabled Step 1 next button", '!!Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("مرحله بعد") && !button.disabled)');
     if (!step1.ok) return step1;
     await page.click(nextButtonSelector);
+    await page.waitForURL((url) => url.searchParams.get("step") === "2");
 
-    const categoryResult = await page.evaluate<null, { ok: boolean; detail: string }>(`(async () => {
-      const fixture = ${JSON.stringify(input)};
-      const pause = () => new Promise(resolve => window.setTimeout(resolve, 100));
-      const waitFor = async (predicate, label) => {
-        for (let attempt = 0; attempt < 180; attempt++) {
-          if (predicate()) return true;
-          await pause();
-        }
-        throw new Error("Timed out waiting for " + label);
-      };
-      const chooseCategory = async (name, label) => {
-        const selector = '[data-testid="category-picker"] [data-category-name="' + CSS.escape(name) + '"]';
-        await waitFor(() => !!document.querySelector(selector), label);
-        const option = document.querySelector(selector);
-        if (!(option instanceof HTMLElement)) throw new Error(label + " option not found");
-        option.click();
-      };
-      try {
-        await waitFor(() => !!document.querySelector('[data-testid="category-picker"]'), "Step 2 category picker");
-        await chooseCategory(fixture.rootName, "fixture root category");
-        await chooseCategory(fixture.childName, "fixture child category");
-        await chooseCategory(fixture.leafName, "fixture leaf category");
-        await waitFor(() => Array.from(document.querySelectorAll("button")).some(button => button.textContent?.includes("مرحله بعد") && !button.disabled), "terminal category selection");
-        return { ok: true, detail: "three-level category selected" };
-      } catch (error) {
-        return { ok: false, detail: (error instanceof Error ? error.message : String(error)) + "; url=" + location.href + "; body=" + (document.body?.innerText ?? "").slice(0, 900) };
-      }
-    })()`, null);
-    if (!categoryResult.ok) return categoryResult;
+    // Category selection also updates selectCategoryPath through the router.
+    // Use real Playwright clicks and wait for each URL transition; never click
+    // navigation-producing React controls inside page.evaluate.
+    const categorySelector = (name: string) =>
+      '[data-testid="category-picker"] [data-category-name="' + name.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"]';
+    const waitForCategory = async (name: string, label: string) => {
+      const result = await waitForStep(label, '!!document.querySelector(' + JSON.stringify(categorySelector(name)) + ')');
+      if (!result.ok) throw new Error(result.detail);
+    };
+    const chooseCategory = async (name: string, label: string) => {
+      await waitForCategory(name, label);
+      const previousPath = await readQuery("selectCategoryPath");
+      await page.click(categorySelector(name));
+      await waitForQueryChange("selectCategoryPath", previousPath);
+    };
+
+    await chooseCategory(input.rootName, "fixture root category");
+    await chooseCategory(input.childName, "fixture child category");
+    await chooseCategory(input.leafName, "fixture leaf category");
+
+    const categoryReady = await waitForStep(
+      "terminal category selection and enabled next button",
+      '!!Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("مرحله بعد") && !button.disabled)',
+    );
+    if (!categoryReady.ok) return categoryReady;
     await page.click(nextButtonSelector);
+    await page.waitForURL((url) => url.searchParams.get("step") === "3");
 
     const detailsResult = await page.evaluate<null, { ok: boolean; detail: string }>(`(async () => {
       const fixture = ${JSON.stringify(input)};
@@ -288,6 +292,7 @@ async function runSaleWizardCategoryAndDetailsUi(
     })()`, null);
     if (!detailsResult.ok) return detailsResult;
     await page.click(nextButtonSelector);
+    await page.waitForURL((url) => url.searchParams.get("step") === "4");
 
     const step4 = await waitForStep("Step 4 technical attributes", 'document.body.innerText.includes("مشخصات تخصصی موضوع آگهی")');
     if (!step4.ok) return step4;
@@ -298,7 +303,6 @@ async function runSaleWizardCategoryAndDetailsUi(
     return { ok: false, detail: (error instanceof Error ? error.message : String(error)) + "; url=" + (await page.evaluate<null, string>("location.href", null).catch(() => "unavailable")) };
   }
 }
-
 /* ── Main acceptance flow ── */
 async function main(): Promise<void> {
   assertIsolatedEnvironment();
