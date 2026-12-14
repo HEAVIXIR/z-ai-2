@@ -28,7 +28,7 @@ describe("homepage T2 aggregate cache contract", () => {
   });
 
   it("keeps the page dynamic while sharing public listing-card data for 30 seconds", () => {
-    expect(pageSource).toContain('export const dynamic = "force-dynamic"');
+    expect(pageSource).toContain("export const revalidate = 30;");
     expect(pageSource).toContain("const getCachedFeaturedHomepageRows = unstable_cache(");
     expect(pageSource).toContain("const getCachedLatestHomepageRows = unstable_cache(");
     expect(pageSource).toContain("const getCachedVerifiedHomepageRows = unstable_cache(");
