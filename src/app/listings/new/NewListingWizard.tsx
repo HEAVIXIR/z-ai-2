@@ -167,6 +167,8 @@ export default function NewListingWizard({
       setQuotaLoadError(null);
       setQuotaLoading(false);
       setFeaturedListing(false);
+      setSelectedPlanCode("BASIC");
+      setSubscriptionCheckoutEnabled(false);
       return () => { active = false; };
     }
 
@@ -976,7 +978,7 @@ export default function NewListingWizard({
         }
       }
 
-      if (selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt) {
+      if (!isDemandSubmission && selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt) {
         if (!paymentIdempotencyKeyRef.current) {
           paymentIdempotencyKeyRef.current = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
             ? crypto.randomUUID()
@@ -2370,7 +2372,7 @@ export default function NewListingWizard({
                       ) : (
                         <Upload className="h-4 w-4" />
                       )}
-                      {submitting ? (selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt ? "در حال ثبت و انتقال به پرداخت..." : "در حال ثبت...") : (listingQuota?.isQuotaExempt ? "ثبت نهایی آگهی بدون محدودیت" : selectedPlanCode !== "BASIC" ? "ثبت آگهی و پرداخت اشتراک" : "ثبت نهایی آگهی رایگان")}
+                      {submitting ? (!isDemandSubmission && selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt ? "در حال ثبت و انتقال به پرداخت..." : "در حال ثبت...") : (listingQuota?.isQuotaExempt ? "ثبت نهایی آگهی بدون محدودیت" : !isDemandSubmission && selectedPlanCode !== "BASIC" ? "ثبت آگهی و پرداخت اشتراک" : "ثبت نهایی آگهی رایگان")}
                     </button>
                   )}
                 </div>
