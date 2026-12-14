@@ -268,23 +268,35 @@ async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; de
         ? Array.from(picker.querySelectorAll('a[data-category-name]')).find(item => item.getAttribute("data-category-name") === catalogRoot.name)
         : null;
       if (!rootLink) throw new Error("marketplace root link is not rendered after category picker hydration: " + catalogRoot.name);
-      rootLink.click();
+      const selectCategoryAndWait = async (link, label) => {
+        const previousSectionCount = picker.querySelectorAll("section").length;
+        link.click();
+        await waitFor(() => {
+          const next = document.querySelector('button[name="step"]');
+          const sections = picker.querySelectorAll("section").length;
+          const loading = picker.innerText.includes("در حال دریافت سطح بعدی");
+          const failed = !!picker.querySelector('[role="alert"]');
+          return (!!next && !next.disabled) || (sections > previousSectionCount && !loading) || failed;
+        }, label + " selection response");
+        const error = picker.querySelector('[role="alert"]');
+        if (error) throw new Error(error.textContent?.trim() || (label + " child lookup failed"));
+      };
 
       // The real picker renders anchors, not buttons. Walk the actual cascading
       // levels until a terminal category is selected; do not assume every
       // canonical CATALOG root is itself a leaf.
+      await selectCategoryAndWait(rootLink, "catalog root");
       for (let level = 0; level < 6; level++) {
-        await waitFor(() => !document.body.innerText.includes("در حال دریافت سطح بعدی"), "category child request to settle");
         const nextStep = document.querySelector('button[name="step"]');
         if (nextStep && !nextStep.disabled) break;
-        const sections = picker ? Array.from(picker.querySelectorAll("section")) : [];
+        const sections = Array.from(picker.querySelectorAll("section"));
         const lastSection = sections[sections.length - 1];
         const childLink = lastSection?.querySelector('a[data-category-name]');
         if (!childLink) {
           throw new Error("category picker has no selectable child at level " + (level + 2) +
-            "; selected path: " + (picker?.innerText ?? "").replace(/\\s+/g, " ").trim());
+            "; selected path: " + (picker.innerText ?? "").replace(/\\s+/g, " ").trim());
         }
-        childLink.click();
+        await selectCategoryAndWait(childLink, "category level " + (level + 2));
       }
       await waitFor(() => {
         const nextStep = document.querySelector('button[name="step"]');
