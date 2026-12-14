@@ -1,11 +1,12 @@
 /**
  * HEAVIX — isolated Chromium acceptance test for SALE listing creation.
  *
- * This is a real Chromium browser journey against a local Next.js server and
- * disposable PostgreSQL database. It exercises the full SALE listing flow:
- * transaction-type selection, CATALOG category navigation, price/location
- * validation, real B2 image staging, listing creation, DB persistence
- * verification, B2 asset attachment, and idempotency replay prevention.
+ * This is an initial Chromium acceptance harness against a local Next.js server
+ * and disposable PostgreSQL database. It exercises Wizard Step 1 SALE selection,
+ * then validates the remaining listing lifecycle through authenticated browser
+ * API requests: B2 staging, listing persistence, asset attachment, idempotency,
+ * quota accounting, moderation, and public visibility. Wizard Steps 2–8 are not
+ * yet driven through their visible UI controls.
  *
  * No production/Preview endpoint is used. No test-only auth bypass is added.
  *
@@ -309,16 +310,19 @@ async function main(): Promise<void> {
     },
   });
 
-  // ── Create browser sessions ──
-  const buyerToken = await createSession(buyer.id);
-  const adminToken = await createSession(admin.id);
-
-  const browser = await chromium.launch({ headless: true });
+  // ── Create browser sessions and launch Chromium inside the cleanup scope ──
+  let buyerToken: string | null = null;
+  let adminToken: string | null = null;
+  let browser: BrowserLike | null = null;
   const contexts: ContextLike[] = [];
   let listingId: string | null = null;
   let assetId: string | null = null;
 
   try {
+    buyerToken = await createSession(buyer.id);
+    adminToken = await createSession(admin.id);
+    browser = await chromium.launch({ headless: true });
+
     const buyerBrowser = await browserContext(browser, buyerToken);
     contexts.push(buyerBrowser.context);
     const adminBrowser = await browserContext(browser, adminToken);
@@ -467,7 +471,7 @@ async function main(): Promise<void> {
         "pending listing hidden from anonymous public feed",
         "idempotent replay returns same listing id, no duplicate created",
         "quota usage recorded exactly once",
-        "admin moderation approval (if API supported)",
+        "admin moderation approval persisted as PUBLISHED with publishedAt",
       ],
       listingId,
       assetId,
@@ -475,12 +479,12 @@ async function main(): Promise<void> {
     }, null, 2));
   } finally {
     for (const context of contexts) await context.close().catch(() => {});
-    await browser.close().catch(() => {});
+    await browser?.close().catch(() => {});
 
-    // Delete only the two exact sessions created by this run.
-    const createdSessionHashes = [buyerToken, adminToken].map((token) =>
-      createHash("sha256").update(token, "utf8").digest("hex"),
-    );
+    // Delete only the exact sessions successfully created by this run.
+    const createdSessionHashes = [buyerToken, adminToken]
+      .filter((token): token is string => token !== null)
+      .map((token) => createHash("sha256").update(token, "utf8").digest("hex"));
 
     let cleanupError: Error | null = null;
     try {
