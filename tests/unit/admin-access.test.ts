@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deriveAdminAccess } from "@/lib/admin-access";
+import { PERMISSIONS } from "@/lib/authorization/permissions";
 
 describe("deriveAdminAccess", () => {
   it("recognizes ADMIN membership and deduplicates permission keys", () => {
@@ -25,11 +26,7 @@ describe("deriveAdminAccess", () => {
     ]);
 
     expect(access.isAdmin).toBe(true);
-    expect(access.permissions).toEqual([
-      "admin.navigation.read",
-      "listing.read",
-      "listing.moderate",
-    ]);
+    expect(access.permissions).toEqual([...PERMISSIONS]);
   });
 
   it("does not grant admin access to non-admin roles", () => {
