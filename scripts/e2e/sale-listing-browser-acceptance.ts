@@ -204,6 +204,71 @@ async function runSaleWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; deta
   return result;
 }
 
+/* ── Real browser coverage for category, basic-info, and technical steps ── */
+async function runSaleWizardCategoryAndDetailsUi(
+  page: PageLike,
+  input: { rootName: string; childName: string; leafName: string; title: string },
+): Promise<{ ok: boolean; detail: string }> {
+  return page.evaluate<typeof input, { ok: boolean; detail: string }>(`(async (fixture) => {
+    const pause = () => new Promise(resolve => window.setTimeout(resolve, 100));
+    const waitFor = async (predicate, label) => {
+      for (let attempt = 0; attempt < 180; attempt++) {
+        if (predicate()) return;
+        await pause();
+      }
+      throw new Error("Timed out waiting for " + label);
+    };
+    const nextButton = () => Array.from(document.querySelectorAll("button"))
+      .find(button => button.textContent?.includes("مرحله بعد"));
+    const chooseCategory = async (name, label) => {
+      await waitFor(() => !!document.querySelector('[data-testid="category-picker"] [data-category-name="' + CSS.escape(name) + '"]'), label);
+      const option = document.querySelector('[data-testid="category-picker"] [data-category-name="' + CSS.escape(name) + '"]');
+      if (!(option instanceof HTMLElement)) throw new Error(label + " option not found");
+      option.click();
+    };
+    try {
+      await waitFor(() => !!nextButton() && !nextButton().disabled, "Step 1 next button");
+      nextButton().click();
+      await waitFor(() => !!document.querySelector('[data-testid="category-picker"]'), "Step 2 category picker");
+      await chooseCategory(fixture.rootName, "fixture root category");
+      await chooseCategory(fixture.childName, "fixture child category");
+      await chooseCategory(fixture.leafName, "fixture leaf category");
+      await waitFor(() => {
+        const button = nextButton();
+        return !!button && !button.disabled;
+      }, "terminal category selection");
+      nextButton().click();
+      await waitFor(() => !!Array.from(document.querySelectorAll("input")).find(input => input.placeholder?.startsWith("مثلاً: بیل مکانیکی")), "Step 3 title field");
+      const title = Array.from(document.querySelectorAll("input")).find(input => input.placeholder?.startsWith("مثلاً: بیل مکانیکی"));
+      const shortDescription = Array.from(document.querySelectorAll("input")).find(input => input.placeholder === "یک جمله خلاصه وضعیت دستگاه");
+      if (!(title instanceof HTMLInputElement) || !(shortDescription instanceof HTMLInputElement)) {
+        throw new Error("Step 3 required text fields were not rendered");
+      }
+      const setValue = (element, value) => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+        setter?.call(element, value);
+        element.dispatchEvent(new Event("input", { bubbles: true }));
+        element.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      setValue(title, fixture.title);
+      setValue(shortDescription, "تست واقعی مرورگر برای ثبت آگهی فروش");
+      await waitFor(() => !!nextButton() && !nextButton().disabled, "valid Step 3 form");
+      nextButton().click();
+      await waitFor(() => document.body.innerText.includes("مشخصات تخصصی موضوع آگهی"), "Step 4 technical attributes");
+      await waitFor(() => !!nextButton() && !nextButton().disabled, "loaded optional technical attributes");
+      return { ok: true, detail: "Chromium completed visible wizard Steps 1–4: SALE, three-level CATALOG selection, required basic details, and loaded technical attributes" };
+    } catch (error) {
+      return {
+        ok: false,
+        detail: (error instanceof Error ? error.message : String(error)) +
+          "; url=" + location.href +
+          "; title=" + document.title +
+          "; body=" + (document.body?.innerText ?? "").slice(0, 1000),
+      };
+    }
+  })`, input);
+}
+
 /* ── Main acceptance flow ── */
 async function main(): Promise<void> {
   assertIsolatedEnvironment();
@@ -387,6 +452,16 @@ async function main(): Promise<void> {
     // ── 1. Verify wizard Step 1 SALE selection works in real Chromium ──
     const wizardUi = await runSaleWizardUiSmoke(buyerBrowser.page);
     assert.equal(wizardUi.ok, true, `SALE wizard UI flow failed: ${wizardUi.detail}`);
+
+    // Drive the real UI through category selection, basic details, and the
+    // technical-attributes readiness gate before exercising the API lifecycle.
+    const wizardDetailsUi = await runSaleWizardCategoryAndDetailsUi(buyerBrowser.page, {
+      rootName: `HEAVIX Browser E2E Machine ${suffix}`,
+      childName: `HEAVIX Browser E2E Excavator Type ${suffix}`,
+      leafName: `HEAVIX Browser E2E Excavator ${suffix}`,
+      title: listingTitle,
+    });
+    assert.equal(wizardDetailsUi.ok, true, `SALE wizard Steps 2–4 failed: ${wizardDetailsUi.detail}`);
 
     // ── 2. Verify staging policy is accessible ──
     const policy = await browserFetch(buyerBrowser.page, { path: "/api/media/staging" });
