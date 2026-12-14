@@ -346,6 +346,10 @@ async function runSaleWizardFinalStepsUi(
     const priceReady = await page.evaluate<null, boolean>(priceScript, null);
     if (!priceReady) return { ok: false, detail: "SALE price input was not found in Step 6" };
 
+    const uploaderReadyScript = "(async () => { const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 180; attempt++) { const fileInput = document.querySelector('input[type=file]'); if (fileInput && !fileInput.disabled) return { ok: true, detail: 'image uploader policy is ready' }; const errorNode = Array.from(document.querySelectorAll('[role]')).find(item => item.getAttribute('role') === 'alert'); const error = errorNode?.textContent?.trim(); if (error) return { ok: false, detail: 'image uploader policy error: ' + error.slice(0, 500) + '; url=' + location.href }; await pause(); } const fileInput = document.querySelector('input[type=file]'); const button = Array.from(document.querySelectorAll('button')).find(item => item.textContent?.includes('تصاویر')); return { ok: false, detail: 'image uploader did not become ready; fileInput=' + Boolean(fileInput) + '; disabled=' + String(fileInput?.disabled) + '; button=' + (button?.textContent?.trim() ?? 'none') + '; url=' + location.href + '; body=' + (document.body?.innerText ?? '').slice(0, 900) }; })()";
+    const uploaderReady = await page.evaluate<null, { ok: boolean; detail: string }>(uploaderReadyScript, null);
+    if (!uploaderReady.ok) return { ok: false, detail: uploaderReady.detail };
+
     await page.setInputFiles('input[type="file"]', [{
       name: "sale-wizard-visible-ui.png",
       mimeType: "image/png",
