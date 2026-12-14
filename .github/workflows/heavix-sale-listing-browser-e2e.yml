@@ -19,6 +19,23 @@ on:
       - prisma/seed-rbac.ts
       - prisma/seed-user-roles.ts
       - prisma/seed-test-fixtures.ts
+  pull_request:
+    branches:
+      - integration/preview-readiness-workerd-2026-11-15
+    paths:
+      - .github/workflows/heavix-sale-listing-browser-e2e.yml
+      - scripts/e2e/sale-listing-browser-acceptance.ts
+      - scripts/e2e/initialize-image-wasm.mjs
+      - src/app/listings/new/page.tsx
+      - src/app/api/listings/route.ts
+      - src/app/api/media/staging/route.ts
+      - src/app/api/admin/listings/**
+      - src/lib/media-service.ts
+      - src/components/listings/**
+      - prisma/schema.prisma
+      - prisma/seed-rbac.ts
+      - prisma/seed-user-roles.ts
+      - prisma/seed-test-fixtures.ts
 
 permissions:
   contents: read
@@ -30,6 +47,9 @@ concurrency:
 jobs:
   sale-listing-browser-e2e:
     if: >-
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.ref == 'test/sale-listing-browser-acceptance-2026-12-13' &&
+       github.event.pull_request.base.ref == 'integration/preview-readiness-workerd-2026-11-15') ||
       github.ref == 'refs/heads/test/sale-listing-browser-acceptance-2026-12-13' ||
       github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
     environment: b2-media-isolated-test
