@@ -205,15 +205,38 @@ async function main(): Promise<void> {
   let cleanupAdminId: string | null = null;
   const runId = randomUUID();
   const listingTitle = `HEAVIX isolated SALE browser acceptance ${runId.slice(0, 8)}`;
+  const createdFixtureIds: {
+    transactionTypeId: string | null;
+    countryId: string | null;
+    provinceId: string | null;
+    cityId: string | null;
+    categoryIds: string[];
+    attributeDefinitionId: string | null;
+    categoryAttributeId: string | null;
+    subscriptionPlanId: string | null;
+  } = {
+    transactionTypeId: null,
+    countryId: null,
+    provinceId: null,
+    cityId: null,
+    categoryIds: [],
+    attributeDefinitionId: null,
+    categoryAttributeId: null,
+    subscriptionPlanId: null,
+  };
 
   try {
 
-  // ── Seed: SALE transaction type ──
-  await prisma.transactionType.upsert({
-    where: { key: "SALE" },
-    update: { active: true },
-    create: { key: "SALE", nameFa: "فروش", nameEn: "Sale", active: true, sortOrder: 1 },
-  });
+  // ── Require canonical SALE; create only when absent, never reactivate existing data ──
+  const saleType = await prisma.transactionType.findUnique({ where: { key: "SALE" } });
+  if (saleType) {
+    assert.equal(saleType.active, true, "canonical SALE transaction type must already be active");
+  } else {
+    const createdSaleType = await prisma.transactionType.create({
+      data: { key: "SALE", nameFa: "فروش", nameEn: "Sale", active: true, sortOrder: 1 },
+    });
+    createdFixtureIds.transactionTypeId = createdSaleType.id;
+  }
 
   const requireFromPlaywright = createRequire(path.join(playwrightRoot, "package.json"));
   const chromium = requireFromPlaywright("playwright").chromium as ChromiumLike;
@@ -225,31 +248,27 @@ async function main(): Promise<void> {
   assert.ok(admin && admin.status === "ACTIVE", "active CI admin fixture must exist");
   cleanupAdminId = admin.id;
 
-  // ── Seed: country, province, city ──
-  const country = await prisma.country.upsert({
-    where: { name: "HEAVIX Browser E2E Country" },
-    update: {},
-    create: { name: "HEAVIX Browser E2E Country", nameEn: "HEAVIX Browser E2E Country" },
+  // ── Create uniquely named location fixtures; cleanup removes only these rows ──
+  const suffix = runId.slice(0, 8);
+  const country = await prisma.country.create({
+    data: { name: `HEAVIX Browser E2E Country ${suffix}`, nameEn: `HEAVIX Browser E2E Country ${suffix}` },
   });
-  const province = await prisma.province.upsert({
-    where: { countryId_name: { countryId: country.id, name: "HEAVIX Browser E2E Province" } },
-    update: {},
-    create: { countryId: country.id, name: "HEAVIX Browser E2E Province", nameEn: "HEAVIX Browser E2E Province" },
+  createdFixtureIds.countryId = country.id;
+  const province = await prisma.province.create({
+    data: { countryId: country.id, name: `HEAVIX Browser E2E Province ${suffix}`, nameEn: `HEAVIX Browser E2E Province ${suffix}` },
   });
-  const city = await prisma.city.upsert({
-    where: { provinceId_name: { provinceId: province.id, name: "HEAVIX Browser E2E City" } },
-    update: {},
-    create: { provinceId: province.id, name: "HEAVIX Browser E2E City", nameEn: "HEAVIX Browser E2E City" },
+  createdFixtureIds.provinceId = province.id;
+  const city = await prisma.city.create({
+    data: { provinceId: province.id, name: `HEAVIX Browser E2E City ${suffix}`, nameEn: `HEAVIX Browser E2E City ${suffix}` },
   });
+  createdFixtureIds.cityId = city.id;
 
-  // ── Seed: 3-level CATALOG category hierarchy (root → child → leaf) ──
-  const rootCategory = await prisma.category.upsert({
-    where: { slug: "heavix-browser-e2e-machine" },
-    update: { active: true, layer: "CATALOG", domain: "MACHINE", parentId: null, level: 0 },
-    create: {
-      name: "HEAVIX Browser E2E Machine",
-      nameEn: "HEAVIX Browser E2E Machine",
-      slug: "heavix-browser-e2e-machine",
+  // ── Create a run-scoped 3-level CATALOG hierarchy ──
+  const rootCategory = await prisma.category.create({
+    data: {
+      name: `HEAVIX Browser E2E Machine ${suffix}`,
+      nameEn: `HEAVIX Browser E2E Machine ${suffix}`,
+      slug: `heavix-browser-e2e-${suffix}-machine`,
       layer: "CATALOG",
       domain: "MACHINE",
       parentId: null,
@@ -257,13 +276,12 @@ async function main(): Promise<void> {
       active: true,
     },
   });
-  const childCategory = await prisma.category.upsert({
-    where: { slug: "heavix-browser-e2e-excavator-type" },
-    update: { active: true, layer: "CATALOG", domain: "MACHINE", parentId: rootCategory.id, level: 1 },
-    create: {
-      name: "HEAVIX Browser E2E Excavator Type",
-      nameEn: "HEAVIX Browser E2E Excavator Type",
-      slug: "heavix-browser-e2e-excavator-type",
+  createdFixtureIds.categoryIds.push(rootCategory.id);
+  const childCategory = await prisma.category.create({
+    data: {
+      name: `HEAVIX Browser E2E Excavator Type ${suffix}`,
+      nameEn: `HEAVIX Browser E2E Excavator Type ${suffix}`,
+      slug: `heavix-browser-e2e-${suffix}-excavator-type`,
       layer: "CATALOG",
       domain: "MACHINE",
       parentId: rootCategory.id,
@@ -271,13 +289,12 @@ async function main(): Promise<void> {
       active: true,
     },
   });
-  const leafCategory = await prisma.category.upsert({
-    where: { slug: "heavix-browser-e2e-excavator" },
-    update: { active: true, layer: "CATALOG", domain: "MACHINE", parentId: childCategory.id, level: 2 },
-    create: {
-      name: "HEAVIX Browser E2E Excavator",
-      nameEn: "HEAVIX Browser E2E Excavator",
-      slug: "heavix-browser-e2e-excavator",
+  createdFixtureIds.categoryIds.push(childCategory.id);
+  const leafCategory = await prisma.category.create({
+    data: {
+      name: `HEAVIX Browser E2E Excavator ${suffix}`,
+      nameEn: `HEAVIX Browser E2E Excavator ${suffix}`,
+      slug: `heavix-browser-e2e-${suffix}-excavator`,
       layer: "CATALOG",
       domain: "MACHINE",
       parentId: childCategory.id,
@@ -285,13 +302,12 @@ async function main(): Promise<void> {
       active: true,
     },
   });
+  createdFixtureIds.categoryIds.push(leafCategory.id);
 
-  // ── Seed: optional attribute (non-required, so Step 4 can advance) ──
-  const e2eAttribute = await prisma.attributeDefinition.upsert({
-    where: { key: "heavix_browser_e2e_sale_note" },
-    update: { name: "ویژگی آزمایشی SALE", nameEn: "Browser E2E SALE note", type: "TEXT", required: false, visibleOnDetail: true },
-    create: {
-      key: "heavix_browser_e2e_sale_note",
+  // ── Create a run-scoped optional attribute and category association ──
+  const e2eAttribute = await prisma.attributeDefinition.create({
+    data: {
+      key: `heavix_browser_e2e_sale_note_${suffix}`,
       name: "ویژگی آزمایشی SALE",
       nameEn: "Browser E2E SALE note",
       type: "TEXT",
@@ -299,31 +315,36 @@ async function main(): Promise<void> {
       visibleOnDetail: true,
     },
   });
-  await prisma.categoryAttribute.upsert({
-    where: { categoryId_attributeId: { categoryId: leafCategory.id, attributeId: e2eAttribute.id } },
-    update: { active: true, required: false, displayOrder: 0 },
-    create: { categoryId: leafCategory.id, attributeId: e2eAttribute.id, active: true, required: false, displayOrder: 0 },
+  createdFixtureIds.attributeDefinitionId = e2eAttribute.id;
+  const categoryAttribute = await prisma.categoryAttribute.create({
+    data: { categoryId: leafCategory.id, attributeId: e2eAttribute.id, active: true, required: false, displayOrder: 0 },
   });
+  createdFixtureIds.categoryAttributeId = categoryAttribute.id;
 
-  // ── Seed: BASIC subscription plan (for quota check) ──
-  await prisma.subscriptionPlan.upsert({
-    where: { code: "BASIC" },
-    update: { active: true },
-    create: {
-      code: "BASIC",
-      nameFa: "پایه",
-      nameEn: "Basic",
-      priceMonthly: 0n,
-      priceYearly: null,
-      currency: "IRR",
-      featuresJson: null,
-      monthlyOrdinaryListings: 2,
-      featuredCredits: 0,
-      maxListings: 4,
-      popular: false,
-      active: true,
-    },
-  });
+  // ── Require an active BASIC plan; create a disposable one only if absent ──
+  const existingBasicPlan = await prisma.subscriptionPlan.findUnique({ where: { code: "BASIC" } });
+  if (existingBasicPlan) {
+    assert.equal(existingBasicPlan.active, true, "BASIC plan must be active in the isolated test database");
+    assert.ok(existingBasicPlan.monthlyOrdinaryListings >= 1, "BASIC plan must allow at least one ordinary listing");
+  } else {
+    const createdBasicPlan = await prisma.subscriptionPlan.create({
+      data: {
+        code: "BASIC",
+        nameFa: "پایه",
+        nameEn: "Basic",
+        priceMonthly: 0n,
+        priceYearly: null,
+        currency: "IRR",
+        featuresJson: null,
+        monthlyOrdinaryListings: 2,
+        featuredCredits: 0,
+        maxListings: 4,
+        popular: false,
+        active: true,
+      },
+    });
+    createdFixtureIds.subscriptionPlanId = createdBasicPlan.id;
+  }
 
   // ── Create browser sessions and launch Chromium inside the cleanup scope ──
     buyerToken = await createSession(buyer.id);
@@ -525,6 +546,33 @@ async function main(): Promise<void> {
     if (createdSessionHashes.length > 0) {
       await attemptCleanup("session cleanup", () => prisma.session.deleteMany({ where: { token: { in: createdSessionHashes } } }));
     }
+
+    // Remove only fixture rows created by this invocation, in FK-safe order.
+    if (createdFixtureIds.categoryAttributeId) {
+      await attemptCleanup("category attribute fixture cleanup", () => prisma.categoryAttribute.deleteMany({ where: { id: createdFixtureIds.categoryAttributeId! } }));
+    }
+    if (createdFixtureIds.attributeDefinitionId) {
+      await attemptCleanup("attribute definition fixture cleanup", () => prisma.attributeDefinition.deleteMany({ where: { id: createdFixtureIds.attributeDefinitionId! } }));
+    }
+    for (const categoryId of [...createdFixtureIds.categoryIds].reverse()) {
+      await attemptCleanup("category fixture cleanup", () => prisma.category.deleteMany({ where: { id: categoryId } }));
+    }
+    if (createdFixtureIds.cityId) {
+      await attemptCleanup("city fixture cleanup", () => prisma.city.deleteMany({ where: { id: createdFixtureIds.cityId! } }));
+    }
+    if (createdFixtureIds.provinceId) {
+      await attemptCleanup("province fixture cleanup", () => prisma.province.deleteMany({ where: { id: createdFixtureIds.provinceId! } }));
+    }
+    if (createdFixtureIds.countryId) {
+      await attemptCleanup("country fixture cleanup", () => prisma.country.deleteMany({ where: { id: createdFixtureIds.countryId! } }));
+    }
+    if (createdFixtureIds.transactionTypeId) {
+      await attemptCleanup("transaction type fixture cleanup", () => prisma.transactionType.deleteMany({ where: { id: createdFixtureIds.transactionTypeId! } }));
+    }
+    if (createdFixtureIds.subscriptionPlanId) {
+      await attemptCleanup("BASIC plan fixture cleanup", () => prisma.subscriptionPlan.deleteMany({ where: { id: createdFixtureIds.subscriptionPlanId! } }));
+    }
+
     if (cleanupErrors.length > 0) {
       throw new AggregateError(cleanupErrors, "One or more SALE E2E cleanup operations failed");
     }
