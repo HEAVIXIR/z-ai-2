@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - test/sale-listing-browser-acceptance-2026-12-13
+      - test/sale-listing-steps-5-8-acceptance-2026-12-14
       - integration/preview-readiness-workerd-2026-11-15
     paths:
       - .github/workflows/heavix-sale-listing-browser-e2e.yml
@@ -48,7 +49,7 @@ jobs:
   sale-listing-browser-e2e:
     if: >-
       (github.event_name == 'pull_request' &&
-       github.event.pull_request.head.ref == 'test/sale-listing-browser-acceptance-2026-12-13' &&
+       contains(fromJSON('["test/sale-listing-browser-acceptance-2026-12-13","test/sale-listing-steps-5-8-acceptance-2026-12-14"]'), github.event.pull_request.head.ref) &&
        github.event.pull_request.base.ref == 'integration/preview-readiness-workerd-2026-11-15') ||
       github.ref == 'refs/heads/test/sale-listing-browser-acceptance-2026-12-13' ||
       github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
