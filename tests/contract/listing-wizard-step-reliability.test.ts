@@ -13,6 +13,20 @@ const media = read("src/components/listings/ListingImageUploader.tsx");
 const createListingApi = read("src/app/api/listings/route.ts");
 
 describe("Listing wizard eight-step source contract", () => {
+  it("does not cancel the Step 8 plan catalogue request when its loading state changes", () => {
+    const guard = wizard.indexOf("if (step !== 8 || plansLoaded) return;");
+    expect(guard).toBeGreaterThanOrEqual(0);
+    const start = wizard.lastIndexOf("useEffect(() => {", guard);
+    const dependencyEnd = wizard.indexOf("}, [step, plansLoaded]);", guard);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(dependencyEnd).toBeGreaterThan(start);
+    const planEffect = wizard.slice(start, dependencyEnd + "}, [step, plansLoaded]);".length);
+    expect(planEffect).toContain("setPlansLoading(true)");
+    expect(planEffect).toContain("setPlansLoading(false)");
+    expect(planEffect).toContain("setPlansLoaded(true)");
+    expect(planEffect).toContain("}, [step, plansLoaded]);");
+    expect(planEffect).not.toContain("|| plansLoading");
+  });
   it("keeps the seven user-facing sections in the declared order", () => {
     expect(wizard).toContain('const STEP_LABELS = [');
     for (const label of ["نوع معامله", "دسته‌بندی", "اطلاعات پایه", "مشخصات تخصصی", "موقعیت", "جزئیات", "تکمیل", "اشتراک و پرداخت"]) {

@@ -1054,7 +1054,7 @@ export default function NewListingWizard({
   };
 
   useEffect(() => {
-    if (step !== 8 || plansLoaded || plansLoading) return;
+    if (step !== 8 || plansLoaded) return;
     let cancelled = false;
     setPlansLoading(true);
     setPlansError(null);
@@ -1076,7 +1076,7 @@ export default function NewListingWizard({
       })
       .finally(() => { if (!cancelled) { setPlansLoading(false); setPlansLoaded(true); } });
     return () => { cancelled = true; };
-  }, [step, plansLoaded, plansLoading]);
+  }, [step, plansLoaded]);
 
   const inputCls =
     "h-11 w-full rounded-xl border border-white/10 bg-black/50 px-3 text-sm text-white outline-none transition focus:border-[#F58220] focus:shadow-[0_0_0_3px_rgba(245,130,32,.12)] placeholder:text-white/25";
