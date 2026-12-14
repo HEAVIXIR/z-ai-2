@@ -351,7 +351,7 @@ async function runSaleWizardFinalStepsUi(
       mimeType: "image/png",
       buffer: input.imageBytes,
     }]);
-    const imageScript = "(async () => { const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 240; attempt++) { const image = document.querySelector('img[alt=\\"تصویر 1\\"]'); if (image) return { ok: true, imageUrl: new URL(image.src).pathname, detail: 'first uploaded image rendered in the real wizard' }; const error = document.querySelector('[role=\\"alert\\"]')?.textContent?.trim(); if (error) return { ok: false, detail: 'image uploader error: ' + error.slice(0, 400) }; await pause(); } return { ok: false, detail: 'timed out waiting for image preview; body=' + (document.body?.innerText ?? '').slice(0, 900) }; })()";
+    const imageScript = "(async () => { const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 240; attempt++) { const image = Array.from(document.querySelectorAll('img')).find(item => item.alt === 'تصویر 1'); if (image) return { ok: true, imageUrl: new URL(image.src).pathname, detail: 'first uploaded image rendered in the real wizard' }; const errorNode = Array.from(document.querySelectorAll('[role]')).find(item => item.getAttribute('role') === 'alert'); const error = errorNode?.textContent?.trim(); if (error) return { ok: false, detail: 'image uploader error: ' + error.slice(0, 400) }; await pause(); } return { ok: false, detail: 'timed out waiting for image preview; body=' + (document.body?.innerText ?? '').slice(0, 900) }; })()";
     const imageReady = await page.evaluate<null, { ok: boolean; imageUrl?: string; detail: string }>(imageScript, null);
     if (!imageReady.ok || !imageReady.imageUrl) return { ok: false, detail: imageReady.detail };
 
@@ -369,7 +369,7 @@ async function runSaleWizardFinalStepsUi(
 
     const step8 = await waitForText("انتخاب اشتراک و پرداخت");
     if (!step8.ok) return step8;
-    const planScript = "(() => { const buttons = Array.from(document.querySelectorAll('button')); return buttons.some(button => button.textContent?.includes('پایه') && !button.disabled) && buttons.some(button => button.textContent?.includes('ثبت نهایی آگهی رایگان')); })()";
+    const planScript = "(async () => { const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 180; attempt++) { const buttons = Array.from(document.querySelectorAll('button')); const ready = buttons.some(button => button.textContent?.includes('پایه') && !button.disabled) && buttons.some(button => button.textContent?.includes('ثبت نهایی آگهی رایگان')); if (ready) return true; await pause(); } return false; })()";
     const planReady = await page.evaluate<null, boolean>(planScript, null);
     if (!planReady) {
       const body = await page.evaluate<null, string>("document.body.innerText.slice(-1200)", null);
