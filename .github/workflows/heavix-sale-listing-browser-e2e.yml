@@ -3,8 +3,6 @@ name: HEAVIX SALE listing browser acceptance
 on:
   push:
     branches:
-      - test/sale-listing-browser-acceptance-2026-12-13
-      - test/sale-listing-steps-5-8-acceptance-2026-12-14
       - integration/preview-readiness-workerd-2026-11-15
     paths:
       - .github/workflows/heavix-sale-listing-browser-e2e.yml
