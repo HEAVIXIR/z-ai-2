@@ -158,6 +158,13 @@ jobs:
         env:
           PLAYWRIGHT_INSTALL_DIR: ${{ runner.temp }}/heavix-playwright/node_modules
         run: bunx tsx scripts/e2e/sale-listing-browser-acceptance.ts
+      - name: Show Next.js diagnostics on failure
+        if: failure()
+        shell: bash
+        run: |
+          if [[ -f "$RUNNER_TEMP/heavix-next-dev.log" ]]; then
+            tail -n 250 "$RUNNER_TEMP/heavix-next-dev.log"
+          fi
       - name: Stop local Next.js application
         if: always()
         shell: bash
