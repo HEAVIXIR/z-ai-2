@@ -219,34 +219,31 @@ async function runSaleWizardCategoryAndDetailsUi(
     return { ok: false, detail: "Timed out waiting for ${label}; url=" + location.href + "; body=" + (document.body?.innerText ?? "").slice(0, 900) };
   })()`, null);
 
-  const waitForQueryChange = async (key: string, previous: string | null) => {
-    await page.waitForURL((url) => url.searchParams.get(key) !== previous);
-  };
-  const readQuery = async (key: string) =>
-    page.evaluate<string | null, string | null>((name) => new URL(location.href).searchParams.get(name), key);
-
   try {
-    // Next.js updates the URL as part of wizard transitions. Wait for the
-    // router transition to finish before evaluating the newly rendered step.
+    // Wizard navigation is React state (setStep), not a URL route change.
+    // Wait for the next step's actual DOM before evaluating it.
     const step1 = await waitForStep("enabled Step 1 next button", '!!Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("مرحله بعد") && !button.disabled)');
     if (!step1.ok) return step1;
     await page.click(nextButtonSelector);
-    await page.waitForURL((url) => url.searchParams.get("step") === "2");
+    const step2 = await waitForStep("Step 2 category picker", '!!document.querySelector("[data-testid=category-picker]")');
+    if (!step2.ok) return step2;
 
-    // Category selection also updates selectCategoryPath through the router.
-    // Use real Playwright clicks and wait for each URL transition; never click
-    // navigation-producing React controls inside page.evaluate.
+    // Category selection is local React state. The href is only the native
+    // no-JS fallback; in the hydrated app the click is prevented and onChange
+    // updates the wizard. Use Playwright clicks and assert aria-pressed instead
+    // of waiting for a URL change that should not happen.
     const categorySelector = (name: string) =>
       '[data-testid="category-picker"] [data-category-name="' + name.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"]';
-    const waitForCategory = async (name: string, label: string) => {
-      const result = await waitForStep(label, '!!document.querySelector(' + JSON.stringify(categorySelector(name)) + ')');
-      if (!result.ok) throw new Error(result.detail);
-    };
     const chooseCategory = async (name: string, label: string) => {
-      await waitForCategory(name, label);
-      const previousPath = await readQuery("selectCategoryPath");
-      await page.click(categorySelector(name));
-      await waitForQueryChange("selectCategoryPath", previousPath);
+      const selector = categorySelector(name);
+      const available = await waitForStep(label, '!!document.querySelector(' + JSON.stringify(selector) + ')');
+      if (!available.ok) throw new Error(available.detail);
+      await page.click(selector);
+      const selected = await waitForStep(
+        "selected " + label,
+        'document.querySelector(' + JSON.stringify(selector) + ')?.getAttribute("aria-pressed") === "true"',
+      );
+      if (!selected.ok) throw new Error(selected.detail);
     };
 
     await chooseCategory(input.rootName, "fixture root category");
@@ -259,7 +256,6 @@ async function runSaleWizardCategoryAndDetailsUi(
     );
     if (!categoryReady.ok) return categoryReady;
     await page.click(nextButtonSelector);
-    await page.waitForURL((url) => url.searchParams.get("step") === "3");
 
     const detailsResult = await page.evaluate<null, { ok: boolean; detail: string }>(`(async () => {
       const fixture = ${JSON.stringify(input)};
@@ -292,7 +288,6 @@ async function runSaleWizardCategoryAndDetailsUi(
     })()`, null);
     if (!detailsResult.ok) return detailsResult;
     await page.click(nextButtonSelector);
-    await page.waitForURL((url) => url.searchParams.get("step") === "4");
 
     const step4 = await waitForStep("Step 4 technical attributes", 'document.body.innerText.includes("مشخصات تخصصی موضوع آگهی")');
     if (!step4.ok) return step4;
