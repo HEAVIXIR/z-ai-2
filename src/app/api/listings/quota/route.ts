@@ -39,7 +39,7 @@ export async function GET() {
         ordinary: { limit: ordinaryLimit, used: ordinaryUsed, remaining: Math.max(0, ordinaryLimit - ordinaryUsed) },
         featured: { limit: featuredLimit, used: featuredUsed, remaining: Math.max(0, featuredLimit - featuredUsed), durationMonths: 1 },
       },
-      activeListings: { limit: isQuotaExempt ? 0 : policy.maxListings, unlimited: isQuotaExempt },
+      activeListings: { limit: isQuotaExempt ? Number.MAX_SAFE_INTEGER : policy.maxListings, unlimited: isQuotaExempt },
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     if (isListingQuotaSchemaUnavailable(error)) {
