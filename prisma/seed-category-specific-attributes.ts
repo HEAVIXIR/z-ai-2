@@ -2959,7 +2959,7 @@ const missingTerminalLeafForms: Template[] = [
   // Mining shovels, loaders and LHDs
   leafForm("mining-shovel", "شاول معدنی", [
     { key: "dipper_capacity_m3", fa: "ظرفیت دیپر", en: "Dipper Capacity", type: "DECIMAL", unit: "M3", filterable: true, card: true },
-    { key: "drive_type", fa: "نوع محرک", en: "Drive Type", type: "TEXT", options: ["برقی کابلی", "دیزلی-هیدرولیکی", "مکانیکی"] },
+    { key: "drive_type", fa: "نوع محرک", en: "Drive Type", type: "SELECT", options: ["برقی کابلی", "دیزلی-هیدرولیکی", "مکانیکی"] },
   ]),
   leafForm("front-shovel", "شاول جلو", [
     { key: "bucket_capacity_m3", fa: "ظرفیت باکت جلو", en: "Front Shovel Bucket Capacity", type: "DECIMAL", unit: "M3", filterable: true },
@@ -3709,7 +3709,7 @@ const uncoveredTerminalCategoryForms: Template[] = [
     { key: "digging_force_kn", fa: "نیروی حفاری", en: "Digging Force", type: "DECIMAL", unit: "KN" },
     { key: "crowd_force_kn", fa: "نیروی پیشروی جام", en: "Crowd Force", type: "DECIMAL", unit: "KN" },
     { key: "swing_speed_rpm", fa: "سرعت گردش", en: "Swing Speed", type: "DECIMAL", unit: "RPM" },
-    { key: "drive_type", fa: "نوع محرک", en: "Drive Type", type: "TEXT", options: ["برقی کابلی", "دیزلی-هیدرولیکی", "مکانیکی"] },
+    { key: "drive_type", fa: "نوع محرک", en: "Drive Type", type: "SELECT", options: ["برقی کابلی", "دیزلی-هیدرولیکی", "مکانیکی"] },
   ]),
   leafForm("cubic-crusher", "سنگ‌شکن کوبیت", [
     { key: "rotor_diameter_mm", fa: "قطر روتور", en: "Rotor Diameter", type: "DECIMAL", unit: "MM", filterable: true },
