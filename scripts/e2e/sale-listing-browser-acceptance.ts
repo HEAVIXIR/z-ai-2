@@ -229,6 +229,7 @@ async function runSaleWizardCategoryAndDetailsUi(
     if (!step2.ok) return step2;
 
     // Category selection is local React state. The href is only the native
+    // no-JS fallback, so a hydrated click must not be synchronized with URL changes.
     // no-JS fallback; in the hydrated app the click is prevented and onChange
     // updates the wizard. Use Playwright clicks and assert aria-pressed instead
     // of waiting for a URL change that should not happen.
