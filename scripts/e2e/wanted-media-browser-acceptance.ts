@@ -254,7 +254,7 @@ async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; de
       const taxonomyResponse = await fetch("/api/taxonomy", { cache: "no-store" });
       if (!taxonomyResponse.ok) throw new Error("taxonomy API failed: " + taxonomyResponse.status);
       const taxonomy = await taxonomyResponse.json();
-      const catalogRoot = (taxonomy.catalogRoots || []).find(item => item.name === "HEAVIX Browser E2E Machine");
+      const catalogRoot = (taxonomy.catalogRoots || []).find(item => item.slug === "machinery");
       const serviceRoot = (taxonomy.serviceRoots || []).find(item => item.name === "HEAVIX Browser E2E Service");
       if (!catalogRoot || !serviceRoot) throw new Error("isolated catalog/service taxonomy fixtures are missing");
       await waitFor(() => {
@@ -404,13 +404,16 @@ async function main(): Promise<void> {
     update: {},
     create: { countryId: country.id, name: "HEAVIX Browser E2E Province", nameEn: "HEAVIX Browser E2E Province" },
   });
+  // Reuse the canonical CATALOG root used by real machinery listings.
+  // The E2E database is disposable, so create it only when the seed stack has
+  // not already provided it; never rewrite an existing canonical row.
   const category = await prisma.category.upsert({
-    where: { slug: "heavix-browser-e2e-machine" },
-    update: { active: true, layer: "CATALOG", domain: "MACHINE", parentId: null, level: 0 },
+    where: { slug: "machinery" },
+    update: {},
     create: {
-      name: "HEAVIX Browser E2E Machine",
-      nameEn: "HEAVIX Browser E2E Machine",
-      slug: "heavix-browser-e2e-machine",
+      name: "ماشین‌آلات",
+      nameEn: "Machinery",
+      slug: "machinery",
       layer: "CATALOG",
       domain: "MACHINE",
       parentId: null,
@@ -613,7 +616,7 @@ async function main(): Promise<void> {
       database: "disposable PostgreSQL *_test",
       storage: "isolated Backblaze B2 bucket/prefix",
       checks: [
-        "real Chromium WANTED wizard: buy → catalog taxonomy → private image file selection/upload → service intent switch → service taxonomy",
+        "real Chromium WANTED wizard: WANTED + buy intent → canonical CATALOG machinery root → details step → private image file selection/upload",
         "authenticated private staging upload",
         "BuyRequest + relational image manifest persistence",
         "B2 sidecar attachment and owner-private rendering",
