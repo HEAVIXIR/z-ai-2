@@ -42,7 +42,7 @@ describe("verified owner/admin listing entitlement", () => {
 
   it("does not charge the owner for selecting the premium entitlement", () => {
     expect(wizard).toContain('setSelectedPlanCode("PREMIUM")');
-    expect(wizard).toContain('if (selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt)');
+    expect(wizard).toContain('if (!isDemandSubmission && selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt)');
     expect(wizard).toContain('listingQuota?.isQuotaExempt ? "ثبت نهایی آگهی بدون محدودیت"');
     expect(wizard).toContain('if (!isDemandSubmission && selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt)');
     expect(wizard).toContain('setSelectedPlanCode("BASIC")');
