@@ -304,7 +304,7 @@ async function runSaleWizardCategoryAndDetailsUi(
 /* ── Real browser coverage for location, media, review, and subscription steps ── */
 async function runSaleWizardFinalStepsUi(
   page: PageLike,
-  input: { countryName: string; provinceName: string; cityName: string; imageBytes: Buffer },
+  input: { countryName: string; provinceName: string; cityName: string; title: string; imageBytes: Buffer },
 ): Promise<{ ok: boolean; detail: string; imageUrl?: string }> {
   const nextButtonSelector = 'button:has-text("مرحله بعد")';
   const waitForText = async (label: string) => page.evaluate<string, { ok: boolean; detail: string }>((target) => {
@@ -450,14 +450,8 @@ async function runSaleWizardFinalStepsUi(
       const body = document.body?.innerText ?? "";
       const valid = body.includes(title) && body.includes("تصاویر") && body.includes("1 تصویر");
       return { ok: valid, detail: valid ? "review shows the listing title and uploaded image count" : "review content mismatch; body=" + body.slice(-1200) };
-    }, "HEAVIX isolated SALE browser acceptance");
-    // The title contains a run UUID, so verify stable review fields here; the
-    // exact generated title is checked by the API persistence assertion below.
-    if (!review.ok && !review.detail.includes("review content mismatch")) return review;
-    if (!review.ok) {
-      const imageCount = await page.evaluate<null, boolean>(() => (document.body?.innerText ?? "").includes("1 تصویر"), null);
-      if (!imageCount) return { ok: false, detail: review.detail };
-    }
+    }, input.title);
+    if (!review.ok) return review;
     await page.click(nextButtonSelector);
 
     const step8 = await waitForText("انتخاب اشتراک و پرداخت");
@@ -688,12 +682,13 @@ async function main(): Promise<void> {
       countryName: country.name,
       provinceName: province.name,
       cityName: city.name,
+      title: listingTitle,
       imageBytes,
     });
     assert.equal(wizardFinalStepsUi.ok, true, `SALE wizard Steps 5–8 failed: ${wizardFinalStepsUi.detail}`);
     const uploadedImageUrl = wizardFinalStepsUi.imageUrl;
     assert.ok(uploadedImageUrl, "visible wizard image upload must return a media URL");
-    const uploadedAssetMatch = /^\\/api\\/media\\/([a-f0-9]{24})$/.exec(uploadedImageUrl);
+    const uploadedAssetMatch = new RegExp("^/api/media/([a-f0-9]{24})$").exec(uploadedImageUrl);
     assert.ok(uploadedAssetMatch, `visible wizard upload must use canonical private media URL: ${uploadedImageUrl}`);
     assetId = uploadedAssetMatch[1];
 
