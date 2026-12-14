@@ -166,9 +166,18 @@ async function browserFetch(page: PageLike, input: {
 
 /* ── SALE wizard UI smoke: verify the browser can reach Step 1 and select SALE ── */
 async function runSaleWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; detail: string }> {
-  await page.goto(`${baseUrl}/listings/new`, { waitUntil: "domcontentloaded" });
+  const response = await page.goto(`${baseUrl}/listings/new`, { waitUntil: "domcontentloaded" });
   const result = await page.evaluate<null, { ok: boolean; detail: string }>(`(async () => {
     const pause = () => new Promise(resolve => window.setTimeout(resolve, 80));
+    const diagnostics = () => ({
+      url: window.location.href,
+      title: document.title,
+      readyState: document.readyState,
+      picker: document.querySelector('[data-transaction-type-picker-hydrated]')?.getAttribute('data-transaction-type-picker-hydrated') ?? null,
+      saleRadioCount: document.querySelectorAll('input[type="radio"][name="transactionType"][value="SALE"]').length,
+      alertText: document.querySelector('[role="alert"]')?.textContent?.trim().slice(0, 300) ?? null,
+      bodyText: document.body?.innerText?.trim().slice(0, 700) ?? null,
+    });
     const waitFor = async (predicate, label) => {
       for (let attempt = 0; attempt < 150; attempt++) { if (predicate()) return; await pause(); }
       throw new Error("Timed out waiting for " + label);
@@ -185,8 +194,13 @@ async function runSaleWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; deta
       saleRadio.click();
       await waitFor(() => saleRadio.checked, "selected SALE transaction radio");
       return { ok: true, detail: "SALE transaction type selected in wizard Step 1" };
-    } catch (error) { return { ok: false, detail: error instanceof Error ? error.message : String(error) }; }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return { ok: false, detail: message + "; diagnostics=" + JSON.stringify(diagnostics()) };
+    }
   })()`, null);
+  if (!response) return { ok: false, detail: "listing wizard navigation returned no response" };
+  if (response.status() >= 400) return { ok: false, detail: `listing wizard returned HTTP ${response.status()}; ${result.detail}` };
   return result;
 }
 
@@ -206,7 +220,7 @@ async function main(): Promise<void> {
   const runId = randomUUID();
   const listingTitle = `HEAVIX isolated SALE browser acceptance ${runId.slice(0, 8)}`;
   const createdFixtureIds: {
-    transactionTypeId: string | null;
+    transactionTypeIds: string[];
     countryId: string | null;
     provinceId: string | null;
     cityId: string | null;
@@ -215,7 +229,7 @@ async function main(): Promise<void> {
     categoryAttributeId: string | null;
     subscriptionPlanId: string | null;
   } = {
-    transactionTypeId: null,
+    transactionTypeIds: [],
     countryId: null,
     provinceId: null,
     cityId: null,
@@ -227,15 +241,27 @@ async function main(): Promise<void> {
 
   try {
 
-  // ── Require canonical SALE; create only when absent, never reactivate existing data ──
-  const saleType = await prisma.transactionType.findUnique({ where: { key: "SALE" } });
-  if (saleType) {
-    assert.equal(saleType.active, true, "canonical SALE transaction type must already be active");
-  } else {
-    const createdSaleType = await prisma.transactionType.create({
-      data: { key: "SALE", nameFa: "فروش", nameEn: "Sale", active: true, sortOrder: 1 },
-    });
-    createdFixtureIds.transactionTypeId = createdSaleType.id;
+  // ── Ensure the canonical Step 1 transaction types exist in the disposable DB ──
+  // TransactionTypePicker intentionally refuses to render when WANTED is absent.
+  // Seed the canonical seven records only when missing; never reactivate or rewrite
+  // an existing row. This mirrors the real Step 1 catalog without weakening UI logic.
+  const canonicalTransactionTypes = [
+    { key: "SALE", nameFa: "فروش", nameEn: "Sale", icon: "🏷️", sortOrder: 1 },
+    { key: "RENT", nameFa: "اجاره", nameEn: "Rent", icon: "🔑", sortOrder: 2 },
+    { key: "WANTED", nameFa: "درخواست خرید", nameEn: "Buy Request", icon: "📢", sortOrder: 3 },
+    { key: "QUOTE", nameFa: "استعلام قیمت", nameEn: "Quote", icon: "📄", sortOrder: 4 },
+    { key: "AUCTION", nameFa: "مزایده", nameEn: "Auction", icon: "🔨", sortOrder: 5 },
+    { key: "SERVICE_REQUEST", nameFa: "درخواست خدمت", nameEn: "Service Request", icon: "🛠️", sortOrder: 6 },
+    { key: "SERVICE_OFFER", nameFa: "ارائه خدمت", nameEn: "Service Offer", icon: "🧰", sortOrder: 7 },
+  ] as const;
+  for (const spec of canonicalTransactionTypes) {
+    const existing = await prisma.transactionType.findUnique({ where: { key: spec.key } });
+    if (existing) {
+      assert.equal(existing.active, true, `canonical ${spec.key} transaction type must already be active`);
+      continue;
+    }
+    const created = await prisma.transactionType.create({ data: { ...spec, active: true } });
+    createdFixtureIds.transactionTypeIds.push(created.id);
   }
 
   const requireFromPlaywright = createRequire(path.join(playwrightRoot, "package.json"));
@@ -605,8 +631,8 @@ async function main(): Promise<void> {
     if (createdFixtureIds.countryId) {
       await attemptCleanup("country fixture cleanup", () => prisma.country.deleteMany({ where: { id: createdFixtureIds.countryId! } }));
     }
-    if (createdFixtureIds.transactionTypeId) {
-      await attemptCleanup("transaction type fixture cleanup", () => prisma.transactionType.deleteMany({ where: { id: createdFixtureIds.transactionTypeId! } }));
+    for (const transactionTypeId of createdFixtureIds.transactionTypeIds) {
+      await attemptCleanup("transaction type fixture cleanup", () => prisma.transactionType.deleteMany({ where: { id: transactionTypeId } }));
     }
     if (createdFixtureIds.subscriptionPlanId) {
       await attemptCleanup("BASIC plan fixture cleanup", () => prisma.subscriptionPlan.deleteMany({ where: { id: createdFixtureIds.subscriptionPlanId! } }));
