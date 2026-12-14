@@ -353,9 +353,11 @@ async function runSaleWizardFinalStepsUi(
       const select = document.querySelectorAll("select")[index] as HTMLSelectElement | undefined;
       const option = select && Array.from(select.options).find((item) => item.textContent?.trim() === optionText);
       if (!select || !option || select.disabled) return false;
-      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
-      setter?.call(select, option.value);
-      select.dispatchEvent(new Event("change", { bubbles: true }));
+      if (select.value !== option.value) {
+        const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
+        setter?.call(select, option.value);
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      }
       return true;
     }, { index, optionText });
 
