@@ -2,8 +2,8 @@
    Root: existing category slug="machinery" (name="۰۱ ماشین‌آلات")
    Restructures the machinery tree to match the definitive reference document:
    - 16 L1 groups (level=1, parentId=machinery)
-   - 168 L2 families (level=2)
-   - 88 L3 variants (level=3)
+   - 172 L2 families (level=2)
+   - 141 L3 variants (level=3)
 
    CRITICAL RULES:
    - NEVER delete categories that have listings (9 categories: excavator, loader,
@@ -322,7 +322,29 @@ const TREE: L1[] = [
     "l2": [
       {
         "name": "بیل معدنی",
-        "slug": "excavator-mining"
+        "slug": "excavator-mining",
+      "l3": [
+        {
+          "name": "بیل معدنی زنجیری",
+          "slug": "crawler-mining-excavator"
+        },
+        {
+          "name": "بیل معدنی هیدرولیکی",
+          "slug": "hydraulic-mining-excavator"
+        },
+        {
+          "name": "بیل معدنی برقی",
+          "slug": "electric-mining-excavator"
+        },
+        {
+          "name": "بیل معدنی فوق‌سنگین",
+          "slug": "ultra-class-mining-excavator"
+        },
+        {
+          "name": "بیل معدنی خاکبرداری حجیم",
+          "slug": "mass-excavation-mining-excavator"
+        }
+      ]
       },
       {
         "name": "دامپتراک",
@@ -360,11 +382,51 @@ const TREE: L1[] = [
       },
       {
         "name": "لودر معدنی",
-        "slug": "mining-loader"
+        "slug": "mining-loader",
+      "l3": [
+        {
+          "name": "لودر چرخ‌لاستیکی معدنی",
+          "slug": "wheel-mining-loader"
+        },
+        {
+          "name": "لودر زیرزمینی معدنی",
+          "slug": "underground-mining-loader"
+        },
+        {
+          "name": "لودر برقی معدنی",
+          "slug": "electric-mining-loader"
+        },
+        {
+          "name": "لودر معدنی ظرفیت‌بالا",
+          "slug": "high-capacity-mining-loader"
+        },
+        {
+          "name": "لودر جلویی معدنی",
+          "slug": "front-end-mining-loader"
+        }
+      ]
       },
       {
         "name": "بولدوزر معدنی",
-        "slug": "mining-dozer"
+        "slug": "mining-dozer",
+      "l3": [
+        {
+          "name": "بولدوزر زنجیری معدنی",
+          "slug": "track-mining-dozer"
+        },
+        {
+          "name": "بولدوزر فوق‌سنگین معدنی",
+          "slug": "heavy-mining-dozer"
+        },
+        {
+          "name": "بولدوزر ریپر معدنی",
+          "slug": "ripper-mining-dozer"
+        },
+        {
+          "name": "بولدوزر کم‌فشار معدنی",
+          "slug": "low-ground-pressure-mining-dozer"
+        }
+      ]
       },
       {
         "name": "گریدر معدنی",
@@ -373,6 +435,22 @@ const TREE: L1[] = [
           {
             "name": "گریدر مخصوص معدن",
             "slug": "quarry-grader"
+          },
+          {
+            "name": "گریدر مسیر حمل معدنی",
+            "slug": "haul-road-grader"
+          },
+          {
+            "name": "گریدر فوق‌سنگین معدنی",
+            "slug": "heavy-duty-mining-grader"
+          },
+          {
+            "name": "گریدر زیرزمینی",
+            "slug": "underground-mining-grader"
+          },
+          {
+            "name": "گریدر مفصلی معدنی",
+            "slug": "articulated-mining-grader"
           }
         ]
       },
@@ -404,19 +482,107 @@ const TREE: L1[] = [
       },
       {
         "name": "ماشین‌آلات بارگیری",
-        "slug": "loading-machinery"
+        "slug": "loading-machinery",
+      "l3": [
+        {
+          "name": "بیل چرخ‌زنجیری سطلی",
+          "slug": "bucket-wheel-excavator"
+        },
+        {
+          "name": "دراگلاین معدنی",
+          "slug": "dragline-excavator"
+        },
+        {
+          "name": "بیل زنجیری سطلی",
+          "slug": "bucket-chain-excavator"
+        },
+        {
+          "name": "ماشین استخراج سطحی",
+          "slug": "surface-miner"
+        }
+      ]
       },
       {
         "name": "ماشین‌آلات استخراج",
-        "slug": "extraction-machinery"
+        "slug": "extraction-machinery",
+      "l3": [
+        {
+          "name": "ماینر پیوسته",
+          "slug": "continuous-miner"
+        },
+        {
+          "name": "شیرر لانگ‌وال",
+          "slug": "longwall-shearer"
+        },
+        {
+          "name": "رودهدر معدنی",
+          "slug": "roadheader-miner"
+        },
+        {
+          "name": "ماینر دیواره بلند",
+          "slug": "highwall-miner"
+        },
+        {
+          "name": "ماینر مته‌ای",
+          "slug": "auger-miner"
+        }
+      ]
       },
       {
         "name": "ماشین‌آلات حمل معدنی",
-        "slug": "mining-transport"
+        "slug": "mining-transport",
+      "l3": [
+        {
+          "name": "کامیون حمل معدنی",
+          "slug": "mine-haul-truck"
+        },
+        {
+          "name": "کامیون مفصلی زیرزمینی",
+          "slug": "underground-articulated-truck"
+        },
+        {
+          "name": "کامیون آب‌پاش معدن",
+          "slug": "mine-water-truck"
+        },
+        {
+          "name": "کامیون خدمات معدن",
+          "slug": "mine-service-truck"
+        },
+        {
+          "name": "خودروی حمل پرسنل معدن",
+          "slug": "mine-personnel-carrier"
+        }
+      ]
       },
       {
         "name": "ماشین‌آلات زیرزمینی",
-        "slug": "underground-machinery"
+        "slug": "underground-machinery",
+      "l3": [
+        {
+          "name": "دستگاه پیچ‌سنگ",
+          "slug": "roof-bolter"
+        },
+        {
+          "name": "دستگاه لق‌گیری سقف و دیواره",
+          "slug": "mine-scaler"
+        },
+        {
+          "name": "دستگاه شاتکریت زیرزمینی",
+          "slug": "underground-shotcrete-machine"
+        },
+        {
+          "name": "بولتر ماینر",
+          "slug": "bolter-miner"
+        },
+        {
+          "name": "خودروی خدمات زیرزمینی",
+          "slug": "mine-underground-utility-vehicle"
+        },
+        {
+          "name": "سنگ‌شکن/پیکور زیرزمینی",
+          "slug": "underground-rock-breaker"
+        }
+      ]
       },
       {
         "name": "LHD",
@@ -442,23 +608,109 @@ const TREE: L1[] = [
       },
       {
         "name": "ماشین‌آلات حفاری معدنی",
-        "slug": "mining-drilling"
+        "slug": "mining-drilling",
+      "l3": [
+        {
+          "name": "دریل تولیدی معدن",
+          "slug": "production-drill-rig"
+        },
+        {
+          "name": "دریل چال بلند",
+          "slug": "long-hole-drill-rig"
+        },
+        {
+          "name": "جامبو حفاری زیرزمینی",
+          "slug": "underground-jumbo-drill"
+        },
+        {
+          "name": "دستگاه حفاری چاه قائم",
+          "slug": "mine-raise-boring-rig"
+        }
+      ]
       },
       {
         "name": "ماشین‌آلات انفجار و خرج‌گذاری",
-        "slug": "blasting-machinery"
+        "slug": "blasting-machinery",
+      "l3": [
+        {
+          "name": "واحد شارژ مواد انفجاری",
+          "slug": "explosive-charging-unit"
+        },
+        {
+          "name": "دستگاه گل‌گذاری چال",
+          "slug": "stemming-machine"
+        },
+        {
+          "name": "دستگاه مسدودسازی چال",
+          "slug": "blast-hole-plugging-machine"
+        }
+      ]
       },
       {
         "name": "ماشین‌آلات نگهداری معدن",
-        "slug": "mine-maintenance"
+        "slug": "mine-maintenance",
+      "l3": [
+        {
+          "name": "تایر هندلر معدنی",
+          "slug": "mine-tire-handler"
+        },
+        {
+          "name": "کامیون روانکاری معدن",
+          "slug": "mine-lubrication-truck"
+        },
+        {
+          "name": "دستگاه شست‌وشوی ماشین معدن",
+          "slug": "mine-washdown-unit"
+        },
+        {
+          "name": "خودروی تعمیرات معدن",
+          "slug": "mine-maintenance-vehicle"
+        }
+      ]
       },
       {
         "name": "ماشین‌آلات فرآوری سیار",
-        "slug": "mobile-processing"
+        "slug": "mobile-processing",
+      "l3": [
+        {
+          "name": "سنگ‌شکن سیار معدنی",
+          "slug": "mobile-mining-crusher"
+        },
+        {
+          "name": "سرند سیار معدنی",
+          "slug": "mobile-mining-screen"
+        },
+        {
+          "name": "نوار نقاله سیار معدنی",
+          "slug": "mobile-mining-conveyor"
+        },
+        {
+          "name": "واحد شست‌وشوی سیار مواد معدنی",
+          "slug": "mobile-mineral-washing-plant"
+        }
+      ]
       },
       {
         "name": "ماشین‌آلات خدمات معدن",
-        "slug": "mine-services"
+        "slug": "mine-services",
+      "l3": [
+        {
+          "name": "فن تهویه معدن",
+          "slug": "mine-ventilation-fan"
+        },
+        {
+          "name": "پمپ آبکشی معدن",
+          "slug": "mine-dewatering-pump"
+        },
+        {
+          "name": "واحد مهار گردوغبار معدن",
+          "slug": "mine-dust-suppression-unit"
+        },
+        {
+          "name": "خودروی امداد و نجات معدن",
+          "slug": "mine-rescue-vehicle"
+        }
+      ]
       },
       {
         "name": "سایر ماشین‌آلات معدنی",
