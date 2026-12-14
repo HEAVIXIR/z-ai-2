@@ -50,23 +50,38 @@ describe("checkCsrf", () => {
     expect(checkCsrf(req)).toBe(true);
   });
 
-  it("rejects a branch-preview origin when the canonical Preview domain is configured", () => {
+  it("allows same-origin POSTs on a unique Cloudflare branch Preview hostname", () => {
     process.env.NODE_ENV = "production";
     process.env.HEAVIX_ENV = "preview";
     process.env.HEAVIX_PREVIEW_ORIGIN = "https://heavix-preview.heavixir.workers.dev";
-    const origin = "https://fix-some-branch-heavix-preview.heavixir.workers.dev";
+    const origin = "https://b5668384-heavix-preview.heavixir.workers.dev";
     const req = new Request(`${origin}/api/auth/login`, {
       method: "POST", headers: { origin, referer: `${origin}/login` },
+    });
+    expect(checkCsrf(req)).toBe(true);
+  });
+
+  it("rejects a cross-origin request to a branch Preview even when the attacker is also on workers.dev", () => {
+    process.env.NODE_ENV = "production";
+    process.env.HEAVIX_ENV = "preview";
+    process.env.HEAVIX_PREVIEW_ORIGIN = "https://heavix-preview.heavixir.workers.dev";
+    const req = new Request("https://b5668384-heavix-preview.heavixir.workers.dev/api/auth/login", {
+      method: "POST", headers: {
+        origin: "https://attacker.heavixir.workers.dev",
+        referer: "https://attacker.heavixir.workers.dev/login",
+      },
     });
     expect(checkCsrf(req)).toBe(false);
   });
 
-  it("rejects an arbitrary workers.dev origin even in Preview", () => {
+  it("does not enable branch Preview origins in Production", () => {
     process.env.NODE_ENV = "production";
-    process.env.HEAVIX_ENV = "preview";
-    process.env.HEAVIX_PREVIEW_ORIGIN = "https://heavix-preview.heavixir.workers.dev";
-    const req = new Request("https://attacker.heavixir.workers.dev/api/auth/login", {
-      method: "POST", headers: { origin: "https://attacker.heavixir.workers.dev" },
+    process.env.HEAVIX_ENV = "production";
+    delete process.env.VERCEL_ENV;
+    process.env.NEXT_PUBLIC_SITE_URL = "https://heavix.ir";
+    const origin = "https://b5668384-heavix-preview.heavixir.workers.dev";
+    const req = new Request(`${origin}/api/auth/login`, {
+      method: "POST", headers: { origin, referer: `${origin}/login` },
     });
     expect(checkCsrf(req)).toBe(false);
   });

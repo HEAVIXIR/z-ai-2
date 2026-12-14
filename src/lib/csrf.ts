@@ -71,6 +71,22 @@ function originMatches(value: string | null, allowed: Set<string>): boolean {
   return origin !== null && allowed.has(origin);
 }
 
+function isCloudflareBranchPreviewOrigin(value: string | null): boolean {
+  const origin = toOrigin(value);
+  if (!origin) return false;
+  try {
+    const parsed = new URL(origin);
+    return (
+      parsed.protocol === "https:" &&
+      /^[a-z0-9][a-z0-9-]*-heavix-preview\.heavixir\.workers\.dev$/.test(
+        parsed.hostname.toLowerCase(),
+      )
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function checkCsrf(req: Request): boolean {
   const method = (req.method || "GET").toUpperCase();
   if (SAFE_METHODS.has(method)) return true;
@@ -79,6 +95,21 @@ export function checkCsrf(req: Request): boolean {
   if (!origin && !referer) return false;
 
   const allowed = allowedOrigins();
+
+  // Cloudflare Workers Builds gives each branch Preview a unique hostname,
+  // while wrangler.jsonc can only configure the stable canonical Preview URL.
+  // Trust the request's own HTTPS origin only inside HEAVIX's dedicated
+  // Workers Preview hostname namespace. Never wildcard all workers.dev hosts,
+  // and never enable this exception outside Preview.
+  if (
+    process.env.HEAVIX_ENV?.toLowerCase() === "preview" ||
+    process.env.VERCEL_ENV?.toLowerCase() === "preview"
+  ) {
+    if (isCloudflareBranchPreviewOrigin(toOrigin(req.url))) {
+      allowed.add(toOrigin(req.url)!);
+    }
+  }
+
   if (allowed.size === 0) return false;
   if (origin && !originMatches(origin, allowed)) return false;
   if (referer && !originMatches(referer, allowed)) return false;
