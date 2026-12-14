@@ -194,6 +194,20 @@ async function runSaleWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; deta
 async function main(): Promise<void> {
   assertIsolatedEnvironment();
 
+  // All setup and test operations share one cleanup scope. A failed fixture
+  // seed must not bypass session, browser, asset, or listing cleanup.
+  let buyerToken: string | null = null;
+  let adminToken: string | null = null;
+  let browser: BrowserLike | null = null;
+  const contexts: ContextLike[] = [];
+  let listingId: string | null = null;
+  let assetId: string | null = null;
+  let cleanupAdminId: string | null = null;
+  const runId = randomUUID();
+  const listingTitle = `HEAVIX isolated SALE browser acceptance ${runId.slice(0, 8)}`;
+
+  try {
+
   // ── Seed: SALE transaction type ──
   await prisma.transactionType.upsert({
     where: { key: "SALE" },
@@ -209,6 +223,7 @@ async function main(): Promise<void> {
   const admin = await prisma.user.findUnique({ where: { mobile: adminMobile } });
   assert.ok(buyer && buyer.status === "ACTIVE", "active buyer fixture must exist (run seed-test-fixtures first)");
   assert.ok(admin && admin.status === "ACTIVE", "active CI admin fixture must exist");
+  cleanupAdminId = admin.id;
 
   // ── Seed: country, province, city ──
   const country = await prisma.country.upsert({
@@ -298,7 +313,7 @@ async function main(): Promise<void> {
       code: "BASIC",
       nameFa: "پایه",
       nameEn: "Basic",
-      priceMonthly: "0",
+      priceMonthly: 0n,
       priceYearly: null,
       currency: "IRR",
       featuresJson: null,
@@ -311,14 +326,6 @@ async function main(): Promise<void> {
   });
 
   // ── Create browser sessions and launch Chromium inside the cleanup scope ──
-  let buyerToken: string | null = null;
-  let adminToken: string | null = null;
-  let browser: BrowserLike | null = null;
-  const contexts: ContextLike[] = [];
-  let listingId: string | null = null;
-  let assetId: string | null = null;
-
-  try {
     buyerToken = await createSession(buyer.id);
     adminToken = await createSession(admin.id);
     browser = await chromium.launch({ headless: true });
@@ -354,7 +361,7 @@ async function main(): Promise<void> {
     // ── 4. Create the SALE listing via the API ──
     const idempotencyKey = randomUUID();
     const createBody: Record<string, unknown> = {
-      title: "HEAVIX isolated SALE browser acceptance",
+      title: listingTitle,
       shortDesc: "Disposable browser acceptance fixture",
       description: "Disposable browser acceptance fixture; safe to remove after this run.",
       transactionType: "SALE",
@@ -429,7 +436,7 @@ async function main(): Promise<void> {
 
     // ── 10. Verify no duplicate listing was created ──
     const listingCount = await prisma.listing.count({
-      where: { sellerId: buyer.id, title: "HEAVIX isolated SALE browser acceptance" },
+      where: { sellerId: buyer.id, title: listingTitle },
     });
     assert.equal(listingCount, 1, "idempotent replay must not create a duplicate listing");
 
@@ -486,30 +493,41 @@ async function main(): Promise<void> {
       .filter((token): token is string => token !== null)
       .map((token) => createHash("sha256").update(token, "utf8").digest("hex"));
 
-    let cleanupError: Error | null = null;
-    try {
-      if (assetId) {
-        const asset = await getAsset(assetId);
+    const cleanupErrors: Error[] = [];
+    const attemptCleanup = async (label: string, operation: () => Promise<unknown>) => {
+      try {
+        await operation();
+      } catch (error) {
+        cleanupErrors.push(new Error(`${label}: ${error instanceof Error ? error.message : String(error)}`));
+      }
+    };
+
+    // Attempt every independent cleanup even when B2 or one DB delete fails.
+    if (assetId && cleanupAdminId) {
+      await attemptCleanup("B2 asset cleanup", async () => {
+        const asset = await getAsset(assetId!);
         const deleted = asset?.status === "ATTACHED" && listingId
-          ? await deleteAsset(assetId, admin.id, {
+          ? await deleteAsset(assetId!, cleanupAdminId, {
               actorType: "ADMIN",
               policy: "LISTING_ADMIN",
               expectedEntityId: listingId,
             })
-          : await deleteAsset(assetId, admin.id);
-        if (!deleted.ok) throw new Error(`E2E cleanup could not delete B2 asset ${assetId}: ${deleted.error ?? "unknown"}`);
-      }
-    } catch (error) {
-      cleanupError = error instanceof Error ? error : new Error(String(error));
-    } finally {
-      if (listingId) {
-        await prisma.listingImage.deleteMany({ where: { listingId } });
-        await prisma.listingQuotaUsage.deleteMany({ where: { listingId } });
-        await prisma.listing.deleteMany({ where: { id: listingId } });
-      }
-      await prisma.session.deleteMany({ where: { token: { in: createdSessionHashes } } });
+          : await deleteAsset(assetId!, cleanupAdminId);
+        if (!deleted.ok) throw new Error(deleted.error ?? "unknown media deletion error");
+      });
     }
-    if (cleanupError) throw cleanupError;
+
+    if (listingId) {
+      await attemptCleanup("ListingImage cleanup", () => prisma.listingImage.deleteMany({ where: { listingId: listingId! } }));
+      await attemptCleanup("quota usage cleanup", () => prisma.listingQuotaUsage.deleteMany({ where: { listingId: listingId! } }));
+      await attemptCleanup("Listing cleanup", () => prisma.listing.deleteMany({ where: { id: listingId! } }));
+    }
+    if (createdSessionHashes.length > 0) {
+      await attemptCleanup("session cleanup", () => prisma.session.deleteMany({ where: { token: { in: createdSessionHashes } } }));
+    }
+    if (cleanupErrors.length > 0) {
+      throw new AggregateError(cleanupErrors, "One or more SALE E2E cleanup operations failed");
+    }
   }
 }
 
