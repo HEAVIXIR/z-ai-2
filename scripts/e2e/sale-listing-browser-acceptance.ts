@@ -225,7 +225,7 @@ async function runSaleWizardCategoryAndDetailsUi(
     const step1 = await waitForStep("enabled Step 1 next button", '!!Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("مرحله بعد") && !button.disabled)');
     if (!step1.ok) return step1;
     await page.click(nextButtonSelector);
-    const step2 = await waitForStep("Step 2 category picker", '!!document.querySelector("[data-testid=category-picker]")');
+    const step2 = await waitForStep("hydrated Step 2 category picker", 'document.querySelector("[data-testid=category-picker]")?.getAttribute("data-hydrated") === "true"');
     if (!step2.ok) return step2;
 
     // Category selection is local React state. The href is only the native
