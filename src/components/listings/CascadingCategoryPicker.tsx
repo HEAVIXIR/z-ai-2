@@ -36,9 +36,14 @@ export default function CascadingCategoryPicker({
         .map((item) => [item.id, item.children ?? []]),
     ),
   );
+  const [hydrated, setHydrated] = useState(false);
   const [loadingParent, setLoadingParent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   // Restore the selected hierarchy when the user returns to this wizard step.
   useEffect(() => {
@@ -134,7 +139,7 @@ export default function CascadingCategoryPicker({
   const selectedPathLabel = path.map((item) => item.name).join(" / ");
 
   return (
-    <div data-testid="category-picker" data-native-fallback="enabled" className="space-y-5">
+    <div data-testid="category-picker" data-hydrated={hydrated ? "true" : "false"} data-native-fallback="enabled" className="space-y-5">
       {levels.map((options, level) => {
         const selectedId = path[level]?.id ?? "";
         const title = level === 0 ? "دسته اصلی" : `سطح ${level + 1} دسته‌بندی`;
