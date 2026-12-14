@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { isAdmin } from "@/lib/authorization";
 import { getListingImagePolicy } from "@/lib/listing-image-policy";
 import { isListingQuotaSchemaUnavailable } from "@/lib/listing-quota-schema";
 
@@ -13,6 +14,7 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "برای مشاهده سهمیه باید وارد شوید." }, { status: 401 });
 
   try {
+    const isQuotaExempt = await isAdmin(user.id);
     const now = new Date();
     const periodStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     const periodEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
@@ -25,16 +27,19 @@ export async function GET() {
         where: { sellerId: user.id, periodStart, quotaType: "FEATURED" },
       }),
     ]);
-    const ordinaryLimit = policy.monthlyOrdinaryListings;
-    const featuredLimit = policy.monthlyFeaturedListings;
+    // Use a finite JSON-safe sentinel for clients that perform numeric
+    // remaining checks; the UI renders this as “unlimited”.
+    const ordinaryLimit = isQuotaExempt ? Number.MAX_SAFE_INTEGER : policy.monthlyOrdinaryListings;
+    const featuredLimit = isQuotaExempt ? Number.MAX_SAFE_INTEGER : policy.monthlyFeaturedListings;
     return NextResponse.json({
       success: true,
+      isQuotaExempt,
       period: { startsAt: periodStart.toISOString(), endsAt: periodEnd.toISOString(), timeZone: "UTC" },
       quotas: {
         ordinary: { limit: ordinaryLimit, used: ordinaryUsed, remaining: Math.max(0, ordinaryLimit - ordinaryUsed) },
         featured: { limit: featuredLimit, used: featuredUsed, remaining: Math.max(0, featuredLimit - featuredUsed), durationMonths: 1 },
       },
-      activeListings: { limit: policy.maxListings },
+      activeListings: { limit: isQuotaExempt ? 0 : policy.maxListings, unlimited: isQuotaExempt },
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     if (isListingQuotaSchemaUnavailable(error)) {
