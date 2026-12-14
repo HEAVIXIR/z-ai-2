@@ -384,20 +384,29 @@ async function main(): Promise<void> {
   });
   createdFixtureIds.cityId = city.id;
 
-  // ── Create a run-scoped 3-level CATALOG hierarchy ──
-  const rootCategory = await prisma.category.create({
-    data: {
-      name: `HEAVIX Browser E2E Machine ${suffix}`,
-      nameEn: `HEAVIX Browser E2E Machine ${suffix}`,
-      slug: `heavix-browser-e2e-${suffix}-machine`,
-      layer: "CATALOG",
-      domain: "MACHINE",
-      parentId: null,
-      level: 0,
-      active: true,
-    },
-  });
-  createdFixtureIds.categoryIds.push(rootCategory.id);
+  // ── Build the disposable three-level path under the canonical CATALOG root ──
+  // The listing taxonomy intentionally exposes third-level children for the
+  // canonical "machinery" root. Reuse that root rather than inventing a root
+  // slug that the production picker does not expand.
+  let rootCategory = await prisma.category.findUnique({ where: { slug: "machinery" } });
+  if (!rootCategory) {
+    rootCategory = await prisma.category.create({
+      data: {
+        name: "ماشین‌آلات سنگین",
+        nameEn: "Heavy Machinery",
+        slug: "machinery",
+        layer: "CATALOG",
+        domain: "MACHINE",
+        parentId: null,
+        level: 0,
+        active: true,
+      },
+    });
+    createdFixtureIds.categoryIds.push(rootCategory.id);
+  }
+  assert.equal(rootCategory.layer, "CATALOG", "canonical machinery root must belong to CATALOG");
+  assert.equal(rootCategory.level, 0, "canonical machinery root must be a level-0 root");
+  assert.equal(rootCategory.active, true, "canonical machinery root must be active");
   const childCategory = await prisma.category.create({
     data: {
       name: `HEAVIX Browser E2E Excavator Type ${suffix}`,
@@ -486,7 +495,7 @@ async function main(): Promise<void> {
     // Drive the real UI through category selection, basic details, and the
     // technical-attributes readiness gate before exercising the API lifecycle.
     const wizardDetailsUi = await runSaleWizardCategoryAndDetailsUi(buyerBrowser.page, {
-      rootName: `HEAVIX Browser E2E Machine ${suffix}`,
+      rootName: rootCategory.name,
       childName: `HEAVIX Browser E2E Excavator Type ${suffix}`,
       leafName: `HEAVIX Browser E2E Excavator ${suffix}`,
       title: listingTitle,
