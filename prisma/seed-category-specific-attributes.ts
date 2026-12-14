@@ -2959,7 +2959,7 @@ const missingTerminalLeafForms: Template[] = [
   // Mining shovels, loaders and LHDs
   leafForm("mining-shovel", "شاول معدنی", [
     { key: "dipper_capacity_m3", fa: "ظرفیت دیپر", en: "Dipper Capacity", type: "DECIMAL", unit: "M3", filterable: true, card: true },
-    { key: "drive_type", fa: "نوع محرک", en: "Drive Type", type: "SELECT", options: ["برقی کابلی", "دیزلی-هیدرولیکی", "مکانیکی"] },
+    { key: "drive_type", fa: "نوع محرک", en: "Drive Type", type: "TEXT", options: ["برقی کابلی", "دیزلی-هیدرولیکی", "مکانیکی"] },
   ]),
   leafForm("front-shovel", "شاول جلو", [
     { key: "bucket_capacity_m3", fa: "ظرفیت باکت جلو", en: "Front Shovel Bucket Capacity", type: "DECIMAL", unit: "M3", filterable: true },
@@ -3402,13 +3402,13 @@ const missingTerminalLeafForms: Template[] = [
     { key: "payload_ton", fa: "ظرفیت بار", en: "Payload Capacity", type: "DECIMAL", unit: "TON", filterable: true }
   ]),
   leafForm("mine-service-truck", "کامیون خدمات معدن", [
-    { key: "service_body_type", fa: "نوع اتاق خدماتی", en: "Service Body Type", type: "SELECT" },
+    { key: "service_body_type", fa: "نوع اتاق خدماتی", en: "Service Body Type", type: "TEXT" },
     { key: "payload_ton", fa: "ظرفیت حمل", en: "Payload Capacity", type: "DECIMAL", unit: "TON", filterable: true },
     { key: "service_equipment", fa: "تجهیزات نصب‌شده", en: "Installed Service Equipment", type: "TEXT" }
   ]),
   leafForm("mine-personnel-carrier", "خودروی حمل پرسنل معدن", [
     { key: "passenger_capacity", fa: "ظرفیت سرنشین", en: "Passenger Capacity", type: "INTEGER", unit: "PERSON" },
-    { key: "drive_type", fa: "نوع محرک", en: "Drive Type", type: "SELECT" },
+    { key: "drive_type", fa: "نوع محرک", en: "Drive Type", type: "TEXT" },
     { key: "underground_safety_standard", fa: "استاندارد ایمنی معدن", en: "Mine Safety Standard", type: "TEXT" }
   ]),
   leafForm("roof-bolter", "دستگاه پیچ‌سنگ", [
@@ -3419,7 +3419,7 @@ const missingTerminalLeafForms: Template[] = [
   leafForm("mine-scaler", "دستگاه لق‌گیری سقف و دیواره", [
     { key: "scaling_reach_m", fa: "برد لق‌گیری", en: "Scaling Reach", type: "DECIMAL", unit: "M", filterable: true },
     { key: "boom_configuration", fa: "پیکربندی بوم", en: "Boom Configuration", type: "TEXT" },
-    { key: "carrier_type", fa: "نوع شاسی", en: "Carrier Type", type: "SELECT" }
+    { key: "carrier_type", fa: "نوع شاسی", en: "Carrier Type", type: "TEXT" }
   ]),
   leafForm("underground-shotcrete-machine", "دستگاه شاتکریت زیرزمینی", [
     { key: "concrete_output_m3_h", fa: "ظرفیت پاشش بتن", en: "Concrete Output", type: "DECIMAL", unit: "M3/H", filterable: true },
@@ -3434,7 +3434,7 @@ const missingTerminalLeafForms: Template[] = [
   leafForm("mine-underground-utility-vehicle", "خودروی خدمات زیرزمینی", [
     { key: "payload_ton", fa: "ظرفیت بار", en: "Payload Capacity", type: "DECIMAL", unit: "TON", filterable: true },
     { key: "overall_height_mm", fa: "ارتفاع کلی", en: "Overall Height", type: "DECIMAL", unit: "MM", filterable: true },
-    { key: "drive_type", fa: "نوع محرک", en: "Drive Type", type: "SELECT" }
+    { key: "drive_type", fa: "نوع محرک", en: "Drive Type", type: "TEXT" }
   ]),
   leafForm("underground-rock-breaker", "سنگ‌شکن و پیکور زیرزمینی", [
     { key: "impact_energy_j", fa: "انرژی ضربه", en: "Impact Energy", type: "DECIMAL", unit: "J", filterable: true },
@@ -3463,7 +3463,7 @@ const missingTerminalLeafForms: Template[] = [
   ]),
   leafForm("explosive-charging-unit", "واحد شارژ مواد انفجاری", [
     { key: "charging_capacity_kg_min", fa: "ظرفیت شارژ", en: "Charging Capacity", type: "DECIMAL", unit: "KG/MIN", filterable: true },
-    { key: "carrier_type", fa: "نوع شاسی", en: "Carrier Type", type: "SELECT" },
+    { key: "carrier_type", fa: "نوع شاسی", en: "Carrier Type", type: "TEXT" },
     { key: "emulsion_system", fa: "سامانه مواد", en: "Explosive Delivery System", type: "TEXT" }
   ]),
   leafForm("stemming-machine", "دستگاه گل‌گذاری چال", [
@@ -3484,7 +3484,7 @@ const missingTerminalLeafForms: Template[] = [
   leafForm("mine-lubrication-truck", "کامیون روانکاری معدن", [
     { key: "lubricant_tank_capacity_l", fa: "ظرفیت مخزن روانکار", en: "Lubricant Tank Capacity", type: "DECIMAL", unit: "L", filterable: true },
     { key: "dispensing_flow_lpm", fa: "دبی تزریق", en: "Dispensing Flow", type: "DECIMAL", unit: "LPM", filterable: true },
-    { key: "lubricant_types", fa: "انواع روانکار", en: "Lubricant Types", type: "MULTI_SELECT" }
+    { key: "lubricant_types", fa: "انواع روانکار", en: "Lubricant Types", type: "TEXT" }
   ]),
   leafForm("mine-washdown-unit", "دستگاه شست‌وشوی ماشین معدن", [
     { key: "water_flow_lpm", fa: "دبی آب", en: "Water Flow", type: "DECIMAL", unit: "LPM", filterable: true },
@@ -3514,7 +3514,7 @@ const missingTerminalLeafForms: Template[] = [
   leafForm("mobile-mineral-washing-plant", "واحد شست‌وشوی سیار مواد معدنی", [
     { key: "washing_capacity_t_h", fa: "ظرفیت شست‌وشو", en: "Washing Capacity", type: "DECIMAL", unit: "T/H", filterable: true },
     { key: "water_consumption_m3_h", fa: "مصرف آب", en: "Water Consumption", type: "DECIMAL", unit: "M3/H", filterable: true },
-    { key: "process_stages", fa: "مراحل فرآوری", en: "Process Stages", type: "MULTI_SELECT" }
+    { key: "process_stages", fa: "مراحل فرآوری", en: "Process Stages", type: "TEXT" }
   ]),
   leafForm("mine-ventilation-fan", "فن تهویه معدن", [
     { key: "airflow_m3_s", fa: "دبی هوا", en: "Airflow", type: "DECIMAL", unit: "M3/S", filterable: true },
@@ -3709,7 +3709,7 @@ const uncoveredTerminalCategoryForms: Template[] = [
     { key: "digging_force_kn", fa: "نیروی حفاری", en: "Digging Force", type: "DECIMAL", unit: "KN" },
     { key: "crowd_force_kn", fa: "نیروی پیشروی جام", en: "Crowd Force", type: "DECIMAL", unit: "KN" },
     { key: "swing_speed_rpm", fa: "سرعت گردش", en: "Swing Speed", type: "DECIMAL", unit: "RPM" },
-    { key: "drive_type", fa: "نوع محرک", en: "Drive Type", type: "SELECT", options: ["برقی کابلی", "دیزلی-هیدرولیکی", "مکانیکی"] },
+    { key: "drive_type", fa: "نوع محرک", en: "Drive Type", type: "TEXT", options: ["برقی کابلی", "دیزلی-هیدرولیکی", "مکانیکی"] },
   ]),
   leafForm("cubic-crusher", "سنگ‌شکن کوبیت", [
     { key: "rotor_diameter_mm", fa: "قطر روتور", en: "Rotor Diameter", type: "DECIMAL", unit: "MM", filterable: true },
