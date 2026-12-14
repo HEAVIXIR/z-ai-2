@@ -65,7 +65,7 @@ type TickerBrand = {
   listingCount?: number;
 };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 30;
 
 /** Keep optional homepage sections from taking down the entire public landing page. */
 async function withHomepageFallback<T>(
