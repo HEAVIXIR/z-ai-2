@@ -259,21 +259,50 @@ async function runWantedWizardUiSmoke(page: PageLike): Promise<{ ok: boolean; de
       if (!catalogRoot || !serviceRoot) throw new Error("isolated catalog/service taxonomy fixtures are missing");
       await waitFor(() => {
         const picker = document.querySelector('[data-testid="category-picker"]');
-        return !!picker && Array.from(picker.querySelectorAll("button[data-category-name]"))
-          .some(item => item.getAttribute("data-category-name") === catalogRoot.name);
-      }, "hydrated cascading category picker root button");
+        return !!picker && picker.getAttribute("data-hydrated") === "true" &&
+          Array.from(picker.querySelectorAll('a[data-category-name]'))
+            .some(item => item.getAttribute("data-category-name") === catalogRoot.name);
+      }, "hydrated cascading category picker root link");
       const picker = document.querySelector('[data-testid="category-picker"]');
-      const rootButton = picker
-        ? Array.from(picker.querySelectorAll("button[data-category-name]")).find(item => item.getAttribute("data-category-name") === catalogRoot.name)
+      const rootLink = picker
+        ? Array.from(picker.querySelectorAll('a[data-category-name]')).find(item => item.getAttribute("data-category-name") === catalogRoot.name)
         : null;
-      if (!rootButton) throw new Error("marketplace root is not rendered after category picker hydration: " + catalogRoot.name);
-      rootButton.click();
-      await waitFor(() => document.body.innerText.includes(catalogRoot.name), "selected marketplace root");
+      if (!rootLink) throw new Error("marketplace root link is not rendered after category picker hydration: " + catalogRoot.name);
+      const selectCategoryAndWait = async (link, label) => {
+        const previousSectionCount = picker.querySelectorAll("section").length;
+        link.click();
+        await waitFor(() => {
+          const next = document.querySelector('button[name="step"]');
+          const sections = picker.querySelectorAll("section").length;
+          const loading = picker.innerText.includes("در حال دریافت سطح بعدی");
+          const failed = !!picker.querySelector('[role="alert"]');
+          return (!!next && !next.disabled) || (sections > previousSectionCount && !loading) || failed;
+        }, label + " selection response");
+        const error = picker.querySelector('[role="alert"]');
+        if (error) throw new Error(error.textContent?.trim() || (label + " child lookup failed"));
+      };
+
+      // The real picker renders anchors, not buttons. Walk the actual cascading
+      // levels until a terminal category is selected; do not assume every
+      // canonical CATALOG root is itself a leaf.
+      await selectCategoryAndWait(rootLink, "catalog root");
+      for (let level = 0; level < 6; level++) {
+        const nextStep = document.querySelector('button[name="step"]');
+        if (nextStep && !nextStep.disabled) break;
+        const sections = Array.from(picker.querySelectorAll("section"));
+        const lastSection = sections[sections.length - 1];
+        const childLink = lastSection?.querySelector('a[data-category-name]');
+        if (!childLink) {
+          throw new Error("category picker has no selectable child at level " + (level + 2) +
+            "; selected path: " + (picker.innerText ?? "").replace(/\\s+/g, " ").trim());
+        }
+        await selectCategoryAndWait(childLink, "category level " + (level + 2));
+      }
       await waitFor(() => {
         const nextStep = document.querySelector('button[name="step"]');
         return !!nextStep && !nextStep.disabled;
       }, "terminal category selected and next step enabled");
-      return { ok: true, detail: "Catalog root selected: " + catalogRoot.name };
+      return { ok: true, detail: "Catalog root selected: " + catalogRoot.name + " → terminal category" };
     } catch (error) { return { ok: false, detail: error instanceof Error ? error.message : String(error) }; }
   })()`, null);
   if (!categoryStep.ok) return categoryStep;
