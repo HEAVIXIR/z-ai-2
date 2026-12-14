@@ -8,7 +8,7 @@
  */
 
 import { db } from '@/lib/db';
-import { PERMISSIONS } from '@/lib/authorization/permissions';
+import { deriveAdminAccess } from '@/lib/admin-access';
 
 export class ForbiddenError extends Error {
   readonly statusCode = 403;
@@ -36,20 +36,7 @@ export async function getUserPermissions(userId: string): Promise<string[]> {
       },
     });
 
-    const set = new Set<string>();
-    for (const ur of userRoles) {
-      // ADMIN is defined by the canonical application matrix as full access.
-      // Materialize that contract at runtime so stale RolePermission rows do
-      // not silently remove newly-added admin capabilities. The UserRole
-      // assignment and ACTIVE-account filter above remain mandatory.
-      if (ur.role.key === 'ADMIN') {
-        for (const permission of PERMISSIONS) set.add(permission);
-      }
-      for (const rp of ur.role.permissions) {
-        set.add(rp.permission.key);
-      }
-    }
-    return Array.from(set);
+    return deriveAdminAccess(userRoles).permissions;
   } catch (err) {
     console.error('[rbac] getUserPermissions failed:', err);
     return [];
