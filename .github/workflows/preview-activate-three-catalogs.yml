@@ -169,13 +169,13 @@ jobs:
         if: inputs.seed_transaction_types == true
         run: bunx tsx prisma/seed-transaction-types.ts --apply
 
-      - name: Seed category-specific technical forms
-        if: inputs.seed_technical_forms == true
-        run: bunx tsx prisma/seed-category-specific-attributes.ts --apply
-
       - name: Apply canonical machine taxonomy (road and mining are independent)
         if: inputs.seed_machine_taxonomy == true
         run: bunx tsx prisma/seed-machine-taxonomy.ts --apply
+
+      - name: Seed category-specific technical forms
+        if: inputs.seed_technical_forms == true
+        run: bunx tsx prisma/seed-category-specific-attributes.ts --apply
 
       - name: Seed Iran country, provinces and cities (rights-approved only)
         if: inputs.seed_iran_locations == true
