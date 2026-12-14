@@ -63,10 +63,6 @@ const TREE: L1[] = [
             "slug": "excavator-long-reach"
           },
           {
-            "name": "بیل مکانیکی معدنی",
-            "slug": "excavator-mining"
-          },
-          {
             "name": "بیل مکانیکی تخریب",
             "slug": "excavator-demolition"
           },
@@ -129,10 +125,6 @@ const TREE: L1[] = [
             "slug": "industrial-loader"
           },
           {
-            "name": "معدنی",
-            "slug": "mining-loader"
-          },
-          {
             "name": "زیرزمینی",
             "slug": "underground-loader"
           },
@@ -163,10 +155,6 @@ const TREE: L1[] = [
             "slug": "heavy-dozer"
           },
           {
-            "name": "بلدوزر معدنی",
-            "slug": "mining-dozer"
-          },
-          {
             "name": "Pipe",
             "slug": "pipe-dozer"
           },
@@ -195,10 +183,6 @@ const TREE: L1[] = [
           {
             "name": "سنگین",
             "slug": "heavy-grader"
-          },
-          {
-            "name": "معدنی",
-            "slug": "mining-grader"
           },
           {
             "name": "مخصوص معدن",
@@ -264,10 +248,6 @@ const TREE: L1[] = [
             "name": "Twin Engine",
             "slug": "twin-engine-scraper"
           },
-          {
-            "name": "اسکریپر معدنی",
-            "slug": "mining-scraper"
-          }
         ]
       },
       {
@@ -340,6 +320,26 @@ const TREE: L1[] = [
     "slug": "mining-machinery",
     "sortOrder": 2,
     "l2": [
+      {
+        "name": "بیل معدنی",
+        "slug": "excavator-mining"
+      },
+      {
+        "name": "لودر معدنی",
+        "slug": "mining-loader"
+      },
+      {
+        "name": "بولدوزر معدنی",
+        "slug": "mining-dozer"
+      },
+      {
+        "name": "گریدر معدنی",
+        "slug": "mining-grader"
+      },
+      {
+        "name": "اسکریپر معدنی",
+        "slug": "mining-scraper"
+      },
       {
         "name": "دامپتراک",
         "slug": "dump-truck",
@@ -1216,6 +1216,35 @@ const TREE: L1[] = [
   }
 ];
 
+// Regression guard: mining machines must remain direct children of the
+// canonical Mining Machinery category. These slugs are intentionally unique
+// and are not duplicated under the road-construction families.
+const miningRoot = TREE.find((node) => node.slug === "mining-machinery");
+const REQUIRED_MINING_CHILDREN = [
+  "excavator-mining",
+  "mining-loader",
+  "mining-dozer",
+  "mining-grader",
+  "mining-scraper",
+  "dump-truck",
+  "shovel",
+  "lhd",
+  "mining-drilling",
+];
+if (!miningRoot) throw new Error("Canonical mining-machinery group is missing from TREE.");
+const miningChildSlugs = new Set(miningRoot.l2.map((node) => node.slug));
+const missingMiningChildren = REQUIRED_MINING_CHILDREN.filter((slug) => !miningChildSlugs.has(slug));
+if (missingMiningChildren.length) {
+  throw new Error(`Mining taxonomy regression: required direct children missing: ${missingMiningChildren.join(", ")}`);
+}
+const allTreeSlugs = TREE.flatMap((group) => [
+  group.slug,
+  ...group.l2.flatMap((family) => [family.slug, ...(family.l3 ?? []).map((variant) => variant.slug)]),
+]);
+if (new Set(allTreeSlugs).size !== allTreeSlugs.length) {
+  throw new Error("Duplicate category slug in machine taxonomy TREE; no database writes allowed.");
+}
+
 // ────────────────────────────────────────────────────────────
 // Old L1 slugs under machinery that do NOT exist in the new 16-group structure.
 // These are renamed or removed → mark active:false (NEVER delete).
@@ -1664,6 +1693,23 @@ async function main() {
   const missingL1 = expectedL1Slugs.filter(
     (s) => !foundL1.find((c) => c.slug === s && c.active && c.level === 1 && c.parentId === root.id)
   );
+
+  const miningParent = await db.category.findUnique({ where: { slug: "mining-machinery" }, select: { id: true } });
+  if (!miningParent) throw new Error("Mining Machinery parent missing after seed.");
+  const verifiedMiningChildren = await db.category.findMany({
+    where: {
+      slug: { in: REQUIRED_MINING_CHILDREN },
+      parentId: miningParent.id,
+      active: true,
+      level: 2,
+    },
+    select: { slug: true },
+  });
+  const verifiedMiningSlugs = new Set(verifiedMiningChildren.map((row) => row.slug));
+  const missingVerifiedMiningChildren = REQUIRED_MINING_CHILDREN.filter((slug) => !verifiedMiningSlugs.has(slug));
+  if (missingVerifiedMiningChildren.length) {
+    throw new Error(`Mining hierarchy verification failed: ${missingVerifiedMiningChildren.join(", ")}`);
+  }
 
   const summary = {
     l1: l1Count,
