@@ -307,59 +307,20 @@ async function runSaleWizardFinalStepsUi(
   input: { countryName: string; provinceName: string; cityName: string; title: string; imageBytes: Buffer },
 ): Promise<{ ok: boolean; detail: string; imageUrl?: string }> {
   const nextButtonSelector = 'button:has-text("مرحله بعد")';
-  const waitForText = async (label: string) => page.evaluate<string, { ok: boolean; detail: string }>((target) => {
-    return new Promise((resolve) => {
-      let attempt = 0;
-      const poll = () => {
-        if (document.body?.innerText.includes(target)) {
-          resolve({ ok: true, detail: target });
-          return;
-        }
-        attempt += 1;
-        if (attempt >= 180) {
-          resolve({ ok: false, detail: "Timed out waiting for " + target + "; body=" + (document.body?.innerText ?? "").slice(0, 1000) });
-          return;
-        }
-        window.setTimeout(poll, 100);
-      };
-      poll();
-    });
-  }, label);
+  const waitForText = async (label: string) => {
+    const script = "(async () => { const target = " + JSON.stringify(label) + "; const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 180; attempt++) { if (document.body?.innerText.includes(target)) return { ok: true, detail: target }; await pause(); } return { ok: false, detail: 'Timed out waiting for ' + target + '; body=' + (document.body?.innerText ?? '').slice(0, 1000) }; })()";
+    return page.evaluate<null, { ok: boolean; detail: string }>(script, null);
+  };
 
-  const waitForSelectOption = async (index: number, optionText: string) =>
-    page.evaluate<{ index: number; optionText: string }, boolean>(({ index, optionText }) => {
-      return new Promise((resolve) => {
-        let attempt = 0;
-        const poll = () => {
-          const select = document.querySelectorAll("select")[index] as HTMLSelectElement | undefined;
-          const found = Boolean(select && !select.disabled && Array.from(select.options).some((option) => option.textContent?.trim() === optionText));
-          if (found) {
-            resolve(true);
-            return;
-          }
-          attempt += 1;
-          if (attempt >= 180) {
-            resolve(false);
-            return;
-          }
-          window.setTimeout(poll, 100);
-        };
-        poll();
-      });
-    }, { index, optionText });
+  const waitForSelectOption = async (index: number, optionText: string) => {
+    const script = "(async () => { const index = " + JSON.stringify(index) + "; const optionText = " + JSON.stringify(optionText) + "; const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 180; attempt++) { const select = document.querySelectorAll('select')[index]; if (select && !select.disabled && Array.from(select.options).some(option => option.textContent?.trim() === optionText)) return true; await pause(); } return false; })()";
+    return page.evaluate<null, boolean>(script, null);
+  };
 
-  const selectOptionByText = async (index: number, optionText: string) =>
-    page.evaluate<{ index: number; optionText: string }, boolean>(({ index, optionText }) => {
-      const select = document.querySelectorAll("select")[index] as HTMLSelectElement | undefined;
-      const option = select && Array.from(select.options).find((item) => item.textContent?.trim() === optionText);
-      if (!select || !option || select.disabled) return false;
-      if (select.value !== option.value) {
-        const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
-        setter?.call(select, option.value);
-        select.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-      return true;
-    }, { index, optionText });
+  const selectOptionByText = async (index: number, optionText: string) => {
+    const script = "(() => { const index = " + JSON.stringify(index) + "; const optionText = " + JSON.stringify(optionText) + "; const select = document.querySelectorAll('select')[index]; const option = select && Array.from(select.options).find(item => item.textContent?.trim() === optionText); if (!select || !option || select.disabled) return false; if (select.value !== option.value) { const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set; setter?.call(select, option.value); select.dispatchEvent(new Event('change', { bubbles: true })); } return true; })()";
+    return page.evaluate<null, boolean>(script, null);
+  };
 
   try {
     // The previous helper leaves the wizard on Step 4 with its Next control enabled.
@@ -367,60 +328,22 @@ async function runSaleWizardFinalStepsUi(
     const step5 = await waitForText("موقعیت کالا، خدمت یا پروژه");
     if (!step5.ok) return step5;
 
-    if (!(await waitForSelectOption(0, input.countryName))) {
-      return { ok: false, detail: "country option did not load in Step 5" };
-    }
-    if (!(await selectOptionByText(0, input.countryName))) {
-      return { ok: false, detail: "could not select country in Step 5" };
-    }
-    if (!(await waitForSelectOption(1, input.provinceName))) {
-      return { ok: false, detail: "province option did not load after country selection" };
-    }
-    if (!(await selectOptionByText(1, input.provinceName))) {
-      return { ok: false, detail: "could not select province in Step 5" };
-    }
-    if (!(await waitForSelectOption(2, input.cityName))) {
-      return { ok: false, detail: "city option did not load after province selection" };
-    }
-    if (!(await selectOptionByText(2, input.cityName))) {
-      return { ok: false, detail: "could not select city in Step 5" };
-    }
+    if (!(await waitForSelectOption(0, input.countryName))) return { ok: false, detail: "country option did not load in Step 5" };
+    if (!(await selectOptionByText(0, input.countryName))) return { ok: false, detail: "could not select country in Step 5" };
+    if (!(await waitForSelectOption(1, input.provinceName))) return { ok: false, detail: "province option did not load after country selection" };
+    if (!(await selectOptionByText(1, input.provinceName))) return { ok: false, detail: "could not select province in Step 5" };
+    if (!(await waitForSelectOption(2, input.cityName))) return { ok: false, detail: "city option did not load after province selection" };
+    if (!(await selectOptionByText(2, input.cityName))) return { ok: false, detail: "could not select city in Step 5" };
 
-    const locationState = await page.evaluate<null, { ok: boolean; detail: string }>(() => {
-      return new Promise((resolve) => {
-        let attempt = 0;
-        const poll = () => {
-          const selects = Array.from(document.querySelectorAll("select")) as HTMLSelectElement[];
-          const next = Array.from(document.querySelectorAll("button")).find((button) => button.textContent?.includes("مرحله بعد"));
-          const ready = selects.length >= 3 && selects[0].value !== "" && selects[1].value !== "" && selects[2].value !== "" && Boolean(next && !next.disabled);
-          if (ready) {
-            resolve({ ok: true, detail: "country/province/city selected; next enabled" });
-            return;
-          }
-          attempt += 1;
-          if (attempt >= 100) {
-            resolve({ ok: false, detail: "country/province/city selection did not enable Next" });
-            return;
-          }
-          window.setTimeout(poll, 100);
-        };
-        poll();
-      });
-    }, null);
-    if (!locationState.ok) return { ok: false, detail: "Step 5 location selection did not enable Next: " + locationState.detail };
+    const locationScript = "(async () => { const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 100; attempt++) { const selects = Array.from(document.querySelectorAll('select')); const next = Array.from(document.querySelectorAll('button')).find(button => button.textContent?.includes('مرحله بعد')); if (selects.length >= 3 && selects[0].value && selects[1].value && selects[2].value && next && !next.disabled) return { ok: true, detail: 'country/province/city selected; Next enabled' }; await pause(); } return { ok: false, detail: 'country/province/city selection did not enable Next' }; })()";
+    const locationState = await page.evaluate<null, { ok: boolean; detail: string }>(locationScript, null);
+    if (!locationState.ok) return { ok: false, detail: "Step 5 location selection failed: " + locationState.detail };
     await page.click(nextButtonSelector);
 
     const step6 = await waitForText("جزئیات آگهی");
     if (!step6.ok) return step6;
-    const priceReady = await page.evaluate<null, boolean>(() => {
-      const price = Array.from(document.querySelectorAll("input")).find((item) => item.placeholder === "مثلاً: 8500000000") as HTMLInputElement | undefined;
-      if (!price) return false;
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-      setter?.call(price, "8500000000");
-      price.dispatchEvent(new Event("input", { bubbles: true }));
-      price.dispatchEvent(new Event("change", { bubbles: true }));
-      return true;
-    }, null);
+    const priceScript = "(() => { const price = Array.from(document.querySelectorAll('input')).find(item => item.placeholder === 'مثلاً: 8500000000'); if (!price) return false; const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set; setter?.call(price, '8500000000'); price.dispatchEvent(new Event('input', { bubbles: true })); price.dispatchEvent(new Event('change', { bubbles: true })); return true; })()";
+    const priceReady = await page.evaluate<null, boolean>(priceScript, null);
     if (!priceReady) return { ok: false, detail: "SALE price input was not found in Step 6" };
 
     await page.setInputFiles('input[type="file"]', [{
@@ -428,73 +351,29 @@ async function runSaleWizardFinalStepsUi(
       mimeType: "image/png",
       buffer: input.imageBytes,
     }]);
-    const imageReady = await page.evaluate<null, { ok: boolean; imageUrl?: string; detail: string }>(() => {
-      return new Promise((resolve) => {
-        let attempt = 0;
-        const poll = () => {
-          const image = document.querySelector('img[alt="تصویر 1"]') as HTMLImageElement | null;
-          if (image) {
-            resolve({ ok: true, imageUrl: new URL(image.src).pathname, detail: "first uploaded image rendered in the real wizard" });
-            return;
-          }
-          const error = document.querySelector('[role="alert"]')?.textContent?.trim();
-          if (error) {
-            resolve({ ok: false, detail: "image uploader error: " + error.slice(0, 400) });
-            return;
-          }
-          attempt += 1;
-          if (attempt >= 240) {
-            resolve({ ok: false, detail: "timed out waiting for image preview; body=" + (document.body?.innerText ?? "").slice(0, 900) });
-            return;
-          }
-          window.setTimeout(poll, 100);
-        };
-        poll();
-      });
-    }, null);
+    const imageScript = "(async () => { const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 240; attempt++) { const image = document.querySelector('img[alt=\\"تصویر 1\\"]'); if (image) return { ok: true, imageUrl: new URL(image.src).pathname, detail: 'first uploaded image rendered in the real wizard' }; const error = document.querySelector('[role=\\"alert\\"]')?.textContent?.trim(); if (error) return { ok: false, detail: 'image uploader error: ' + error.slice(0, 400) }; await pause(); } return { ok: false, detail: 'timed out waiting for image preview; body=' + (document.body?.innerText ?? '').slice(0, 900) }; })()";
+    const imageReady = await page.evaluate<null, { ok: boolean; imageUrl?: string; detail: string }>(imageScript, null);
     if (!imageReady.ok || !imageReady.imageUrl) return { ok: false, detail: imageReady.detail };
 
-    const step6Ready = await page.evaluate<null, boolean>(() => {
-      return new Promise((resolve) => {
-        let attempt = 0;
-        const poll = () => {
-          const next = Array.from(document.querySelectorAll("button")).find((button) => button.textContent?.includes("مرحله بعد"));
-          if (next && !next.disabled) {
-            resolve(true);
-            return;
-          }
-          attempt += 1;
-          if (attempt >= 100) {
-            resolve(false);
-            return;
-          }
-          window.setTimeout(poll, 100);
-        };
-        poll();
-      });
-    }, null);
+    const step6ReadyScript = "(async () => { const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 100; attempt++) { const next = Array.from(document.querySelectorAll('button')).find(button => button.textContent?.includes('مرحله بعد')); if (next && !next.disabled) return true; await pause(); } return false; })()";
+    const step6Ready = await page.evaluate<null, boolean>(step6ReadyScript, null);
     if (!step6Ready) return { ok: false, detail: "Step 6 did not enable Next after price and image upload" };
     await page.click(nextButtonSelector);
 
     const step7 = await waitForText("بازبینی و تأیید");
     if (!step7.ok) return step7;
-    const review = await page.evaluate<string, { ok: boolean; detail: string }>((title) => {
-      const body = document.body?.innerText ?? "";
-      const valid = body.includes(title) && body.includes("تصاویر") && body.includes("1 تصویر");
-      return { ok: valid, detail: valid ? "review shows the listing title and uploaded image count" : "review content mismatch; body=" + body.slice(-1200) };
-    }, input.title);
+    const reviewScript = "(() => { const body = document.body?.innerText ?? ''; const title = " + JSON.stringify(input.title) + "; const valid = body.includes(title) && body.includes('تصاویر') && body.includes('1 تصویر'); return { ok: valid, detail: valid ? 'review shows the run-specific title and one uploaded image' : 'review content mismatch; body=' + body.slice(-1200) }; })()";
+    const review = await page.evaluate<null, { ok: boolean; detail: string }>(reviewScript, null);
     if (!review.ok) return review;
     await page.click(nextButtonSelector);
 
     const step8 = await waitForText("انتخاب اشتراک و پرداخت");
     if (!step8.ok) return step8;
-    const planReady = await page.evaluate<null, boolean>(() => {
-      const buttons = Array.from(document.querySelectorAll("button"));
-      return buttons.some((button) => button.textContent?.includes("پایه") && !button.disabled) &&
-        buttons.some((button) => button.textContent?.includes("ثبت نهایی آگهی رایگان"));
-    }, null);
+    const planScript = "(() => { const buttons = Array.from(document.querySelectorAll('button')); return buttons.some(button => button.textContent?.includes('پایه') && !button.disabled) && buttons.some(button => button.textContent?.includes('ثبت نهایی آگهی رایگان')); })()";
+    const planReady = await page.evaluate<null, boolean>(planScript, null);
     if (!planReady) {
-      return { ok: false, detail: "Step 8 did not render the active BASIC plan and final free-submit control; body=" + (await page.evaluate<null, string>("document.body.innerText.slice(-1200)", null)) };
+      const body = await page.evaluate<null, string>("document.body.innerText.slice(-1200)", null);
+      return { ok: false, detail: "Step 8 did not render the active BASIC plan and final free-submit control; body=" + body };
     }
     return {
       ok: true,
@@ -502,7 +381,8 @@ async function runSaleWizardFinalStepsUi(
       imageUrl: imageReady.imageUrl,
     };
   } catch (error) {
-    return { ok: false, detail: (error instanceof Error ? error.message : String(error)) + "; url=" + (await page.evaluate<null, string>("location.href", null).catch(() => "unavailable")) };
+    const url = await page.evaluate<null, string>("location.href", null).catch(() => "unavailable");
+    return { ok: false, detail: (error instanceof Error ? error.message : String(error)) + "; url=" + url };
   }
 }
 
