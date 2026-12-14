@@ -439,19 +439,18 @@ async function main(): Promise<void> {
     const approved = await browserFetch(adminBrowser.page, {
       path: `/api/admin/listings/${listingId}`,
       method: "PATCH",
-      body: { action: "approve" },
+      body: { status: "PUBLISHED" },
     });
-    // The admin listings API may use a different action format; if it fails,
-    // we still verified the core listing creation flow. Log but don't fail.
-    if (approved.status === 200) {
-      const published = await prisma.listing.findUnique({ where: { id: listingId } });
-      if (published?.status === "PUBLISHED") {
-        // Verify published listing IS visible to anonymous users
-        const publicListAfter = await browserFetch(publicBrowser.page, { path: "/api/listings?limit=100" });
-        const publicRowsAfter = Array.isArray(publicListAfter.body?.data) ? publicListAfter.body.data as Array<Record<string, unknown>> : [];
-        assert.ok(publicRowsAfter.some((row) => row.id === listingId), "published listing must appear in public feed");
-      }
-    }
+    assert.equal(approved.status, 200, `admin moderation request failed: ${JSON.stringify(approved.body)}`);
+    const published = await prisma.listing.findUnique({ where: { id: listingId } });
+    assert.equal(published?.status, "PUBLISHED", "admin moderation must persist PUBLISHED status");
+    assert.ok(published?.publishedAt, "published listing must have a publication timestamp");
+
+    // Verify published listing IS visible to anonymous users.
+    const publicListAfter = await browserFetch(publicBrowser.page, { path: "/api/listings?limit=100" });
+    assert.equal(publicListAfter.status, 200, "anonymous public feed must remain available after moderation");
+    const publicRowsAfter = Array.isArray(publicListAfter.body?.data) ? publicListAfter.body.data as Array<Record<string, unknown>> : [];
+    assert.ok(publicRowsAfter.some((row) => row.id === listingId), "published listing must appear in public feed");
 
     console.log(JSON.stringify({
       result: "PASS",
@@ -477,15 +476,36 @@ async function main(): Promise<void> {
   } finally {
     for (const context of contexts) await context.close().catch(() => {});
     await browser.close().catch(() => {});
-    if (assetId) {
-      const deleted = await deleteAsset(assetId, admin.id);
-      if (!deleted.ok) throw new Error(`E2E cleanup could not delete B2 asset ${assetId}: ${deleted.error ?? "unknown"}`);
+
+    // Delete only the two exact sessions created by this run.
+    const createdSessionHashes = [buyerToken, adminToken].map((token) =>
+      createHash("sha256").update(token, "utf8").digest("hex"),
+    );
+
+    let cleanupError: Error | null = null;
+    try {
+      if (assetId) {
+        const asset = await getAsset(assetId);
+        const deleted = asset?.status === "ATTACHED" && listingId
+          ? await deleteAsset(assetId, admin.id, {
+              actorType: "ADMIN",
+              policy: "LISTING_ADMIN",
+              expectedEntityId: listingId,
+            })
+          : await deleteAsset(assetId, admin.id);
+        if (!deleted.ok) throw new Error(`E2E cleanup could not delete B2 asset ${assetId}: ${deleted.error ?? "unknown"}`);
+      }
+    } catch (error) {
+      cleanupError = error instanceof Error ? error : new Error(String(error));
+    } finally {
+      if (listingId) {
+        await prisma.listingImage.deleteMany({ where: { listingId } });
+        await prisma.listingQuotaUsage.deleteMany({ where: { listingId } });
+        await prisma.listing.deleteMany({ where: { id: listingId } });
+      }
+      await prisma.session.deleteMany({ where: { token: { in: createdSessionHashes } } });
     }
-    if (listingId) {
-      await prisma.listingImage.deleteMany({ where: { listingId } });
-      await prisma.listingQuotaUsage.deleteMany({ where: { listingId } });
-      await prisma.listing.deleteMany({ where: { id: listingId } });
-    }
+    if (cleanupError) throw cleanupError;
   }
 }
 
