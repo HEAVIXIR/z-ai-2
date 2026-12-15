@@ -329,7 +329,7 @@ async function runSaleWizardFinalStepsUi(
     const invalid = Array.from(document.querySelectorAll("input,select,textarea"))
       .filter(element => element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement)
       .filter(element => !element.disabled && !element.checkValidity())
-      .map(element => ({ tag: element.tagName, id: element.id, name: element.getAttribute("name"), value: (element as HTMLInputElement).value, required: (element as HTMLInputElement).required, message: (element as HTMLInputElement).validationMessage }));
+      .map(element => ({ tag: element.tagName, id: element.id, name: element.getAttribute("name"), value: ("value" in element ? String(element.value) : ""), required: element.hasAttribute("required"), message: ("validationMessage" in element ? String(element.validationMessage) : "") }));
     return { ok: false, detail: label + ": Next stayed disabled; url=" + location.href + "; buttons=" + JSON.stringify(buttons) + "; invalid=" + JSON.stringify(invalid) + "; body=" + (document.body?.innerText ?? "").slice(-1400) };
   })()`, null);
 
