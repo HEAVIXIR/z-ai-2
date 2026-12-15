@@ -13,33 +13,29 @@ const media = read("src/components/listings/ListingImageUploader.tsx");
 const createListingApi = read("src/app/api/listings/route.ts");
 
 describe("Listing wizard eight-step source contract", () => {
-  it("loads payment capabilities in an independent Step 8 effect so plansLoaded cannot cancel the request", () => {
+  it("loads payment capabilities only when a user selects one-off promotion", () => {
     expect(wizard).toContain("const [paymentOptionsLoaded, setPaymentOptionsLoaded] = useState(false);");
-    const planGuard = wizard.indexOf("if (step !== 8 || plansLoaded) return;");
-    const planStart = wizard.lastIndexOf("useEffect(() => {", planGuard);
-    const planEnd = wizard.indexOf("}, [step, plansLoaded, plansRetryKey]);", planGuard);
-    expect(planGuard).toBeGreaterThanOrEqual(0);
-    expect(planStart).toBeGreaterThanOrEqual(0);
-    expect(planEnd).toBeGreaterThan(planStart);
-    const planEffect = wizard.slice(planStart, planEnd);
-    expect(planEffect).toContain('fetch("/api/subscription-plans"');
-    expect(planEffect).not.toContain('fetch("/api/payments/options"');
-
-    const optionsGuard = wizard.indexOf("if (step !== 8 || paymentOptionsLoaded) return;");
+    expect(wizard).toContain("const [paymentOptionsLoading, setPaymentOptionsLoading] = useState(false);");
+    const optionsGuard = wizard.indexOf("if (step !== 8 || !featuredListing || paymentOptionsLoaded) return;");
     const optionsStart = wizard.lastIndexOf("useEffect(() => {", optionsGuard);
-    const optionsEnd = wizard.indexOf("}, [step, paymentOptionsLoaded]);", optionsGuard);
+    const optionsEnd = wizard.indexOf("}, [step, featuredListing, paymentOptionsLoaded, paymentOptionsRetryKey]);", optionsGuard);
     expect(optionsGuard).toBeGreaterThanOrEqual(0);
-    expect(optionsStart).toBeGreaterThan(planEnd);
+    expect(optionsStart).toBeGreaterThanOrEqual(0);
     expect(optionsEnd).toBeGreaterThan(optionsStart);
     const optionsEffect = wizard.slice(optionsStart, optionsEnd);
     expect(optionsEffect).toContain('fetch("/api/payments/options"');
     expect(optionsEffect).toContain("setManualPaymentAvailable(manualAvailable)");
     expect(optionsEffect).toContain("setPaymentOptionsLoaded(true)");
-    expect(optionsEffect).toContain("return () => { cancelled = true; };");
+    expect(optionsEffect).toContain("setPaymentOptionsError(");
+    expect(optionsEffect).toContain("return () => {");
+    expect(wizard).not.toContain('fetch("/api/subscription-plans"');
+    expect(wizard).not.toContain('fetch("/api/listings/quota"');
+    expect(wizard).toContain('"/api/payments/manual/featured/create"');
+    expect(wizard).toContain('"/api/payments/featured/create"');
   });
   it("keeps the seven user-facing sections in the declared order", () => {
     expect(wizard).toContain('const STEP_LABELS = [');
-    for (const label of ["نوع معامله", "دسته‌بندی", "اطلاعات پایه", "مشخصات تخصصی", "موقعیت", "جزئیات", "تکمیل", "اشتراک و پرداخت"]) {
+    for (const label of ["نوع معامله", "دسته‌بندی", "اطلاعات پایه", "مشخصات تخصصی", "موقعیت", "جزئیات", "تکمیل", "ویژه‌سازی آگهی"]) {
       expect(wizard).toContain(`"${label}"`);
     }
   });
