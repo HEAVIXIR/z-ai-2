@@ -113,6 +113,15 @@ export async function GET(req: Request) {
           paymentRef: payment.id,
         },
       });
+
+      // A gateway-confirmed subscription releases its linked listing into
+      // the separate moderation queue. Only the payment-gated state moves.
+      if (payment.listingId) {
+        await tx.listing.updateMany({
+          where: { id: payment.listingId, sellerId: payment.userId, status: "PENDING_PAYMENT" },
+          data: { status: "PENDING" },
+        });
+      }
     });
 
     const finalPayment = await db.payment.findUnique({ where: { id: payment.id }, select: { status: true } });
