@@ -373,12 +373,13 @@ export default function NewListingWizard({
   // seller contact details beyond the browser session.
   useEffect(() => {
     try {
-      const shouldRestore = initialStep === 1 && !initialTransactionType;
-      const raw = shouldRestore ? window.sessionStorage.getItem(LISTING_DRAFT_STORAGE_KEY) : null;
+      const raw = window.sessionStorage.getItem(LISTING_DRAFT_STORAGE_KEY);
       if (raw) {
         const draft = JSON.parse(raw) as Record<string, unknown>;
         const savedAt = typeof draft.savedAt === "number" ? draft.savedAt : 0;
-        if (draft.version === 1 && savedAt > 0 && Date.now() - savedAt <= LISTING_DRAFT_TTL_MS) {
+        const matchesRequestedType = !initialTransactionType || draft.transactionType === initialTransactionType;
+        const canResume = initialStep === 1 && !initialTransactionType || matchesRequestedType;
+        if (draft.version === 1 && canResume && savedAt > 0 && Date.now() - savedAt <= LISTING_DRAFT_TTL_MS) {
           if (typeof draft.step === "number" && Number.isInteger(draft.step)) setStep(Math.min(8, Math.max(1, draft.step)));
           if (typeof draft.transactionType === "string") setTransactionType(draft.transactionType);
           if (draft.wanted && typeof draft.wanted === "object") setWanted((current) => ({ ...current, ...(draft.wanted as Partial<typeof current>) }));
@@ -386,6 +387,7 @@ export default function NewListingWizard({
           if (Array.isArray(draft.categoryPath)) setCategoryPath(draft.categoryPath as CategoryPathItem[]);
           if (draft.attributes && typeof draft.attributes === "object") setAttributes(draft.attributes as AttributeValue);
           if (typeof draft.brandId === "string") setBrandId(draft.brandId);
+          if (typeof draft.brandQuery === "string") setBrandQuery(draft.brandQuery);
           if (typeof draft.modelId === "string") setModelId(draft.modelId);
           if (typeof draft.modelName === "string") setModelName(draft.modelName);
           if (draft.location && typeof draft.location === "object") setLocation((current) => ({ ...current, ...(draft.location as Partial<LocationValue>) }));
@@ -439,6 +441,7 @@ export default function NewListingWizard({
         categoryPath,
         attributes,
         brandId,
+        brandQuery,
         modelId,
         modelName,
         location,
@@ -463,7 +466,7 @@ export default function NewListingWizard({
     }
   }, [
     draftHydrated, submitted, submitting, submitError, step, transactionType,
-    wanted, categoryId, categoryPath, attributes, brandId, modelId, modelName,
+    wanted, categoryId, categoryPath, attributes, brandId, brandQuery, modelId, modelName,
     location, form, rental, auction, rfq, serviceTypeId, images, stagedMediaAssets,
     selectedPlanCode, sellIn7DaysOptIn, termsAccepted, featuredListing,
     billingPeriod, paymentMethod,
