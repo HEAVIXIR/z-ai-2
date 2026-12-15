@@ -138,8 +138,8 @@ export async function POST(
           subscriptionPlan.code !== before.planCode ||
           before.billingPeriod !== subscriptionPeriod ||
           before.amount !== expectedAmount ||
-          before.currency !== subscriptionPlan.currency ||
-          !["IRR", "IRT"].includes(before.currency)
+          before.currency !== "IRT" ||
+          subscriptionPlan.currency !== "IRT"
         ) {
           throw new PaymentStateConflictError("Subscription payment amount or plan snapshot does not match the active catalogue.");
         }
