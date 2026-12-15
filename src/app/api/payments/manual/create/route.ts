@@ -51,7 +51,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Idempotency key conflict" }, { status: 409 });
       }
       return NextResponse.json({ ok: true, paymentId: prior.id, amount: prior.amount.toString(), currency: "IRT",
-        cardNumber: settings.manualPaymentCardNumber, cardholder: settings.manualPaymentCardholder, status: prior.status });
+        cardNumber: prior.manualCardNumberSnapshot, cardholder: prior.manualCardholderSnapshot, status: prior.status });
     }
 
     const payment = await db.$transaction(async (tx) => {
