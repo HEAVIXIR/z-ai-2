@@ -210,7 +210,7 @@ async function runSaleWizardCategoryAndDetailsUi(
   page: PageLike,
   input: { rootName: string; childName: string; leafName: string; title: string },
 ): Promise<{ ok: boolean; detail: string }> {
-  const nextButtonSelector = 'button:has-text("مرحله بعد")';
+  const nextButtonSelector = 'button:has-text("مرحله بعد"):not(:disabled)';
   const waitForStep = async (label: string, predicate: string) => page.evaluate<null, { ok: boolean; detail: string }>(`(async () => {
     const pause = () => new Promise(resolve => window.setTimeout(resolve, 100));
     for (let attempt = 0; attempt < 180; attempt++) {
@@ -306,7 +306,7 @@ async function runSaleWizardFinalStepsUi(
   page: PageLike,
   input: { countryName: string; provinceName: string; cityName: string; title: string; imageBytes: Buffer },
 ): Promise<{ ok: boolean; detail: string; imageUrl?: string }> {
-  const nextButtonSelector = 'button:has-text("مرحله بعد")';
+  const nextButtonSelector = 'button:has-text("مرحله بعد"):not(:disabled)';
   const waitForText = async (label: string) => {
     const script = "(async () => { const target = " + JSON.stringify(label) + "; const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 180; attempt++) { if (document.body?.innerText.includes(target)) return { ok: true, detail: target }; await pause(); } return { ok: false, detail: 'Timed out waiting for ' + target + '; body=' + (document.body?.innerText ?? '').slice(0, 1000) }; })()";
     return page.evaluate<null, { ok: boolean; detail: string }>(script, null);
