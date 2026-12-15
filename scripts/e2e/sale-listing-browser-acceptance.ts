@@ -979,11 +979,17 @@ async function main(): Promise<void> {
     assert.equal(pendingFeaturedListing?.featuredUntil, null, "promotion clock must not run while moderation is pending");
     assert.equal(pendingFeaturedListing?.featuredSource, "PURCHASE");
 
-    // ── 12. Verify quota usage was recorded exactly once ──
-    const quotaCount = await prisma.listingQuotaUsage.count({
+    // ── 12. Verify the paid overage credit was granted and consumed exactly once ──
+    const quotaRows = await prisma.listingQuotaUsage.findMany({
       where: { sellerId: buyer.id, listingId },
+      select: { quotaType: true },
+      orderBy: { quotaType: "asc" },
     });
-    assert.equal(quotaCount, 1, "exactly one quota usage record must exist for this listing");
+    assert.deepEqual(
+      quotaRows.map((row) => row.quotaType),
+      ["FEATURED", "FEATURED_PURCHASE"],
+      "paid overage must create one purchased credit and consume it for this featured listing",
+    );
 
     // ── 12. Admin moderation: approve the listing ──
     const approved = await browserFetch(adminBrowser.page, {
