@@ -879,11 +879,15 @@ export default function NewListingWizard({
         // (server stores listingType as String; we keep the key for compatibility).
         listingType: transactionType,
         transactionType,
-        // Existing subscription credits are consumed at listing creation.
-        // An over-quota promotion is activated only after its separate payment settles.
+        // The server consumes an included credit when available. If the
+        // subscription quota is exhausted, it creates the listing and the
+        // one-off payment intent atomically before handing off to the gateway.
         featured: transactionType === "WANTED" || transactionType === "SERVICE_REQUEST"
           ? undefined
-          : featuredListing && hasFeaturedCredit,
+          : featuredListing,
+        featuredPaymentMethod: !isDemandSubmission && featuredListing && !hasFeaturedCredit
+          ? paymentMethod
+          : undefined,
         rentalPeriod: isRent ? form.rentalPeriod : undefined,
         province: location.provinceId || undefined,
         city: location.cityId || undefined,
@@ -955,6 +959,13 @@ export default function NewListingWizard({
       }
 
       const endpoint = isDemandSubmission ? "/api/wanted" : "/api/listings";
+      // Generate the payment idempotency key before the listing request so
+      // the server can reserve the listing and payment in one transaction.
+      if (!isDemandSubmission && featuredListing && !hasFeaturedCredit && !paymentIdempotencyKeyRef.current) {
+        paymentIdempotencyKeyRef.current = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `p${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+      }
       // Generate (or reuse) the idempotency key for this submission.
       if (!idempotencyKeyRef.current) {
         idempotencyKeyRef.current =
@@ -967,6 +978,7 @@ export default function NewListingWizard({
         headers: {
           "Content-Type": "application/json",
           "Idempotency-Key": idempotencyKeyRef.current,
+          ...(paymentIdempotencyKeyRef.current ? { "X-Payment-Idempotency-Key": paymentIdempotencyKeyRef.current } : {}),
         },
         body: JSON.stringify(body),
       });
@@ -1005,7 +1017,7 @@ export default function NewListingWizard({
         }
       }
 
-      if (!isDemandSubmission && featuredListing && !hasFeaturedCredit) {
+      if (!isDemandSubmission && featuredListing && data.featuredPaymentPending === true) {
         if (!paymentIdempotencyKeyRef.current) {
           paymentIdempotencyKeyRef.current = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
             ? crypto.randomUUID()
