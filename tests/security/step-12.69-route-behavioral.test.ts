@@ -113,6 +113,7 @@ describe("W-03: POST /api/listings — behavioral route test", () => {
     mockCurrentUser = { id: "seller-A" };
     const res = await listingsRoute.POST(makePostReq({
       title: "Test Excavator",
+      termsAccepted: true,
       attributeValues: { attributeId: "weight", numberValue: 12000 },
     }));
     expect(res.status).toBe(400);
@@ -126,6 +127,7 @@ describe("W-03: POST /api/listings — behavioral route test", () => {
       title: "Test Excavator",
       brandId: "brand-1",
       price: "100000000",
+      termsAccepted: true,
     }));
     // Should NOT be 401 — the auth check passed
     expect(res.status).not.toBe(401);
