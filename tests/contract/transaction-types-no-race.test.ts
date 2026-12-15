@@ -29,8 +29,8 @@ describe("listing wizard loads transaction types independently", () => {
     expect(picker).toContain("providedTypes === null");
     expect(wizard).toContain("if (!transactionType || !transactionTypes) return;");
     expect(wizard).toContain("!transactionTypes.some((t) => t.key === transactionType)");
-    expect(wizard).toContain("setTransactionTypes(null)");
-    expect(wizard).toContain("setTransactionTypes([])");
+    expect(wizard).toContain("useState<TransactionTypeOption[] | null>(initialTransactionTypes)");
+    expect(wizard).not.toContain('fetch("/api/transaction-types"');
   });
 
   it("does not make the transaction picker wait for category taxonomy", () => {
