@@ -1084,26 +1084,15 @@ async function main(): Promise<void> {
       return input.value === value;
     }, addedShortDesc);
     assert.equal(shortDescFilled, true, "an empty optional edit field must accept newly entered data");
-    await adminBrowser.page.click('[data-testid="listing-edit-step-8"]');
-    // Step navigation can coincide with a streamed Next.js route refresh in
-    // the development E2E server. Wait for any resulting document transition
-    // before evaluating the new browser execution context.
-    await adminBrowser.page.waitForLoadState("domcontentloaded", { timeout: 5000 }).catch(() => undefined);
-    const editStep8Ready = await adminBrowser.page.evaluate<null, boolean>(
-      `(async () => {
-        const deadline = Date.now() + 5000;
-        while (Date.now() < deadline) {
-          const step = document.querySelector('[data-testid="listing-edit-step-8"]');
-          const save = document.querySelector('[data-testid="listing-edit-save"]');
-          if (step?.getAttribute("aria-current") === "step" && save instanceof HTMLButtonElement && save.getClientRects().length > 0) return true;
-          await new Promise((resolve) => setTimeout(resolve, 50));
-        }
-        return false;
-      })()`,
-      null,
-    );
-    assert.equal(editStep8Ready, true, "Step 8 must reveal the save action before saving");
-    await adminBrowser.page.click('[data-testid="listing-edit-save"]');
+    await adminBrowser.page.locator('[data-testid="listing-edit-step-8"]').click();
+    // Playwright locators survive Next.js document/context replacement and
+    // retry until the Step 8 save action is actually visible.
+    const editStep8 = adminBrowser.page.locator('[data-testid="listing-edit-step-8"]');
+    const editSaveButton = adminBrowser.page.locator('[data-testid="listing-edit-save"]');
+    await editStep8.waitFor({ state: "visible", timeout: 10000 });
+    await editSaveButton.waitFor({ state: "visible", timeout: 10000 });
+    assert.equal(await editStep8.getAttribute("aria-current"), "step", "Step 8 must be active before saving");
+    await editSaveButton.click();
     const editSaveSucceeded = await adminBrowser.page.evaluate<null, boolean>(
       `(async () => {
         const deadline = Date.now() + 10000;
