@@ -14,6 +14,9 @@ on:
       - src/app/api/media/staging/route.ts
       - src/app/api/admin/listings/**
       - src/app/admin/listings/**
+      - src/app/api/payments/**
+      - src/app/account/payments/manual/**
+      - src/lib/featured-listing-payment.ts
       - src/lib/media-service.ts
       - src/components/listings/**
       - prisma/schema.prisma
@@ -33,6 +36,9 @@ on:
       - src/app/api/media/staging/route.ts
       - src/app/api/admin/listings/**
       - src/app/admin/listings/**
+      - src/app/api/payments/**
+      - src/app/account/payments/manual/**
+      - src/lib/featured-listing-payment.ts
       - src/lib/media-service.ts
       - src/components/listings/**
       - prisma/schema.prisma
@@ -76,6 +82,7 @@ jobs:
     env:
       NODE_ENV: development
       HEAVIX_ENV: preview
+      HEAVIX_E2E: "1"
       VERCEL: "1"
       CI: "true"
       NEXT_TELEMETRY_DISABLED: "1"
