@@ -2472,7 +2472,7 @@ export default function NewListingWizard({
                   ) : (
                     <button
                       type="submit"
-                      disabled={submitting || imagesUploading}
+                      disabled={submitting || imagesUploading || (!isDemandSubmission && featuredListing && (!paymentOptionsLoaded || paymentOptionsLoading || (!manualPaymentAvailable && !zarinpalAvailable)))}
                       className="flex h-12 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-8 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-400 disabled:opacity-50"
                     >
                       {submitting ? (
@@ -2480,7 +2480,7 @@ export default function NewListingWizard({
                       ) : (
                         <Upload className="h-4 w-4" />
                       )}
-                      {submitting ? (!isDemandSubmission && selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt ? "در حال ثبت و انتقال به پرداخت..." : "در حال ثبت...") : (listingQuota?.isQuotaExempt ? "ثبت نهایی آگهی بدون محدودیت" : !isDemandSubmission && selectedPlanCode !== "BASIC" ? "ثبت آگهی و پرداخت اشتراک" : "ثبت نهایی آگهی رایگان")}
+                      {submitting ? (!isDemandSubmission && featuredListing ? "در حال ثبت و انتقال به پرداخت ویژه‌سازی..." : "در حال ثبت...") : isDemandSubmission ? "ثبت نهایی درخواست" : featuredListing ? "ثبت آگهی و پرداخت ویژه‌سازی" : "ثبت نهایی آگهی رایگان"}
                     </button>
                   )}
                 </div>
