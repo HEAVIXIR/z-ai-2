@@ -56,16 +56,16 @@ describe("Listing wizard eight-step source contract", () => {
     expect(wizard).not.toContain('const CascadingCategoryPicker = dynamic(');
   });
 
-  it("bounds server-side prefetch so a slow database cannot block the first step indefinitely", () => {
-    expect(route).toContain("SERVER_PREFETCH_TIMEOUT_MS = 1_200");
+  it("avoids database prefetch for stable transaction keys and defers taxonomy until needed", () => {
+    expect(route).not.toContain("getActiveTransactionTypes");
+    expect(route).toContain("const initialTransactionTypes = STATIC_TRANSACTION_TYPE_SEED;");
+    expect(route).toContain("requestedCategoryPath.length > 0");
+    expect(route).toContain("SERVER_TAXONOMY_PREFETCH_TIMEOUT_MS");
     expect(route).toContain("withSoftTimeout(");
     expect(route).toContain("Promise.race([");
     expect(route).toContain("clearTimeout(timeout)");
-    // Canonical seed fallback: when the prefetch times out on a cold Worker
-    // isolate, the wizard receives the seed instead of null, eliminating the
-    // redundant client-side /api/transaction-types fetch (5s waterfall).
-    expect(route).toContain("STATIC_TRANSACTION_TYPE_SEED");
-    expect(route).toContain("?? STATIC_TRANSACTION_TYPE_SEED");
+    expect(wizard).not.toContain('fetch("/api/transaction-types"');
+    expect(wizard).toContain("The create API validates the selected key");
   });
 
   it("uses industrial marketplace language rather than machine-only wording", () => {
@@ -95,7 +95,7 @@ describe("Listing wizard eight-step source contract", () => {
   });
 
   it("surfaces taxonomy loading failures instead of leaving a permanent loading placeholder", () => {
-    expect(wizard).toContain('fetch("/api/transaction-types", {');
+    expect(wizard).not.toContain('fetch("/api/transaction-types"');
     expect(wizard).toContain('fetch("/api/taxonomy?scope=listing", {');
     expect(wizard).toContain('cache: "default"');
     expect(wizard).toContain('signal: controller.signal');
