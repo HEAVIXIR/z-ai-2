@@ -83,7 +83,8 @@ export async function POST(req: Request, { params }: Args) {
               status: "PENDING",
               featured: true,
               featuredSource: "PAID",
-              featuredUntil: addSubscriptionPeriod(now, "MONTHLY", now.getUTCDate()),
+              // The one-month featured period starts when moderation publishes the listing.
+              featuredUntil: null,
             },
           });
           if (released.count !== 1) throw new Error("LISTING_PAYMENT_TRANSITION_CONFLICT");
