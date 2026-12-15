@@ -606,6 +606,7 @@ model Listing {
   recommendations UserRecommendation[] @relation("ListingRecommendations")
   // COMPARE-ENGINE — Comparison items referencing this listing
   comparisonItems ComparisonItem[]
+  payments Payment[]
   // P1-MESSAGING — Conversations tied to this listing (optional)
   conversations Conversation[]
   // P1-ANALYTICS-MODERATION-ALERTS — moderation logs (AI scans + human review)
@@ -1829,6 +1830,14 @@ model SiteSettings {
   // attribute rows are shown (default behavior). Admins can hide
   // noisy attributes from /admin/compare.
   compareVisibleAttributeIds String?
+
+  // Owner-managed marketplace checkout configuration.
+  manualPaymentEnabled Boolean @default(true)
+  manualPaymentCardNumber String?
+  manualPaymentCardholder String?
+  zarinpalEnabled Boolean @default(false)
+  zarinpalMerchantIdEncrypted String?
+  zarinpalConfiguredAt DateTime?
 }
 
 model MenuItem {
@@ -2615,12 +2624,25 @@ model Payment {
   trackingCode    String?
   idempotencyKey  String?   @unique
   paidAt          DateTime?
+  // Marketplace listing subscription checkout lifecycle.
+  listingId       String?
+  listing         Listing?  @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  planCode        String?
+  billingPeriod   String?
+  receiptUrl      String?
+  receiptSubmittedAt DateTime?
+  reviewedAt      DateTime?
+  reviewedBy      String?
+  rejectionReason String?
+  manualCardNumberSnapshot String?
+  manualCardholderSnapshot String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
   @@index([userId])
   @@index([status])
   @@index([orderId])
+  @@index([listingId, status])
 }
 
 // ════════════════════════════════════════════════════════════

@@ -36,6 +36,11 @@ type Payment = {
   gateway: string | null;
   trackingCode: string | null;
   paidAt: string | null;
+  listingId?: string | null;
+  planCode?: string | null;
+  billingPeriod?: string | null;
+  receiptUrl?: string | null;
+  receiptSubmittedAt?: string | null;
   createdAt: string;
   user?: {
     id: string;
@@ -120,10 +125,16 @@ export default function PaymentsAdminClient() {
     }
     setBusy(id);
     try {
-      const res = await fetch(`/api/payments/${id}/verify`, {
+      const current = payments.find((item) => item.id === id);
+      const isManualSubscription = current?.type === "SUBSCRIPTION" && current?.gateway === "MANUAL";
+      const endpoint = isManualSubscription ? "/api/admin/payments/" + id + "/review" : "/api/payments/" + id + "/verify";
+      const payload = isManualSubscription
+        ? { decision: status === "PAID" ? "APPROVE" : "REJECT", reason: reason.trim() }
+        : { status, reason: reason.trim() };
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, reason: reason.trim() }),
+        body: JSON.stringify(payload),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -411,22 +422,20 @@ export default function PaymentsAdminClient() {
                     <td className="px-4 py-3">
                       {p.status === "PENDING" ? (
                         <div className="flex flex-col items-start gap-1">
-                          {p.type === "SUBSCRIPTION" ? (
-                            <span className="text-[10px] font-semibold text-amber-700">
-                              تأیید تا تکمیل صورتحساب غیرفعال است
-                            </span>
+                          {p.type === "SUBSCRIPTION" && p.gateway === "MANUAL" ? (
+                            <>
+                              {p.receiptUrl ? (
+                                <a href={p.receiptUrl} target="_blank" rel="noreferrer" className="rounded-md border border-sky-200 bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-700">مشاهده رسید</a>
+                              ) : <span className="text-[10px] text-amber-700">در انتظار ارسال رسید</span>}
+                              <button onClick={() => verify(p.id, "PAID")} disabled={busy === p.id || !p.receiptUrl} className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-50">
+                                {busy === p.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />} تأیید رسید و پرداخت
+                              </button>
+                            </>
+                          ) : p.type === "SUBSCRIPTION" ? (
+                            <span className="text-[10px] font-semibold text-amber-700">پرداخت آنلاین</span>
                           ) : (
-                            <button
-                              onClick={() => verify(p.id, "PAID")}
-                              disabled={busy === p.id}
-                              className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
-                            >
-                              {busy === p.id ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                              ) : (
-                                <CheckCircle2 className="h-3 w-3" />
-                              )}
-                              تأیید پرداخت
+                            <button onClick={() => verify(p.id, "PAID")} disabled={busy === p.id} className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50">
+                              {busy === p.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />} تأیید پرداخت
                             </button>
                           )}
                           <button

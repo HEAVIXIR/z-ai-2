@@ -50,6 +50,7 @@ const ALLOWED_ENTITY_TYPES = new Set([
   "BuyRequest",
   "Product",
   "Part",
+  "PaymentReceipt",
   "Brand",
   "Category",
   "Article",

@@ -1,8 +1,9 @@
 /**
- * Paid subscription checkout remains closed until the currency, immutable
- * purchase snapshot, and settlement/activation contract are fully verified.
- * Keep this server-owned constant false by default; never enable via a public
- * request parameter or an unreviewed environment variable.
+ * Server-owned release gate for paid subscription checkout.
+ * The current release has server-priced plan selection, persisted payment
+ * intent details, provider verification, and transactional entitlement
+ * activation. Keep all online and manual paths behind this same gate.
+ * Never enable it from a public request parameter.
  */
 export const SUBSCRIPTION_CHECKOUT_ENABLED = true;
 

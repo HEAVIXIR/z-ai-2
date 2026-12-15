@@ -5,6 +5,7 @@ import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/rbac';
 import { checkCsrf } from '@/lib/csrf';
+import { encryptPaymentSecret, isValidZarinpalMerchantId } from '@/lib/payment-gateway-secrets';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,8 @@ const DEFAULT_SETTINGS = {
   trustedBrandsTitle: null, trustedBrandsSubtitle: null, trustedBrandsDescription: null,
   trustedBrandsLimit: null, trustedBrandsTickerSpeed: null,
   logoAnimationDurationMs: 10000, compareVisibleAttributeIds: null,
+  manualPaymentEnabled: true, manualPaymentCardNumber: null, manualPaymentCardholder: null,
+  zarinpalEnabled: false, zarinpalMerchantIdEncrypted: null, zarinpalConfiguredAt: null,
 };
 
 async function readBoundedJson(req: Request, maxBytes = 32 * 1024): Promise<unknown> {
@@ -57,6 +60,19 @@ async function readBoundedJson(req: Request, maxBytes = 32 * 1024): Promise<unkn
   }
 }
 
+const redactSettingsForAudit = (value: Record<string, unknown> | null) => {
+  if (!value) return null;
+  const safe = { ...value };
+  if (typeof safe.manualPaymentCardNumber === 'string') {
+    safe.manualPaymentCardNumber = safe.manualPaymentCardNumber.length >= 4
+      ? `••••••••••••${safe.manualPaymentCardNumber.slice(-4)}`
+      : '[REDACTED]';
+  }
+  if (typeof safe.manualPaymentCardholder === 'string') safe.manualPaymentCardholder = '[REDACTED]';
+  if ('zarinpalMerchantIdEncrypted' in safe) safe.zarinpalMerchantIdEncrypted = '[REDACTED]';
+  if ('zarinpalMerchantId' in safe) safe.zarinpalMerchantId = '[REDACTED]';
+  return safe;
+};
 const jsonForAudit = (value: unknown) => JSON.stringify(value, (_key, item) =>
   typeof item === 'bigint' ? item.toString() : item,
 );
@@ -74,6 +90,9 @@ export async function GET() {
     return NextResponse.json({
       settings: {
         ...value,
+        zarinpalEnabled: value.zarinpalEnabled === true && !!value.zarinpalMerchantIdEncrypted,
+        zarinpalConfigured: !!value.zarinpalMerchantIdEncrypted,
+        zarinpalMerchantIdEncrypted: undefined,
         sellIn7DaysPrepaymentAmount: value.sellIn7DaysPrepaymentAmount != null
           ? value.sellIn7DaysPrepaymentAmount.toString()
           : null,
@@ -106,8 +125,9 @@ export async function PUT(req: Request) {
     about: 4000, phone: 80, email: 254, address: 500, workingHours: 300, copyright: 300,
     logoUrl: 2048, footerLogoUrl: 2048, logoText: 120, logoPosition: 20, footerLogoPosition: 20,
     footerHeavixLogoUrl: 2048, footerMekanixLogoUrl: 2048, footerAriaLogoUrl: 2048,
+    manualPaymentCardNumber: 32, manualPaymentCardholder: 120,
   };
-  const booleanFields = ['newsletterEnabled', 'showPersianName'] as const;
+  const booleanFields = ['newsletterEnabled', 'showPersianName', 'manualPaymentEnabled'] as const;
   const numberLimits: Record<string, { min: number; max: number; integer: boolean }> = {
     logoHeight: { min: 16, max: 500, integer: true },
     footerLogoHeight: { min: 16, max: 300, integer: true },
@@ -116,6 +136,21 @@ export async function PUT(req: Request) {
   };
   const bigIntFields = ['sellIn7DaysPrepaymentAmount'] as const;
   const data: Record<string, unknown> = {};
+  const secretInput = body.zarinpalMerchantId;
+  const clearZarinpal = body.clearZarinpal === true;
+  if (body.clearZarinpal !== undefined && typeof body.clearZarinpal !== 'boolean') {
+    return NextResponse.json({ error: 'Invalid clearZarinpal' }, { status: 400 });
+  }
+  if (secretInput !== undefined && secretInput !== null && typeof secretInput !== 'string') {
+    return NextResponse.json({ error: 'Invalid zarinpalMerchantId' }, { status: 400 });
+  }
+  const merchantId = typeof secretInput === 'string' ? secretInput.trim() : '';
+  if (merchantId && !isValidZarinpalMerchantId(merchantId)) {
+    return NextResponse.json({ error: 'شناسه پذیرنده زرین‌پال باید UUID معتبر باشد.' }, { status: 400 });
+  }
+  if (body.zarinpalEnabled !== undefined && typeof body.zarinpalEnabled !== 'boolean') {
+    return NextResponse.json({ error: 'Invalid zarinpalEnabled' }, { status: 400 });
+  }
 
   for (const [key, maxLength] of Object.entries(stringLimits)) {
     if (!(key in body)) continue;
@@ -166,10 +201,24 @@ export async function PUT(req: Request) {
   try {
     const settings = await db.$transaction(async (tx) => {
       const before = await tx.siteSettings.findUnique({ where: { id: 'main' } });
+      const persisted = { ...data } as Record<string, unknown>;
+      if (clearZarinpal) {
+        persisted.zarinpalMerchantIdEncrypted = null;
+        persisted.zarinpalEnabled = false;
+        persisted.zarinpalConfiguredAt = null;
+      } else if (merchantId) {
+        persisted.zarinpalMerchantIdEncrypted = await encryptPaymentSecret(merchantId);
+        persisted.zarinpalEnabled = true;
+        persisted.zarinpalConfiguredAt = new Date();
+      } else if (body.zarinpalEnabled === true && !before?.zarinpalMerchantIdEncrypted) {
+        throw new Error('ZARINPAL_MERCHANT_ID_REQUIRED');
+      } else if (body.zarinpalEnabled !== undefined) {
+        persisted.zarinpalEnabled = body.zarinpalEnabled;
+      }
       const saved = await tx.siteSettings.upsert({
         where: { id: 'main' },
-        create: { id: 'main', ...data } as any,
-        update: data as any,
+        create: { id: 'main', ...persisted } as any,
+        update: persisted as any,
       });
       await tx.auditLog.create({
         data: {
@@ -178,8 +227,8 @@ export async function PUT(req: Request) {
           action: 'admin.siteSettings.upsert',
           entityType: 'SiteSettings',
           entityId: saved.id,
-          beforeJson: jsonForAudit(before ? Object.fromEntries(Object.keys(data).map((key) => [key, (before as unknown as Record<string, unknown>)[key]])) : null),
-          afterJson: jsonForAudit(data),
+          beforeJson: jsonForAudit(redactSettingsForAudit(before ? Object.fromEntries(Object.keys(data).map((key) => [key, (before as unknown as Record<string, unknown>)[key]])) : null)),
+          afterJson: jsonForAudit(redactSettingsForAudit({ ...data, ...(merchantId ? { zarinpalMerchantId: '[REDACTED]', zarinpalConfigured: true } : {}), ...(clearZarinpal ? { zarinpalConfigured: false } : {}) })),
           reason: 'via admin API',
           ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
           userAgent: req.headers.get('user-agent'),
@@ -194,10 +243,19 @@ export async function PUT(req: Request) {
       ok: true,
       settings: {
         ...settings,
+        zarinpalEnabled: settings.zarinpalEnabled === true && !!settings.zarinpalMerchantIdEncrypted,
+        zarinpalConfigured: !!settings.zarinpalMerchantIdEncrypted,
+        zarinpalMerchantIdEncrypted: undefined,
         sellIn7DaysPrepaymentAmount: settings.sellIn7DaysPrepaymentAmount?.toString() ?? null,
       },
     });
   } catch (error) {
+    if (error instanceof Error && error.message === 'ZARINPAL_MERCHANT_ID_REQUIRED') {
+      return NextResponse.json({ error: 'ابتدا شناسه پذیرنده زرین‌پال را وارد کنید.' }, { status: 400 });
+    }
+    if (error instanceof Error && error.message.includes('PAYMENT_CONFIG_ENCRYPTION_KEY')) {
+      return NextResponse.json({ error: 'کلید رمزنگاری تنظیمات پرداخت هنوز در زیرساخت تنظیم نشده است. پس از تنظیم یک‌باره PAYMENT_CONFIG_ENCRYPTION_KEY، دیگر نیازی به تغییر کد نخواهد بود.' }, { status: 503 });
+    }
     console.error('[site-settings] PUT error:', error);
     return NextResponse.json({ error: 'Unable to save site settings' }, { status: 500 });
   }

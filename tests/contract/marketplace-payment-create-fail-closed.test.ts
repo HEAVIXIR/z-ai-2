@@ -42,6 +42,9 @@ describe("Marketplace subscription checkout server-side pricing contract", () =>
     expect(callback).toContain('status: "PAID"');
     expect(callback).toContain("tx.premiumSubscription.upsert");
     expect(callback).toContain("providerReference: authority");
+    expect(callback).toContain('!["ZARINPAL", "MOCK"].includes(payment.gateway ?? "")');
+    expect(callback).toContain("payment.planCode !== plan.code");
+    expect(callback).toContain("payment.billingPeriod !== period");
   });
 
   it("keeps plan prices public but exposes only active plan catalogue fields", () => {
