@@ -18,6 +18,9 @@ describe("Marketplace subscription checkout server-side pricing contract", () =>
     expect(source).toContain('req.headers.get("Idempotency-Key")');
     expect(source).toContain('status: "PENDING"');
     expect(source).toContain('listing?.status !== "PENDING_PAYMENT"');
+    expect(source).toContain('purpose === "FEATURED_LISTING"');
+    expect(source).toContain('type: "FEATURED_LISTING"');
+    expect(source).toContain("FEATURED_LISTING_PRICE_TOMAN");
     expect(source).not.toContain("body.amount");
     expect(source).not.toContain("input.amount");
     expect(source).not.toContain("parseBig(body.amount)");
@@ -39,6 +42,9 @@ describe("Marketplace subscription checkout server-side pricing contract", () =>
   it("activates entitlements only after provider verification and an atomic pending-to-paid transition", () => {
     const callback = read("src/app/api/payments/gateway/callback/route.ts");
     expect(callback).toContain("verifyPayment");
+    expect(callback).toContain('payment.type === "FEATURED_LISTING"');
+    expect(callback).toContain('featuredSource: "PAID"');
+    expect(callback).toContain('quotaType: "FEATURED"');
     expect(callback).toContain('status: "PENDING"');
     expect(callback).toContain('status: "PAID"');
     expect(callback).toContain("tx.premiumSubscription.upsert");
