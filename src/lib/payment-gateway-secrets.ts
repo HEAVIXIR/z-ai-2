@@ -1,37 +1,46 @@
 import "server-only";
-import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
 
 const VERSION = "v1";
 const SALT = "heavix-payment-gateway-config-v1";
+const encoder = new TextEncoder();
 
-function encryptionKey(): Buffer {
+async function encryptionKey(): Promise<CryptoKey> {
   const secret = process.env.PAYMENT_CONFIG_ENCRYPTION_KEY;
   if (!secret || secret.length < 32) {
     throw new Error("PAYMENT_CONFIG_ENCRYPTION_KEY must be configured with at least 32 characters");
   }
-  return scryptSync(secret, SALT, 32);
+  const material = await crypto.subtle.importKey("raw", encoder.encode(secret), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: encoder.encode(SALT), iterations: 150_000, hash: "SHA-256" },
+    material,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
 }
 
-/** AES-256-GCM authenticated encryption for owner-entered provider credentials. */
-export function encryptPaymentSecret(plainText: string): string {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);
-  const encrypted = Buffer.concat([cipher.update(plainText, "utf8"), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return [VERSION, iv.toString("base64url"), tag.toString("base64url"), encrypted.toString("base64url")].join(".");
+function toBase64Url(bytes: Uint8Array): string {
+  return Buffer.from(bytes).toString("base64url");
 }
 
-export function decryptPaymentSecret(payload: string): string {
-  const [version, ivText, tagText, encryptedText] = payload.split(".");
-  if (version !== VERSION || !ivText || !tagText || !encryptedText) {
+/** AES-256-GCM authenticated encryption, using WebCrypto for Node/Workerd portability. */
+export async function encryptPaymentSecret(plainText: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await encryptionKey(), encoder.encode(plainText));
+  return [VERSION, toBase64Url(iv), toBase64Url(new Uint8Array(encrypted))].join(".");
+}
+
+export async function decryptPaymentSecret(payload: string): Promise<string> {
+  const [version, ivText, encryptedText] = payload.split(".");
+  if (version !== VERSION || !ivText || !encryptedText) {
     throw new Error("Unsupported encrypted payment credential format");
   }
-  const decipher = createDecipheriv("aes-256-gcm", encryptionKey(), Buffer.from(ivText, "base64url"));
-  decipher.setAuthTag(Buffer.from(tagText, "base64url"));
-  return Buffer.concat([
-    decipher.update(Buffer.from(encryptedText, "base64url")),
-    decipher.final(),
-  ]).toString("utf8");
+  const decrypted = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: Buffer.from(ivText, "base64url") },
+    await encryptionKey(),
+    Buffer.from(encryptedText, "base64url"),
+  );
+  return new TextDecoder().decode(decrypted);
 }
 
 export function isValidZarinpalMerchantId(value: string): boolean {
