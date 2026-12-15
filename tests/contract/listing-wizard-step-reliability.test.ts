@@ -13,12 +13,14 @@ const media = read("src/components/listings/ListingImageUploader.tsx");
 const createListingApi = read("src/app/api/listings/route.ts");
 
 describe("Listing wizard eight-step source contract", () => {
-  it("loads payment capabilities only when a user selects one-off promotion", () => {
+  it("loads plan quotas first and requests payment methods only for featured-credit overage", () => {
     expect(wizard).toContain("const [paymentOptionsLoaded, setPaymentOptionsLoaded] = useState(false);");
     expect(wizard).toContain("const [paymentOptionsLoading, setPaymentOptionsLoading] = useState(false);");
-    const optionsGuard = wizard.indexOf("if (step !== 8 || !featuredListing || paymentOptionsLoaded) return;");
+    expect(wizard).toContain('fetch("/api/subscription-plans"');
+    expect(wizard).toContain('fetch("/api/listings/quota"');
+    const optionsGuard = wizard.indexOf("if (step !== 8 || !featuredListing || !listingQuota || hasFeaturedCredit || paymentOptionsLoaded) return;");
     const optionsStart = wizard.lastIndexOf("useEffect(() => {", optionsGuard);
-    const optionsEnd = wizard.indexOf("}, [step, featuredListing, paymentOptionsLoaded, paymentOptionsRetryKey]);", optionsGuard);
+    const optionsEnd = wizard.indexOf("}, [step, featuredListing, listingQuota, hasFeaturedCredit, paymentOptionsLoaded, paymentOptionsRetryKey]);", optionsGuard);
     expect(optionsGuard).toBeGreaterThanOrEqual(0);
     expect(optionsStart).toBeGreaterThanOrEqual(0);
     expect(optionsEnd).toBeGreaterThan(optionsStart);
@@ -28,8 +30,6 @@ describe("Listing wizard eight-step source contract", () => {
     expect(optionsEffect).toContain("setPaymentOptionsLoaded(true)");
     expect(optionsEffect).toContain("setPaymentOptionsError(");
     expect(optionsEffect).toContain("return () => {");
-    expect(wizard).not.toContain('fetch("/api/subscription-plans"');
-    expect(wizard).not.toContain('fetch("/api/listings/quota"');
     expect(wizard).toContain('"/api/payments/manual/featured/create"');
     expect(wizard).toContain('"/api/payments/featured/create"');
   });
