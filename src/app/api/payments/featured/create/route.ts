@@ -73,7 +73,7 @@ export async function POST(req: Request) {
         description: `ویژه‌سازی آگهی: ${listing.title.slice(0, 100)}`,
         callbackUrl: callback.toString(),
         mobile: user.mobile ?? undefined,
-        sandboxCallback: true,
+        sandboxCallback: process.env.HEAVIX_E2E === "1",
       });
       await db.payment.update({
         where: { id: paymentId },
