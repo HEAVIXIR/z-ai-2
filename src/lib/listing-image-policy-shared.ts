@@ -2,7 +2,7 @@ export type ListingImageTier = "FREE" | "PRO" | "PREMIUM";
 
 export interface ListingImagePolicy {
   tier: ListingImageTier;
-  planCode: "BASIC" | "PRO" | "PREMIUM";
+  planCode?: "BASIC" | "PRO" | "PREMIUM";
   maxImages: number;
   maxImageBytes: number;
   /** Maximum simultaneously active supply listings for this plan. */
