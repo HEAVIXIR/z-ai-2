@@ -8,6 +8,7 @@ import { checkCsrf } from "@/lib/csrf";
 import { logAudit, logAuditStrict } from "@/lib/audit";
 import { categoryLayerForTransactionType, isRequestTransactionType, minImagesForTransactionType, requiresListingPrice, SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
 import { getCurrentUser } from "@/lib/auth";
+import { isAdmin } from "@/lib/authorization";
 import { toPublicListingDTO } from "@/lib/public-listing-dto";
 import { parseBig, parseNumber, slugify, uniqueSlug } from "@/lib/api-helpers";
 import {
@@ -347,14 +348,17 @@ export async function POST(req: Request) {
       );
     }
     listingCreateActorId = user.id;
+    // The verified ADMIN role is the owner/operator entitlement. It bypasses
+    // commercial listing quotas, never authentication, CSRF, or media safety.
+    const isListingQuotaExempt = await isAdmin(user.id);
 
     if (!checkCsrf(req)) {
       return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
     }
 
-    // H.2.4e: rate limit — user-scoped, caps listing-create spam against
-    // the moderation queue (mirrors WANTED_CREATE on the demand side).
-    {
+    // Commercial listing throttles do not apply to the verified owner/admin.
+    // Security checks and all validation below remain mandatory.
+    if (!isListingQuotaExempt) {
       const rl = rateLimit({
         key: rateLimitKey(user.id, LISTING_CREATE.label),
         limit: LISTING_CREATE.limit,
@@ -605,7 +609,7 @@ export async function POST(req: Request) {
     const activeListingCount = activeCountResult.value;
     const ordinaryQuotaCount = ordinaryQuotaCountResult.value;
     const featuredQuotaCount = featuredQuotaCountResult.value;
-    if (imagePolicy.maxListings > 0 && activeListingCount >= imagePolicy.maxListings) {
+    if (!isListingQuotaExempt && imagePolicy.maxListings > 0 && activeListingCount >= imagePolicy.maxListings) {
       return NextResponse.json(
         { error: `سقف ${imagePolicy.maxListings} آگهی فعال پلن شما تکمیل شده است. برای ثبت آگهی جدید، ابتدا یکی از آگهی‌های فعال را ببندید یا پلن خود را ارتقا دهید.`, code: "ACTIVE_LISTING_LIMIT_REACHED", limit: imagePolicy.maxListings, current: activeListingCount },
         { status: 403 },
@@ -613,7 +617,7 @@ export async function POST(req: Request) {
     }
     const selectedQuotaLimit = wantsFeatured ? imagePolicy.monthlyFeaturedListings : imagePolicy.monthlyOrdinaryListings;
     const selectedQuotaCount = wantsFeatured ? featuredQuotaCount : ordinaryQuotaCount;
-    if (selectedQuotaCount >= selectedQuotaLimit) {
+    if (!isListingQuotaExempt && selectedQuotaCount >= selectedQuotaLimit) {
       const quotaName = wantsFeatured ? "ویژه" : "عادی";
       return NextResponse.json({ error: `سهمیه ماهانه آگهی ${quotaName} شما تکمیل شده است.`, code: wantsFeatured ? "MONTHLY_FEATURED_QUOTA_REACHED" : "MONTHLY_ORDINARY_QUOTA_REACHED", limit: selectedQuotaLimit, current: selectedQuotaCount, periodStart: quotaPeriodStart.toISOString() }, { status: 403 });
     }
@@ -1071,14 +1075,14 @@ export async function POST(req: Request) {
       }
 
       // Recheck within the write transaction to reduce races between parallel creates.
-      if (imagePolicy.maxListings > 0) {
+      if (!isListingQuotaExempt && imagePolicy.maxListings > 0) {
         const currentActiveCount = await tx.listing.count({ where: activeListingWhere });
         if (currentActiveCount >= imagePolicy.maxListings) return null;
       }
       const currentQuotaCount = await tx.listingQuotaUsage.count({
         where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: wantsFeatured ? "FEATURED" : "ORDINARY" },
       });
-      if (currentQuotaCount >= selectedQuotaLimit) {
+      if (!isListingQuotaExempt && currentQuotaCount >= selectedQuotaLimit) {
         monthlyQuotaExceeded = wantsFeatured ? "FEATURED" : "ORDINARY";
         return null;
       }

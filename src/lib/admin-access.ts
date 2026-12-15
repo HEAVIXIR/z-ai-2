@@ -1,3 +1,5 @@
+import { PERMISSIONS } from "@/lib/authorization/permissions";
+
 export type AdminRolePermissionAssignment = {
   role: {
     key: string;
@@ -19,7 +21,12 @@ export function deriveAdminAccess(userRoles: AdminRolePermissionAssignment[]): A
   let isAdmin = false;
 
   for (const assignment of userRoles) {
-    if (assignment.role.key === "ADMIN") isAdmin = true;
+    if (assignment.role.key === "ADMIN") {
+      isAdmin = true;
+      // ADMIN's canonical contract is all current permissions, not only the
+      // subset present in a potentially stale RolePermission join table.
+      for (const permission of PERMISSIONS) permissions.add(permission);
+    }
     for (const grant of assignment.role.permissions) {
       permissions.add(grant.permission.key);
     }
