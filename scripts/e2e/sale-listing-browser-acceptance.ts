@@ -1064,7 +1064,25 @@ async function main(): Promise<void> {
       null,
     );
     assert.equal(editStepCount, 8, "admin edit must expose all eight wizard steps");
-    await adminBrowser.page.click('[data-testid="listing-edit-step-3"]');
+    // DOMContentLoaded can precede React hydration in the local Next.js
+    // acceptance server. Retry real button clicks until React acknowledges
+    // the selected step; do not mistake server-rendered hidden markup for a
+    // working interactive editor.
+    const activateEditStep = async (stepNumber: number) => {
+      const button = adminBrowser.page.locator(`[data-testid="listing-edit-step-${stepNumber}"]`);
+      const active = adminBrowser.page.locator(`[data-testid="listing-edit-step-${stepNumber}"][aria-current="step"]`);
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        await button.click({ timeout: 3000 }).catch(() => undefined);
+        try {
+          await active.waitFor({ state: "visible", timeout: 1000 });
+          return;
+        } catch {
+          // React may not have hydrated yet; retry after Playwright's actionability wait.
+        }
+      }
+      throw new Error(`Admin editor Step ${stepNumber} did not become active after hydration retries`);
+    };
+    await activateEditStep(3);
     const editFieldsReady = await adminBrowser.page.evaluate<null, { title: string | null; shortDesc: string | null }>(
       `(() => ({
         title: document.querySelector('[data-testid="listing-edit-title"]')?.value ?? null,
@@ -1084,14 +1102,9 @@ async function main(): Promise<void> {
       return input.value === value;
     }, addedShortDesc);
     assert.equal(shortDescFilled, true, "an empty optional edit field must accept newly entered data");
-    await adminBrowser.page.locator('[data-testid="listing-edit-step-8"]').click();
-    // Playwright locators survive Next.js document/context replacement and
-    // retry until the Step 8 save action is actually visible.
-    const editStep8 = adminBrowser.page.locator('[data-testid="listing-edit-step-8"]');
+    await activateEditStep(8);
     const editSaveButton = adminBrowser.page.locator('[data-testid="listing-edit-save"]');
-    await editStep8.waitFor({ state: "visible", timeout: 10000 });
     await editSaveButton.waitFor({ state: "visible", timeout: 10000 });
-    assert.equal(await editStep8.getAttribute("aria-current"), "step", "Step 8 must be active before saving");
     await editSaveButton.click();
     const editSaveSucceeded = await adminBrowser.page.evaluate<null, boolean>(
       `(async () => {
