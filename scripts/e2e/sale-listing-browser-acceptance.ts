@@ -549,6 +549,14 @@ async function main(): Promise<void> {
   let listingId: string | null = null;
   let assetId: string | null = null;
   let cleanupAdminId: string | null = null;
+  let originalPaymentSettings: {
+    manualPaymentEnabled: boolean;
+    manualPaymentCardNumber: string | null;
+    manualPaymentCardholder: string | null;
+    zarinpalEnabled: boolean;
+    zarinpalMerchantIdEncrypted: string | null;
+  } | null = null;
+  let paymentSettingsCreated = false;
   const runId = randomUUID();
   const listingTitle = `HEAVIX isolated SALE browser acceptance ${runId.slice(0, 8)}`;
   const createdFixtureIds: {
@@ -603,6 +611,38 @@ async function main(): Promise<void> {
   assert.ok(buyer && buyer.status === "ACTIVE", "active buyer fixture must exist (run seed-test-fixtures first)");
   assert.ok(admin && admin.status === "ACTIVE", "active CI admin fixture must exist");
   cleanupAdminId = admin.id;
+
+  // Configure disposable payment capabilities so Chromium can exercise both
+  // card-transfer receipt submission and the isolated Zarinpal mock callback.
+  originalPaymentSettings = await prisma.siteSettings.findUnique({
+    where: { id: "main" },
+    select: {
+      manualPaymentEnabled: true,
+      manualPaymentCardNumber: true,
+      manualPaymentCardholder: true,
+      zarinpalEnabled: true,
+      zarinpalMerchantIdEncrypted: true,
+    },
+  });
+  paymentSettingsCreated = !originalPaymentSettings;
+  await prisma.siteSettings.upsert({
+    where: { id: "main" },
+    update: {
+      manualPaymentEnabled: true,
+      manualPaymentCardNumber: "6037990000000000",
+      manualPaymentCardholder: "HEAVIX E2E TEST",
+      zarinpalEnabled: true,
+      zarinpalMerchantIdEncrypted: "e2e-mock-merchant",
+    },
+    create: {
+      id: "main",
+      manualPaymentEnabled: true,
+      manualPaymentCardNumber: "6037990000000000",
+      manualPaymentCardholder: "HEAVIX E2E TEST",
+      zarinpalEnabled: true,
+      zarinpalMerchantIdEncrypted: "e2e-mock-merchant",
+    },
+  });
 
   // ── Create uniquely named location fixtures; cleanup removes only these rows ──
   const suffix = runId.slice(0, 8);
@@ -1034,6 +1074,15 @@ async function main(): Promise<void> {
     }
     if (createdSessionHashes.length > 0) {
       await attemptCleanup("session cleanup", () => prisma.session.deleteMany({ where: { token: { in: createdSessionHashes } } }));
+    }
+    if (originalPaymentSettings) {
+      await attemptCleanup("restore payment settings", () =>
+        prisma.siteSettings.update({ where: { id: "main" }, data: originalPaymentSettings! }),
+      );
+    } else if (paymentSettingsCreated) {
+      await attemptCleanup("remove temporary payment settings", () =>
+        prisma.siteSettings.deleteMany({ where: { id: "main" } }),
+      );
     }
 
     // Keep taxonomy/location fixtures if the listing graph was retained after
