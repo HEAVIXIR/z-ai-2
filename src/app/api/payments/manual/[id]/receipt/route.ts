@@ -20,7 +20,7 @@ export async function POST(req: Request, { params }: Args) {
   try {
     const { id } = await params;
     const payment = await db.payment.findFirst({
-      where: { id, userId: user.id, type: "SUBSCRIPTION", gateway: "MANUAL" },
+      where: { id, userId: user.id, type: { in: ["SUBSCRIPTION", "FEATURED_LISTING"] }, gateway: "MANUAL" },
       select: { id: true, status: true, rejectionReason: true },
     });
     if (!payment) return new NextResponse(null, { status: 404 });
@@ -59,7 +59,7 @@ export async function POST(req: Request, { params }: Args) {
       entityId: payment.id,
       visibility: "PRIVATE",
       maxOutputBytes: MAX_RECEIPT_BYTES,
-      altText: "رسید پرداخت اشتراک",
+      altText: "رسید پرداخت هویکس",
     });
     if (!uploaded.ok || !uploaded.asset) {
       return NextResponse.json({ error: uploaded.error ?? "بارگذاری رسید ناموفق بود.", code: uploaded.code },
