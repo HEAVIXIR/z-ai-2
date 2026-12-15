@@ -42,13 +42,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Request body must be an object" }, { status: 400 });
     }
     const input = body as Record<string, unknown>;
-    if (Object.keys(input).some((key) => !["planCode", "billingPeriod"].includes(key))) {
+    if (Object.keys(input).some((key) => !["planCode", "billingPeriod", "listingId"].includes(key))) {
       return NextResponse.json({ error: "Unknown checkout field" }, { status: 400 });
     }
 
     const planCode = typeof input.planCode === "string" ? input.planCode.trim().toUpperCase() : "";
     const billingPeriod = typeof input.billingPeriod === "string" ? input.billingPeriod.toUpperCase() : "";
-    if (!/^[A-Z0-9_-]{2,40}$/.test(planCode) || !["MONTHLY", "YEARLY"].includes(billingPeriod)) {
+    const listingId = typeof input.listingId === "string" ? input.listingId.trim() : "";
+    if (!/^[A-Z0-9_-]{2,40}$/.test(planCode) || !["MONTHLY", "YEARLY"].includes(billingPeriod) ||
+      (input.listingId !== undefined && (!listingId || listingId.length > 128))) {
       return NextResponse.json({ error: "Invalid plan or billing period" }, { status: 400 });
     }
     const idempotencyKey = req.headers.get("Idempotency-Key")?.trim() ?? "";
@@ -56,9 +58,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "A valid Idempotency-Key header is required" }, { status: 400 });
     }
 
-    const plan = await db.subscriptionPlan.findFirst({
-      where: { code: planCode, active: true },
-    });
+    const [plan, settings, listing] = await Promise.all([
+      db.subscriptionPlan.findFirst({ where: { code: planCode, active: true } }),
+      db.siteSettings.findUnique({ where: { id: "main" }, select: { zarinpalEnabled: true, zarinpalMerchantIdEncrypted: true } }),
+      listingId ? db.listing.findFirst({ where: { id: listingId, sellerId: user.id }, select: { id: true } }) : Promise.resolve(null),
+    ]);
+    if (!settings?.zarinpalEnabled || !settings.zarinpalMerchantIdEncrypted) {
+      return NextResponse.json({ error: "زرین‌پال هنوز توسط مدیر پیکربندی نشده است.", code: "ZARINPAL_NOT_CONFIGURED" }, { status: 503 });
+    }
+    if (listingId && !listing) return NextResponse.json({ error: "آگهی متعلق به حساب شما نیست یا یافت نشد." }, { status: 404 });
     if (!plan) return NextResponse.json({ error: "طرح انتخاب‌شده فعال نیست" }, { status: 404 });
     const amount = billingPeriod === "YEARLY" ? plan.priceYearly : plan.priceMonthly;
     if (amount === null || amount <= 0n) {
@@ -95,7 +103,8 @@ export async function POST(req: Request) {
 
     if (existing) {
       if (existing.userId !== user.id) return NextResponse.json({ error: "Idempotency key conflict" }, { status: 409 });
-      if (existing.subscriptionId !== expectedSubscriptionId || existing.amount !== amount) {
+      if (existing.subscriptionId !== expectedSubscriptionId || existing.amount !== amount ||
+        (listingId && existing.listingId !== listingId)) {
         return NextResponse.json({ error: "Idempotency key belongs to a different plan or billing period" }, { status: 409 });
       }
       if (existing.status === "PAID") {
@@ -153,6 +162,9 @@ export async function POST(req: Request) {
         type: "SUBSCRIPTION",
         status: "PENDING",
         gateway: "ZARINPAL",
+        listingId: listingId || null,
+        planCode,
+        billingPeriod,
         idempotencyKey,
       },
     });
