@@ -5,7 +5,7 @@
  * disposable PostgreSQL database. It drives visible Wizard Steps 1–8 through
  * real Chromium controls: SALE, canonical three-level CATALOG path, required
  * basic details, technical attributes, country/province/city, price, image
- * upload, review, and subscription selection. It then validates listing
+ * upload, review, and per-listing promotion selection. It then validates listing
  * persistence, B2 attachment, idempotency, quota accounting, moderation, and
  * public visibility through authenticated browser API requests.
  *
@@ -321,7 +321,7 @@ async function runSaleWizardCategoryAndDetailsUi(
   }
 }
 
-/* ── Real browser coverage for location, media, review, and subscription steps ── */
+/* ── Real browser coverage for location, media, review, and per-listing promotion ── */
 async function runSaleWizardFinalStepsUi(
   page: PageLike,
   input: { countryName: string; provinceName: string; cityName: string; title: string; imageBytes: Buffer },
@@ -435,17 +435,17 @@ async function runSaleWizardFinalStepsUi(
     const advancefromStep7review = await clickEnabledNext("advance from Step 7 review");
     if (!advancefromStep7review.ok) return advancefromStep7review;
 
-    const step8 = await waitForText("انتخاب اشتراک و پرداخت");
+    const step8 = await waitForText("نوع نمایش همین آگهی");
     if (!step8.ok) return step8;
-    const planScript = "(async () => { const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 180; attempt++) { const buttons = Array.from(document.querySelectorAll('button')); const ready = buttons.some(button => button.textContent?.includes('پایه') && !button.disabled) && buttons.some(button => button.textContent?.includes('ثبت نهایی آگهی رایگان')); if (ready) return true; await pause(); } return false; })()";
+    const planScript = "(async () => { const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 180; attempt++) { const body = document.body?.innerText ?? ''; const buttons = Array.from(document.querySelectorAll('button')); const ready = body.includes('آگهی پایه') && body.includes('ویژه‌سازی همین آگهی') && body.includes('۱۰۰٬۰۰۰') && !body.includes('اشتراک پریمیوم') && buttons.some(button => button.textContent?.includes('ثبت نهایی آگهی رایگان') && !button.disabled); if (ready) return true; await pause(); } return false; })()";
     const planReady = await page.evaluate<null, boolean>(planScript, null);
     if (!planReady) {
       const body = await page.evaluate<null, string>("document.body.innerText.slice(-1200)", null);
-      return { ok: false, detail: "Step 8 did not render the active BASIC plan and final free-submit control; body=" + body };
+      return { ok: false, detail: "Step 8 did not render the free base listing, one-off 100,000 Toman promotion, and final free-submit control; body=" + body };
     }
     return {
       ok: true,
-      detail: "Chromium completed visible wizard Steps 5–8: country/province/city, price, real image upload, review, and BASIC subscription/final-submit screen",
+      detail: "Chromium completed visible wizard Steps 5–8: country/province/city, price, real image upload, review, and free base listing with optional one-off promotion",
       imageUrl: imageReady.imageUrl,
     };
   } catch (error) {
@@ -495,7 +495,7 @@ async function submitSaleWizardUi(page: PageLike): Promise<{
     for (let attempt = 0; attempt < 300; attempt++) {
       const body = document.body?.innerText ?? "";
       if (body.includes("آگهی شما ثبت شد!")) return { ok: true, detail: "actual Step 8 form submission reached the listing success screen" };
-      const error = body.match(/ثبت آگهی ناموفق بود[^\\n]*|ایجاد پرداخت اشتراک ناموفق بود[^\\n]*/);
+      const error = body.match(/ثبت آگهی ناموفق بود[^\\n]*|ایجاد پرداخت ویژه‌سازی ناموفق بود[^\\n]*/);
       if (error) return { ok: false, detail: "actual Step 8 submission showed an error: " + error[0] };
       await pause();
     }
@@ -943,7 +943,7 @@ async function main(): Promise<void> {
       database: "disposable PostgreSQL *_test",
       storage: "isolated Backblaze B2 bucket/prefix",
       checks: [
-        "real Chromium SALE wizard: visible Steps 1–8, including location cascade, price, image upload, review, and BASIC subscription",
+        "real Chromium SALE wizard: visible Steps 1–8, including location cascade, price, image upload, review, and one-off listing promotion choice",
         "authenticated private B2 staging upload",
         "POST /api/listings with SALE + CATALOG category + price + image",
         "Listing row persisted with correct status (PENDING), type (SALE), seller, category, price",
