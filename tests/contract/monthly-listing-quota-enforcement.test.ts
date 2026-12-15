@@ -67,7 +67,12 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
     expect(createRoute).toContain("LISTING_QUOTA_SCHEMA_UNAVAILABLE");
     expect(listingWizard).toContain("quotaError");
     expect(listingWizard).toContain("setQuotaRetryKey");
-    expect(listingWizard).toContain("if (!isDemandSubmission)");
+    // Quota loading failures are surfaced with a retry affordance in Step 8.
+    // Do not pin this contract to an obsolete conditional around demand-vs-sale
+    // submissions: the wizard now has a dedicated quota summary and retry UI.
+    expect(listingWizard).toContain("{quotaError && (");
+    expect(listingWizard).toContain("دریافت دوباره سهمیه");
+    expect(listingWizard).toContain("setQuotaRetryKey((current) => current + 1)");
     expect(listingWizard).not.toContain("ثبت آگهی عادی همچنان امکان‌پذیر است");
   });
 
