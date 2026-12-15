@@ -253,8 +253,12 @@ describe("payment verification source contract", () => {
     );
     expect(source).toContain("await db.$transaction(async (tx) =>");
     expect(source).toContain('where: { id, status: "PENDING" }');
-    expect(source).not.toContain("tx.premiumSubscription.updateMany");
-    expect(source).toContain("SubscriptionBillingUnavailableError");
+    expect(source).toContain('before.type === "FEATURED_LISTING"');
+    expect(source).toContain('before.type === "SUBSCRIPTION"');
+    expect(source).toContain('before.gateway !== "MANUAL"');
+    expect(source).toContain("addSubscriptionPeriod");
+    expect(source).toContain("tx.premiumSubscription.upsert");
+    expect(source).not.toContain("SubscriptionBillingUnavailableError");
     expect(source).toContain("tx.auditLog.create");
     expect(source).not.toContain("await logAudit(");
   });
