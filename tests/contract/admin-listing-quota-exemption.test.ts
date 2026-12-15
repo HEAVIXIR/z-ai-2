@@ -16,7 +16,7 @@ describe("verified owner/admin listing entitlement", () => {
 
   it("bypasses every commercial listing count and monthly quota check", () => {
     expect(createRoute).toContain("if (!isListingQuotaExempt && imagePolicy.maxListings > 0");
-    expect(createRoute).toContain("if (!isListingQuotaExempt && selectedQuotaCount >= selectedQuotaLimit)");
+    expect(createRoute).toContain("if (!isListingQuotaExempt && !wantsFeatured && selectedQuotaCount >= selectedQuotaLimit)");
     expect(createRoute).toContain("if (!isListingQuotaExempt && imagePolicy.maxListings > 0)");
     expect(createRoute).toContain("if (!isListingQuotaExempt && currentQuotaCount >= selectedQuotaLimit)");
     expect(createRoute).toContain("if (!isListingQuotaExempt)");
@@ -40,11 +40,11 @@ describe("verified owner/admin listing entitlement", () => {
     expect(wizard).toContain("ثبت آگهی ویژه بدون محدودیت");
   });
 
-  it("does not charge the owner for selecting the premium entitlement", () => {
-    expect(wizard).toContain('setSelectedPlanCode("PREMIUM")');
-    expect(wizard).toContain('if (!isDemandSubmission && selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt)');
-    expect(wizard).toContain('listingQuota?.isQuotaExempt ? "ثبت نهایی آگهی بدون محدودیت"');
-    expect(wizard).toContain('if (!isDemandSubmission && selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt)');
-    expect(wizard).toContain('setSelectedPlanCode("BASIC")');
+  it("does not turn an admin quota exemption into a paid plan checkout", () => {
+    expect(wizard).not.toContain("setSelectedPlanCode");
+    expect(wizard).not.toContain("checkoutPlanCode");
+    expect(wizard).toContain("این معافیت به معنی خرید یا فعال‌سازی اشتراک پولی نیست");
+    expect(createRoute).toContain("SUBSCRIPTION_CHECKOUT_SEPARATE");
+    expect(createRoute).toContain("resolveFeaturedListingDecision");
   });
 });
