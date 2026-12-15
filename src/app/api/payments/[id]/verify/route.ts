@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/lib/authorization";
 import { checkCsrf } from "@/lib/csrf";
 import { trackError } from "@/lib/error-tracking";
+import { activateFeaturedListing } from "@/lib/featured-listing-payment";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -123,16 +124,21 @@ export async function POST(
         );
       }
 
+      const paidAt = status === "PAID" ? new Date() : null;
       const transition = await tx.payment.updateMany({
         where: { id, status: "PENDING" },
         data: {
           status,
-          ...(status === "PAID" ? { paidAt: new Date() } : {}),
+          ...(paidAt ? { paidAt } : {}),
           ...(trackingCode !== undefined ? { trackingCode } : {}),
         },
       });
       if (transition.count !== 1) {
         throw new PaymentStateConflictError("Payment was changed by another request");
+      }
+
+      if (status === "PAID" && before.type === "FEATURED_LISTING") {
+        await activateFeaturedListing(tx, before, paidAt ?? new Date());
       }
 
       const after = await tx.payment.findUnique({ where: { id } });
