@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const read = (file: string) => readFileSync(join(process.cwd(), file), "utf8");
+const wizard = read("src/app/listings/new/NewListingWizard.tsx");
+const api = read("src/app/api/listings/route.ts");
+const schema = read("prisma/schema.prisma");
+const previewSchema = read("prisma/preview-schema.prisma");
+const migration = read("prisma/migrations/20261215150000_listing_campaign_and_terms_consent/migration.sql");
+const terms = read("src/app/terms/page.tsx");
+
+describe("listing review campaign and legal consent", () => {
+  it("keeps campaign participation optional and unchecked by default", () => {
+    expect(wizard).toContain('const [sellIn7DaysOptIn, setSellIn7DaysOptIn] = useState(false);');
+    expect(wizard).toContain('{transactionType === "SALE" && (');
+    expect(wizard).toContain('id="sell-in-7-days-opt-in"');
+    expect(wizard).toContain("checked={sellIn7DaysOptIn}");
+    expect(wizard).toContain("setSellIn7DaysOptIn(event.target.checked)");
+    expect(wizard).toContain("sellIn7DaysOptIn: transactionType === \"SALE\" && sellIn7DaysOptIn");
+  });
+
+  it("requires terms acceptance before proceeding and submits the choice", () => {
+    expect(wizard).toContain('const [termsAccepted, setTermsAccepted] = useState(false);');
+    expect(wizard).toContain('id="listing-terms-accepted"');
+    expect(wizard).toContain("required");
+    expect(wizard).toContain("if (step === 7) return termsAccepted;");
+    expect(wizard).toContain("termsAccepted,");
+    expect(wizard).toContain('href="/terms#terms"');
+    expect(wizard).toContain('href="/terms#privacy"');
+  });
+
+  it("fails closed at the API and stores campaign and versioned consent with the listing", () => {
+    expect(api).toContain("if (body.termsAccepted !== true)");
+    expect(api).toContain('sellIn7DaysOptIn: transactionType.key === "SALE" && body.sellIn7DaysOptIn === true');
+    expect(api).toContain("termsAcceptedAt: new Date()");
+    expect(api).toContain("termsVersion: LISTING_TERMS_VERSION");
+    expect(api).toContain("termsAcceptedAt: created.termsAcceptedAt?.toISOString() ?? null");
+    expect(api).toContain("sellIn7DaysOptIn: listing.sellIn7DaysOptIn");
+  });
+
+  it("keeps both Prisma schemas and the additive migration aligned", () => {
+    for (const source of [schema, previewSchema]) {
+      expect(source).toContain("sellIn7DaysOptIn Boolean  @default(false)");
+      expect(source).toContain("termsAcceptedAt  DateTime?");
+      expect(source).toContain("termsVersion     String?");
+      expect(source).toContain("@@index([sellIn7DaysOptIn])");
+    }
+    expect(migration).toContain('ADD COLUMN IF NOT EXISTS "sellIn7DaysOptIn" BOOLEAN NOT NULL DEFAULT false');
+    expect(migration).toContain('ADD COLUMN IF NOT EXISTS "termsAcceptedAt" TIMESTAMP(3)');
+    expect(migration).toContain('ADD COLUMN IF NOT EXISTS "termsVersion" TEXT');
+  });
+
+  it("publishes the linked Persian marketplace terms and privacy policy", () => {
+    expect(terms).toContain('id="terms"');
+    expect(terms).toContain('id="privacy"');
+    expect(terms).toContain("مسئولیت آگهی‌دهنده");
+    expect(terms).toContain("درخواست ورود به کمپین فروش در ۷ روز اختیاری");
+    expect(terms).toContain("سیاست حریم خصوصی");
+  });
+});
