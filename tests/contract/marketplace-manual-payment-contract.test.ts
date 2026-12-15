@@ -59,6 +59,9 @@ describe("Marketplace manual subscription payment contract", () => {
     expect(source).toContain('quotaType: "FEATURED"');
     expect(source).toContain('data: { status: "PENDING" }');
     expect(source).toContain("tx.auditLog.create");
+    const moderation = read("src/app/api/admin/listings/[id]/route.ts");
+    expect(moderation).toContain('["SUBSCRIPTION", "PAID"].includes(existing.featuredSource ?? "")');
+    expect(moderation).toContain("!existing.featuredUntil");
   });
 
   it("does not expose encrypted merchant credentials in admin settings responses", () => {
