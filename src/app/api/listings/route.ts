@@ -563,7 +563,7 @@ export async function POST(req: Request) {
       listingType: { in: [...SUPPLY_LISTING_TYPES] },
       status: { in: ["PENDING", "PUBLISHED", "SCHEDULED"] },
     };
-    const [brandResult, modelResult, imagePolicyResult, activeCountResult, ordinaryQuotaCountResult, featuredQuotaCountResult] = await Promise.allSettled([
+    const [brandResult, modelResult, imagePolicyResult, activeCountResult, ordinaryQuotaCountResult, featuredQuotaCountResult, purchasedFeaturedCreditsResult] = await Promise.allSettled([
       body.brandId
         ? db.brand.findUnique({
             where: { id: String(body.brandId) },
@@ -586,6 +586,7 @@ export async function POST(req: Request) {
       db.listing.count({ where: activeListingWhere }),
       db.listingQuotaUsage.count({ where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: "ORDINARY" } }),
       db.listingQuotaUsage.count({ where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: "FEATURED" } }),
+      db.listingQuotaUsage.count({ where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: "FEATURED_PURCHASE" } }),
     ]);
     if (brandResult.status === "rejected") throw brandResult.reason;
     const brand = brandResult.value;
@@ -613,16 +614,20 @@ export async function POST(req: Request) {
     if (activeCountResult.status === "rejected") throw activeCountResult.reason;
     if (ordinaryQuotaCountResult.status === "rejected") throw ordinaryQuotaCountResult.reason;
     if (featuredQuotaCountResult.status === "rejected") throw featuredQuotaCountResult.reason;
+    if (purchasedFeaturedCreditsResult.status === "rejected") throw purchasedFeaturedCreditsResult.reason;
     const activeListingCount = activeCountResult.value;
     const ordinaryQuotaCount = ordinaryQuotaCountResult.value;
     const featuredQuotaCount = featuredQuotaCountResult.value;
+    const purchasedFeaturedCredits = purchasedFeaturedCreditsResult.value;
     if (!isListingQuotaExempt && imagePolicy.maxListings > 0 && activeListingCount >= imagePolicy.maxListings) {
       return NextResponse.json(
         { error: `سقف ${imagePolicy.maxListings} آگهی فعال پلن شما تکمیل شده است. برای ثبت آگهی جدید، ابتدا یکی از آگهی‌های فعال را ببندید یا پلن خود را ارتقا دهید.`, code: "ACTIVE_LISTING_LIMIT_REACHED", limit: imagePolicy.maxListings, current: activeListingCount },
         { status: 403 },
       );
     }
-    const selectedQuotaLimit = wantsFeatured ? imagePolicy.monthlyFeaturedListings : imagePolicy.monthlyOrdinaryListings;
+    const selectedQuotaLimit = wantsFeatured
+      ? imagePolicy.monthlyFeaturedListings + purchasedFeaturedCredits
+      : imagePolicy.monthlyOrdinaryListings;
     const selectedQuotaCount = wantsFeatured ? featuredQuotaCount : ordinaryQuotaCount;
     if (!isListingQuotaExempt && selectedQuotaCount >= selectedQuotaLimit) {
       const quotaName = wantsFeatured ? "ویژه" : "عادی";
@@ -1092,7 +1097,15 @@ export async function POST(req: Request) {
       const currentQuotaCount = await tx.listingQuotaUsage.count({
         where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: wantsFeatured ? "FEATURED" : "ORDINARY" },
       });
-      if (!isListingQuotaExempt && currentQuotaCount >= selectedQuotaLimit) {
+      const currentPurchasedFeaturedCredits = wantsFeatured
+        ? await tx.listingQuotaUsage.count({
+            where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: "FEATURED_PURCHASE" },
+          })
+        : 0;
+      const currentQuotaLimit = wantsFeatured
+        ? imagePolicy.monthlyFeaturedListings + currentPurchasedFeaturedCredits
+        : imagePolicy.monthlyOrdinaryListings;
+      if (!isListingQuotaExempt && currentQuotaCount >= currentQuotaLimit) {
         monthlyQuotaExceeded = wantsFeatured ? "FEATURED" : "ORDINARY";
         return null;
       }
