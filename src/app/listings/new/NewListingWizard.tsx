@@ -363,6 +363,8 @@ export default function NewListingWizard({
   const [brandOpen, setBrandOpen] = useState(false);
   const brandAbort = useRef<AbortController | null>(null);
   const brandWrapRef = useRef<HTMLDivElement>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const paymentIdempotencyKeyRef = useRef<string | null>(null);
   const [draftHydrated, setDraftHydrated] = useState(false);
 
   // Restore an in-progress listing after refresh, including uploaded B2 asset
@@ -919,13 +921,8 @@ export default function NewListingWizard({
   const next = () => canProceed() && setStep((s) => Math.min(8, s + 1));
   const back = () => setStep((s) => Math.max(1, s - 1));
 
-  // H.2.4e: stable idempotency key for the current submission attempt.
-  // Generated lazily on first submit and reused on retry so the server
-  // resolves a network-blip resubmission to the prior result instead of
-  // creating a duplicate. Cleared on definitive success so the next
-  // (separate) submission gets a fresh key. A 400/validation failure does
-  // NOT clear the key — but no audit row was written, so the next attempt
-  // is still a fresh create (findIdempotentResult returns null).
+  // Idempotency keys survive refresh with the local draft so retrying a
+  // request whose response was lost cannot create a duplicate.
   const idempotencyKeyRef = useRef<string | null>(null);
   const paymentIdempotencyKeyRef = useRef<string | null>(null);
 
