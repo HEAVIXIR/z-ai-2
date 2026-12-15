@@ -1009,7 +1009,9 @@ export async function POST(req: Request) {
       // Do not expose a paid-featured badge until its one-off payment settles.
       featured: wantsFeatured && !requiresFeaturedPayment,
       featuredUntil: null,
-      featuredSource: wantsFeatured && !requiresFeaturedPayment ? "SUBSCRIPTION" : "NONE",
+      featuredSource: wantsFeatured && !requiresFeaturedPayment
+        ? (isListingQuotaExempt ? "ADMIN" : "SUBSCRIPTION")
+        : "NONE",
       verified: false,
       showInLatest: true,
       sellerPhone: body.sellerPhone ?? null,
