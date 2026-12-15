@@ -26,6 +26,16 @@ on:
       - tests/unit/listing-image-b2-contract.test.ts
       - tests/unit/listing-image-uploader-contract.test.ts
       - tests/unit/listing-wizard-flow-contract.test.ts
+  pull_request:
+    branches:
+      - integration/preview-readiness-workerd-2026-11-15
+    paths:
+      - .github/workflows/heavix-wanted-media-browser-e2e.yml
+      - scripts/e2e/wanted-media-browser-acceptance.ts
+      - src/app/api/wanted/route.ts
+      - src/app/listings/new/page.tsx
+      - src/components/listings/ListingImageUploader.tsx
+      - src/components/listings/TransactionTypePicker.tsx
 
 permissions:
   contents: read
@@ -39,6 +49,9 @@ jobs:
     if: >-
       (github.event_name == 'push' &&
        (github.ref == 'refs/heads/feat/buyrequest-media-staging-2026-11-20' || github.ref == 'refs/heads/fix/wanted-media-picker-e2e-2026-12-14' || github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15')) ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.ref == 'fix/e2e-wanted-sale-browser-acceptance-2026-12-15' &&
+       github.event.pull_request.base.ref == 'integration/preview-readiness-workerd-2026-11-15') ||
       (github.event_name == 'workflow_dispatch' &&
        github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15' &&
        inputs.confirm_isolated_media_e2e == true)
@@ -86,11 +99,13 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
           CONFIRM_ISOLATED_MEDIA_E2E: ${{ inputs.confirm_isolated_media_e2e }}
         run: |
           set -euo pipefail
-          case "$GITHUB_REF" in
-            refs/heads/feat/buyrequest-media-staging-2026-11-20|refs/heads/fix/wanted-media-picker-e2e-2026-12-14|refs/heads/integration/preview-readiness-workerd-2026-11-15) ;;
+          branch="${HEAD_REF:-${GITHUB_REF#refs/heads/}}"
+          case "$branch" in
+            feat/buyrequest-media-staging-2026-11-20|fix/wanted-media-picker-e2e-2026-12-14|fix/e2e-wanted-sale-browser-acceptance-2026-12-15|integration/preview-readiness-workerd-2026-11-15) ;;
             *) echo "FAIL: browser acceptance is restricted to the approved feature or Integration branch."; exit 1 ;;
           esac
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then

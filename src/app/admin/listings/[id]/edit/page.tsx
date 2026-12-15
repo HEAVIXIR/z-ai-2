@@ -47,44 +47,51 @@ export default async function AdminListingEditPage({ params }: Args) {
   try {
     listing = await db.listing.findUnique({ where: { id }, include: fullInclude });
   } catch (includeErr: any) {
-    const isKnownCompatibilityError =
-      includeErr?.name === "PrismaClientValidationError" &&
-      typeof includeErr?.message === "string" &&
-      /Unknown field [`'"]?(product|transactionType|country|provinceRel|cityRel)[`'"]? for include statement on model Listing/i.test(
-        includeErr.message,
-      );
+    // A relation/table mismatch can surface from the Worker Prisma adapter as
+    // a generic Error (not only PrismaClientValidationError). Always retry
+    // without the additive P1-5/6 relations before failing the whole editor.
+    logSafeAdminError({
+      event: "admin.listing.edit.fallback",
+      requestId,
+      resourceId: id,
+      stage: "listing.findUnique.fullInclude",
+      error: includeErr,
+    });
 
-    if (isKnownCompatibilityError) {
-      stage = "listing.findUnique.legacyFallback";
-      const {
-        product: _p,
-        transactionType: _t,
-        country: _c,
-        provinceRel: _pr,
-        cityRel: _ci,
-        ...legacyInclude
-      } = fullInclude;
+    const {
+      product: _p,
+      transactionType: _t,
+      country: _c,
+      provinceRel: _pr,
+      cityRel: _ci,
+      ...legacyInclude
+    } = fullInclude;
+
+    try {
+      listing = await db.listing.findUnique({ where: { id }, include: legacyInclude });
+    } catch (fallbackError) {
+      logSafeAdminError({
+        event: "admin.listing.edit.fallback",
+        requestId,
+        resourceId: id,
+        stage: "listing.findUnique.legacyFallback",
+        error: fallbackError,
+      });
+
+      // Last-resort scalar read keeps core title/price/status editing usable
+      // if an older preview database is missing a legacy relation table.
       try {
-        listing = await db.listing.findUnique({ where: { id }, include: legacyInclude });
-      } catch (fallbackError) {
+        listing = await db.listing.findUnique({ where: { id } });
+      } catch (scalarError) {
         logSafeAdminError({
           event: "admin.listing.edit.failed",
           requestId,
           resourceId: id,
-          stage,
-          error: fallbackError,
+          stage: "listing.findUnique.scalarFallback",
+          error: scalarError,
         });
-        throw fallbackError;
+        throw scalarError;
       }
-    } else {
-      logSafeAdminError({
-        event: "admin.listing.edit.failed",
-        requestId,
-        resourceId: id,
-        stage,
-        error: includeErr,
-      });
-      throw includeErr;
     }
   }
 
@@ -146,14 +153,14 @@ export default async function AdminListingEditPage({ params }: Args) {
     } : null,
     productId: listing.productId ?? "",
     productCanonicalName: listing.product?.canonicalName ?? "",
-    images: listing.images.map((i) => ({
+    images: (Array.isArray(listing.images) ? listing.images : []).map((i) => ({
       id: i.id,
       url: i.url,
       alt: i.alt,
       isPrimary: i.isPrimary,
       sortOrder: i.sortOrder,
     })),
-    attributeValues: listing.attributeValues.map((av) => ({
+    attributeValues: (Array.isArray(listing.attributeValues) ? listing.attributeValues : []).map((av) => ({
       attributeId: av.attributeId,
       key: av.attribute.key,
       type: av.attribute.type,

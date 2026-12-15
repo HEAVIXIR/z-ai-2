@@ -210,7 +210,7 @@ async function runSaleWizardCategoryAndDetailsUi(
   page: PageLike,
   input: { rootName: string; childName: string; leafName: string; title: string },
 ): Promise<{ ok: boolean; detail: string }> {
-  const nextButtonSelector = 'button:has-text("مرحله بعد")';
+  const nextButtonSelector = 'button:has-text("مرحله بعد"):not(:disabled)';
   const waitForStep = async (label: string, predicate: string) => page.evaluate<null, { ok: boolean; detail: string }>(`(async () => {
     const pause = () => new Promise(resolve => window.setTimeout(resolve, 100));
     for (let attempt = 0; attempt < 180; attempt++) {
@@ -293,7 +293,10 @@ async function runSaleWizardCategoryAndDetailsUi(
 
     const step4 = await waitForStep("Step 4 technical attributes", 'document.body.innerText.includes("مشخصات تخصصی موضوع آگهی")');
     if (!step4.ok) return step4;
-    const ready = await waitForStep("loaded optional technical attributes", '!!Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("مرحله بعد") && !button.disabled)');
+    const ready = await waitForStep(
+      "loaded run-scoped technical attribute and stable enabled Step 4 next button",
+      '!!document.querySelector(\'input[id^="attr-heavix_browser_e2e_sale_note_"]\') && !document.body.innerText.includes("در حال بارگذاری ویژگی‌های دسته") && !!Array.from(document.querySelectorAll("form button")).find(button => button.textContent?.includes("مرحله بعد") && !button.disabled)',
+    );
     if (!ready.ok) return ready;
     return { ok: true, detail: "Chromium completed visible wizard Steps 1–4: SALE, three-level CATALOG selection, required basic details, and loaded technical attributes" };
   } catch (error) {
@@ -306,7 +309,31 @@ async function runSaleWizardFinalStepsUi(
   page: PageLike,
   input: { countryName: string; provinceName: string; cityName: string; title: string; imageBytes: Buffer },
 ): Promise<{ ok: boolean; detail: string; imageUrl?: string }> {
-  const nextButtonSelector = 'button:has-text("مرحله بعد")';
+  const nextButtonSelector = 'button:has-text("مرحله بعد"):not(:disabled)';
+  const clickEnabledNext = async (label: string) => page.evaluate<null, { ok: boolean; detail: string }>(`(async () => {
+    const stepLabel = ${JSON.stringify(label)};
+    const pause = () => new Promise(resolve => window.setTimeout(resolve, 100));
+    const findNext = () => Array.from(document.querySelectorAll("button")).find(button =>
+      button.textContent?.includes("مرحله بعد") && !button.disabled && button.getClientRects().length > 0
+    );
+    for (let attempt = 0; attempt < 120; attempt++) {
+      const button = findNext();
+      if (button) {
+        button.click();
+        return { ok: true, detail: stepLabel + ": clicked visible enabled Next button" };
+      }
+      await pause();
+    }
+    const buttons = Array.from(document.querySelectorAll("button"))
+      .filter(button => button.textContent?.includes("مرحله بعد"))
+      .map(button => ({ text: button.textContent?.trim(), disabled: button.disabled, visible: button.getClientRects().length > 0, form: Boolean(button.closest("form")) }));
+    const invalid = Array.from(document.querySelectorAll("input,select,textarea"))
+      .filter(element => element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement)
+      .filter(element => !element.disabled && !element.checkValidity())
+      .map(element => ({ tag: element.tagName, id: element.id, name: element.getAttribute("name"), value: ("value" in element ? String(element.value) : ""), required: element.hasAttribute("required"), message: ("validationMessage" in element ? String(element.validationMessage) : "") }));
+    return { ok: false, detail: stepLabel + ": Next stayed disabled; url=" + location.href + "; buttons=" + JSON.stringify(buttons) + "; invalid=" + JSON.stringify(invalid) + "; body=" + (document.body?.innerText ?? "").slice(-1400) };
+  })()`, null);
+
   const waitForText = async (label: string) => {
     const script = "(async () => { const target = " + JSON.stringify(label) + "; const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 180; attempt++) { if (document.body?.innerText.includes(target)) return { ok: true, detail: target }; await pause(); } return { ok: false, detail: 'Timed out waiting for ' + target + '; body=' + (document.body?.innerText ?? '').slice(0, 1000) }; })()";
     return page.evaluate<null, { ok: boolean; detail: string }>(script, null);
@@ -324,7 +351,8 @@ async function runSaleWizardFinalStepsUi(
 
   try {
     // The previous helper leaves the wizard on Step 4 with its Next control enabled.
-    await page.click(nextButtonSelector);
+    const enterStep5location = await clickEnabledNext("enter Step 5 location");
+    if (!enterStep5location.ok) return enterStep5location;
     const step5 = await waitForText("موقعیت کالا، خدمت یا پروژه");
     if (!step5.ok) return step5;
 
@@ -338,7 +366,8 @@ async function runSaleWizardFinalStepsUi(
     const locationScript = "(async () => { const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 100; attempt++) { const selects = Array.from(document.querySelectorAll('select')); const next = Array.from(document.querySelectorAll('button')).find(button => button.textContent?.includes('مرحله بعد')); if (selects.length >= 3 && selects[0].value && selects[1].value && selects[2].value && next && !next.disabled) return { ok: true, detail: 'country/province/city selected; Next enabled' }; await pause(); } return { ok: false, detail: 'country/province/city selection did not enable Next' }; })()";
     const locationState = await page.evaluate<null, { ok: boolean; detail: string }>(locationScript, null);
     if (!locationState.ok) return { ok: false, detail: "Step 5 location selection failed: " + locationState.detail };
-    await page.click(nextButtonSelector);
+    const advancefromStep5 = await clickEnabledNext("advance from Step 5");
+    if (!advancefromStep5.ok) return advancefromStep5;
 
     const step6 = await waitForText("جزئیات آگهی");
     if (!step6.ok) return step6;
@@ -362,14 +391,32 @@ async function runSaleWizardFinalStepsUi(
     const step6ReadyScript = "(async () => { const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 100; attempt++) { const next = Array.from(document.querySelectorAll('button')).find(button => button.textContent?.includes('مرحله بعد')); if (next && !next.disabled) return true; await pause(); } return false; })()";
     const step6Ready = await page.evaluate<null, boolean>(step6ReadyScript, null);
     if (!step6Ready) return { ok: false, detail: "Step 6 did not enable Next after price and image upload" };
-    await page.click(nextButtonSelector);
+    const advancefromStep6 = await clickEnabledNext("advance from Step 6");
+    if (!advancefromStep6.ok) return advancefromStep6;
 
     const step7 = await waitForText("بازبینی و تأیید");
     if (!step7.ok) return step7;
     const reviewScript = "(() => { const body = document.body?.innerText ?? ''; const title = " + JSON.stringify(input.title) + "; const valid = body.includes(title) && body.includes('تصاویر') && body.includes('1 تصویر'); return { ok: valid, detail: valid ? 'review shows the run-specific title and one uploaded image' : 'review content mismatch; body=' + body.slice(-1200) }; })()";
     const review = await page.evaluate<null, { ok: boolean; detail: string }>(reviewScript, null);
     if (!review.ok) return review;
-    await page.click(nextButtonSelector);
+    // Use a real Chromium click so React's controlled checkbox state updates.
+    // Setting DOM.checked and dispatching synthetic events bypasses React's
+    // value tracker and leaves termsAccepted=false, keeping Next disabled.
+    const termsCheckbox = await page.evaluate<null, boolean>(
+      '(() => { const checkbox = document.querySelector("#listing-terms-accepted"); return checkbox instanceof HTMLInputElement && checkbox.type === "checkbox" && !checkbox.disabled; })()',
+      null,
+    );
+    if (!termsCheckbox) {
+      return { ok: false, detail: "required listing terms checkbox was not rendered or enabled on Step 7" };
+    }
+    await page.click("#listing-terms-accepted");
+    const termsAccepted = await page.evaluate<null, { ok: boolean; detail: string }>(
+      '(() => { const checkbox = document.querySelector("#listing-terms-accepted"); return { ok: checkbox instanceof HTMLInputElement && checkbox.checked, detail: checkbox instanceof HTMLInputElement && checkbox.checked ? "required listing terms accepted through real Chromium interaction" : "real Chromium click did not update listing terms state" }; })()',
+      null,
+    );
+    if (!termsAccepted.ok) return termsAccepted;
+    const advancefromStep7review = await clickEnabledNext("advance from Step 7 review");
+    if (!advancefromStep7review.ok) return advancefromStep7review;
 
     const step8 = await waitForText("انتخاب اشتراک و پرداخت");
     if (!step8.ok) return step8;
@@ -388,6 +435,88 @@ async function runSaleWizardFinalStepsUi(
     const url = await page.evaluate<null, string>("location.href", null).catch(() => "unavailable");
     return { ok: false, detail: (error instanceof Error ? error.message : String(error)) + "; url=" + url };
   }
+}
+
+/* ── Submit the actual Step 8 form and capture its real API request/response ── */
+async function submitSaleWizardUi(page: PageLike): Promise<{
+  ok: boolean;
+  detail: string;
+  requestBody?: Record<string, unknown>;
+  idempotencyKey?: string;
+  responseStatus?: number;
+  responseBody?: Record<string, unknown>;
+}> {
+  const installed = await page.evaluate<null, boolean>(`(() => {
+    const key = "__heavixE2ESaleCreateCapture";
+    if (window[key]?.installed) return true;
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+      const method = String(init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+      const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+      const body = typeof init?.body === "string" ? init.body : "";
+      const response = await originalFetch(input, init);
+      if (method === "POST" && new URL(url, location.href).pathname === "/api/listings") {
+        window[key] = {
+          installed: true,
+          idempotencyKey: headers.get("Idempotency-Key"),
+          requestBody: body,
+          responseStatus: response.status,
+          responseBody: await response.clone().text(),
+        };
+      }
+      return response;
+    };
+    window[key] = { installed: true };
+    return true;
+  })()`, null);
+  if (!installed) return { ok: false, detail: "could not install the SALE submission capture" };
+
+  await page.click('button[type="submit"]');
+  const success = await page.evaluate<null, { ok: boolean; detail: string }>(`(async () => {
+    const pause = () => new Promise(resolve => window.setTimeout(resolve, 100));
+    for (let attempt = 0; attempt < 300; attempt++) {
+      const body = document.body?.innerText ?? "";
+      if (body.includes("آگهی شما ثبت شد!")) return { ok: true, detail: "actual Step 8 form submission reached the listing success screen" };
+      const error = body.match(/ثبت آگهی ناموفق بود[^\\n]*|ایجاد پرداخت اشتراک ناموفق بود[^\\n]*/);
+      if (error) return { ok: false, detail: "actual Step 8 submission showed an error: " + error[0] };
+      await pause();
+    }
+    return { ok: false, detail: "timed out waiting for actual listing submission success; body=" + (document.body?.innerText ?? "").slice(-1400) };
+  })()`, null);
+  if (!success.ok) return success;
+
+  const captured = await page.evaluate<null, {
+    idempotencyKey?: string | null;
+    requestBody?: string;
+    responseStatus?: number;
+    responseBody?: string;
+  }>('window["__heavixE2ESaleCreateCapture"] ?? {}', null);
+  if (!captured.idempotencyKey || !captured.requestBody || !captured.responseBody) {
+    return { ok: false, detail: "success screen appeared but the real POST /api/listings request was not captured" };
+  }
+  let requestBody: Record<string, unknown>;
+  let responseBody: Record<string, unknown>;
+  try {
+    requestBody = JSON.parse(captured.requestBody) as Record<string, unknown>;
+    responseBody = JSON.parse(captured.responseBody) as Record<string, unknown>;
+  } catch {
+    return { ok: false, detail: "could not parse the actual listing submission request/response" };
+  }
+  if (requestBody.termsAccepted !== true) {
+    return { ok: false, detail: "the actual browser submission did not include termsAccepted=true" };
+  }
+  if (![200, 201].includes(Number(captured.responseStatus)) || !responseBody.id) {
+    return { ok: false, detail: "actual listing POST returned HTTP " + captured.responseStatus + ": " + JSON.stringify(responseBody) };
+  }
+  return {
+    ok: true,
+    detail: success.detail,
+    requestBody,
+    idempotencyKey: captured.idempotencyKey,
+    responseStatus: captured.responseStatus,
+    responseBody,
+  };
 }
 
 /* ── Main acceptance flow ── */
@@ -412,7 +541,6 @@ async function main(): Promise<void> {
     cityId: string | null;
     categoryIds: string[];
     attributeDefinitionId: string | null;
-    categoryAttributeId: string | null;
     subscriptionPlanId: string | null;
   } = {
     transactionTypeIds: [],
@@ -421,7 +549,6 @@ async function main(): Promise<void> {
     cityId: null,
     categoryIds: [],
     attributeDefinitionId: null,
-    categoryAttributeId: null,
     subscriptionPlanId: null,
   };
 
@@ -525,6 +652,30 @@ async function main(): Promise<void> {
   });
   createdFixtureIds.categoryIds.push(leafCategory.id);
 
+  // The canonical machinery root has inherited production attributes. This
+  // isolated fixture exercises the wizard lifecycle, not the completeness of
+  // every machinery specification, so explicitly override inherited required
+  // flags at the disposable leaf. Production category policies remain intact.
+  const inheritedRootLinks = await prisma.categoryAttribute.findMany({
+    where: { categoryId: rootCategory.id, active: true },
+    select: { attributeId: true, filterable: true, searchable: true, sortable: true, displayOrder: true },
+  });
+  if (inheritedRootLinks.length > 0) {
+    await prisma.categoryAttribute.createMany({
+      data: inheritedRootLinks.map((link) => ({
+        categoryId: leafCategory.id,
+        attributeId: link.attributeId,
+        active: true,
+        required: false,
+        filterable: link.filterable,
+        searchable: link.searchable,
+        sortable: link.sortable,
+        displayOrder: link.displayOrder,
+      })),
+      skipDuplicates: true,
+    });
+  }
+
   // ── Create a run-scoped optional attribute and category association ──
   const e2eAttribute = await prisma.attributeDefinition.create({
     data: {
@@ -537,10 +688,9 @@ async function main(): Promise<void> {
     },
   });
   createdFixtureIds.attributeDefinitionId = e2eAttribute.id;
-  const categoryAttribute = await prisma.categoryAttribute.create({
+  await prisma.categoryAttribute.create({
     data: { categoryId: leafCategory.id, attributeId: e2eAttribute.id, active: true, required: false, displayOrder: 0 },
   });
-  createdFixtureIds.categoryAttributeId = categoryAttribute.id;
 
   // ── Require an active BASIC plan; create a disposable one only if absent ──
   const existingBasicPlan = await prisma.subscriptionPlan.findUnique({ where: { code: "BASIC" } });
@@ -619,33 +769,16 @@ async function main(): Promise<void> {
     assert.equal(stagedAsset.status, "STAGED", "wizard image must remain private/staged before listing submission");
     assert.equal(stagedAsset.uploadedBy, buyer.id);
 
-    // ── 4. Create the SALE listing via the API ──
-    const idempotencyKey = randomUUID();
-    const createBody: Record<string, unknown> = {
-      title: listingTitle,
-      shortDesc: "Disposable browser acceptance fixture",
-      description: "Disposable browser acceptance fixture; safe to remove after this run.",
-      transactionType: "SALE",
-      listingType: "SALE",
-      categoryId: leafCategory.id,
-      countryId: country.id,
-      provinceId: province.id,
-      cityId: city.id,
-      condition: "USED",
-      price: "8500000000",
-      priceType: "NEGOTIABLE",
-      images: [{ url: uploadedImageUrl }],
-      sellerName: "Browser E2E Seller",
-      sellerPhone: "09120000001",
-      featured: false,
-      __idempotencyKey: idempotencyKey,
+    // ── 4. Submit the real Step 8 form, then reuse its exact request for idempotency ──
+    const uiSubmission = await submitSaleWizardUi(buyerBrowser.page);
+    assert.equal(uiSubmission.ok, true, `actual SALE form submission failed: ${uiSubmission.detail}`);
+    const createBody = uiSubmission.requestBody!;
+    const idempotencyKey = uiSubmission.idempotencyKey!;
+    const created: FetchResult = {
+      status: uiSubmission.responseStatus!,
+      body: uiSubmission.responseBody!,
+      location: null,
     };
-    const created = await browserFetch(buyerBrowser.page, {
-      path: "/api/listings",
-      method: "POST",
-      body: createBody,
-      idempotencyKey,
-    });
     assert.ok([200, 201].includes(created.status), `Listing create failed: ${JSON.stringify(created.body)}`);
     listingId = String(created.body?.id ?? "");
     assert.ok(listingId, "Listing response must include its id");
@@ -717,6 +850,25 @@ async function main(): Promise<void> {
     const published = await prisma.listing.findUnique({ where: { id: listingId } });
     assert.equal(published?.status, "PUBLISHED", "admin moderation must persist PUBLISHED status");
     assert.ok(published?.publishedAt, "published listing must have a publication timestamp");
+
+    // ── 13. Verify the admin edit page renders the saved listing ──
+    const editPageResponse = await adminBrowser.page.goto(
+      `${baseUrl}/admin/listings/${encodeURIComponent(listingId)}/edit`,
+      { waitUntil: "domcontentloaded" },
+    );
+    assert.ok(editPageResponse && editPageResponse.status() < 400, "admin listing edit route must respond successfully");
+    const editPageState = await adminBrowser.page.evaluate<null, { body: string; titleValue: string | null }>(
+      `(() => {
+        const expectedTitle = ${JSON.stringify(listingTitle)};
+        const body = document.body?.innerText ?? "";
+        const controls = Array.from(document.querySelectorAll("input,textarea"));
+        const titleControl = controls.find((element) => "value" in element && String(element.value) === expectedTitle);
+        return { body: body.slice(0, 1800), titleValue: titleControl ? String(titleControl.value) : null };
+      })()`,
+      null,
+    );
+    assert.ok(editPageState.body.includes("ویرایش آگهی"), `admin edit page did not render its form: ${editPageState.body}`);
+    assert.equal(editPageState.titleValue, listingTitle, "admin edit form must load the persisted listing title");
 
     // Verify published listing IS visible to anonymous users.
     const publicListAfter = await browserFetch(publicBrowser.page, { path: "/api/listings?limit=100" });
@@ -827,8 +979,8 @@ async function main(): Promise<void> {
     // a failed B2 or database cleanup; deleting them would break retryability.
     if (listingCleanupSucceeded) {
     // Remove only fixture rows created by this invocation, in FK-safe order.
-    if (createdFixtureIds.categoryAttributeId) {
-      await attemptCleanup("category attribute fixture cleanup", () => prisma.categoryAttribute.deleteMany({ where: { id: createdFixtureIds.categoryAttributeId! } }));
+    if (createdFixtureIds.categoryIds.length > 0) {
+      await attemptCleanup("category attribute fixture cleanup", () => prisma.categoryAttribute.deleteMany({ where: { categoryId: { in: createdFixtureIds.categoryIds } } }));
     }
     if (createdFixtureIds.attributeDefinitionId) {
       await attemptCleanup("attribute definition fixture cleanup", () => prisma.attributeDefinition.deleteMany({ where: { id: createdFixtureIds.attributeDefinitionId! } }));
