@@ -17,6 +17,7 @@ describe("Marketplace subscription checkout server-side pricing contract", () =>
     expect(source).toContain("retryable: true");
     expect(source).toContain('req.headers.get("Idempotency-Key")');
     expect(source).toContain('status: "PENDING"');
+    expect(source).toContain('listing?.status !== "PENDING_PAYMENT"');
     expect(source).not.toContain("body.amount");
     expect(source).not.toContain("input.amount");
     expect(source).not.toContain("parseBig(body.amount)");
@@ -41,6 +42,8 @@ describe("Marketplace subscription checkout server-side pricing contract", () =>
     expect(callback).toContain('status: "PENDING"');
     expect(callback).toContain('status: "PAID"');
     expect(callback).toContain("tx.premiumSubscription.upsert");
+    expect(callback).toContain('status: "PENDING_PAYMENT"');
+    expect(callback).toContain('data: { status: "PENDING" }');
     expect(callback).toContain("providerReference: authority");
     expect(callback).toContain('!["ZARINPAL", "MOCK"].includes(payment.gateway ?? "")');
     expect(callback).toContain("payment.planCode !== plan.code");
