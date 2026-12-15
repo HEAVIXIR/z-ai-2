@@ -16,20 +16,16 @@ export async function GET(_req: Request, { params }: Args) {
       select: {
         id: true, listingId: true, amount: true, currency: true, status: true, planCode: true,
         billingPeriod: true, receiptUrl: true, receiptSubmittedAt: true,
-        trackingCode: true, createdAt: true,
+        trackingCode: true, manualCardNumberSnapshot: true, manualCardholderSnapshot: true, createdAt: true,
       },
     });
     if (!payment) return new NextResponse(null, { status: 404 });
-    const settings = await db.siteSettings.findUnique({
-      where: { id: "main" },
-      select: { manualPaymentEnabled: true, manualPaymentCardNumber: true, manualPaymentCardholder: true },
-    });
     return NextResponse.json({
       ok: true,
       payment: { ...payment, amount: payment.amount.toString() },
-      card: settings?.manualPaymentEnabled ? {
-        number: settings.manualPaymentCardNumber,
-        holder: settings.manualPaymentCardholder,
+      card: payment.manualCardNumberSnapshot && payment.manualCardholderSnapshot ? {
+        number: payment.manualCardNumberSnapshot,
+        holder: payment.manualCardholderSnapshot,
       } : null,
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
