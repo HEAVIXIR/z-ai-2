@@ -45,7 +45,7 @@ describe("Store Zarinpal mock gateway environment boundary", () => {
       callbackUrl: "http://localhost:3000/callback",
     });
 
-    expect(result.authority).toMatch(/^MOCK-\\d+-[a-f0-9]{32}$/);
+    expect(result.authority).toMatch(/^MOCK-[0-9]+-[a-f0-9]{32}$/);
     expect(result.method).toBe("MOCK");
   });
 
