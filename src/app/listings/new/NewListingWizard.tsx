@@ -2181,7 +2181,7 @@ export default function NewListingWizard({
                   </div>
                 )}
 
-                {/* ───── STEP 8: SUBSCRIPTION ENTITLEMENTS + LISTING PROMOTION ───── */}
+                {/* ───── STEP 8: LISTING QUOTA + PER-LISTING PROMOTION ───── */}
                 {step === 8 && (
                   <div>
                     <SectionTitle
@@ -2251,7 +2251,7 @@ export default function NewListingWizard({
                         <span>
                           <span className="block text-sm font-black text-white">آگهی پایه</span>
                           <span className="mt-1 block text-lg font-black text-emerald-300">رایگان</span>
-                          <span className="mt-1 block text-xs leading-6 text-white/50">ثبت آگهی پایه از سهمیه عادی اشتراک شما استفاده می‌کند.</span>
+                          <span className="mt-1 block text-xs leading-6 text-white/50">ثبت آگهی پایه رایگان است و از سهمیه عادی حساب شما استفاده می‌کند.</span>
                         </span>
                       </label>
 
@@ -2272,7 +2272,7 @@ export default function NewListingWizard({
                             ) : hasFeaturedCredit ? (
                               <>
                                 <span className="mt-1 block text-lg font-black text-emerald-300">بدون پرداخت اضافه</span>
-                                <span className="mt-1 block text-xs leading-6 text-white/50">یک اعتبار از سهمیهٔ ویژهٔ اشتراک شما مصرف می‌شود.</span>
+                                <span className="mt-1 block text-xs leading-6 text-white/50">یک اعتبار از سهمیهٔ ویژهٔ حساب شما مصرف می‌شود.</span>
                               </>
                             ) : (
                               <>
