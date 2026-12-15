@@ -833,21 +833,27 @@ export default function NewListingWizard({
       return;
     }
     if (!isDemandSubmission && featuredListing) {
-      if (!paymentOptionsLoaded || paymentOptionsLoading) {
-        setSubmitError("روش‌های پرداخت ویژه‌سازی هنوز آماده نیستند؛ چند لحظه بعد دوباره تلاش کنید.");
+      if (quotaLoading || !listingQuota) {
+        setSubmitError(quotaError ?? "برای تعیین سهمیه ویژه، ابتدا اطلاعات اشتراک را دوباره بارگذاری کنید.");
         return;
       }
-      if (!manualPaymentAvailable && !zarinpalAvailable) {
-        setSubmitError(paymentOptionsError ?? "در حال حاضر روش پرداخت ویژه‌سازی فعال نیست؛ می‌توانید آگهی پایه را رایگان ثبت کنید.");
-        return;
-      }
-      if (paymentMethod === "MANUAL" && !manualPaymentAvailable) {
-        setSubmitError("پرداخت کارت‌به‌کارت در حال حاضر فعال نیست؛ زرین‌پال را انتخاب کنید یا آگهی پایه را ثبت کنید.");
-        return;
-      }
-      if (paymentMethod === "ZARINPAL" && !zarinpalAvailable) {
-        setSubmitError("زرین‌پال در حال حاضر فعال نیست؛ کارت‌به‌کارت را انتخاب کنید یا آگهی پایه را ثبت کنید.");
-        return;
+      if (!hasFeaturedCredit) {
+        if (!paymentOptionsLoaded || paymentOptionsLoading) {
+          setSubmitError("روش‌های پرداخت ویژه‌سازی هنوز آماده نیستند؛ چند لحظه بعد دوباره تلاش کنید.");
+          return;
+        }
+        if (!manualPaymentAvailable && !zarinpalAvailable) {
+          setSubmitError(paymentOptionsError ?? "در حال حاضر روش پرداخت ویژه‌سازی فعال نیست؛ می‌توانید آگهی پایه را ثبت کنید.");
+          return;
+        }
+        if (paymentMethod === "MANUAL" && !manualPaymentAvailable) {
+          setSubmitError("پرداخت کارت‌به‌کارت در حال حاضر فعال نیست؛ زرین‌پال را انتخاب کنید یا آگهی پایه را ثبت کنید.");
+          return;
+        }
+        if (paymentMethod === "ZARINPAL" && !zarinpalAvailable) {
+          setSubmitError("زرین‌پال در حال حاضر فعال نیست؛ کارت‌به‌کارت را انتخاب کنید یا آگهی پایه را ثبت کنید.");
+          return;
+        }
       }
     }
     setSubmitting(true);
@@ -873,8 +879,11 @@ export default function NewListingWizard({
         // (server stores listingType as String; we keep the key for compatibility).
         listingType: transactionType,
         transactionType,
-        // Paid promotion is activated only after the separate one-off payment settles.
-        featured: transactionType === "WANTED" || transactionType === "SERVICE_REQUEST" ? undefined : false,
+        // Existing subscription credits are consumed at listing creation.
+        // An over-quota promotion is activated only after its separate payment settles.
+        featured: transactionType === "WANTED" || transactionType === "SERVICE_REQUEST"
+          ? undefined
+          : featuredListing && hasFeaturedCredit,
         rentalPeriod: isRent ? form.rentalPeriod : undefined,
         province: location.provinceId || undefined,
         city: location.cityId || undefined,
@@ -996,7 +1005,7 @@ export default function NewListingWizard({
         }
       }
 
-      if (!isDemandSubmission && featuredListing) {
+      if (!isDemandSubmission && featuredListing && !hasFeaturedCredit) {
         if (!paymentIdempotencyKeyRef.current) {
           paymentIdempotencyKeyRef.current = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
             ? crypto.randomUUID()
@@ -2503,7 +2512,7 @@ export default function NewListingWizard({
                   ) : (
                     <button
                       type="submit"
-                      disabled={submitting || imagesUploading || (!isDemandSubmission && featuredListing && (!paymentOptionsLoaded || paymentOptionsLoading || (!manualPaymentAvailable && !zarinpalAvailable)))}
+                      disabled={submitting || imagesUploading || (!isDemandSubmission && featuredListing && (quotaLoading || !listingQuota || (!hasFeaturedCredit && (!paymentOptionsLoaded || paymentOptionsLoading || (!manualPaymentAvailable && !zarinpalAvailable)))))}
                       className="flex h-12 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-8 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-400 disabled:opacity-50"
                     >
                       {submitting ? (
@@ -2511,7 +2520,7 @@ export default function NewListingWizard({
                       ) : (
                         <Upload className="h-4 w-4" />
                       )}
-                      {submitting ? (!isDemandSubmission && featuredListing ? "در حال ثبت و انتقال به پرداخت ویژه‌سازی..." : "در حال ثبت...") : isDemandSubmission ? "ثبت نهایی درخواست" : featuredListing ? "ثبت آگهی و پرداخت ویژه‌سازی" : "ثبت نهایی آگهی رایگان"}
+                      {submitting ? (!isDemandSubmission && featuredListing && !hasFeaturedCredit ? "در حال ثبت و انتقال به پرداخت ویژه‌سازی..." : "در حال ثبت...") : isDemandSubmission ? "ثبت نهایی درخواست" : featuredListing && !hasFeaturedCredit ? "ثبت آگهی و پرداخت ویژه‌سازی" : featuredListing ? "ثبت آگهی با سهمیه ویژه اشتراک" : "ثبت نهایی آگهی پایه"}
                     </button>
                   )}
                 </div>
