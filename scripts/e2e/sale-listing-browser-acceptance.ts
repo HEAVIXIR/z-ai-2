@@ -310,6 +310,29 @@ async function runSaleWizardFinalStepsUi(
   input: { countryName: string; provinceName: string; cityName: string; title: string; imageBytes: Buffer },
 ): Promise<{ ok: boolean; detail: string; imageUrl?: string }> {
   const nextButtonSelector = 'button:has-text("مرحله بعد"):not(:disabled)';
+  const clickEnabledNext = async (label: string) => page.evaluate<null, { ok: boolean; detail: string }>(`(async () => {
+    const pause = () => new Promise(resolve => window.setTimeout(resolve, 100));
+    const findNext = () => Array.from(document.querySelectorAll("button")).find(button =>
+      button.textContent?.includes("مرحله بعد") && !button.disabled && button.getClientRects().length > 0
+    );
+    for (let attempt = 0; attempt < 120; attempt++) {
+      const button = findNext();
+      if (button) {
+        button.click();
+        return { ok: true, detail: label + ": clicked visible enabled Next button" };
+      }
+      await pause();
+    }
+    const buttons = Array.from(document.querySelectorAll("button"))
+      .filter(button => button.textContent?.includes("مرحله بعد"))
+      .map(button => ({ text: button.textContent?.trim(), disabled: button.disabled, visible: button.getClientRects().length > 0, form: Boolean(button.closest("form")) }));
+    const invalid = Array.from(document.querySelectorAll("input,select,textarea"))
+      .filter(element => element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement)
+      .filter(element => !element.disabled && !element.checkValidity())
+      .map(element => ({ tag: element.tagName, id: element.id, name: element.getAttribute("name"), value: (element as HTMLInputElement).value, required: (element as HTMLInputElement).required, message: (element as HTMLInputElement).validationMessage }));
+    return { ok: false, detail: label + ": Next stayed disabled; url=" + location.href + "; buttons=" + JSON.stringify(buttons) + "; invalid=" + JSON.stringify(invalid) + "; body=" + (document.body?.innerText ?? "").slice(-1400) };
+  })()`, null);
+
   const waitForText = async (label: string) => {
     const script = "(async () => { const target = " + JSON.stringify(label) + "; const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 180; attempt++) { if (document.body?.innerText.includes(target)) return { ok: true, detail: target }; await pause(); } return { ok: false, detail: 'Timed out waiting for ' + target + '; body=' + (document.body?.innerText ?? '').slice(0, 1000) }; })()";
     return page.evaluate<null, { ok: boolean; detail: string }>(script, null);
@@ -327,7 +350,8 @@ async function runSaleWizardFinalStepsUi(
 
   try {
     // The previous helper leaves the wizard on Step 4 with its Next control enabled.
-    await page.click(nextButtonSelector);
+    const enterStep5location = await clickEnabledNext("enter Step 5 location");
+    if (!enterStep5location.ok) return enterStep5location;
     const step5 = await waitForText("موقعیت کالا، خدمت یا پروژه");
     if (!step5.ok) return step5;
 
@@ -341,7 +365,8 @@ async function runSaleWizardFinalStepsUi(
     const locationScript = "(async () => { const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 100; attempt++) { const selects = Array.from(document.querySelectorAll('select')); const next = Array.from(document.querySelectorAll('button')).find(button => button.textContent?.includes('مرحله بعد')); if (selects.length >= 3 && selects[0].value && selects[1].value && selects[2].value && next && !next.disabled) return { ok: true, detail: 'country/province/city selected; Next enabled' }; await pause(); } return { ok: false, detail: 'country/province/city selection did not enable Next' }; })()";
     const locationState = await page.evaluate<null, { ok: boolean; detail: string }>(locationScript, null);
     if (!locationState.ok) return { ok: false, detail: "Step 5 location selection failed: " + locationState.detail };
-    await page.click(nextButtonSelector);
+    const advancefromStep5 = await clickEnabledNext("advance from Step 5");
+    if (!advancefromStep5.ok) return advancefromStep5;
 
     const step6 = await waitForText("جزئیات آگهی");
     if (!step6.ok) return step6;
@@ -365,14 +390,16 @@ async function runSaleWizardFinalStepsUi(
     const step6ReadyScript = "(async () => { const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 100; attempt++) { const next = Array.from(document.querySelectorAll('button')).find(button => button.textContent?.includes('مرحله بعد')); if (next && !next.disabled) return true; await pause(); } return false; })()";
     const step6Ready = await page.evaluate<null, boolean>(step6ReadyScript, null);
     if (!step6Ready) return { ok: false, detail: "Step 6 did not enable Next after price and image upload" };
-    await page.click(nextButtonSelector);
+    const advancefromStep6 = await clickEnabledNext("advance from Step 6");
+    if (!advancefromStep6.ok) return advancefromStep6;
 
     const step7 = await waitForText("بازبینی و تأیید");
     if (!step7.ok) return step7;
     const reviewScript = "(() => { const body = document.body?.innerText ?? ''; const title = " + JSON.stringify(input.title) + "; const valid = body.includes(title) && body.includes('تصاویر') && body.includes('1 تصویر'); return { ok: valid, detail: valid ? 'review shows the run-specific title and one uploaded image' : 'review content mismatch; body=' + body.slice(-1200) }; })()";
     const review = await page.evaluate<null, { ok: boolean; detail: string }>(reviewScript, null);
     if (!review.ok) return review;
-    await page.click(nextButtonSelector);
+    const advancefromStep7review = await clickEnabledNext("advance from Step 7 review");
+    if (!advancefromStep7review.ok) return advancefromStep7review;
 
     const step8 = await waitForText("انتخاب اشتراک و پرداخت");
     if (!step8.ok) return step8;
