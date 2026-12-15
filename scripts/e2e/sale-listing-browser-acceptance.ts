@@ -437,6 +437,88 @@ async function runSaleWizardFinalStepsUi(
   }
 }
 
+/* ── Submit the actual Step 8 form and capture its real API request/response ── */
+async function submitSaleWizardUi(page: PageLike): Promise<{
+  ok: boolean;
+  detail: string;
+  requestBody?: Record<string, unknown>;
+  idempotencyKey?: string;
+  responseStatus?: number;
+  responseBody?: Record<string, unknown>;
+}> {
+  const installed = await page.evaluate<null, boolean>(`(() => {
+    const key = "__heavixE2ESaleCreateCapture";
+    if (window[key]?.installed) return true;
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+      const method = String(init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+      const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+      const body = typeof init?.body === "string" ? init.body : "";
+      const response = await originalFetch(input, init);
+      if (method === "POST" && new URL(url, location.href).pathname === "/api/listings") {
+        window[key] = {
+          installed: true,
+          idempotencyKey: headers.get("Idempotency-Key"),
+          requestBody: body,
+          responseStatus: response.status,
+          responseBody: await response.clone().text(),
+        };
+      }
+      return response;
+    };
+    window[key] = { installed: true };
+    return true;
+  })()`, null);
+  if (!installed) return { ok: false, detail: "could not install the SALE submission capture" };
+
+  await page.click('button[type="submit"]');
+  const success = await page.evaluate<null, { ok: boolean; detail: string }>(`(async () => {
+    const pause = () => new Promise(resolve => window.setTimeout(resolve, 100));
+    for (let attempt = 0; attempt < 300; attempt++) {
+      const body = document.body?.innerText ?? "";
+      if (body.includes("آگهی شما ثبت شد!")) return { ok: true, detail: "actual Step 8 form submission reached the listing success screen" };
+      const error = body.match(/ثبت آگهی ناموفق بود[^\\n]*|ایجاد پرداخت اشتراک ناموفق بود[^\\n]*/);
+      if (error) return { ok: false, detail: "actual Step 8 submission showed an error: " + error[0] };
+      await pause();
+    }
+    return { ok: false, detail: "timed out waiting for actual listing submission success; body=" + (document.body?.innerText ?? "").slice(-1400) };
+  })()`, null);
+  if (!success.ok) return success;
+
+  const captured = await page.evaluate<null, {
+    idempotencyKey?: string | null;
+    requestBody?: string;
+    responseStatus?: number;
+    responseBody?: string;
+  }>('window["__heavixE2ESaleCreateCapture"] ?? {}', null);
+  if (!captured.idempotencyKey || !captured.requestBody || !captured.responseBody) {
+    return { ok: false, detail: "success screen appeared but the real POST /api/listings request was not captured" };
+  }
+  let requestBody: Record<string, unknown>;
+  let responseBody: Record<string, unknown>;
+  try {
+    requestBody = JSON.parse(captured.requestBody) as Record<string, unknown>;
+    responseBody = JSON.parse(captured.responseBody) as Record<string, unknown>;
+  } catch {
+    return { ok: false, detail: "could not parse the actual listing submission request/response" };
+  }
+  if (requestBody.termsAccepted !== true) {
+    return { ok: false, detail: "the actual browser submission did not include termsAccepted=true" };
+  }
+  if (![200, 201].includes(Number(captured.responseStatus)) || !responseBody.id) {
+    return { ok: false, detail: "actual listing POST returned HTTP " + captured.responseStatus + ": " + JSON.stringify(responseBody) };
+  }
+  return {
+    ok: true,
+    detail: success.detail,
+    requestBody,
+    idempotencyKey: captured.idempotencyKey,
+    responseStatus: captured.responseStatus,
+    responseBody,
+  };
+}
+
 /* ── Main acceptance flow ── */
 async function main(): Promise<void> {
   assertIsolatedEnvironment();
@@ -687,35 +769,16 @@ async function main(): Promise<void> {
     assert.equal(stagedAsset.status, "STAGED", "wizard image must remain private/staged before listing submission");
     assert.equal(stagedAsset.uploadedBy, buyer.id);
 
-    // ── 4. Create the SALE listing via the API ──
-    const idempotencyKey = randomUUID();
-    const createBody: Record<string, unknown> = {
-      title: listingTitle,
-      shortDesc: "Disposable browser acceptance fixture",
-      description: "Disposable browser acceptance fixture; safe to remove after this run.",
-      transactionType: "SALE",
-      listingType: "SALE",
-      categoryId: leafCategory.id,
-      countryId: country.id,
-      provinceId: province.id,
-      cityId: city.id,
-      condition: "USED",
-      price: "8500000000",
-      priceType: "NEGOTIABLE",
-      images: [{ url: uploadedImageUrl }],
-      sellerName: "Browser E2E Seller",
-      sellerPhone: "09120000001",
-      featured: false,
-      // The visible Chromium flow accepted the required terms on Step 7.
-      termsAccepted: true,
-      __idempotencyKey: idempotencyKey,
+    // ── 4. Submit the real Step 8 form, then reuse its exact request for idempotency ──
+    const uiSubmission = await submitSaleWizardUi(buyerBrowser.page);
+    assert.equal(uiSubmission.ok, true, `actual SALE form submission failed: ${uiSubmission.detail}`);
+    const createBody = uiSubmission.requestBody!;
+    const idempotencyKey = uiSubmission.idempotencyKey!;
+    const created: FetchResult = {
+      status: uiSubmission.responseStatus!,
+      body: uiSubmission.responseBody!,
+      location: null,
     };
-    const created = await browserFetch(buyerBrowser.page, {
-      path: "/api/listings",
-      method: "POST",
-      body: createBody,
-      idempotencyKey,
-    });
     assert.ok([200, 201].includes(created.status), `Listing create failed: ${JSON.stringify(created.body)}`);
     listingId = String(created.body?.id ?? "");
     assert.ok(listingId, "Listing response must include its id");
