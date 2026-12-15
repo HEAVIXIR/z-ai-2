@@ -40,7 +40,7 @@ export async function POST(req: Request) {
     const [listing, settings, prior, pending] = await Promise.all([
       db.listing.findFirst({
         where: { id: listingId, sellerId: user.id },
-        select: { id: true, status: true, title: true },
+        select: { id: true, status: true, title: true, featured: true, featuredUntil: true },
       }),
       db.siteSettings.findUnique({
         where: { id: "main" },
@@ -55,6 +55,9 @@ export async function POST(req: Request) {
     if (!listing) return NextResponse.json({ error: "آگهی متعلق به حساب شما نیست یا یافت نشد." }, { status: 404 });
     if (!["PENDING", "PUBLISHED"].includes(listing.status)) {
       return NextResponse.json({ error: "برای ویژه‌سازی، آگهی باید ثبت و در انتظار بررسی یا منتشر شده باشد." }, { status: 409 });
+    }
+    if (listing.featured && !listing.featuredUntil) {
+      return NextResponse.json({ error: "این آگهی قبلاً ویژه شده و در انتظار انتشار یا بررسی است." }, { status: 409 });
     }
     if (!settings?.zarinpalEnabled || !settings.zarinpalMerchantIdEncrypted) {
       return NextResponse.json({ error: "زرین‌پال هنوز توسط مدیر پیکربندی نشده است.", code: "ZARINPAL_NOT_CONFIGURED" }, { status: 503 });
