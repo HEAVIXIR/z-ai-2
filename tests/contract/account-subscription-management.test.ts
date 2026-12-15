@@ -11,6 +11,7 @@ describe("account-level subscription purchase", () => {
     const review = read("src/app/api/admin/payments/[id]/review/route.ts");
     expect(manual).toContain('(purpose === "FEATURED_LISTING" && !listingId)');
     expect(manual).toContain('listingId: listingId || null');
+    expect(manual).toContain('prior.listingId !== (listingId || null)');
     expect(online).toContain('listingId: listingId || null');
     expect(review).toContain('if (payment.listingId)');
     expect(review).toContain('tx.premiumSubscription.upsert');
@@ -22,6 +23,7 @@ describe("account-level subscription purchase", () => {
     const wizard = read("src/app/listings/new/NewListingWizard.tsx");
     expect(page).toContain('fetch("/api/subscription-plans"');
     expect(page).toContain('fetch("/api/listings/quota"');
+    expect(page).toContain('d.success === true');
     expect(page).toContain('fetch("/api/payments/options"');
     expect(page).toContain('body: JSON.stringify({ planCode: selectedPlan.code, billingPeriod })');
     expect(nav).toContain('href: "/account/subscription"');
