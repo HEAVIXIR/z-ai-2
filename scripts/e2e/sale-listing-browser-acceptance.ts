@@ -1084,6 +1084,20 @@ async function main(): Promise<void> {
     }, addedShortDesc);
     assert.equal(shortDescFilled, true, "an empty optional edit field must accept newly entered data");
     await adminBrowser.page.click('[data-testid="listing-edit-step-8"]');
+    const editStep8Ready = await adminBrowser.page.evaluate<null, boolean>(
+      `(async () => {
+        const deadline = Date.now() + 5000;
+        while (Date.now() < deadline) {
+          const step = document.querySelector('[data-testid="listing-edit-step-8"]');
+          const save = document.querySelector('[data-testid="listing-edit-save"]');
+          if (step?.getAttribute("aria-current") === "step" && save instanceof HTMLButtonElement && save.getClientRects().length > 0) return true;
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        return false;
+      })()`,
+      null,
+    );
+    assert.equal(editStep8Ready, true, "Step 8 must reveal the save action before saving");
     await adminBrowser.page.click('[data-testid="listing-edit-save"]');
     const editSaveSucceeded = await adminBrowser.page.evaluate<null, boolean>(
       `(async () => {
