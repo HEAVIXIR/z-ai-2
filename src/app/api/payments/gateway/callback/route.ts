@@ -74,7 +74,8 @@ export async function GET(req: Request) {
             status: "PENDING",
             featured: true,
             featuredSource: "PAID",
-            featuredUntil: addSubscriptionPeriod(now, "MONTHLY", now.getUTCDate()),
+            // The one-month featured period starts at content publication, not payment settlement.
+            featuredUntil: null,
           },
         });
         if (released.count !== 1) throw new Error("FEATURED_LISTING_PAYMENT_CONFLICT");
