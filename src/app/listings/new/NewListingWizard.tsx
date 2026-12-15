@@ -196,8 +196,8 @@ export default function NewListingWizard({
         if (!active) return;
         setListingQuota(payload);
         if (payload.isQuotaExempt === true) {
-          setSubscriptionCheckoutEnabled(true);
-          setSelectedPlanCode("PREMIUM");
+          // Quota exemption is not a payment exemption. Keep BASIC selected
+          // until the user explicitly chooses a paid subscription.
         }
         setQuotaLoadError(null);
         if (payload.quotas?.featured?.remaining <= 0) setFeaturedListing(false);
@@ -892,6 +892,9 @@ export default function NewListingWizard({
         images: transactionType === "WANTED" || transactionType === "SERVICE_REQUEST" ? undefined : images.map((url) => ({ url })),
         sellIn7DaysOptIn: transactionType === "SALE" && sellIn7DaysOptIn,
         termsAccepted,
+        ...(!isDemandSubmission && selectedPlanCode !== "BASIC"
+          ? { checkoutPlanCode: selectedPlanCode, checkoutBillingPeriod: billingPeriod }
+          : {}),
       };
 
 
@@ -992,7 +995,7 @@ export default function NewListingWizard({
         }
       }
 
-      if (!isDemandSubmission && selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt) {
+      if (!isDemandSubmission && selectedPlanCode !== "BASIC") {
         if (!paymentIdempotencyKeyRef.current) {
           paymentIdempotencyKeyRef.current = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
             ? crypto.randomUUID()
@@ -2468,7 +2471,7 @@ export default function NewListingWizard({
                       ) : (
                         <Upload className="h-4 w-4" />
                       )}
-                      {submitting ? (!isDemandSubmission && selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt ? "در حال ثبت و انتقال به پرداخت..." : "در حال ثبت...") : (listingQuota?.isQuotaExempt ? "ثبت نهایی آگهی بدون محدودیت" : !isDemandSubmission && selectedPlanCode !== "BASIC" ? "ثبت آگهی و پرداخت اشتراک" : "ثبت نهایی آگهی رایگان")}
+                      {submitting ? (!isDemandSubmission && selectedPlanCode !== "BASIC" ? "در حال ثبت و انتقال به پرداخت..." : "در حال ثبت...") : (!isDemandSubmission && selectedPlanCode !== "BASIC" ? "ثبت آگهی و پرداخت اشتراک" : listingQuota?.isQuotaExempt ? "ثبت نهایی آگهی بدون محدودیت" : "ثبت نهایی آگهی رایگان")}
                     </button>
                   )}
                 </div>
