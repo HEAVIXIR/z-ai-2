@@ -25,12 +25,15 @@ describe("Marketplace manual subscription payment contract", () => {
     const manual = read("src/app/api/payments/manual/create/route.ts");
     expect(online).toContain('existing.gateway === "MANUAL"');
     expect(manual).toContain('prior.gateway !== "MANUAL"');
+    expect(manual).toContain('input.purpose === "FEATURED_LISTING"');
+    expect(manual).toContain('type: "FEATURED_LISTING"');
+    expect(manual).toContain("FEATURED_LISTING_PRICE_TOMAN");
   });
 
   it("keeps receipts private, bounded, and owner-scoped", () => {
     const source = read("src/app/api/payments/manual/[id]/receipt/route.ts");
     expect(source).toContain("MAX_RECEIPT_BYTES = 5 * 1024 * 1024");
-    expect(source).toContain('where: { id, userId: user.id, type: "SUBSCRIPTION", gateway: "MANUAL" }');
+    expect(source).toContain('type: { in: ["SUBSCRIPTION", "FEATURED_LISTING"] }');
     expect(source).toContain('visibility: "PRIVATE"');
     expect(source).toContain("readRequestBodyWithinLimit");
     expect(source).toContain("updateMany");
@@ -39,7 +42,7 @@ describe("Marketplace manual subscription payment contract", () => {
   it("keeps the manual receipt upload page reachable from payment history", () => {
     const source = read("src/app/account/payments/page.tsx");
     expect(source).toContain("/account/payments/manual/");
-    expect(source).toContain('payment.gateway === "MANUAL" && payment.type === "SUBSCRIPTION"');
+    expect(source).toContain('payment.gateway === "MANUAL" && ["SUBSCRIPTION", "FEATURED_LISTING"].includes(payment.type)');
     expect(source).toContain("در انتظار بررسی رسید");
   });
 
@@ -52,6 +55,8 @@ describe("Marketplace manual subscription payment contract", () => {
     expect(source).toContain('status: decision === "APPROVE" ? "PAID" : "FAILED"');
     expect(source).toContain("tx.premiumSubscription.upsert");
     expect(source).toContain('status: "PENDING_PAYMENT"');
+    expect(source).toContain('featuredSource: "PAID"');
+    expect(source).toContain('quotaType: "FEATURED"');
     expect(source).toContain('data: { status: "PENDING" }');
     expect(source).toContain("tx.auditLog.create");
   });
