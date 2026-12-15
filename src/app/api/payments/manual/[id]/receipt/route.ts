@@ -21,10 +21,10 @@ export async function POST(req: Request, { params }: Args) {
     const { id } = await params;
     const payment = await db.payment.findFirst({
       where: { id, userId: user.id, type: "SUBSCRIPTION", gateway: "MANUAL" },
-      select: { id: true, status: true },
+      select: { id: true, status: true, rejectionReason: true },
     });
     if (!payment) return new NextResponse(null, { status: 404 });
-    if (payment.status !== "PENDING") return NextResponse.json({ error: "این پرداخت دیگر در انتظار رسید نیست." }, { status: 409 });
+    if (payment.status !== "PENDING" && !(payment.status === "FAILED" && payment.rejectionReason)) return NextResponse.json({ error: "این پرداخت دیگر در انتظار رسید نیست." }, { status: 409 });
 
     const maxRequestBytes = MAX_RECEIPT_BYTES + 256 * 1024;
     const lengthHeader = req.headers.get("content-length");
@@ -67,8 +67,16 @@ export async function POST(req: Request, { params }: Args) {
     }
 
     const updated = await db.payment.updateMany({
-      where: { id: payment.id, userId: user.id, status: "PENDING", gateway: "MANUAL" },
-      data: { receiptUrl: uploaded.asset.url, receiptSubmittedAt: new Date(), trackingCode: (form.get("trackingCode")?.toString() || "").trim().slice(0, 100) || null },
+      where: { id: payment.id, userId: user.id, status: payment.status, gateway: "MANUAL" },
+      data: {
+        status: "PENDING",
+        receiptUrl: uploaded.asset.url,
+        receiptSubmittedAt: new Date(),
+        trackingCode: (form.get("trackingCode")?.toString() || "").trim().slice(0, 100) || null,
+        reviewedAt: null,
+        reviewedBy: null,
+        rejectionReason: null,
+      },
     });
     if (updated.count !== 1) return NextResponse.json({ error: "وضعیت پرداخت تغییر کرده است؛ رسید دوباره ثبت نشد." }, { status: 409 });
     return NextResponse.json({ ok: true, receiptSubmitted: true });
