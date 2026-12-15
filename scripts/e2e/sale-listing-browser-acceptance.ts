@@ -570,6 +570,7 @@ async function main(): Promise<void> {
   const paymentIds: string[] = [];
   const receiptAssetIds: string[] = [];
   let cleanupAdminId: string | null = null;
+  let createdAdminRoleAssignment: { userId: string; roleId: string } | null = null;
   let originalPaymentSettings: {
     manualPaymentEnabled: boolean;
     manualPaymentCardNumber: string | null;
@@ -632,6 +633,17 @@ async function main(): Promise<void> {
   assert.ok(buyer && buyer.status === "ACTIVE", "active buyer fixture must exist (run seed-test-fixtures first)");
   assert.ok(admin && admin.status === "ACTIVE", "active CI admin fixture must exist");
   cleanupAdminId = admin.id;
+  // The admin layout intentionally authorizes only the canonical RBAC ADMIN
+  // role; a legacy User.role string or a permission-only fixture is not enough.
+  const canonicalAdminRole = await prisma.role.findUnique({ where: { key: "ADMIN" } });
+  assert.ok(canonicalAdminRole, "canonical ADMIN RBAC role must exist in the disposable database");
+  const existingAdminAssignment = await prisma.userRole.findUnique({
+    where: { userId_roleId: { userId: admin.id, roleId: canonicalAdminRole.id } },
+  });
+  if (!existingAdminAssignment) {
+    await prisma.userRole.create({ data: { userId: admin.id, roleId: canonicalAdminRole.id } });
+    createdAdminRoleAssignment = { userId: admin.id, roleId: canonicalAdminRole.id };
+  }
 
   // Configure disposable payment capabilities so Chromium can exercise both
   // card-transfer receipt submission and the isolated Zarinpal mock callback.
@@ -1210,6 +1222,16 @@ async function main(): Promise<void> {
     }
     if (createdSessionHashes.length > 0) {
       await attemptCleanup("session cleanup", () => prisma.session.deleteMany({ where: { token: { in: createdSessionHashes } } }));
+    }
+    if (createdAdminRoleAssignment) {
+      await attemptCleanup("temporary canonical ADMIN role assignment cleanup", () =>
+        prisma.userRole.deleteMany({
+          where: {
+            userId: createdAdminRoleAssignment!.userId,
+            roleId: createdAdminRoleAssignment!.roleId,
+          },
+        }),
+      );
     }
     if (originalPaymentSettings) {
       await attemptCleanup("restore payment settings", () =>
