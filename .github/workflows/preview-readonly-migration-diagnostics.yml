@@ -193,5 +193,65 @@ jobs:
           SQL
           echo "### App Preview Auction dependency tables (read-only)"
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('Auction','User','Company') ORDER BY table_name"
+          echo "### App Preview exact DDL drift reconciliation for pending migrations (read-only)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off <<'SQL'
+          SELECT migration_name,
+                 EXISTS (
+                   SELECT 1 FROM public."_prisma_migrations" m
+                   WHERE m.migration_name = expected.migration_name
+                     AND m.finished_at IS NOT NULL AND m.rolled_back_at IS NULL
+                 ) AS recorded_successfully
+          FROM (VALUES
+            ('20261207130000_sell7_dynamic_attributes_listing_link'),
+            ('20261208190000_monthly_listing_quotas_and_featured_expiry'),
+            ('20261210120000_add_listing_quota_runtime_schema'),
+            ('20261210193000_sell7_b2_upload_grants'),
+            ('20261212120000_add_homepage_layout_settings'),
+            ('20261212130000_add_private_auction_invitations')
+          ) AS expected(migration_name)
+          ORDER BY migration_name;
+
+          SELECT table_name, column_name, data_type, is_nullable, column_default
+          FROM information_schema.columns
+          WHERE table_schema='public'
+            AND (
+              (table_name='SellIn7DaysApplication' AND column_name IN ('attributeValues','listingId','mediaAssetIds'))
+              OR (table_name='SubscriptionPlan' AND column_name='monthlyOrdinaryListings')
+              OR (table_name='Listing' AND column_name IN ('featuredUntil','featuredSource'))
+              OR (table_name='Auction' AND column_name IN ('visibility','sealedBids','sellerDecision','sellerDecisionAt','sellerDecisionById'))
+            )
+          ORDER BY table_name, ordinal_position;
+
+          SELECT object_name, present
+          FROM (VALUES
+            ('ListingQuotaUsage table', to_regclass('public."ListingQuotaUsage"') IS NOT NULL),
+            ('SellIn7DaysUploadGrant table', to_regclass('public."SellIn7DaysUploadGrant"') IS NOT NULL),
+            ('HomepageLayoutSettings table', to_regclass('public."HomepageLayoutSettings"') IS NOT NULL),
+            ('AuctionInvite table', to_regclass('public."AuctionInvite"') IS NOT NULL),
+            ('SellIn7DaysApplication_listingId_idx', to_regclass('public."SellIn7DaysApplication_listingId_idx"') IS NOT NULL),
+            ('SellIn7DaysApplication_listingId_fkey', EXISTS (SELECT 1 FROM pg_constraint WHERE conname='SellIn7DaysApplication_listingId_fkey')),
+            ('ListingQuotaUsage_sellerId_periodStart_quotaType_idx', to_regclass('public."ListingQuotaUsage_sellerId_periodStart_quotaType_idx"') IS NOT NULL),
+            ('ListingQuotaUsage_listingId_idx', to_regclass('public."ListingQuotaUsage_listingId_idx"') IS NOT NULL),
+            ('SellIn7DaysUploadGrant_tokenHash_key', to_regclass('public."SellIn7DaysUploadGrant_tokenHash_key"') IS NOT NULL),
+            ('SellIn7DaysUploadGrant_applicationId_key', to_regclass('public."SellIn7DaysUploadGrant_applicationId_key"') IS NOT NULL),
+            ('SellIn7DaysUploadGrant_expiresAt_consumedAt_idx', to_regclass('public."SellIn7DaysUploadGrant_expiresAt_consumedAt_idx"') IS NOT NULL),
+            ('SellIn7DaysUploadGrant_applicationId_fkey', EXISTS (SELECT 1 FROM pg_constraint WHERE conname='SellIn7DaysUploadGrant_applicationId_fkey')),
+            ('HomepageLayoutSettings_singleton_id_check', EXISTS (SELECT 1 FROM pg_constraint WHERE conname='HomepageLayoutSettings_singleton_id_check')),
+            ('Auction_visibility_status_endDate_idx', to_regclass('public."Auction_visibility_status_endDate_idx"') IS NOT NULL),
+            ('AuctionInvite_auctionId_userId_key', to_regclass('public."AuctionInvite_auctionId_userId_key"') IS NOT NULL),
+            ('AuctionInvite_userId_status_expiresAt_idx', to_regclass('public."AuctionInvite_userId_status_expiresAt_idx"') IS NOT NULL),
+            ('AuctionInvite_auctionId_status_idx', to_regclass('public."AuctionInvite_auctionId_status_idx"') IS NOT NULL),
+            ('AuctionInvite_auctionId_fkey', EXISTS (SELECT 1 FROM pg_constraint WHERE conname='AuctionInvite_auctionId_fkey')),
+            ('AuctionInvite_userId_fkey', EXISTS (SELECT 1 FROM pg_constraint WHERE conname='AuctionInvite_userId_fkey')),
+            ('AuctionInvite_companyId_fkey', EXISTS (SELECT 1 FROM pg_constraint WHERE conname='AuctionInvite_companyId_fkey'))
+          ) AS objects(object_name,present)
+          ORDER BY object_name;
+
+          SELECT
+            CASE WHEN to_regclass('public."ListingQuotaUsage"') IS NOT NULL
+              THEN (SELECT count(*)::text FROM public."ListingQuotaUsage")
+              ELSE 'TABLE_ABSENT'
+            END AS listing_quota_usage_rows;
+          SQL
           echo "### Repository-independent diagnostic complete"
           echo "PASS: read-only diagnostics completed. No DDL, DML, Prisma migration, deployment, or Production connection was invoked."
