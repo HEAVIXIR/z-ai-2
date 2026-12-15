@@ -26,6 +26,7 @@ import { deleteAsset, getAsset } from "../../src/lib/media-service";
 /* ── Playwright type shims (avoids importing playwright at module level) ── */
 type PageLike = {
   goto(url: string, options?: { waitUntil?: string }): Promise<{ status(): number } | null>;
+  reload(options?: { waitUntil?: string }): Promise<{ status(): number } | null>;
   waitForURL(url: string | RegExp | ((url: URL) => boolean), options?: { waitUntil?: string }): Promise<void>;
   click(selector: string): Promise<void>;
   evaluate<Arg, Result>(fn: ((arg: Arg) => Result | Promise<Result>) | string, arg: Arg): Promise<Awaited<Result>>;
@@ -289,6 +290,22 @@ async function runSaleWizardCategoryAndDetailsUi(
       }
     })()`, null);
     if (!detailsResult.ok) return detailsResult;
+
+    // Prove that a hard refresh does not discard the in-progress draft. The
+    // wizard is client-rendered state, so this explicitly checks the browser's
+    // tab-scoped recovery record and then verifies the title is restored.
+    const draftPersisted = await waitForStep(
+      "Step 3 draft saved before hard refresh",
+      '(() => { try { const raw = sessionStorage.getItem("heavix:listings:new:draft:v1"); if (!raw) return false; const draft = JSON.parse(raw); return Array.isArray(draft.categoryPath) && draft.categoryPath.length >= 3 && JSON.stringify(draft).includes(' + JSON.stringify(input.title) + '); } catch { return false; } })()',
+    );
+    if (!draftPersisted.ok) return draftPersisted;
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const restoredDraft = await waitForStep(
+      "Step 3 title and draft restored after hard refresh",
+      '!!Array.from(document.querySelectorAll("input")).find(input => input.placeholder?.startsWith("مثلاً: بیل مکانیکی") && input.value === ' + JSON.stringify(input.title) + ')',
+    );
+    if (!restoredDraft.ok) return restoredDraft;
+
     await page.click(nextButtonSelector);
 
     const step4 = await waitForStep("Step 4 technical attributes", 'document.body.innerText.includes("مشخصات تخصصی موضوع آگهی")');
