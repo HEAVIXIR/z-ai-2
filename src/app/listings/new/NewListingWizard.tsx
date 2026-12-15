@@ -331,11 +331,9 @@ export default function NewListingWizard({
               Boolean(asset && typeof asset === "object" && typeof (asset as { assetId?: unknown }).assetId === "string" && typeof (asset as { url?: unknown }).url === "string"),
             ));
           }
-          if (typeof draft.selectedPlanCode === "string") setSelectedPlanCode(draft.selectedPlanCode);
           if (typeof draft.sellIn7DaysOptIn === "boolean") setSellIn7DaysOptIn(draft.sellIn7DaysOptIn);
           if (typeof draft.termsAccepted === "boolean") setTermsAccepted(draft.termsAccepted);
           if (typeof draft.featuredListing === "boolean") setFeaturedListing(draft.featuredListing);
-          if (draft.billingPeriod === "MONTHLY" || draft.billingPeriod === "YEARLY") setBillingPeriod(draft.billingPeriod);
           if (draft.paymentMethod === "MANUAL" || draft.paymentMethod === "ZARINPAL") setPaymentMethod(draft.paymentMethod);
           if (typeof draft.idempotencyKey === "string") idempotencyKeyRef.current = draft.idempotencyKey;
           if (typeof draft.paymentIdempotencyKey === "string") paymentIdempotencyKeyRef.current = draft.paymentIdempotencyKey;
@@ -381,7 +379,6 @@ export default function NewListingWizard({
         serviceTypeId,
         images,
         stagedMediaAssets,
-        selectedPlanCode,
         sellIn7DaysOptIn,
         termsAccepted,
         featuredListing,
@@ -397,8 +394,7 @@ export default function NewListingWizard({
     draftHydrated, submitted, submitting, submitError, step, transactionType,
     wanted, categoryId, categoryPath, attributes, brandId, brandQuery, modelId, modelName,
     location, form, rental, auction, rfq, serviceTypeId, images, stagedMediaAssets,
-    selectedPlanCode, sellIn7DaysOptIn, termsAccepted, featuredListing,
-    billingPeriod, paymentMethod,
+    sellIn7DaysOptIn, termsAccepted, featuredListing, paymentMethod,
   ]);
 
   // Load transaction types independently from category/service taxonomy.
