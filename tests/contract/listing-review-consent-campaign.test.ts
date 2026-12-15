@@ -17,6 +17,8 @@ describe("listing review campaign and legal consent", () => {
     expect(wizard).toContain('id="sell-in-7-days-opt-in"');
     expect(wizard).toContain("checked={sellIn7DaysOptIn}");
     expect(wizard).toContain("setSellIn7DaysOptIn(event.target.checked)");
+    expect(wizard).toContain('href="/sell-in-7-days"');
+    expect(wizard).toContain("تضمین قطعی فروش نیست");
     expect(wizard).toContain("sellIn7DaysOptIn: transactionType === \"SALE\" && sellIn7DaysOptIn");
   });
 
