@@ -18,8 +18,12 @@ export async function GET() {
     const now = new Date();
     const periodStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     const periodEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
-    const policy = await getListingImagePolicy(user.id);
-    const [ordinaryUsed, featuredUsed] = await Promise.all([
+    const [policy, subscription, ordinaryUsed, featuredUsed] = await Promise.all([
+      getListingImagePolicy(user.id),
+      db.premiumSubscription.findUnique({
+        where: { userId: user.id },
+        select: { plan: true, status: true, expiresAt: true },
+      }),
       db.listingQuotaUsage.count({
         where: { sellerId: user.id, periodStart, quotaType: "ORDINARY" },
       }),
@@ -27,6 +31,9 @@ export async function GET() {
         where: { sellerId: user.id, periodStart, quotaType: "FEATURED" },
       }),
     ]);
+    const subscriptionIsActive = subscription?.status === "ACTIVE" &&
+      (subscription.expiresAt === null || subscription.expiresAt.getTime() > now.getTime());
+    const planCode = subscriptionIsActive ? subscription!.plan.trim().toUpperCase() : "BASIC";
     // Use a finite JSON-safe sentinel for clients that perform numeric
     // remaining checks; the UI renders this as “unlimited”.
     const ordinaryLimit = isQuotaExempt ? Number.MAX_SAFE_INTEGER : policy.monthlyOrdinaryListings;
@@ -34,6 +41,7 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       isQuotaExempt,
+      planCode,
       period: { startsAt: periodStart.toISOString(), endsAt: periodEnd.toISOString(), timeZone: "UTC" },
       quotas: {
         ordinary: { limit: ordinaryLimit, used: ordinaryUsed, remaining: Math.max(0, ordinaryLimit - ordinaryUsed) },
