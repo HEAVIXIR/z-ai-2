@@ -7,6 +7,7 @@ const wizard = read("src/app/listings/new/NewListingWizard.tsx");
 const api = read("src/app/api/listings/route.ts");
 const wantedApi = read("src/app/api/wanted/route.ts");
 const wantedService = read("src/lib/wanted-service.ts");
+const wantedE2E = read("scripts/e2e/wanted-media-browser-acceptance.ts");
 const schema = read("prisma/schema.prisma");
 const previewSchema = read("prisma/preview-schema.prisma");
 const migration = read("prisma/migrations/20261215150000_listing_campaign_and_terms_consent/migration.sql");
@@ -45,6 +46,8 @@ describe("listing review campaign and legal consent", () => {
     expect(wantedApi).toContain("termsAcceptedAt: new Date()");
     expect(wantedService).toContain("termsAcceptedAt: termsAcceptedAt ?? null");
     expect(wantedService).toContain("termsVersion: termsVersion ?? null");
+    expect(wantedE2E).toContain("termsAccepted: true");
+    expect(wantedE2E).toContain("persisted.termsAcceptedAt");
     const adminApi = read("src/app/api/admin/listings/route.ts");
     const adminPage = read("src/app/admin/listings/page.tsx");
     const adminClient = read("src/app/admin/listings/AdminListingsClient.tsx");
