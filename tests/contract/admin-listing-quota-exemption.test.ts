@@ -16,7 +16,7 @@ describe("verified owner/admin listing entitlement", () => {
 
   it("bypasses every commercial listing count and monthly quota check", () => {
     expect(createRoute).toContain("if (!isListingQuotaExempt && imagePolicy.maxListings > 0");
-    expect(createRoute).toContain("if (!isListingQuotaExempt && !wantsFeatured && selectedQuotaCount >= selectedQuotaLimit)");
+    expect(createRoute).toContain("if (!isListingQuotaExempt && ordinaryQuotaCount >= imagePolicy.monthlyOrdinaryListings)");
     expect(createRoute).toContain("if (!isListingQuotaExempt && imagePolicy.maxListings > 0)");
     expect(createRoute).toContain("if (!isListingQuotaExempt && currentQuotaCount >= selectedQuotaLimit)");
     expect(createRoute).toContain("if (!isListingQuotaExempt)");
