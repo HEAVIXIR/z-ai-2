@@ -31,13 +31,15 @@ describe("verified owner/admin listing entitlement", () => {
     expect(createRoute).toContain("tx.listingQuotaUsage.create");
   });
 
-  it("returns an explicit unlimited quota snapshot to the owner wizard", () => {
+  it("preserves the server-side exemption without exposing owner-only wording in the wizard", () => {
     expect(quotaRoute).toContain("isQuotaExempt,");
     expect(quotaRoute).toContain("Number.MAX_SAFE_INTEGER");
     expect(quotaRoute).toContain("unlimited: isQuotaExempt");
     expect(wizard).toContain("isQuotaExempt?: boolean");
-    expect(wizard).toContain("بدون محدودیت");
-    expect(wizard).toContain("ثبت آگهی ویژه بدون محدودیت");
+    expect(wizard).toContain("سهمیه و نوع نمایش آگهی");
+    expect(wizard).not.toContain("دسترسی مالک و مدیر");
+    expect(wizard).not.toContain("حساب مالک برای ثبت آگهی پایه");
+    expect(wizard).not.toContain("ثبت آگهی ویژه بدون محدودیت");
   });
 
   it("does not charge the owner for selecting the premium entitlement", () => {
