@@ -60,6 +60,18 @@ async function readBoundedJson(req: Request, maxBytes = 32 * 1024): Promise<unkn
   }
 }
 
+const redactSettingsForAudit = (value: Record<string, unknown> | null) => {
+  if (!value) return null;
+  const safe = { ...value };
+  if (typeof safe.manualPaymentCardNumber === 'string') {
+    safe.manualPaymentCardNumber = safe.manualPaymentCardNumber.length >= 4
+      ? `••••••••••••${safe.manualPaymentCardNumber.slice(-4)}`
+      : '[REDACTED]';
+  }
+  if ('zarinpalMerchantIdEncrypted' in safe) safe.zarinpalMerchantIdEncrypted = '[REDACTED]';
+  if ('zarinpalMerchantId' in safe) safe.zarinpalMerchantId = '[REDACTED]';
+  return safe;
+};
 const jsonForAudit = (value: unknown) => JSON.stringify(value, (_key, item) =>
   typeof item === 'bigint' ? item.toString() : item,
 );
@@ -214,8 +226,8 @@ export async function PUT(req: Request) {
           action: 'admin.siteSettings.upsert',
           entityType: 'SiteSettings',
           entityId: saved.id,
-          beforeJson: jsonForAudit(before ? Object.fromEntries(Object.keys(data).map((key) => [key, (before as unknown as Record<string, unknown>)[key]])) : null),
-          afterJson: jsonForAudit({ ...data, ...(merchantId ? { zarinpalMerchantId: '[REDACTED]', zarinpalConfigured: true } : {}), ...(clearZarinpal ? { zarinpalConfigured: false } : {}) }),
+          beforeJson: jsonForAudit(redactSettingsForAudit(before ? Object.fromEntries(Object.keys(data).map((key) => [key, (before as unknown as Record<string, unknown>)[key]])) : null)),
+          afterJson: jsonForAudit(redactSettingsForAudit({ ...data, ...(merchantId ? { zarinpalMerchantId: '[REDACTED]', zarinpalConfigured: true } : {}), ...(clearZarinpal ? { zarinpalConfigured: false } : {}) })),
           reason: 'via admin API',
           ip: req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
           userAgent: req.headers.get('user-agent'),
