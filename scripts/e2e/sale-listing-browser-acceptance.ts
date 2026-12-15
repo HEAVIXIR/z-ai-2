@@ -399,6 +399,22 @@ async function runSaleWizardFinalStepsUi(
     const reviewScript = "(() => { const body = document.body?.innerText ?? ''; const title = " + JSON.stringify(input.title) + "; const valid = body.includes(title) && body.includes('تصاویر') && body.includes('1 تصویر'); return { ok: valid, detail: valid ? 'review shows the run-specific title and one uploaded image' : 'review content mismatch; body=' + body.slice(-1200) }; })()";
     const review = await page.evaluate<null, { ok: boolean; detail: string }>(reviewScript, null);
     if (!review.ok) return review;
+    // The real review step requires explicit legal consent before Next is enabled.
+    // Accept only the test fixture's required terms checkbox; do not bypass validation.
+    const termsAccepted = await page.evaluate<null, { ok: boolean; detail: string }>(`(() => {
+      const checkbox = document.querySelector("#listing-terms-accepted");
+      if (!(checkbox instanceof HTMLInputElement) || checkbox.type !== "checkbox") {
+        return { ok: false, detail: "required listing terms checkbox was not rendered on Step 7" };
+      }
+      if (!checkbox.checked) {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")?.set;
+        setter?.call(checkbox, true);
+        checkbox.dispatchEvent(new Event("input", { bubbles: true }));
+        checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      return { ok: checkbox.checked, detail: checkbox.checked ? "required listing terms accepted in review step" : "could not accept listing terms" };
+    })()`, null);
+    if (!termsAccepted.ok) return termsAccepted;
     const advancefromStep7review = await clickEnabledNext("advance from Step 7 review");
     if (!advancefromStep7review.ok) return advancefromStep7review;
 
