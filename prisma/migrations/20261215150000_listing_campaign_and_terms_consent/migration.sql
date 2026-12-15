@@ -1,4 +1,4 @@
--- Additive listing consent fields. Existing records remain unchanged and default out of the optional campaign.
+-- Additive consent fields for supply listings and demand requests. Existing records remain unchanged; campaign opt-in defaults to false.
 ALTER TABLE "Listing"
   ADD COLUMN IF NOT EXISTS "sellIn7DaysOptIn" BOOLEAN NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS "termsAcceptedAt" TIMESTAMP(3),
