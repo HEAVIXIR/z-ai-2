@@ -7,7 +7,7 @@ import { ArrowRight, CheckCircle2, Copy, CreditCard, Loader2, UploadCloud } from
 
 type Payload = {
   ok: boolean;
-  payment: { id: string; listingId: string | null; amount: string; currency: string; status: string; planCode: string | null; billingPeriod: string | null; receiptUrl: string | null; receiptSubmittedAt: string | null; trackingCode: string | null };
+  payment: { id: string; listingId: string | null; amount: string; currency: string; status: string; planCode: string | null; billingPeriod: string | null; receiptUrl: string | null; receiptSubmittedAt: string | null; trackingCode: string | null; rejectionReason: string | null };
   card: { number: string | null; holder: string | null } | null;
 };
 
@@ -47,7 +47,7 @@ export default function ManualPaymentPage() {
   if (loading) return <main dir="rtl" className="min-h-screen bg-zinc-950 p-8 text-white"><Loader2 className="mx-auto animate-spin" /></main>;
   if (!data) return <main dir="rtl" className="min-h-screen bg-zinc-950 p-8 text-white"><p>{error || "پرداخت یافت نشد."}</p><Link href="/dashboard" className="mt-4 inline-block text-orange-400">بازگشت به داشبورد</Link></main>;
   const paid = data.payment.status === "PAID";
-  const canUpload = data.payment.status === "PENDING" && !!data.card?.number && !!data.card?.holder;
+  const canUpload = (data.payment.status === "PENDING" || (data.payment.status === "FAILED" && !!data.payment.rejectionReason)) && !!data.card?.number && !!data.card?.holder;
   return (
     <main dir="rtl" className="min-h-screen bg-zinc-950 px-4 py-10 text-white">
       <div className="mx-auto max-w-2xl space-y-5">
@@ -66,7 +66,8 @@ export default function ManualPaymentPage() {
           </div> : <p className="mt-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">اطلاعات کارت در حال حاضر در دسترس نیست؛ با پشتیبانی تماس بگیرید.</p>}
           {paid ? <div className="mt-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-emerald-200"><CheckCircle2 className="mb-2 h-6 w-6" />پرداخت تأیید شده است.</div> :
             <div className="mt-6 space-y-4">
-              {data.payment.receiptSubmittedAt && <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-200">رسید در تاریخ {new Date(data.payment.receiptSubmittedAt).toLocaleString("fa-IR")} ثبت شده و در انتظار بررسی مدیر است. در صورت نیاز می‌توانید رسید جدید ارسال کنید.</div>}
+              {data.payment.status === "FAILED" && data.payment.rejectionReason && <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">رسید قبلی رد شده است: {data.payment.rejectionReason} می‌توانید رسید اصلاح‌شده را دوباره ارسال کنید.</div>}
+              {data.payment.receiptSubmittedAt && data.payment.status === "PENDING" && <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-200">رسید در تاریخ {new Date(data.payment.receiptSubmittedAt).toLocaleString("fa-IR")} ثبت شده و در انتظار بررسی مدیر است. در صورت نیاز می‌توانید رسید جدید ارسال کنید.</div>}
               <div><label className="mb-2 block text-xs text-white/60">شماره پیگیری بانکی (اختیاری)</label><input value={trackingCode} onChange={(e) => setTrackingCode(e.target.value)} className="h-11 w-full rounded-xl border border-white/10 bg-black/40 px-3 text-sm" /></div>
               <div><label className="mb-2 block text-xs text-white/60">تصویر رسید پرداخت (JPG / PNG / WEBP، حداکثر ۵ مگابایت)</label><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] || null)} className="block w-full text-sm text-white/70 file:ml-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-white" /></div>
               <button onClick={upload} disabled={!canUpload || uploading || !file} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-orange-500 font-bold disabled:opacity-40">{uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />} ثبت و ارسال رسید</button>
