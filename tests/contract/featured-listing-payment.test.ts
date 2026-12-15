@@ -141,6 +141,7 @@ describe("featured listing payment routes", () => {
   const verify = read("src/app/api/payments/[id]/verify/route.ts");
   const callback = read("src/app/api/payments/gateway/callback/route.ts");
   const moderation = read("src/app/api/admin/listings/[id]/route.ts");
+  const listingCreate = read("src/app/api/listings/route.ts");
 
   it("reserves the one-off over-quota payment in the listing transaction and replays its pending state", () => {
     const listingRoute = read("src/app/api/listings/route.ts");
@@ -153,6 +154,11 @@ describe("featured listing payment routes", () => {
     expect(listingRoute).toContain("featuredPaymentPending");
     expect(listingRoute).toContain('quotaType: wantsFeatured ? "FEATURED" : "ORDINARY"');
     expect(listingRoute).toContain('status: "PENDING"');
+  });
+
+  it("keeps failed featured-payment intents discoverable on idempotent listing replay", () => {
+    expect(listingCreate).toContain('type: "FEATURED_LISTING", status: { in: ["PENDING", "FAILED"] }');
+    expect(listingCreate.match(/status: \{ in: \["PENDING", "FAILED"\] \}/g)?.length).toBe(2);
   });
 
   it("creates card-transfer payments with server-owned amount, seller ownership, and CSRF checks", () => {
