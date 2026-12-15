@@ -37,6 +37,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "اطلاعات پرداخت معتبر نیست." }, { status: 400 });
     }
 
+    // The mock provider is available only in the isolated browser E2E runtime.
+    // Production always requires a valid owner-configured Zarinpal credential.
+    const zarinpalSandboxAllowed = process.env.HEAVIX_E2E === "1" && process.env.NODE_ENV !== "production";
     const [listing, settings, prior, pending] = await Promise.all([
       db.listing.findFirst({
         where: { id: listingId, sellerId: user.id },
@@ -97,7 +100,7 @@ export async function POST(req: Request) {
           : `https://www.zarinpal.com/pg/StartPay/${encodeURIComponent(prior.providerReference)}`;
         return NextResponse.json({ ok: true, paymentId: prior.id, gatewayUrl, amount: prior.amount.toString(), currency: "IRT" });
       }
-      if (!settings?.zarinpalEnabled || !settings.zarinpalMerchantIdEncrypted) {
+      if ((!settings?.zarinpalEnabled || !settings.zarinpalMerchantIdEncrypted) && !zarinpalSandboxAllowed) {
         return NextResponse.json({ error: "زرین‌پال هنوز توسط مدیر پیکربندی نشده است.", code: "ZARINPAL_NOT_CONFIGURED" }, { status: 503 });
       }
       const gateway = await startGateway(prior.id);
@@ -116,7 +119,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "برای این آگهی یک پرداخت ویژه در انتظار تکمیل است؛ ابتدا همان پرداخت را تعیین تکلیف کنید." }, { status: 409 });
     }
 
-    if (!settings?.zarinpalEnabled || !settings.zarinpalMerchantIdEncrypted) {
+    if ((!settings?.zarinpalEnabled || !settings.zarinpalMerchantIdEncrypted) && !zarinpalSandboxAllowed) {
       return NextResponse.json({ error: "زرین‌پال هنوز توسط مدیر پیکربندی نشده است.", code: "ZARINPAL_NOT_CONFIGURED" }, { status: 503 });
     }
 
