@@ -42,7 +42,7 @@ export default function AccountSubscriptionPage() {
       }),
       fetch("/api/listings/quota", { cache: "no-store" }).then(async (r) => {
         const d = await r.json();
-        if (!r.ok || !d.ok) throw new Error(d.error || "برای مدیریت اشتراک ابتدا وارد حساب شوید.");
+        if (!r.ok || !(d.ok === true || d.success === true)) throw new Error(d.error || "برای مدیریت اشتراک ابتدا وارد حساب شوید.");
         return d;
       }),
       fetch("/api/payments/options", { cache: "no-store" }).then(async (r) => {
