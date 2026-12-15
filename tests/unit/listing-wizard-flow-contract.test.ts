@@ -153,15 +153,16 @@ describe("Listing wizard server-render boundary", () => {
 
   it("keeps a bounded client-side transaction-type request and retry path", () => {
     const wizard = read("src/app/listings/new/NewListingWizard.tsx");
+    const picker = read("src/components/listings/TransactionTypePicker.tsx");
     expect(picker).toContain('setTimeout(() => controller.abort(), 15_000)');
     expect(picker).toContain('fetch("/api/transaction-types"');
     expect(wizard).not.toContain('fetch("/api/transaction-types"');
-    // The wizard delegates to the extracted pure function — no duplicate logic.
-    expect(wizard).toContain("reconcileTransactionTypesFromResponse");
-    expect(wizard).toContain("result.authoritative");
-    expect(wizard).not.toContain("Array.isArray(data.types)");
-    expect(wizard).not.toContain("setTransactionTypes(data.types as TransactionTypeOption[])");
-    expect(wizard).not.toContain("if (received.length > 0)");
+    // The picker uses server-provided transaction types when available and
+    // only falls back to its bounded endpoint request for legacy consumers.
+    expect(picker).toContain("providedTypes !== undefined");
+    expect(picker).toContain("providedTypes === null");
+    expect(picker).toContain("const received = data.types ?? []");
+    expect(picker).toContain("signal: controller.signal");
     expect(wizard).toContain("setTaxonomyRetryKey((current) => current + 1)");
   });
 });
@@ -183,13 +184,10 @@ describe("listing Step 1 bounded transaction prefetch", () => {
     expect(page).toContain("STATIC_TRANSACTION_TYPE_SEED");
     expect(page).toContain("const initialTransactionTypes = STATIC_TRANSACTION_TYPE_SEED;");
     expect(picker).toContain('fetch("/api/transaction-types"');
-    // Background reconciliation: the wizard always fires a non-blocking fetch
-    // after hydration to respect admin deactivations. The early-return
-    // short-circuit that previously skipped the fetch when SSR data was
-    // present is intentionally removed — the DB is the authority on active
-    // status, not the static seed.
-    expect(wizard).toContain("background reconciliation");
-    expect(wizard).not.toContain("initialTransactionTypes && initialTransactionTypes.length > 0 && taxonomyRetryKey === 0) return");
+    // The canonical seed is supplied immediately; the picker does not issue
+    // a redundant request when its server-provided array is present.
+    expect(wizard).toContain("initialTransactionTypes");
+    expect(picker).toContain("if (providedTypes !== undefined)");
   });
 });
 
