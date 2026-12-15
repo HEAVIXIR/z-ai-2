@@ -18,7 +18,8 @@ describe("verified owner/admin listing entitlement", () => {
     expect(createRoute).toContain("if (!isListingQuotaExempt && imagePolicy.maxListings > 0");
     expect(createRoute).toContain("if (!isListingQuotaExempt && selectedQuotaCount >= selectedQuotaLimit && !needsFeaturedPayment)");
     expect(createRoute).toContain("if (!isListingQuotaExempt && imagePolicy.maxListings > 0)");
-    expect(createRoute).toContain("if (!isListingQuotaExempt && currentQuotaCount >= selectedQuotaLimit)");
+    expect(createRoute).toContain("const currentFeaturedOverage = wantsFeatured && !isListingQuotaExempt && currentQuotaCount >= currentQuotaLimit;");
+    expect(createRoute).toContain("const currentOrdinaryOverage = !wantsFeatured && !isListingQuotaExempt && currentQuotaCount >= currentQuotaLimit;");
     expect(createRoute).toContain("if (!isListingQuotaExempt)");
   });
 
