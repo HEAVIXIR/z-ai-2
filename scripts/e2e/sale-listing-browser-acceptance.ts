@@ -1087,6 +1087,13 @@ async function main(): Promise<void> {
     });
     assert.equal(beforeZarinpal?.featured, true);
     assert.ok(beforeZarinpal?.featuredUntil, "published listing must already have an active promotion period");
+    // Switch the disposable test settings to the server-side mock provider.
+    // The UI availability assertion above already proved both methods render;
+    // no real merchant credential or live payment is used by this callback test.
+    await prisma.siteSettings.update({
+      where: { id: "main" },
+      data: { zarinpalEnabled: false, zarinpalMerchantIdEncrypted: null },
+    });
     const zarinpalPayment = await browserFetch(buyerBrowser.page, {
       path: "/api/payments/featured/create",
       method: "POST",
