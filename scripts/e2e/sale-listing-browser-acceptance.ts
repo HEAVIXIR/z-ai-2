@@ -1062,6 +1062,45 @@ async function main(): Promise<void> {
     const editedListing = await prisma.listing.findUnique({ where: { id: listingId }, select: { shortDesc: true } });
     assert.equal(editedListing?.shortDesc, addedShortDesc, "the newly added optional field must persist on the existing listing");
 
+    // ── Verify Zarinpal mock checkout and paid promotion extension ──
+    const beforeZarinpal = await prisma.listing.findUnique({
+      where: { id: listingId },
+      select: { featuredUntil: true, featured: true },
+    });
+    assert.equal(beforeZarinpal?.featured, true);
+    assert.ok(beforeZarinpal?.featuredUntil, "published listing must already have an active promotion period");
+    const zarinpalPayment = await browserFetch(buyerBrowser.page, {
+      path: "/api/payments/featured/create",
+      method: "POST",
+      body: { listingId },
+      idempotencyKey: randomUUID(),
+    });
+    assert.equal(zarinpalPayment.status, 200, `Zarinpal featured checkout creation failed: ${JSON.stringify(zarinpalPayment.body)}`);
+    const zarinpalPaymentId = String(zarinpalPayment.body?.paymentId ?? "");
+    const zarinpalGatewayUrl = String(zarinpalPayment.body?.gatewayUrl ?? "");
+    assert.ok(zarinpalPaymentId && zarinpalGatewayUrl, "Zarinpal checkout must return a payment id and gateway URL");
+    paymentIds.push(zarinpalPaymentId);
+    const gatewayResponse = await buyerBrowser.page.goto(zarinpalGatewayUrl, { waitUntil: "domcontentloaded" });
+    assert.ok(gatewayResponse && gatewayResponse.status() < 400, "isolated Zarinpal callback must complete successfully");
+    let zarinpalStatus: { status: string; trackingCode: string | null } | null = null;
+    for (let attempt = 0; attempt < 80; attempt++) {
+      zarinpalStatus = await prisma.payment.findUnique({
+        where: { id: zarinpalPaymentId },
+        select: { status: true, trackingCode: true },
+      });
+      if (zarinpalStatus?.status === "PAID") break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.equal(zarinpalStatus?.status, "PAID", "Zarinpal mock callback must settle the payment");
+    assert.ok(zarinpalStatus?.trackingCode, "settled Zarinpal payment must retain provider reference");
+    const afterZarinpal = await prisma.listing.findUnique({ where: { id: listingId }, select: { featured: true, featuredUntil: true } });
+    assert.equal(afterZarinpal?.featured, true);
+    assert.ok(
+      afterZarinpal?.featuredUntil && beforeZarinpal.featuredUntil &&
+      afterZarinpal.featuredUntil.getTime() > beforeZarinpal.featuredUntil.getTime(),
+      "a second paid promotion must extend the existing featured period",
+    );
+
     // Verify published listing IS visible to anonymous users.
     const publicListAfter = await browserFetch(publicBrowser.page, { path: "/api/listings?limit=100" });
     assert.equal(publicListAfter.status, 200, "anonymous public feed must remain available after moderation");
