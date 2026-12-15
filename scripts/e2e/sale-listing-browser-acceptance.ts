@@ -887,6 +887,45 @@ async function main(): Promise<void> {
     assert.ok(editPageState.body.includes("ویرایش آگهی"), `admin edit page did not render its form: ${editPageState.body}`);
     assert.equal(editPageState.titleValue, listingTitle, "admin edit form must load the persisted listing title");
 
+    // The edit experience must expose the same eight-step structure, with
+    // existing values prefilled and previously empty fields available to add.
+    await adminBrowser.page.click('[data-testid="listing-edit-step-3"]');
+    const editFieldsReady = await adminBrowser.page.evaluate<null, { title: string | null; shortDesc: string | null }>(
+      `(() => ({
+        title: document.querySelector('[data-testid="listing-edit-title"]')?.value ?? null,
+        shortDesc: document.querySelector('[data-testid="listing-edit-short-desc"]')?.value ?? null,
+      }))()`,
+      null,
+    );
+    assert.equal(editFieldsReady.title, listingTitle, "edit Step 3 must preload the listing title");
+    const addedShortDesc = "توضیح تکمیلی ویرایش آزمایشی";
+    const shortDescFilled = await adminBrowser.page.evaluate<string, boolean>((value) => {
+      const input = document.querySelector('[data-testid="listing-edit-short-desc"]') as HTMLInputElement | null;
+      if (!input) return false;
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      return input.value === value;
+    }, addedShortDesc);
+    assert.equal(shortDescFilled, true, "an empty optional edit field must accept newly entered data");
+    await adminBrowser.page.click('[data-testid="listing-edit-step-8"]');
+    await adminBrowser.page.click('[data-testid="listing-edit-save"]');
+    const editSaveSucceeded = await adminBrowser.page.evaluate<null, boolean>(
+      `(async () => {
+        const deadline = Date.now() + 10000;
+        while (Date.now() < deadline) {
+          if ((document.body?.innerText ?? "").includes("تغییرات با موفقیت ذخیره شد.")) return true;
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        return false;
+      })()`,
+      null,
+    );
+    assert.equal(editSaveSucceeded, true, "eight-step edit must save successfully from Step 8");
+    const editedListing = await prisma.listing.findUnique({ where: { id: listingId }, select: { shortDesc: true } });
+    assert.equal(editedListing?.shortDesc, addedShortDesc, "the newly added optional field must persist on the existing listing");
+
     // Verify published listing IS visible to anonymous users.
     const publicListAfter = await browserFetch(publicBrowser.page, { path: "/api/listings?limit=100" });
     assert.equal(publicListAfter.status, 200, "anonymous public feed must remain available after moderation");
