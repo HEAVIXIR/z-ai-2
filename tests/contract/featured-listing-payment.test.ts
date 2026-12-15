@@ -176,6 +176,8 @@ describe("featured listing payment routes", () => {
     expect(gatewayCreate).toContain("FEATURED_LISTING_PRICE_TOMAN");
     expect(gatewayCreate).toContain('type: "FEATURED_LISTING"');
     expect(gatewayCreate).toContain('sandboxCallback: process.env.HEAVIX_E2E === "1"');
+    expect(gatewayCreate).toContain('process.env.HEAVIX_E2E === "1" && process.env.NODE_ENV !== "production"');
+    expect(gatewayCreate).toContain("zarinpalSandboxAllowed");
     expect(gatewayCreate).toContain("providerReference: gateway.authority");
   });
 
