@@ -46,6 +46,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unknown checkout field" }, { status: 400 });
     }
 
+    if (input.purpose !== undefined && !["FEATURED_LISTING", "SUBSCRIPTION"].includes(String(input.purpose))) {
+      return NextResponse.json({ error: "Invalid payment purpose" }, { status: 400 });
+    }
     const purpose = input.purpose === "FEATURED_LISTING" ? "FEATURED_LISTING" : "SUBSCRIPTION";
     const listingId = typeof input.listingId === "string" ? input.listingId.trim() : "";
     const idempotencyKey = req.headers.get("Idempotency-Key")?.trim() ?? "";
