@@ -33,7 +33,9 @@ export async function getListingImagePolicy(userId: string): Promise<ListingImag
     return {
       ...FREE_LISTING_IMAGE_POLICY,
       monthlyOrdinaryListings: Math.max(0, Number(basicPlan.monthlyOrdinaryListings)),
-      monthlyFeaturedListings: Math.max(0, Number(basicPlan.featuredCredits)),
+      // BASIC is intentionally never entitled to included featured credits.
+      // Every featured BASIC listing is a separately priced 100,000 Toman add-on.
+      monthlyFeaturedListings: 0,
     };
   }
 
