@@ -142,15 +142,6 @@ export default function NewListingWizard({
   initialCategoryId?: string;
 }) {
   const [step, setStep] = useState(initialStep);
-  const [subscriptionPlans, setSubscriptionPlans] = useState<Array<{
-    id: string; code: string; nameFa: string; description: string | null;
-    priceMonthly: string; priceYearly: string | null; currency: string;
-    featuredCredits: number; monthlyOrdinaryListings: number; maxListings: number;
-    maxImages: number; featuresJson: string | null; popular: boolean;
-  }>>([]);
-  const [planCatalogLoading, setPlanCatalogLoading] = useState(false);
-  const [planCatalogError, setPlanCatalogError] = useState<string | null>(null);
-  const [planCatalogRetryKey, setPlanCatalogRetryKey] = useState(0);
   const [listingQuota, setListingQuota] = useState<{
     isQuotaExempt?: boolean; planCode: string;
     quotas: {
@@ -1122,51 +1113,34 @@ export default function NewListingWizard({
     let active = true;
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 8_000);
-    setPlanCatalogLoading(true);
     setQuotaLoading(true);
-    setPlanCatalogError(null);
     setQuotaError(null);
-    Promise.all([
-      fetch("/api/subscription-plans", { cache: "no-store", signal: controller.signal }),
-      fetch("/api/listings/quota", { cache: "no-store", signal: controller.signal }),
-    ])
-      .then(async ([plansResponse, quotaResponse]) => {
-        const [plansPayload, quotaPayload] = await Promise.all([
-          plansResponse.json().catch(() => ({})),
-          quotaResponse.json().catch(() => ({})),
-        ]);
-        if (!plansResponse.ok || plansPayload?.ok !== true) {
-          throw new Error(typeof plansPayload?.error === "string" ? plansPayload.error : "بارگذاری طرح‌های اشتراک ناموفق بود.");
+    fetch("/api/listings/quota", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || payload?.success !== true) {
+          throw new Error(typeof payload?.error === "string" ? payload.error : "دریافت سهمیه آگهی ناموفق بود.");
         }
-        if (!quotaResponse.ok || quotaPayload?.success !== true) {
-          throw new Error(typeof quotaPayload?.error === "string" ? quotaPayload.error : "دریافت سهمیه اشتراک ناموفق بود.");
-        }
-        if (!active) return;
-        setSubscriptionPlans(Array.isArray(plansPayload.plans) ? plansPayload.plans : []);
-        setListingQuota(quotaPayload);
+        if (active) setListingQuota(payload);
       })
       .catch((error: unknown) => {
         if (!active) return;
         const message = error instanceof Error && error.name === "AbortError"
-          ? "دریافت اطلاعات اشتراک و سهمیه بیش از حد طول کشید."
-          : error instanceof Error ? error.message : "دریافت اطلاعات اشتراک ناموفق بود.";
-        setPlanCatalogError(message);
+          ? "دریافت سهمیه آگهی بیش از حد طول کشید."
+          : error instanceof Error ? error.message : "دریافت سهمیه آگهی ناموفق بود.";
         setQuotaError(message);
         setListingQuota(null);
       })
       .finally(() => {
         window.clearTimeout(timeoutId);
-        if (active) {
-          setPlanCatalogLoading(false);
-          setQuotaLoading(false);
-        }
+        if (active) setQuotaLoading(false);
       });
     return () => {
       active = false;
       window.clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [step, planCatalogRetryKey, quotaRetryKey]);
+  }, [step, quotaRetryKey]);
 
   const hasFeaturedCredit = listingQuota?.isQuotaExempt === true ||
     (listingQuota?.quotas.featured.remaining ?? 0) > 0;
@@ -2212,67 +2186,22 @@ export default function NewListingWizard({
                   <div>
                     <SectionTitle
                       icon={<ShieldCheck className="h-5 w-5" />}
-                      title="اشتراک و نوع نمایش آگهی"
-                      subtitle="سهمیهٔ آگهی عادی و ویژه بر اساس اشتراک فعال شما محاسبه می‌شود؛ پرداخت ویژه‌سازی فقط برای سهمیهٔ ویژهٔ مازاد است."
+                      title="نوع نمایش آگهی"
+                      subtitle="آگهی پایه رایگان است؛ در صورت تمایل می‌توانید فقط همین آگهی را با پرداخت یک‌باره ویژه کنید."
                     />
 
-                    <div className="mt-5">
-                      <div className="mb-3 flex items-center justify-between gap-3">
-                        <p className="text-sm font-bold text-white">طرح‌های اشتراک هویکس</p>
+                    <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-bold text-white">طرح فعلی حساب</p>
                         {listingQuota && (
                           <span className="rounded-full border border-[#F58220]/30 bg-[#F58220]/10 px-3 py-1 text-[11px] font-bold text-[#F5A15D]">
-                            طرح فعلی: {listingQuota.planCode === "PREMIUM" ? "پریمیوم" : listingQuota.planCode === "PRO" ? "پرو" : "پایه"}
+                            {listingQuota.planCode === "PREMIUM" ? "پریمیوم" : listingQuota.planCode === "PRO" ? "پرو" : "پایه"}
                           </span>
                         )}
                       </div>
-
-                      {planCatalogLoading && (
-                        <p className="flex items-center gap-2 text-xs text-white/55">
-                          <Loader2 className="h-4 w-4 animate-spin" /> در حال بارگذاری طرح‌های اشتراک…
-                        </p>
-                      )}
-                      {planCatalogError && (
-                        <div className="mb-3 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3" role="alert">
-                          <p className="text-xs leading-6 text-amber-100">{planCatalogError}</p>
-                          <button
-                            type="button"
-                            onClick={() => setPlanCatalogRetryKey((current) => current + 1)}
-                            disabled={planCatalogLoading}
-                            className="mt-2 rounded-lg border border-amber-300/30 px-3 py-1.5 text-xs font-bold text-amber-100 disabled:opacity-50"
-                          >
-                            بارگذاری دوباره طرح‌ها
-                          </button>
-                        </div>
-                      )}
-
-                      {subscriptionPlans.length > 0 && (
-                        <div className="grid gap-3 md:grid-cols-3">
-                          {subscriptionPlans.map((plan) => {
-                            const current = plan.code === listingQuota?.planCode;
-                            return (
-                              <div
-                                key={plan.id}
-                                className={`rounded-2xl border p-4 ${current ? "border-[#F58220] bg-[#F58220]/[0.07]" : "border-white/10 bg-black/20"}`}
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-sm font-black text-white">{plan.code === "PREMIUM" ? "پریمیوم" : plan.code === "PRO" ? "پرو" : "پایه"}</span>
-                                  {current && <span className="text-[10px] font-bold text-[#F5A15D]">اشتراک فعلی</span>}
-                                </div>
-                                <p className="mt-2 text-lg font-black text-white">
-                                  {Number(plan.priceMonthly) === 0 ? "رایگان" : formatFullPrice(Number(plan.priceMonthly))}
-                                  {Number(plan.priceMonthly) > 0 && <span className="mr-1 text-[10px] font-normal text-white/45">ماهانه</span>}
-                                </p>
-                                <div className="mt-3 space-y-1.5 text-[11px] leading-5 text-white/55">
-                                  <p>آگهی عادی ماهانه: <b className="text-white/80">{toFa(plan.monthlyOrdinaryListings)}</b></p>
-                                  <p>سهمیه آگهی ویژه: <b className="text-white/80">{toFa(plan.featuredCredits)}</b></p>
-                                  <p>حداکثر آگهی فعال: <b className="text-white/80">{toFa(plan.maxListings)}</b></p>
-                                  <p>تصویر برای هر آگهی: <b className="text-white/80">{toFa(plan.maxImages)}</b></p>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
+                      <p className="mt-2 text-xs leading-6 text-white/55">
+                        برای ثبت آگهی پایه نیازی به خرید اشتراک جدید نیست. اگر فقط می‌خواهید همین آگهی ویژه باشد، در صورت نداشتن اعتبار ویژه، هزینهٔ یک‌بارهٔ ۱۰۰ هزار تومان پرداخت می‌کنید.
+                      </p>
                     </div>
 
                     <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
