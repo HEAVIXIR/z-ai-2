@@ -36,9 +36,9 @@ export async function decryptPaymentSecret(payload: string): Promise<string> {
     throw new Error("Unsupported encrypted payment credential format");
   }
   const decrypted = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: Buffer.from(ivText, "base64url") },
+    { name: "AES-GCM", iv: new Uint8Array(Buffer.from(ivText, "base64url")) },
     await encryptionKey(),
-    Buffer.from(encryptedText, "base64url"),
+    new Uint8Array(Buffer.from(encryptedText, "base64url")),
   );
   return new TextDecoder().decode(decrypted);
 }
