@@ -68,6 +68,7 @@ const redactSettingsForAudit = (value: Record<string, unknown> | null) => {
       ? `••••••••••••${safe.manualPaymentCardNumber.slice(-4)}`
       : '[REDACTED]';
   }
+  if (typeof safe.manualPaymentCardholder === 'string') safe.manualPaymentCardholder = '[REDACTED]';
   if ('zarinpalMerchantIdEncrypted' in safe) safe.zarinpalMerchantIdEncrypted = '[REDACTED]';
   if ('zarinpalMerchantId' in safe) safe.zarinpalMerchantId = '[REDACTED]';
   return safe;
