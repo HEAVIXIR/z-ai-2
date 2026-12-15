@@ -23,6 +23,10 @@ function transactionFor(listing: Record<string, unknown> | null) {
       findFirst: vi.fn().mockResolvedValue(listing),
       update: vi.fn().mockImplementation(async (args) => ({ id: "listing-1", ...args.data })),
     },
+    listingQuotaUsage: {
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      createMany: vi.fn().mockResolvedValue({ count: 2 }),
+    },
   };
 }
 
@@ -47,6 +51,15 @@ describe("one-time featured listing payment", () => {
     expect(tx.listing.findFirst).toHaveBeenCalledWith({
       where: { id: "listing-1", sellerId: "seller-1" },
       select: { id: true, status: true, featured: true, featuredUntil: true, featuredSource: true },
+    });
+    expect(tx.listingQuotaUsage.deleteMany).toHaveBeenCalledWith({
+      where: { sellerId: "seller-1", listingId: "listing-1", quotaType: "ORDINARY" },
+    });
+    expect(tx.listingQuotaUsage.createMany).toHaveBeenCalledWith({
+      data: [
+        { sellerId: "seller-1", listingId: "listing-1", quotaType: "FEATURED_PURCHASE", periodStart: new Date("2026-12-01T00:00:00.000Z") },
+        { sellerId: "seller-1", listingId: "listing-1", quotaType: "FEATURED", periodStart: new Date("2026-12-01T00:00:00.000Z") },
+      ],
     });
     expect(tx.listing.update).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: "listing-1" },
