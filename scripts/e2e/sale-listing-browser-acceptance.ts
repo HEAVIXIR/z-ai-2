@@ -912,7 +912,74 @@ async function main(): Promise<void> {
     });
     assert.equal(listingCount, 1, "idempotent replay must not create a duplicate listing");
 
-    // ── 11. Verify quota usage was recorded exactly once ──
+    // ── 11. Exercise the one-time card-transfer promotion and receipt flow ──
+    const manualPayment = await browserFetch(buyerBrowser.page, {
+      path: "/api/payments/manual/featured/create",
+      method: "POST",
+      body: { listingId },
+      idempotencyKey: randomUUID(),
+    });
+    assert.equal(manualPayment.status, 200, `manual featured payment creation failed: ${JSON.stringify(manualPayment.body)}`);
+    const manualPaymentId = String(manualPayment.body?.paymentId ?? "");
+    assert.ok(manualPaymentId, "manual featured payment must return a payment id");
+    paymentIds.push(manualPaymentId);
+    assert.equal(manualPayment.body?.amount, "100000", "manual featured payment amount must be server-fixed at 100,000 Toman");
+
+    const manualPageResponse = await buyerBrowser.page.goto(
+      `${baseUrl}/account/payments/manual/${encodeURIComponent(manualPaymentId)}`,
+      { waitUntil: "domcontentloaded" },
+    );
+    assert.ok(manualPageResponse && manualPageResponse.status() < 400, "manual featured payment page must load");
+    const manualPageReady = await buyerBrowser.page.evaluate<null, boolean>(`(async () => {
+      const pause = () => new Promise(resolve => window.setTimeout(resolve, 100));
+      for (let attempt = 0; attempt < 100; attempt++) {
+        const body = document.body?.innerText ?? "";
+        if (body.includes("ویژه‌سازی آگهی با کارت‌به‌کارت") && document.querySelector('[data-testid="manual-payment-receipt-file"]')) return true;
+        await pause();
+      }
+      return false;
+    })()`, null);
+    assert.equal(manualPageReady, true, "manual payment page must identify the listing promotion and expose receipt upload");
+
+    await buyerBrowser.page.setInputFiles('[data-testid="manual-payment-receipt-file"]', [{
+      name: "featured-payment-receipt.png",
+      mimeType: "image/png",
+      buffer: imageBytes,
+    }]);
+    await buyerBrowser.page.click('[data-testid="manual-payment-receipt-submit"]');
+    let receiptState: { receiptUrl: string | null; receiptSubmittedAt: Date | null; status: string } | null = null;
+    for (let attempt = 0; attempt < 80; attempt++) {
+      receiptState = await prisma.payment.findUnique({
+        where: { id: manualPaymentId },
+        select: { receiptUrl: true, receiptSubmittedAt: true, status: true },
+      });
+      if (receiptState?.receiptUrl && receiptState.receiptSubmittedAt) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.ok(receiptState?.receiptUrl && receiptState.receiptSubmittedAt, "card-transfer receipt must persist");
+    assert.equal(receiptState.status, "PENDING", "receipt submission must await admin verification");
+    const receiptPath = new URL(receiptState.receiptUrl, baseUrl).pathname;
+    const receiptMatch = new RegExp("^/api/media/([a-f0-9]{24})$").exec(receiptPath);
+    assert.ok(receiptMatch, `receipt must use a private canonical media URL: ${receiptState.receiptUrl}`);
+    receiptAssetIds.push(receiptMatch[1]);
+
+    const manualApproval = await browserFetch(adminBrowser.page, {
+      path: `/api/payments/${encodeURIComponent(manualPaymentId)}/verify`,
+      method: "POST",
+      body: { status: "PAID", reason: "E2E verified the uploaded card-transfer receipt" },
+    });
+    assert.equal(manualApproval.status, 200, `manual payment approval failed: ${JSON.stringify(manualApproval.body)}`);
+    const paidManual = await prisma.payment.findUnique({ where: { id: manualPaymentId } });
+    assert.equal(paidManual?.status, "PAID", "manual featured payment must transition to PAID");
+    const pendingFeaturedListing = await prisma.listing.findUnique({
+      where: { id: listingId },
+      select: { featured: true, featuredUntil: true, featuredSource: true, status: true },
+    });
+    assert.equal(pendingFeaturedListing?.featured, true, "verified manual payment must reserve the featured entitlement");
+    assert.equal(pendingFeaturedListing?.featuredUntil, null, "promotion clock must not run while moderation is pending");
+    assert.equal(pendingFeaturedListing?.featuredSource, "PURCHASE");
+
+    // ── 12. Verify quota usage was recorded exactly once ──
     const quotaCount = await prisma.listingQuotaUsage.count({
       where: { sellerId: buyer.id, listingId },
     });
