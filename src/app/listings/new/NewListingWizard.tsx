@@ -190,10 +190,6 @@ export default function NewListingWizard({
       .then((payload) => {
         if (!active) return;
         setListingQuota(payload);
-        if (payload.isQuotaExempt === true) {
-          // Quota exemption is not a payment exemption. Keep BASIC selected
-          // until the user explicitly chooses a paid subscription.
-        }
         setQuotaLoadError(null);
         if (payload.quotas?.featured?.remaining <= 0) setFeaturedListing(false);
       })
