@@ -1431,6 +1431,7 @@ export default function ListingEditForm({
               <div>
                 <label className={labelCls}>وضعیت آگهی</label>
                 <select
+                  data-testid="listing-edit-status"
                   value={status}
                   onChange={(e) => setStatus(e.target.value)}
                   className={inputCls}
