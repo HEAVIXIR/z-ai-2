@@ -11,7 +11,7 @@ describe("listing wizard localized numeric input", () => {
 
   it("uses the same normalized digits for price gating and payload", () => {
     const source = fs.readFileSync("src/app/listings/new/NewListingWizard.tsx", "utf8");
-    expect(source).toContain('import { toFa, toEnDigits } from "@/lib/format"');
+    expect(source).toContain('import { toFa, toEnDigits, formatFullPrice } from "@/lib/format"');
     expect(source).toContain('const digitsOnly = (value: string | number | null | undefined) => toEnDigits(String(value ?? "")).replace');
     expect(source).toContain('onChange={(e) => set("price", digitsOnly(e.target.value))}');
     expect(source).toContain("BigInt(digitsOnly(form.price) || \"0\") > 0n");
