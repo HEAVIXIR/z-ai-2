@@ -252,6 +252,9 @@ export async function PUT(req: Request) {
     if (error instanceof Error && error.message === 'ZARINPAL_MERCHANT_ID_REQUIRED') {
       return NextResponse.json({ error: 'ابتدا شناسه پذیرنده زرین‌پال را وارد کنید.' }, { status: 400 });
     }
+    if (error instanceof Error && error.message.includes('PAYMENT_CONFIG_ENCRYPTION_KEY')) {
+      return NextResponse.json({ error: 'کلید رمزنگاری تنظیمات پرداخت هنوز در زیرساخت تنظیم نشده است. پس از تنظیم یک‌باره PAYMENT_CONFIG_ENCRYPTION_KEY، دیگر نیازی به تغییر کد نخواهد بود.' }, { status: 503 });
+    }
     console.error('[site-settings] PUT error:', error);
     return NextResponse.json({ error: 'Unable to save site settings' }, { status: 500 });
   }
