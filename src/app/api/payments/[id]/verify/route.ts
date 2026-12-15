@@ -117,6 +117,11 @@ export async function POST(
           `Payment cannot transition from ${before.status}; only PENDING is eligible`,
         );
       }
+      if (before.type === "FEATURED_LISTING" && before.gateway !== "MANUAL") {
+        throw new PaymentStateConflictError(
+          "Only card-transfer featured listing payments can be manually reconciled.",
+        );
+      }
 
       let subscriptionPlan: Awaited<ReturnType<typeof tx.subscriptionPlan.findUnique>> = null;
       let subscriptionPeriod: "MONTHLY" | "YEARLY" | null = null;
