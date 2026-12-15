@@ -9,15 +9,15 @@ describe("listing wizard first-step bundle and server prefetch", () => {
 
   it("keeps the server route and preloads canonical transaction types for Step 1", () => {
     expect(route).not.toContain('"use client"');
-    expect(route).toContain("getActiveTransactionTypes()");
+    expect(route).not.toContain("getActiveTransactionTypes");
     expect(route).toContain("initialTransactionTypes={initialTransactionTypes}");
     expect(route).toContain("initialStep={initialStep}");
-    expect(route).toContain("SERVER_PREFETCH_TIMEOUT_MS = 1_200");
+    expect(route).toContain("SERVER_TAXONOMY_PREFETCH_TIMEOUT_MS = 8_000");
     // Canonical seed keeps the first SSR render usable when the bounded
     // prefetch times out. After hydration, the wizard still performs a
-    // non-blocking /api/transaction-types reconciliation against active DB state.
+    // canonical transaction seed is passed to the picker; taxonomy is deferred.
     expect(route).toContain("STATIC_TRANSACTION_TYPE_SEED");
-    expect(route).toContain("?? STATIC_TRANSACTION_TYPE_SEED");
+    expect(route).toContain("const initialTransactionTypes = STATIC_TRANSACTION_TYPE_SEED;");
     expect(route).toContain("withSoftTimeout(");
   });
 
