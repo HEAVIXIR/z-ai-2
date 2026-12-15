@@ -889,6 +889,11 @@ async function main(): Promise<void> {
 
     // The edit experience must expose the same eight-step structure, with
     // existing values prefilled and previously empty fields available to add.
+    const editStepCount = await adminBrowser.page.evaluate<null, number>(
+      'document.querySelectorAll(\'[data-testid^="listing-edit-step-"]\').length',
+      null,
+    );
+    assert.equal(editStepCount, 8, "admin edit must expose all eight wizard steps");
     await adminBrowser.page.click('[data-testid="listing-edit-step-3"]');
     const editFieldsReady = await adminBrowser.page.evaluate<null, { title: string | null; shortDesc: string | null }>(
       `(() => ({
