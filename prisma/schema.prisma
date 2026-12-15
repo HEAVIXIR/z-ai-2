@@ -2634,6 +2634,8 @@ model Payment {
   reviewedAt      DateTime?
   reviewedBy      String?
   rejectionReason String?
+  manualCardNumberSnapshot String?
+  manualCardholderSnapshot String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
