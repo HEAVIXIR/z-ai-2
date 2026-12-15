@@ -35,6 +35,7 @@ export default async function AccountPaymentsPage({
       status: true,
       gateway: true,
       trackingCode: true,
+      receiptSubmittedAt: true,
       createdAt: true,
       paidAt: true,
     },
@@ -88,12 +89,19 @@ export default async function AccountPaymentsPage({
                   </td>
                   <td className="px-4 py-3">
                     <span className={payment.status === "PAID" ? "text-emerald-700" : payment.status === "FAILED" ? "text-rose-700" : "text-amber-700"}>
-                      {statusLabels[payment.status] ?? payment.status}
+                      {payment.gateway === "MANUAL" && payment.type === "SUBSCRIPTION" && payment.status === "PENDING" && payment.receiptSubmittedAt
+                        ? "در انتظار بررسی رسید"
+                        : statusLabels[payment.status] ?? payment.status}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-xs text-zinc-500">{payment.gateway ?? "—"}</td>
                   <td className="px-4 py-3">
-                    <Link href={`/account/payments/${payment.id}`} className="font-bold text-[#F58220] hover:underline">
+                    <Link
+                      href={payment.gateway === "MANUAL" && payment.type === "SUBSCRIPTION"
+                        ? `/account/payments/manual/${payment.id}`
+                        : `/account/payments/${payment.id}`}
+                      className="font-bold text-[#F58220] hover:underline"
+                    >
                       مشاهده
                     </Link>
                   </td>
