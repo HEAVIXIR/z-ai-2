@@ -995,6 +995,9 @@ async function main(): Promise<void> {
     const published = await prisma.listing.findUnique({ where: { id: listingId } });
     assert.equal(published?.status, "PUBLISHED", "admin moderation must persist PUBLISHED status");
     assert.ok(published?.publishedAt, "published listing must have a publication timestamp");
+    assert.equal(published?.featured, true, "paid promotion must remain attached through moderation");
+    assert.equal(published?.featuredSource, "PURCHASE");
+    assert.ok(published?.featuredUntil && published.featuredUntil.getTime() > Date.now(), "one-month promotion clock must start when the listing is published");
 
     // ── 13. Verify the admin edit page renders the saved listing ──
     const editPageResponse = await adminBrowser.page.goto(
