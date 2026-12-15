@@ -231,6 +231,8 @@ export async function createWanted(params: {
    * cross-user key collisions.
    */
   idempotencyKey?: string | null;
+  termsAcceptedAt?: Date | null;
+  termsVersion?: string | null;
 }): Promise<{ id: string; status: string }> {
   const {
     title,
@@ -259,6 +261,8 @@ export async function createWanted(params: {
     images = [],
     userId,
     idempotencyKey = null,
+    termsAcceptedAt = null,
+    termsVersion = null,
   } = params;
 
   // ── Validate ──
@@ -398,6 +402,8 @@ export async function createWanted(params: {
           serviceTypeId: serviceTypeId ?? null,
           intent: resolvedIntent,
           idempotencyKey: idempotencyKey ?? null,
+          termsAcceptedAt: termsAcceptedAt ?? null,
+          termsVersion: termsVersion ?? null,
           // ── H.3 attribute parent/child rows (nested create, same transaction) ──
           ...(images.length
             ? {
@@ -519,6 +525,9 @@ export async function createWanted(params: {
       publishedAt: null,
       expiresAt: expiresAt ? expiresAt.toISOString() : null,
       deadlineRaw: deadline ? String(deadline).slice(0, 120) : null,
+      termsAccepted: Boolean(termsAcceptedAt),
+      termsVersion: termsVersion ?? null,
+      termsAcceptedAt: termsAcceptedAt?.toISOString() ?? null,
     },
     reason: `ثبت درخواست خرید: ${request.title}`,
   });
