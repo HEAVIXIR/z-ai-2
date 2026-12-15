@@ -29,14 +29,8 @@ export async function GET() {
       db.listingQuotaUsage.count({
         where: { sellerId: user.id, periodStart, quotaType: "FEATURED_PURCHASE" },
       }),
-      db.premiumSubscription.findUnique({
-        where: { userId: user.id },
-        select: { plan: true, status: true, expiresAt: true },
-      }),
     ]);
-    const subscriptionActive = currentSubscription?.status === "ACTIVE" &&
-      (!currentSubscription.expiresAt || currentSubscription.expiresAt.getTime() > now.getTime());
-    const planCode = subscriptionActive ? currentSubscription!.plan.trim().toUpperCase() : "BASIC";
+    const planCode = policy.planCode;
     // Use a finite JSON-safe sentinel for clients that perform numeric
     // remaining checks; the UI renders this as “unlimited”.
     const ordinaryLimit = isQuotaExempt ? Number.MAX_SAFE_INTEGER : policy.monthlyOrdinaryListings;
