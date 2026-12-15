@@ -116,14 +116,9 @@ export async function POST(req: Request) {
 
     const planCode = typeof input.planCode === "string" ? input.planCode.trim().toUpperCase() : "";
     const billingPeriod = typeof input.billingPeriod === "string" ? input.billingPeriod.toUpperCase() : "";
-    const listingId = typeof input.listingId === "string" ? input.listingId.trim() : "";
     if (!/^[A-Z0-9_-]{2,40}$/.test(planCode) || !["MONTHLY", "YEARLY"].includes(billingPeriod) ||
       (input.listingId !== undefined && (!listingId || listingId.length > 128))) {
       return NextResponse.json({ error: "Invalid plan or billing period" }, { status: 400 });
-    }
-    const idempotencyKey = req.headers.get("Idempotency-Key")?.trim() ?? "";
-    if (idempotencyKey.length < 16 || idempotencyKey.length > 128) {
-      return NextResponse.json({ error: "A valid Idempotency-Key header is required" }, { status: 400 });
     }
 
     const [plan, settings, listing] = await Promise.all([
