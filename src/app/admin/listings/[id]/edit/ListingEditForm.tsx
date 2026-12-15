@@ -1550,6 +1550,7 @@ export default function ListingEditForm({
           {/* Save button (sticky) */}
           <div hidden={editStep !== 8} className="sticky bottom-4 z-10">
             <button
+              type="button"
               data-testid="listing-edit-save"
               onClick={save}
               disabled={saving}
