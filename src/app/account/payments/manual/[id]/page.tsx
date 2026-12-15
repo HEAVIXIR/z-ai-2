@@ -7,7 +7,7 @@ import { ArrowRight, CheckCircle2, Copy, CreditCard, Loader2, UploadCloud } from
 
 type Payload = {
   ok: boolean;
-  payment: { id: string; amount: string; currency: string; status: string; planCode: string | null; billingPeriod: string | null; receiptUrl: string | null; receiptSubmittedAt: string | null; trackingCode: string | null };
+  payment: { id: string; listingId: string | null; amount: string; currency: string; status: string; planCode: string | null; billingPeriod: string | null; receiptUrl: string | null; receiptSubmittedAt: string | null; trackingCode: string | null };
   card: { number: string | null; holder: string | null } | null;
 };
 
@@ -73,6 +73,7 @@ export default function ManualPaymentPage() {
             </div>}
           {message && <p className="mt-4 text-sm text-emerald-300">{message}</p>}
           {error && <p className="mt-4 text-sm text-red-300">{error}</p>}
+          {data.payment.listingId && <Link href={`/dashboard/listings/${data.payment.listingId}/preview`} className="mt-5 inline-flex rounded-xl border border-white/15 px-4 py-2 text-sm font-bold text-white/80">مشاهده پیش‌نمایش خصوصی آگهی</Link>}
           <p className="mt-6 text-xs leading-6 text-white/40">پس از بررسی رسید توسط مدیر، وضعیت پرداخت به‌روزرسانی می‌شود. انتشار آگهی همچنان منوط به تأیید جداگانه محتوای آن است.</p>
         </section>
       </div>
