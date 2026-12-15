@@ -18,7 +18,7 @@ async function merchantConfiguration(): Promise<{ merchantId: string; enabled: b
     select: { zarinpalEnabled: true, zarinpalMerchantIdEncrypted: true },
   });
   if (settings?.zarinpalEnabled && settings.zarinpalMerchantIdEncrypted) {
-    return { merchantId: decryptPaymentSecret(settings.zarinpalMerchantIdEncrypted), enabled: true };
+    return { merchantId: await decryptPaymentSecret(settings.zarinpalMerchantIdEncrypted), enabled: true };
   }
   const fallback = process.env.ZARINPAL_MERCHANT_ID || "";
   return { merchantId: fallback, enabled: !!fallback };
