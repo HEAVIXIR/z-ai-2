@@ -12,9 +12,9 @@ export async function GET(_req: Request, { params }: Args) {
   try {
     const { id } = await params;
     const payment = await db.payment.findFirst({
-      where: { id, userId: user.id, type: "SUBSCRIPTION", gateway: "MANUAL" },
+      where: { id, userId: user.id, type: { in: ["SUBSCRIPTION", "FEATURED_LISTING"] }, gateway: "MANUAL" },
       select: {
-        id: true, listingId: true, amount: true, currency: true, status: true, planCode: true,
+        id: true, listingId: true, type: true, amount: true, currency: true, status: true, planCode: true,
         billingPeriod: true, receiptUrl: true, receiptSubmittedAt: true,
         trackingCode: true, rejectionReason: true, manualCardNumberSnapshot: true, manualCardholderSnapshot: true, createdAt: true,
       },
