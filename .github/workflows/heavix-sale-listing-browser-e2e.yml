@@ -50,7 +50,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: heavix-sale-listing-browser-e2e
+  # Keep browser acceptance isolated per PR/branch. A static group lets an
+  # unrelated run replace this run while it is still queued.
+  group: heavix-sale-listing-browser-e2e-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
