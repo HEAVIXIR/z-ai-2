@@ -142,6 +142,19 @@ describe("featured listing payment routes", () => {
   const callback = read("src/app/api/payments/gateway/callback/route.ts");
   const moderation = read("src/app/api/admin/listings/[id]/route.ts");
 
+  it("reserves the one-off over-quota payment in the listing transaction and replays its pending state", () => {
+    const listingRoute = read("src/app/api/listings/route.ts");
+    expect(listingRoute).toContain('req.headers.get("X-Payment-Idempotency-Key")');
+    expect(listingRoute).toContain('body.featuredPaymentMethod');
+    expect(listingRoute).toContain("needsFeaturedPayment");
+    expect(listingRoute).toContain("currentFeaturedOverage");
+    expect(listingRoute).toContain("FEATURED_LISTING_PRICE_TOMAN");
+    expect(listingRoute).toContain('type: "FEATURED_LISTING"');
+    expect(listingRoute).toContain("featuredPaymentPending");
+    expect(listingRoute).toContain('quotaType: wantsFeatured ? "FEATURED" : "ORDINARY"');
+    expect(listingRoute).toContain('status: "PENDING"');
+  });
+
   it("creates card-transfer payments with server-owned amount, seller ownership, and CSRF checks", () => {
     expect(manualCreate).toContain("getCurrentUser()");
     expect(manualCreate).toContain("checkCsrf(req)");
