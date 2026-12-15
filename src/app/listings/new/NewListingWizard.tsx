@@ -984,6 +984,16 @@ export default function NewListingWizard({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !(data.ok || data.success)) {
+        if (data.code === "MONTHLY_FEATURED_QUOTA_REACHED") {
+          // Another tab/request may have consumed the last credit after the
+          // quota snapshot loaded. Refresh the server-owned quota and payment
+          // methods instead of trapping the user in a stale disabled choice.
+          setListingQuota(null);
+          setQuotaError("سهمیه ویژه تغییر کرده است؛ در حال به‌روزرسانی سهمیه و روش پرداخت…");
+          setQuotaRetryKey((current) => current + 1);
+          setPaymentOptionsLoaded(false);
+          setPaymentOptionsError(null);
+        }
         setSubmitError(data.error ?? "ثبت آگهی ناموفق بود. لطفاً دوباره تلاش کنید.");
         return;
       }
