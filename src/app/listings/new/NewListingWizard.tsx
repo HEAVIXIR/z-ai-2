@@ -1109,54 +1109,17 @@ export default function NewListingWizard({
   };
 
   useEffect(() => {
-    if (step !== 8 || plansLoaded) return;
+    if (step !== 8 || !featuredListing || paymentOptionsLoaded) return;
     let cancelled = false;
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 10_000);
-    setPlansLoading(true);
-    setPlansError(null);
-    fetch("/api/subscription-plans", { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok || !data.ok) {
-          const error = new Error(data.error ?? "بارگذاری طرح‌ها ناموفق بود.");
-          (error as Error & { code?: string }).code = typeof data.code === "string" ? data.code : undefined;
-          throw error;
-        }
-        if (!cancelled) {
-          setSubscriptionPlans(Array.isArray(data.plans) ? data.plans : []);
-          setSubscriptionCheckoutEnabled(data.checkoutEnabled === true);
-          setPlansLoaded(true);
-        }
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          setSubscriptionPlans([]);
-          setSubscriptionCheckoutEnabled(false);
-          setPlansError(error instanceof Error && error.name === "AbortError"
-            ? "دریافت طرح‌ها بیش از حد طول کشید."
-            : error instanceof Error ? error.message : "بارگذاری طرح‌های اشتراک ناموفق بود.");
-          // Keep plansLoaded false so the user can retry without reloading the page.
-        }
-      })
-      .finally(() => {
-        window.clearTimeout(timeoutId);
-        if (!cancelled) setPlansLoading(false);
-      });
-    return () => { cancelled = true; window.clearTimeout(timeoutId); controller.abort(); };
-  }, [step, plansLoaded, plansRetryKey]);
-
-  // Keep payment-capability loading independent from the plan-catalogue effect.
-  // Updating plansLoaded must never clean up this request before it can enable
-  // manual card transfer for paid plans.
-  useEffect(() => {
-    if (step !== 8 || paymentOptionsLoaded) return;
-    let cancelled = false;
-    fetch("/api/payments/options", { cache: "no-store" })
+    const timeoutId = window.setTimeout(() => controller.abort(), 8_000);
+    setPaymentOptionsLoading(true);
+    setPaymentOptionsError(null);
+    fetch("/api/payments/options", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         const options = await response.json().catch(() => ({}));
         if (!response.ok || options?.ok !== true) {
-          throw new Error("دریافت روش‌های پرداخت ناموفق بود.");
+          throw new Error(typeof options?.error === "string" ? options.error : "دریافت روش‌های پرداخت ناموفق بود.");
         }
         if (cancelled) return;
         const manualAvailable = options?.methods?.manual?.available === true;
@@ -1165,17 +1128,33 @@ export default function NewListingWizard({
         setZarinpalAvailable(zarinpalIsAvailable);
         if (!manualAvailable && zarinpalIsAvailable) setPaymentMethod("ZARINPAL");
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!cancelled) {
           setManualPaymentAvailable(false);
           setZarinpalAvailable(false);
+          setPaymentOptionsError(
+            error instanceof Error && error.name === "AbortError"
+              ? "دریافت روش‌های پرداخت بیش از حد طول کشید."
+              : error instanceof Error ? error.message : "دریافت روش‌های پرداخت ناموفق بود.",
+          );
         }
       })
       .finally(() => {
-        if (!cancelled) setPaymentOptionsLoaded(true);
+        window.clearTimeout(timeoutId);
+        if (!cancelled) {
+          setPaymentOptionsLoaded(true);
+          setPaymentOptionsLoading(false);
+        }
       });
-    return () => { cancelled = true; };
-  }, [step, paymentOptionsLoaded]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [step, featuredListing, paymentOptionsLoaded, paymentOptionsRetryKey]);
+
+  // Payment methods are loaded only after the user opts into a one-off
+  // promotion; free base listings do not need a subscription catalogue.
 
   const inputCls =
     "h-11 w-full rounded-xl border border-white/10 bg-black/50 px-3 text-sm text-white outline-none transition focus:border-[#F58220] focus:shadow-[0_0_0_3px_rgba(245,130,32,.12)] placeholder:text-white/25";
