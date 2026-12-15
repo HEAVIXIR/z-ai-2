@@ -526,6 +526,7 @@ async function main(): Promise<void> {
       description: "Disposable browser acceptance fixture; safe to remove after this run.",
       quantity: 1,
       intent: "SALE",
+      termsAccepted: true,
       categoryId: category.id,
       countryId: country.id,
       provinceId: province.id,
