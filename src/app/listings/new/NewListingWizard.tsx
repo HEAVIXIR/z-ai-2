@@ -380,7 +380,7 @@ export default function NewListingWizard({
         const matchesRequestedType = !initialTransactionType || draft.transactionType === initialTransactionType;
         const canResume = initialStep === 1 && !initialTransactionType || matchesRequestedType;
         if (draft.version === 1 && canResume && savedAt > 0 && Date.now() - savedAt <= LISTING_DRAFT_TTL_MS) {
-          if (typeof draft.step === "number" && Number.isInteger(draft.step)) setStep(Math.min(8, Math.max(1, draft.step)));
+          if (typeof draft.step === "number" && Number.isInteger(draft.step)) setStep(Math.min(8, Math.max(initialStep, draft.step)));
           if (typeof draft.transactionType === "string") setTransactionType(draft.transactionType);
           if (draft.wanted && typeof draft.wanted === "object") setWanted((current) => ({ ...current, ...(draft.wanted as Partial<typeof current>) }));
           if (typeof draft.categoryId === "string") setCategoryId(draft.categoryId);
