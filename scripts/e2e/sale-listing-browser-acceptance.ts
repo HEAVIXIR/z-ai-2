@@ -377,8 +377,8 @@ async function runSaleWizardFinalStepsUi(
       termsChecked: boolean;
       nextDisabled: boolean;
     }>(`(() => {
-      const campaign = document.querySelector<HTMLInputElement>("#sell-in-7-days-opt-in");
-      const terms = document.querySelector<HTMLInputElement>("#listing-terms-accepted");
+      const campaign = document.querySelector("#sell-in-7-days-opt-in");
+      const terms = document.querySelector("#listing-terms-accepted");
       const next = Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("مرحله بعد"));
       return {
         campaignExists: !!campaign,
@@ -400,8 +400,8 @@ async function runSaleWizardFinalStepsUi(
       termsChecked: boolean;
       nextDisabled: boolean;
     }>(`(() => {
-      const campaign = document.querySelector<HTMLInputElement>("#sell-in-7-days-opt-in");
-      const terms = document.querySelector<HTMLInputElement>("#listing-terms-accepted");
+      const campaign = document.querySelector("#sell-in-7-days-opt-in");
+      const terms = document.querySelector("#listing-terms-accepted");
       const next = Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("مرحله بعد"));
       return {
         campaignChecked: campaign?.checked ?? false,
