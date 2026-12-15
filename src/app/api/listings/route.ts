@@ -430,7 +430,7 @@ export async function POST(req: Request) {
         });
         if (cached) {
           const pendingFeaturedPayment = await db.payment.findFirst({
-            where: { listingId: cached.id, userId: user.id, type: "FEATURED_LISTING", status: "PENDING" },
+            where: { listingId: cached.id, userId: user.id, type: "FEATURED_LISTING", status: { in: ["PENDING", "FAILED"] } },
             select: { id: true },
           });
           return NextResponse.json({
@@ -1462,7 +1462,7 @@ export async function POST(req: Request) {
           });
           if (cached) {
             const pendingFeaturedPayment = await db.payment.findFirst({
-              where: { listingId: cached.id, userId: listingCreateActorId, type: "FEATURED_LISTING", status: "PENDING" },
+              where: { listingId: cached.id, userId: listingCreateActorId, type: "FEATURED_LISTING", status: { in: ["PENDING", "FAILED"] } },
               select: { id: true },
             });
             return NextResponse.json({
