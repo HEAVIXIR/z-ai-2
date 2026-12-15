@@ -143,93 +143,22 @@ export default function NewListingWizard({
   initialCategoryId?: string;
 }) {
   const [step, setStep] = useState(initialStep);
-  const [subscriptionPlans, setSubscriptionPlans] = useState<Array<{ id: string; code: string; nameFa: string; description: string | null; priceMonthly: string; priceYearly: string | null; currency: string; featuresJson: string | null; monthlyOrdinaryListings: number; featuredCredits: number; maxListings: number; popular: boolean }>>([]);
-  const [plansLoading, setPlansLoading] = useState(false);
-  const [plansLoaded, setPlansLoaded] = useState(false);
-  const [plansRetryKey, setPlansRetryKey] = useState(0);
   const [paymentOptionsLoaded, setPaymentOptionsLoaded] = useState(false);
-  const [plansError, setPlansError] = useState<string | null>(null);
-  const [subscriptionCheckoutEnabled, setSubscriptionCheckoutEnabled] = useState(false);
+  const [paymentOptionsLoading, setPaymentOptionsLoading] = useState(false);
+  const [paymentOptionsError, setPaymentOptionsError] = useState<string | null>(null);
+  const [paymentOptionsRetryKey, setPaymentOptionsRetryKey] = useState(0);
   const [manualPaymentAvailable, setManualPaymentAvailable] = useState(false);
   const [zarinpalAvailable, setZarinpalAvailable] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"MANUAL" | "ZARINPAL">("MANUAL");
-  const [selectedPlanCode, setSelectedPlanCode] = useState("BASIC");
   const [sellIn7DaysOptIn, setSellIn7DaysOptIn] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
-  const [listingQuota, setListingQuota] = useState<{ isQuotaExempt?: boolean; quotas: { ordinary: { limit: number; used: number; remaining: number }; featured: { limit: number; used: number; remaining: number; durationMonths: number } } } | null>(null);
-  const [quotaLoading, setQuotaLoading] = useState(true);
-  const [quotaLoadError, setQuotaLoadError] = useState<string | null>(null);
-  const [quotaRetryKey, setQuotaRetryKey] = useState(0);
   const [featuredListing, setFeaturedListing] = useState(false);
-  const [billingPeriod, setBillingPeriod] = useState<"MONTHLY" | "YEARLY">("MONTHLY");
   const [transactionType, setTransactionType] = useState<string>(initialTransactionType);
   useEffect(() => {
-    let active = true;
-    if (!transactionType) {
-      setListingQuota(null);
-      setQuotaLoadError(null);
-      setQuotaLoading(false);
-      return () => { active = false; };
-    }
-    const demandOnly = transactionType === "WANTED" || transactionType === "SERVICE_REQUEST";
-    if (demandOnly) {
-      setListingQuota(null);
-      setQuotaLoadError(null);
-      setQuotaLoading(false);
+    if (transactionType === "WANTED" || transactionType === "SERVICE_REQUEST") {
       setFeaturedListing(false);
-      setSelectedPlanCode("BASIC");
-      setSubscriptionCheckoutEnabled(false);
-      return () => { active = false; };
     }
-
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 8_000);
-    setQuotaLoading(true);
-    setQuotaLoadError(null);
-    fetch("/api/listings/quota", { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok || !payload?.success) {
-          const error = new Error(typeof payload?.error === "string" ? payload.error : "دریافت سهمیه آگهی‌ها ناموفق بود.");
-          (error as Error & { code?: string }).code = typeof payload?.code === "string" ? payload.code : undefined;
-          throw error;
-        }
-        return payload;
-      })
-      .then((payload) => {
-        if (!active) return;
-        setListingQuota(payload);
-        if (payload.isQuotaExempt === true) {
-          setSubscriptionCheckoutEnabled(true);
-          setSelectedPlanCode("PREMIUM");
-        }
-        setQuotaLoadError(null);
-        if (payload.quotas?.featured?.remaining <= 0) setFeaturedListing(false);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setListingQuota(null);
-        const code = error instanceof Error ? (error as Error & { code?: string }).code : undefined;
-        setQuotaLoadError(
-          code === "LISTING_QUOTA_SCHEMA_UNAVAILABLE"
-            ? "زیرساخت سهمیه‌بندی آگهی هنوز در این محیط همگام نشده است؛ ثبت آگهی عرضه تا آماده‌شدن دیتابیس متوقف می‌شود."
-            : error instanceof Error && error.name === "AbortError"
-              ? "دریافت سهمیه بیش از حد طول کشید. دوباره تلاش کنید."
-              : error instanceof Error
-                ? error.message
-                : "دریافت سهمیه آگهی‌ها ناموفق بود.",
-        );
-      })
-      .finally(() => {
-        window.clearTimeout(timeoutId);
-        if (active) setQuotaLoading(false);
-      });
-    return () => {
-      active = false;
-      window.clearTimeout(timeoutId);
-      controller.abort();
-    };
-  }, [transactionType, quotaRetryKey]);
+  }, [transactionType]);
   const [submitted, setSubmitted] = useState(false);
   // P0-B: capture the created listing/request id + slug so the success
   // screen can link to it (previously discarded when mediaStatus !== PENDING).
