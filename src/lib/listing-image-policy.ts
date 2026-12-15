@@ -32,6 +32,7 @@ export async function getListingImagePolicy(userId: string): Promise<ListingImag
     if (!basicPlan?.active) return FREE_LISTING_IMAGE_POLICY;
     return {
       ...FREE_LISTING_IMAGE_POLICY,
+      planCode: "BASIC",
       monthlyOrdinaryListings: Math.max(0, Number(basicPlan.monthlyOrdinaryListings)),
       monthlyFeaturedListings: Math.max(0, Number(basicPlan.featuredCredits)),
     };
@@ -61,6 +62,7 @@ export async function getListingImagePolicy(userId: string): Promise<ListingImag
 
   return {
     ...tierPolicy,
+    planCode,
     maxListings: tierPolicy.maxListings,
     maxImages: configuredMaxImages > 0
       ? Math.min(configuredMaxImages, tierPolicy.maxImages)
