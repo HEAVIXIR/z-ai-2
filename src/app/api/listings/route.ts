@@ -633,21 +633,19 @@ export async function POST(req: Request) {
         { status: 403 },
       );
     }
-    const selectedQuotaLimit = wantsFeatured ? imagePolicy.monthlyFeaturedListings : imagePolicy.monthlyOrdinaryListings;
-    const selectedQuotaCount = wantsFeatured ? featuredQuotaCount : ordinaryQuotaCount;
+    // Every listing consumes one ordinary listing slot. A featured listing
+    // additionally consumes one featured credit (or requires a one-off top-up).
     let requiresFeaturedPayment = resolveFeaturedListingDecision({
       wantsFeatured,
       isQuotaExempt: isListingQuotaExempt,
-      featuredRemaining: Math.max(0, selectedQuotaLimit - selectedQuotaCount),
+      featuredRemaining: Math.max(0, imagePolicy.monthlyFeaturedListings - featuredQuotaCount),
     }).requiresPayment;
-    // Ordinary quota exhaustion blocks an ordinary listing. Featured quota
-    // exhaustion is a paid top-up path, not a hard rejection.
-    if (!isListingQuotaExempt && !wantsFeatured && selectedQuotaCount >= selectedQuotaLimit) {
+    if (!isListingQuotaExempt && ordinaryQuotaCount >= imagePolicy.monthlyOrdinaryListings) {
       return NextResponse.json({
         error: "سهمیه ماهانه آگهی عادی شما تکمیل شده است.",
         code: "MONTHLY_ORDINARY_QUOTA_REACHED",
-        limit: selectedQuotaLimit,
-        current: selectedQuotaCount,
+        limit: imagePolicy.monthlyOrdinaryListings,
+        current: ordinaryQuotaCount,
         periodStart: quotaPeriodStart.toISOString(),
       }, { status: 403 });
     }
@@ -1115,20 +1113,24 @@ export async function POST(req: Request) {
         const currentActiveCount = await tx.listing.count({ where: activeListingWhere });
         if (currentActiveCount >= imagePolicy.maxListings) return null;
       }
-      const currentQuotaCount = await tx.listingQuotaUsage.count({
-        where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: wantsFeatured ? "FEATURED" : "ORDINARY" },
+      const currentOrdinaryCount = await tx.listingQuotaUsage.count({
+        where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: "ORDINARY" },
       });
-      if (!isListingQuotaExempt && currentQuotaCount >= selectedQuotaLimit) {
-        if (wantsFeatured) {
-          // A concurrent listing may consume the last plan credit after the
-          // initial read. Convert this listing to the payment path atomically.
+      if (!isListingQuotaExempt && currentOrdinaryCount >= imagePolicy.monthlyOrdinaryListings) {
+        monthlyQuotaExceeded = "ORDINARY";
+        return null;
+      }
+      if (wantsFeatured && !isListingQuotaExempt) {
+        const currentFeaturedCount = await tx.listingQuotaUsage.count({
+          where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: "FEATURED" },
+        });
+        if (currentFeaturedCount >= imagePolicy.monthlyFeaturedListings) {
+          // A concurrent listing may consume the last featured credit after
+          // the initial read. Convert this listing to the paid path atomically.
           requiresFeaturedPayment = true;
           data.status = "PENDING_PAYMENT";
           data.featured = false;
           data.featuredSource = "NONE";
-        } else {
-          monthlyQuotaExceeded = "ORDINARY";
-          return null;
         }
       }
 
@@ -1179,14 +1181,23 @@ export async function POST(req: Request) {
         },
       });
 
-      // A paid featured listing consumes no subscription credit before
-      // settlement. All other listings consume quota in this transaction.
-      if (!requiresFeaturedPayment) {
+      // Every created listing consumes an ordinary slot. A featured
+      // listing also consumes a plan featured credit when available; the
+      // paid top-up consumes its featured slot only after payment settles.
+      await tx.listingQuotaUsage.create({
+        data: {
+          sellerId: user.id,
+          listingId: created.id,
+          quotaType: "ORDINARY",
+          periodStart: quotaPeriodStart,
+        },
+      });
+      if (wantsFeatured && !requiresFeaturedPayment) {
         await tx.listingQuotaUsage.create({
           data: {
             sellerId: user.id,
             listingId: created.id,
-            quotaType: wantsFeatured ? "FEATURED" : "ORDINARY",
+            quotaType: "FEATURED",
             periodStart: quotaPeriodStart,
           },
         });
