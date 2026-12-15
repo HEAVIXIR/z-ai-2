@@ -5,6 +5,7 @@ import { checkCsrf } from "@/lib/csrf";
 import { requestPayment } from "@/lib/store-zarinpal";
 import { trackError } from "@/lib/error-tracking";
 import { SUBSCRIPTION_CHECKOUT_DISABLED_MESSAGE, SUBSCRIPTION_CHECKOUT_ENABLED } from "@/lib/subscription-billing-readiness";
+import { FEATURED_LISTING_PRICE_TOMAN } from "@/lib/featured-listing-payment";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,8 +42,76 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Request body must be an object" }, { status: 400 });
     }
     const input = body as Record<string, unknown>;
-    if (Object.keys(input).some((key) => !["planCode", "billingPeriod", "listingId"].includes(key))) {
+    if (Object.keys(input).some((key) => !["planCode", "billingPeriod", "listingId", "purpose"].includes(key))) {
       return NextResponse.json({ error: "Unknown checkout field" }, { status: 400 });
+    }
+
+    const purpose = input.purpose === "FEATURED_LISTING" ? "FEATURED_LISTING" : "SUBSCRIPTION";
+    const listingId = typeof input.listingId === "string" ? input.listingId.trim() : "";
+    const idempotencyKey = req.headers.get("Idempotency-Key")?.trim() ?? "";
+    if (idempotencyKey.length < 16 || idempotencyKey.length > 128) {
+      return NextResponse.json({ error: "A valid Idempotency-Key header is required" }, { status: 400 });
+    }
+
+    if (purpose === "FEATURED_LISTING") {
+      if (!listingId || listingId.length > 128 || input.planCode !== undefined || input.billingPeriod !== undefined) {
+        return NextResponse.json({ error: "Invalid featured listing checkout" }, { status: 400 });
+      }
+      const [settings, listing, existing] = await Promise.all([
+        db.siteSettings.findUnique({ where: { id: "main" }, select: { zarinpalEnabled: true, zarinpalMerchantIdEncrypted: true } }),
+        db.listing.findFirst({ where: { id: listingId, sellerId: user.id }, select: { id: true, status: true, featured: true } }),
+        db.payment.findUnique({ where: { idempotencyKey } }),
+      ]);
+      if (!settings?.zarinpalEnabled || !settings.zarinpalMerchantIdEncrypted) {
+        return NextResponse.json({ error: "زرین‌پال هنوز توسط مدیر پیکربندی نشده است.", code: "ZARINPAL_NOT_CONFIGURED" }, { status: 503 });
+      }
+      if (!listing) return NextResponse.json({ error: "آگهی متعلق به حساب شما نیست یا یافت نشد." }, { status: 404 });
+      if (listing.status !== "PENDING_PAYMENT" || listing.featured) {
+        return NextResponse.json({ error: "این آگهی در انتظار پرداخت ویژه‌سازی نیست." }, { status: 409 });
+      }
+      const amount = BigInt(FEATURED_LISTING_PRICE_TOMAN);
+      const origin = new URL(process.env.NEXT_PUBLIC_SITE_URL || req.url).origin;
+      const startFeaturedGateway = async (paymentId: string) => {
+        const callback = new URL("/api/payments/gateway/callback", origin);
+        callback.searchParams.set("paymentId", paymentId);
+        const gateway = await requestPayment({
+          amount: Number(amount), currency: "IRT",
+          description: "ویژه‌سازی یک آگهی در هویکس",
+          callbackUrl: callback.toString(), mobile: user.mobile ?? undefined, sandboxCallback: true,
+        });
+        await db.payment.update({ where: { id: paymentId }, data: { gateway: gateway.method, providerReference: gateway.authority } });
+        return gateway;
+      };
+      if (existing) {
+        if (existing.type !== "FEATURED_LISTING" || existing.gateway === "MANUAL" ||
+          existing.userId !== user.id || existing.listingId !== listing.id || existing.amount !== amount) {
+          return NextResponse.json({ error: "Idempotency key conflict" }, { status: 409 });
+        }
+        if (existing.status === "PAID") return NextResponse.json({ ok: true, paid: true, paymentId: existing.id });
+        if (existing.status !== "PENDING") {
+          return NextResponse.json({ error: "درخواست پرداخت قبلی ناموفق بود؛ دوباره تلاش کنید.", retryable: true }, { status: 409 });
+        }
+        if (existing.providerReference) {
+          const gatewayUrl = existing.gateway === "MOCK"
+            ? buildMockCallback(origin, existing.id, existing.providerReference)
+            : `https://www.zarinpal.com/pg/StartPay/${encodeURIComponent(existing.providerReference)}`;
+          return NextResponse.json({ ok: true, paymentId: existing.id, gatewayUrl, amount: existing.amount.toString() });
+        }
+        const gateway = await startFeaturedGateway(existing.id);
+        return NextResponse.json({ ok: true, paymentId: existing.id, gatewayUrl: gateway.gatewayUrl, amount: existing.amount.toString(), currency: "IRT" });
+      }
+      const payment = await db.payment.create({ data: {
+        userId: user.id, listingId: listing.id, subscriptionId: null, planCode: null, billingPeriod: null,
+        amount, currency: "IRT", type: "FEATURED_LISTING", status: "PENDING",
+        gateway: "ZARINPAL", idempotencyKey,
+      }});
+      try {
+        const gateway = await startFeaturedGateway(payment.id);
+        return NextResponse.json({ ok: true, paymentId: payment.id, gatewayUrl: gateway.gatewayUrl, amount: amount.toString(), currency: "IRT" });
+      } catch (error) {
+        await db.payment.updateMany({ where: { id: payment.id, status: "PENDING" }, data: { status: "FAILED" } });
+        throw error;
+      }
     }
 
     const planCode = typeof input.planCode === "string" ? input.planCode.trim().toUpperCase() : "";
