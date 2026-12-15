@@ -17,7 +17,7 @@ describe("Listing wizard eight-step source contract", () => {
     expect(wizard).toContain("const [paymentOptionsLoaded, setPaymentOptionsLoaded] = useState(false);");
     const planGuard = wizard.indexOf("if (step !== 8 || plansLoaded) return;");
     const planStart = wizard.lastIndexOf("useEffect(() => {", planGuard);
-    const planEnd = wizard.indexOf("}, [step, plansLoaded]);", planGuard);
+    const planEnd = wizard.indexOf("}, [step, plansLoaded, plansRetryKey]);", planGuard);
     expect(planGuard).toBeGreaterThanOrEqual(0);
     expect(planStart).toBeGreaterThanOrEqual(0);
     expect(planEnd).toBeGreaterThan(planStart);
