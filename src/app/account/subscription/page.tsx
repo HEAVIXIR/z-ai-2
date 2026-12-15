@@ -54,8 +54,10 @@ export default function AccountSubscriptionPage() {
       if (!active) return;
       const availablePlans = (catalogue.plans ?? []) as Plan[];
       setPlans(availablePlans);
-      setCurrentPlanCode(quota.planCode ?? "BASIC");
-      const nextPlan = availablePlans.find((p) => p.code === "PRO") ??
+      const activePlanCode = quota.planCode ?? "BASIC";
+      setCurrentPlanCode(activePlanCode);
+      const nextPlan = availablePlans.find((p) => p.code === activePlanCode) ??
+        availablePlans.find((p) => p.code === "PRO") ??
         availablePlans.find((p) => p.code !== "BASIC");
       if (nextPlan) setSelectedPlanCode(nextPlan.code);
       const manual = options.methods?.manual?.available === true;
