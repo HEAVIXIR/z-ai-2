@@ -16,7 +16,7 @@ export async function GET(_req: Request, { params }: Args) {
       select: {
         id: true, listingId: true, amount: true, currency: true, status: true, planCode: true,
         billingPeriod: true, receiptUrl: true, receiptSubmittedAt: true,
-        trackingCode: true, manualCardNumberSnapshot: true, manualCardholderSnapshot: true, createdAt: true,
+        trackingCode: true, rejectionReason: true, manualCardNumberSnapshot: true, manualCardholderSnapshot: true, createdAt: true,
       },
     });
     if (!payment) return new NextResponse(null, { status: 404 });
