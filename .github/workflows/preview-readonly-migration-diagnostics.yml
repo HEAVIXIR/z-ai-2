@@ -156,20 +156,20 @@ jobs:
             ('SellIn7DaysApplication.attributeValues', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SellIn7DaysApplication' AND column_name='attributeValues' AND data_type='jsonb' AND is_nullable='YES')),
             ('SellIn7DaysApplication.listingId', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SellIn7DaysApplication' AND column_name='listingId' AND data_type='text' AND is_nullable='YES')),
             ('SellIn7DaysApplication.mediaAssetIds', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SellIn7DaysApplication' AND column_name='mediaAssetIds' AND data_type='jsonb' AND is_nullable='YES')),
-            ('SellIn7DaysUploadGrant table', to_regclass('public.\\"SellIn7DaysUploadGrant\\"') IS NOT NULL),
+            ('SellIn7DaysUploadGrant table', to_regclass('public.\"SellIn7DaysUploadGrant\\"') IS NOT NULL),
             ('SubscriptionPlan.monthlyOrdinaryListings', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SubscriptionPlan' AND column_name='monthlyOrdinaryListings')),
             ('Listing.featuredUntil', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name='featuredUntil')),
             ('Listing.featuredSource', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name='featuredSource')),
-            ('ListingQuotaUsage table', to_regclass('public.\\"ListingQuotaUsage\\"') IS NOT NULL),
-            ('HomepageLayoutSettings table', to_regclass('public.\\"HomepageLayoutSettings\\"') IS NOT NULL),
+            ('ListingQuotaUsage table', to_regclass('public.\"ListingQuotaUsage\\"') IS NOT NULL),
+            ('HomepageLayoutSettings table', to_regclass('public.\"HomepageLayoutSettings\\"') IS NOT NULL),
             ('Auction.visibility', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Auction' AND column_name='visibility')),
             ('Auction.sealedBids', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Auction' AND column_name='sealedBids')),
-            ('AuctionInvite table', to_regclass('public.\\"AuctionInvite\\"') IS NOT NULL)
+            ('AuctionInvite table', to_regclass('public.\"AuctionInvite\\"') IS NOT NULL)
           ) AS markers(marker,present) ORDER BY marker"
           echo "### App Preview subscription plans and current-month listings (read-only)"
-          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT \"code\", \"monthlyOrdinaryListings\", \"featuredCredits\" FROM public.\\"SubscriptionPlan\\" ORDER BY \"code\"" 2>/dev/null || psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT \"code\", \"featuredCredits\" FROM public.\\"SubscriptionPlan\\" ORDER BY \"code\""
-          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT count(*) FILTER (WHERE \"featured\"=true) AS featured_listings, count(*) FILTER (WHERE \"featured\"=false AND \"sellerId\" IS NOT NULL AND \"createdAt\" >= date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS current_month_ordinary_listings, count(*) FILTER (WHERE \"featured\"=true AND \"featuredSource\" IS DISTINCT FROM 'ADMIN') AS featured_without_admin_source FROM public.\\"Listing\\""
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT \"code\", \"monthlyOrdinaryListings\", \"featuredCredits\" FROM public.\"SubscriptionPlan\\" ORDER BY \"code\"" 2>/dev/null || psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT \"code\", \"featuredCredits\" FROM public.\"SubscriptionPlan\\" ORDER BY \"code\""
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT count(*) FILTER (WHERE \"featured\"=true) AS featured_listings, count(*) FILTER (WHERE \"featured\"=false AND \"sellerId\" IS NOT NULL AND \"createdAt\" >= date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS current_month_ordinary_listings, count(*) FILTER (WHERE \"featured\"=true AND \"featuredSource\" IS DISTINCT FROM 'ADMIN') AS featured_without_admin_source FROM public.\"Listing\\""
           echo "### App Preview Auction dependency tables (read-only)"
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('Auction','User','Company') ORDER BY table_name"
-                    echo "### Repository-independent diagnostic complete"
+          echo "### Repository-independent diagnostic complete"
           echo "PASS: read-only diagnostics completed. No DDL, DML, Prisma migration, deployment, or Production connection was invoked."
