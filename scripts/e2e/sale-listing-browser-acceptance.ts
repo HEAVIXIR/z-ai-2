@@ -706,6 +706,8 @@ async function main(): Promise<void> {
       sellerName: "Browser E2E Seller",
       sellerPhone: "09120000001",
       featured: false,
+      // The visible Chromium flow accepted the required terms on Step 7.
+      termsAccepted: true,
       __idempotencyKey: idempotencyKey,
     };
     const created = await browserFetch(buyerBrowser.page, {
