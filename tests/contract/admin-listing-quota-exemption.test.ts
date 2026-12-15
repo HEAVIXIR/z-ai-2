@@ -37,7 +37,7 @@ describe("verified owner/admin listing entitlement", () => {
     expect(quotaRoute).toContain("unlimited: isQuotaExempt");
     expect(wizard).toContain('fetch("/api/listings/quota"');
     expect(wizard).toContain('fetch("/api/subscription-plans"');
-    expect(wizard).toContain("دسترسی مالک و مدیر");
+    expect(wizard).not.toContain("دسترسی مالک و مدیر");
     expect(wizard).not.toContain("حساب مالک برای ثبت آگهی پایه");
     expect(wizard).not.toContain("ثبت آگهی ویژه بدون محدودیت");
   });
