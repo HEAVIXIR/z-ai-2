@@ -13,6 +13,7 @@ on:
       - src/app/api/listings/route.ts
       - src/app/api/media/staging/route.ts
       - src/app/api/admin/listings/**
+      - src/app/admin/listings/**
       - src/lib/media-service.ts
       - src/components/listings/**
       - prisma/schema.prisma
@@ -31,6 +32,7 @@ on:
       - src/app/api/listings/route.ts
       - src/app/api/media/staging/route.ts
       - src/app/api/admin/listings/**
+      - src/app/admin/listings/**
       - src/lib/media-service.ts
       - src/components/listings/**
       - prisma/schema.prisma
@@ -49,10 +51,11 @@ jobs:
   sale-listing-browser-e2e:
     if: >-
       (github.event_name == 'pull_request' &&
-       contains(fromJSON('["test/sale-listing-browser-acceptance-2026-12-13","test/sale-listing-steps-5-8-acceptance-2026-12-14","fix/e2e-wanted-sale-browser-acceptance-2026-12-15"]'), github.event.pull_request.head.ref) &&
+       contains(fromJSON('["test/sale-listing-browser-acceptance-2026-12-13","test/sale-listing-steps-5-8-acceptance-2026-12-14","fix/e2e-wanted-sale-browser-acceptance-2026-12-15","feat/listing-edit-wizard-8-steps"]'), github.event.pull_request.head.ref) &&
        github.event.pull_request.base.ref == 'integration/preview-readiness-workerd-2026-11-15') ||
       github.ref == 'refs/heads/test/sale-listing-browser-acceptance-2026-12-13' ||
       github.ref == 'refs/heads/test/sale-listing-steps-5-8-acceptance-2026-12-14' ||
+      github.ref == 'refs/heads/feat/listing-edit-wizard-8-steps' ||
       github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
     environment: b2-media-isolated-test
     runs-on: ubuntu-24.04
