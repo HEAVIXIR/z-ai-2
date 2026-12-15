@@ -21,6 +21,11 @@ on:
         required: true
         default: false
         type: boolean
+      seed_machine_taxonomy:
+        description: "Apply the canonical machine taxonomy to isolated Preview only"
+        required: true
+        default: false
+        type: boolean
       seed_iran_locations:
         description: "Seed the owner-approved Iran country/province/city dataset into isolated Preview"
         required: true
