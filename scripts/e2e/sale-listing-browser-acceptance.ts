@@ -1023,6 +1023,25 @@ async function main(): Promise<void> {
       { waitUntil: "domcontentloaded" },
     );
     assert.ok(editPageResponse && editPageResponse.status() < 400, "admin listing edit route must respond successfully");
+    const editFormReady = await adminBrowser.page.evaluate<null, boolean>(
+      `(async () => {
+        const deadline = Date.now() + 15000;
+        while (Date.now() < deadline) {
+          const body = document.body?.innerText ?? "";
+          const titleControl = document.querySelector('[data-testid="listing-edit-title"]');
+          const firstStep = document.querySelector('[data-testid="listing-edit-step-1"]');
+          if (body.includes("ویرایش آگهی") && titleControl && firstStep) return true;
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        return false;
+      })()`,
+      null,
+    );
+    assert.equal(
+      editFormReady,
+      true,
+      `admin edit form did not hydrate after route load; url=${adminBrowser.page.url()}; body=${await adminBrowser.page.evaluate<null, string>("document.body?.innerText ?? ''", null)}`,
+    );
     const editPageState = await adminBrowser.page.evaluate<null, { body: string; titleValue: string | null }>(
       `(() => {
         const expectedTitle = ${JSON.stringify(listingTitle)};
