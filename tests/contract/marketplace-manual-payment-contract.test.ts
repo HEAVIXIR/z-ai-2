@@ -36,6 +36,13 @@ describe("Marketplace manual subscription payment contract", () => {
     expect(source).toContain("updateMany");
   });
 
+  it("keeps the manual receipt upload page reachable from payment history", () => {
+    const source = read("src/app/account/payments/page.tsx");
+    expect(source).toContain("/account/payments/manual/");
+    expect(source).toContain('payment.gateway === "MANUAL" && payment.type === "SUBSCRIPTION"');
+    expect(source).toContain("در انتظار بررسی رسید");
+  });
+
   it("requires a submitted receipt and payment.manage before manual settlement", () => {
     const source = read("src/app/api/admin/payments/[id]/review/route.ts");
     expect(source).toContain('hasPermission(admin.id, "payment.manage")');
