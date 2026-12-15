@@ -663,6 +663,9 @@ model BuyRequest {
   viewCount   Int      @default(0)
   requesterName  String?
   requesterPhone String?
+  // Versioned legal consent for demand-side posts.
+  termsAcceptedAt DateTime?
+  termsVersion String?
   adminNotes  String?
   publishedAt DateTime? @default(now())
   expiresAt   DateTime?
