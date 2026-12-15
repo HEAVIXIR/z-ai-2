@@ -170,7 +170,6 @@ export default function NewListingWizard({
       setQuotaLoadError(null);
       setQuotaLoading(false);
       setFeaturedListing(false);
-      setSelectedPlanCode("BASIC");
       return () => { active = false; };
     }
 
@@ -2454,7 +2453,7 @@ export default function NewListingWizard({
                       ) : (
                         <Upload className="h-4 w-4" />
                       )}
-                      {submitting ? (!isDemandSubmission && selectedPlanCode !== "BASIC" ? "در حال ثبت و انتقال به پرداخت..." : "در حال ثبت...") : (!isDemandSubmission && selectedPlanCode !== "BASIC" ? "ثبت آگهی و پرداخت اشتراک" : listingQuota?.isQuotaExempt ? "ثبت نهایی آگهی بدون محدودیت" : "ثبت نهایی آگهی رایگان")}
+                      {submitting ? "در حال ثبت آگهی..." : isDemandSubmission ? "ثبت درخواست" : featuredListing && !listingQuota?.isQuotaExempt && (listingQuota?.quotas.featured.remaining ?? 0) <= 0 ? "ثبت آگهی و پرداخت ویژه‌سازی" : listingQuota?.isQuotaExempt ? "ثبت نهایی آگهی بدون محدودیت" : "ثبت نهایی آگهی"}
                     </button>
                   )}
                 </div>
