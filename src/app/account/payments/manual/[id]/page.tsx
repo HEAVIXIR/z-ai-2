@@ -7,7 +7,7 @@ import { ArrowRight, CheckCircle2, Copy, CreditCard, Loader2, UploadCloud } from
 
 type Payload = {
   ok: boolean;
-  payment: { id: string; listingId: string | null; amount: string; currency: string; status: string; planCode: string | null; billingPeriod: string | null; receiptUrl: string | null; receiptSubmittedAt: string | null; trackingCode: string | null; rejectionReason: string | null };
+  payment: { id: string; listingId: string | null; type: string; amount: string; currency: string; status: string; planCode: string | null; billingPeriod: string | null; receiptUrl: string | null; receiptSubmittedAt: string | null; trackingCode: string | null; rejectionReason: string | null };
   card: { number: string | null; holder: string | null } | null;
 };
 
@@ -53,8 +53,8 @@ export default function ManualPaymentPage() {
       <div className="mx-auto max-w-2xl space-y-5">
         <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm text-white/60"><ArrowRight className="h-4 w-4" /> داشبورد</Link>
         <section className="rounded-3xl border border-white/10 bg-[#111] p-6 sm:p-8">
-          <h1 className="text-2xl font-black">پرداخت اشتراک با کارت‌به‌کارت</h1>
-          <p className="mt-2 text-sm text-white/55">مبلغ واریزی باید دقیقاً با مبلغ زیر برابر باشد.</p>
+          <h1 className="text-2xl font-black">{data.payment.type === "FEATURED_LISTING" ? "ویژه‌سازی آگهی با کارت‌به‌کارت" : "پرداخت اشتراک با کارت‌به‌کارت"}</h1>
+          <p className="mt-2 text-sm text-white/55">{data.payment.type === "FEATURED_LISTING" ? "این پرداخت فقط برای ویژه‌سازی همین آگهی است؛ مبلغ واریزی باید دقیقاً با مبلغ زیر برابر باشد." : "مبلغ واریزی باید دقیقاً با مبلغ زیر برابر باشد."}</p>
           <div className="mt-6 rounded-2xl border border-orange-500/30 bg-orange-500/[0.06] p-5">
             <div className="text-xs text-white/50">مبلغ قابل پرداخت</div>
             <div className="mt-1 text-3xl font-black text-orange-300">{Number(data.payment.amount).toLocaleString("fa-IR")} تومان</div>
