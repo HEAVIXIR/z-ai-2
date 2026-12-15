@@ -27,7 +27,7 @@ describe("Marketplace subscription checkout server-side pricing contract", () =>
     const source = read("src/app/api/payments/create/route.ts");
     const catalogue = read("src/app/api/subscription-plans/route.ts");
     const gate = source.indexOf("if (!SUBSCRIPTION_CHECKOUT_ENABLED)");
-    expect(readiness).toContain("SUBSCRIPTION_CHECKOUT_ENABLED = false");
+    expect(readiness).toContain("SUBSCRIPTION_CHECKOUT_ENABLED = true");
     expect(source).toContain("SUBSCRIPTION_CHECKOUT_DISABLED");
     expect(gate).toBeGreaterThan(-1);
     expect(gate).toBeLessThan(source.indexOf("db.subscriptionPlan.findFirst"));
