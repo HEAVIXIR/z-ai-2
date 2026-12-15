@@ -59,9 +59,7 @@ export async function POST(req: Request) {
     if (listing.featured && !listing.featuredUntil) {
       return NextResponse.json({ error: "این آگهی قبلاً ویژه شده و در انتظار انتشار یا بررسی است." }, { status: 409 });
     }
-    if (!settings?.zarinpalEnabled || !settings.zarinpalMerchantIdEncrypted) {
-      return NextResponse.json({ error: "زرین‌پال هنوز توسط مدیر پیکربندی نشده است.", code: "ZARINPAL_NOT_CONFIGURED" }, { status: 503 });
-    }
+
 
     const origin = new URL(process.env.NEXT_PUBLIC_SITE_URL || req.url).origin;
     const startGateway = async (paymentId: string) => {
@@ -99,6 +97,9 @@ export async function POST(req: Request) {
           : `https://www.zarinpal.com/pg/StartPay/${encodeURIComponent(prior.providerReference)}`;
         return NextResponse.json({ ok: true, paymentId: prior.id, gatewayUrl, amount: prior.amount.toString(), currency: "IRT" });
       }
+      if (!settings?.zarinpalEnabled || !settings.zarinpalMerchantIdEncrypted) {
+        return NextResponse.json({ error: "زرین‌پال هنوز توسط مدیر پیکربندی نشده است.", code: "ZARINPAL_NOT_CONFIGURED" }, { status: 503 });
+      }
       const gateway = await startGateway(prior.id);
       return NextResponse.json({ ok: true, paymentId: prior.id, gatewayUrl: gateway.gatewayUrl, amount: prior.amount.toString(), currency: "IRT" });
     }
@@ -113,6 +114,10 @@ export async function POST(req: Request) {
         }
       }
       return NextResponse.json({ error: "برای این آگهی یک پرداخت ویژه در انتظار تکمیل است؛ ابتدا همان پرداخت را تعیین تکلیف کنید." }, { status: 409 });
+    }
+
+    if (!settings?.zarinpalEnabled || !settings.zarinpalMerchantIdEncrypted) {
+      return NextResponse.json({ error: "زرین‌پال هنوز توسط مدیر پیکربندی نشده است.", code: "ZARINPAL_NOT_CONFIGURED" }, { status: 503 });
     }
 
     const payment = await db.$transaction(async (tx) => {
