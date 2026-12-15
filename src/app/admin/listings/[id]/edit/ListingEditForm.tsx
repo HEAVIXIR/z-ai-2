@@ -856,6 +856,7 @@ export default function ListingEditForm({
               <button
                 key={label}
                 type="button"
+                data-testid={`listing-edit-step-${number}`}
                 onClick={() => setEditStep(number)}
                 aria-current={active ? "step" : undefined}
                 className={`flex min-h-[58px] items-center gap-2 rounded-xl border px-2 py-2 text-right text-[11px] font-bold transition ${active ? "border-[#F58220] bg-[#F58220]/10 text-[#B45309]" : "border-zinc-200 bg-white text-zinc-500 hover:border-zinc-300 hover:bg-zinc-50"}`}
@@ -878,6 +879,7 @@ export default function ListingEditForm({
               <div>
                 <label className={labelCls}>عنوان آگهی *</label>
                 <input
+                  data-testid="listing-edit-title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   className={inputCls}
@@ -887,6 +889,7 @@ export default function ListingEditForm({
               <div>
                 <label className={labelCls}>خلاصه (کوتاه)</label>
                 <input
+                  data-testid="listing-edit-short-desc"
                   value={shortDesc}
                   onChange={(e) => setShortDesc(e.target.value)}
                   className={inputCls}
@@ -1546,6 +1549,7 @@ export default function ListingEditForm({
           {/* Save button (sticky) */}
           <div hidden={editStep !== 8} className="sticky bottom-4 z-10">
             <button
+              data-testid="listing-edit-save"
               onClick={save}
               disabled={saving}
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#F58220] px-5 py-3 text-sm font-black text-white shadow-lg transition hover:bg-[#ff8c38] disabled:opacity-50"
