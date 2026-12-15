@@ -2185,14 +2185,108 @@ export default function NewListingWizard({
                   </div>
                 )}
 
-                {/* ───── STEP 8: PER-LISTING PROMOTION PAYMENT ───── */}
+                {/* ───── STEP 8: SUBSCRIPTION ENTITLEMENTS + LISTING PROMOTION ───── */}
                 {step === 8 && (
                   <div>
                     <SectionTitle
                       icon={<ShieldCheck className="h-5 w-5" />}
-                      title="نوع نمایش همین آگهی"
-                      subtitle="ثبت آگهی پایه رایگان است؛ اگر بخواهید فقط همین آگهی را ویژه کنید، یک‌بار هزینهٔ ویژه‌سازی را می‌پردازید."
+                      title="اشتراک و نوع نمایش آگهی"
+                      subtitle="سهمیهٔ آگهی عادی و ویژه بر اساس اشتراک فعال شما محاسبه می‌شود؛ پرداخت ویژه‌سازی فقط برای سهمیهٔ ویژهٔ مازاد است."
                     />
+
+                    <div className="mt-5">
+                      <div className="mb-3 flex items-center justify-between gap-3">
+                        <p className="text-sm font-bold text-white">طرح‌های اشتراک هویکس</p>
+                        {listingQuota && (
+                          <span className="rounded-full border border-[#F58220]/30 bg-[#F58220]/10 px-3 py-1 text-[11px] font-bold text-[#F5A15D]">
+                            طرح فعلی: {subscriptionPlans.find((plan) => plan.code === listingQuota.planCode)?.nameFa ?? listingQuota.planCode}
+                          </span>
+                        )}
+                      </div>
+
+                      {planCatalogLoading && (
+                        <p className="flex items-center gap-2 text-xs text-white/55">
+                          <Loader2 className="h-4 w-4 animate-spin" /> در حال بارگذاری طرح‌های اشتراک…
+                        </p>
+                      )}
+                      {planCatalogError && (
+                        <div className="mb-3 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3" role="alert">
+                          <p className="text-xs leading-6 text-amber-100">{planCatalogError}</p>
+                          <button
+                            type="button"
+                            onClick={() => setPlanCatalogRetryKey((current) => current + 1)}
+                            disabled={planCatalogLoading}
+                            className="mt-2 rounded-lg border border-amber-300/30 px-3 py-1.5 text-xs font-bold text-amber-100 disabled:opacity-50"
+                          >
+                            بارگذاری دوباره طرح‌ها
+                          </button>
+                        </div>
+                      )}
+
+                      {subscriptionPlans.length > 0 && (
+                        <div className="grid gap-3 md:grid-cols-3">
+                          {subscriptionPlans.map((plan) => {
+                            const current = plan.code === listingQuota?.planCode;
+                            return (
+                              <div
+                                key={plan.id}
+                                className={`rounded-2xl border p-4 ${current ? "border-[#F58220] bg-[#F58220]/[0.07]" : "border-white/10 bg-black/20"}`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-sm font-black text-white">{plan.nameFa}</span>
+                                  {current && <span className="text-[10px] font-bold text-[#F5A15D]">اشتراک فعلی</span>}
+                                </div>
+                                <p className="mt-2 text-lg font-black text-white">
+                                  {Number(plan.priceMonthly) === 0 ? "رایگان" : formatFullPrice(Number(plan.priceMonthly))}
+                                  {Number(plan.priceMonthly) > 0 && <span className="mr-1 text-[10px] font-normal text-white/45">ماهانه</span>}
+                                </p>
+                                <div className="mt-3 space-y-1.5 text-[11px] leading-5 text-white/55">
+                                  <p>آگهی عادی ماهانه: <b className="text-white/80">{toFa(plan.monthlyOrdinaryListings)}</b></p>
+                                  <p>سهمیه آگهی ویژه: <b className="text-white/80">{toFa(plan.featuredCredits)}</b></p>
+                                  <p>حداکثر آگهی فعال: <b className="text-white/80">{toFa(plan.maxListings)}</b></p>
+                                  <p>تصویر برای هر آگهی: <b className="text-white/80">{toFa(plan.maxImages)}</b></p>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-bold text-white">وضعیت سهمیهٔ این ماه</p>
+                        {quotaLoading && <span className="flex items-center gap-1 text-[11px] text-white/50"><Loader2 className="h-3.5 w-3.5 animate-spin" /> در حال دریافت</span>}
+                      </div>
+                      {listingQuota && (
+                        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                          <div className="rounded-xl bg-black/25 p-3">
+                            <p className="text-[11px] text-white/50">آگهی عادی</p>
+                            <p className="mt-1 text-base font-black text-white">{toFa(listingQuota.quotas.ordinary.used)} از {toFa(listingQuota.quotas.ordinary.limit)}</p>
+                            <p className="mt-1 text-[10px] text-white/40">باقی‌مانده: {toFa(listingQuota.quotas.ordinary.remaining)}</p>
+                          </div>
+                          <div className="rounded-xl bg-black/25 p-3">
+                            <p className="text-[11px] text-white/50">آگهی ویژه</p>
+                            <p className="mt-1 text-base font-black text-white">{toFa(listingQuota.quotas.featured.used)} از {toFa(listingQuota.quotas.featured.limit)}</p>
+                            <p className="mt-1 text-[10px] text-white/40">باقی‌مانده: {toFa(listingQuota.quotas.featured.remaining)}</p>
+                          </div>
+                        </div>
+                      )}
+                      {quotaError && (
+                        <div className="mt-3" role="alert">
+                          <p className="text-xs leading-6 text-amber-100">{quotaError}</p>
+                          <button
+                            type="button"
+                            onClick={() => setQuotaRetryKey((current) => current + 1)}
+                            disabled={quotaLoading}
+                            className="mt-2 rounded-lg border border-amber-300/30 px-3 py-1.5 text-xs font-bold text-amber-100 disabled:opacity-50"
+                          >
+                            دریافت دوباره سهمیه
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
                     <div className="mt-5 grid gap-3 md:grid-cols-2">
                       <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition ${!featuredListing ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10 bg-black/20 hover:border-white/25"}`}>
                         <input
@@ -2206,7 +2300,7 @@ export default function NewListingWizard({
                         <span>
                           <span className="block text-sm font-black text-white">آگهی پایه</span>
                           <span className="mt-1 block text-lg font-black text-emerald-300">رایگان</span>
-                          <span className="mt-1 block text-xs leading-6 text-white/50">آگهی با امکانات پایه ثبت می‌شود و پس از بررسی منتشر خواهد شد.</span>
+                          <span className="mt-1 block text-xs leading-6 text-white/50">ثبت آگهی پایه از سهمیه عادی اشتراک شما استفاده می‌کند.</span>
                         </span>
                       </label>
 
@@ -2222,8 +2316,19 @@ export default function NewListingWizard({
                           />
                           <span>
                             <span className="block text-sm font-black text-white">ویژه‌سازی همین آگهی</span>
-                            <span className="mt-1 block text-lg font-black text-[#F5A15D]">{formatFullPrice(100_000)}</span>
-                            <span className="mt-1 block text-xs leading-6 text-white/50">پرداخت یک‌باره فقط برای همین آگهی؛ مدت نمایش ویژه یک ماه است. این گزینه اشتراک ماهانهٔ حساب کاربری نیست.</span>
+                            {quotaLoading || !listingQuota ? (
+                              <span className="mt-1 block text-xs text-white/50">در حال بررسی سهمیهٔ ویژه…</span>
+                            ) : hasFeaturedCredit ? (
+                              <>
+                                <span className="mt-1 block text-lg font-black text-emerald-300">بدون پرداخت اضافه</span>
+                                <span className="mt-1 block text-xs leading-6 text-white/50">یک اعتبار از سهمیهٔ ویژهٔ اشتراک شما مصرف می‌شود.</span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="mt-1 block text-lg font-black text-[#F5A15D]">{formatFullPrice(100_000)}</span>
+                                <span className="mt-1 block text-xs leading-6 text-white/50">سهمیهٔ ویژهٔ این ماه تمام شده؛ با پرداخت یک‌باره، یک اعتبار ویژهٔ مازاد برای همین آگهی خریداری می‌شود.</span>
+                              </>
+                            )}
                           </span>
                         </label>
                       )}
@@ -2231,14 +2336,14 @@ export default function NewListingWizard({
 
                     {isDemandSubmission && (
                       <p className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-xs leading-6 text-white/55">
-                        درخواست خرید و درخواست خدمت رایگان ثبت می‌شوند و گزینهٔ ویژه‌سازی آگهی برای آن‌ها کاربرد ندارد.
+                        درخواست خرید و درخواست خدمت رایگان ثبت می‌شوند و گزینهٔ ویژه‌سازی برای آن‌ها کاربرد ندارد.
                       </p>
                     )}
 
-                    {!isDemandSubmission && featuredListing && (
+                    {!isDemandSubmission && featuredListing && listingQuota && !hasFeaturedCredit && (
                       <div className="mt-5 rounded-2xl border border-white/10 bg-black/20 p-4">
-                        <p className="text-sm font-bold text-white">روش پرداخت ویژه‌سازی</p>
-                        <p className="mt-1 text-xs leading-6 text-white/45">مبلغ نهایی از سمت سرور و به‌صورت ثابت برای همین آگهی محاسبه می‌شود.</p>
+                        <p className="text-sm font-bold text-white">پرداخت سهمیهٔ ویژهٔ مازاد</p>
+                        <p className="mt-1 text-xs leading-6 text-white/45">مبلغ ثابت ۱۰۰ هزار تومان است؛ پس از تأیید پرداخت، همین آگهی ویژه می‌شود و یک اعتبار خریداری‌شده در سهمیهٔ ماهانه ثبت خواهد شد.</p>
 
                         {paymentOptionsLoading && (
                           <p className="mt-4 flex items-center gap-2 text-xs text-white/60">
