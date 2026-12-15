@@ -813,6 +813,7 @@ export default function ListingEditForm({
             <ExternalLink className="h-3.5 w-3.5" /> مشاهده در سایت
           </Link>
           <button
+            type="button"
             onClick={extend}
             disabled={extending}
             className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold text-blue-700 transition hover:bg-blue-100 disabled:opacity-50"
@@ -974,6 +975,7 @@ export default function ListingEditForm({
                     {brandResults.map((b) => (
                       <button
                         key={b.id}
+                        type="button"
                         onClick={() => pickBrand(b)}
                         className="flex w-full items-center justify-between px-3 py-2 text-right text-sm transition hover:bg-[#F58220]/5"
                       >
@@ -1338,6 +1340,7 @@ export default function ListingEditForm({
                     <div className="flex gap-1">
                       {!img.isPrimary && (
                         <button
+                          type="button"
                           onClick={() => setPrimary(img.id)}
                           className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-[#F58220]"
                           title="تنظیم به‌عنوان اصلی"
@@ -1346,6 +1349,7 @@ export default function ListingEditForm({
                         </button>
                       )}
                       <button
+                        type="button"
                         onClick={() => removeImage(img.id)}
                         className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-red-500"
                         title="حذف"
@@ -1355,6 +1359,7 @@ export default function ListingEditForm({
                     </div>
                     <div className="flex gap-1">
                       <button
+                        type="button"
                         onClick={() => moveImage(img.id, -1)}
                         disabled={idx === 0}
                         className="rounded bg-white/90 px-2 py-0.5 text-[10px] font-bold text-zinc-700 disabled:opacity-30"
@@ -1363,6 +1368,7 @@ export default function ListingEditForm({
                         →
                       </button>
                       <button
+                        type="button"
                         onClick={() => moveImage(img.id, 1)}
                         disabled={idx === images.length - 1}
                         className="rounded bg-white/90 px-2 py-0.5 text-[10px] font-bold text-zinc-700 disabled:opacity-30"
