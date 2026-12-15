@@ -851,6 +851,25 @@ async function main(): Promise<void> {
     assert.equal(published?.status, "PUBLISHED", "admin moderation must persist PUBLISHED status");
     assert.ok(published?.publishedAt, "published listing must have a publication timestamp");
 
+    // ── 13. Verify the admin edit page renders the saved listing ──
+    const editPageResponse = await adminBrowser.page.goto(
+      `${baseUrl}/admin/listings/${encodeURIComponent(listingId)}/edit`,
+      { waitUntil: "domcontentloaded" },
+    );
+    assert.ok(editPageResponse && editPageResponse.status() < 400, "admin listing edit route must respond successfully");
+    const editPageState = await adminBrowser.page.evaluate<null, { body: string; titleValue: string | null }>(
+      `(() => {
+        const expectedTitle = ${JSON.stringify(listingTitle)};
+        const body = document.body?.innerText ?? "";
+        const controls = Array.from(document.querySelectorAll("input,textarea"));
+        const titleControl = controls.find((element) => "value" in element && String(element.value) === expectedTitle);
+        return { body: body.slice(0, 1800), titleValue: titleControl ? String(titleControl.value) : null };
+      })()`,
+      null,
+    );
+    assert.ok(editPageState.body.includes("ویرایش آگهی"), `admin edit page did not render its form: ${editPageState.body}`);
+    assert.equal(editPageState.titleValue, listingTitle, "admin edit form must load the persisted listing title");
+
     // Verify published listing IS visible to anonymous users.
     const publicListAfter = await browserFetch(publicBrowser.page, { path: "/api/listings?limit=100" });
     assert.equal(publicListAfter.status, 200, "anonymous public feed must remain available after moderation");
