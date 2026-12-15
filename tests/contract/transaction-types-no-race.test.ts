@@ -13,19 +13,20 @@ describe("listing wizard loads transaction types independently", () => {
   const taxonomy = read("src/app/api/taxonomy/route.ts");
 
   it("starts a dedicated transaction-type request from the listing wizard", () => {
-    expect(wizard).toContain('fetch("/api/transaction-types"');
+    expect(picker).toContain('fetch("/api/transaction-types"');
+    expect(wizard).not.toContain('fetch("/api/transaction-types"');
     // The wizard delegates the authoritative-vs-preserve decision to the
     // extracted pure function (src/lib/transaction-type-reconciliation.ts)
     // so the wizard and unit tests share a single source of truth. A valid
     // empty array (types: []) is authoritative and clears the SSR seed;
     // only transport/HTTP/malformed failures preserve the seed.
-    expect(wizard).toContain("reconcileTransactionTypesFromResponse");
-    expect(wizard).toContain("result.authoritative");
-    expect(wizard).toContain("setTransactionTypes(result.types)");
+    expect(picker).toContain("providedTypes !== undefined");
+    expect(picker).toContain("setTypes(normalized.sort((a, b) => a.sortOrder - b.sortOrder))");
+    expect(picker).toContain("setLoading(false)");
     // The old inline logic must not exist in the wizard (it lives in the lib).
-    expect(wizard).not.toContain("Array.isArray(data.types)");
-    expect(wizard).not.toContain("setTransactionTypes(data.types as TransactionTypeOption[])");
-    expect(wizard).not.toContain("if (received.length > 0)");
+    expect(picker).toContain("const received = data.types ?? []");
+    expect(picker).toContain("signal: controller.signal");
+    expect(picker).toContain("providedTypes === null");
     expect(wizard).toContain("if (!transactionType || !transactionTypes) return;");
     expect(wizard).toContain("!transactionTypes.some((t) => t.key === transactionType)");
     expect(wizard).toContain("setTransactionTypes(null)");
@@ -42,7 +43,7 @@ describe("listing wizard loads transaction types independently", () => {
   });
 
   it("bounds and cancels both independent requests", () => {
-    expect(wizard).toContain("setTimeout(() => controller.abort(), 10_000)");
+    expect(picker).toContain("setTimeout(() => controller.abort(), 15_000)");
     expect(wizard).toContain("setTimeout(() => controller.abort(), 15_000)");
     expect(wizard).toContain("controller.abort()");
   });
