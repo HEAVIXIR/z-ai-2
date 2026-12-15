@@ -166,6 +166,17 @@ const STATUS_OPTIONS: { value: string; label: string }[] = [
   { value: "PAUSED", label: "متوقفشده" },
 ];
 
+const EDIT_STEP_LABELS = [
+  "معامله و قیمت",
+  "دسته‌بندی",
+  "اطلاعات اصلی",
+  "مشخصات فنی",
+  "موقعیت",
+  "جزئیات تکمیلی",
+  "تصاویر و تماس",
+  "وضعیت و ذخیره",
+];
+
 const CONDITIONS: Record<string, string> = {
   NEW: "نو",
   USED: "کارکرده",
@@ -283,6 +294,7 @@ export default function ListingEditForm({
   const [extending, setExtending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [editStep, setEditStep] = useState(1);
 
   // ── Bootstrap: load taxonomy, transaction types, locations ──
   useEffect(() => {
@@ -832,16 +844,42 @@ export default function ListingEditForm({
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
+        <p className="mb-3 text-xs leading-6 text-zinc-500">
+          اطلاعات قبلی آگهی از ابتدا بارگذاری شده‌اند؛ فیلدهای خالی را می‌توانید تکمیل کنید. تغییرات در مرحلهٔ هشتم ذخیره می‌شوند.
+        </p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+          {EDIT_STEP_LABELS.map((label, index) => {
+            const number = index + 1;
+            const active = editStep === number;
+            return (
+              <button
+                key={label}
+                type="button"
+                data-testid={`listing-edit-step-${number}`}
+                onClick={() => setEditStep(number)}
+                aria-current={active ? "step" : undefined}
+                className={`flex min-h-[58px] items-center gap-2 rounded-xl border px-2 py-2 text-right text-[11px] font-bold transition ${active ? "border-[#F58220] bg-[#F58220]/10 text-[#B45309]" : "border-zinc-200 bg-white text-zinc-500 hover:border-zinc-300 hover:bg-zinc-50"}`}
+              >
+                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] ${active ? "bg-[#F58220] text-white" : "bg-zinc-100 text-zinc-500"}`}>{number.toLocaleString("fa-IR")}</span>
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <div className={`grid gap-6 ${editStep === 7 || editStep === 8 ? "lg:grid-cols-3" : "grid-cols-1"}`}>
         {/* Main column */}
-        <div className="space-y-6 lg:col-span-2">
+        <div className={`space-y-6 ${editStep === 7 || editStep === 8 ? "lg:col-span-2" : ""} ${editStep === 8 ? "hidden" : ""}`}>
           {/* Basic info */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+          <section hidden={editStep !== 3} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
             <h2 className="mb-4 text-sm font-black text-zinc-900">اطلاعات اصلی</h2>
             <div className="space-y-4">
               <div>
                 <label className={labelCls}>عنوان آگهی *</label>
                 <input
+                  data-testid="listing-edit-title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   className={inputCls}
@@ -851,6 +889,7 @@ export default function ListingEditForm({
               <div>
                 <label className={labelCls}>خلاصه (کوتاه)</label>
                 <input
+                  data-testid="listing-edit-short-desc"
                   value={shortDesc}
                   onChange={(e) => setShortDesc(e.target.value)}
                   className={inputCls}
@@ -871,7 +910,7 @@ export default function ListingEditForm({
           </section>
 
           {/* Taxonomy */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+          <section hidden={editStep !== 2} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
             <h2 className="mb-4 text-sm font-black text-zinc-900">دسته‌بندی و برند</h2>
             <div className="space-y-4">
               <div>
@@ -975,7 +1014,7 @@ export default function ListingEditForm({
           </section>
 
           {/* Price + transaction */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+          <section hidden={editStep !== 1} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
             <h2 className="mb-4 text-sm font-black text-zinc-900">قیمت و معامله</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
@@ -1084,7 +1123,7 @@ export default function ListingEditForm({
           </section>
 
           {isServiceTransaction && (
-            <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+            <section hidden={editStep !== 6} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
               <h2 className="mb-4 text-sm font-black text-zinc-900">نوع خدمت</h2>
               <label className={labelCls}>خدمت موردنظر *</label>
               <select value={serviceTypeId} onChange={(e) => setServiceTypeId(e.target.value)} className={inputCls} required>
@@ -1096,7 +1135,7 @@ export default function ListingEditForm({
           )}
 
           {isAuction && (
-            <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+            <section hidden={editStep !== 6} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
               <h2 className="mb-4 text-sm font-black text-zinc-900">جزئیات مزایده</h2>
               {initial.auction?.status && initial.auction.status !== "SCHEDULED" && (
                 <p className="mb-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">مزایده وارد وضعیت {initial.auction.status} شده است؛ تغییر مشخصات مزایده پس از شروع یا ثبت پیشنهاد محدود است.</p>
@@ -1112,7 +1151,7 @@ export default function ListingEditForm({
           )}
 
           {isRent && (
-            <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+            <section hidden={editStep !== 6} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
               <h2 className="mb-4 text-sm font-black text-zinc-900">جزئیات اجاره</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
@@ -1136,7 +1175,7 @@ export default function ListingEditForm({
           )}
 
           {/* Location (legacy string fields — kept for backward compat during P1-5 migration) */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+          <section hidden={editStep !== 5} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
             <h2 className="mb-1 text-sm font-black text-zinc-900">موقعیت (legacy string)</h2>
             <p className="mb-4 text-[10px] text-zinc-400">
               فیلدهای رشته‌ای قدیمی — در طول مهاجرت به Location Canonical حفظ شده‌اند.
@@ -1198,7 +1237,7 @@ export default function ListingEditForm({
           </section>
 
           {/* P1-5 — Canonical Location (countryId / provinceId / cityId) */}
-          <section className="rounded-2xl border border-[#F58220]/30 bg-[#F58220]/5 p-5 shadow-sm">
+          <section hidden={editStep !== 5} className="rounded-2xl border border-[#F58220]/30 bg-[#F58220]/5 p-5 shadow-sm">
             <h2 className="mb-1 text-sm font-black text-zinc-900">موقعیت (Canonical)</h2>
             <p className="mb-4 text-[10px] text-zinc-500">
               فیلدهای Canonical — Country / Province / City رفرنس رسمی به جداول مستقل
@@ -1208,7 +1247,7 @@ export default function ListingEditForm({
           </section>
 
           {/* P1 — Optional Product link */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+          <section hidden={editStep !== 6} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
             <h2 className="mb-1 text-sm font-black text-zinc-900">محصول مرتبط (Product)</h2>
             <p className="mb-4 text-[10px] text-zinc-400">
               لینک اختیاری آگهی به موجودیت کاتالوگی Product (Brand → Model → Product).
@@ -1260,7 +1299,7 @@ export default function ListingEditForm({
           </section>
 
           {/* Images */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+          <section hidden={editStep !== 7} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-black text-zinc-900">تصاویر ({images.length})</h2>
               <div className="flex items-center gap-2">
@@ -1361,7 +1400,7 @@ export default function ListingEditForm({
 
           {/* Attributes (dynamic per category) */}
           {categoryId && (
-            <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+            <section hidden={editStep !== 4} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
               <h2 className="mb-1 text-sm font-black text-zinc-900">ویژگی‌ها (مشخصات فنی)</h2>
               <p className="mb-4 text-[11px] text-zinc-400">
                 ویژگی‌های اختصاصی این دسته — مقادیر را با دقت پر کنید.
@@ -1376,12 +1415,17 @@ export default function ListingEditForm({
               </div>
             </section>
           )}
+          {!categoryId && editStep === 4 && (
+            <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-7 text-amber-900">
+              برای نمایش مشخصات فنی، ابتدا در مرحلهٔ دوم دسته‌بندی آگهی را انتخاب کنید.
+            </section>
+          )}
         </div>
 
         {/* Sidebar column */}
-        <div className="space-y-6">
+        <div className={`space-y-6 ${editStep === 7 || editStep === 8 ? "" : "hidden"} ${editStep === 8 ? "lg:col-span-3" : ""}`}>
           {/* Status + flags */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+          <section hidden={editStep !== 8} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
             <h2 className="mb-4 text-sm font-black text-zinc-900">وضعیت و انتشار</h2>
             <div className="space-y-4">
               <div>
@@ -1452,7 +1496,7 @@ export default function ListingEditForm({
           </section>
 
           {/* Seller / contact info */}
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+          <section hidden={editStep !== 7} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
             <h2 className="mb-4 text-sm font-black text-zinc-900">اطلاعات تماس</h2>
             <div className="space-y-3">
               <div>
@@ -1477,7 +1521,7 @@ export default function ListingEditForm({
 
           {/* Exact-serial duplicate review signal: show prominently to moderators. */}
           {isAdmin && adminNotes.includes("AUTO_DUPLICATE_REVIEW") && (
-            <section role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950 shadow-sm">
+            <section hidden={editStep !== 8} role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950 shadow-sm">
               <div className="flex items-start gap-3">
                 <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
                 <div>
@@ -1490,7 +1534,7 @@ export default function ListingEditForm({
 
           {/* Admin notes (admin only) */}
           {isAdmin && (
-            <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+            <section hidden={editStep !== 8} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
               <h2 className="mb-4 text-sm font-black text-zinc-900">یادداشت ادمین</h2>
               <textarea
                 value={adminNotes}
@@ -1503,8 +1547,9 @@ export default function ListingEditForm({
           )}
 
           {/* Save button (sticky) */}
-          <div className="sticky bottom-4 z-10">
+          <div hidden={editStep !== 8} className="sticky bottom-4 z-10">
             <button
+              data-testid="listing-edit-save"
               onClick={save}
               disabled={saving}
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#F58220] px-5 py-3 text-sm font-black text-white shadow-lg transition hover:bg-[#ff8c38] disabled:opacity-50"
@@ -1515,7 +1560,7 @@ export default function ListingEditForm({
           </div>
 
           {/* Publish info */}
-          <section className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 text-[11px] text-zinc-500">
+          <section hidden={editStep !== 8} className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 text-[11px] text-zinc-500">
             <p className="mb-1 font-bold text-zinc-700">اطلاعات انتشار</p>
             <p>منتشرشده: {initial.publishedAt ? new Date(initial.publishedAt).toLocaleDateString("fa-IR") : "—"}</p>
             <p>انقضا: {initial.expiresAt ? new Date(initial.expiresAt).toLocaleDateString("fa-IR") : "—"}</p>
@@ -1524,6 +1569,29 @@ export default function ListingEditForm({
             </p>
           </section>
         </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
+        <button
+          type="button"
+          onClick={() => setEditStep((current) => Math.max(1, current - 1))}
+          disabled={editStep === 1}
+          className="rounded-xl border border-zinc-200 px-4 py-2.5 text-xs font-bold text-zinc-600 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          مرحلهٔ قبل
+        </button>
+        <span className="text-xs font-bold text-zinc-500">مرحلهٔ {editStep.toLocaleString("fa-IR")} از ۸</span>
+        {editStep < 8 ? (
+          <button
+            type="button"
+            onClick={() => setEditStep((current) => Math.min(8, current + 1))}
+            className="rounded-xl bg-[#F58220] px-5 py-2.5 text-xs font-black text-white transition hover:bg-[#ff8c38]"
+          >
+            مرحلهٔ بعد
+          </button>
+        ) : (
+          <span className="text-xs font-bold text-emerald-700">اطلاعات را بررسی و ذخیره کنید.</span>
+        )}
       </div>
     </div>
   );
