@@ -89,6 +89,9 @@ const STEP_LABELS = [
   "اشتراک و پرداخت",
 ];
 
+const LISTING_DRAFT_STORAGE_KEY = "heavix:listings:new:draft:v1";
+const LISTING_DRAFT_TTL_MS = 12 * 60 * 60 * 1000;
+
 // Hard-coded rental periods (used when transactionType === RENT)
 const RENTAL_PERIODS = [
   { v: "HOURLY", l: "ساعتی" },
@@ -143,6 +146,7 @@ export default function NewListingWizard({
   const [subscriptionPlans, setSubscriptionPlans] = useState<Array<{ id: string; code: string; nameFa: string; description: string | null; priceMonthly: string; priceYearly: string | null; currency: string; featuresJson: string | null; monthlyOrdinaryListings: number; featuredCredits: number; maxListings: number; popular: boolean }>>([]);
   const [plansLoading, setPlansLoading] = useState(false);
   const [plansLoaded, setPlansLoaded] = useState(false);
+  const [plansRetryKey, setPlansRetryKey] = useState(0);
   const [paymentOptionsLoaded, setPaymentOptionsLoaded] = useState(false);
   const [plansError, setPlansError] = useState<string | null>(null);
   const [subscriptionCheckoutEnabled, setSubscriptionCheckoutEnabled] = useState(false);
@@ -359,7 +363,109 @@ export default function NewListingWizard({
   const [brandOpen, setBrandOpen] = useState(false);
   const brandAbort = useRef<AbortController | null>(null);
   const brandWrapRef = useRef<HTMLDivElement>(null);
+  const [draftHydrated, setDraftHydrated] = useState(false);
 
+  // Restore an in-progress listing after refresh, including uploaded B2 asset
+  // references and the idempotency keys used by the last submission attempt.
+  // Session storage keeps the draft local to this tab and avoids persisting
+  // seller contact details beyond the browser session.
+  useEffect(() => {
+    try {
+      const shouldRestore = initialStep === 1 && !initialTransactionType;
+      const raw = shouldRestore ? window.sessionStorage.getItem(LISTING_DRAFT_STORAGE_KEY) : null;
+      if (raw) {
+        const draft = JSON.parse(raw) as Record<string, unknown>;
+        const savedAt = typeof draft.savedAt === "number" ? draft.savedAt : 0;
+        if (draft.version === 1 && savedAt > 0 && Date.now() - savedAt <= LISTING_DRAFT_TTL_MS) {
+          if (typeof draft.step === "number" && Number.isInteger(draft.step)) setStep(Math.min(8, Math.max(1, draft.step)));
+          if (typeof draft.transactionType === "string") setTransactionType(draft.transactionType);
+          if (draft.wanted && typeof draft.wanted === "object") setWanted((current) => ({ ...current, ...(draft.wanted as Partial<typeof current>) }));
+          if (typeof draft.categoryId === "string") setCategoryId(draft.categoryId);
+          if (Array.isArray(draft.categoryPath)) setCategoryPath(draft.categoryPath as CategoryPathItem[]);
+          if (draft.attributes && typeof draft.attributes === "object") setAttributes(draft.attributes as AttributeValue);
+          if (typeof draft.brandId === "string") setBrandId(draft.brandId);
+          if (typeof draft.modelId === "string") setModelId(draft.modelId);
+          if (typeof draft.modelName === "string") setModelName(draft.modelName);
+          if (draft.location && typeof draft.location === "object") setLocation((current) => ({ ...current, ...(draft.location as Partial<LocationValue>) }));
+          if (draft.form && typeof draft.form === "object") setForm((current) => ({ ...current, ...(draft.form as Partial<typeof current>) }));
+          if (draft.rental && typeof draft.rental === "object") setRental((current) => ({ ...current, ...(draft.rental as Partial<typeof current>) }));
+          if (draft.auction && typeof draft.auction === "object") setAuction((current) => ({ ...current, ...(draft.auction as Partial<typeof current>) }));
+          if (draft.rfq && typeof draft.rfq === "object") setRfq((current) => ({ ...current, ...(draft.rfq as Partial<typeof current>) }));
+          if (typeof draft.serviceTypeId === "string") setServiceTypeId(draft.serviceTypeId);
+          if (Array.isArray(draft.images)) setImages(draft.images.filter((url): url is string => typeof url === "string"));
+          if (Array.isArray(draft.stagedMediaAssets)) {
+            setStagedMediaAssets(draft.stagedMediaAssets.filter((asset): asset is { assetId: string; url: string } =>
+              Boolean(asset && typeof asset === "object" && typeof (asset as { assetId?: unknown }).assetId === "string" && typeof (asset as { url?: unknown }).url === "string"),
+            ));
+          }
+          if (typeof draft.selectedPlanCode === "string") setSelectedPlanCode(draft.selectedPlanCode);
+          if (typeof draft.sellIn7DaysOptIn === "boolean") setSellIn7DaysOptIn(draft.sellIn7DaysOptIn);
+          if (typeof draft.termsAccepted === "boolean") setTermsAccepted(draft.termsAccepted);
+          if (typeof draft.featuredListing === "boolean") setFeaturedListing(draft.featuredListing);
+          if (draft.billingPeriod === "MONTHLY" || draft.billingPeriod === "YEARLY") setBillingPeriod(draft.billingPeriod);
+          if (draft.paymentMethod === "MANUAL" || draft.paymentMethod === "ZARINPAL") setPaymentMethod(draft.paymentMethod);
+          if (typeof draft.idempotencyKey === "string") idempotencyKeyRef.current = draft.idempotencyKey;
+          if (typeof draft.paymentIdempotencyKey === "string") paymentIdempotencyKeyRef.current = draft.paymentIdempotencyKey;
+        } else {
+          window.sessionStorage.removeItem(LISTING_DRAFT_STORAGE_KEY);
+        }
+      }
+    } catch {
+      try { window.sessionStorage.removeItem(LISTING_DRAFT_STORAGE_KEY); } catch { /* storage unavailable */ }
+    } finally {
+      setDraftHydrated(true);
+    }
+  }, []);
+
+  // Save form progress as the user moves through the wizard. A refresh or a
+  // transient Worker/network error must not discard text, selections, images,
+  // or the idempotency key needed to safely retry the same submission.
+  useEffect(() => {
+    if (!draftHydrated) return;
+    if (submitted) {
+      try { window.sessionStorage.removeItem(LISTING_DRAFT_STORAGE_KEY); } catch { /* storage unavailable */ }
+      return;
+    }
+    try {
+      window.sessionStorage.setItem(LISTING_DRAFT_STORAGE_KEY, JSON.stringify({
+        version: 1,
+        savedAt: Date.now(),
+        step,
+        transactionType,
+        wanted,
+        categoryId,
+        categoryPath,
+        attributes,
+        brandId,
+        modelId,
+        modelName,
+        location,
+        form,
+        rental,
+        auction,
+        rfq,
+        serviceTypeId,
+        images,
+        stagedMediaAssets,
+        selectedPlanCode,
+        sellIn7DaysOptIn,
+        termsAccepted,
+        featuredListing,
+        billingPeriod,
+        paymentMethod,
+        idempotencyKey: idempotencyKeyRef.current,
+        paymentIdempotencyKey: paymentIdempotencyKeyRef.current,
+      }));
+    } catch {
+      // Storage can be disabled or full; the live wizard remains usable.
+    }
+  }, [
+    draftHydrated, submitted, submitting, submitError, step, transactionType,
+    wanted, categoryId, categoryPath, attributes, brandId, modelId, modelName,
+    location, form, rental, auction, rfq, serviceTypeId, images, stagedMediaAssets,
+    selectedPlanCode, sellIn7DaysOptIn, termsAccepted, featuredListing,
+    billingPeriod, paymentMethod,
+  ]);
 
   // Load transaction types independently from category/service taxonomy.
   // Both requests start together; a slow category query must never hold Step 1.
@@ -1014,10 +1120,12 @@ export default function NewListingWizard({
           return;
         }
         if (paymentMethod === "MANUAL" && paymentData.paymentId) {
+          try { window.sessionStorage.removeItem(LISTING_DRAFT_STORAGE_KEY); } catch { /* storage unavailable */ }
           window.location.assign(`/account/payments/manual/${encodeURIComponent(paymentData.paymentId)}`);
           return;
         }
         if (paymentData.gatewayUrl) {
+          try { window.sessionStorage.removeItem(LISTING_DRAFT_STORAGE_KEY); } catch { /* storage unavailable */ }
           window.location.assign(paymentData.gatewayUrl);
           return;
         }
@@ -1081,27 +1189,40 @@ export default function NewListingWizard({
   useEffect(() => {
     if (step !== 8 || plansLoaded) return;
     let cancelled = false;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 10_000);
     setPlansLoading(true);
     setPlansError(null);
-    fetch("/api/subscription-plans", { cache: "no-store" })
+    fetch("/api/subscription-plans", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         const data = await response.json().catch(() => ({}));
-        if (!response.ok || !data.ok) throw new Error(data.error ?? "بارگذاری طرح‌ها ناموفق بود.");
+        if (!response.ok || !data.ok) {
+          const error = new Error(data.error ?? "بارگذاری طرح‌ها ناموفق بود.");
+          (error as Error & { code?: string }).code = typeof data.code === "string" ? data.code : undefined;
+          throw error;
+        }
         if (!cancelled) {
           setSubscriptionPlans(Array.isArray(data.plans) ? data.plans : []);
           setSubscriptionCheckoutEnabled(data.checkoutEnabled === true);
+          setPlansLoaded(true);
         }
       })
       .catch((error: unknown) => {
         if (!cancelled) {
           setSubscriptionPlans([]);
           setSubscriptionCheckoutEnabled(false);
-          setPlansError(error instanceof Error ? error.message : "بارگذاری طرح‌های اشتراک ناموفق بود.");
+          setPlansError(error instanceof Error && error.name === "AbortError"
+            ? "دریافت طرح‌ها بیش از حد طول کشید."
+            : error instanceof Error ? error.message : "بارگذاری طرح‌های اشتراک ناموفق بود.");
+          // Keep plansLoaded false so the user can retry without reloading the page.
         }
       })
-      .finally(() => { if (!cancelled) { setPlansLoading(false); setPlansLoaded(true); } });
-    return () => { cancelled = true; };
-  }, [step, plansLoaded]);
+      .finally(() => {
+        window.clearTimeout(timeoutId);
+        if (!cancelled) setPlansLoading(false);
+      });
+    return () => { cancelled = true; window.clearTimeout(timeoutId); controller.abort(); };
+  }, [step, plansLoaded, plansRetryKey]);
 
   // Keep payment-capability loading independent from the plan-catalogue effect.
   // Updating plansLoaded must never clean up this request before it can enable
@@ -2134,8 +2255,8 @@ export default function NewListingWizard({
                       ثبت آگهی عادی رایگان است. اشتراک‌های حرفه‌ای و ویژه امکانات و سهمیه‌های حساب را فعال می‌کنند؛ مبلغ پرداخت از کاتالوگ معتبر سرور دریافت می‌شود.
                     </div>
                     <div className="mt-4 rounded-xl border border-white/10 bg-black/20 p-4">
-                      <p className="text-sm font-bold text-white">{listingQuota?.isQuotaExempt ? "دسترسی مالک و مدیر" : "سهمیه ماهانه حساب فعلی"}</p>
-                      <p className="mt-1 text-[11px] leading-5 text-white/45">{listingQuota?.isQuotaExempt ? "حساب مالک برای ثبت آگهی پایه، ویژه و پرمیوم محدودیت تعداد یا سهمیه ماهانه ندارد." : "این سهمیه متعلق به اشتراک فعال فعلی شماست؛ اشتراکی که در همین فرم خریداری می‌کنید، پس از تأیید پرداخت برای ثبت آگهی‌های بعدی قابل استفاده خواهد بود."}</p>
+                      <p className="text-sm font-bold text-white">سهمیه و نوع نمایش آگهی</p>
+                      <p className="mt-1 text-[11px] leading-5 text-white/45">ثبت آگهی پایه رایگان است. سهمیه‌های نمایش ویژه بر اساس شرایط حساب و انتخاب شما اعمال می‌شوند.</p>
                       {isDemandSubmission ? (
                         <p className="mt-2 text-xs leading-6 text-white/55">درخواست‌های خرید و خدمت از سهمیه آگهی‌های عرضه کسر نمی‌شوند.</p>
                       ) : quotaLoading ? (
@@ -2144,10 +2265,10 @@ export default function NewListingWizard({
                         <>
                           <div className="mt-3 grid gap-2 sm:grid-cols-2">
                             <div className="rounded-lg bg-white/[0.04] p-3 text-xs text-white/65">
-                              {listingQuota.isQuotaExempt ? <>آگهی پایه: <strong className="text-white">بدون محدودیت</strong></> : <>آگهی عادی: <strong className="text-white">{toFa(listingQuota.quotas.ordinary.remaining)}</strong> از {toFa(listingQuota.quotas.ordinary.limit)} باقی‌مانده</>}
+                              {listingQuota.isQuotaExempt ? <>آگهی پایه: <strong className="text-white">قابل ثبت</strong></> : <>آگهی عادی: <strong className="text-white">{toFa(listingQuota.quotas.ordinary.remaining)}</strong> از {toFa(listingQuota.quotas.ordinary.limit)} باقی‌مانده</>}
                             </div>
                             <div className="rounded-lg bg-white/[0.04] p-3 text-xs text-white/65">
-                              {listingQuota.isQuotaExempt ? <>آگهی ویژه و پرمیوم: <strong className="text-white">بدون محدودیت</strong></> : <>آگهی ویژه: <strong className="text-white">{toFa(listingQuota.quotas.featured.remaining)}</strong> از {toFa(listingQuota.quotas.featured.limit)} باقی‌مانده</>}
+                              {listingQuota.isQuotaExempt ? <>آگهی ویژه: <strong className="text-white">قابل انتخاب</strong></> : <>آگهی ویژه: <strong className="text-white">{toFa(listingQuota.quotas.featured.remaining)}</strong> از {toFa(listingQuota.quotas.featured.limit)} باقی‌مانده</>}
                             </div>
                           </div>
                           {listingQuota.quotas.featured.remaining > 0 && (
@@ -2159,7 +2280,7 @@ export default function NewListingWizard({
                                 className="mt-1 h-4 w-4 accent-[#F58220]"
                               />
                               <span>
-                                <span className="block text-sm font-bold text-white">{listingQuota.isQuotaExempt ? "ثبت آگهی ویژه بدون محدودیت" : "استفاده از سهمیه آگهی ویژه"}</span>
+                                <span className="block text-sm font-bold text-white">ویژه‌سازی همین آگهی</span>
                                 <span className="mt-1 block text-xs leading-5 text-white/55">این آگهی پس از تأیید و انتشار به مدت یک ماه ویژه نمایش داده می‌شود.</span>
                               </span>
                             </label>
@@ -2211,7 +2332,15 @@ export default function NewListingWizard({
                       })}
                       {plansError && (
                         <div className="col-span-full rounded-xl border border-amber-500/20 bg-amber-500/[0.06] p-4 text-sm leading-6 text-amber-100" role="alert">
-                          {plansError} ثبت آگهی پایه رایگان همچنان در دسترس است.
+                          <p>{plansError} ثبت آگهی پایه رایگان همچنان در دسترس است.</p>
+                          <button
+                            type="button"
+                            onClick={() => { setPlansError(null); setPlansRetryKey((current) => current + 1); }}
+                            disabled={plansLoading}
+                            className="mt-3 rounded-lg border border-amber-200/30 px-3 py-2 text-xs font-bold text-amber-100 hover:bg-amber-200/10 disabled:opacity-50"
+                          >
+                            تلاش مجدد برای دریافت طرح‌ها
+                          </button>
                         </div>
                       )}
                       {!plansLoading && !plansError && subscriptionPlans.length === 0 && (
