@@ -13,10 +13,10 @@ const media = read("src/components/listings/ListingImageUploader.tsx");
 const createListingApi = read("src/app/api/listings/route.ts");
 
 describe("Listing wizard eight-step source contract", () => {
-  it("loads plan quotas first and requests payment methods only for featured-credit overage", () => {
+  it("loads server quotas and requests payment methods only for featured-credit overage", () => {
     expect(wizard).toContain("const [paymentOptionsLoaded, setPaymentOptionsLoaded] = useState(false);");
     expect(wizard).toContain("const [paymentOptionsLoading, setPaymentOptionsLoading] = useState(false);");
-    expect(wizard).toContain('fetch("/api/subscription-plans"');
+    expect(wizard).not.toContain('fetch("/api/subscription-plans"');
     expect(wizard).toContain('fetch("/api/listings/quota"');
     const optionsGuard = wizard.indexOf("if (step !== 8 || !featuredListing || !listingQuota || hasFeaturedCredit || paymentOptionsLoaded) return;");
     const optionsStart = wizard.lastIndexOf("useEffect(() => {", optionsGuard);
