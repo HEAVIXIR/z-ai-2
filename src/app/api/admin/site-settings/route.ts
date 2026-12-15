@@ -195,7 +195,7 @@ export async function PUT(req: Request) {
         persisted.zarinpalConfiguredAt = null;
       } else if (merchantId) {
         persisted.zarinpalMerchantIdEncrypted = encryptPaymentSecret(merchantId);
-        persisted.zarinpalEnabled = body.zarinpalEnabled === false ? false : true;
+        persisted.zarinpalEnabled = true;
         persisted.zarinpalConfiguredAt = new Date();
       } else if (body.zarinpalEnabled === true && !before?.zarinpalMerchantIdEncrypted) {
         throw new Error('ZARINPAL_MERCHANT_ID_REQUIRED');
