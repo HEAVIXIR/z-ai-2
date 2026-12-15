@@ -75,6 +75,9 @@ export type Listing = {
   sourceUrl: string | null;
   sourceSite: string | null;
   adminNotes: string | null;
+  sellIn7DaysOptIn: boolean;
+  termsAcceptedAt: string | null;
+  termsVersion: string | null;
   publishedAt: string | null;
   expiresAt: string | null;
   soldAt: string | null;
@@ -555,6 +558,9 @@ export default function AdminListingsClient({
                             <p className="flex items-center gap-1 truncate font-bold text-zinc-800">
                               {l.featured && <Star className="h-3 w-3 fill-amber-500 text-amber-500" />}
                               {l.title}
+                              {l.sellIn7DaysOptIn && (
+                                <span className="shrink-0 rounded-full bg-orange-100 px-2 py-0.5 text-[9px] font-bold text-orange-800">درخواست کمپین ۷ روز</span>
+                              )}
                             </p>
                             <p className="truncate text-[11px] text-zinc-400">
                               {l.brand?.name ?? "—"} · {l.category?.name ?? "—"} · {l.city ?? "—"} · {l.year ?? "—"}

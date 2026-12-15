@@ -534,6 +534,10 @@ model Listing {
   sourceUrl    String?
   sourceSite   String?
   adminNotes   String?
+  // Explicit campaign opt-in and versioned legal consent captured at listing submission.
+  sellIn7DaysOptIn Boolean  @default(false)
+  termsAcceptedAt  DateTime?
+  termsVersion     String?
   // P2-5b — Rental fields (additive; null for non-RENT listings).
   rentalPeriod          String?   // HOURLY | DAILY | WEEKLY | MONTHLY | PROJECT
   deposit               BigInt?
@@ -601,6 +605,7 @@ model Listing {
   // REVIEW-01 — reviews anchored to this listing
   reviews        Review[]
   deals          Deal[]
+  @@index([sellIn7DaysOptIn])
   @@index([serviceTypeId])
   @@index([countryId, provinceId, cityId])
   @@index([locationLatitude, locationLongitude])
@@ -644,6 +649,9 @@ model BuyRequest {
   viewCount   Int      @default(0)
   requesterName  String?
   requesterPhone String?
+  // Versioned legal consent for demand-side posts.
+  termsAcceptedAt DateTime?
+  termsVersion String?
   adminNotes  String?
   publishedAt DateTime? @default(now())
   expiresAt   DateTime?

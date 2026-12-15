@@ -36,6 +36,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_LISTING_REQUEST_BODY_BYTES = 512 * 1024;
+const LISTING_TERMS_VERSION = "heavix-marketplace-terms-2026-12-15-v1";
 
 /* GET /api/listings — PUBLIC listing search. No auth required.
    Query:
@@ -461,6 +462,12 @@ export async function POST(req: Request) {
     });
     if (!transactionType || !transactionType.active) {
       return NextResponse.json({ error: "نوع معامله معتبر یا فعال نیست." }, { status: 400 });
+    }
+    if (body.termsAccepted !== true) {
+      return NextResponse.json({ error: "برای ثبت آگهی، پذیرش قوانین و مقررات هیفیکس الزامی است." }, { status: 400 });
+    }
+    if (body.sellIn7DaysOptIn !== undefined && typeof body.sellIn7DaysOptIn !== "boolean") {
+      return NextResponse.json({ error: "انتخاب کمپین فروش معتبر نیست." }, { status: 400 });
     }
 
     // The listings route materializes SUPPLY listings only. A demand-side
@@ -983,6 +990,9 @@ export async function POST(req: Request) {
       showInLatest: true,
       sellerPhone: body.sellerPhone ?? null,
       sellerName: body.sellerName ?? null,
+      sellIn7DaysOptIn: transactionType.key === "SALE" && body.sellIn7DaysOptIn === true,
+      termsAcceptedAt: new Date(),
+      termsVersion: LISTING_TERMS_VERSION,
       brandId: body.brandId || null,
       categoryId: body.categoryId || null,
       modelId: body.modelId || null,
@@ -1178,6 +1188,10 @@ export async function POST(req: Request) {
             modelId: created.modelId ?? null,
             modelName: created.modelName ?? null,
             serviceTypeId: created.serviceTypeId ?? null,
+            sellIn7DaysOptIn: created.sellIn7DaysOptIn,
+            termsAccepted: Boolean(created.termsAcceptedAt),
+            termsVersion: created.termsVersion,
+            termsAcceptedAt: created.termsAcceptedAt?.toISOString() ?? null,
           },
           reason: `ثبت آگهی: ${created.title}`,
         }, tx);
@@ -1219,6 +1233,10 @@ export async function POST(req: Request) {
           modelId: listing.modelId ?? null,
           modelName: listing.modelName ?? null,
           serviceTypeId: listing.serviceTypeId ?? null,
+          sellIn7DaysOptIn: listing.sellIn7DaysOptIn,
+          termsAccepted: Boolean(listing.termsAcceptedAt),
+          termsVersion: listing.termsVersion,
+          termsAcceptedAt: listing.termsAcceptedAt?.toISOString() ?? null,
         },
         reason: `ثبت آگهی: ${listing.title}`,
       });

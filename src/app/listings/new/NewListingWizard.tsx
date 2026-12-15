@@ -150,6 +150,8 @@ export default function NewListingWizard({
   const [zarinpalAvailable, setZarinpalAvailable] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"MANUAL" | "ZARINPAL">("MANUAL");
   const [selectedPlanCode, setSelectedPlanCode] = useState("BASIC");
+  const [sellIn7DaysOptIn, setSellIn7DaysOptIn] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [listingQuota, setListingQuota] = useState<{ isQuotaExempt?: boolean; quotas: { ordinary: { limit: number; used: number; remaining: number }; featured: { limit: number; used: number; remaining: number; durationMonths: number } } } | null>(null);
   const [quotaLoading, setQuotaLoading] = useState(true);
   const [quotaLoadError, setQuotaLoadError] = useState<string | null>(null);
@@ -804,6 +806,7 @@ export default function NewListingWizard({
       const salePriceOk = Boolean(form.price) && /^\d+$/.test(digitsOnly(form.price)) && BigInt(digitsOnly(form.price) || "0") > 0n;
       return Boolean(salePriceOk && images.length >= minImagesForTransactionType(transactionType));
     }
+    if (step === 7) return termsAccepted;
     return true;
   };
 
@@ -824,6 +827,11 @@ export default function NewListingWizard({
     e.preventDefault();
     setSubmitError(null);
     setAttributeWarning(null);
+    if (!termsAccepted) {
+      setStep(7);
+      setSubmitError("برای ثبت آگهی، ابتدا قوانین و مقررات هیفیکس را در استپ ۷ بپذیرید.");
+      return;
+    }
     if (!isDemandSubmission) {
       if (quotaLoading || !listingQuota) {
         setSubmitError(quotaLoadError ?? "برای ثبت آگهی عرضه، ابتدا باید سهمیه ماهانه از سرور تأیید شود.");
@@ -882,6 +890,8 @@ export default function NewListingWizard({
         attributeValues: attributePayload,
         // Demand media is canonicalized by staged asset IDs, not client-provided URLs; isolated acceptance runs are commit-marker gated.
         images: transactionType === "WANTED" || transactionType === "SERVICE_REQUEST" ? undefined : images.map((url) => ({ url })),
+        sellIn7DaysOptIn: transactionType === "SALE" && sellIn7DaysOptIn,
+        termsAccepted,
       };
 
 
@@ -2370,18 +2380,52 @@ export default function NewListingWizard({
                       />
                       <ReviewRow label="تصاویر" value={`${images.length} تصویر`} />
 
-                      <div className="mt-6 rounded-2xl border border-[#F58220]/20 bg-[#F58220]/[0.04] p-4">
-                        <div className="flex items-start gap-3">
-                          <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-[#F58220]" />
-                          <div>
-                            <div className="text-sm font-bold text-white">ورود به کمپین «فروش در ۷ روز»</div>
-                            <p className="mt-1 text-xs leading-6 text-white/55">
-                              پس از تأیید کارشناسان، آگهی شما به‌طور خودکار وارد کمپین فروش تضمینی
-                              هویکس می‌شود: کارشناسی فنی، ارزش‌گذاری، تطبیق با خریداران و عقد قرارداد.
-                            </p>
-                          </div>
-                        </div>
-                      </div>
+                      {transactionType === "SALE" && (
+                        <section className="mt-6 rounded-2xl border border-[#F58220]/25 bg-[#F58220]/[0.045] p-4" aria-labelledby="sell7-optin-title">
+                          <label htmlFor="sell-in-7-days-opt-in" className="flex cursor-pointer items-start gap-3">
+                            <input
+                              id="sell-in-7-days-opt-in"
+                              type="checkbox"
+                              checked={sellIn7DaysOptIn}
+                              onChange={(event) => setSellIn7DaysOptIn(event.target.checked)}
+                              className="mt-1 h-5 w-5 shrink-0 accent-[#F58220]"
+                            />
+                            <span className="min-w-0">
+                              <span id="sell7-optin-title" className="block text-sm font-bold text-white">مایلم آگهی من وارد فرایند کمپین «فروش در ۷ روز» هویکس شود.</span>
+                              <span className="mt-1 block text-xs leading-6 text-white/60">
+                                این انتخاب اختیاری است. با فعال‌کردن آن، درخواست ورود آگهی پس از تأیید اولیه کارشناسان ثبت می‌شود تا برای کارشناسی فنی، ارزش‌گذاری و تطبیق با خریداران پیگیری شود. عنوان کمپین به معنی تضمین قطعی فروش نیست؛ شرایط، تعهدات و قرارداد نهایی پیش از شروع همکاری جداگانه به شما اعلام و تأیید خواهد شد.
+                                {" "}<Link href="/sell-in-7-days" target="_blank" rel="noopener noreferrer" className="font-bold text-[#F58220] underline underline-offset-4">مشاهده مراحل و شرایط کمپین</Link>
+                              </span>
+                            </span>
+                          </label>
+                        </section>
+                      )}
+
+                      <section className="mt-4 rounded-2xl border border-white/15 bg-white/[0.025] p-4" aria-labelledby="listing-terms-title">
+                        <label htmlFor="listing-terms-accepted" className="flex cursor-pointer items-start gap-3">
+                          <input
+                            id="listing-terms-accepted"
+                            type="checkbox"
+                            checked={termsAccepted}
+                            onChange={(event) => setTermsAccepted(event.target.checked)}
+                            required
+                            aria-required="true"
+                            className="mt-1 h-5 w-5 shrink-0 accent-[#F58220]"
+                          />
+                          <span className="min-w-0 text-xs leading-7 text-white/75">
+                            <span id="listing-terms-title" className="font-bold text-white">قوانین و مقررات هیفیکس را می‌پذیرم.</span>
+                            تأیید می‌کنم اطلاعات و مدارک آگهی صحیح و مجاز به انتشار آن هستم و مسئولیت قانونی محتوای آگهی، مالکیت و اصالت کالا، مجوزهای لازم و تعهدات خود در برابر خریدار را می‌پذیرم. همچنین می‌پذیرم استفاده از خدمات تابع
+                            {" "}<Link href="/terms#terms" target="_blank" rel="noopener noreferrer" className="font-bold text-[#F58220] underline underline-offset-4">قوانین و مقررات</Link>
+                            {" "}و{" "}<Link href="/terms#privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-[#F58220] underline underline-offset-4">سیاست حریم خصوصی</Link>
+                            {" "}هیفیکس است.
+                          </span>
+                        </label>
+                        {!termsAccepted && (
+                          <p className="mt-3 pr-8 text-[11px] leading-5 text-amber-300">
+                            برای ادامه و ثبت آگهی، مطالعه و پذیرش قوانین و مقررات الزامی است.
+                          </p>
+                        )}
+                      </section>
                     </div>
                   </div>
                 )}

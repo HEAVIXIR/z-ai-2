@@ -179,6 +179,7 @@ describe.skipIf(!RUN)("Listing quota — concurrent HTTP creates (real PostgreSQ
             description: "Disposable PostgreSQL integration fixture",
             shortDesc: "Quota concurrency fixture",
             sellerName: "Quota integration test",
+            termsAccepted: true,
           }),
         }),
       );
