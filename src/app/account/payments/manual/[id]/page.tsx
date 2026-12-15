@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Copy, CreditCard, Loader2, UploadCloud } from "lucide-react";
@@ -22,12 +22,12 @@ export default function ManualPaymentPage() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  const load = () => fetch(`/api/payments/manual/${encodeURIComponent(id)}`, { cache: "no-store" })
+  const load = useCallback(() => fetch(`/api/payments/manual/${encodeURIComponent(id)}`, { cache: "no-store" })
     .then(async (r) => { const d = await r.json(); if (!r.ok || !d.ok) throw new Error(d.error || "پرداخت یافت نشد."); setData(d); setTrackingCode(d.payment.trackingCode || ""); })
     .catch((e) => setError(e instanceof Error ? e.message : "دریافت اطلاعات ناموفق بود."))
-    .finally(() => setLoading(false));
+    .finally(() => setLoading(false)), [id]);
 
-  useEffect(() => { if (id) void load(); }, [id]);
+  useEffect(() => { if (id) void load(); }, [id, load]);
 
   const upload = async () => {
     if (!file) { setError("ابتدا تصویر رسید را انتخاب کنید."); return; }
