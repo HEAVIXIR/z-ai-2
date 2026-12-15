@@ -145,11 +145,9 @@ export default function NewListingWizard({
   const [plansLoaded, setPlansLoaded] = useState(false);
   const [paymentOptionsLoaded, setPaymentOptionsLoaded] = useState(false);
   const [plansError, setPlansError] = useState<string | null>(null);
-  const [subscriptionCheckoutEnabled, setSubscriptionCheckoutEnabled] = useState(false);
   const [manualPaymentAvailable, setManualPaymentAvailable] = useState(false);
   const [zarinpalAvailable, setZarinpalAvailable] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"MANUAL" | "ZARINPAL">("MANUAL");
-  const [selectedPlanCode, setSelectedPlanCode] = useState("BASIC");
   const [sellIn7DaysOptIn, setSellIn7DaysOptIn] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [listingQuota, setListingQuota] = useState<{ isQuotaExempt?: boolean; quotas: { ordinary: { limit: number; used: number; remaining: number }; featured: { limit: number; used: number; remaining: number; durationMonths: number } } } | null>(null);
@@ -157,7 +155,6 @@ export default function NewListingWizard({
   const [quotaLoadError, setQuotaLoadError] = useState<string | null>(null);
   const [quotaRetryKey, setQuotaRetryKey] = useState(0);
   const [featuredListing, setFeaturedListing] = useState(false);
-  const [billingPeriod, setBillingPeriod] = useState<"MONTHLY" | "YEARLY">("MONTHLY");
   const [transactionType, setTransactionType] = useState<string>(initialTransactionType);
   useEffect(() => {
     let active = true;
@@ -174,7 +171,6 @@ export default function NewListingWizard({
       setQuotaLoading(false);
       setFeaturedListing(false);
       setSelectedPlanCode("BASIC");
-      setSubscriptionCheckoutEnabled(false);
       return () => { active = false; };
     }
 
@@ -837,13 +833,14 @@ export default function NewListingWizard({
         setSubmitError(quotaLoadError ?? "برای ثبت آگهی عرضه، ابتدا باید سهمیه ماهانه از سرور تأیید شود.");
         return;
       }
-      const remaining = featuredListing
-        ? listingQuota.quotas.featured.remaining
-        : listingQuota.quotas.ordinary.remaining;
-      if (remaining <= 0) {
-        setSubmitError(featuredListing
-          ? "سهمیه آگهی ویژه این ماه تمام شده است."
-          : "سهمیه آگهی عادی این ماه تمام شده است. ثبت نهایی انجام نشد.");
+      if (!featuredListing && listingQuota.quotas.ordinary.remaining <= 0) {
+        setSubmitError("سهمیه ماهانه آگهی عادی شما تکمیل شده است؛ برای ثبت آگهی عادی باید اشتراک را ارتقا دهید.");
+        return;
+      }
+      if (featuredListing && !listingQuota.isQuotaExempt &&
+        listingQuota.quotas.featured.remaining <= 0 &&
+        !manualPaymentAvailable && !zarinpalAvailable) {
+        setSubmitError("سهمیه ویژه شما تمام شده و هنوز روش پرداختی برای خرید آگهی ویژه فعال نیست.");
         return;
       }
     }
@@ -892,9 +889,6 @@ export default function NewListingWizard({
         images: transactionType === "WANTED" || transactionType === "SERVICE_REQUEST" ? undefined : images.map((url) => ({ url })),
         sellIn7DaysOptIn: transactionType === "SALE" && sellIn7DaysOptIn,
         termsAccepted,
-        ...(!isDemandSubmission && selectedPlanCode !== "BASIC"
-          ? { checkoutPlanCode: selectedPlanCode, checkoutBillingPeriod: billingPeriod }
-          : {}),
       };
 
 
@@ -995,11 +989,12 @@ export default function NewListingWizard({
         }
       }
 
-      if (!isDemandSubmission && selectedPlanCode !== "BASIC") {
+      if (!isDemandSubmission && featuredListing &&
+        (data.requiresFeaturedPayment === true || data.status === "PENDING_PAYMENT")) {
         if (!paymentIdempotencyKeyRef.current) {
           paymentIdempotencyKeyRef.current = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
             ? crypto.randomUUID()
-            : `p${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+            : `f${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
         }
         const paymentEndpoint = paymentMethod === "MANUAL" ? "/api/payments/manual/create" : "/api/payments/create";
         const paymentResponse = await fetch(paymentEndpoint, {
@@ -1008,12 +1003,11 @@ export default function NewListingWizard({
             "Content-Type": "application/json",
             "Idempotency-Key": paymentIdempotencyKeyRef.current,
           },
-          body: JSON.stringify({ planCode: selectedPlanCode, billingPeriod, listingId: data.id }),
+          body: JSON.stringify({ purpose: "FEATURED_LISTING", listingId: data.id }),
         });
         const paymentData = await paymentResponse.json().catch(() => ({}));
         if (!paymentResponse.ok || (paymentMethod === "MANUAL" ? !paymentData.paymentId : (!paymentData.gatewayUrl && !paymentData.paid))) {
-          if (paymentData.retryable === true) paymentIdempotencyKeyRef.current = null;
-          setSubmitError(paymentData.error ?? "ایجاد پرداخت اشتراک ناموفق بود. آگهی ذخیره شده است؛ دوباره تلاش کنید.");
+          setSubmitError(paymentData.error ?? "ایجاد پرداخت ویژه‌سازی آگهی ناموفق بود. آگهی ذخیره شده و در انتظار پرداخت است؛ دوباره تلاش کنید.");
           return;
         }
         if (paymentMethod === "MANUAL" && paymentData.paymentId) {
@@ -1092,13 +1086,11 @@ export default function NewListingWizard({
         if (!response.ok || !data.ok) throw new Error(data.error ?? "بارگذاری طرح‌ها ناموفق بود.");
         if (!cancelled) {
           setSubscriptionPlans(Array.isArray(data.plans) ? data.plans : []);
-          setSubscriptionCheckoutEnabled(data.checkoutEnabled === true);
         }
       })
       .catch((error: unknown) => {
         if (!cancelled) {
           setSubscriptionPlans([]);
-          setSubscriptionCheckoutEnabled(false);
           setPlansError(error instanceof Error ? error.message : "بارگذاری طرح‌های اشتراک ناموفق بود.");
         }
       })
@@ -2125,20 +2117,27 @@ export default function NewListingWizard({
                   </div>
                 )}
 
-                {/* ───── STEP 8: SUBSCRIPTION & PAYMENT ───── */}
+                {/* ───── STEP 8: SUBSCRIPTION & FEATURED LISTING PAYMENT ───── */}
                 {step === 8 && (
                   <div>
                     <SectionTitle
                       icon={<ShieldCheck className="h-5 w-5" />}
-                      title="انتخاب اشتراک و پرداخت"
-                      subtitle="می‌توانید آگهی را رایگان ثبت کنید یا امکانات حساب خود را با خرید اشتراک ارتقا دهید."
+                      title="سهمیه اشتراک و ویژه‌سازی آگهی"
+                      subtitle="آگهی عادی از سهمیه اشتراک شما استفاده می‌کند؛ برای آگهی ویژه از اعتبار اشتراک یا پرداخت مستقل استفاده می‌شود."
                     />
                     <div className="mt-5 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-xs leading-6 text-white/55">
-                      ثبت آگهی عادی رایگان است. اشتراک‌های حرفه‌ای و ویژه امکانات و سهمیه‌های حساب را فعال می‌کنند؛ مبلغ پرداخت از کاتالوگ معتبر سرور دریافت می‌شود.
+                      خرید یا تمدید اشتراک BASIC، PRO و PREMIUM مستقل از ثبت آگهی است. در این مرحله فقط سهمیه آگهی فعلی بررسی می‌شود؛ خرید هر آگهی ویژه مازاد ۱۰۰٬۰۰۰ تومان است.
                     </div>
                     <div className="mt-4 rounded-xl border border-white/10 bg-black/20 p-4">
-                      <p className="text-sm font-bold text-white">{listingQuota?.isQuotaExempt ? "دسترسی مالک و مدیر" : "سهمیه ماهانه حساب فعلی"}</p>
-                      <p className="mt-1 text-[11px] leading-5 text-white/45">{listingQuota?.isQuotaExempt ? "حساب مالک برای ثبت آگهی پایه، ویژه و پرمیوم محدودیت تعداد یا سهمیه ماهانه ندارد." : "این سهمیه متعلق به اشتراک فعال فعلی شماست؛ اشتراکی که در همین فرم خریداری می‌کنید، پس از تأیید پرداخت برای ثبت آگهی‌های بعدی قابل استفاده خواهد بود."}</p>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-bold text-white">{listingQuota?.isQuotaExempt ? "دسترسی مالک و مدیر" : "اشتراک فعال حساب"}</p>
+                        {listingQuota?.planCode && <span className="rounded-full border border-[#F58220]/30 bg-[#F58220]/10 px-3 py-1 text-xs font-bold text-[#F5A15D]">{listingQuota.planCode}</span>}
+                      </div>
+                      <p className="mt-1 text-[11px] leading-5 text-white/45">
+                        {listingQuota?.isQuotaExempt
+                          ? "حساب مدیر از سهمیه ماهانه معاف است؛ این معافیت به معنی خرید یا فعال‌سازی اشتراک پولی نیست."
+                          : "سهمیه‌ها بر اساس اشتراک فعال و تنظیمات پلن در سرور محاسبه می‌شوند."}
+                      </p>
                       {isDemandSubmission ? (
                         <p className="mt-2 text-xs leading-6 text-white/55">درخواست‌های خرید و خدمت از سهمیه آگهی‌های عرضه کسر نمی‌شوند.</p>
                       ) : quotaLoading ? (
@@ -2147,28 +2146,58 @@ export default function NewListingWizard({
                         <>
                           <div className="mt-3 grid gap-2 sm:grid-cols-2">
                             <div className="rounded-lg bg-white/[0.04] p-3 text-xs text-white/65">
-                              {listingQuota.isQuotaExempt ? <>آگهی پایه: <strong className="text-white">بدون محدودیت</strong></> : <>آگهی عادی: <strong className="text-white">{toFa(listingQuota.quotas.ordinary.remaining)}</strong> از {toFa(listingQuota.quotas.ordinary.limit)} باقی‌مانده</>}
+                              آگهی عادی: <strong className="text-white">{listingQuota.isQuotaExempt ? "بدون محدودیت" : toFa(listingQuota.quotas.ordinary.remaining)}</strong>
+                              {!listingQuota.isQuotaExempt && <> از {toFa(listingQuota.quotas.ordinary.limit)} باقی‌مانده</>}
                             </div>
                             <div className="rounded-lg bg-white/[0.04] p-3 text-xs text-white/65">
-                              {listingQuota.isQuotaExempt ? <>آگهی ویژه و پرمیوم: <strong className="text-white">بدون محدودیت</strong></> : <>آگهی ویژه: <strong className="text-white">{toFa(listingQuota.quotas.featured.remaining)}</strong> از {toFa(listingQuota.quotas.featured.limit)} باقی‌مانده</>}
+                              آگهی ویژه: <strong className="text-white">{listingQuota.isQuotaExempt ? "بدون محدودیت" : toFa(listingQuota.quotas.featured.remaining)}</strong>
+                              {!listingQuota.isQuotaExempt && <> از {toFa(listingQuota.quotas.featured.limit)} باقی‌مانده</>}
                             </div>
                           </div>
-                          {listingQuota.quotas.featured.remaining > 0 && (
-                            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-[#F58220]/25 bg-[#F58220]/[0.06] p-3">
-                              <input
-                                type="checkbox"
-                                checked={featuredListing}
-                                onChange={(event) => setFeaturedListing(event.target.checked)}
-                                className="mt-1 h-4 w-4 accent-[#F58220]"
-                              />
-                              <span>
-                                <span className="block text-sm font-bold text-white">{listingQuota.isQuotaExempt ? "ثبت آگهی ویژه بدون محدودیت" : "استفاده از سهمیه آگهی ویژه"}</span>
-                                <span className="mt-1 block text-xs leading-5 text-white/55">این آگهی پس از تأیید و انتشار به مدت یک ماه ویژه نمایش داده می‌شود.</span>
+                          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-[#F58220]/25 bg-[#F58220]/[0.06] p-3">
+                            <input
+                              type="checkbox"
+                              checked={featuredListing}
+                              disabled={!listingQuota.isQuotaExempt && listingQuota.quotas.featured.remaining <= 0 && !manualPaymentAvailable && !zarinpalAvailable}
+                              onChange={(event) => setFeaturedListing(event.target.checked)}
+                              className="mt-1 h-4 w-4 accent-[#F58220]"
+                            />
+                            <span>
+                              <span className="block text-sm font-bold text-white">
+                                {listingQuota.isQuotaExempt
+                                  ? "ثبت این آگهی به‌صورت ویژه"
+                                  : listingQuota.quotas.featured.remaining > 0
+                                    ? "استفاده از یک اعتبار ویژه اشتراک"
+                                    : "خرید ویژه‌سازی این آگهی"}
                               </span>
-                            </label>
-                          )}
-                          {listingQuota.quotas.featured.remaining <= 0 && (
-                            <p className="mt-3 text-xs text-white/45">سهمیه ویژه این ماه تکمیل شده است.</p>
+                              <span className="mt-1 block text-xs leading-5 text-white/55">
+                                {listingQuota.isQuotaExempt
+                                  ? "بدون کسر اعتبار و بدون پرداخت."
+                                  : listingQuota.quotas.featured.remaining > 0
+                                    ? "یک اعتبار ویژه از سهمیه ماهانه اشتراک کسر می‌شود."
+                                    : "اعتبار ویژه این ماه تمام شده است؛ با پرداخت ۱۰۰٬۰۰۰ تومان این آگهی ویژه می‌شود."}
+                              </span>
+                            </span>
+                          </label>
+                          {featuredListing && !listingQuota.isQuotaExempt && listingQuota.quotas.featured.remaining <= 0 && (
+                            <div className="mt-4 rounded-xl border border-[#F58220]/25 bg-[#F58220]/[0.06] p-4">
+                              <p className="text-sm font-bold text-white">مبلغ ویژه‌سازی: ۱۰۰٬۰۰۰ تومان</p>
+                              <p className="mt-1 text-xs leading-5 text-white/50">پس از پرداخت یا تأیید رسید، آگهی وارد صف بررسی محتوا می‌شود.</p>
+                              {!paymentOptionsLoaded ? (
+                                <p className="mt-3 text-xs text-white/50">در حال بررسی روش‌های پرداخت…</p>
+                              ) : (
+                                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                                  <button type="button" disabled={!manualPaymentAvailable} onClick={() => { setPaymentMethod("MANUAL"); paymentIdempotencyKeyRef.current = null; }} className={`rounded-xl border p-3 text-right ${paymentMethod === "MANUAL" ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10"} disabled:cursor-not-allowed disabled:opacity-40`}>
+                                    <span className="block font-bold text-white">کارت‌به‌کارت</span>
+                                    <span className="mt-1 block text-[11px] text-white/45">{manualPaymentAvailable ? "واریز و ارسال تصویر رسید" : "اطلاعات کارت توسط مدیر ثبت نشده است"}</span>
+                                  </button>
+                                  <button type="button" disabled={!zarinpalAvailable} onClick={() => { setPaymentMethod("ZARINPAL"); paymentIdempotencyKeyRef.current = null; }} className={`rounded-xl border p-3 text-right ${paymentMethod === "ZARINPAL" ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10"} disabled:cursor-not-allowed disabled:opacity-40`}>
+                                    <span className="block font-bold text-white">زرین‌پال</span>
+                                    <span className="mt-1 block text-[11px] text-white/45">{zarinpalAvailable ? "پرداخت آنلاین" : "پس از فعال‌سازی درگاه در دسترس خواهد بود"}</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
                           )}
                         </>
                       ) : (
@@ -2181,78 +2210,32 @@ export default function NewListingWizard({
                       )}
                     </div>
                     <div className="mt-6 grid gap-3 md:grid-cols-3">
-                      {plansLoading && <p className="col-span-full text-sm text-white/60">در حال دریافت قیمت‌های به‌روز…</p>}
-                      {subscriptionPlans.map((plan) => {
-                        const selected = selectedPlanCode === plan.code;
-                        const monthly = BigInt(plan.priceMonthly || "0");
-                        const yearly = plan.priceYearly ? BigInt(plan.priceYearly) : null;
-                        const amount = billingPeriod === "YEARLY" ? yearly : monthly;
-                        return (
-                          <button
-                            type="button"
-                            key={plan.id}
-                            disabled={plan.code !== "BASIC" && (!subscriptionCheckoutEnabled || (!manualPaymentAvailable && !zarinpalAvailable))}
-                            onClick={() => { if (plan.code !== "BASIC" && (!subscriptionCheckoutEnabled || (!manualPaymentAvailable && !zarinpalAvailable))) return; setSelectedPlanCode(plan.code); if (!plan.priceYearly) setBillingPeriod("MONTHLY"); paymentIdempotencyKeyRef.current = null; }}
-                            className={`rounded-2xl border p-4 text-right transition ${selected ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10 bg-black/20 hover:border-white/25"} disabled:cursor-not-allowed disabled:opacity-45`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-black text-white">{plan.nameFa}</span>
-                              {plan.code !== "BASIC" && (!subscriptionCheckoutEnabled || (!manualPaymentAvailable && !zarinpalAvailable))
-                                ? <span className="rounded-full bg-amber-500/15 px-2 py-1 text-[10px] font-bold text-amber-200">روش پرداخت در حال راه‌اندازی</span>
-                                : plan.popular && <span className="rounded-full bg-[#F58220]/20 px-2 py-1 text-[10px] font-bold text-[#F58220]">محبوب</span>}
-                            </div>
-                            <p className="mt-2 text-sm font-bold text-[#F5A15D]">{monthly === 0n ? "رایگان" : amount === null ? "قیمت سالانه ثبت نشده" : `${toFa(Number(amount).toLocaleString("en-US"))} تومان`}</p>
-                            <p className="mt-1 text-[11px] leading-5 text-white/45">{plan.description ?? ""}</p>
-                            <div className="mt-3 space-y-1 text-[11px] text-white/60">
-                              <p>آگهی عادی: {toFa(plan.monthlyOrdinaryListings)} در ماه</p>
-                              <p>آگهی ویژه: {toFa(plan.featuredCredits)} در ماه</p>
-                              <p>سقف آگهی فعال هم‌زمان: {toFa(plan.maxListings)}</p>
-                            </div>
-                            {selected && <p className="mt-3 text-[11px] font-bold text-[#F58220]">انتخاب شده</p>}
-                          </button>
-                        );
-                      })}
+                      {plansLoading && <p className="col-span-full text-sm text-white/60">در حال دریافت اطلاعات اشتراک‌ها…</p>}
+                      {subscriptionPlans.map((plan) => (
+                        <div key={plan.id} className={`rounded-2xl border p-4 ${listingQuota?.planCode === plan.code ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10 bg-black/20"}`}>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-black text-white">{plan.nameFa}</span>
+                            {listingQuota?.planCode === plan.code && <span className="rounded-full bg-[#F58220]/20 px-2 py-1 text-[10px] font-bold text-[#F58220]">اشتراک فعلی</span>}
+                          </div>
+                          <p className="mt-2 text-sm font-bold text-[#F5A15D]">{BigInt(plan.priceMonthly || "0") === 0n ? "رایگان" : `${toFa(Number(plan.priceMonthly).toLocaleString("en-US"))} تومان / ماه`}</p>
+                          <p className="mt-1 text-[11px] leading-5 text-white/45">{plan.description ?? ""}</p>
+                          <div className="mt-3 space-y-1 text-[11px] text-white/60">
+                            <p>آگهی عادی: {toFa(plan.monthlyOrdinaryListings)} در ماه</p>
+                            <p>آگهی ویژه: {toFa(plan.featuredCredits)} در ماه</p>
+                            <p>سقف آگهی فعال هم‌زمان: {toFa(plan.maxListings)}</p>
+                          </div>
+                        </div>
+                      ))}
                       {plansError && (
                         <div className="col-span-full rounded-xl border border-amber-500/20 bg-amber-500/[0.06] p-4 text-sm leading-6 text-amber-100" role="alert">
-                          {plansError} ثبت آگهی پایه رایگان همچنان در دسترس است.
-                        </div>
-                      )}
-                      {!plansLoading && !plansError && subscriptionPlans.length === 0 && (
-                        <div className="col-span-full rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/60">
-                          هنوز طرح فعالی در پنل اشتراکات تعریف نشده است. ثبت آگهی پایه رایگان همچنان در دسترس است.
+                          {plansError} سهمیه فعلی حساب همچنان از سرور بررسی می‌شود.
                         </div>
                       )}
                     </div>
-                    {selectedPlanCode !== "BASIC" && (
-                      <div className="mt-5 rounded-xl border border-white/10 p-4">
-                        <p className="mb-3 text-sm font-bold text-white">دوره پرداخت</p>
-                        <div className="flex flex-wrap gap-2">
-                          <button type="button" onClick={() => { setBillingPeriod("MONTHLY"); paymentIdempotencyKeyRef.current = null; }} disabled={!subscriptionCheckoutEnabled || (!manualPaymentAvailable && !zarinpalAvailable)} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "MONTHLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"} disabled:cursor-not-allowed disabled:opacity-40`}>ماهانه</button>
-                          <button type="button" onClick={() => { setBillingPeriod("YEARLY"); paymentIdempotencyKeyRef.current = null; }} disabled={!subscriptionCheckoutEnabled || (!manualPaymentAvailable && !zarinpalAvailable) || !subscriptionPlans.find((plan) => plan.code === selectedPlanCode)?.priceYearly} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "YEARLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"} disabled:cursor-not-allowed disabled:opacity-40`}>سالانه</button>
-                        </div>
-                      </div>
-                    )}
-                    {selectedPlanCode !== "BASIC" && (
-                      <div className="mt-5 rounded-xl border border-white/10 bg-black/20 p-4">
-                        <p className="mb-3 text-sm font-bold text-white">روش پرداخت اشتراک</p>
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <button type="button" disabled={!manualPaymentAvailable} onClick={() => { setPaymentMethod("MANUAL"); paymentIdempotencyKeyRef.current = null; }} className={`rounded-xl border p-4 text-right ${paymentMethod === "MANUAL" ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10"} disabled:cursor-not-allowed disabled:opacity-45`}>
-                            <span className="block font-bold text-white">کارت‌به‌کارت</span>
-                            <span className="mt-1 block text-[11px] text-white/45">{manualPaymentAvailable ? "انتقال وجه و ارسال تصویر رسید" : "تا ثبت شماره کارت توسط مدیر غیرفعال است"}</span>
-                            {paymentMethod === "MANUAL" && manualPaymentAvailable && <span className="mt-2 block text-[10px] font-bold text-[#F58220]">انتخاب شده</span>}
-                          </button>
-                          <button type="button" disabled={!zarinpalAvailable} onClick={() => { setPaymentMethod("ZARINPAL"); paymentIdempotencyKeyRef.current = null; }} className={`rounded-xl border p-4 text-right ${paymentMethod === "ZARINPAL" ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10"} disabled:cursor-not-allowed disabled:opacity-45`}>
-                            <span className="block font-bold text-white">زرین‌پال</span>
-                            <span className="mt-1 block text-[11px] text-white/45">{zarinpalAvailable ? "پرداخت آنلاین از طریق درگاه" : "در حال راه‌اندازی؛ پس از ثبت API خودکار فعال می‌شود"}</span>
-                            {paymentMethod === "ZARINPAL" && zarinpalAvailable && <span className="mt-2 block text-[10px] font-bold text-[#F58220]">انتخاب شده</span>}
-                          </button>
-                        </div>
-                      </div>
-                    )}
                   </div>
                 )}
 
-                {/* ───── STEP 7: REVIEW ───── */}
+                                {/* ───── STEP 7: REVIEW ───── */}
                 {step === 7 && (
                   <div>
                     <SectionTitle
