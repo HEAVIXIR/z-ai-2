@@ -26,6 +26,7 @@ import { deleteAsset, getAsset } from "../../src/lib/media-service";
 /* ── Playwright type shims (avoids importing playwright at module level) ── */
 type PageLike = {
   url(): string;
+  waitForLoadState(state?: string, options?: { timeout?: number }): Promise<void>;
   goto(url: string, options?: { waitUntil?: string }): Promise<{ status(): number } | null>;
   reload(options?: { waitUntil?: string }): Promise<{ status(): number } | null>;
   waitForURL(url: string | RegExp | ((url: URL) => boolean), options?: { waitUntil?: string }): Promise<void>;
@@ -1084,6 +1085,10 @@ async function main(): Promise<void> {
     }, addedShortDesc);
     assert.equal(shortDescFilled, true, "an empty optional edit field must accept newly entered data");
     await adminBrowser.page.click('[data-testid="listing-edit-step-8"]');
+    // Step navigation can coincide with a streamed Next.js route refresh in
+    // the development E2E server. Wait for any resulting document transition
+    // before evaluating the new browser execution context.
+    await adminBrowser.page.waitForLoadState("domcontentloaded", { timeout: 5000 }).catch(() => undefined);
     const editStep8Ready = await adminBrowser.page.evaluate<null, boolean>(
       `(async () => {
         const deadline = Date.now() + 5000;
