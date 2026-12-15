@@ -388,7 +388,8 @@ export async function PATCH(req: Request, { params }: Params) {
     if (nextStatus === "PUBLISHED" && !nextPublishedAt) {
       data.publishedAt = new Date();
     }
-    if (nextStatus === "PUBLISHED" && existing.featured && existing.featuredSource === "SUBSCRIPTION" && !existing.featuredUntil) {
+    if (nextStatus === "PUBLISHED" && existing.featured &&
+      ["SUBSCRIPTION", "PAID"].includes(existing.featuredSource ?? "") && !existing.featuredUntil) {
       data.featuredUntil = addOneCalendarMonth(new Date());
     }
 
