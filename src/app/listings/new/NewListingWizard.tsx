@@ -142,6 +142,25 @@ export default function NewListingWizard({
   initialCategoryId?: string;
 }) {
   const [step, setStep] = useState(initialStep);
+  const [subscriptionPlans, setSubscriptionPlans] = useState<Array<{
+    id: string; code: string; nameFa: string; description: string | null;
+    priceMonthly: string; priceYearly: string | null; currency: string;
+    featuredCredits: number; monthlyOrdinaryListings: number; maxListings: number;
+    maxImages: number; featuresJson: string | null; popular: boolean;
+  }>>([]);
+  const [planCatalogLoading, setPlanCatalogLoading] = useState(false);
+  const [planCatalogError, setPlanCatalogError] = useState<string | null>(null);
+  const [planCatalogRetryKey, setPlanCatalogRetryKey] = useState(0);
+  const [listingQuota, setListingQuota] = useState<{
+    isQuotaExempt?: boolean; planCode: string;
+    quotas: {
+      ordinary: { limit: number; used: number; remaining: number };
+      featured: { baseLimit: number; purchasedCredits: number; limit: number; used: number; remaining: number; durationMonths: number };
+    };
+  } | null>(null);
+  const [quotaLoading, setQuotaLoading] = useState(false);
+  const [quotaError, setQuotaError] = useState<string | null>(null);
+  const [quotaRetryKey, setQuotaRetryKey] = useState(0);
   const [paymentOptionsLoaded, setPaymentOptionsLoaded] = useState(false);
   const [paymentOptionsLoading, setPaymentOptionsLoading] = useState(false);
   const [paymentOptionsError, setPaymentOptionsError] = useState<string | null>(null);
@@ -1068,7 +1087,61 @@ export default function NewListingWizard({
   };
 
   useEffect(() => {
-    if (step !== 8 || !featuredListing || paymentOptionsLoaded) return;
+    if (step !== 8) return;
+    let active = true;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8_000);
+    setPlanCatalogLoading(true);
+    setQuotaLoading(true);
+    setPlanCatalogError(null);
+    setQuotaError(null);
+    Promise.all([
+      fetch("/api/subscription-plans", { cache: "no-store", signal: controller.signal }),
+      fetch("/api/listings/quota", { cache: "no-store", signal: controller.signal }),
+    ])
+      .then(async ([plansResponse, quotaResponse]) => {
+        const [plansPayload, quotaPayload] = await Promise.all([
+          plansResponse.json().catch(() => ({})),
+          quotaResponse.json().catch(() => ({})),
+        ]);
+        if (!plansResponse.ok || plansPayload?.ok !== true) {
+          throw new Error(typeof plansPayload?.error === "string" ? plansPayload.error : "بارگذاری طرح‌های اشتراک ناموفق بود.");
+        }
+        if (!quotaResponse.ok || quotaPayload?.success !== true) {
+          throw new Error(typeof quotaPayload?.error === "string" ? quotaPayload.error : "دریافت سهمیه اشتراک ناموفق بود.");
+        }
+        if (!active) return;
+        setSubscriptionPlans(Array.isArray(plansPayload.plans) ? plansPayload.plans : []);
+        setListingQuota(quotaPayload);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        const message = error instanceof Error && error.name === "AbortError"
+          ? "دریافت اطلاعات اشتراک و سهمیه بیش از حد طول کشید."
+          : error instanceof Error ? error.message : "دریافت اطلاعات اشتراک ناموفق بود.";
+        setPlanCatalogError(message);
+        setQuotaError(message);
+        setListingQuota(null);
+      })
+      .finally(() => {
+        window.clearTimeout(timeoutId);
+        if (active) {
+          setPlanCatalogLoading(false);
+          setQuotaLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [step, planCatalogRetryKey, quotaRetryKey]);
+
+  const hasFeaturedCredit = listingQuota?.isQuotaExempt === true ||
+    (listingQuota?.quotas.featured.remaining ?? 0) > 0;
+
+  useEffect(() => {
+    if (step !== 8 || !featuredListing || !listingQuota || hasFeaturedCredit || paymentOptionsLoaded) return;
     let cancelled = false;
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 8_000);
@@ -1110,10 +1183,10 @@ export default function NewListingWizard({
       window.clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [step, featuredListing, paymentOptionsLoaded, paymentOptionsRetryKey]);
+  }, [step, featuredListing, listingQuota, hasFeaturedCredit, paymentOptionsLoaded, paymentOptionsRetryKey]);
 
-  // Payment methods are loaded only after the user opts into a one-off
-  // promotion; free base listings do not need a subscription catalogue.
+  // Subscription catalogue and server-derived quota are displayed for every
+  // listing. Payment methods are loaded only when a featured credit is exhausted.
 
   const inputCls =
     "h-11 w-full rounded-xl border border-white/10 bg-black/50 px-3 text-sm text-white outline-none transition focus:border-[#F58220] focus:shadow-[0_0_0_3px_rgba(245,130,32,.12)] placeholder:text-white/25";
