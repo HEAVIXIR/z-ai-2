@@ -293,7 +293,10 @@ async function runSaleWizardCategoryAndDetailsUi(
 
     const step4 = await waitForStep("Step 4 technical attributes", 'document.body.innerText.includes("مشخصات تخصصی موضوع آگهی")');
     if (!step4.ok) return step4;
-    const ready = await waitForStep("loaded optional technical attributes", '!!Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("مرحله بعد") && !button.disabled)');
+    const ready = await waitForStep(
+      "loaded run-scoped technical attribute and stable enabled Step 4 next button",
+      '!!document.querySelector(\'input[id^="attr-heavix_browser_e2e_sale_note_"]\') && !document.body.innerText.includes("در حال بارگذاری ویژگی‌های دسته") && !!Array.from(document.querySelectorAll("form button")).find(button => button.textContent?.includes("مرحله بعد") && !button.disabled)',
+    );
     if (!ready.ok) return ready;
     return { ok: true, detail: "Chromium completed visible wizard Steps 1–4: SALE, three-level CATALOG selection, required basic details, and loaded technical attributes" };
   } catch (error) {
