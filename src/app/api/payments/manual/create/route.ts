@@ -127,7 +127,7 @@ export async function POST(req: Request) {
     if (prior) {
       if (prior.type !== "SUBSCRIPTION" || prior.gateway !== "MANUAL" ||
         prior.planCode !== planCode || prior.billingPeriod !== period ||
-        prior.userId !== user.id || prior.listingId !== listing.id ||
+        prior.userId !== user.id || prior.listingId !== (listingId || null) ||
         prior.amount !== amount || prior.subscriptionId !== subscriptionId) {
         return NextResponse.json({ error: "کلید تکرار قبلاً برای پرداخت دیگری استفاده شده است." }, { status: 409 });
       }
