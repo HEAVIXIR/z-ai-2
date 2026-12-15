@@ -39,6 +39,9 @@ export async function POST(req: Request) {
       db.payment.findUnique({ where: { idempotencyKey } }),
     ]);
     if (!listing) return NextResponse.json({ error: "آگهی متعلق به حساب شما نیست یا یافت نشد." }, { status: 404 });
+    if (listing.status !== "PENDING_PAYMENT") {
+      return NextResponse.json({ error: "این آگهی در انتظار پرداخت اشتراک نیست." }, { status: 409 });
+    }
     if (!settings?.manualPaymentEnabled || !settings.manualPaymentCardNumber || !settings.manualPaymentCardholder) {
       return NextResponse.json({ error: "پرداخت کارت‌به‌کارت هنوز توسط مدیر پیکربندی نشده است." }, { status: 503 });
     }
