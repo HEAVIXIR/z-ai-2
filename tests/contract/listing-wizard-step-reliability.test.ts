@@ -13,19 +13,29 @@ const media = read("src/components/listings/ListingImageUploader.tsx");
 const createListingApi = read("src/app/api/listings/route.ts");
 
 describe("Listing wizard eight-step source contract", () => {
-  it("does not cancel the Step 8 plan catalogue request when its loading state changes", () => {
-    const guard = wizard.indexOf("if (step !== 8 || plansLoaded) return;");
-    expect(guard).toBeGreaterThanOrEqual(0);
-    const start = wizard.lastIndexOf("useEffect(() => {", guard);
-    const dependencyEnd = wizard.indexOf("}, [step, plansLoaded]);", guard);
-    expect(start).toBeGreaterThanOrEqual(0);
-    expect(dependencyEnd).toBeGreaterThan(start);
-    const planEffect = wizard.slice(start, dependencyEnd + "}, [step, plansLoaded]);".length);
-    expect(planEffect).toContain("setPlansLoading(true)");
-    expect(planEffect).toContain("setPlansLoading(false)");
-    expect(planEffect).toContain("setPlansLoaded(true)");
-    expect(planEffect).toContain("}, [step, plansLoaded]);");
-    expect(planEffect).not.toContain("|| plansLoading");
+  it("loads payment capabilities in an independent Step 8 effect so plansLoaded cannot cancel the request", () => {
+    expect(wizard).toContain("const [paymentOptionsLoaded, setPaymentOptionsLoaded] = useState(false);");
+    const planGuard = wizard.indexOf("if (step !== 8 || plansLoaded) return;");
+    const planStart = wizard.lastIndexOf("useEffect(() => {", planGuard);
+    const planEnd = wizard.indexOf("}, [step, plansLoaded]);", planGuard);
+    expect(planGuard).toBeGreaterThanOrEqual(0);
+    expect(planStart).toBeGreaterThanOrEqual(0);
+    expect(planEnd).toBeGreaterThan(planStart);
+    const planEffect = wizard.slice(planStart, planEnd);
+    expect(planEffect).toContain('fetch("/api/subscription-plans"');
+    expect(planEffect).not.toContain('fetch("/api/payments/options"');
+
+    const optionsGuard = wizard.indexOf("if (step !== 8 || paymentOptionsLoaded) return;");
+    const optionsStart = wizard.lastIndexOf("useEffect(() => {", optionsGuard);
+    const optionsEnd = wizard.indexOf("}, [step, paymentOptionsLoaded]);", optionsGuard);
+    expect(optionsGuard).toBeGreaterThanOrEqual(0);
+    expect(optionsStart).toBeGreaterThan(planEnd);
+    expect(optionsEnd).toBeGreaterThan(optionsStart);
+    const optionsEffect = wizard.slice(optionsStart, optionsEnd);
+    expect(optionsEffect).toContain('fetch("/api/payments/options"');
+    expect(optionsEffect).toContain("setManualPaymentAvailable(manualAvailable)");
+    expect(optionsEffect).toContain("setPaymentOptionsLoaded(true)");
+    expect(optionsEffect).toContain("return () => { cancelled = true; };");
   });
   it("keeps the seven user-facing sections in the declared order", () => {
     expect(wizard).toContain('const STEP_LABELS = [');

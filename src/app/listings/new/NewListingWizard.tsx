@@ -143,6 +143,7 @@ export default function NewListingWizard({
   const [subscriptionPlans, setSubscriptionPlans] = useState<Array<{ id: string; code: string; nameFa: string; description: string | null; priceMonthly: string; priceYearly: string | null; currency: string; featuresJson: string | null; monthlyOrdinaryListings: number; featuredCredits: number; maxListings: number; popular: boolean }>>([]);
   const [plansLoading, setPlansLoading] = useState(false);
   const [plansLoaded, setPlansLoaded] = useState(false);
+  const [paymentOptionsLoaded, setPaymentOptionsLoaded] = useState(false);
   const [plansError, setPlansError] = useState<string | null>(null);
   const [subscriptionCheckoutEnabled, setSubscriptionCheckoutEnabled] = useState(false);
   const [manualPaymentAvailable, setManualPaymentAvailable] = useState(false);
@@ -1079,19 +1080,6 @@ export default function NewListingWizard({
         if (!cancelled) {
           setSubscriptionPlans(Array.isArray(data.plans) ? data.plans : []);
           setSubscriptionCheckoutEnabled(data.checkoutEnabled === true);
-          fetch("/api/payments/options", { cache: "no-store" })
-            .then((response) => response.json())
-            .then((options) => {
-              if (cancelled) return;
-              setManualPaymentAvailable(options?.methods?.manual?.available === true);
-              setZarinpalAvailable(options?.methods?.zarinpal?.available === true);
-              if (options?.methods?.manual?.available !== true && options?.methods?.zarinpal?.available === true) {
-                setPaymentMethod("ZARINPAL");
-              }
-            })
-            .catch(() => {
-              if (!cancelled) { setManualPaymentAvailable(false); setZarinpalAvailable(false); }
-            });
         }
       })
       .catch((error: unknown) => {
@@ -1104,6 +1092,37 @@ export default function NewListingWizard({
       .finally(() => { if (!cancelled) { setPlansLoading(false); setPlansLoaded(true); } });
     return () => { cancelled = true; };
   }, [step, plansLoaded]);
+
+  // Keep payment-capability loading independent from the plan-catalogue effect.
+  // Updating plansLoaded must never clean up this request before it can enable
+  // manual card transfer for paid plans.
+  useEffect(() => {
+    if (step !== 8 || paymentOptionsLoaded) return;
+    let cancelled = false;
+    fetch("/api/payments/options", { cache: "no-store" })
+      .then(async (response) => {
+        const options = await response.json().catch(() => ({}));
+        if (!response.ok || options?.ok !== true) {
+          throw new Error("دریافت روش‌های پرداخت ناموفق بود.");
+        }
+        if (cancelled) return;
+        const manualAvailable = options?.methods?.manual?.available === true;
+        const zarinpalIsAvailable = options?.methods?.zarinpal?.available === true;
+        setManualPaymentAvailable(manualAvailable);
+        setZarinpalAvailable(zarinpalIsAvailable);
+        if (!manualAvailable && zarinpalIsAvailable) setPaymentMethod("ZARINPAL");
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setManualPaymentAvailable(false);
+          setZarinpalAvailable(false);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPaymentOptionsLoaded(true);
+      });
+    return () => { cancelled = true; };
+  }, [step, paymentOptionsLoaded]);
 
   const inputCls =
     "h-11 w-full rounded-xl border border-white/10 bg-black/50 px-3 text-sm text-white outline-none transition focus:border-[#F58220] focus:shadow-[0_0_0_3px_rgba(245,130,32,.12)] placeholder:text-white/25";
