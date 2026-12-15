@@ -66,7 +66,7 @@ describe("listing review campaign and legal consent", () => {
     expect(migration).toContain('ALTER TABLE "BuyRequest"');
     for (const source of [schema, previewSchema]) {
       const start = source.indexOf("model BuyRequest {");
-      const end = source.indexOf("\\n}", start);
+      const end = source.indexOf("\n}", start);
       const buyRequestModel = source.slice(start, end);
       expect(buyRequestModel).toContain("termsAcceptedAt DateTime?");
       expect(buyRequestModel).toContain("termsVersion String?");
