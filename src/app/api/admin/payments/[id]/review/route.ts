@@ -63,6 +63,23 @@ export async function POST(req: Request, { params }: Args) {
       if (transitioned.count !== 1) throw new Error("PAYMENT_REVIEW_CONFLICT");
 
       if (decision === "APPROVE") {
+        // Release the linked listing to the moderation queue only after the
+        // receipt is approved. Keep payment + listing + entitlement atomic.
+        const listing = await tx.listing.findFirst({
+          where: { id: payment.listingId!, sellerId: payment.userId },
+          select: { status: true },
+        });
+        if (!listing) throw new Error("LISTING_PAYMENT_TRANSITION_CONFLICT");
+        if (listing.status === "PENDING_PAYMENT") {
+          const released = await tx.listing.updateMany({
+            where: { id: payment.listingId!, sellerId: payment.userId, status: "PENDING_PAYMENT" },
+            data: { status: "PENDING" },
+          });
+          if (released.count !== 1) throw new Error("LISTING_PAYMENT_TRANSITION_CONFLICT");
+        } else if (listing.status !== "PENDING") {
+          throw new Error("LISTING_PAYMENT_TRANSITION_CONFLICT");
+        }
+
         const current = await tx.premiumSubscription.findUnique({ where: { userId: payment.userId } });
         const canExtend = current?.status === "ACTIVE" && current.plan === plan.code &&
           current.expiresAt !== null && current.expiresAt.getTime() > now.getTime();
@@ -99,6 +116,7 @@ export async function POST(req: Request, { params }: Args) {
     return NextResponse.json({ ok: true, status: decision === "APPROVE" ? "PAID" : "FAILED" });
   } catch (error) {
     if (error instanceof Error && error.message === "PAYMENT_REVIEW_CONFLICT") return NextResponse.json({ error: "این پرداخت هم‌زمان توسط کاربر دیگری بررسی شده است." }, { status: 409 });
+    if (error instanceof Error && error.message === "LISTING_PAYMENT_TRANSITION_CONFLICT") return NextResponse.json({ error: "وضعیت آگهی با وضعیت پرداخت سازگار نیست؛ پرداخت تأیید نشد." }, { status: 409 });
     console.error("[admin-payment-review] failed", { message: error instanceof Error ? error.message : "unknown" });
     return NextResponse.json({ error: "بررسی پرداخت ناموفق بود." }, { status: 500 });
   }
