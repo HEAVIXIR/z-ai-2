@@ -37,6 +37,12 @@ describe("listing review campaign and legal consent", () => {
     expect(api).toContain("termsVersion: LISTING_TERMS_VERSION");
     expect(api).toContain("termsAcceptedAt: created.termsAcceptedAt?.toISOString() ?? null");
     expect(api).toContain("sellIn7DaysOptIn: listing.sellIn7DaysOptIn");
+    const adminApi = read("src/app/api/admin/listings/route.ts");
+    const adminPage = read("src/app/admin/listings/page.tsx");
+    const adminClient = read("src/app/admin/listings/AdminListingsClient.tsx");
+    expect(adminApi).toContain("sellIn7DaysOptIn: true");
+    expect(adminPage).toContain("sellIn7DaysOptIn: true");
+    expect(adminClient).toContain("درخواست کمپین ۷ روز");
   });
 
   it("keeps both Prisma schemas and the additive migration aligned", () => {
