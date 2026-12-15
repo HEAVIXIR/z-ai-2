@@ -311,6 +311,7 @@ async function runSaleWizardFinalStepsUi(
 ): Promise<{ ok: boolean; detail: string; imageUrl?: string }> {
   const nextButtonSelector = 'button:has-text("مرحله بعد"):not(:disabled)';
   const clickEnabledNext = async (label: string) => page.evaluate<null, { ok: boolean; detail: string }>(`(async () => {
+    const stepLabel = ${JSON.stringify(label)};
     const pause = () => new Promise(resolve => window.setTimeout(resolve, 100));
     const findNext = () => Array.from(document.querySelectorAll("button")).find(button =>
       button.textContent?.includes("مرحله بعد") && !button.disabled && button.getClientRects().length > 0
@@ -319,7 +320,7 @@ async function runSaleWizardFinalStepsUi(
       const button = findNext();
       if (button) {
         button.click();
-        return { ok: true, detail: label + ": clicked visible enabled Next button" };
+        return { ok: true, detail: stepLabel + ": clicked visible enabled Next button" };
       }
       await pause();
     }
@@ -330,7 +331,7 @@ async function runSaleWizardFinalStepsUi(
       .filter(element => element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement)
       .filter(element => !element.disabled && !element.checkValidity())
       .map(element => ({ tag: element.tagName, id: element.id, name: element.getAttribute("name"), value: ("value" in element ? String(element.value) : ""), required: element.hasAttribute("required"), message: ("validationMessage" in element ? String(element.validationMessage) : "") }));
-    return { ok: false, detail: label + ": Next stayed disabled; url=" + location.href + "; buttons=" + JSON.stringify(buttons) + "; invalid=" + JSON.stringify(invalid) + "; body=" + (document.body?.innerText ?? "").slice(-1400) };
+    return { ok: false, detail: stepLabel + ": Next stayed disabled; url=" + location.href + "; buttons=" + JSON.stringify(buttons) + "; invalid=" + JSON.stringify(invalid) + "; body=" + (document.body?.innerText ?? "").slice(-1400) };
   })()`, null);
 
   const waitForText = async (label: string) => {
