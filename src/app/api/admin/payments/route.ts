@@ -20,6 +20,12 @@ function serialize(p: any) {
     gateway: p.gateway,
     trackingCode: p.trackingCode,
     paidAt: p.paidAt,
+    listingId: p.listingId,
+    planCode: p.planCode,
+    billingPeriod: p.billingPeriod,
+    receiptUrl: p.receiptUrl,
+    receiptSubmittedAt: p.receiptSubmittedAt,
+    rejectionReason: p.rejectionReason,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
     ...(p.user
