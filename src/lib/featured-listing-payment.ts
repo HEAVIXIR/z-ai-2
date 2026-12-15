@@ -1,4 +1,4 @@
-import { addSubscriptionPeriod } from "@/lib/subscription-period";
+import { addOneCalendarMonth } from "@/lib/listing-featured-expiry";
 
 export const FEATURED_LISTING_PRICE_TOMAN = 100_000n;
 export const FEATURED_LISTING_DURATION_MONTHS = 1;
@@ -31,27 +31,27 @@ export async function activateFeaturedListing(
 
   const listing = await tx.listing.findFirst({
     where: { id: payment.listingId, sellerId: payment.userId },
-    select: { id: true, featuredUntil: true },
+    select: { id: true, status: true, featured: true, featuredUntil: true, featuredSource: true },
   });
   if (!listing) {
     throw new Error("The paid listing does not belong to the payment owner");
+  }
+
+  if (listing.featured && !listing.featuredUntil) {
+    throw new Error("This listing already has a paid or admin-granted promotion awaiting publication");
   }
 
   const anchor =
     listing.featuredUntil && listing.featuredUntil.getTime() > now.getTime()
       ? listing.featuredUntil
       : now;
-  const expiresAt = addSubscriptionPeriod(
-    anchor,
-    "MONTHLY",
-    anchor.getUTCDate(),
-  );
+  const featuredUntil = listing.status === "PUBLISHED" ? addOneCalendarMonth(anchor) : null;
 
   return tx.listing.update({
     where: { id: listing.id },
     data: {
       featured: true,
-      featuredUntil: expiresAt,
+      featuredUntil,
       featuredSource: "PURCHASE",
     },
     select: { id: true, featured: true, featuredUntil: true, featuredSource: true },
