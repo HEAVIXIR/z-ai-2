@@ -53,6 +53,8 @@ import { extractIdempotencyKey, findIdempotentResult } from "@/lib/idempotency";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const WANTED_TERMS_VERSION = "heavix-marketplace-terms-2026-12-15-v1";
+
 // P0-A: body-size ceiling for the wanted-request endpoint. Wanted
 // requests carry title/description + optional structured-spec snapshot
 // (attributeValues). 256 KiB is generous for that payload while
@@ -231,6 +233,9 @@ export async function POST(req: Request) {
     const body = parsedBody.value;
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ error: "بدنه درخواست معتبر نیست." }, { status: 400 });
+    }
+    if (body.termsAccepted !== true) {
+      return NextResponse.json({ error: "برای ثبت درخواست، پذیرش قوانین و مقررات هیفیکس الزامی است." }, { status: 400 });
     }
 
     // H.2.4e: idempotency. If the client sent an Idempotency-Key header,
@@ -593,6 +598,8 @@ export async function POST(req: Request) {
       requesterPhone: normalizedRequesterPhone || null,
       userId,
       idempotencyKey,
+      termsAcceptedAt: new Date(),
+      termsVersion: WANTED_TERMS_VERSION,
     });
 
     // Reconcile only the database-owned image manifest. This is important
