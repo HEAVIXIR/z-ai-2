@@ -16,7 +16,9 @@ ALTER TABLE "Payment"
   ADD COLUMN IF NOT EXISTS "receiptSubmittedAt" TIMESTAMP(3),
   ADD COLUMN IF NOT EXISTS "reviewedAt" TIMESTAMP(3),
   ADD COLUMN IF NOT EXISTS "reviewedBy" TEXT,
-  ADD COLUMN IF NOT EXISTS "rejectionReason" TEXT;
+  ADD COLUMN IF NOT EXISTS "rejectionReason" TEXT,
+  ADD COLUMN IF NOT EXISTS "manualCardNumberSnapshot" TEXT,
+  ADD COLUMN IF NOT EXISTS "manualCardholderSnapshot" TEXT;
 
 CREATE INDEX IF NOT EXISTS "Payment_listingId_status_idx" ON "Payment"("listingId", "status");
 
