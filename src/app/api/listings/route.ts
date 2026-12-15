@@ -30,6 +30,7 @@ import { LISTING_CREATE } from "@/lib/rate-limit-presets";
 import { extractIdempotencyKey, findIdempotentResult } from "@/lib/idempotency";
 import { createHash } from "node:crypto";
 import { getListingImagePolicy } from "@/lib/listing-image-policy";
+import { resolveFeaturedListingDecision } from "@/lib/featured-listing-payment";
 import { isBrandSelectable } from "@/lib/brand-labels";
 
 export const runtime = "nodejs";
@@ -467,32 +468,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "برای ثبت آگهی، پذیرش قوانین و مقررات هیفیکس الزامی است." }, { status: 400 });
     }
 
-    // A paid subscription checkout must be explicit and server-validated.
-    // Keep its listing out of the moderation queue until payment settles.
-    let requiresSubscriptionPayment = false;
-    const checkoutPlanCode = body.checkoutPlanCode === undefined
-      ? null
-      : typeof body.checkoutPlanCode === "string" ? body.checkoutPlanCode.trim().toUpperCase() : "";
-    const checkoutBillingPeriod = body.checkoutBillingPeriod === undefined
-      ? null
-      : typeof body.checkoutBillingPeriod === "string" ? body.checkoutBillingPeriod.toUpperCase() : "";
-    if (checkoutPlanCode !== null || checkoutBillingPeriod !== null) {
-      if (!checkoutPlanCode || !/^[A-Z0-9_-]{2,40}$/.test(checkoutPlanCode) ||
-        !checkoutBillingPeriod || !["MONTHLY", "YEARLY"].includes(checkoutBillingPeriod)) {
-        return NextResponse.json({ error: "طرح یا دوره پرداخت اشتراک معتبر نیست." }, { status: 400 });
-      }
-      const checkoutPlan = await db.subscriptionPlan.findFirst({
-        where: { code: checkoutPlanCode, active: true },
-        select: { code: true, priceMonthly: true, priceYearly: true, currency: true },
-      });
-      const checkoutAmount = checkoutBillingPeriod === "YEARLY"
-        ? checkoutPlan?.priceYearly
-        : checkoutPlan?.priceMonthly;
-      if (!checkoutPlan || checkoutAmount === null || checkoutAmount === undefined ||
-        checkoutAmount <= 0n || !["IRR", "IRT"].includes(checkoutPlan.currency)) {
-        return NextResponse.json({ error: "طرح انتخاب‌شده قیمت معتبر و فعال برای پرداخت ندارد." }, { status: 422 });
-      }
-      requiresSubscriptionPayment = true;
+    // Subscription purchases are separate account-level transactions.
+    // Listing submission only consumes the active plan's quota or requests
+    // a one-off featured-listing top-up.
+    if (body.checkoutPlanCode !== undefined || body.checkoutBillingPeriod !== undefined) {
+      return NextResponse.json({
+        error: "خرید یا ارتقای اشتراک از مسیر مدیریت اشتراک حساب انجام می‌شود؛ ثبت آگهی از سهمیه اشتراک فعال استفاده می‌کند.",
+        code: "SUBSCRIPTION_CHECKOUT_SEPARATE",
+      }, { status: 400 });
     }
     if (body.sellIn7DaysOptIn !== undefined && typeof body.sellIn7DaysOptIn !== "boolean") {
       return NextResponse.json({ error: "انتخاب کمپین فروش معتبر نیست." }, { status: 400 });
@@ -652,9 +635,21 @@ export async function POST(req: Request) {
     }
     const selectedQuotaLimit = wantsFeatured ? imagePolicy.monthlyFeaturedListings : imagePolicy.monthlyOrdinaryListings;
     const selectedQuotaCount = wantsFeatured ? featuredQuotaCount : ordinaryQuotaCount;
-    if (!isListingQuotaExempt && selectedQuotaCount >= selectedQuotaLimit) {
-      const quotaName = wantsFeatured ? "ویژه" : "عادی";
-      return NextResponse.json({ error: `سهمیه ماهانه آگهی ${quotaName} شما تکمیل شده است.`, code: wantsFeatured ? "MONTHLY_FEATURED_QUOTA_REACHED" : "MONTHLY_ORDINARY_QUOTA_REACHED", limit: selectedQuotaLimit, current: selectedQuotaCount, periodStart: quotaPeriodStart.toISOString() }, { status: 403 });
+    let requiresFeaturedPayment = resolveFeaturedListingDecision({
+      wantsFeatured,
+      isQuotaExempt: isListingQuotaExempt,
+      featuredRemaining: Math.max(0, selectedQuotaLimit - selectedQuotaCount),
+    }).requiresPayment;
+    // Ordinary quota exhaustion blocks an ordinary listing. Featured quota
+    // exhaustion is a paid top-up path, not a hard rejection.
+    if (!isListingQuotaExempt && !wantsFeatured && selectedQuotaCount >= selectedQuotaLimit) {
+      return NextResponse.json({
+        error: "سهمیه ماهانه آگهی عادی شما تکمیل شده است.",
+        code: "MONTHLY_ORDINARY_QUOTA_REACHED",
+        limit: selectedQuotaLimit,
+        current: selectedQuotaCount,
+        periodStart: quotaPeriodStart.toISOString(),
+      }, { status: 403 });
     }
 
     const rawImages = Array.isArray(body.images) ? body.images : [];
@@ -1010,10 +1005,11 @@ export async function POST(req: Request) {
       locationUpdatedAt: locationLatitude !== null ? new Date() : null,
       year: body.year ? parseNumber(body.year) : null,
       workingHours: body.workingHours ? parseNumber(body.workingHours) : null,
-      status: requiresSubscriptionPayment ? "PENDING_PAYMENT" : "PENDING",
-      featured: wantsFeatured,
+      status: requiresFeaturedPayment ? "PENDING_PAYMENT" : "PENDING",
+      // Do not expose a paid-featured badge until its one-off payment settles.
+      featured: wantsFeatured && !requiresFeaturedPayment,
       featuredUntil: null,
-      featuredSource: wantsFeatured ? "SUBSCRIPTION" : "NONE",
+      featuredSource: wantsFeatured && !requiresFeaturedPayment ? "SUBSCRIPTION" : "NONE",
       verified: false,
       showInLatest: true,
       sellerPhone: body.sellerPhone ?? null,
@@ -1121,8 +1117,17 @@ export async function POST(req: Request) {
         where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: wantsFeatured ? "FEATURED" : "ORDINARY" },
       });
       if (!isListingQuotaExempt && currentQuotaCount >= selectedQuotaLimit) {
-        monthlyQuotaExceeded = wantsFeatured ? "FEATURED" : "ORDINARY";
-        return null;
+        if (wantsFeatured) {
+          // A concurrent listing may consume the last plan credit after the
+          // initial read. Convert this listing to the payment path atomically.
+          requiresFeaturedPayment = true;
+          data.status = "PENDING_PAYMENT";
+          data.featured = false;
+          data.featuredSource = "NONE";
+        } else {
+          monthlyQuotaExceeded = "ORDINARY";
+          return null;
+        }
       }
 
       // Deterministic duplicate signal: an exact machine serial match against
@@ -1172,14 +1177,18 @@ export async function POST(req: Request) {
         },
       });
 
-      await tx.listingQuotaUsage.create({
-        data: {
-          sellerId: user.id,
-          listingId: created.id,
-          quotaType: wantsFeatured ? "FEATURED" : "ORDINARY",
-          periodStart: quotaPeriodStart,
-        },
-      });
+      // A paid featured listing consumes no subscription credit before
+      // settlement. All other listings consume quota in this transaction.
+      if (!requiresFeaturedPayment) {
+        await tx.listingQuotaUsage.create({
+          data: {
+            sellerId: user.id,
+            listingId: created.id,
+            quotaType: wantsFeatured ? "FEATURED" : "ORDINARY",
+            periodStart: quotaPeriodStart,
+          },
+        });
+      }
 
       // createMany uses scalar foreign keys and stays inside this same
       // transaction, so an attribute write failure rolls the listing back.
@@ -1341,6 +1350,7 @@ export async function POST(req: Request) {
       duplicateReviewRequired,
       auctionId: listing.auctions[0]?.id ?? null,
       rfqId: listing.rfq?.id ?? null,
+      requiresFeaturedPayment,
     });
   } catch (err: any) {
     if (isListingQuotaSchemaUnavailable(err)) {
