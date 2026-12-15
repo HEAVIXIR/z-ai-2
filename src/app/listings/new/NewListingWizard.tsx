@@ -19,7 +19,6 @@ import { toFa, toEnDigits, formatFullPrice } from "@/lib/format";
 import { isRequestTransactionType, minImagesForTransactionType } from "@/lib/transaction-type-routing";
 import { BRAND_STATUS_LABELS } from "@/lib/brand-labels";
 import type { ListingTaxonomyPayload } from "@/lib/listing-taxonomy";
-import { reconcileTransactionTypesFromResponse } from "@/lib/transaction-type-reconciliation";
 import {
   ArrowRight,
   ArrowLeft,
@@ -396,54 +395,9 @@ export default function NewListingWizard({
     sellIn7DaysOptIn, termsAccepted, featuredListing, paymentMethod,
   ]);
 
-  // Load transaction types independently from category/service taxonomy.
-  // Both requests start together; a slow category query must never hold Step 1.
-  //
-  // SSR data (from DB or the canonical seed in page.tsx) is used for the first
-  // paint so Step 1 is never blocked on a DB round-trip. After hydration, a
-  // non-blocking background reconciliation fetch ensures admin deactivations
-  // are respected: if the DB says a canonical type is inactive, it is silently
-  // removed from the picker. The picker never shows a loading state during
-  // this fetch because `transactionTypes` is already initialised from SSR data.
-  // On explicit retry (taxonomyRetryKey > 0), clear the current types to show
-  // the loading state while the fetch is in flight.
-  useEffect(() => {
-    let alive = true;
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10_000);
-    if (taxonomyRetryKey > 0) setTransactionTypes(null);
-    (async () => {
-      try {
-        const res = await fetch("/api/transaction-types", {
-          cache: "default",
-          signal: controller.signal,
-        });
-        if (!alive) return;
-        // Delegate the authoritative-vs-preserve decision to the extracted
-        // pure function so the wizard and the unit tests share a single
-        // source of truth. A valid empty array (types: []) is authoritative
-        // and clears the SSR seed; only transport/HTTP/malformed failures
-        // preserve the seed.
-        const data = res.ok ? await res.json().catch(() => null) : null;
-        // The effect may have been cleaned up while the response body was read.
-        if (!alive) return;
-        const result = reconcileTransactionTypesFromResponse(
-          data !== null ? { ok: res.ok, data } : null,
-        );
-        if (result.authoritative) {
-          setTransactionTypes(result.types);
-        }
-      } catch {
-        // Keep SSR/seed data on failure — the server validates at submit time.
-        if (alive && taxonomyRetryKey > 0) setTransactionTypes([]);
-      }
-    })();
-    return () => {
-      alive = false;
-      clearTimeout(timeoutId);
-      controller.abort();
-    };
-  }, [taxonomyRetryKey]);
+  // Transaction type keys are supplied from the canonical static seed.
+  // The create API validates the selected key against the active database
+  // catalogue at submission time, avoiding a separate Prisma request here.
 
   // If the background reconciliation fetch removes the currently selected
   // transaction type (admin deactivated it after the SSR seed rendered),
