@@ -73,6 +73,8 @@ describe("listing image subscription policy", () => {
     expect(resolver).toContain("plan.priceMonthly");
     expect(resolver).toContain("plan.priceYearly");
     expect(resolver).toContain("FREE_LISTING_IMAGE_POLICY");
+    expect(resolver).toContain("monthlyFeaturedListings: 0");
+    expect(resolver).toContain("Every featured BASIC listing is a separately priced 100,000 Toman add-on.");
   });
 
   it("fails closed for unrecognized paid plan codes", () => {
