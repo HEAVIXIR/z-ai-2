@@ -30,7 +30,7 @@ export async function POST(req: Request, { params }: Args) {
     }
 
     const payment = await db.payment.findUnique({ where: { id } });
-    if (!payment || !["SUBSCRIPTION", "FEATURED_LISTING"].includes(payment.type) || payment.gateway !== "MANUAL" || !payment.listingId) {
+    if (!payment || !["SUBSCRIPTION", "FEATURED_LISTING"].includes(payment.type) || payment.gateway !== "MANUAL") {
       return NextResponse.json({ error: "پرداخت کارت‌به‌کارت آگهی یافت نشد." }, { status: 404 });
     }
     if (payment.status !== "PENDING" || !payment.receiptUrl || !payment.receiptSubmittedAt) {
@@ -40,6 +40,7 @@ export async function POST(req: Request, { params }: Args) {
     let subscriptionPlan: Awaited<ReturnType<typeof db.subscriptionPlan.findUnique>> = null;
     let subscriptionPeriod = "";
     if (isFeaturedListingPayment) {
+      if (!payment.listingId) return NextResponse.json({ error: "آگهی مرتبط با پرداخت ویژه‌سازی پیدا نشد." }, { status: 404 });
       if (payment.amount !== BigInt(FEATURED_LISTING_PRICE_TOMAN) || payment.subscriptionId || payment.planCode || payment.billingPeriod) {
         return NextResponse.json({ error: "مبلغ یا مشخصات پرداخت ویژه‌سازی معتبر نیست." }, { status: 422 });
       }
@@ -93,19 +94,21 @@ export async function POST(req: Request, { params }: Args) {
             data: { sellerId: payment.userId, listingId: payment.listingId!, quotaType: "FEATURED", periodStart },
           });
         } else {
-          const listing = await tx.listing.findFirst({
-            where: { id: payment.listingId!, sellerId: payment.userId },
-            select: { status: true },
-          });
-          if (!listing) throw new Error("LISTING_PAYMENT_TRANSITION_CONFLICT");
-          if (listing.status === "PENDING_PAYMENT") {
-            const released = await tx.listing.updateMany({
-              where: { id: payment.listingId!, sellerId: payment.userId, status: "PENDING_PAYMENT" },
-              data: { status: "PENDING" },
+          if (payment.listingId) {
+            const listing = await tx.listing.findFirst({
+              where: { id: payment.listingId, sellerId: payment.userId },
+              select: { status: true },
             });
-            if (released.count !== 1) throw new Error("LISTING_PAYMENT_TRANSITION_CONFLICT");
-          } else if (listing.status !== "PENDING") {
-            throw new Error("LISTING_PAYMENT_TRANSITION_CONFLICT");
+            if (!listing) throw new Error("LISTING_PAYMENT_TRANSITION_CONFLICT");
+            if (listing.status === "PENDING_PAYMENT") {
+              const released = await tx.listing.updateMany({
+                where: { id: payment.listingId, sellerId: payment.userId, status: "PENDING_PAYMENT" },
+                data: { status: "PENDING" },
+              });
+              if (released.count !== 1) throw new Error("LISTING_PAYMENT_TRANSITION_CONFLICT");
+            } else if (listing.status !== "PENDING") {
+              throw new Error("LISTING_PAYMENT_TRANSITION_CONFLICT");
+            }
           }
 
           const plan = subscriptionPlan!;
