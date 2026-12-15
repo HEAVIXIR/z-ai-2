@@ -171,6 +171,7 @@ describe("listing Step 1 bounded transaction prefetch", () => {
   it("server-prefetches transaction types with a strict timeout and keeps taxonomy deferred", () => {
     const page = read("src/app/listings/new/page.tsx");
     const wizard = read("src/app/listings/new/NewListingWizard.tsx");
+    const picker = read("src/components/listings/TransactionTypePicker.tsx");
     expect(page).toContain("const SERVER_TAXONOMY_PREFETCH_TIMEOUT_MS = 8_000;");
     expect(page).not.toContain("getActiveTransactionTypes");
     expect(page).toContain("SERVER_TAXONOMY_PREFETCH_TIMEOUT_MS");
