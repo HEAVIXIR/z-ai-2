@@ -58,6 +58,8 @@ export async function POST(req: Request) {
       const created = await tx.payment.create({ data: {
         userId: user.id, listingId: listing.id, subscriptionId, planCode, billingPeriod: period,
         amount, currency: "IRT", type: "SUBSCRIPTION", status: "PENDING", gateway: "MANUAL", idempotencyKey,
+        manualCardNumberSnapshot: settings.manualPaymentCardNumber,
+        manualCardholderSnapshot: settings.manualPaymentCardholder,
       }});
       await tx.auditLog.create({ data: {
         actorId: user.id, actorType: "USER", action: "payment.manual.subscription.created",
