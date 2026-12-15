@@ -16,6 +16,7 @@ describe("Marketplace manual subscription payment contract", () => {
     expect(source).toContain("Idempotency-Key");
     expect(source).toContain("tx.payment.create");
     expect(source).toContain("tx.auditLog.create");
+    expect(source).toContain('listing.status !== "PENDING_PAYMENT"');
     expect(source).not.toContain("input.amount");
   });
 
@@ -43,6 +44,8 @@ describe("Marketplace manual subscription payment contract", () => {
     expect(source).toContain('status: "PENDING"');
     expect(source).toContain('status: decision === "APPROVE" ? "PAID" : "FAILED"');
     expect(source).toContain("tx.premiumSubscription.upsert");
+    expect(source).toContain('status: "PENDING_PAYMENT"');
+    expect(source).toContain('data: { status: "PENDING" }');
     expect(source).toContain("tx.auditLog.create");
   });
 
