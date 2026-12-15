@@ -2199,7 +2199,7 @@ export default function NewListingWizard({
                         <p className="text-sm font-bold text-white">طرح‌های اشتراک هویکس</p>
                         {listingQuota && (
                           <span className="rounded-full border border-[#F58220]/30 bg-[#F58220]/10 px-3 py-1 text-[11px] font-bold text-[#F5A15D]">
-                            طرح فعلی: {subscriptionPlans.find((plan) => plan.code === listingQuota.planCode)?.nameFa ?? listingQuota.planCode}
+                            طرح فعلی: {listingQuota.planCode === "PREMIUM" ? "پریمیوم" : listingQuota.planCode === "PRO" ? "پرو" : "پایه"}
                           </span>
                         )}
                       </div>
@@ -2233,7 +2233,7 @@ export default function NewListingWizard({
                                 className={`rounded-2xl border p-4 ${current ? "border-[#F58220] bg-[#F58220]/[0.07]" : "border-white/10 bg-black/20"}`}
                               >
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="text-sm font-black text-white">{plan.nameFa}</span>
+                                  <span className="text-sm font-black text-white">{plan.code === "PREMIUM" ? "پریمیوم" : plan.code === "PRO" ? "پرو" : "پایه"}</span>
                                   {current && <span className="text-[10px] font-bold text-[#F5A15D]">اشتراک فعلی</span>}
                                 </div>
                                 <p className="mt-2 text-lg font-black text-white">
