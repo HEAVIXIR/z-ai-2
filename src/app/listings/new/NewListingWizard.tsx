@@ -15,7 +15,7 @@ import AttributeFields, {
   validateAttributeFields,
   getCachedAttributes,
 } from "@/components/listings/AttributeFields";
-import { toFa, toEnDigits } from "@/lib/format";
+import { toFa, toEnDigits, formatFullPrice } from "@/lib/format";
 import { isRequestTransactionType, minImagesForTransactionType } from "@/lib/transaction-type-routing";
 import { BRAND_STATUS_LABELS } from "@/lib/brand-labels";
 import type { ListingTaxonomyPayload } from "@/lib/listing-taxonomy";
@@ -2184,7 +2184,7 @@ export default function NewListingWizard({
                           />
                           <span>
                             <span className="block text-sm font-black text-white">ویژه‌سازی همین آگهی</span>
-                            <span className="mt-1 block text-lg font-black text-[#F5A15D]">{toFa("100,000")} تومان</span>
+                            <span className="mt-1 block text-lg font-black text-[#F5A15D]">{formatFullPrice(100_000)}</span>
                             <span className="mt-1 block text-xs leading-6 text-white/50">پرداخت یک‌باره فقط برای همین آگهی؛ مدت نمایش ویژه یک ماه است. این گزینه اشتراک ماهانهٔ حساب کاربری نیست.</span>
                           </span>
                         </label>
