@@ -150,7 +150,7 @@ export default function NewListingWizard({
   const [paymentMethod, setPaymentMethod] = useState<"MANUAL" | "ZARINPAL">("MANUAL");
   const [sellIn7DaysOptIn, setSellIn7DaysOptIn] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
-  const [listingQuota, setListingQuota] = useState<{ isQuotaExempt?: boolean; quotas: { ordinary: { limit: number; used: number; remaining: number }; featured: { limit: number; used: number; remaining: number; durationMonths: number } } } | null>(null);
+  const [listingQuota, setListingQuota] = useState<{ isQuotaExempt?: boolean; planCode?: string; quotas: { ordinary: { limit: number; used: number; remaining: number }; featured: { limit: number; used: number; remaining: number; durationMonths: number } } } | null>(null);
   const [quotaLoading, setQuotaLoading] = useState(true);
   const [quotaLoadError, setQuotaLoadError] = useState<string | null>(null);
   const [quotaRetryKey, setQuotaRetryKey] = useState(0);
