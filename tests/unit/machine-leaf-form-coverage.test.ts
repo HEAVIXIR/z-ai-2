@@ -68,9 +68,10 @@ describe("definitive machine terminal form coverage", () => {
     const duplicates = templateSlugs.filter((slug, index, all) => all.indexOf(slug) !== index);
 
     expect(machineTree).toHaveLength(16);
-    expect(machineTree.reduce((count, group) => count + group.l2.length, 0)).toBe(168);
-    expect(machineTree.reduce((count, group) => count + group.l2.reduce((sum, family) => sum + (family.l3?.length ?? 0), 0), 0)).toBe(88);
-    expect(terminalSlugs).toHaveLength(243);
+    // Four mining-specific equipment families are now independent L2 categories.
+    expect(machineTree.reduce((count, group) => count + group.l2.length, 0)).toBe(172);
+    expect(machineTree.reduce((count, group) => count + group.l2.reduce((sum, family) => sum + (family.l3?.length ?? 0), 0), 0)).toBe(141);
+    expect(terminalSlugs).toHaveLength(287);
     expect(allMachineSlugs).toContain("dump-truck");
     expect(allMachineSlugs).not.toContain("mining-dump-truck");
     expect(allMachineSlugs).not.toContain("mining-excavator-machine");
