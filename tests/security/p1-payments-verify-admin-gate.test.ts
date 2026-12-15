@@ -36,7 +36,7 @@ beforeEach(() => {
     id: "p1",
     status: "PENDING",
     amount: 1000n,
-    type: "FEATURED_LISTING",
+    type: "PROMOTION",
     subscriptionId: "sub-1",
     userId: "seller-1",
     paidAt: null,
@@ -102,11 +102,11 @@ describe("POST /api/payments/[id]/verify", () => {
     mockCurrentUser = { id: "admin-1" };
     mocks.findPayment
       .mockResolvedValueOnce({
-        id: "p1", status: "PENDING", amount: 1000n, type: "FEATURED_LISTING",
+        id: "p1", status: "PENDING", amount: 1000n, type: "PROMOTION",
         subscriptionId: "sub-1", userId: "seller-1", paidAt: null,
       })
       .mockResolvedValueOnce({
-        id: "p1", status: "PAID", amount: 1000n, type: "FEATURED_LISTING",
+        id: "p1", status: "PAID", amount: 1000n, type: "PROMOTION",
         subscriptionId: "sub-1", userId: "seller-1", paidAt: new Date(),
       });
 
@@ -137,7 +137,7 @@ describe("POST /api/payments/[id]/verify", () => {
   it("NEGATIVE: payment not PENDING → 409 without mutation", async () => {
     mockCurrentUser = { id: "admin-1" };
     mocks.findPayment.mockResolvedValue({
-      id: "p1", status: "PAID", amount: 1000n, type: "FEATURED_LISTING",
+      id: "p1", status: "PAID", amount: 1000n, type: "PROMOTION",
       subscriptionId: "sub-1", userId: "seller-1", paidAt: new Date(),
     });
 
@@ -171,11 +171,11 @@ describe("POST /api/payments/[id]/verify", () => {
     mockCurrentUser = { id: "admin-1" };
     mocks.findPayment
       .mockResolvedValueOnce({
-        id: "p1", status: "PENDING", amount: 1000n, type: "FEATURED_LISTING",
+        id: "p1", status: "PENDING", amount: 1000n, type: "PROMOTION",
         subscriptionId: "sub-1", userId: "seller-1", paidAt: null,
       })
       .mockResolvedValueOnce({
-        id: "p1", status: "PAID", amount: 1000n, type: "FEATURED_LISTING",
+        id: "p1", status: "PAID", amount: 1000n, type: "PROMOTION",
         subscriptionId: "sub-1", userId: "seller-1", paidAt: new Date(),
       });
     mocks.createAudit.mockRejectedValue(new Error("audit unavailable"));
