@@ -443,9 +443,28 @@ async function runSaleWizardFinalStepsUi(
       const body = await page.evaluate<null, string>("document.body.innerText.slice(-1200)", null);
       return { ok: false, detail: "Step 8 did not render the free base listing, one-off 100,000 Toman promotion, and final free-submit control; body=" + body };
     }
+
+    // Verify that selecting the one-off promotion loads both configured
+    // payment methods, then return to the free base option for the main flow.
+    await page.click('[data-testid="listing-promotion-featured"]');
+    const methodsReady = await page.evaluate<null, boolean>(`(async () => {
+      const pause = () => new Promise(resolve => window.setTimeout(resolve, 100));
+      for (let attempt = 0; attempt < 120; attempt++) {
+        const manual = document.querySelector('[data-testid="listing-payment-manual"]');
+        const zarinpal = document.querySelector('[data-testid="listing-payment-zarinpal"]');
+        if (manual instanceof HTMLButtonElement && zarinpal instanceof HTMLButtonElement && !manual.disabled && !zarinpal.disabled) return true;
+        await pause();
+      }
+      return false;
+    })()`, null);
+    if (!methodsReady) {
+      const body = await page.evaluate<null, string>("document.body.innerText.slice(-1200)", null);
+      return { ok: false, detail: "one-off promotion did not expose both configured payment methods; body=" + body };
+    }
+    await page.click('[data-testid="listing-promotion-base"]');
     return {
       ok: true,
-      detail: "Chromium completed visible wizard Steps 5–8: country/province/city, price, real image upload, review, and free base listing with optional one-off promotion",
+      detail: "Chromium completed Steps 5–8, verified the 100,000 Toman per-listing promotion and both card-transfer/Zarinpal methods, then selected the free base listing",
       imageUrl: imageReady.imageUrl,
     };
   } catch (error) {
