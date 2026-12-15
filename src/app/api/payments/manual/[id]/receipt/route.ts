@@ -9,6 +9,7 @@ import { readRequestBodyWithinLimit } from "@/lib/request-body-limit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
+const MAX_RECEIPT_OUTPUT_BYTES = 2 * 1024 * 1024;
 
 type Args = { params: Promise<{ id: string }> };
 
@@ -58,7 +59,9 @@ export async function POST(req: Request, { params }: Args) {
       entityType: "PaymentReceipt",
       entityId: payment.id,
       visibility: "PRIVATE",
-      maxOutputBytes: MAX_RECEIPT_BYTES,
+      // The optimizer accepts a maximum generated output of 2 MiB.
+      // Keep the 5 MiB input allowance, but cap the normalized private receipt.
+      maxOutputBytes: MAX_RECEIPT_OUTPUT_BYTES,
       altText: "رسید پرداخت",
     });
     if (!uploaded.ok || !uploaded.asset) {
