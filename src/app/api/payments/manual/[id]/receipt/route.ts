@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { checkCsrf } from "@/lib/csrf";
 import { uploadAsset } from "@/lib/media-service";
 import { getMediaUploadHttpStatus } from "@/lib/media-error-classification";
+import { readRequestBodyWithinLimit } from "@/lib/request-body-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,9 +26,22 @@ export async function POST(req: Request, { params }: Args) {
     if (!payment) return new NextResponse(null, { status: 404 });
     if (payment.status !== "PENDING") return NextResponse.json({ error: "این پرداخت دیگر در انتظار رسید نیست." }, { status: 409 });
 
-    const length = Number(req.headers.get("content-length") || 0);
-    if (length > MAX_RECEIPT_BYTES + 256 * 1024) return NextResponse.json({ error: "حجم فایل بیش از حد مجاز است." }, { status: 413 });
-    const form = await req.formData();
+    const maxRequestBytes = MAX_RECEIPT_BYTES + 256 * 1024;
+    const lengthHeader = req.headers.get("content-length");
+    if (lengthHeader !== null) {
+      const length = Number(lengthHeader);
+      if (!Number.isFinite(length) || length < 0 || length > maxRequestBytes) {
+        return NextResponse.json({ error: "حجم فایل بیش از حد مجاز است." }, { status: 413 });
+      }
+    }
+    const requestBytes = await readRequestBodyWithinLimit(req, maxRequestBytes);
+    if (!requestBytes) return NextResponse.json({ error: "حجم فایل بیش از حد مجاز است." }, { status: 413 });
+    let form: FormData;
+    try {
+      form = await new Response(Buffer.from(requestBytes), { headers: req.headers }).formData();
+    } catch {
+      return NextResponse.json({ error: "ساختار فایل رسید معتبر نیست." }, { status: 400 });
+    }
     const file = form.get("file");
     if (!(file instanceof File) || file.size <= 0 || file.size > MAX_RECEIPT_BYTES) {
       return NextResponse.json({ error: "تصویر رسید معتبر نیست یا حجم آن بیش از ۵ مگابایت است." }, { status: 400 });
