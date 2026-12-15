@@ -2262,12 +2262,12 @@ export default function NewListingWizard({
                         <div className="mt-3 grid gap-3 sm:grid-cols-2">
                           <div className="rounded-xl bg-black/25 p-3">
                             <p className="text-[11px] text-white/50">آگهی عادی</p>
-                            <p className="mt-1 text-base font-black text-white">{toFa(listingQuota.quotas.ordinary.used)} از {toFa(listingQuota.quotas.ordinary.limit)}</p>
+                            <p className="mt-1 text-base font-black text-white">{toFa(listingQuota.quotas.ordinary.used)} از {listingQuota.isQuotaExempt ? "نامحدود" : toFa(listingQuota.quotas.ordinary.limit)}</p>
                             <p className="mt-1 text-[10px] text-white/40">باقی‌مانده: {toFa(listingQuota.quotas.ordinary.remaining)}</p>
                           </div>
                           <div className="rounded-xl bg-black/25 p-3">
                             <p className="text-[11px] text-white/50">آگهی ویژه</p>
-                            <p className="mt-1 text-base font-black text-white">{toFa(listingQuota.quotas.featured.used)} از {toFa(listingQuota.quotas.featured.limit)}</p>
+                            <p className="mt-1 text-base font-black text-white">{toFa(listingQuota.quotas.featured.used)} از {listingQuota.isQuotaExempt ? "نامحدود" : toFa(listingQuota.quotas.featured.limit)}</p>
                             <p className="mt-1 text-[10px] text-white/40">باقی‌مانده: {toFa(listingQuota.quotas.featured.remaining)}</p>
                           </div>
                         </div>
