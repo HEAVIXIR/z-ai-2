@@ -567,6 +567,8 @@ async function main(): Promise<void> {
   const contexts: ContextLike[] = [];
   let listingId: string | null = null;
   let assetId: string | null = null;
+  const paymentIds: string[] = [];
+  const receiptAssetIds: string[] = [];
   let cleanupAdminId: string | null = null;
   let originalPaymentSettings: {
     manualPaymentEnabled: boolean;
