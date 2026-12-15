@@ -63,6 +63,14 @@ describe("listing review campaign and legal consent", () => {
     expect(migration).toContain('ADD COLUMN IF NOT EXISTS "sellIn7DaysOptIn" BOOLEAN NOT NULL DEFAULT false');
     expect(migration).toContain('ADD COLUMN IF NOT EXISTS "termsAcceptedAt" TIMESTAMP(3)');
     expect(migration).toContain('ADD COLUMN IF NOT EXISTS "termsVersion" TEXT');
+    expect(migration).toContain('ALTER TABLE "BuyRequest"');
+    for (const source of [schema, previewSchema]) {
+      const start = source.indexOf("model BuyRequest {");
+      const end = source.indexOf("\\n}", start);
+      const buyRequestModel = source.slice(start, end);
+      expect(buyRequestModel).toContain("termsAcceptedAt DateTime?");
+      expect(buyRequestModel).toContain("termsVersion String?");
+    }
   });
 
   it("publishes the linked Persian marketplace terms and privacy policy", () => {
