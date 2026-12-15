@@ -466,6 +466,34 @@ export async function POST(req: Request) {
     if (body.termsAccepted !== true) {
       return NextResponse.json({ error: "برای ثبت آگهی، پذیرش قوانین و مقررات هیفیکس الزامی است." }, { status: 400 });
     }
+
+    // A paid subscription checkout must be explicit and server-validated.
+    // Keep its listing out of the moderation queue until payment settles.
+    let requiresSubscriptionPayment = false;
+    const checkoutPlanCode = body.checkoutPlanCode === undefined
+      ? null
+      : typeof body.checkoutPlanCode === "string" ? body.checkoutPlanCode.trim().toUpperCase() : "";
+    const checkoutBillingPeriod = body.checkoutBillingPeriod === undefined
+      ? null
+      : typeof body.checkoutBillingPeriod === "string" ? body.checkoutBillingPeriod.toUpperCase() : "";
+    if (checkoutPlanCode !== null || checkoutBillingPeriod !== null) {
+      if (!checkoutPlanCode || !/^[A-Z0-9_-]{2,40}$/.test(checkoutPlanCode) ||
+        !checkoutBillingPeriod || !["MONTHLY", "YEARLY"].includes(checkoutBillingPeriod)) {
+        return NextResponse.json({ error: "طرح یا دوره پرداخت اشتراک معتبر نیست." }, { status: 400 });
+      }
+      const checkoutPlan = await db.subscriptionPlan.findFirst({
+        where: { code: checkoutPlanCode, active: true },
+        select: { code: true, priceMonthly: true, priceYearly: true, currency: true },
+      });
+      const checkoutAmount = checkoutBillingPeriod === "YEARLY"
+        ? checkoutPlan?.priceYearly
+        : checkoutPlan?.priceMonthly;
+      if (!checkoutPlan || checkoutAmount === null || checkoutAmount === undefined ||
+        checkoutAmount <= 0n || !["IRR", "IRT"].includes(checkoutPlan.currency)) {
+        return NextResponse.json({ error: "طرح انتخاب‌شده قیمت معتبر و فعال برای پرداخت ندارد." }, { status: 422 });
+      }
+      requiresSubscriptionPayment = true;
+    }
     if (body.sellIn7DaysOptIn !== undefined && typeof body.sellIn7DaysOptIn !== "boolean") {
       return NextResponse.json({ error: "انتخاب کمپین فروش معتبر نیست." }, { status: 400 });
     }
@@ -561,7 +589,7 @@ export async function POST(req: Request) {
     const activeListingWhere = {
       sellerId: user.id,
       listingType: { in: [...SUPPLY_LISTING_TYPES] },
-      status: { in: ["PENDING", "PUBLISHED", "SCHEDULED"] },
+      status: { in: ["PENDING", "PENDING_PAYMENT", "PUBLISHED", "SCHEDULED"] },
     };
     const [brandResult, modelResult, imagePolicyResult, activeCountResult, ordinaryQuotaCountResult, featuredQuotaCountResult] = await Promise.allSettled([
       body.brandId
@@ -982,7 +1010,7 @@ export async function POST(req: Request) {
       locationUpdatedAt: locationLatitude !== null ? new Date() : null,
       year: body.year ? parseNumber(body.year) : null,
       workingHours: body.workingHours ? parseNumber(body.workingHours) : null,
-      status: "PENDING",
+      status: requiresSubscriptionPayment ? "PENDING_PAYMENT" : "PENDING",
       featured: wantsFeatured,
       featuredUntil: null,
       featuredSource: wantsFeatured ? "SUBSCRIPTION" : "NONE",
@@ -1105,7 +1133,7 @@ export async function POST(req: Request) {
         const serialMatches = await tx.machinePassport.findMany({
           where: {
             serialNumber: { equals: serialNumber, mode: "insensitive" },
-            listing: { status: { in: ["PENDING", "PUBLISHED", "ACTIVE"] } },
+            listing: { status: { in: ["PENDING", "PENDING_PAYMENT", "PUBLISHED", "ACTIVE"] } },
           },
           select: { listingId: true },
           take: 5,
