@@ -145,6 +145,9 @@ export default function NewListingWizard({
   const [plansLoaded, setPlansLoaded] = useState(false);
   const [plansError, setPlansError] = useState<string | null>(null);
   const [subscriptionCheckoutEnabled, setSubscriptionCheckoutEnabled] = useState(false);
+  const [manualPaymentAvailable, setManualPaymentAvailable] = useState(false);
+  const [zarinpalAvailable, setZarinpalAvailable] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<"MANUAL" | "ZARINPAL">("MANUAL");
   const [selectedPlanCode, setSelectedPlanCode] = useState("BASIC");
   const [listingQuota, setListingQuota] = useState<{ isQuotaExempt?: boolean; quotas: { ordinary: { limit: number; used: number; remaining: number }; featured: { limit: number; used: number; remaining: number; durationMonths: number } } } | null>(null);
   const [quotaLoading, setQuotaLoading] = useState(true);
@@ -984,18 +987,23 @@ export default function NewListingWizard({
             ? crypto.randomUUID()
             : `p${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
         }
-        const paymentResponse = await fetch("/api/payments/create", {
+        const paymentEndpoint = paymentMethod === "MANUAL" ? "/api/payments/manual/create" : "/api/payments/create";
+        const paymentResponse = await fetch(paymentEndpoint, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             "Idempotency-Key": paymentIdempotencyKeyRef.current,
           },
-          body: JSON.stringify({ planCode: selectedPlanCode, billingPeriod }),
+          body: JSON.stringify({ planCode: selectedPlanCode, billingPeriod, listingId: data.id }),
         });
         const paymentData = await paymentResponse.json().catch(() => ({}));
-        if (!paymentResponse.ok || (!paymentData.gatewayUrl && !paymentData.paid)) {
+        if (!paymentResponse.ok || (paymentMethod === "MANUAL" ? !paymentData.paymentId : (!paymentData.gatewayUrl && !paymentData.paid))) {
           if (paymentData.retryable === true) paymentIdempotencyKeyRef.current = null;
           setSubmitError(paymentData.error ?? "ایجاد پرداخت اشتراک ناموفق بود. آگهی ذخیره شده است؛ دوباره تلاش کنید.");
+          return;
+        }
+        if (paymentMethod === "MANUAL" && paymentData.paymentId) {
+          window.location.assign(`/account/payments/manual/${encodeURIComponent(paymentData.paymentId)}`);
           return;
         }
         if (paymentData.gatewayUrl) {
@@ -1071,6 +1079,19 @@ export default function NewListingWizard({
         if (!cancelled) {
           setSubscriptionPlans(Array.isArray(data.plans) ? data.plans : []);
           setSubscriptionCheckoutEnabled(data.checkoutEnabled === true);
+          fetch("/api/payments/options", { cache: "no-store" })
+            .then((response) => response.json())
+            .then((options) => {
+              if (cancelled) return;
+              setManualPaymentAvailable(options?.methods?.manual?.available === true);
+              setZarinpalAvailable(options?.methods?.zarinpal?.available === true);
+              if (options?.methods?.manual?.available !== true && options?.methods?.zarinpal?.available === true) {
+                setPaymentMethod("ZARINPAL");
+              }
+            })
+            .catch(() => {
+              if (!cancelled) { setManualPaymentAvailable(false); setZarinpalAvailable(false); }
+            });
         }
       })
       .catch((error: unknown) => {
@@ -1169,7 +1190,7 @@ export default function NewListingWizard({
                     verify it was saved (not just a generic /listings link). */}
                 {createdSlug && transactionType !== "WANTED" && (
                   <Link
-                    href={`/listings/${createdSlug}`}
+                    href={createdId ? `/dashboard/listings/${createdId}/preview` : `/listings/${createdSlug}`}
                     className="rounded-xl bg-[#F58220] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#ff8c38]"
                   >
                     مشاهده آگهی ثبت‌شده
@@ -2138,14 +2159,14 @@ export default function NewListingWizard({
                           <button
                             type="button"
                             key={plan.id}
-                            disabled={plan.code !== "BASIC" && !subscriptionCheckoutEnabled}
-                            onClick={() => { if (plan.code !== "BASIC" && !subscriptionCheckoutEnabled) return; setSelectedPlanCode(plan.code); if (!plan.priceYearly) setBillingPeriod("MONTHLY"); paymentIdempotencyKeyRef.current = null; }}
+                            disabled={plan.code !== "BASIC" && (!subscriptionCheckoutEnabled || (!manualPaymentAvailable && !zarinpalAvailable))}
+                            onClick={() => { if (plan.code !== "BASIC" && (!subscriptionCheckoutEnabled || (!manualPaymentAvailable && !zarinpalAvailable))) return; setSelectedPlanCode(plan.code); if (!plan.priceYearly) setBillingPeriod("MONTHLY"); paymentIdempotencyKeyRef.current = null; }}
                             className={`rounded-2xl border p-4 text-right transition ${selected ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10 bg-black/20 hover:border-white/25"} disabled:cursor-not-allowed disabled:opacity-45`}
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-black text-white">{plan.nameFa}</span>
-                              {plan.code !== "BASIC" && !subscriptionCheckoutEnabled
-                                ? <span className="rounded-full bg-amber-500/15 px-2 py-1 text-[10px] font-bold text-amber-200">پرداخت غیرفعال</span>
+                              {plan.code !== "BASIC" && (!subscriptionCheckoutEnabled || (!manualPaymentAvailable && !zarinpalAvailable))
+                                ? <span className="rounded-full bg-amber-500/15 px-2 py-1 text-[10px] font-bold text-amber-200">روش پرداخت در حال راه‌اندازی</span>
                                 : plan.popular && <span className="rounded-full bg-[#F58220]/20 px-2 py-1 text-[10px] font-bold text-[#F58220]">محبوب</span>}
                             </div>
                             <p className="mt-2 text-sm font-bold text-[#F5A15D]">{monthly === 0n ? "رایگان" : amount === null ? "قیمت سالانه ثبت نشده" : `${toFa(Number(amount).toLocaleString("en-US"))} تومان`}</p>
@@ -2174,15 +2195,27 @@ export default function NewListingWizard({
                       <div className="mt-5 rounded-xl border border-white/10 p-4">
                         <p className="mb-3 text-sm font-bold text-white">دوره پرداخت</p>
                         <div className="flex flex-wrap gap-2">
-                          <button type="button" onClick={() => { setBillingPeriod("MONTHLY"); paymentIdempotencyKeyRef.current = null; }} disabled={!subscriptionCheckoutEnabled} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "MONTHLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"} disabled:cursor-not-allowed disabled:opacity-40`}>ماهانه</button>
-                          <button type="button" onClick={() => { setBillingPeriod("YEARLY"); paymentIdempotencyKeyRef.current = null; }} disabled={!subscriptionCheckoutEnabled || !subscriptionPlans.find((plan) => plan.code === selectedPlanCode)?.priceYearly} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "YEARLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"} disabled:cursor-not-allowed disabled:opacity-40`}>سالانه</button>
+                          <button type="button" onClick={() => { setBillingPeriod("MONTHLY"); paymentIdempotencyKeyRef.current = null; }} disabled={!subscriptionCheckoutEnabled || (!manualPaymentAvailable && !zarinpalAvailable)} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "MONTHLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"} disabled:cursor-not-allowed disabled:opacity-40`}>ماهانه</button>
+                          <button type="button" onClick={() => { setBillingPeriod("YEARLY"); paymentIdempotencyKeyRef.current = null; }} disabled={!subscriptionCheckoutEnabled || (!manualPaymentAvailable && !zarinpalAvailable) || !subscriptionPlans.find((plan) => plan.code === selectedPlanCode)?.priceYearly} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "YEARLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"} disabled:cursor-not-allowed disabled:opacity-40`}>سالانه</button>
                         </div>
                       </div>
                     )}
-                    {!subscriptionCheckoutEnabled && (
-                      <p className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] p-3 text-[11px] leading-6 text-amber-100" role="status">
-                        خرید آنلاین اشتراک تا نهایی‌شدن واحد پول و ثبت snapshot قطعی خرید موقتاً غیرفعال است. ثبت آگهی پایه رایگان همچنان قابل انجام است.
-                      </p>
+                    {selectedPlanCode !== "BASIC" && (
+                      <div className="mt-5 rounded-xl border border-white/10 bg-black/20 p-4">
+                        <p className="mb-3 text-sm font-bold text-white">روش پرداخت اشتراک</p>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <button type="button" disabled={!manualPaymentAvailable} onClick={() => setPaymentMethod("MANUAL")} className={`rounded-xl border p-4 text-right ${paymentMethod === "MANUAL" ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10"} disabled:cursor-not-allowed disabled:opacity-45`}>
+                            <span className="block font-bold text-white">کارت‌به‌کارت</span>
+                            <span className="mt-1 block text-[11px] text-white/45">{manualPaymentAvailable ? "انتقال وجه و ارسال تصویر رسید" : "تا ثبت شماره کارت توسط مدیر غیرفعال است"}</span>
+                            {paymentMethod === "MANUAL" && manualPaymentAvailable && <span className="mt-2 block text-[10px] font-bold text-[#F58220]">انتخاب شده</span>}
+                          </button>
+                          <button type="button" disabled={!zarinpalAvailable} onClick={() => setPaymentMethod("ZARINPAL")} className={`rounded-xl border p-4 text-right ${paymentMethod === "ZARINPAL" ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10"} disabled:cursor-not-allowed disabled:opacity-45`}>
+                            <span className="block font-bold text-white">زرین‌پال</span>
+                            <span className="mt-1 block text-[11px] text-white/45">{zarinpalAvailable ? "پرداخت آنلاین از طریق درگاه" : "در حال راه‌اندازی؛ پس از ثبت API خودکار فعال می‌شود"}</span>
+                            {paymentMethod === "ZARINPAL" && zarinpalAvailable && <span className="mt-2 block text-[10px] font-bold text-[#F58220]">انتخاب شده</span>}
+                          </button>
+                        </div>
+                      </div>
                     )}
                   </div>
                 )}
