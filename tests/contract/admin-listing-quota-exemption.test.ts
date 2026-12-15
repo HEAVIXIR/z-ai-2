@@ -16,7 +16,7 @@ describe("verified owner/admin listing entitlement", () => {
 
   it("bypasses every commercial listing count and monthly quota check", () => {
     expect(createRoute).toContain("if (!isListingQuotaExempt && imagePolicy.maxListings > 0");
-    expect(createRoute).toContain("if (!isListingQuotaExempt && selectedQuotaCount >= selectedQuotaLimit)");
+    expect(createRoute).toContain("if (!isListingQuotaExempt && selectedQuotaCount >= selectedQuotaLimit && !needsFeaturedPayment)");
     expect(createRoute).toContain("if (!isListingQuotaExempt && imagePolicy.maxListings > 0)");
     expect(createRoute).toContain("if (!isListingQuotaExempt && currentQuotaCount >= selectedQuotaLimit)");
     expect(createRoute).toContain("if (!isListingQuotaExempt)");
@@ -36,18 +36,18 @@ describe("verified owner/admin listing entitlement", () => {
     expect(quotaRoute).toContain("Number.MAX_SAFE_INTEGER");
     expect(quotaRoute).toContain("unlimited: isQuotaExempt");
     expect(wizard).toContain('fetch("/api/listings/quota"');
-    expect(wizard).toContain('fetch("/api/subscription-plans"');
+    expect(wizard).not.toContain('fetch("/api/subscription-plans"');
     expect(wizard).not.toContain("دسترسی مالک و مدیر");
     expect(wizard).not.toContain("حساب مالک برای ثبت آگهی پایه");
     expect(wizard).not.toContain("ثبت آگهی ویژه بدون محدودیت");
   });
 
   it("uses included subscription featured credits before offering a paid overage", () => {
-    expect(wizard).toContain("اشتراک و نوع نمایش آگهی");
+    expect(wizard).toContain("ویژه‌سازی همین آگهی");
     expect(wizard).toContain("آگهی پایه");
     expect(wizard).toContain("ویژه‌سازی همین آگهی");
     expect(wizard).toContain("hasFeaturedCredit");
-    expect(wizard).toContain("featuredCredits");
+    expect(wizard).toContain("listingQuota.quotas.featured.remaining");
     expect(wizard).toContain("formatFullPrice(100_000)");
     expect(wizard).toContain('"/api/payments/manual/featured/create"');
     expect(wizard).toContain('"/api/payments/featured/create"');
