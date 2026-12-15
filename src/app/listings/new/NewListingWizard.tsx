@@ -2227,6 +2227,9 @@ export default function NewListingWizard({
                         </div>
                       )}
                     </div>
+                    <Link href="/account/subscription" className="mt-4 inline-flex rounded-xl border border-[#F58220]/30 px-4 py-2 text-xs font-bold text-[#F5A15D] hover:bg-[#F58220]/10">
+                      مدیریت، خرید یا ارتقای اشتراک
+                    </Link>
                   </div>
                 )}
 
