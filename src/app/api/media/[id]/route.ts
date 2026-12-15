@@ -107,7 +107,10 @@ export async function GET(_request: Request, { params }: RouteContext) {
       const isMediaAdmin = !!user && !isOwner
         ? await can(user.id, "media.read")
         : false;
-      if (!isOwner && !isMediaAdmin && !isRequestReviewer && !isStoreReader) {
+      const isPaymentReviewer = !!user && asset.entityType === "PaymentReceipt"
+        ? await can(user.id, "payment.read")
+        : false;
+      if (!isOwner && !isMediaAdmin && !isRequestReviewer && !isStoreReader && !isPaymentReviewer) {
         // Avoid leaking the existence of staged/private media.
         return new NextResponse(null, { status: 404 });
       }
