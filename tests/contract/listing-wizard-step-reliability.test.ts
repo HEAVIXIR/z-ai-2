@@ -144,7 +144,9 @@ describe("Listing wizard eight-step source contract", () => {
     expect(createListingApi).toContain("getCurrentUser()");
     expect(createListingApi).toContain("checkCsrf(req)");
     expect(createListingApi).toContain("validateListingAttributeValues");
-    expect(createListingApi).toContain('status: "PENDING"');
+    expect(createListingApi).toContain('status: requiresFeaturedPayment ? "PENDING_PAYMENT" : "PENDING"');
+    expect(createListingApi).toContain("requiresFeaturedPayment");
+    expect(wizard).toContain('purpose: "FEATURED_LISTING"');
   });
 });
 
