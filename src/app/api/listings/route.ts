@@ -1461,11 +1461,16 @@ export async function POST(req: Request) {
             select: { id: true, slug: true, status: true },
           });
           if (cached) {
+            const pendingFeaturedPayment = await db.payment.findFirst({
+              where: { listingId: cached.id, userId: listingCreateActorId, type: "FEATURED_LISTING", status: "PENDING" },
+              select: { id: true },
+            });
             return NextResponse.json({
               ok: true,
               id: cached.id,
               slug: cached.slug,
               status: cached.status,
+              featuredPaymentPending: Boolean(pendingFeaturedPayment),
               idempotentReplay: true,
             });
           }
