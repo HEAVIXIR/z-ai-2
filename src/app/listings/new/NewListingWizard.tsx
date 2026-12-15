@@ -2204,12 +2204,12 @@ export default function NewListingWizard({
                       <div className="mt-5 rounded-xl border border-white/10 bg-black/20 p-4">
                         <p className="mb-3 text-sm font-bold text-white">روش پرداخت اشتراک</p>
                         <div className="grid gap-3 sm:grid-cols-2">
-                          <button type="button" disabled={!manualPaymentAvailable} onClick={() => setPaymentMethod("MANUAL")} className={`rounded-xl border p-4 text-right ${paymentMethod === "MANUAL" ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10"} disabled:cursor-not-allowed disabled:opacity-45`}>
+                          <button type="button" disabled={!manualPaymentAvailable} onClick={() => { setPaymentMethod("MANUAL"); paymentIdempotencyKeyRef.current = null; }} className={`rounded-xl border p-4 text-right ${paymentMethod === "MANUAL" ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10"} disabled:cursor-not-allowed disabled:opacity-45`}>
                             <span className="block font-bold text-white">کارت‌به‌کارت</span>
                             <span className="mt-1 block text-[11px] text-white/45">{manualPaymentAvailable ? "انتقال وجه و ارسال تصویر رسید" : "تا ثبت شماره کارت توسط مدیر غیرفعال است"}</span>
                             {paymentMethod === "MANUAL" && manualPaymentAvailable && <span className="mt-2 block text-[10px] font-bold text-[#F58220]">انتخاب شده</span>}
                           </button>
-                          <button type="button" disabled={!zarinpalAvailable} onClick={() => setPaymentMethod("ZARINPAL")} className={`rounded-xl border p-4 text-right ${paymentMethod === "ZARINPAL" ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10"} disabled:cursor-not-allowed disabled:opacity-45`}>
+                          <button type="button" disabled={!zarinpalAvailable} onClick={() => { setPaymentMethod("ZARINPAL"); paymentIdempotencyKeyRef.current = null; }} className={`rounded-xl border p-4 text-right ${paymentMethod === "ZARINPAL" ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10"} disabled:cursor-not-allowed disabled:opacity-45`}>
                             <span className="block font-bold text-white">زرین‌پال</span>
                             <span className="mt-1 block text-[11px] text-white/45">{zarinpalAvailable ? "پرداخت آنلاین از طریق درگاه" : "در حال راه‌اندازی؛ پس از ثبت API خودکار فعال می‌شود"}</span>
                             {paymentMethod === "ZARINPAL" && zarinpalAvailable && <span className="mt-2 block text-[10px] font-bold text-[#F58220]">انتخاب شده</span>}
