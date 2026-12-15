@@ -19,6 +19,13 @@ describe("Marketplace manual subscription payment contract", () => {
     expect(source).not.toContain("input.amount");
   });
 
+  it("prevents an idempotency key from being reused across payment methods", () => {
+    const online = read("src/app/api/payments/create/route.ts");
+    const manual = read("src/app/api/payments/manual/create/route.ts");
+    expect(online).toContain('existing.gateway === "MANUAL"');
+    expect(manual).toContain('prior.gateway !== "MANUAL"');
+  });
+
   it("keeps receipts private, bounded, and owner-scoped", () => {
     const source = read("src/app/api/payments/manual/[id]/receipt/route.ts");
     expect(source).toContain("MAX_RECEIPT_BYTES = 5 * 1024 * 1024");

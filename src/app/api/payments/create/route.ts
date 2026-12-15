@@ -101,6 +101,10 @@ export async function POST(req: Request) {
     };
 
     if (existing) {
+      if (existing.type !== "SUBSCRIPTION" || existing.gateway === "MANUAL" ||
+        (existing.gateway !== null && !["ZARINPAL", "MOCK"].includes(existing.gateway))) {
+        return NextResponse.json({ error: "Idempotency key is already bound to another payment method" }, { status: 409 });
+      }
       if (existing.userId !== user.id) return NextResponse.json({ error: "Idempotency key conflict" }, { status: 409 });
       if (existing.subscriptionId !== expectedSubscriptionId || existing.amount !== amount ||
         (listingId && existing.listingId !== listingId)) {

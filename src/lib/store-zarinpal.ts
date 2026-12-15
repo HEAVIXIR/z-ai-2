@@ -1,4 +1,3 @@
-import "server-only";
 import { randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
 import { decryptPaymentSecret } from "@/lib/payment-gateway-secrets";
@@ -104,8 +103,4 @@ export async function verifyPayment(opts: GatewayVerify): Promise<GatewayVerifyR
   const refId = data?.data?.ref_id;
   const code = data?.data?.code;
   return { refId: refId ? String(refId) : null, success: code === 100 || code === 200 };
-}
-
-export function isSandbox(): boolean {
-  return !process.env.ZARINPAL_MERCHANT_ID && process.env.NODE_ENV !== "production";
 }

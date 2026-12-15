@@ -49,6 +49,10 @@ export async function POST(req: Request) {
     }
     const subscriptionId = `PLAN:${plan.id}:${period}`;
     if (prior) {
+      if (prior.type !== "SUBSCRIPTION" || prior.gateway !== "MANUAL" ||
+        prior.planCode !== planCode || prior.billingPeriod !== period) {
+        return NextResponse.json({ error: "Idempotency key is already bound to another payment method or plan" }, { status: 409 });
+      }
       if (prior.userId !== user.id || prior.listingId !== listing.id || prior.amount !== amount || prior.subscriptionId !== subscriptionId) {
         return NextResponse.json({ error: "Idempotency key conflict" }, { status: 409 });
       }

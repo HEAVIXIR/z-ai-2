@@ -1,4 +1,3 @@
-import "server-only";
 
 const VERSION = "v1";
 const SALT = "heavix-payment-gateway-config-v1";

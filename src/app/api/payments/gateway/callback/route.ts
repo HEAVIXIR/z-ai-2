@@ -26,7 +26,8 @@ export async function GET(req: Request) {
 
   try {
     const payment = await db.payment.findUnique({ where: { id: paymentId } });
-    if (!payment || payment.type !== "SUBSCRIPTION" || payment.providerReference !== authority) return fail();
+    if (!payment || payment.type !== "SUBSCRIPTION" || payment.providerReference !== authority ||
+      !["ZARINPAL", "MOCK"].includes(payment.gateway ?? "")) return fail();
     if (payment.status === "PAID") return success();
     // Keep callback settlement behind the same server-owned release gate as
     // checkout creation; pending requests cannot activate while it is off.
@@ -47,7 +48,7 @@ export async function GET(req: Request) {
     const [marker, planId, period] = (payment.subscriptionId ?? "").split(":");
     if (marker !== "PLAN" || !planId || !["MONTHLY", "YEARLY"].includes(period)) return fail();
     const plan = await db.subscriptionPlan.findUnique({ where: { id: planId } });
-    if (!plan || !plan.active || payment.amount <= 0n) return fail();
+    if (!plan || payment.amount <= 0n || payment.planCode !== plan.code || payment.billingPeriod !== period) return fail();
 
     if (status !== "OK") {
       await db.payment.updateMany({

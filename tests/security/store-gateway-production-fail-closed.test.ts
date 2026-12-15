@@ -8,20 +8,21 @@ describe("Store payment gateway production fail-closed contract", () => {
     "utf8",
   );
 
-  it("does not enable mock mode in production when merchant configuration is absent", () => {
+  it("uses owner-managed credentials and does not fall back to mock in production", () => {
+    expect(source).toContain("merchantConfiguration()");
+    expect(source).toContain("decryptPaymentSecret");
     expect(source).toContain('process.env.NODE_ENV !== "production"');
-    expect(source).toContain('!MERCHANT_ID && process.env.NODE_ENV === "production"');
-    expect(source).toContain("MISSING_PRODUCTION_CONFIG");
-    expect(source).toContain("ZARINPAL_MERCHANT_ID is required in production");
+    expect(source).toContain('process.env.HEAVIX_ENV === "preview"');
+    expect(source).toContain("if (!enabled && !sandbox) throw new Error");
   });
 
   it("fails verification closed when production gateway configuration is absent", () => {
-    expect(source).toMatch(/if \(MISSING_PRODUCTION_CONFIG\)\s*\{\s*return \{ refId: null, success: false \};/);
+    expect(source).toContain("if (!enabled && !sandbox) return { refId: null, success: false };");
   });
 
   it("uses cryptographically secure mock authorities outside production", () => {
     expect(source).toContain('import { randomBytes } from "node:crypto"');
-    expect(source).toContain("randomBytes(16).toString(\"hex\")");
+    expect(source).toContain('randomBytes(16).toString("hex")');
     expect(source).not.toContain("Math.random()");
   });
 });

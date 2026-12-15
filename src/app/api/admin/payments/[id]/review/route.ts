@@ -44,7 +44,9 @@ export async function POST(req: Request, { params }: Args) {
       return NextResponse.json({ error: "اطلاعات طرح پرداخت معتبر نیست." }, { status: 422 });
     }
     const plan = await db.subscriptionPlan.findUnique({ where: { id: planId } });
-    if (!plan) return NextResponse.json({ error: "طرح اشتراک مرتبط یافت نشد." }, { status: 409 });
+    if (!plan || payment.planCode !== plan.code || payment.billingPeriod !== period) {
+      return NextResponse.json({ error: "طرح یا دوره پرداخت با درخواست ثبت‌شده مطابقت ندارد." }, { status: 409 });
+    }
 
     const now = new Date();
     await db.$transaction(async (tx) => {
