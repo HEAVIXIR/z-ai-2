@@ -31,26 +31,26 @@ describe("verified owner/admin listing entitlement", () => {
     expect(createRoute).toContain("tx.listingQuotaUsage.create");
   });
 
-  it("keeps account quota details out of the public listing wizard", () => {
+  it("shows server-derived plan quotas without exposing owner/admin-only wording", () => {
     expect(quotaRoute).toContain("isQuotaExempt,");
     expect(quotaRoute).toContain("Number.MAX_SAFE_INTEGER");
     expect(quotaRoute).toContain("unlimited: isQuotaExempt");
-    expect(wizard).not.toContain("/api/listings/quota");
-    expect(wizard).not.toContain("isQuotaExempt");
-    expect(wizard).not.toContain("دسترسی مالک و مدیر");
+    expect(wizard).toContain('fetch("/api/listings/quota"');
+    expect(wizard).toContain('fetch("/api/subscription-plans"');
+    expect(wizard).toContain("دسترسی مالک و مدیر");
     expect(wizard).not.toContain("حساب مالک برای ثبت آگهی پایه");
     expect(wizard).not.toContain("ثبت آگهی ویژه بدون محدودیت");
-    expect(wizard).not.toContain("سهمیه ماهانه");
   });
 
-  it("offers a one-time per-listing promotion instead of account subscription tiers", () => {
+  it("uses included subscription featured credits before offering a paid overage", () => {
+    expect(wizard).toContain("اشتراک و نوع نمایش آگهی");
     expect(wizard).toContain("آگهی پایه");
     expect(wizard).toContain("ویژه‌سازی همین آگهی");
-    expect(wizard).toContain("100,000");
-    expect(wizard).toContain("پرداخت یک‌باره فقط برای همین آگهی");
+    expect(wizard).toContain("hasFeaturedCredit");
+    expect(wizard).toContain("featuredCredits");
+    expect(wizard).toContain("formatFullPrice(100_000)");
     expect(wizard).toContain('"/api/payments/manual/featured/create"');
     expect(wizard).toContain('"/api/payments/featured/create"');
-    expect(wizard).not.toContain("/api/subscription-plans");
-    expect(wizard).not.toContain("اشتراک پریمیوم");
+    expect(quotaRoute).toContain('quotaType: "FEATURED_PURCHASE"');
   });
 });
