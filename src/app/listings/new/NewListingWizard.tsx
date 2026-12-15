@@ -921,10 +921,7 @@ export default function NewListingWizard({
   const next = () => canProceed() && setStep((s) => Math.min(8, s + 1));
   const back = () => setStep((s) => Math.max(1, s - 1));
 
-  // Idempotency keys survive refresh with the local draft so retrying a
-  // request whose response was lost cannot create a duplicate.
-  const idempotencyKeyRef = useRef<string | null>(null);
-  const paymentIdempotencyKeyRef = useRef<string | null>(null);
+  // Idempotency keys are declared above draft recovery and survive refresh.
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
