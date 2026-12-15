@@ -86,7 +86,7 @@ const STEP_LABELS = [
   "موقعیت",
   "جزئیات",
   "تکمیل",
-  "اشتراک و پرداخت",
+  "ویژه‌سازی آگهی",
 ];
 
 const LISTING_DRAFT_STORAGE_KEY = "heavix:listings:new:draft:v1";
