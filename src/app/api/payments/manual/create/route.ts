@@ -32,7 +32,8 @@ export async function POST(req: Request) {
     const purpose = input.purpose === "FEATURED_LISTING" ? "FEATURED_LISTING" : "SUBSCRIPTION";
     const listingId = typeof input.listingId === "string" ? input.listingId.trim() : "";
     const idempotencyKey = req.headers.get("Idempotency-Key")?.trim() ?? "";
-    if (!listingId || listingId.length > 128 || idempotencyKey.length < 16 || idempotencyKey.length > 128) {
+    if ((purpose === "FEATURED_LISTING" && !listingId) || (listingId && listingId.length > 128) ||
+      idempotencyKey.length < 16 || idempotencyKey.length > 128) {
       return NextResponse.json({ error: "اطلاعات پرداخت معتبر نیست." }, { status: 400 });
     }
 
@@ -62,7 +63,7 @@ export async function POST(req: Request) {
       const amount = BigInt(FEATURED_LISTING_PRICE_TOMAN);
       if (prior) {
         if (prior.type !== "FEATURED_LISTING" || prior.gateway !== "MANUAL" ||
-          prior.userId !== user.id || prior.listingId !== listing.id || prior.amount !== amount) {
+          prior.userId !== user.id || prior.listingId !== (listingId || null) || prior.amount !== amount) {
           return NextResponse.json({ error: "کلید تکرار قبلاً برای پرداخت دیگری استفاده شده است." }, { status: 409 });
         }
         return NextResponse.json({
@@ -111,12 +112,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "اطلاعات پرداخت معتبر نیست." }, { status: 400 });
     }
     const [listing, plan, prior] = await Promise.all([
-      db.listing.findFirst({ where: { id: listingId, sellerId: user.id }, select: { id: true, status: true } }),
+      listingId ? db.listing.findFirst({ where: { id: listingId, sellerId: user.id }, select: { id: true, status: true } }) : Promise.resolve(null),
       db.subscriptionPlan.findFirst({ where: { code: planCode, active: true } }),
       db.payment.findUnique({ where: { idempotencyKey } }),
     ]);
-    if (!listing) return NextResponse.json({ error: "آگهی متعلق به حساب شما نیست یا یافت نشد." }, { status: 404 });
-    if (listing.status !== "PENDING_PAYMENT") return NextResponse.json({ error: "این آگهی در انتظار پرداخت اشتراک نیست." }, { status: 409 });
+    if (listingId && !listing) return NextResponse.json({ error: "آگهی متعلق به حساب شما نیست یا یافت نشد." }, { status: 404 });
+    if (listingId && listing?.status !== "PENDING_PAYMENT") return NextResponse.json({ error: "این آگهی در انتظار پرداخت اشتراک نیست." }, { status: 409 });
     if (!plan) return NextResponse.json({ error: "طرح انتخاب‌شده فعال نیست." }, { status: 404 });
     const amount = period === "YEARLY" ? plan.priceYearly : plan.priceMonthly;
     if (amount === null || amount <= 0n || amount > BigInt(Number.MAX_SAFE_INTEGER) || !["IRR", "IRT"].includes(plan.currency)) {
@@ -138,7 +139,7 @@ export async function POST(req: Request) {
 
     const payment = await db.$transaction(async (tx) => {
       const created = await tx.payment.create({ data: {
-        userId: user.id, listingId: listing.id, subscriptionId, planCode, billingPeriod: period,
+        userId: user.id, listingId: listingId || null, subscriptionId, planCode, billingPeriod: period,
         amount, currency: "IRT", type: "SUBSCRIPTION", status: "PENDING", gateway: "MANUAL", idempotencyKey,
         manualCardNumberSnapshot: settings.manualPaymentCardNumber,
         manualCardholderSnapshot: settings.manualPaymentCardholder,
