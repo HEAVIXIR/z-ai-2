@@ -871,7 +871,7 @@ export default function ListingEditForm({
 
       <div className={`grid gap-6 ${editStep === 7 || editStep === 8 ? "lg:grid-cols-3" : "grid-cols-1"}`}>
         {/* Main column */}
-        <div className={`space-y-6 ${editStep === 7 || editStep === 8 ? "lg:col-span-2" : ""} ${editStep === 8 ? "hidden" : ""}`}>
+        <div className={`space-y-6 ${editStep === 7 || editStep === 8 ? "lg:col-span-2" : ""}`}>
           {/* Basic info */}
           <section hidden={editStep !== 3} className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
             <h2 className="mb-4 text-sm font-black text-zinc-900">اطلاعات اصلی</h2>
