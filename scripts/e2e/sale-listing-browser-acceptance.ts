@@ -412,7 +412,6 @@ async function main(): Promise<void> {
     cityId: string | null;
     categoryIds: string[];
     attributeDefinitionId: string | null;
-    categoryAttributeId: string | null;
     subscriptionPlanId: string | null;
   } = {
     transactionTypeIds: [],
@@ -421,7 +420,6 @@ async function main(): Promise<void> {
     cityId: null,
     categoryIds: [],
     attributeDefinitionId: null,
-    categoryAttributeId: null,
     subscriptionPlanId: null,
   };
 
@@ -525,6 +523,30 @@ async function main(): Promise<void> {
   });
   createdFixtureIds.categoryIds.push(leafCategory.id);
 
+  // The canonical machinery root has inherited production attributes. This
+  // isolated fixture exercises the wizard lifecycle, not the completeness of
+  // every machinery specification, so explicitly override inherited required
+  // flags at the disposable leaf. Production category policies remain intact.
+  const inheritedRootLinks = await prisma.categoryAttribute.findMany({
+    where: { categoryId: rootCategory.id, active: true },
+    select: { attributeId: true, filterable: true, searchable: true, sortable: true, displayOrder: true },
+  });
+  if (inheritedRootLinks.length > 0) {
+    await prisma.categoryAttribute.createMany({
+      data: inheritedRootLinks.map((link) => ({
+        categoryId: leafCategory.id,
+        attributeId: link.attributeId,
+        active: true,
+        required: false,
+        filterable: link.filterable,
+        searchable: link.searchable,
+        sortable: link.sortable,
+        displayOrder: link.displayOrder,
+      })),
+      skipDuplicates: true,
+    });
+  }
+
   // ── Create a run-scoped optional attribute and category association ──
   const e2eAttribute = await prisma.attributeDefinition.create({
     data: {
@@ -537,10 +559,9 @@ async function main(): Promise<void> {
     },
   });
   createdFixtureIds.attributeDefinitionId = e2eAttribute.id;
-  const categoryAttribute = await prisma.categoryAttribute.create({
+  await prisma.categoryAttribute.create({
     data: { categoryId: leafCategory.id, attributeId: e2eAttribute.id, active: true, required: false, displayOrder: 0 },
   });
-  createdFixtureIds.categoryAttributeId = categoryAttribute.id;
 
   // ── Require an active BASIC plan; create a disposable one only if absent ──
   const existingBasicPlan = await prisma.subscriptionPlan.findUnique({ where: { code: "BASIC" } });
@@ -827,8 +848,8 @@ async function main(): Promise<void> {
     // a failed B2 or database cleanup; deleting them would break retryability.
     if (listingCleanupSucceeded) {
     // Remove only fixture rows created by this invocation, in FK-safe order.
-    if (createdFixtureIds.categoryAttributeId) {
-      await attemptCleanup("category attribute fixture cleanup", () => prisma.categoryAttribute.deleteMany({ where: { id: createdFixtureIds.categoryAttributeId! } }));
+    if (createdFixtureIds.categoryIds.length > 0) {
+      await attemptCleanup("category attribute fixture cleanup", () => prisma.categoryAttribute.deleteMany({ where: { categoryId: { in: createdFixtureIds.categoryIds } } }));
     }
     if (createdFixtureIds.attributeDefinitionId) {
       await attemptCleanup("attribute definition fixture cleanup", () => prisma.attributeDefinition.deleteMany({ where: { id: createdFixtureIds.attributeDefinitionId! } }));
