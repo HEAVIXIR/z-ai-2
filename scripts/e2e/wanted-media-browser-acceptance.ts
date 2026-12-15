@@ -530,6 +530,7 @@ async function main(): Promise<void> {
       countryId: country.id,
       provinceId: province.id,
       assetIds: [assetId],
+      termsAccepted: true,
       __idempotencyKey: idempotencyKey,
     };
     const created = await browserFetch(buyerBrowser.page, {
@@ -553,6 +554,8 @@ async function main(): Promise<void> {
     assert.equal(persisted.publishedAt, null);
     assert.equal(persisted.images.length, 1);
     assert.equal(persisted.images[0].assetId, assetId);
+    assert.ok(persisted.termsAcceptedAt instanceof Date, "legal consent timestamp must be persisted");
+    assert.equal(persisted.termsVersion, "heavix-marketplace-terms-2026-12-15-v1");
 
     const attachedAsset = await getAsset(assetId);
     assert.ok(attachedAsset, "B2 sidecar must be readable after create");
