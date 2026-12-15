@@ -17,9 +17,9 @@ describe("HEAVIX listing wizard end-to-end source contract", () => {
       '"موقعیت"',
       '"جزئیات"',
       '"تکمیل"',
-      '"اشتراک و پرداخت"',
-      '"ثبت آگهی و پرداخت اشتراک"',
-      '"ثبت نهایی آگهی رایگان"',
+      '"ویژه‌سازی آگهی"',
+      '"ثبت آگهی و پرداخت ویژه‌سازی"',
+      '"ثبت نهایی آگهی پایه"',
     ]) expect(page).toContain(marker);
 
     for (const step of [1, 2, 3, 4, 5, 6]) {
@@ -153,8 +153,9 @@ describe("Listing wizard server-render boundary", () => {
 
   it("keeps a bounded client-side transaction-type request and retry path", () => {
     const wizard = read("src/app/listings/new/NewListingWizard.tsx");
-    expect(wizard).toContain('setTimeout(() => controller.abort(), 10_000)');
-    expect(wizard).toContain('fetch("/api/transaction-types"');
+    expect(picker).toContain('setTimeout(() => controller.abort(), 15_000)');
+    expect(picker).toContain('fetch("/api/transaction-types"');
+    expect(wizard).not.toContain('fetch("/api/transaction-types"');
     // The wizard delegates to the extracted pure function — no duplicate logic.
     expect(wizard).toContain("reconcileTransactionTypesFromResponse");
     expect(wizard).toContain("result.authoritative");
@@ -170,17 +171,17 @@ describe("listing Step 1 bounded transaction prefetch", () => {
   it("server-prefetches transaction types with a strict timeout and keeps taxonomy deferred", () => {
     const page = read("src/app/listings/new/page.tsx");
     const wizard = read("src/app/listings/new/NewListingWizard.tsx");
-    expect(page).toContain("const SERVER_PREFETCH_TIMEOUT_MS = 1_200;");
-    expect(page).toContain("getActiveTransactionTypes().catch");
-    expect(page).toContain("SERVER_PREFETCH_TIMEOUT_MS");
+    expect(page).toContain("const SERVER_TAXONOMY_PREFETCH_TIMEOUT_MS = 8_000;");
+    expect(page).not.toContain("getActiveTransactionTypes");
+    expect(page).toContain("SERVER_TAXONOMY_PREFETCH_TIMEOUT_MS");
     expect(page).toContain("wantsCategoryStep");
     // Canonical seed fallback eliminates the 5s client-side waterfall:
     // when the prefetch times out, the wizard receives the seed (7 canonical
     // HBR V1.1 types) instead of null; hydration then reconciles the list
     // against the database without blocking the initial picker render.
     expect(page).toContain("STATIC_TRANSACTION_TYPE_SEED");
-    expect(page).toContain("?? STATIC_TRANSACTION_TYPE_SEED");
-    expect(wizard).toContain('fetch("/api/transaction-types"');
+    expect(page).toContain("const initialTransactionTypes = STATIC_TRANSACTION_TYPE_SEED;");
+    expect(picker).toContain('fetch("/api/transaction-types"');
     // Background reconciliation: the wizard always fires a non-blocking fetch
     // after hydration to respect admin deactivations. The early-return
     // short-circuit that previously skipped the fetch when SSR data was
