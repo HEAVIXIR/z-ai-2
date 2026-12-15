@@ -31,22 +31,26 @@ describe("verified owner/admin listing entitlement", () => {
     expect(createRoute).toContain("tx.listingQuotaUsage.create");
   });
 
-  it("preserves the server-side exemption without exposing owner-only wording in the wizard", () => {
+  it("keeps account quota details out of the public listing wizard", () => {
     expect(quotaRoute).toContain("isQuotaExempt,");
     expect(quotaRoute).toContain("Number.MAX_SAFE_INTEGER");
     expect(quotaRoute).toContain("unlimited: isQuotaExempt");
-    expect(wizard).toContain("isQuotaExempt?: boolean");
-    expect(wizard).toContain("سهمیه و نوع نمایش آگهی");
+    expect(wizard).not.toContain("/api/listings/quota");
+    expect(wizard).not.toContain("isQuotaExempt");
     expect(wizard).not.toContain("دسترسی مالک و مدیر");
     expect(wizard).not.toContain("حساب مالک برای ثبت آگهی پایه");
     expect(wizard).not.toContain("ثبت آگهی ویژه بدون محدودیت");
+    expect(wizard).not.toContain("سهمیه ماهانه");
   });
 
-  it("does not charge the owner for selecting the premium entitlement", () => {
-    expect(wizard).toContain('setSelectedPlanCode("PREMIUM")');
-    expect(wizard).toContain('if (!isDemandSubmission && selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt)');
-    expect(wizard).toContain('listingQuota?.isQuotaExempt ? "ثبت نهایی آگهی بدون محدودیت"');
-    expect(wizard).toContain('if (!isDemandSubmission && selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt)');
-    expect(wizard).toContain('setSelectedPlanCode("BASIC")');
+  it("offers a one-time per-listing promotion instead of account subscription tiers", () => {
+    expect(wizard).toContain("آگهی پایه");
+    expect(wizard).toContain("ویژه‌سازی همین آگهی");
+    expect(wizard).toContain("100,000");
+    expect(wizard).toContain("پرداخت یک‌باره فقط برای همین آگهی");
+    expect(wizard).toContain('"/api/payments/manual/featured/create"');
+    expect(wizard).toContain('"/api/payments/featured/create"');
+    expect(wizard).not.toContain("/api/subscription-plans");
+    expect(wizard).not.toContain("اشتراک پریمیوم");
   });
 });
