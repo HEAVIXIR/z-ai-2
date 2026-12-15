@@ -177,7 +177,7 @@ export async function POST(req: Request) {
       }
       if (existing.userId !== user.id) return NextResponse.json({ error: "Idempotency key conflict" }, { status: 409 });
       if (existing.subscriptionId !== expectedSubscriptionId || existing.amount !== amount ||
-        (listingId && existing.listingId !== listingId)) {
+        existing.listingId !== (listingId || null)) {
         return NextResponse.json({ error: "Idempotency key belongs to a different plan or billing period" }, { status: 409 });
       }
       if (existing.status === "PAID") {
