@@ -369,6 +369,49 @@ async function runSaleWizardFinalStepsUi(
     const reviewScript = "(() => { const body = document.body?.innerText ?? ''; const title = " + JSON.stringify(input.title) + "; const valid = body.includes(title) && body.includes('تصاویر') && body.includes('1 تصویر'); return { ok: valid, detail: valid ? 'review shows the run-specific title and one uploaded image' : 'review content mismatch; body=' + body.slice(-1200) }; })()";
     const review = await page.evaluate<null, { ok: boolean; detail: string }>(reviewScript, null);
     if (!review.ok) return review;
+
+    const consentBefore = await page.evaluate<null, {
+      campaignExists: boolean;
+      campaignChecked: boolean;
+      termsExists: boolean;
+      termsChecked: boolean;
+      nextDisabled: boolean;
+    }>(`(() => {
+      const campaign = document.querySelector<HTMLInputElement>("#sell-in-7-days-opt-in");
+      const terms = document.querySelector<HTMLInputElement>("#listing-terms-accepted");
+      const next = Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("مرحله بعد"));
+      return {
+        campaignExists: !!campaign,
+        campaignChecked: campaign?.checked ?? false,
+        termsExists: !!terms,
+        termsChecked: terms?.checked ?? false,
+        nextDisabled: next?.disabled ?? true,
+      };
+    })()`, null);
+    if (!consentBefore.campaignExists || consentBefore.campaignChecked) {
+      return { ok: false, detail: "Step 7 must show an optional campaign checkbox that is unchecked by default" };
+    }
+    if (!consentBefore.termsExists || consentBefore.termsChecked || !consentBefore.nextDisabled) {
+      return { ok: false, detail: "Step 7 must require legal consent before enabling the next step" };
+    }
+    await page.click("#listing-terms-accepted");
+    const consentAfter = await page.evaluate<null, {
+      campaignChecked: boolean;
+      termsChecked: boolean;
+      nextDisabled: boolean;
+    }>(`(() => {
+      const campaign = document.querySelector<HTMLInputElement>("#sell-in-7-days-opt-in");
+      const terms = document.querySelector<HTMLInputElement>("#listing-terms-accepted");
+      const next = Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("مرحله بعد"));
+      return {
+        campaignChecked: campaign?.checked ?? false,
+        termsChecked: terms?.checked ?? false,
+        nextDisabled: next?.disabled ?? true,
+      };
+    })()`, null);
+    if (!consentAfter.termsChecked || consentAfter.campaignChecked || consentAfter.nextDisabled) {
+      return { ok: false, detail: "Accepting legal terms must enable Step 7 continuation without opting into the campaign" };
+    }
     await page.click(nextButtonSelector);
 
     const step8 = await waitForText("انتخاب اشتراک و پرداخت");
