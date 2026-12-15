@@ -827,6 +827,11 @@ export default function NewListingWizard({
     e.preventDefault();
     setSubmitError(null);
     setAttributeWarning(null);
+    if (!termsAccepted) {
+      setStep(7);
+      setSubmitError("برای ثبت آگهی، ابتدا قوانین و مقررات هیفیکس را در استپ ۷ بپذیرید.");
+      return;
+    }
     if (!isDemandSubmission) {
       if (quotaLoading || !listingQuota) {
         setSubmitError(quotaLoadError ?? "برای ثبت آگهی عرضه، ابتدا باید سهمیه ماهانه از سرور تأیید شود.");
@@ -2409,8 +2414,8 @@ export default function NewListingWizard({
                           <span className="min-w-0 text-xs leading-7 text-white/75">
                             <span id="listing-terms-title" className="font-bold text-white">قوانین و مقررات هیفیکس را می‌پذیرم.</span>
                             تأیید می‌کنم اطلاعات و مدارک آگهی صحیح و مجاز به انتشار آن هستم و مسئولیت قانونی محتوای آگهی، مالکیت و اصالت کالا، مجوزهای لازم و تعهدات خود در برابر خریدار را می‌پذیرم. همچنین می‌پذیرم استفاده از خدمات تابع
-                            {" "}<Link href="/terms#terms" className="font-bold text-[#F58220] underline underline-offset-4">قوانین و مقررات</Link>
-                            {" "}و{" "}<Link href="/terms#privacy" className="font-bold text-[#F58220] underline underline-offset-4">سیاست حریم خصوصی</Link>
+                            {" "}<Link href="/terms#terms" target="_blank" rel="noopener noreferrer" className="font-bold text-[#F58220] underline underline-offset-4">قوانین و مقررات</Link>
+                            {" "}و{" "}<Link href="/terms#privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-[#F58220] underline underline-offset-4">سیاست حریم خصوصی</Link>
                             {" "}هیفیکس است.
                           </span>
                         </label>
