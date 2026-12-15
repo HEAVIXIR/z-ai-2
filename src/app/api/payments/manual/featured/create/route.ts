@@ -57,9 +57,7 @@ export async function POST(req: Request) {
     if (listing.featured && !listing.featuredUntil) {
       return NextResponse.json({ error: "این آگهی قبلاً ویژه شده و در انتظار انتشار یا بررسی است." }, { status: 409 });
     }
-    if (!settings?.manualPaymentEnabled || !settings.manualPaymentCardNumber || !settings.manualPaymentCardholder) {
-      return NextResponse.json({ error: "پرداخت کارت‌به‌کارت هنوز توسط مدیر پیکربندی نشده است." }, { status: 503 });
-    }
+
 
     if (prior) {
       if (prior.type !== "FEATURED_LISTING" || prior.gateway !== "MANUAL" ||
@@ -81,6 +79,10 @@ export async function POST(req: Request) {
         ok: true, paymentId: pending.id, amount: pending.amount.toString(), currency: "IRT",
         cardNumber: pending.manualCardNumberSnapshot, cardholder: pending.manualCardholderSnapshot, status: pending.status,
       });
+    }
+
+    if (!settings?.manualPaymentEnabled || !settings.manualPaymentCardNumber || !settings.manualPaymentCardholder) {
+      return NextResponse.json({ error: "پرداخت کارت‌به‌کارت هنوز توسط مدیر پیکربندی نشده است." }, { status: 503 });
     }
 
     const payment = await db.$transaction(async (tx) => {
