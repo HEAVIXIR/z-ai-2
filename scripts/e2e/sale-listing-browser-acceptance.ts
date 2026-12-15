@@ -32,6 +32,7 @@ type PageLike = {
   waitForURL(url: string | RegExp | ((url: URL) => boolean), options?: { waitUntil?: string }): Promise<void>;
   click(selector: string): Promise<void>;
   evaluate<Arg, Result>(fn: ((arg: Arg) => Result | Promise<Result>) | string, arg: Arg): Promise<Awaited<Result>>;
+  locator(selector: string): { waitFor(options?: { state?: "attached" | "detached" | "visible" | "hidden"; timeout?: number }): Promise<void> };
   setInputFiles(selector: string, files: Array<{ name: string; mimeType: string; buffer: Buffer }>): Promise<void>;
 };
 type APIResponseLike = { status(): number; headers(): Promise<Record<string, string>> };
@@ -1106,18 +1107,13 @@ async function main(): Promise<void> {
     const editSaveButton = adminBrowser.page.locator('[data-testid="listing-edit-save"]');
     await editSaveButton.waitFor({ state: "visible", timeout: 10000 });
     await editSaveButton.click();
-    const editSaveSucceeded = await adminBrowser.page.evaluate<null, boolean>(
-      `(async () => {
-        const deadline = Date.now() + 10000;
-        while (Date.now() < deadline) {
-          if ((document.body?.innerText ?? "").includes("تغییرات با موفقیت ذخیره شد.")) return true;
-          await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-        return false;
-      })()`,
-      null,
-    );
-    assert.equal(editSaveSucceeded, true, "eight-step edit must save successfully from Step 8");
+    // Saving the edit can navigate/reload the editor after the PATCH returns.
+    // A page.evaluate polling loop is destroyed by that navigation, so wait on
+    // a Playwright locator that survives document replacement instead.
+    await adminBrowser.page.locator("text=تغییرات با موفقیت ذخیره شد.").waitFor({
+      state: "visible",
+      timeout: 10000,
+    });
     const editedListing = await prisma.listing.findUnique({ where: { id: listingId }, select: { shortDesc: true } });
     assert.equal(editedListing?.shortDesc, addedShortDesc, "the newly added optional field must persist on the existing listing");
 
