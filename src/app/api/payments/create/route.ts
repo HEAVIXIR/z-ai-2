@@ -60,12 +60,15 @@ export async function POST(req: Request) {
     const [plan, settings, listing] = await Promise.all([
       db.subscriptionPlan.findFirst({ where: { code: planCode, active: true } }),
       db.siteSettings.findUnique({ where: { id: "main" }, select: { zarinpalEnabled: true, zarinpalMerchantIdEncrypted: true } }),
-      listingId ? db.listing.findFirst({ where: { id: listingId, sellerId: user.id }, select: { id: true } }) : Promise.resolve(null),
+      listingId ? db.listing.findFirst({ where: { id: listingId, sellerId: user.id }, select: { id: true, status: true } }) : Promise.resolve(null),
     ]);
     if (!settings?.zarinpalEnabled || !settings.zarinpalMerchantIdEncrypted) {
       return NextResponse.json({ error: "زرین‌پال هنوز توسط مدیر پیکربندی نشده است.", code: "ZARINPAL_NOT_CONFIGURED" }, { status: 503 });
     }
     if (listingId && !listing) return NextResponse.json({ error: "آگهی متعلق به حساب شما نیست یا یافت نشد." }, { status: 404 });
+    if (listingId && listing?.status !== "PENDING_PAYMENT") {
+      return NextResponse.json({ error: "این آگهی در انتظار پرداخت اشتراک نیست." }, { status: 409 });
+    }
     if (!plan) return NextResponse.json({ error: "طرح انتخاب‌شده فعال نیست" }, { status: 404 });
     const amount = billingPeriod === "YEARLY" ? plan.priceYearly : plan.priceMonthly;
     if (amount === null || amount <= 0n) {
