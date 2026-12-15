@@ -37,7 +37,7 @@ describe("verified owner/admin listing entitlement", () => {
     expect(quotaRoute).toContain("unlimited: isQuotaExempt");
     expect(wizard).toContain("isQuotaExempt?: boolean");
     expect(wizard).toContain("بدون محدودیت");
-    expect(wizard).toContain("ثبت آگهی ویژه بدون محدودیت");
+    expect(wizard).toContain("ثبت این آگهی به‌صورت ویژه");
   });
 
   it("does not turn an admin quota exemption into a paid plan checkout", () => {
