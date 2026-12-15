@@ -14,7 +14,7 @@ export async function GET(_req: Request, { params }: Args) {
     const payment = await db.payment.findFirst({
       where: { id, userId: user.id, type: "SUBSCRIPTION", gateway: "MANUAL" },
       select: {
-        id: true, amount: true, currency: true, status: true, planCode: true,
+        id: true, listingId: true, amount: true, currency: true, status: true, planCode: true,
         billingPeriod: true, receiptUrl: true, receiptSubmittedAt: true,
         trackingCode: true, createdAt: true,
       },
