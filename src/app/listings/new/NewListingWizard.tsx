@@ -382,7 +382,6 @@ export default function NewListingWizard({
         sellIn7DaysOptIn,
         termsAccepted,
         featuredListing,
-        billingPeriod,
         paymentMethod,
         idempotencyKey: idempotencyKeyRef.current,
         paymentIdempotencyKey: paymentIdempotencyKeyRef.current,
@@ -860,18 +859,21 @@ export default function NewListingWizard({
       setSubmitError("برای ثبت آگهی، ابتدا قوانین و مقررات هیفیکس را در استپ ۷ بپذیرید.");
       return;
     }
-    if (!isDemandSubmission) {
-      if (quotaLoading || !listingQuota) {
-        setSubmitError(quotaLoadError ?? "برای ثبت آگهی عرضه، ابتدا باید سهمیه ماهانه از سرور تأیید شود.");
+    if (!isDemandSubmission && featuredListing) {
+      if (!paymentOptionsLoaded || paymentOptionsLoading) {
+        setSubmitError("روش‌های پرداخت ویژه‌سازی هنوز آماده نیستند؛ چند لحظه بعد دوباره تلاش کنید.");
         return;
       }
-      const remaining = featuredListing
-        ? listingQuota.quotas.featured.remaining
-        : listingQuota.quotas.ordinary.remaining;
-      if (remaining <= 0) {
-        setSubmitError(featuredListing
-          ? "سهمیه آگهی ویژه این ماه تمام شده است."
-          : "سهمیه آگهی عادی این ماه تمام شده است. ثبت نهایی انجام نشد.");
+      if (!manualPaymentAvailable && !zarinpalAvailable) {
+        setSubmitError(paymentOptionsError ?? "در حال حاضر روش پرداخت ویژه‌سازی فعال نیست؛ می‌توانید آگهی پایه را رایگان ثبت کنید.");
+        return;
+      }
+      if (paymentMethod === "MANUAL" && !manualPaymentAvailable) {
+        setSubmitError("پرداخت کارت‌به‌کارت در حال حاضر فعال نیست؛ زرین‌پال را انتخاب کنید یا آگهی پایه را ثبت کنید.");
+        return;
+      }
+      if (paymentMethod === "ZARINPAL" && !zarinpalAvailable) {
+        setSubmitError("زرین‌پال در حال حاضر فعال نیست؛ کارت‌به‌کارت را انتخاب کنید یا آگهی پایه را ثبت کنید.");
         return;
       }
     }
@@ -898,7 +900,8 @@ export default function NewListingWizard({
         // (server stores listingType as String; we keep the key for compatibility).
         listingType: transactionType,
         transactionType,
-        featured: transactionType === "WANTED" || transactionType === "SERVICE_REQUEST" ? undefined : featuredListing,
+        // Paid promotion is activated only after the separate one-off payment settles.
+        featured: transactionType === "WANTED" || transactionType === "SERVICE_REQUEST" ? undefined : false,
         rentalPeriod: isRent ? form.rentalPeriod : undefined,
         province: location.provinceId || undefined,
         city: location.cityId || undefined,
@@ -1020,25 +1023,27 @@ export default function NewListingWizard({
         }
       }
 
-      if (!isDemandSubmission && selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt) {
+      if (!isDemandSubmission && featuredListing) {
         if (!paymentIdempotencyKeyRef.current) {
           paymentIdempotencyKeyRef.current = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
             ? crypto.randomUUID()
             : `p${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
         }
-        const paymentEndpoint = paymentMethod === "MANUAL" ? "/api/payments/manual/create" : "/api/payments/create";
+        const paymentEndpoint = paymentMethod === "MANUAL"
+          ? "/api/payments/manual/featured/create"
+          : "/api/payments/featured/create";
         const paymentResponse = await fetch(paymentEndpoint, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             "Idempotency-Key": paymentIdempotencyKeyRef.current,
           },
-          body: JSON.stringify({ planCode: selectedPlanCode, billingPeriod, listingId: data.id }),
+          body: JSON.stringify({ listingId: data.id }),
         });
         const paymentData = await paymentResponse.json().catch(() => ({}));
         if (!paymentResponse.ok || (paymentMethod === "MANUAL" ? !paymentData.paymentId : (!paymentData.gatewayUrl && !paymentData.paid))) {
           if (paymentData.retryable === true) paymentIdempotencyKeyRef.current = null;
-          setSubmitError(paymentData.error ?? "ایجاد پرداخت اشتراک ناموفق بود. آگهی ذخیره شده است؛ دوباره تلاش کنید.");
+          setSubmitError(paymentData.error ?? "آگهی ذخیره شد، اما ایجاد پرداخت ویژه‌سازی ناموفق بود. بدون ثبت دوباره آگهی دوباره تلاش کنید.");
           return;
         }
         if (paymentMethod === "MANUAL" && paymentData.paymentId) {
