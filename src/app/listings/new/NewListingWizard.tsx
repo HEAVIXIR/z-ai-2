@@ -2115,6 +2115,7 @@ export default function NewListingWizard({
                       <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition ${!featuredListing ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10 bg-black/20 hover:border-white/25"}`}>
                         <input
                           type="radio"
+                          data-testid="listing-promotion-base"
                           name="listing-promotion"
                           checked={!featuredListing}
                           onChange={() => { setFeaturedListing(false); paymentIdempotencyKeyRef.current = null; }}
@@ -2131,6 +2132,7 @@ export default function NewListingWizard({
                         <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition ${featuredListing ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10 bg-black/20 hover:border-white/25"}`}>
                           <input
                             type="radio"
+                            data-testid="listing-promotion-featured"
                             name="listing-promotion"
                             checked={featuredListing}
                             onChange={() => { setFeaturedListing(true); paymentIdempotencyKeyRef.current = null; }}
@@ -2184,6 +2186,7 @@ export default function NewListingWizard({
                           <div className="mt-4 grid gap-3 sm:grid-cols-2">
                             <button
                               type="button"
+                              data-testid="listing-payment-manual"
                               disabled={!manualPaymentAvailable}
                               onClick={() => { setPaymentMethod("MANUAL"); paymentIdempotencyKeyRef.current = null; }}
                               className={`rounded-xl border p-4 text-right transition ${paymentMethod === "MANUAL" ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10"} disabled:cursor-not-allowed disabled:opacity-40`}
@@ -2194,6 +2197,7 @@ export default function NewListingWizard({
                             </button>
                             <button
                               type="button"
+                              data-testid="listing-payment-zarinpal"
                               disabled={!zarinpalAvailable}
                               onClick={() => { setPaymentMethod("ZARINPAL"); paymentIdempotencyKeyRef.current = null; }}
                               className={`rounded-xl border p-4 text-right transition ${paymentMethod === "ZARINPAL" ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10"} disabled:cursor-not-allowed disabled:opacity-40`}
