@@ -24,7 +24,7 @@ const DEFAULT_SETTINGS = {
   trustedBrandsLimit: null, trustedBrandsTickerSpeed: null,
   logoAnimationDurationMs: 10000, compareVisibleAttributeIds: null,
   manualPaymentEnabled: true, manualPaymentCardNumber: null, manualPaymentCardholder: null,
-  zarinpalEnabled: false, zarinpalConfiguredAt: null,
+  zarinpalEnabled: false, zarinpalMerchantIdEncrypted: null, zarinpalConfiguredAt: null,
 };
 
 async function readBoundedJson(req: Request, maxBytes = 32 * 1024): Promise<unknown> {

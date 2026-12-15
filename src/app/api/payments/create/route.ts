@@ -23,8 +23,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Content-Type must be application/json" }, { status: 415 });
   }
 
-  // Fail closed until plan currency and immutable purchase/settlement snapshots
-  // are agreed and verified. This runs before any Payment row or gateway call.
+  // Apply the server-owned release gate before any Payment row or gateway call.
   if (!SUBSCRIPTION_CHECKOUT_ENABLED) {
     return NextResponse.json({
       error: SUBSCRIPTION_CHECKOUT_DISABLED_MESSAGE,

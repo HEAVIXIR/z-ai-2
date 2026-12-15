@@ -28,9 +28,8 @@ export async function GET(req: Request) {
     const payment = await db.payment.findUnique({ where: { id: paymentId } });
     if (!payment || payment.type !== "SUBSCRIPTION" || payment.providerReference !== authority) return fail();
     if (payment.status === "PAID") return success();
-    // Checkout is globally fail-closed until immutable purchase snapshots and
-    // settlement activation are approved. A previously-created pending gateway
-    // request must not activate a subscription while this release gate is off.
+    // Keep callback settlement behind the same server-owned release gate as
+    // checkout creation; pending requests cannot activate while it is off.
     if (!SUBSCRIPTION_CHECKOUT_ENABLED) return fail();
     if (payment.status !== "PENDING") return fail();
     if (payment.gateway === "MOCK" && !isMock) return fail();

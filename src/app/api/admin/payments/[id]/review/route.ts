@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { checkCsrf } from "@/lib/csrf";
 import { addSubscriptionPeriod } from "@/lib/subscription-period";
+import { SUBSCRIPTION_CHECKOUT_DISABLED_MESSAGE, SUBSCRIPTION_CHECKOUT_ENABLED } from "@/lib/subscription-billing-readiness";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +26,10 @@ export async function POST(req: Request, { params }: Args) {
     const reason = typeof input.reason === "string" ? input.reason.trim() : "";
     if (!["APPROVE", "REJECT"].includes(decision) || reason.length < 5 || reason.length > 500) {
       return NextResponse.json({ error: "تصمیم یا دلیل بررسی معتبر نیست." }, { status: 400 });
+    }
+
+    if (decision === "APPROVE" && !SUBSCRIPTION_CHECKOUT_ENABLED) {
+      return NextResponse.json({ error: SUBSCRIPTION_CHECKOUT_DISABLED_MESSAGE, code: "SUBSCRIPTION_CHECKOUT_DISABLED" }, { status: 503 });
     }
 
     const payment = await db.payment.findUnique({ where: { id } });
