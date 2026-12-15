@@ -828,8 +828,8 @@ export default function NewListingWizard({
         setSubmitError(quotaLoadError ?? "برای ثبت آگهی عرضه، ابتدا باید سهمیه ماهانه از سرور تأیید شود.");
         return;
       }
-      if (!featuredListing && listingQuota.quotas.ordinary.remaining <= 0) {
-        setSubmitError("سهمیه ماهانه آگهی عادی شما تکمیل شده است؛ برای ثبت آگهی عادی باید اشتراک را ارتقا دهید.");
+      if (listingQuota.quotas.ordinary.remaining <= 0) {
+        setSubmitError("سهمیه ماهانه آگهی عادی شما تکمیل شده است؛ حتی آگهی ویژه نیز به یک سهمیه عادی نیاز دارد.");
         return;
       }
       if (featuredListing && !listingQuota.isQuotaExempt &&
@@ -2153,7 +2153,7 @@ export default function NewListingWizard({
                             <input
                               type="checkbox"
                               checked={featuredListing}
-                              disabled={!listingQuota.isQuotaExempt && listingQuota.quotas.featured.remaining <= 0 && !manualPaymentAvailable && !zarinpalAvailable}
+                              disabled={(!listingQuota.isQuotaExempt && listingQuota.quotas.ordinary.remaining <= 0) || (!listingQuota.isQuotaExempt && listingQuota.quotas.featured.remaining <= 0 && !manualPaymentAvailable && !zarinpalAvailable)}
                               onChange={(event) => setFeaturedListing(event.target.checked)}
                               className="mt-1 h-4 w-4 accent-[#F58220]"
                             />
