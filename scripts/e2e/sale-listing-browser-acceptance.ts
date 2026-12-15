@@ -435,13 +435,13 @@ async function runSaleWizardFinalStepsUi(
     const advancefromStep7review = await clickEnabledNext("advance from Step 7 review");
     if (!advancefromStep7review.ok) return advancefromStep7review;
 
-    const step8 = await waitForText("نوع نمایش همین آگهی");
+    const step8 = await waitForText("اشتراک و نوع نمایش آگهی");
     if (!step8.ok) return step8;
-    const planScript = "(async () => { const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 180; attempt++) { const body = document.body?.innerText ?? ''; const buttons = Array.from(document.querySelectorAll('button')); const ready = body.includes('آگهی پایه') && body.includes('ویژه‌سازی همین آگهی') && body.includes('۱۰۰٬۰۰۰') && !body.includes('اشتراک پریمیوم') && buttons.some(button => button.textContent?.includes('ثبت نهایی آگهی رایگان') && !button.disabled); if (ready) return true; await pause(); } return false; })()";
+    const planScript = "(async () => { const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 180; attempt++) { const body = document.body?.innerText ?? ''; const buttons = Array.from(document.querySelectorAll('button')); const ready = body.includes('آگهی پایه') && body.includes('ویژه‌سازی همین آگهی') && body.includes('۱۰۰٬۰۰۰') && !body.includes('اشتراک پریمیوم') && buttons.some(button => button.textContent?.includes('ثبت نهایی آگهی پایه') && !button.disabled); if (ready) return true; await pause(); } return false; })()";
     const planReady = await page.evaluate<null, boolean>(planScript, null);
     if (!planReady) {
       const body = await page.evaluate<null, string>("document.body.innerText.slice(-1200)", null);
-      return { ok: false, detail: "Step 8 did not render the free base listing, one-off 100,000 Toman promotion, and final free-submit control; body=" + body };
+      return { ok: false, detail: "Step 8 did not render the subscription quota summary, one-off 100,000 Toman promotion, and final base-submit control; body=" + body };
     }
 
     // Verify that selecting the one-off promotion loads both configured
