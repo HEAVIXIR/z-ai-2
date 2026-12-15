@@ -25,6 +25,7 @@ import { deleteAsset, getAsset } from "../../src/lib/media-service";
 
 /* ── Playwright type shims (avoids importing playwright at module level) ── */
 type PageLike = {
+  url(): string;
   goto(url: string, options?: { waitUntil?: string }): Promise<{ status(): number } | null>;
   reload(options?: { waitUntil?: string }): Promise<{ status(): number } | null>;
   waitForURL(url: string | RegExp | ((url: URL) => boolean), options?: { waitUntil?: string }): Promise<void>;
