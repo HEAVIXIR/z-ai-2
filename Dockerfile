@@ -8,7 +8,8 @@
 
 # ── Stage 1: Build ──
 # STEP 11.50 FIX: pin Bun version for reproducible builds
-FROM oven/bun:1.4.4 AS builder
+# Docker Hub's upstream Bun image via Google's public cache (no credentials).
+FROM mirror.gcr.io/oven/bun:1.4.4 AS builder
 
 WORKDIR /app
 
@@ -32,7 +33,7 @@ RUN bun run build
 
 # ── Stage 2: Runtime ──
 # STEP 11.50 FIX: pin Bun version for reproducible builds
-FROM oven/bun:1.4.4-slim AS runtime
+FROM mirror.gcr.io/oven/bun:1.4.4-slim AS runtime
 
 WORKDIR /app
 
