@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache";
 import { HOMEPAGE_CACHE_TAGS } from "@/lib/homepage-cache-tags";
 import { serializeHomepageListingForCache } from "@/lib/homepage-listing-cache-serialization";
 import { SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
+import { PUBLIC_HOME_LISTING_FILTER } from "@/lib/homepage-listing-visibility";
 import type { Prisma } from "@prisma/client";
 import { toFa } from "@/lib/format";
 import Header from "@/components/layout/Header";
@@ -126,6 +127,7 @@ const serializeHomeListingRows = (rows: PrismaHomeListingRow[]): HomeListingRow[
 const getCachedFeaturedHomepageRows = unstable_cache(
   async (): Promise<HomeListingRow[]> => serializeHomeListingRows(await db.listing.findMany({
     where: {
+      ...PUBLIC_HOME_LISTING_FILTER,
       status: "PUBLISHED",
       featured: true,
       OR: [{ featuredUntil: null }, { featuredUntil: { gt: new Date() } }],
@@ -141,7 +143,7 @@ const getCachedFeaturedHomepageRows = unstable_cache(
 
 const getCachedLatestHomepageRows = unstable_cache(
   async (): Promise<HomeListingRow[]> => serializeHomeListingRows(await db.listing.findMany({
-    where: { status: "PUBLISHED", showInLatest: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+    where: { ...PUBLIC_HOME_LISTING_FILTER, status: "PUBLISHED", showInLatest: true, listingType: { in: [...SUPPLY_LISTING_TYPES] } },
     orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
     take: 10,
     select: listingSelect,
@@ -153,6 +155,7 @@ const getCachedLatestHomepageRows = unstable_cache(
 const getCachedVerifiedHomepageRows = unstable_cache(
   async (verifiedOnly: boolean): Promise<HomeListingRow[]> => serializeHomeListingRows(await db.listing.findMany({
     where: {
+      ...PUBLIC_HOME_LISTING_FILTER,
       status: "PUBLISHED",
       ...(verifiedOnly ? { verified: true } : {}),
       listingType: { in: [...SUPPLY_LISTING_TYPES] },
@@ -169,7 +172,7 @@ const getCachedHeroCardHomepageRows = unstable_cache(
   async (ids: string[]) => {
     if (ids.length === 0) return [];
     const rows = await db.listing.findMany({
-      where: { id: { in: ids }, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+      where: { ...PUBLIC_HOME_LISTING_FILTER, id: { in: ids }, status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
       select: {
         id: true,
         slug: true,
