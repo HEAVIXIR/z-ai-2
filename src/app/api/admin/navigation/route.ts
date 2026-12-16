@@ -31,7 +31,6 @@ const getCachedAdminNavigationRows = unstable_cache(
       select: {
         key: true,
         titleFa: true,
-        titleEn: true,
         icon: true,
         sortOrder: true,
         active: true,
@@ -40,7 +39,6 @@ const getCachedAdminNavigationRows = unstable_cache(
           select: {
             key: true,
             titleFa: true,
-            titleEn: true,
             href: true,
             icon: true,
             permissionKey: true,
@@ -56,7 +54,6 @@ const getCachedAdminNavigationRows = unstable_cache(
       select: {
         key: true,
         titleFa: true,
-        titleEn: true,
         href: true,
         icon: true,
         permissionKey: true,
@@ -131,7 +128,6 @@ export async function GET(req?: Request) {
   type NavigationItem = {
     key: string;
     titleFa: string;
-    titleEn?: string | null;
     href: string;
     icon?: string | null;
     permissionKey?: string | null;
@@ -139,7 +135,6 @@ export async function GET(req?: Request) {
   type NavigationGroup = {
     key: string;
     titleFa: string;
-    titleEn?: string | null;
     icon?: string | null;
     sortOrder: number;
     items: NavigationItem[];
@@ -163,7 +158,6 @@ export async function GET(req?: Request) {
         return [{
           key,
           titleFa: saved?.titleFa ?? item.titleFa,
-          titleEn: saved?.titleEn ?? item.href,
           href: saved?.href ?? item.href,
           icon: saved?.icon ?? item.icon ?? null,
           permissionKey: saved?.permissionKey ?? item.permissionKey ?? null,
@@ -174,7 +168,6 @@ export async function GET(req?: Request) {
         .map((item) => ({
           key: item.key,
           titleFa: item.titleFa,
-          titleEn: item.titleEn,
           href: item.href,
           icon: item.icon,
           permissionKey: item.permissionKey,
@@ -183,7 +176,6 @@ export async function GET(req?: Request) {
       return [{
         key: canonical.key,
         titleFa: stored?.titleFa ?? canonical.titleFa,
-        titleEn: stored?.titleEn ?? canonical.key,
         icon: stored?.icon ?? canonical.icon,
         sortOrder: stored?.sortOrder ?? canonical.sortOrder,
         items: [...mergedItems, ...customItems],
@@ -194,13 +186,11 @@ export async function GET(req?: Request) {
       .map((group) => ({
         key: group.key,
         titleFa: group.titleFa,
-        titleEn: group.titleEn,
         icon: group.icon,
         sortOrder: group.sortOrder,
         items: group.items.filter((item) => item.active).map((item) => ({
           key: item.key,
           titleFa: item.titleFa,
-          titleEn: item.titleEn,
           href: item.href,
           icon: item.icon,
           permissionKey: item.permissionKey,
@@ -218,7 +208,6 @@ export async function GET(req?: Request) {
       return [{
         key: canonical.key,
         titleFa: saved?.titleFa ?? canonical.titleFa,
-        titleEn: saved?.titleEn ?? canonical.key,
         href: saved?.href ?? canonical.href,
         icon: saved?.icon ?? canonical.icon,
         permissionKey: saved?.permissionKey ?? canonical.permissionKey ?? null,
@@ -229,7 +218,6 @@ export async function GET(req?: Request) {
       .map((item) => ({
         key: item.key,
         titleFa: item.titleFa,
-        titleEn: item.titleEn,
         href: item.href,
         icon: item.icon,
         permissionKey: item.permissionKey,
@@ -248,13 +236,11 @@ export async function GET(req?: Request) {
     .map((group) => ({
       key: group.key,
       titleFa: group.titleFa,
-      titleEn: group.titleEn,
       icon: group.icon,
       sortOrder: group.sortOrder,
       items: filterItems(group.items).map((item) => ({
         key: item.key,
         titleFa: item.titleFa,
-        titleEn: item.titleEn,
         href: item.href,
         icon: item.icon,
         permissionKey: item.permissionKey,
@@ -265,7 +251,6 @@ export async function GET(req?: Request) {
   const resultStandalone = filterItems(sourceStandalone).map((item) => ({
     key: item.key,
     titleFa: item.titleFa,
-    titleEn: item.titleEn,
     href: item.href,
     icon: item.icon,
     permissionKey: item.permissionKey,
