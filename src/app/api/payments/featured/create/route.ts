@@ -108,12 +108,25 @@ export async function POST(req: Request) {
     }
 
     if (pending) {
+      if (pending.amount !== FEATURED_LISTING_PRICE_TOMAN || pending.currency !== "IRT") {
+        return NextResponse.json({ error: "مبلغ پرداخت ویژه با مبلغ مصوب سازگار نیست." }, { status: 409 });
+      }
       if (pending.gateway === "MOCK" || pending.gateway === "ZARINPAL") {
         if (pending.providerReference) {
           const gatewayUrl = pending.gateway === "MOCK"
             ? buildMockCallback(origin, pending.id, pending.providerReference)
             : `https://www.zarinpal.com/pg/StartPay/${encodeURIComponent(pending.providerReference)}`;
           return NextResponse.json({ ok: true, paymentId: pending.id, gatewayUrl, amount: pending.amount.toString(), currency: "IRT" });
+        }
+        if ((!settings?.zarinpalEnabled || !settings.zarinpalMerchantIdEncrypted) && !zarinpalSandboxAllowed) {
+          return NextResponse.json({ error: "زرین‌پال هنوز توسط مدیر پیکربندی نشده است.", code: "ZARINPAL_NOT_CONFIGURED" }, { status: 503 });
+        }
+        try {
+          const gateway = await startGateway(pending.id);
+          return NextResponse.json({ ok: true, paymentId: pending.id, gatewayUrl: gateway.gatewayUrl, amount: pending.amount.toString(), currency: "IRT" });
+        } catch (error) {
+          await db.payment.updateMany({ where: { id: pending.id, status: "PENDING" }, data: { status: "FAILED" } });
+          throw error;
         }
       }
       return NextResponse.json({ error: "برای این آگهی یک پرداخت ویژه در انتظار تکمیل است؛ ابتدا همان پرداخت را تعیین تکلیف کنید." }, { status: 409 });
