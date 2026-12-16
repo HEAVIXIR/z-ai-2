@@ -267,3 +267,16 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 | 1.0 | 2026-12-16 | تثبیت Integration، قواعد PR و Preview، دروازهٔ Main، تفکیک شکست CI، حذف عملیاتی ZAI و نقشهٔ انتقال AI از Banke Rasane |
 
 **قاعدهٔ نهایی:** هر بار ادامهٔ HEAVIX، ابتدا HEAVIX-OPS-001 و آخرین commit Integration خوانده شود. تصمیم جدید باید در همین سند ثبت شود؛ بازگشت به شاخهٔ قدیمی بدون دلیل مستند ممنوع است.
+
+
+## 12. اصلاحیهٔ نسخهٔ 1.1 — تفکیک PWA و پلتفرم‌های نصب‌شدنی
+
+- تاریخ: 2026-12-16
+- تصمیم: Integration شاخهٔ محصول PWA است؛ Main علاوه بر هستهٔ مشترک، زیرساخت Electron دسکتاپ و بسته‌بندی/Build موبایل را حفظ می‌کند.
+- اختلاف‌های Electron/Windows installer/auto-update/signing و mobile native wrapper/build/release در ممیزی با برچسب **INTENTIONAL PLATFORM DIVERGENCE** ثبت می‌شوند و عقب‌ماندگی Integration نیستند.
+- Build ویندوز و موبایل فقط در انتهای تکمیل Integration و مرحلهٔ نهایی انتشار اجرا می‌شود؛ برای هر اصلاح عادی لازم نیست.
+- پس از هر PR پذیرفته‌شده در Integration، checkpoint و گزارش آماده می‌شود و پیش از همسان‌سازی Main از کارفرما تأیید صریح گرفته می‌شود. توسعهٔ Integration در این فاصله ادامه می‌یابد.
+- PRهای تکراری که در این نوبت با دلیل جایگزین شدند: #673 ← #678، #667 ← #675، #614 ← #674. سه PR قدیمی با توضیح superseded بسته شدند؛ تغییرات جایگزین حفظ شدند.
+- PR #678 و #674 در CI موفق شدند، اما Preview-specific diagnostics در هر دو Run به‌صورت skipped ثبت شد؛ بنابراین تا زمان مشاهدهٔ Preview و تأیید همان SHA، ادغام آن‌ها مجاز نیست.
+- PR #676 تست‌های رضایت‌نامه را به‌روز می‌کند، اما browser E2E jobs در CI مربوطه skipped بودند؛ اجرای واقعی در Preview همچنان شرط پذیرش است.
+- PR #619 در مقایسه با Integration قدیمی/ناهمسان است؛ endpoint transaction-types و TransactionTypePicker یکسان‌اند و Integration در NewListingWizard و page مسیرهای جدیدتری دارد. انتقال کامل PR ممنوع؛ فقط patch مستقل و اثبات‌شده در صورت کشف بهبود مفقود قابل انتقال است.
