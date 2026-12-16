@@ -59,7 +59,7 @@ jobs:
   sale-listing-browser-e2e:
     if: >-
       (github.event_name == 'pull_request' &&
-       contains(fromJSON('["test/sale-listing-browser-acceptance-2026-12-13","test/sale-listing-steps-5-8-acceptance-2026-12-14","fix/e2e-wanted-sale-browser-acceptance-2026-12-15","fix/listing-wizard-recovery-and-step8"]'), github.event.pull_request.head.ref) &&
+       contains(fromJSON('["test/sale-listing-browser-acceptance-2026-12-13","test/sale-listing-steps-5-8-acceptance-2026-12-14","fix/e2e-wanted-sale-browser-acceptance-2026-12-15","fix/listing-wizard-recovery-and-step8","fix/auth-pbkdf2-current-integration-2026-12-17"]'), github.event.pull_request.head.ref) &&
        github.event.pull_request.base.ref == 'integration/preview-readiness-workerd-2026-11-15') ||
       github.ref == 'refs/heads/test/sale-listing-browser-acceptance-2026-12-13' ||
       github.ref == 'refs/heads/test/sale-listing-steps-5-8-acceptance-2026-12-14' ||
