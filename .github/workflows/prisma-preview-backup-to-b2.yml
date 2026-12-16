@@ -58,7 +58,7 @@ jobs:
     timeout-minutes: 60
     services:
       restore-db:
-        image: postgres:17
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_USER: restore
           POSTGRES_PASSWORD: local-restore-only
@@ -174,7 +174,7 @@ jobs:
           STORE_PREVIEW_DATABASE_URL: ${{ secrets.STORE_PREVIEW_DATABASE_URL }}
         run: |
           set -euo pipefail
-          CID="$(docker ps --filter "ancestor=postgres:17" --format '{{.ID}}' | head -n1)"
+          CID="$(docker ps --filter "ancestor=mirror.gcr.io/library/postgres:17" --format '{{.ID}}' | head -n1)"
           test -n "$CID"
           # Prisma Postgres grants every credential full database access. This gate proves
           # the backup session is read-only; it does NOT claim DB-role least privilege.
@@ -247,7 +247,7 @@ jobs:
           set -euo pipefail
           umask 077
           echo "SECURITY NOTE: Prisma Postgres credentials are full-access. This job uses fixed pg_dump operations with read-only session defaults; this is not database-role least privilege."
-          CID="$(docker ps --filter "ancestor=postgres:17" --format '{{.ID}}' | head -n1)"
+          CID="$(docker ps --filter "ancestor=mirror.gcr.io/library/postgres:17" --format '{{.ID}}' | head -n1)"
           WORK="$RUNNER_TEMP/heavix-b2"
           mkdir -m 700 -p "$WORK"
           for name in main store; do
@@ -334,7 +334,7 @@ jobs:
         run: |
           set -euo pipefail
           WORK="$RUNNER_TEMP/heavix-b2"
-          CID="$(docker ps --filter "ancestor=postgres:17" --format '{{.ID}}' | head -n1)"
+          CID="$(docker ps --filter "ancestor=mirror.gcr.io/library/postgres:17" --format '{{.ID}}' | head -n1)"
           cleanup() {
             rm -rf "$WORK"
             if [ -n "$CID" ]; then docker exec "$CID" rm -f /tmp/main.dump /tmp/store.dump /tmp/main.restore.dump /tmp/store.restore.dump >/dev/null 2>&1 || true; fi
@@ -435,7 +435,7 @@ jobs:
 
           # Independently prove the backup/seed connection is the same Preview DB.
           [[ "$HEAVIX_APP_PREVIEW_DATABASE_OID" =~ ^[1-9][0-9]{0,9}$ ]]
-          CID="$(docker ps --filter "ancestor=postgres:17" --format '{{.ID}}' | head -n1)"
+          CID="$(docker ps --filter "ancestor=mirror.gcr.io/library/postgres:17" --format '{{.ID}}' | head -n1)"
           test -n "$CID"
           run_preview_sql() {
             local sql="$1"
@@ -516,7 +516,7 @@ jobs:
 
           [[ "$HEAVIX_APP_PREVIEW_DATABASE_OID" =~ ^[1-9][0-9]{0,9}$ ]]
           (( HEAVIX_APP_PREVIEW_DATABASE_OID <= 4294967295 ))
-          CID="$(docker ps --filter "ancestor=postgres:17" --format '{{.ID}}' | head -n1)"
+          CID="$(docker ps --filter "ancestor=mirror.gcr.io/library/postgres:17" --format '{{.ID}}' | head -n1)"
           test -n "$CID"
           run_preview_sql() {
             local sql="$1"
@@ -609,7 +609,7 @@ jobs:
           ' "$RUNNER_TEMP/preview-health-brand-seed.json"
           [[ "$HEAVIX_APP_PREVIEW_DATABASE_OID" =~ ^[1-9][0-9]{0,9}$ ]]
           (( HEAVIX_APP_PREVIEW_DATABASE_OID <= 4294967295 ))
-          CID="$(docker ps --filter "ancestor=postgres:17" --format '{{.ID}}' | head -n1)"
+          CID="$(docker ps --filter "ancestor=mirror.gcr.io/library/postgres:17" --format '{{.ID}}' | head -n1)"
           test -n "$CID"
           run_preview_sql() {
             local sql="$1"
