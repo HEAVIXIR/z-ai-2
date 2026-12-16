@@ -19,8 +19,10 @@ describe("header taxonomy query contract", () => {
 
   it("preserves machinery L2 families and other catalog roots", () => {
     const route = read("src/app/api/taxonomy/route.ts");
-    expect(route).toContain('root.slug === "machinery" && child.children.length > 0');
-    expect(route).toContain('roots.filter((root) => root.layer === "CATALOG").map((root) => ({');
+    const taxonomy = read("src/lib/listing-taxonomy.ts");
+    expect(taxonomy).toContain('root.slug === "machinery" && child.children.length > 0');
+    expect(taxonomy).toContain('roots.filter((root) => root.layer === layer)');
+    expect(taxonomy).toContain('layer: "CATALOG"');
     expect(route).toContain("return NextResponse.json(\n        { catalogRoots }");
   });
 
