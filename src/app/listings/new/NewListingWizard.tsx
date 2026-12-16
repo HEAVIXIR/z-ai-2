@@ -2194,7 +2194,10 @@ export default function NewListingWizard({
 
                     <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-sm font-bold text-white">وضعیت سهمیهٔ این ماه</p>
+                        <div>
+                          <p className="text-[10px] font-medium text-white/40">طرح فعلی حساب</p>
+                          <p className="text-sm font-bold text-white">وضعیت سهمیهٔ این ماه</p>
+                        </div>
                         {listingQuota && (
                           <span className="rounded-full border border-[#F58220]/30 bg-[#F58220]/10 px-3 py-1 text-[11px] font-bold text-[#F5A15D]">
                             {listingQuota.isQuotaExempt ? "مالک / مدیر · نامحدود" : listingQuota.planCode === "PREMIUM" ? "پریمیوم" : listingQuota.planCode === "PRO" ? "پرو" : "پایه"}
