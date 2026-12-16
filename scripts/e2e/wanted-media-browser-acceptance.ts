@@ -552,6 +552,8 @@ async function main(): Promise<void> {
     assert.ok(persisted, "BuyRequest row must be persisted");
     assert.equal(persisted.status, "PENDING");
     assert.equal(persisted.publishedAt, null);
+    assert.ok(persisted.termsAcceptedAt instanceof Date, "legal consent timestamp must be persisted");
+    assert.equal(persisted.termsVersion, "heavix-marketplace-terms-2026-12-15-v1");
     assert.equal(persisted.images.length, 1);
     assert.equal(persisted.images[0].assetId, assetId);
 
