@@ -106,6 +106,11 @@
 نمونهٔ مثبت:
 - Run 49792569005 روی commit 37fbc5f0f0e6732cefd6b553d618b63087f3bee4 با نتیجهٔ success تمام شد؛ Verify، Phase Tests، Transaction Audit، TLS، Workerd و Docker Build موفق بودند. این فقط نتیجهٔ همان commit/workflow است.
 
+### به‌روزرسانی ممیزی سهمیه پس از Run اولیه
+- Run 49792454505 متعلق به تلاش اولیهٔ transplant بود و سه assertion قدیمی را گزارش کرد؛ بررسی دقیق نشان داد فایل تست قدیمی از شاخهٔ منبع همراه migration وارد شده بود. این انتقال ناخواسته ثبت و اصلاح شد.
+- در head بعدی PR #674، Run 49793636800 دیگر فقط یک assertion را شکست داد: تست انتظار CREATE TABLE بدون IF NOT EXISTS داشت، در حالی که migration عمداً idempotent است.
+- assertion تست به CREATE TABLE IF NOT EXISTS اصلاح شد؛ commit اصلاحی fd6e3e51fce0f86032b7597d0d39c99f5dae7ce7 است و CI run 49797614453 هنگام ثبت این یادداشت در صف اجرا بود. نتیجهٔ نهایی باید پس از اتمام همین Run به‌روزرسانی شود.
+
 ## 5. دروازهٔ اجباری Preview پس از تست
 
 برای هر PR کاربردی:
