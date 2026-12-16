@@ -32,13 +32,13 @@ const DEFAULT_DESC =
 const DEFAULT_SUBTITLE = "همین حالا شروع کنید";
 
 // Trust indicators shown under the CTA buttons
-const TRUST_INDICATORS = [
-  { value: "رایگان", label: "ثبت آگهی" },
-  { value: "۶۲۹+", label: "برند فعال" },
-  { value: "۲۹+", label: "آگهی آنلاین" },
-];
-
-export default function CtaSection({ cmsConfig }: { cmsConfig?: CmsConfig } = {}) {
+export default function CtaSection({
+  cmsConfig,
+  trustIndicators,
+}: {
+  cmsConfig?: CmsConfig;
+  trustIndicators: { value: string; label: string }[];
+}) {
   const title = cmsConfig?.title || DEFAULT_TITLE;
   const description = cmsConfig?.description || DEFAULT_DESC;
   const subtitle = cmsConfig?.subtitle || DEFAULT_SUBTITLE;
@@ -123,7 +123,7 @@ export default function CtaSection({ cmsConfig }: { cmsConfig?: CmsConfig } = {}
 
         {/* Trust indicators */}
         <div className="mx-auto mt-12 flex max-w-md items-center justify-center divide-x divide-white/10 divide-x-reverse">
-          {TRUST_INDICATORS.map((item) => (
+          {trustIndicators.map((item) => (
             <div
               key={item.label}
               className="flex flex-1 flex-col items-center px-4"
