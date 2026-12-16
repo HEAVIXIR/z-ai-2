@@ -52,7 +52,7 @@ describe("admin-managed public site menu", () => {
     expect(header).toContain('fetch("/api/menu"');
     expect(header).toContain('item.title !== "خانه" && item.icon !== "grid"');
     expect(header).toContain('item.icon === "grid"');
-    expect(header).toContain("label={categoryMenuItem?.title ?? \"دسته‌بندی\"}");
+    expect(header).toContain('label={persianMenuLabel(categoryMenuItem?.title) || "دسته‌بندی"}');
     expect(header).toContain("showCatalogMenu");
     expect(header).toContain("menuItems={siteMenuItems}");
     expect(header).toContain("child.parentId === item.id");
