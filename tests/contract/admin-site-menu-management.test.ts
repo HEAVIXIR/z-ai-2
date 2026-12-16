@@ -40,7 +40,9 @@ describe("admin-managed public site menu", () => {
 
   it("keeps the public fallback read-only and shares the same canonical menu", () => {
     expect(publicApi).toContain('import { DEFAULT_SITE_MENU } from "@/lib/site-menu-defaults"');
-    expect(publicApi).toContain("items.length > 0 ? items : DEFAULT_SITE_MENU");
+    expect(publicApi).toContain("const sourceItems = items.length > 0 ? items : DEFAULT_SITE_MENU");
+    expect(publicApi).toContain("title: persianMenuLabel(item.title)");
+    expect(publicApi).toContain(".filter((item) => item.title.length > 0)");
     expect(publicApi).not.toContain("db.menuItem.createMany");
     expect(defaults).toContain('title: "خانه"');
     expect(defaults).toContain('title: "آگهی‌ها"');
