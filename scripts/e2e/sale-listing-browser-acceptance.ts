@@ -1166,8 +1166,9 @@ async function main(): Promise<void> {
     const zarinpalGatewayUrl = String(zarinpalBody.gatewayUrl ?? "");
     assert.ok(zarinpalPaymentId && zarinpalGatewayUrl, "Zarinpal checkout must return a payment id and gateway URL");
     paymentIds.push(zarinpalPaymentId);
-    const gatewayResponse = await buyerBrowser.page.goto(zarinpalGatewayUrl, { waitUntil: "domcontentloaded" });
-    assert.ok(gatewayResponse && gatewayResponse.status() < 400, "isolated Zarinpal callback must complete successfully");
+    // Complete the isolated callback with the browser context client to avoid page-navigation races.
+    const gatewayResponse = await buyerBrowser.context.request.get(zarinpalGatewayUrl, { maxRedirects: 5 });
+    assert.equal(gatewayResponse.status(), 200, "isolated Zarinpal callback must complete successfully");
     let zarinpalStatus: { status: string; trackingCode: string | null } | null = null;
     for (let attempt = 0; attempt < 80; attempt++) {
       zarinpalStatus = await prisma.payment.findUnique({
