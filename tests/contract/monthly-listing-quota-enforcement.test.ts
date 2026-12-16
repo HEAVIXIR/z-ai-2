@@ -44,8 +44,10 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
   it("shows the live plan quotas in public plan selection", () => {
     expect(publicPlansRoute).toContain("monthlyOrdinaryListings: true");
     expect(publicPlansRoute).toContain("featuredCredits: true");
-    expect(listingWizard).toContain("آگهی عادی: {toFa(plan.monthlyOrdinaryListings)} در ماه");
-    expect(listingWizard).toContain("آگهی ویژه: {toFa(plan.featuredCredits)} در ماه");
+    expect(listingWizard).toContain('fetch("/api/listings/quota"');
+    expect(listingWizard).toContain("آگهی پایه");
+    expect(listingWizard).toContain("ویژه‌سازی همین آگهی");
+    expect(listingWizard).not.toContain('fetch("/api/subscription-plans"');
     expect(listingDetail).toContain("featuredUntil: true");
     expect(listingDetail).toContain("listing.featuredUntil.getTime() > Date.now()");
   });
@@ -53,7 +55,7 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
   it("uses a durable quota ledger that is not cascaded when an ad is deleted", () => {
     expect(schema).toContain("model ListingQuotaUsage");
     expect(previewSchema).toContain("model ListingQuotaUsage");
-    expect(migration).toContain('CREATE TABLE IF NOT EXISTS "ListingQuotaUsage"');
+    expect(migration).toContain('CREATE TABLE "ListingQuotaUsage"');
     expect(migration).toContain("Usage rows intentionally survive listing deletion");
   });
 
@@ -72,9 +74,14 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
     expect(quotaRoute).toContain("LISTING_QUOTA_SCHEMA_UNAVAILABLE");
     expect(createRoute).toContain("isListingQuotaSchemaUnavailable");
     expect(createRoute).toContain("LISTING_QUOTA_SCHEMA_UNAVAILABLE");
-    expect(listingWizard).toContain("quotaLoadError");
+    expect(listingWizard).toContain("quotaError");
     expect(listingWizard).toContain("setQuotaRetryKey");
-    expect(listingWizard).toContain("if (!isDemandSubmission)");
+    // Quota loading failures are surfaced with a retry affordance in Step 8.
+    // Do not pin this contract to an obsolete conditional around demand-vs-sale
+    // submissions: the wizard now has a dedicated quota summary and retry UI.
+    expect(listingWizard).toContain("{quotaError && (");
+    expect(listingWizard).toContain("دریافت دوباره سهمیه");
+    expect(listingWizard).toContain("setQuotaRetryKey((current) => current + 1)");
     expect(listingWizard).not.toContain("ثبت آگهی عادی همچنان امکان‌پذیر است");
   });
 
@@ -90,6 +97,6 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
     expect(createRoute).toContain('featuredSource: wantsFeatured ? "SUBSCRIPTION" : "NONE"');
     expect(createRoute).toContain("featuredUntil: null");
     expect(adminListingRoute).toContain("featuredUntil = addOneCalendarMonth(new Date())");
-    expect(adminListingRoute).toContain('existing.featuredSource === "SUBSCRIPTION"');
+    expect(adminListingRoute).toContain('["SUBSCRIPTION", "PURCHASE"].includes(existing.featuredSource)');
   });
 });
