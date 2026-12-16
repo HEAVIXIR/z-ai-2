@@ -13,6 +13,8 @@ describe("Persian-only navigation labels", () => {
   const defaults = read("src/lib/admin/navigation-defaults.ts");
   const seed = read("prisma/seed-admin-navigation.ts");
   const publicHeader = read("src/components/layout/Header.tsx");
+  const publicMenuApi = read("src/app/api/menu/route.ts");
+  const adminMenuPage = read("src/app/admin/menu/page.tsx");
   const helper = read("src/lib/persian-menu-label.ts");
 
   it("does not return English technical paths or keys as admin navigation labels", () => {
@@ -43,6 +45,8 @@ describe("Persian-only navigation labels", () => {
   });
 
   it("keeps the public mega-menu footer in Persian and uses Persian category names", () => {
+    expect(publicMenuApi).toContain("title: persianMenuLabel(item.title)");
+    expect(adminMenuPage).toContain("persianMenuLabel(item.title)");
     expect(publicHeader).toContain("<span>بازار هوشمند صنعت</span>");
     expect(publicHeader).not.toContain("<span>HEAVIX INDUSTRIAL</span>");
     expect(publicHeader).toContain("persianMenuLabel(machinery.name)");
