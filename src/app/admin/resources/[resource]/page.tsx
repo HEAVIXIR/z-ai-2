@@ -26,7 +26,6 @@ export default async function ResourceListPage({ params }: Params) {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-lg font-bold">{config.titleFa}</h1>
-          <p className="text-xs text-muted-foreground">{config.titleEn}</p>
         </div>
         <Link
           href={`/admin/resources/${resourceKey}/new`}
