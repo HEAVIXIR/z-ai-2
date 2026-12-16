@@ -55,7 +55,7 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
   it("uses a durable quota ledger that is not cascaded when an ad is deleted", () => {
     expect(schema).toContain("model ListingQuotaUsage");
     expect(previewSchema).toContain("model ListingQuotaUsage");
-    expect(migration).toContain('CREATE TABLE "ListingQuotaUsage"');
+    expect(migration).toContain('CREATE TABLE IF NOT EXISTS "ListingQuotaUsage"');
     expect(migration).toContain("Usage rows intentionally survive listing deletion");
   });
 
