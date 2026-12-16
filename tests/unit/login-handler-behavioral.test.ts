@@ -20,6 +20,7 @@ vi.mock("@/lib/db", () => ({
     user: {
       findFirst: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
     },
     role: {
       findUnique: vi.fn(),
@@ -120,6 +121,7 @@ describe("login POST handler — behavioral test with mocked deps", () => {
     (db.user.findFirst as any).mockResolvedValue(null);
     (verifyPassword as any).mockResolvedValue(false);
     (db.user.update as any).mockResolvedValue(MOCK_USER);
+    (db.user.updateMany as any).mockResolvedValue({ count: 1 });
   });
 
   // ── Form-encoded (no-JS) flow ──
