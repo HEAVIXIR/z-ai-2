@@ -99,6 +99,7 @@ export default function Header({
   const [scrolled, setScrolled] = useState(false);
   const [tax, setTax] = useState<TaxonomyPayload | null>(null);
   const [siteMenuItems, setSiteMenuItems] = useState<SiteMenuItem[] | null>(null);
+  const categoryMenuItem = siteMenuItems?.find((item) => !item.parentId && item.icon === "grid");
   // FIX-ADMIN-EDITABILITY — public site settings (logo + animation
   // duration) when not supplied via prop. Defaults preserve the
   // pre-fix behavior (heavix-logo.svg + 10s loop).
@@ -231,14 +232,16 @@ export default function Header({
 
             {/* Desktop nav */}
             <nav className="hidden min-w-0 flex-1 items-center justify-start gap-4 overflow-x-auto lg:flex" aria-label="منوی اصلی">
-              <DropdownMega
-                label="دسته‌بندی"
-                open={megaOpen === "catalog"}
-                onEnter={() => setMegaOpen("catalog")}
-                onLeave={() => setMegaOpen(null)}
-                roots={catalogRoots}
-                emptyText="دسته‌بندی کاتالوگ ثبت نشده است."
-              />
+              {(siteMenuItems === null || categoryMenuItem) && (
+                <DropdownMega
+                  label={categoryMenuItem?.title ?? "دسته‌بندی"}
+                  open={megaOpen === "catalog"}
+                  onEnter={() => setMegaOpen("catalog")}
+                  onLeave={() => setMegaOpen(null)}
+                  roots={catalogRoots}
+                  emptyText="دسته‌بندی کاتالوگ ثبت نشده است."
+                />
+              )}
 
               {siteMenuItems === null ? (
                 <>
@@ -344,10 +347,14 @@ function MobileDrawer({ roots, menuItems, onClose }: { roots: TaxRoot[]; menuIte
 
   const machinery = roots.find((r) => r.slug === "machinery");
   const otherRoots = roots.filter((r) => r.slug !== "machinery");
+  const showCatalogMenu = menuItems === null || menuItems.some((item) => !item.parentId && item.icon === "grid");
 
   return (
     <div className="mt-2 rounded-3xl border border-white/10 bg-[#0b0b0b]/98 p-5 shadow-[0_25px_80px_rgba(0,0,0,.55)] backdrop-blur-2xl lg:hidden">
       <nav className="flex flex-col gap-1">
+        {/* Catalog navigation is controlled by the active grid menu item. */}
+        {showCatalogMenu && (
+          <>
         {/* Machinery root with 16 L1 groups, each expandable */}
         {machinery && (
           <div className="mb-1">
@@ -417,6 +424,8 @@ function MobileDrawer({ roots, menuItems, onClose }: { roots: TaxRoot[]; menuIte
             {c.name}
           </Link>
         ))}
+          </>
+        )}
 
         <div className="my-1 border-t border-white/5" />
         {menuItems === null ? (
