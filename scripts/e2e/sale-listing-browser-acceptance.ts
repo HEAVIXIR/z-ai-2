@@ -1146,21 +1146,24 @@ async function main(): Promise<void> {
     // matching response proves the request completed; the database assertion
     // below proves the changed value was committed.
     await editSaveButton.scrollIntoViewIfNeeded();
-    const saveResponsePromise = adminBrowser.page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === `/api/admin/listings/${listingId}` &&
-        response.request().method() === "PATCH",
-      { timeout: 45000 },
-    );
-    // The local Next.js dev server can spend several seconds hydrating the
-    // eight-step editor and making its sticky save control actionable. Keep
-    // the response listener armed before the click, but allow that bounded
-    // UI latency rather than racing a 15-second response deadline.
+    // The admin edit API may complete while Next.js replaces the page and
+    // Playwright's response event can be lost during that navigation. The
+    // authoritative acceptance criterion is the committed database value.
     await editSaveButton.click({ timeout: 30000 });
-    const saveResponse = await saveResponsePromise;
-    assert.equal(saveResponse.status(), 200, "admin listing edit PATCH must succeed");
-    const editedListing = await prisma.listing.findUnique({ where: { id: listingId }, select: { shortDesc: true } });
-    assert.equal(editedListing?.shortDesc, addedShortDesc, "the newly added optional field must persist on the existing listing");
+    let editedListing: { shortDesc: string | null } | null = null;
+    for (let attempt = 0; attempt < 90; attempt += 1) {
+      editedListing = await prisma.listing.findUnique({
+        where: { id: listingId },
+        select: { shortDesc: true },
+      });
+      if (editedListing?.shortDesc === addedShortDesc) break;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    assert.equal(
+      editedListing?.shortDesc,
+      addedShortDesc,
+      "the newly added optional field must persist after the admin edit save action",
+    );
 
     // ── Verify Zarinpal mock checkout and paid promotion extension ──
     const beforeZarinpal = await prisma.listing.findUnique({
