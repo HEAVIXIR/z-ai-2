@@ -80,6 +80,7 @@ type HeaderSiteSettings = {
   logoHeight?: number | null;
   showPersianName?: boolean | null;
   logoPosition?: string | null;
+  navigationPosition?: string | null;
 };
 
 export default function Header({
@@ -167,6 +168,7 @@ export default function Header({
             logoHeight: data.settings.logoHeight ?? null,
             showPersianName: data.settings.showPersianName ?? null,
             logoPosition: data.settings.logoPosition ?? null,
+            navigationPosition: data.settings.navigationPosition ?? "center",
           });
         }
       } catch {
@@ -205,6 +207,8 @@ export default function Header({
   const effectiveLogoPosition =
     siteSettings?.logoPosition ?? pubSettings.logoPosition ?? "right";
 
+  const effectiveNavigationPosition = siteSettings?.navigationPosition ?? pubSettings.navigationPosition ?? "center";
+
   const headerFlexClass =
     effectiveLogoPosition === "center"
       ? "justify-center"
@@ -232,7 +236,7 @@ export default function Header({
             />
 
             {/* Desktop nav */}
-            <nav className="hidden min-w-0 flex-1 items-center justify-start gap-4 overflow-x-auto lg:flex" aria-label="منوی اصلی">
+            <nav className={`hidden min-w-0 flex-1 items-center gap-4 overflow-x-auto lg:flex ${effectiveNavigationPosition === "right" ? "justify-start" : effectiveNavigationPosition === "left" ? "justify-end" : "justify-center"}`} aria-label="منوی اصلی">
               {(siteMenuItems === null || categoryMenuItem) && (
                 <DropdownMega
                   label={persianMenuLabel(categoryMenuItem?.title) || "دسته‌بندی"}
