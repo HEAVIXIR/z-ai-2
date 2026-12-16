@@ -11,14 +11,18 @@ describe("marketplace refund evidence gate", () => {
     expect(end).toBeGreaterThan(start);
     const payment = source.slice(start, end);
     expect(payment).not.toMatch(/key:\s*['"]refund['"]/);
-    expect(payment).toContain("key: 'verify'");
-    expect(payment).toContain("actions: ['payment.manage']");
+    expect(payment).not.toMatch(/key:\s*['"]verify['"]/);
+    expect(payment).toContain("actions: []");
     expect(payment).not.toContain("'payment.refund'");
   });
 
   it("documents the evidence requirement", () => {
     const source = fs.readFileSync(path.resolve(process.cwd(), "src/lib/admin/resources/store-resources.ts"), "utf8");
-    expect(source).toContain("immutable record captures");
+    const review = fs.readFileSync(path.resolve(process.cwd(), "src/app/api/admin/payments/[id]/review/route.ts"), "utf8");
+    expect(source).toContain("immutable audit record");
     expect(source).toContain("status-only transition");
+    expect(review).toContain("receiptUrl: payment.receiptUrl");
+    expect(review).toContain("await tx.auditLog.create");
+    expect(review).toContain("reason,");
   });
 });
