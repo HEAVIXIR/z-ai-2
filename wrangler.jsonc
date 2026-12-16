@@ -53,6 +53,7 @@
       "HEAVIX_ENV": "preview",
       "HEAVIX_HOMEPAGE_STAGE_DIAGNOSTICS": "on",
       "HEAVIX_PREVIEW_ORIGIN": "https://heavix-preview.heavixir.workers.dev",
+      "HEAVIX_AUTH_ALLOW_LEGACY_BCRYPT": "false",
       "NODE_ENV": "production",
       "AI_PROVIDER": "zai",
       "ZAI_MODEL": "glm-4.6-flash",
