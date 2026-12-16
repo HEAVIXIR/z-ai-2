@@ -533,3 +533,16 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 5. #702 و #703 را پس از CI دقیق و مرور diff تعیین تکلیف کن؛ migration #703 فقط فایل کد است و اجرای آن مجاز نیست.
 6. پس از پذیرش successorها، PRهای منبع قدیمی با دلیل و لینک جایگزین بسته شوند؛ سپس صف کامل Integration دوباره صفحه‌بندی و ممیزی شود.
 7. بعد از صفرشدن PRهای حل‌نشدهٔ Integration، exact-SHA CI و Preview نهایی، اختلاف Main/Integration و فایل‌های Electron/Mobile اختصاصی Main بررسی شود. Main sync فقط با تأیید صریح انجام می‌شود.
+
+
+## 20. اصلاحیهٔ اجرایی 1.6 — تعیین تکلیف پرداخت و اشتراک، 2026-12-17
+
+- مبلغ one-off ویژه‌سازی آگهی 100,000 تومان ثابت است؛ مالکیت listing و وضعیت مجاز قبل از ایجاد Payment کنترل می‌شود.
+- قیمت، ارز و دورهٔ Subscription فقط از SubscriptionPlan سمت سرور خوانده و در Payment snapshot می‌شوند؛ UI حق تعیین مبلغ ندارد.
+- مسیر MANUAL برای SUBSCRIPTION و FEATURED_LISTING رسید را در Media با visibility=PRIVATE و entityType=PaymentReceipt ذخیره می‌کند؛ خواندن فقط از media read gate و permission=payment.read انجام می‌شود.
+- تأیید/رد رسید فقط از endpoint اختصاصی و با reviewer/reason/audit مجاز است. تغییر Payment.status به PAID و فعال‌سازی entitlement باید در یک تراکنش و فقط پس از APPROVE رخ دهد.
+- Payment یک immutable audit record است؛ Universal Admin Action و generic PATCH نباید status یا مالیات/مبلغ را تغییر دهند. bulk financial actions خاموش می‌مانند.
+- Refund تا زمان وجود evidence واقعی انتقال وجه و مسیر مستقل reconciliation غیرفعال است.
+- Wallet PR #671 صرفاً spec است؛ wallet ledger، reward ledger، balance mutation و settlement عملیاتی وجود ندارد. هیچ‌گاه از آن به‌عنوان قابلیت تکمیل‌شده یاد نشود.
+- هیچ پرداخت واقعی، تغییر موجودی، refund، seed، migration، DB write، Preview یا Production deploy در این مرحله انجام نشده است. رسیدهای تست فقط روی DB/storage ایزوله CI/Preview مجازند.
+- Gate: CI exact-SHA + browser acceptance + Preview read-only/isolated acceptance؛ اجرای migration یا هر عملیات پولی واقعی نیازمند مجوز جداگانهٔ مالک است.
