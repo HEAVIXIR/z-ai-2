@@ -649,7 +649,7 @@ function DropdownMega({
               </div>
             )}
             <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 text-[10.5px] text-white/40">
-              <span>HEAVIX INDUSTRIAL</span>
+              <span>بازار هوشمند صنعت</span>
               <Link prefetch={false} href="/listings" className="font-bold text-[#F58220] hover:text-[#ff9a3c]">
                 مشاهده همه آگهی‌ها ←
               </Link>
