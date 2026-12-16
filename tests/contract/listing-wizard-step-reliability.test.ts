@@ -13,20 +13,21 @@ const media = read("src/components/listings/ListingImageUploader.tsx");
 const createListingApi = read("src/app/api/listings/route.ts");
 
 describe("Listing wizard eight-step source contract", () => {
-  it("keeps the free base-listing path independent of quota and payment lookups", () => {
-    const quotaGuard = wizard.indexOf("if (step !== 8 || !featuredListing) return;");
+  it("shows plan-specific ordinary and featured quota balances to every account", () => {
+    const quotaGuard = wizard.indexOf("if (step !== 8) return;");
     const quotaStart = wizard.lastIndexOf("useEffect(() => {", quotaGuard);
-    const quotaEnd = wizard.indexOf("}, [step, featuredListing, quotaRetryKey]);", quotaGuard);
+    const quotaEnd = wizard.indexOf("}, [step, quotaRetryKey]);", quotaGuard);
     expect(quotaGuard).toBeGreaterThanOrEqual(0);
     expect(quotaStart).toBeGreaterThanOrEqual(0);
     expect(quotaEnd).toBeGreaterThan(quotaStart);
     expect(wizard.slice(quotaStart, quotaEnd)).toContain('fetch("/api/listings/quota"');
-    expect(wizard).toContain("{featuredListing && !listingQuota?.isQuotaExempt && (");
-    expect(wizard).not.toContain('listingQuota.isQuotaExempt ? "نامحدود"');
+    expect(wizard).toContain("listingQuota.quotas.ordinary.used");
+    expect(wizard).toContain("listingQuota.quotas.featured.used");
+    expect(wizard).toContain('listingQuota.isQuotaExempt ? "نامحدود"');
+    expect(wizard).toContain('listingQuota.planCode === "BASIC"');
+    expect(wizard).toContain('href="/plans"');
     expect(wizard).toContain("const [paymentOptionsLoaded, setPaymentOptionsLoaded] = useState(false);");
-    expect(wizard).toContain("const [paymentOptionsLoading, setPaymentOptionsLoading] = useState(false);");
     expect(wizard).not.toContain('fetch("/api/subscription-plans"');
-    expect(wizard).toContain('fetch("/api/listings/quota"');
     const optionsGuard = wizard.indexOf("if (step !== 8 || !featuredListing || !listingQuota || hasFeaturedCredit || paymentOptionsLoaded) return;");
     const optionsStart = wizard.lastIndexOf("useEffect(() => {", optionsGuard);
     const optionsEnd = wizard.indexOf("}, [step, featuredListing, listingQuota, hasFeaturedCredit, paymentOptionsLoaded, paymentOptionsRetryKey]);", optionsGuard);
