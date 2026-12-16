@@ -7,7 +7,7 @@ export type SubscriptionPlanInput = Record<string, unknown>;
 
 const ALLOWED = new Set([
   "code", "nameFa", "nameEn", "description", "priceMonthly", "priceYearly",
-  "currency", "featuredCredits", "monthlyOrdinaryListings", "analyticsAccess", "aiAssistantAccess",
+  "currency", "featuredCredits", "analyticsAccess", "aiAssistantAccess",
   "priorityLeads", "companyPage", "maxListings", "maxImages", "verifiedBadge",
   "supportLevel", "sortOrder", "active", "popular", "featuresJson",
 ]);
@@ -113,7 +113,7 @@ export function parseSubscriptionPlanInput(
   }
 
   const integerFields: Array<[string, number]> = [
-    ["featuredCredits", 1000000], ["monthlyOrdinaryListings", MAX_I32], ["maxListings", MAX_I32],
+    ["featuredCredits", 1000000], ["maxListings", MAX_I32],
     ["maxImages", 100], ["sortOrder", MAX_I32],
   ];
   for (const [field, max] of integerFields) {
@@ -147,26 +147,60 @@ export function parseSubscriptionPlanInput(
       if (typeof value === "string") {
         try { parsed = JSON.parse(value); } catch { return { ok: false, error: "featuresJson باید JSON معتبر باشد" }; }
       }
-      if (!Array.isArray(parsed) || parsed.length > 50 || parsed.some((item) => typeof item !== "string" || item.length > 120)) {
-        return { ok: false, error: "featuresJson باید آرایه‌ای حداکثر ۵۰تایی از متن‌های کوتاه باشد" };
+      if (!Array.isArray(parsed) || parsed.length > 50) {
+        return { ok: false, error: "امکانات باید آرایه‌ای حداکثر ۵۰تایی باشد" };
+      }
+      // Backward-compatible display strings remain readable. New entries are
+      // typed plan entitlements; they are validated strictly before persistence.
+      const keys = new Set<string>();
+      for (const item of parsed) {
+        if (typeof item === "string") {
+          if (item.length > 120) return { ok: false, error: "متن هر امکان حداکثر ۱۲۰ نویسه است" };
+          continue;
+        }
+        if (!item || typeof item !== "object" || Array.isArray(item)) {
+          return { ok: false, error: "ساختار هر امکان معتبر نیست" };
+        }
+        const feature = item as Record<string, unknown>;
+        const allowed = new Set(["key", "labelFa", "labelEn", "type", "value", "description", "unit"]);
+        if (Object.keys(feature).some((key) => !allowed.has(key))) {
+          return { ok: false, error: "فیلد ناشناخته در تعریف امکان وجود دارد" };
+        }
+        if (typeof feature.key !== "string" || !/^[a-z][a-z0-9_.-]{1,63}$/.test(feature.key)) {
+          return { ok: false, error: "کلید امکان باید انگلیسی و یکتا باشد (۲ تا ۶۴ نویسه)" };
+        }
+        if (keys.has(feature.key)) return { ok: false, error: `کلید امکان تکراری است: ${feature.key}` };
+        keys.add(feature.key);
+        if (typeof feature.labelFa !== "string" || !feature.labelFa.trim() || feature.labelFa.length > 120) {
+          return { ok: false, error: "عنوان فارسی هر امکان الزامی و حداکثر ۱۲۰ نویسه است" };
+        }
+        if (feature.labelEn !== undefined && feature.labelEn !== null && (typeof feature.labelEn !== "string" || feature.labelEn.length > 120)) {
+          return { ok: false, error: "عنوان انگلیسی امکان معتبر نیست" };
+        }
+        if (feature.description !== undefined && feature.description !== null && (typeof feature.description !== "string" || feature.description.length > 500)) {
+          return { ok: false, error: "توضیحات امکان حداکثر ۵۰۰ نویسه است" };
+        }
+        if (feature.unit !== undefined && feature.unit !== null && (typeof feature.unit !== "string" || feature.unit.length > 24)) {
+          return { ok: false, error: "واحد امکان معتبر نیست" };
+        }
+        if (feature.type === "BOOLEAN") {
+          if (typeof feature.value !== "boolean") return { ok: false, error: "مقدار امکان BOOLEAN باید true یا false باشد" };
+        } else if (feature.type === "INTEGER") {
+          if (!Number.isSafeInteger(feature.value) || (feature.value as number) < 0) return { ok: false, error: "مقدار امکان INTEGER باید عدد صحیح نامنفی باشد" };
+        } else if (feature.type === "TEXT") {
+          if (typeof feature.value !== "string" || feature.value.length > 500) return { ok: false, error: "مقدار امکان TEXT باید متن حداکثر ۵۰۰ نویسه باشد" };
+        } else {
+          return { ok: false, error: "نوع امکان باید BOOLEAN، INTEGER یا TEXT باشد" };
+        }
       }
       const serialized = JSON.stringify(parsed);
-      if (serialized.length > 4000) return { ok: false, error: "featuresJson بیش از حد بزرگ است" };
+      if (serialized.length > 8000) return { ok: false, error: "امکانات بیش از حد بزرگ است" };
       data.featuresJson = serialized;
     }
   }
 
-  if (mode === "create" || "currency" in body) {
-    const requestedCurrency = typeof data.currency === "string"
-      ? data.currency.trim().toUpperCase()
-      : "IRT";
-    // Subscription prices in the approved catalogue are stored in Tomans.
-    // Normalize legacy IRR labels to IRT; reject unsupported currencies.
-    if (requestedCurrency !== "IRR" && requestedCurrency !== "IRT") {
-      return { ok: false, error: "واحد پول اشتراک باید تومان (IRT) باشد" };
-    }
-    data.currency = "IRT";
-  }
+  if (mode === "create" && (data.currency === undefined || data.currency === null)) data.currency = "IRR";
+  if (mode === "update" && "currency" in body && data.currency === null) data.currency = "IRR";
   return { ok: true, data };
 }
 
