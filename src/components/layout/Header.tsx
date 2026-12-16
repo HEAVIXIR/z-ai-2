@@ -62,6 +62,16 @@ type TaxonomyPayload = {
   catalogRoots: TaxRoot[];
 };
 
+type SiteMenuItem = {
+  id: string;
+  title: string;
+  href: string | null;
+  icon: string | null;
+  parentId: string | null;
+  order: number;
+  openInNew: boolean;
+};
+
 /* FIX-ADMIN-EDITABILITY — optional site-settings prop. The home page
    passes this directly (already fetched for the verified-section flag);
    every other page leaves it undefined and the Header fetches the
@@ -92,6 +102,7 @@ export default function Header({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [tax, setTax] = useState<TaxonomyPayload | null>(null);
+  const [siteMenuItems, setSiteMenuItems] = useState<SiteMenuItem[] | null>(null);
   // FIX-ADMIN-EDITABILITY — public site settings (logo + animation
   // duration) when not supplied via prop. Defaults preserve the
   // pre-fix behavior (heavix-logo.svg + 10s loop).
@@ -101,6 +112,22 @@ export default function Header({
   useEffect(() => {
     if (megaOpen === "catalog" || mobileOpen) setHeaderDataRequested(true);
   }, [megaOpen, mobileOpen]);
+
+  // The public header uses the same admin-managed MenuItem records as /admin/menu.
+  // Keep the existing navigation visible if the menu API is temporarily unavailable.
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/menu", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("site menu unavailable");
+        const data = await res.json();
+        if (alive && Array.isArray(data.items)) setSiteMenuItems(data.items);
+      })
+      .catch(() => {
+        if (alive) setSiteMenuItems(null);
+      });
+    return () => { alive = false; };
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -217,37 +244,48 @@ export default function Header({
                 emptyText="دسته‌بندی کاتالوگ ثبت نشده است."
               />
 
-              {/* P2-AUCTION-COMPANY-RENTAL — public entry points to
-                  the auction / rental / companies pages. */}
-              <Link prefetch={false}
-                href="/rentals"
-                className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-white/70 transition-colors hover:text-[#F58220]"
-              >
-                <Key className="h-3.5 w-3.5" />
-                اجاره
-              </Link>
-              <Link prefetch={false}
-                href="/auctions"
-                className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-white/70 transition-colors hover:text-[#F58220]"
-              >
-                <Gavel className="h-3.5 w-3.5" />
-                مزایده
-              </Link>
-              <Link prefetch={false}
-                href="/companies"
-                className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-white/70 transition-colors hover:text-[#F58220]"
-              >
-                <Building2 className="h-3.5 w-3.5" />
-                شرکت‌ها
-              </Link>
-
-              <Link prefetch={false}
-                href="/store"
-                className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-white/70 transition-colors hover:text-[#F58220]"
-              >
-                <Store className="h-3.5 w-3.5" />
-                فروشگاه
-              </Link>
+              {siteMenuItems === null ? (
+                <>
+                  <Link prefetch={false} href="/rentals" className="whitespace-nowrap text-[13px] font-medium text-white/70 transition-colors hover:text-[#F58220]">اجاره</Link>
+                  <Link prefetch={false} href="/auctions" className="whitespace-nowrap text-[13px] font-medium text-white/70 transition-colors hover:text-[#F58220]">مزایده</Link>
+                  <Link prefetch={false} href="/companies" className="whitespace-nowrap text-[13px] font-medium text-white/70 transition-colors hover:text-[#F58220]">شرکت‌ها</Link>
+                  <Link prefetch={false} href="/store" className="whitespace-nowrap text-[13px] font-medium text-white/70 transition-colors hover:text-[#F58220]">فروشگاه</Link>
+                </>
+              ) : siteMenuItems.filter((item) => !item.parentId && item.href).map((item) => {
+                const children = siteMenuItems.filter((child) => child.parentId === item.id && child.href);
+                return (
+                  <div key={item.id} className="group relative">
+                    <Link
+                      prefetch={false}
+                      href={item.href!}
+                      target={item.openInNew ? "_blank" : undefined}
+                      rel={item.openInNew ? "noopener noreferrer" : undefined}
+                      className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-white/70 transition-colors hover:text-[#F58220]"
+                    >
+                      {item.icon && <span aria-hidden>{item.icon}</span>}
+                      {item.title}
+                      {children.length > 0 && <ChevronDown className="h-3 w-3" />}
+                    </Link>
+                    {children.length > 0 && (
+                      <div className="invisible absolute right-0 top-full z-[70] min-w-48 translate-y-1 rounded-xl border border-white/10 bg-[#0b0b0b] p-2 opacity-0 shadow-xl transition group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
+                        {children.map((child) => (
+                          <Link
+                            key={child.id}
+                            prefetch={false}
+                            href={child.href!}
+                            target={child.openInNew ? "_blank" : undefined}
+                            rel={child.openInNew ? "noopener noreferrer" : undefined}
+                            className="block rounded-lg px-3 py-2 text-xs text-white/70 hover:bg-white/5 hover:text-[#F58220]"
+                          >
+                            {child.icon && <span aria-hidden>{child.icon} </span>}
+                            {child.title}
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </nav>
 
             {/* CTA + utilities */}
@@ -290,6 +328,7 @@ export default function Header({
           {mobileOpen && (
             <MobileDrawer
               roots={catalogRoots}
+              menuItems={siteMenuItems}
               onClose={() => setMobileOpen(false)}
             />
           )}
@@ -302,7 +341,7 @@ export default function Header({
 }
 
 /* ── Mobile drawer — machinery L1 groups collapsible to show L2 children ── */
-function MobileDrawer({ roots, onClose }: { roots: TaxRoot[]; onClose: () => void }) {
+function MobileDrawer({ roots, menuItems, onClose }: { roots: TaxRoot[]; menuItems: SiteMenuItem[] | null; onClose: () => void }) {
   // Track which machinery L1 group is expanded (by id). null = all collapsed.
   const [expanded, setExpanded] = useState<string | null>(null);
   const toggle = (id: string) => setExpanded((cur) => (cur === id ? null : id));
@@ -383,41 +422,43 @@ function MobileDrawer({ roots, onClose }: { roots: TaxRoot[]; onClose: () => voi
           </Link>
         ))}
 
-        {/* P2-AUCTION-COMPANY-RENTAL — quick links */}
         <div className="my-1 border-t border-white/5" />
-        <Link prefetch={false}
-          href="/rentals"
-          onClick={onClose}
-          className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
-        >
-          <Key className="h-4 w-4 text-[#F58220]" />
-          اجاره ماشین‌آلات
-        </Link>
-        <Link prefetch={false}
-          href="/auctions"
-          onClick={onClose}
-          className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
-        >
-          <Gavel className="h-4 w-4 text-[#F58220]" />
-          مزایده ماشین‌آلات
-        </Link>
-        <Link prefetch={false}
-          href="/companies"
-          onClick={onClose}
-          className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
-        >
-          <Building2 className="h-4 w-4 text-[#F58220]" />
-          دایرکتوری شرکت‌ها
-        </Link>
-
-        <Link prefetch={false}
-          href="/store"
-          onClick={onClose}
-          className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
-        >
-          <Store className="h-4 w-4" />
-          فروشگاه
-        </Link>
+        {menuItems === null ? (
+          <>
+            <Link prefetch={false} href="/rentals" onClick={onClose} className="rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 hover:bg-[#F58220]/10">اجاره ماشین‌آلات</Link>
+            <Link prefetch={false} href="/auctions" onClick={onClose} className="rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 hover:bg-[#F58220]/10">مزایده ماشین‌آلات</Link>
+            <Link prefetch={false} href="/companies" onClick={onClose} className="rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 hover:bg-[#F58220]/10">دایرکتوری شرکت‌ها</Link>
+            <Link prefetch={false} href="/store" onClick={onClose} className="rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 hover:bg-[#F58220]/10">فروشگاه</Link>
+          </>
+        ) : menuItems.filter((item) => !item.parentId && item.href).map((item) => (
+          <div key={item.id}>
+            <Link
+              prefetch={false}
+              href={item.href!}
+              onClick={onClose}
+              target={item.openInNew ? "_blank" : undefined}
+              rel={item.openInNew ? "noopener noreferrer" : undefined}
+              className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
+            >
+              {item.icon && <span aria-hidden>{item.icon}</span>}
+              {item.title}
+            </Link>
+            {menuItems.filter((child) => child.parentId === item.id && child.href).map((child) => (
+              <Link
+                key={child.id}
+                prefetch={false}
+                href={child.href!}
+                onClick={onClose}
+                target={child.openInNew ? "_blank" : undefined}
+                rel={child.openInNew ? "noopener noreferrer" : undefined}
+                className="mr-5 block rounded-lg px-3 py-2 text-xs text-white/55 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
+              >
+                {child.icon && <span aria-hidden>{child.icon} </span>}
+                {child.title}
+              </Link>
+            ))}
+          </div>
+        ))}
         <Link prefetch={false}
           href="/login"
           onClick={onClose}
