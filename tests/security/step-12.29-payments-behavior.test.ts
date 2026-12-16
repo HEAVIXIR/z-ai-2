@@ -4,8 +4,7 @@
  * Refund initiation is intentionally unavailable until a dedicated
  * immutable refund record captures verified money movement. The tests
  * therefore prove that a refund action is absent and fails before any
- * database or audit mutation, while preserving the transactional verify
- * behavior for PENDING payments.
+ * database or audit mutation, while disabling generic status-only verification; settlement must use evidence-backed flows.
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 
@@ -80,7 +79,7 @@ async function seedPayment(status: string, suffix: string) {
 describe("STEP 12.29 — payment action boundaries", () => {
   it("does not expose the generic status-only refund action", () => {
     expect(paymentConfig.actions?.some((action) => action.key === "refund")).toBe(false);
-    expect(paymentConfig.actions?.some((action) => action.key === "verify")).toBe(true);
+    expect(paymentConfig.actions?.some((action) => action.key === "verify")).toBe(false);
   });
 
   it.skipIf(!RUN)("admin refund attempt is rejected before mutation and audit", async () => {
@@ -101,25 +100,26 @@ describe("STEP 12.29 — payment action boundaries", () => {
     expect(audit).toBe(0);
   });
 
-  it.skipIf(!RUN)("admin verifies a PENDING payment transactionally", async () => {
-    const payment = await seedPayment("PENDING", "verify");
+  it.skipIf(!RUN)("generic payment verification cannot mark a pending ledger row as paid", async () => {
+    const payment = await seedPayment("PENDING", "verify-disabled");
     const result = await executeAction("payments", payment.id, "verify", { userId: adminId });
-    expect(result.success).toBe(true);
+    expect(result.success).toBe(false);
+    expect(result.error).toBe("PAYMENT_REVIEW_REQUIRED");
 
     const row = await (db as any).payment.findUnique({ where: { id: payment.id } });
-    expect(row.status).toBe("PAID");
-    expect(row.paidAt).not.toBeNull();
+    expect(row.status).toBe("PENDING");
+    expect(row.paidAt).toBeNull();
     const audit = await (db as any).auditLog.count({
       where: { actorId: adminId, action: "payments.verify", entityId: payment.id },
     });
-    expect(audit).toBeGreaterThanOrEqual(1);
+    expect(audit).toBe(0);
   });
 
   it.skipIf(!RUN)("buyer cannot verify a PENDING payment", async () => {
     const payment = await seedPayment("PENDING", "buyer-verify");
     const result = await executeAction("payments", payment.id, "verify", { userId: buyerId });
     expect(result.success).toBe(false);
-    expect(result.error).toBe("FORBIDDEN");
+    expect(result.error).toBe("PAYMENT_REVIEW_REQUIRED");
     const row = await (db as any).payment.findUnique({ where: { id: payment.id } });
     expect(row.status).toBe("PENDING");
   });
