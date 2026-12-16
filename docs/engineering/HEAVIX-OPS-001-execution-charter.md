@@ -449,3 +449,40 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 
 ### گزارش‌دهی و توقف
 هر گام باید خروجی قابل مشاهده داشته باشد: لینک PR/کامنت، commit SHA، Run ID، job status یا دلیل BLOCKED. نمایش عنوان ثابت یا پیام «در حال بررسی» بدون اقدام/شاهد، پیشرفت محسوب نمی‌شود. اگر عملیات به tool response یا approval وابسته است، این وابستگی و آخرین نتیجه باید صریح گزارش شود.
+
+
+## 18. دفتر ثبت اجرایی — ممیزی و انتقال‌های 2026-12-16
+
+این بخش snapshot اجرایی پس از اصلاحیهٔ 1.2 است و باید پیش از هر merge/close با GitHub تازه‌سازی شود.
+
+### خط مبنا و صف
+
+- Canonical Integration در زمان ثبت این بخش: `adf53b892b40ae737e509b0b8f0bdf665a3154db`.
+- Main در زمان ثبت: `2654296cbddd1a65c170b355119e83ee6d46dc22`.
+- GitHub Search در این نوبت 97 PR باز در کل مخزن نشان داد؛ 26 PR در snapshot صف Integration شامل #376, #398, #399, #401, #416, #417, #418, #422, #423, #424, #432, #439, #448, #605, #606, #608, #612, #668, #671, #676, #678, #680, #681, #682, #683 و #684 بودند. این شمارش باید در ادامه با جست‌وجوی صفحه‌بندی‌شده کامل شود؛ 97 نتیجه سقف یک صفحهٔ Search است و کامل‌بودن کل مخزن را ثابت نمی‌کند.
+
+### Workflow و PRهای جاری
+
+- #680: CI run `49810212795` روی head `4bac64f828924c694c54fe82228f8a13a2122eaf` موفق بود؛ هنوز Preview deploy و browser acceptance روی همان SHA اثبات نشده است. در این شاخه، canonical deploy workflow به manual-dispatch-only محدود شده و Environment `heavix-preview-deploy` و exact-SHA CI gate حفظ شده‌اند. وضعیت reviewer protection باید توسط خود Workflow به‌صورت fail-closed بررسی شود.
+- #681: مستندات کاتالوگ/seed/rate-limit و این دفتر ثبت؛ CI run `49836380252` روی head `f1c7ad596e9b136cbf2ab44b34216a316f84b993` موفق است. Jobهای Legacy archive inventory و Preview read-only paired migration diagnostics به‌صورت skipped مانده‌اند؛ چون PR مستنداتی است، هیچ seed یا migration اجرا نشده است.
+- #682: CI run `49836393944` روی head `bb9dfeff35e61d29b90f75b973718b01786300b9` موفق است؛ دو diagnostic اختیاری skipped هستند. migration idempotent است، اما هیچ Preview DB preflight یا migration اجرا نشده؛ ادغام تا فراهم‌شدن شواهد read-only لازم BLOCKED می‌ماند.
+- #683: CI run `49836401814` روی head `2bc733218fe40594dcd3b1990d9d51eb325441bb` موفق است؛ دو diagnostic اختیاری skipped هستند. Build proof در GitHub Actions موفق است، اما deploy واقعی Preview هنوز تأیید نشده است.
+- #684: انتقال تست‌های consent به Integration جاری. WANTED browser acceptance در runهای `49836991166` و `49837956108` موفق بود. SALE ابتدا در callback navigation و سپس در browser fetch با خطا مواجه شد؛ لاگ دوم نشان داد `TypeError: Failed to fetch`. اصلاح بعدی از Playwright BrowserContext APIRequestContext برای دنبال‌کردن callback استفاده می‌کند؛ head جدید `0115e2e3b6249c16ea428659ab466bc1c403189a` باید دوباره CI و هر دو browser workflow را بگذراند. هیچ پرداخت واقعی اجرا نشده است.
+- #685: transplant مستقل PR #432 برای `redact_query_string` در telemetry پایه و Preview؛ head `73987d4f9c873d4c32e30352f5be16353c2e2dd9`، CI در زمان ایجاد در حال اجرا.
+- #686: transplant مستقل PR #423 برای مستندسازی trust boundary بین Cloudflare/Caddy و IP؛ head `84cce41cc065e0b9685e355512f204e8a3c3af01`، CI در زمان ایجاد در حال اجرا. وضعیت واقعی firewall/origin همچنان اثبات نشده و هیچ تغییر production مجاز نیست.
+- #687: transplant مستقل PR #424 برای رد حساب غیرفعال/ایمیل تأییدنشده در Server Action login؛ head `24970354b220eecfad27c294aa8ece8e715b4962`، CI در زمان ایجاد queued بود. API login از قبل همین guard را داشت؛ Server Action هم‌اکنون هم‌راستا می‌شود.
+- #674 به‌عنوان منبع قدیمی سهمیه، پس از transplant به #682 بسته شد. #678 و #676 تا پذیرش جانشین‌های #683 و #684 باز می‌مانند.
+
+### روابط supersession که هنوز مشروط‌اند
+
+- #432 ← #685 (فقط پس از CI و review #685).
+- #423 ← #686 (فقط پس از CI و review #686).
+- #424 ← #687 (فقط پس از CI و review #687).
+- #417 و #418 ← #680، مشروط به پذیرش کامل workflowهای manual-only و exact-SHA Preview.
+- #606 ← #680 فقط در صورتی که مرور فایل workflow و artifact ثابت کند Step 2 native fallback در acceptance واقعی همان SHA پوشش داده می‌شود.
+- #398، #399، #401 و #422 ← #681؛ بستن منبع فقط پس از ادغام #681.
+- #668 و #439 هر دو با پرداخت/اشتراک هم‌پوشانی دارند؛ هیچ transplant موازی از این دو انجام نشود تا مسیر canonical پرداخت و کاتالوگ اشتراک به‌صورت واحد طراحی شود.
+
+### قاعدهٔ ادامه
+
+هیچ‌یک از headهای سبز بالا به‌تنهایی مجوز merge نیستند: exact-SHA Preview و پذیرش رفتاری، و برای migrationها gate داده‌ای، همچنان الزامی است. PRهای مستقل می‌توانند هم‌زمان پیش بروند؛ PRهای هم‌پوشان پرداخت، auth، wizard و deploy باید سریالی و بر پایهٔ یک successor canonical مدیریت شوند. تمام ابزارهای خارجی پولی و هزینهٔ خارج از سهمیه ممنوع‌اند.
