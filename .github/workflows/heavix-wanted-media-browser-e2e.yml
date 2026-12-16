@@ -52,7 +52,8 @@ jobs:
        (github.ref == 'refs/heads/feat/buyrequest-media-staging-2026-11-20' || github.ref == 'refs/heads/fix/wanted-media-picker-e2e-2026-12-14' || github.ref == 'refs/heads/fix/listing-wizard-recovery-and-step8' || github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15')) ||
       (github.event_name == 'pull_request' &&
        (github.event.pull_request.head.ref == 'fix/e2e-wanted-sale-browser-acceptance-2026-12-15' ||
-        github.event.pull_request.head.ref == 'fix/listing-wizard-recovery-and-step8') &&
+        github.event.pull_request.head.ref == 'fix/listing-wizard-recovery-and-step8' ||
+        github.event.pull_request.head.ref == 'test/listing-consent-browser-e2e-current-head-2026-12-17') &&
        github.event.pull_request.base.ref == 'integration/preview-readiness-workerd-2026-11-15') ||
       (github.event_name == 'workflow_dispatch' &&
        github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15' &&
@@ -107,7 +108,7 @@ jobs:
           set -euo pipefail
           branch="${HEAD_REF:-${GITHUB_REF#refs/heads/}}"
           case "$branch" in
-            feat/buyrequest-media-staging-2026-11-20|fix/wanted-media-picker-e2e-2026-12-14|fix/e2e-wanted-sale-browser-acceptance-2026-12-15|fix/listing-wizard-recovery-and-step8|integration/preview-readiness-workerd-2026-11-15) ;;
+            feat/buyrequest-media-staging-2026-11-20|fix/wanted-media-picker-e2e-2026-12-14|fix/e2e-wanted-sale-browser-acceptance-2026-12-15|fix/listing-wizard-recovery-and-step8|test/listing-consent-browser-e2e-current-head-2026-12-17|integration/preview-readiness-workerd-2026-11-15) ;;
             *) echo "FAIL: browser acceptance is restricted to the approved feature or Integration branch."; exit 1 ;;
           esac
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
