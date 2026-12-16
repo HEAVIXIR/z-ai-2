@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
+import { formatListingPrice } from "@/lib/format";
 import HeroStatsPanel from "./HeroStatsPanel";
 
 export type HeroStat = { value: string; label: string };
@@ -39,26 +40,6 @@ export type HeroConfig = {
 const alignClass: Record<string, string> = { right: "text-right items-end", center: "text-center items-center", left: "text-left items-start" };
 const fontSizeClass: Record<string, string> = { small: "text-3xl md:text-4xl xl:text-5xl", normal: "text-4xl md:text-5xl xl:text-6xl", large: "text-5xl md:text-6xl xl:text-7xl" };
 const statsWidthClass: Record<string, string> = { narrow: "max-w-[180px]", normal: "max-w-[240px]", wide: "max-w-[300px]" };
-
-const PRICE_TYPE_LABELS: Record<string, string> = {
-  NEGOTIABLE: "توافقی", FIXED: "مقطوع", CALL_FOR_PRICE: "تماس بگیرید", AUCTION: "مزایده",
-};
-
-function fmtPrice(p: string | null | undefined): string {
-  if (!p) return "";
-  const n = Number(p);
-  if (Number.isNaN(n)) return "";
-  // Compact Toman — میلیارد / میلیون.
-  if (n >= 1_000_000_000) {
-    const v = n / 1_000_000_000;
-    return `${v.toFixed(v % 1 === 0 ? 0 : 1)} میلیارد تومان`;
-  }
-  if (n >= 1_000_000) {
-    const v = n / 1_000_000;
-    return `${v.toFixed(v % 1 === 0 ? 0 : 1)} میلیون تومان`;
-  }
-  return `${n.toLocaleString("fa-IR")} تومان`;
-}
 
 export default function Hero({
   stats,
@@ -193,9 +174,7 @@ function TiltedImageCard({
   // Listing-mode: render image + title + price + link to the listing detail.
   if (listing) {
     const imgSrc = listing.image || src;
-    const priceLabel = listing.price
-      ? fmtPrice(listing.price)
-      : PRICE_TYPE_LABELS[listing.priceType] ?? "";
+    const priceLabel = formatListingPrice(listing.price, listing.priceType);
     return (
       <Link
         href={`/listings/${listing.slug}`}
