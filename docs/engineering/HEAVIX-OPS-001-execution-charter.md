@@ -486,3 +486,50 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 #680, #681, #418, #417, #432, #606, #678, #674, #676, #668, #671, #608, #612, #605, #376, #448, #439, #424, #423, #422, #416, #401, #399, #398.
 
 این query باید پس از هر merge/close مجدداً اجرا شود. هدف همچنان صفر PR بازِ حل‌نشده برای Integration است. PRهای #340 و سایر PRهای base=Main در این شمارش نیستند و تا پایان پذیرش Integration برای fast-forward نهایی نگه داشته می‌شوند.
+
+
+## 17. دفتر اجرایی — بازبینی و ادامهٔ پروژه، 2026-12-17
+
+### خط مبنای تأییدشده
+- شاخهٔ canonical: `integration/preview-readiness-workerd-2026-11-15`.
+- ادغام زیرساخت CI در PR #695 با merge SHA `a733acd2226b6b5c389fc9f8f117b61b2e151156` انجام شد. head PR برابر `70b4235b1db8b47f9dcf833698956123380dd46e` بود؛ CI دقیق آن در runهای `49909382313` و `49918393065` موفق شد.
+- #695 imageهای CI را به public mirror منتقل کرد و مسیر واقعی Caddy→app را تست کرد؛ docker-compose تولیدی، Production، DB و secrets تغییر نکردند.
+- #695 مانع اصلی pull از Docker Hub را برای CI حل کرد. هر run قدیمی که قبل از این merge به‌علت Docker Hub شکست خورده، باید روی successor/current head دوباره اجرا شود؛ نتیجهٔ قدیمی verdict کد نیست.
+
+### Successorهای ساخته‌شده روی HEAD جاری
+| موضوع | PR جاری | مبنا/وضعیت هنگام ثبت |
+|---|---:|---|
+| رضایت قانونی SALE/WANTED | #697 | head `9971b930e2425eb391ea00c0166cbc5c6607b17c`؛ CI و هر دو browser workflow در حال اجرا |
+| صفحه‌بندی و سبک‌سازی Explorer | #698 | head `151b266a80efcf1bff9914f8707b7747626ee4cf`؛ پنج assertion قدیمی به‌علت قرارداد قبلی taxonomy اصلاح شد؛ CI جدید در حال اجرا |
+| tracker وضعیت PRها | #699 | head `9e3d8c996cf2edc55a0a5bd47e44fefdd358d58b`؛ CI موفق در run `49919156896` پیش از به‌روزرسانی فهرست؛ اجرای exact-head جدید باید تأیید شود |
+| lifecycle پرداخت و رسید | #700 | head `42b20c1b21d0d4bbd643d94dbb2dc36452e03976`؛ CI و SALE browser acceptance در حال اجرا؛ تست browser به تعامل واقعی input و بررسی DB اصلاح شد |
+| مدیریت کاتالوگ اشتراک | #701 | head `9b6fdc7b374e280509f96ade2923571b326fd39c`؛ CI در حال اجرا |
+| محدودیت heap در Cloudflare build | #702 | head `e288ad3771e1a43b2e91ba499d1c645bb016d593`؛ CI در صف |
+| idempotency migration سهمیه | #703 | head `ccea3c699489a2428248813dbd5703fe51867279`؛ CI در صف |
+
+- PRهای قدیمی #684، #689، #691، #693، #694، #682 و #683 تا پذیرش successorهای متناظر باز می‌مانند؛ سپس با کامنت دقیق superseded بسته می‌شوند. هیچ branch قدیمی/diverged به‌صورت wholesale merge نمی‌شود.
+- #681 نیز به‌دلیل 12 commit عقب‌ماندگی و اختلاف محتوای سند، باید با نسخهٔ ترکیبی مستندات روی Integration جدید جایگزین شود؛ بخش‌های 15 و 16 این سند حفظ شده‌اند و این بخش 17 بر مبنای وضعیت تازه ثبت شده است.
+
+### تصمیمات مالی و قواعد مبلغ
+- قیمت ویژه‌سازی تکی: 100,000 تومان.
+- PRO: 500,000 تومان در ماه؛ PREMIUM: 1,000,000 تومان در ماه.
+- سهمیهٔ مصوب: BASIC دو آگهی عادی/صفر ویژه؛ PRO دو عادی/چهار ویژه؛ PREMIUM چهار عادی/هشت ویژه.
+- این مبالغ قیمت کاتالوگ‌اند، نه رسید وصول وجه یا بدهی واقعی کاربران. هیچ رکورد مالی Production خوانده/تغییر داده نشده و هیچ پرداخت، refund، top-up یا balance mutation انجام نشده است.
+- #700 lifecycle رسید دستی و پرداخت ویژه‌سازی/اشتراک را به‌صورت تراکنشی تکمیل می‌کند؛ تا CI، browser و Preview دقیق همان SHA موفق نشوند، وصول واقعی یا تکمیل مالی ادعا نشود.
+- #701 کاتالوگ DB-driven را اصلاح می‌کند؛ monthlyOrdinaryListings باید حفظ شود و واحد ورودی canonical برابر IRT (تومان) است. هیچ Seed یا migration واقعی اجرا نشده است.
+- #692 فقط طراحی Wallet است؛ Ledger، موجودی قابل برداشت، settlement یا کیف پول عملیاتی در محصول وجود ندارد.
+
+### Preview، هزینه و انتشار
+- #680 همچنان دروازهٔ GitHub-only Preview است. Deploy آن manual-only است و باید از GitHub Actions با Environment approval اجرا شود؛ در صورت نبود approval/دسترسی، BLOCKED ثبت می‌شود.
+- skipped diagnostics به‌هیچ‌وجه PASS نیستند. Preview deploy و browser acceptance باید به SHA دقیق متصل باشند.
+- ابزار مرورگر پولی، سرویس پولی، شارژ wallet، paid API و مصرف خارج از سهمیه ممنوع است. فقط GitHub Actions و runnerهای مجاز.
+- Production deploy، live DB migration، seed، secret change و Main sync همچنان نیازمند مجوز جداگانه‌اند.
+
+### گام‌های اجرایی بعدی
+1. اجرای exact-head CI و browser acceptance برای #697 و #700 را تکمیل و هر شکست را از log واقعی رفع کن.
+2. #698 را تا سبزشدن contract/unit tests و تأیید pagination/brand query نگه دار؛ سپس Preview performance را فقط روی exact SHA بسنج.
+3. #699 را با لیست PRهای واقعاً باز و اولویت‌دار همگام نگه دار؛ tracker نباید PRهای merged/closed یا successorهای منسوخ را نشان دهد.
+4. #701 را از نظر RBAC، validation و حفظ quota/currency تکمیل کن؛ مقادیر DB را بدون مجوز تغییر نده.
+5. #702 و #703 را پس از CI دقیق و مرور diff تعیین تکلیف کن؛ migration #703 فقط فایل کد است و اجرای آن مجاز نیست.
+6. پس از پذیرش successorها، PRهای منبع قدیمی با دلیل و لینک جایگزین بسته شوند؛ سپس صف کامل Integration دوباره صفحه‌بندی و ممیزی شود.
+7. بعد از صفرشدن PRهای حل‌نشدهٔ Integration، exact-SHA CI و Preview نهایی، اختلاف Main/Integration و فایل‌های Electron/Mobile اختصاصی Main بررسی شود. Main sync فقط با تأیید صریح انجام می‌شود.
