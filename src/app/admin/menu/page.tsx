@@ -17,24 +17,48 @@ type MenuItem = {
 export default function AdminMenuPage() {
   const [items, setItems] = useState<MenuItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [seeding, setSeeding] = useState(false);
   const [editing, setEditing] = useState<MenuItem | null>(null);
   const [showModal, setShowModal] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const res = await fetch("/api/admin/menu");
+      const res = await fetch("/api/admin/menu", { cache: "no-store" });
       const json = await res.json();
+      if (!res.ok) throw new Error(json.error || `بارگذاری منو ناموفق بود (HTTP ${res.status}).`);
       // API returns { items: [...] } (NOT { success, data }). Read items directly.
       if (Array.isArray(json.items)) setItems(json.items);
       else if (Array.isArray(json.data)) setItems(json.data);
-      else setItems([]);
-    } catch {
+      else throw new Error("پاسخ سرور برای منو معتبر نیست.");
+    } catch (error) {
       setItems([]);
+      setLoadError(error instanceof Error ? error.message : "خطا در بارگذاری منو.");
     }
     setLoading(false);
   }, []);
   useEffect(() => { load(); }, [load]);
+
+  const seedDefaults = async () => {
+    setSeeding(true);
+    setLoadError(null);
+    try {
+      const res = await fetch("/api/admin/menu", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "seed-defaults" }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error || "ساخت منوی پیش‌فرض ناموفق بود.");
+      await load();
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "خطا در ساخت منوی پیش‌فرض.");
+    } finally {
+      setSeeding(false);
+    }
+  };
 
   const remove = async (id: string) => {
     if (!confirm("حذف این مورد منو؟")) return;
@@ -150,10 +174,24 @@ export default function AdminMenuPage() {
         <div className="flex justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-[#F58220]" />
         </div>
+      ) : loadError ? (
+        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+          {loadError}
+          <button onClick={load} className="mr-3 font-bold underline">تلاش دوباره</button>
+        </div>
       ) : display.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-12 text-center">
           <MenuIcon className="mx-auto mb-4 h-12 w-12 text-zinc-300" />
-          <p className="text-sm text-zinc-400">هنوز موردی اضافه نشده.</p>
+          <p className="text-sm font-bold text-zinc-700">منوی سایت هنوز تنظیم نشده است.</p>
+          <p className="mt-2 text-xs text-zinc-500">می‌توانید منوی پایهٔ هویکس را اضافه کنید و سپس عنوان، لینک، ترتیب و زیرمنوها را تغییر دهید.</p>
+          <button
+            onClick={seedDefaults}
+            disabled={seeding}
+            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#F58220] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50"
+          >
+            {seeding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+            افزودن منوی پیش‌فرض
+          </button>
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
