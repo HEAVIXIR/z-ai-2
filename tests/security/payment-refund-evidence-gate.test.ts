@@ -25,4 +25,12 @@ describe("marketplace refund evidence gate", () => {
     expect(review).toContain("await tx.auditLog.create");
     expect(review).toContain("reason,");
   });
+  it("disables the legacy status-only verification endpoint", () => {
+    const legacy = fs.readFileSync(path.resolve(process.cwd(), "src/app/api/payments/[id]/verify/route.ts"), "utf8");
+    expect(legacy).toContain("MANUAL_PAYMENT_REVIEW_REQUIRED");
+    expect(legacy).toContain("{ status: 410 }");
+    expect(legacy).not.toContain("db.payment.updateMany");
+    expect(legacy).not.toContain("tx.auditLog.create");
+  });
+
 });
