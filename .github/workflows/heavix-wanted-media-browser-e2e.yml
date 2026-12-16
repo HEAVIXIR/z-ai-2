@@ -49,7 +49,7 @@ jobs:
   wanted-media-browser-e2e:
     if: >-
       (github.event_name == 'push' &&
-       (github.ref == 'refs/heads/feat/buyrequest-media-staging-2026-11-20' || github.ref == 'refs/heads/fix/wanted-media-picker-e2e-2026-12-14' || github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15')) ||
+       (github.ref == 'refs/heads/feat/buyrequest-media-staging-2026-11-20' || github.ref == 'refs/heads/fix/wanted-media-picker-e2e-2026-12-14' || github.ref == 'refs/heads/fix/listing-wizard-recovery-and-step8' || github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15')) ||
       (github.event_name == 'pull_request' &&
        (github.event.pull_request.head.ref == 'fix/e2e-wanted-sale-browser-acceptance-2026-12-15' ||
         github.event.pull_request.head.ref == 'fix/listing-wizard-recovery-and-step8') &&
