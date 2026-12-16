@@ -18,20 +18,10 @@ if (preview.protocol !== "https:" || (preview.hostname !== stableHost && !branch
 
 const browser = await chromium.launch({ headless: true });
 const errors = [];
-const addProbeCookie = async (context) => context.addCookies([{
-  name: "heavix-user",
-  value: "listing-wizard-acceptance-probe",
-  url: baseUrl,
-  httpOnly: true,
-  secure: true,
-  sameSite: "Lax",
-}]);
-
 try {
   // Step 1 must render from SSR data/seed without a multi-second client waterfall.
   // Keep a 20s hard timeout for diagnostics, but enforce a 5s readiness budget.
   const step1Context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-  await addProbeCookie(step1Context);
   const step1Page = await step1Context.newPage();
   const step1Errors = [];
   let transactionTypesApiStatus = null;
@@ -120,7 +110,6 @@ try {
     viewport: { width: 1440, height: 1000 },
     javaScriptEnabled: false,
   });
-  await addProbeCookie(context);
   const page = await context.newPage();
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
