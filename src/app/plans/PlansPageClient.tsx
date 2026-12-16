@@ -25,6 +25,7 @@ type Props = {
   checkoutEnabled: boolean;
   zarinpalAvailable: boolean;
   activePlanCode: string;
+  quotaExempt: boolean;
   subscriptionExpiresAt: string | null;
 };
 
@@ -49,6 +50,7 @@ export default function PlansPageClient({
   checkoutEnabled,
   zarinpalAvailable,
   activePlanCode,
+  quotaExempt,
   subscriptionExpiresAt,
 }: Props) {
   const [period, setPeriod] = useState<"MONTHLY" | "YEARLY">("MONTHLY");
@@ -100,7 +102,13 @@ export default function PlansPageClient({
         </div>
       </div>
 
-      {subscriptionExpiresAt && activePlanCode !== "BASIC" && (
+      {quotaExempt && (
+        <p className="mx-auto mt-5 max-w-xl rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3 text-center text-xs text-emerald-200">
+          حساب مالک / مدیر · دسترسی نامحدود به ثبت و ویژه‌سازی آگهی‌ها
+        </p>
+      )}
+
+      {subscriptionExpiresAt && !quotaExempt && activePlanCode !== "BASIC" && (
         <p className="mx-auto mt-5 max-w-xl rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3 text-center text-xs text-emerald-200">
           اشتراک فعال شما: {activePlanCode} · پایان اعتبار: {new Date(subscriptionExpiresAt).toLocaleDateString("fa-IR")}
         </p>
@@ -111,7 +119,7 @@ export default function PlansPageClient({
       <div className="mt-8 grid gap-5 md:grid-cols-3">
         {plans.map((plan) => {
           const price = period === "YEARLY" ? plan.priceYearly : plan.priceMonthly;
-          const isCurrent = activePlanCode === plan.code;
+          const isCurrent = authenticated && !quotaExempt && activePlanCode === plan.code;
           const features = featuresOf(plan.featuresJson);
           const isFree = Number(plan.priceMonthly) === 0;
           const canPurchase = authenticated && checkoutEnabled && zarinpalAvailable && !isFree && price !== null && Number(price) > 0;
