@@ -17,6 +17,7 @@ import { unstable_cache } from 'next/cache';
 import { db } from '@/lib/db';
 import { SUPPLY_LISTING_TYPES } from '@/lib/transaction-type-routing';
 import { HOMEPAGE_CACHE_TAGS } from '@/lib/homepage-cache-tags';
+import { PUBLIC_HOME_LISTING_FILTER } from '@/lib/homepage-listing-visibility';
 import { serializeHomepageRequestForCache } from '@/lib/homepage-request-cache-serialization';
 
 // ═══════════════════════════════════════════════════════════════
@@ -141,7 +142,7 @@ export const getCachedListingStats = unstable_cache(
   async () => {
     return db.listing.groupBy({
       by: ['featured'],
-      where: { status: 'PUBLISHED', listingType: { in: [...SUPPLY_LISTING_TYPES] } },
+      where: { ...PUBLIC_HOME_LISTING_FILTER, status: 'PUBLISHED', listingType: { in: [...SUPPLY_LISTING_TYPES] } },
       _count: { _all: true },
     });
   },
