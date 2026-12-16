@@ -986,9 +986,9 @@ async function main(): Promise<void> {
     receiptAssetIds.push(receiptMatch[1]);
 
     const manualApproval = await browserFetch(adminBrowser.page, {
-      path: `/api/payments/${encodeURIComponent(manualPaymentId)}/verify`,
+      path: `/api/admin/payments/${encodeURIComponent(manualPaymentId)}/review`,
       method: "POST",
-      body: { status: "PAID", reason: "E2E verified the uploaded card-transfer receipt" },
+      body: { decision: "APPROVE", reason: "E2E verified the uploaded private card-transfer receipt" },
     });
     assert.equal(manualApproval.status, 200, `manual payment approval failed: ${JSON.stringify(manualApproval.body)}`);
     const paidManual = await prisma.payment.findUnique({ where: { id: manualPaymentId } });
