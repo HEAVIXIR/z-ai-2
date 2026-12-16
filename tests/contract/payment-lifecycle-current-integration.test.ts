@@ -41,6 +41,10 @@ describe("HEAVIX marketplace payment lifecycle", () => {
     expect(component).toContain('payment.gateway === "MANUAL"');
     expect(actionEngine).toContain('error: "PAYMENT_REVIEW_REQUIRED"');
     expect(resourceConfig).toContain("actions: [],");
+    const adminPaymentsApi = read("src/app/api/admin/payments/route.ts");
+    expect(adminPaymentsApi).toContain("manualReceiptPendingByCurrency");
+    expect(adminPaymentsApi).toContain('const ALLOWED = ["PROMOTION", "LEAD_FEE", "INSPECTION_FEE"]');
+    expect(adminPaymentsApi).not.toContain('const ALLOWED = ["FEATURED_LISTING", "PROMOTION"');
   });
 
   it("keeps payment history linked to the manual receipt route", () => {
@@ -49,5 +53,7 @@ describe("HEAVIX marketplace payment lifecycle", () => {
     expect(history).toContain("/account/payments/manual/");
     expect(history).toContain("در انتظار بررسی رسید");
     expect(manualPage).toContain('data.payment.type === "FEATURED_LISTING"');
+    const helper = read("src/lib/featured-listing-payment.ts");
+    expect(helper).toContain('["PENDING", "PUBLISHED"].includes(listing.status)');
   });
 });
