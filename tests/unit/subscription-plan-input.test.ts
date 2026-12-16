@@ -28,14 +28,13 @@ describe("subscription plan feature catalog validation", () => {
     }
   });
 
-  it("keeps Toman as the canonical currency and preserves monthly ordinary quota", () => {
-    const wrongCurrency = parseSubscriptionPlanInput({ ...base, currency: "IRR" }, "create");
-    const valid = parseSubscriptionPlanInput({ ...base, currency: "IRT", monthlyOrdinaryListings: 4 }, "create");
-    expect(wrongCurrency.ok).toBe(false);
-    expect(valid.ok).toBe(true);
-    if (valid.ok) {
-      expect(valid.data.currency).toBe("IRT");
-      expect(valid.data.monthlyOrdinaryListings).toBe(4);
+  it("normalizes the legacy IRR label to IRT without changing the Toman amount", () => {
+    const legacy = parseSubscriptionPlanInput({ ...base, currency: "IRR", monthlyOrdinaryListings: 4 }, "create");
+    expect(legacy.ok).toBe(true);
+    if (legacy.ok) {
+      expect(legacy.data.currency).toBe("IRT");
+      expect(legacy.data.priceMonthly).toBe(BigInt(500000));
+      expect(legacy.data.monthlyOrdinaryListings).toBe(4);
     }
   });
 
