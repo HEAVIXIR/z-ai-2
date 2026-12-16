@@ -1190,14 +1190,15 @@ async function main(): Promise<void> {
     const zarinpalGatewayUrl = String(zarinpalPayment.body?.gatewayUrl ?? "");
     assert.ok(zarinpalPaymentId && zarinpalGatewayUrl, "Zarinpal checkout must return a payment id and gateway URL");
     paymentIds.push(zarinpalPaymentId);
-    const callbackUrl = new URL(zarinpalGatewayUrl);
-    const gatewayResponse = await browserFetch(buyerBrowser.page, {
-      path: `${callbackUrl.pathname}${callbackUrl.search}`,
+    // Use the browser context's API request client so redirects are followed
+    // without a page navigation race or cross-origin fetch restrictions.
+    const gatewayResponse = await buyerBrowser.context.request.get(zarinpalGatewayUrl, {
+      maxRedirects: 5,
     });
     assert.equal(
-      gatewayResponse.status,
+      gatewayResponse.status(),
       200,
-      `isolated Zarinpal callback must complete successfully: ${JSON.stringify(gatewayResponse)}`,
+      "isolated Zarinpal callback must complete successfully",
     );
     let zarinpalStatus: { status: string; trackingCode: string | null } | null = null;
     for (let attempt = 0; attempt < 80; attempt++) {
