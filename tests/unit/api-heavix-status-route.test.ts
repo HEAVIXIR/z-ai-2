@@ -21,7 +21,7 @@ function mockPR(number: number): Record<string, unknown> {
     number,
     title: `PR #${number}`,
     state: "open",
-    draft: [690, 689, 691, 692, 688, 684, 612, 605, 608].includes(number),
+    draft: [695, 689, 691, 692, 688, 684, 694, 605, 693].includes(number),
     merged: false,
     head: { sha: `sha-${number}` },
     mergeable_state: "clean",
@@ -58,7 +58,7 @@ function publicFetch(): typeof globalThis.fetch {
       return mockJSON({ commit: { sha: "public-head", commit: { message: "public preview", author: { date: "2026-12-10T09:00:00Z" } } } });
     }
     if (url.includes("/pulls?state=open")) {
-      return mockJSON([690, 689, 691, 692, 688, 684, 685, 686, 687, 681, 682, 683, 612, 605, 608].map(mockPR));
+      return mockJSON([695, 689, 691, 692, 688, 684, 685, 686, 687, 681, 682, 683, 694, 605, 693].map(mockPR));
     }
     return mockJSON({}, 404);
   }) as typeof globalThis.fetch;
