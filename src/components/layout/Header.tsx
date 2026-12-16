@@ -247,7 +247,7 @@ export default function Header({
                   <Link prefetch={false} href="/companies" className="whitespace-nowrap text-[13px] font-medium text-white/70 transition-colors hover:text-[#F58220]">شرکت‌ها</Link>
                   <Link prefetch={false} href="/store" className="whitespace-nowrap text-[13px] font-medium text-white/70 transition-colors hover:text-[#F58220]">فروشگاه</Link>
                 </>
-              ) : siteMenuItems.filter((item) => !item.parentId && item.href).map((item) => {
+              ) : siteMenuItems.filter((item) => !item.parentId && item.href && item.title !== "خانه" && item.icon !== "grid").map((item) => {
                 const children = siteMenuItems.filter((child) => child.parentId === item.id && child.href);
                 return (
                   <div key={item.id} className="group relative">
@@ -426,7 +426,7 @@ function MobileDrawer({ roots, menuItems, onClose }: { roots: TaxRoot[]; menuIte
             <Link prefetch={false} href="/companies" onClick={onClose} className="rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 hover:bg-[#F58220]/10">دایرکتوری شرکت‌ها</Link>
             <Link prefetch={false} href="/store" onClick={onClose} className="rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 hover:bg-[#F58220]/10">فروشگاه</Link>
           </>
-        ) : menuItems.filter((item) => !item.parentId && item.href).map((item) => (
+        ) : menuItems.filter((item) => !item.parentId && item.href && item.title !== "خانه" && item.icon !== "grid").map((item) => (
           <div key={item.id}>
             <Link
               prefetch={false}
