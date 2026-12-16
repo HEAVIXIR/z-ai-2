@@ -129,25 +129,10 @@ registerActionHandler('verify', async (item) => {
       // The `verify` action on users maps to email verification.
       updateData.emailVerified = true;
       break;
-    case 'payment': {
-      // STEP 11.19: ATOMIC CONDITIONAL UPDATE for payment verify.
-      // "verify" means admin confirms a PENDING payment as PAID (e.g., manual
-      // bank confirmation). We use updateMany with expected status to prevent
-      // race conditions: two concurrent verify requests cannot both succeed.
-      // The precondition (status=PENDING) was already checked, but this
-      // conditional update is the authoritative atomic guard.
-      const currentStatus = String(item.status ?? '');
-      const verifyResult = await model.updateMany({
-        where: { id: item.id, status: currentStatus },
-        data: { status: 'PAID', paidAt: new Date() },
-      });
-      if (verifyResult.count === 0) {
-        throw new Error(
-          `ATOMIC_UPDATE_FAILED: Payment ${item.id} status is no longer "${currentStatus}" — concurrent modification detected`,
-        );
-      }
-      return await model.findUnique({ where: { id: item.id } });
-    }
+    case 'payment':
+      // Intentionally unreachable through executeAction's payment guard.
+      // Keep this handler fail-closed as defense in depth.
+      throw new Error('PAYMENT_REVIEW_REQUIRED');
     default:
       // Generic fallback: try setting `verified` Boolean first; if model doesn't
       // have it, the caller's try/catch will surface the error.
@@ -293,6 +278,21 @@ export async function executeAction(
       entityId,
       message: 'Refunds are unavailable until an evidence-backed refund workflow is implemented',
       error: 'ACTION_UNAVAILABLE',
+    };
+  }
+
+  // A generic status-only verify is unsafe for every financial payment type:
+  // it cannot validate provider settlement, a submitted bank receipt, or
+  // apply the corresponding subscription/featured entitlement atomically.
+  // Payment state transitions must use the dedicated receipt-review route or
+  // the verified gateway callback.
+  if (resourceKey === 'payments' && actionKey === 'verify') {
+    return {
+      success: false,
+      action: actionKey,
+      entityId,
+      message: 'تأیید پرداخت فقط از مسیر بررسی رسید بانکی یا callback معتبر درگاه امکان‌پذیر است.',
+      error: 'PAYMENT_REVIEW_REQUIRED',
     };
   }
 
