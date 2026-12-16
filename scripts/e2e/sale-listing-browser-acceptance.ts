@@ -39,10 +39,13 @@ type PageLike = {
   locator(selector: string): { waitFor(options?: { state?: "attached" | "detached" | "visible" | "hidden"; timeout?: number }): Promise<void>; fill(value: string, options?: { timeout?: number }): Promise<void> };
   setInputFiles(selector: string, files: Array<{ name: string; mimeType: string; buffer: Buffer }>): Promise<void>;
 };
-type APIResponseLike = { status(): number; headers(): Promise<Record<string, string>> };
+type APIResponseLike = { status(): number; headers(): Promise<Record<string, string>>; json(): Promise<unknown> };
 type ContextLike = {
   addCookies(cookies: Array<{ name: string; value: string; url: string; httpOnly: boolean; sameSite: "Lax" }>): Promise<void>;
-  request: { get(url: string, options: { maxRedirects: number }): Promise<APIResponseLike> };
+  request: {
+    get(url: string, options: { maxRedirects: number }): Promise<APIResponseLike>;
+    post(url: string, options: { data: Record<string, unknown>; headers: Record<string, string> }): Promise<APIResponseLike>;
+  };
   newPage(): Promise<PageLike>;
   close(): Promise<void>;
 };
@@ -1178,15 +1181,20 @@ async function main(): Promise<void> {
       where: { id: "main" },
       data: { zarinpalEnabled: false, zarinpalMerchantIdEncrypted: null },
     });
-    const zarinpalPayment = await browserFetch(buyerBrowser.page, {
-      path: "/api/payments/featured/create",
-      method: "POST",
-      body: { listingId },
-      idempotencyKey: randomUUID(),
-    });
-    assert.equal(zarinpalPayment.status, 200, `Zarinpal featured checkout creation failed: ${JSON.stringify(zarinpalPayment.body)}`);
-    const zarinpalPaymentId = String(zarinpalPayment.body?.paymentId ?? "");
-    const zarinpalGatewayUrl = String(zarinpalPayment.body?.gatewayUrl ?? "");
+    // Use the browser-context API client rather than page.evaluate(fetch): the
+    // API client shares authenticated browser cookies and avoids a page
+    // lifecycle/navigation race in the local Next.js acceptance server.
+    const zarinpalResponse = await buyerBrowser.context.request.post(
+      `${baseUrl}/api/payments/featured/create`,
+      {
+        data: { listingId },
+        headers: { Origin: baseUrl, "Idempotency-Key": randomUUID() },
+      },
+    );
+    const zarinpalBody = await zarinpalResponse.json() as { paymentId?: string; gatewayUrl?: string; error?: string };
+    assert.equal(zarinpalResponse.status(), 200, `Zarinpal featured checkout creation failed: ${JSON.stringify(zarinpalBody)}`);
+    const zarinpalPaymentId = String(zarinpalBody.paymentId ?? "");
+    const zarinpalGatewayUrl = String(zarinpalBody.gatewayUrl ?? "");
     assert.ok(zarinpalPaymentId && zarinpalGatewayUrl, "Zarinpal checkout must return a payment id and gateway URL");
     paymentIds.push(zarinpalPaymentId);
     // Use the browser context API client so redirects complete without a page-navigation race.
