@@ -280,3 +280,20 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 - PR #678 و #674 در CI موفق شدند، اما Preview-specific diagnostics در هر دو Run به‌صورت skipped ثبت شد؛ بنابراین تا زمان مشاهدهٔ Preview و تأیید همان SHA، ادغام آن‌ها مجاز نیست.
 - PR #676 تست‌های رضایت‌نامه را به‌روز می‌کند، اما browser E2E jobs در CI مربوطه skipped بودند؛ اجرای واقعی در Preview همچنان شرط پذیرش است.
 - PR #619 در مقایسه با Integration قدیمی/ناهمسان است؛ endpoint transaction-types و TransactionTypePicker یکسان‌اند و Integration در NewListingWizard و page مسیرهای جدیدتری دارد. انتقال کامل PR ممنوع؛ فقط patch مستقل و اثبات‌شده در صورت کشف بهبود مفقود قابل انتقال است.
+
+
+### اصلاحیهٔ 1.1.1 — نتایج تعیین تکلیف شاخه‌ها و PRها
+
+- PR #677 (HEAVIX-OPS-001) با commit ادغام‌شدهٔ `daac5f1e919841f609d18970c6ac108111da7e64` وارد Integration شد؛ اصلاحیه‌های PWA/Electron و چرخهٔ sync نیز در commitهای بعدی سند روی Integration ثبت شدند.
+- PR #673 بسته شد؛ patch آن عیناً در PR canonical #678 حفظ شده است.
+- PR #667 بسته شد؛ patch آن عیناً در PR canonical #675 حفظ شده است.
+- PR #614 بسته شد؛ migration idempotent و تست آن در PR canonical #674 حفظ شده است.
+- PR #661 بسته شد؛ نسخهٔ Integration از workflow بذر Preview قابلیت‌های بیشتری (machine taxonomy و dry-run/apply) دارد و PR قدیمی Main نباید جایگزین آن شود.
+- PR #435 بسته شد؛ patch مربوط به sidecar محلی قدیمی بود و با معماری فعلی B2 sidecar در Integration قابل‌انتقال نیست.
+- PR #508 بسته شد؛ سیاست CSRF فعلی Integration شامل Production canonical origin و کنترل اختصاصی Cloudflare Preview است و از patch قدیمی Main کامل‌تر است.
+- PR #678 CI Run `49797920515` موفق؛ PR #674 CI Run `49797624670` موفق؛ هر دو Preview migration diagnostics را skipped داشتند و هنوز مجوز ادغام ندارند.
+- PR #675 CI Run `49792581565` موفق، اما Preview deploy/gate واقعی در آن Run اجرا نشده است.
+- PR #676 CI Run `49793395947` موفق بود، اما دو browser E2E job برای Sale و Wanted skipped شدند؛ Preview browser acceptance هنوز لازم است.
+- PR #619: بخش‌هایی از cache headers و transaction-type cache در Integration موجود است؛ شاخهٔ PR ۱۹ فایل و کد قدیمی‌تر دارد و در NewListingWizard/page با Integration اختلاف دارد. ادغام کلی ممنوع؛ فقط تفاوت مستقل و اثبات‌شده در صورت نیاز منتقل شود.
+- PR #668: شاخهٔ ۶۰-commit و ۲۴-file دارای پیاده‌سازی‌های قدیمی‌تر در listing/payment/wizard نسبت به Integration است؛ قابلیت‌های آن باید موردبه‌مورد تطبیق داده شوند. ادغام کلی ممنوع.
+- PR #340 یک PR حجیم برای انتقال Integration به Main است؛ فقط پس از درخواست تأیید sync از کارفرما و عبور از دروازهٔ بخش 6 قابل استفاده است. اختلاف‌های Electron/Mobile باید به‌عنوان platform divergence حفظ شوند.
