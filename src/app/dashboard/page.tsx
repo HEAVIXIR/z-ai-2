@@ -5,6 +5,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { toFa, faDate, formatCompactPrice } from "@/lib/format";
 import { generateRecommendations, REASON_LABEL_FA, type RecommendationReason } from "@/lib/recommendations";
 import { getUserRoleWithFallback } from "@/lib/authorization/role-shim";
+import { isAdmin } from "@/lib/authorization";
+import { getListingImagePolicy } from "@/lib/listing-image-policy";
 import EmailVerificationWarning from "./EmailVerificationWarning";
 import DashboardRecommendations from "./DashboardRecommendations";
 import DashboardNav from "@/components/dashboard/DashboardNav";
@@ -66,6 +68,35 @@ export default async function UserDashboardPage() {
   const roleLabel = ROLE_LABEL[role] ?? role;
   const statusLabel = STATUS_LABEL[user.status] ?? user.status;
   const daysLeft = daysRemaining(user.verificationDeadline);
+
+  // Subscription and quota summary is derived from persisted entitlement and
+  // monthly usage records. Never infer wallet funds from payment history.
+  const [quotaExempt, imagePolicy, subscription] = await Promise.all([
+    isAdmin(user.id),
+    getListingImagePolicy(user.id),
+    db.premiumSubscription.findUnique({
+      where: { userId: user.id },
+      select: { plan: true, status: true, startedAt: true, expiresAt: true },
+    }),
+  ]);
+  const dashboardNow = new Date();
+  const subscriptionIsActive = Boolean(
+    subscription &&
+    subscription.status === "ACTIVE" &&
+    subscription.plan.trim().toUpperCase() !== "BASIC" &&
+    (!subscription.expiresAt || subscription.expiresAt.getTime() > dashboardNow.getTime())
+  );
+  const dashboardPlanCode = subscriptionIsActive ? subscription!.plan.trim().toUpperCase() : "BASIC";
+  const dashboardPlanLabel = dashboardPlanCode === "PREMIUM" ? "پریمیوم" : dashboardPlanCode === "PRO" ? "پرو" : "رایگان";
+  const subscriptionDaysRemaining = subscriptionIsActive ? daysRemaining(subscription!.expiresAt) : null;
+  const quotaPeriodStart = new Date(Date.UTC(dashboardNow.getUTCFullYear(), dashboardNow.getUTCMonth(), 1));
+  const [ordinaryQuotaUsed, featuredQuotaUsed, purchasedFeaturedCredits] = await Promise.all([
+    db.listingQuotaUsage.count({ where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: "ORDINARY" } }),
+    db.listingQuotaUsage.count({ where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: "FEATURED" } }),
+    db.listingQuotaUsage.count({ where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: "FEATURED_PURCHASE" } }),
+  ]);
+  const ordinaryQuotaLimit = quotaExempt ? null : imagePolicy.monthlyOrdinaryListings;
+  const featuredQuotaLimit = quotaExempt ? null : imagePolicy.monthlyFeaturedListings + purchasedFeaturedCredits;
 
   // Pull the user's listings — most recent first, limited to 50.
   const listings = await db.listing.findMany({
@@ -201,6 +232,67 @@ export default async function UserDashboardPage() {
 
         {/* P2-24 — Personalized recommendations */}
         <DashboardRecommendations recommendations={recommendations} />
+
+        {/* Subscription and account credit summary */}
+        <section className="mb-8 grid grid-cols-1 gap-4 lg:grid-cols-2" aria-label="خلاصه اشتراک و اعتبار">
+          <div className="rounded-2xl border border-[#F58220]/25 bg-[#F58220]/[0.06] p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-black text-white">اشتراک و سهمیه آگهی</h2>
+                <p className="mt-1 text-xs text-white/50">وضعیت واقعی طرح و مصرف ماه جاری</p>
+              </div>
+              <span className="rounded-full border border-[#F58220]/30 bg-[#F58220]/10 px-3 py-1 text-xs font-bold text-[#F58220]">
+                {quotaExempt ? "مالک / مدیر" : dashboardPlanLabel}
+              </span>
+            </div>
+            {quotaExempt ? (
+              <p className="mt-4 text-sm font-bold text-emerald-300">دسترسی مالک و مدیر · سهمیه ثبت آگهی نامحدود</p>
+            ) : (
+              <>
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+                    <p className="text-[11px] text-white/45">آگهی عادی باقی‌مانده</p>
+                    <p className="mt-1 text-xl font-black text-white">{toFa(Math.max(0, (ordinaryQuotaLimit ?? 0) - ordinaryQuotaUsed))} <span className="text-xs font-medium text-white/40">از {toFa(ordinaryQuotaLimit ?? 0)}</span></p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-black/20 p-3">
+                    <p className="text-[11px] text-white/45">آگهی ویژه باقی‌مانده</p>
+                    <p className="mt-1 text-xl font-black text-white">{toFa(Math.max(0, (featuredQuotaLimit ?? 0) - featuredQuotaUsed))} <span className="text-xs font-medium text-white/40">از {toFa(featuredQuotaLimit ?? 0)}</span></p>
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-white/60">
+                  <span>{subscriptionIsActive ? "اعتبار اشتراک تا" : "طرح پایه · بدون اشتراک پولی فعال"}</span>
+                  <strong className="text-white">{subscriptionIsActive && subscription?.expiresAt ? faDate(subscription.expiresAt) : "—"}</strong>
+                </div>
+                {subscriptionIsActive && subscriptionDaysRemaining !== null && (
+                  <p className="mt-1 text-xs font-bold text-[#F58220]">
+                    {subscriptionDaysRemaining === 0 ? "اشتراک امروز به پایان می‌رسد" : toFa(subscriptionDaysRemaining) + " روز تا پایان اشتراک"}
+                  </p>
+                )}
+              </>
+            )}
+            <Link href="/plans" className="mt-4 inline-flex rounded-full border border-[#F58220]/40 px-4 py-2 text-xs font-bold text-[#F58220] hover:bg-[#F58220]/10">
+              مشاهده و مدیریت اشتراک
+            </Link>
+          </div>
+
+          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-black text-white">کیف پول و اعتبار تشویقی</h2>
+                <p className="mt-1 text-xs text-white/50">موجودی قابل شارژ و پاداش‌ها</p>
+              </div>
+              <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-300">در حال راه‌اندازی</span>
+            </div>
+            <p className="mt-4 text-sm font-bold text-white/80">موجودی کیف پول هنوز در سامانه مالی ثبت نمی‌شود.</p>
+            <p className="mt-2 text-xs leading-6 text-white/45">
+              برای جلوگیری از نمایش اعتبار غیرواقعی، تا زمان ایجاد دفترکل کیف پول، موجودی شارژ و پاداش در داشبورد اعلام نمی‌شود.
+            </p>
+            <Link href="/account/payments" className="mt-4 inline-flex rounded-full border border-white/15 px-4 py-2 text-xs font-bold text-white/70 hover:border-[#F58220]/40 hover:text-[#F58220]">
+              مشاهده پرداخت‌ها
+            </Link>
+          </div>
+        </section>
+
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           {/* Profile */}

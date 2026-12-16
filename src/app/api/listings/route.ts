@@ -350,6 +350,27 @@ export async function POST(req: Request) {
       );
     }
     listingCreateActorId = user.id;
+    // Every listing creator, including a free-plan user or ADMIN, must have
+    // a verified email and a registered mobile number. ADMIN bypasses only
+    // commercial quotas; it never bypasses identity requirements.
+    if (!user.emailVerified || !user.mobile?.trim()) {
+      return NextResponse.json(
+        {
+          error: "برای ثبت آگهی، ابتدا ایمیل خود را تأیید و شماره موبایل را در حساب ثبت کنید.",
+          code: "ACCOUNT_VERIFICATION_REQUIRED",
+          requirements: { emailVerified: true, mobileRegistered: true },
+          emailVerified: Boolean(user.emailVerified),
+          mobileRegistered: Boolean(user.mobile?.trim()),
+        },
+        { status: 403 },
+      );
+    }
+    if (user.status !== "ACTIVE") {
+      return NextResponse.json(
+        { error: "حساب کاربری شما فعال نیست و امکان ثبت آگهی ندارد.", code: "ACCOUNT_NOT_ACTIVE" },
+        { status: 403 },
+      );
+    }
     // The verified ADMIN role is the owner/operator entitlement. It bypasses
     // commercial listing quotas, never authentication, CSRF, or media safety.
     const isListingQuotaExempt = await isAdmin(user.id);

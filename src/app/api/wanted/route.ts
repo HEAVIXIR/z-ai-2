@@ -196,6 +196,33 @@ export async function POST(req: Request) {
         { status: 401 },
       );
     }
+    // Wanted requests are listings too: no guest, unverified-email, or
+    // mobile-less account may create one. ADMIN quota exemption is unrelated.
+    const actor = await db.user.findUnique({
+      where: { id: userId },
+      select: { emailVerified: true, mobile: true, status: true },
+    });
+    if (!actor) {
+      return NextResponse.json({ error: "حساب کاربری معتبر نیست.", code: "ACCOUNT_NOT_FOUND" }, { status: 401 });
+    }
+    if (!actor.emailVerified || !actor.mobile?.trim()) {
+      return NextResponse.json(
+        {
+          error: "برای ثبت درخواست، ابتدا ایمیل خود را تأیید و شماره موبایل را در حساب ثبت کنید.",
+          code: "ACCOUNT_VERIFICATION_REQUIRED",
+          requirements: { emailVerified: true, mobileRegistered: true },
+          emailVerified: Boolean(actor.emailVerified),
+          mobileRegistered: Boolean(actor.mobile?.trim()),
+        },
+        { status: 403 },
+      );
+    }
+    if (actor.status !== "ACTIVE") {
+      return NextResponse.json(
+        { error: "حساب کاربری شما فعال نیست و امکان ثبت درخواست ندارد.", code: "ACCOUNT_NOT_ACTIVE" },
+        { status: 403 },
+      );
+    }
 
     // P0-A: CSRF — state-changing mutation, must be origin-checked.
     if (!checkCsrf(req)) {
