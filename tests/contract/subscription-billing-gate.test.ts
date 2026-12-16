@@ -14,10 +14,11 @@ describe("subscription billing release gate", () => {
     expect(source).not.toContain("premiumSubscription.updateMany");
   });
 
-  it("rejects paid verification for legacy subscription payments in the direct API", () => {
+  it("limits legacy subscription settlement to validated manual payments in the direct API", () => {
     const source = read("src/app/api/payments/[id]/verify/route.ts");
     expect(source).toContain('status === "PAID" && before.type === "SUBSCRIPTION"');
-    expect(source).toContain("SubscriptionBillingUnavailableError");
+    expect(source).toContain('if (before.gateway !== "MANUAL")');
+    expect(source).toContain("Subscription payment snapshot is incomplete.");
     expect(source).not.toContain("tx.premiumSubscription.updateMany");
   });
 
@@ -31,9 +32,9 @@ describe("subscription billing release gate", () => {
   it("prevents a pending gateway callback from activating a subscription while checkout is disabled", () => {
     const source = read("src/app/api/payments/gateway/callback/route.ts");
     expect(source).toContain("SUBSCRIPTION_CHECKOUT_ENABLED");
-    expect(source).toContain("if (!SUBSCRIPTION_CHECKOUT_ENABLED) return fail()");
+    expect(source).toContain('if (payment.type === "SUBSCRIPTION" && !SUBSCRIPTION_CHECKOUT_ENABLED) return fail();');
     expect(source.indexOf('if (payment.status === "PAID") return success()')).toBeLessThan(
-      source.indexOf("if (!SUBSCRIPTION_CHECKOUT_ENABLED) return fail()"),
+      source.indexOf('if (payment.type === "SUBSCRIPTION" && !SUBSCRIPTION_CHECKOUT_ENABLED) return fail();'),
     );
     expect(source.indexOf("if (!SUBSCRIPTION_CHECKOUT_ENABLED) return fail()")).toBeLessThan(
       source.indexOf("await verifyPayment("),

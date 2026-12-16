@@ -4,6 +4,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/lib/authorization";
 import { checkCsrf } from "@/lib/csrf";
 import { trackError } from "@/lib/error-tracking";
+import { activateFeaturedListing } from "@/lib/featured-listing-payment";
+import { addSubscriptionPeriod } from "@/lib/subscription-period";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +16,6 @@ const MAX_REASON_LENGTH = 500;
 
 class PaymentNotFoundError extends Error {}
 class PaymentStateConflictError extends Error {}
-class SubscriptionBillingUnavailableError extends Error {}
 
 /**
  * POST /api/payments/[id]/verify
@@ -116,23 +117,94 @@ export async function POST(
           `Payment cannot transition from ${before.status}; only PENDING is eligible`,
         );
       }
-
-      if (status === "PAID" && before.type === "SUBSCRIPTION") {
-        throw new SubscriptionBillingUnavailableError(
-          "Subscription payment verification is unavailable until canonical billing and term snapshots are implemented",
+      if (before.type === "FEATURED_LISTING" && before.gateway !== "MANUAL") {
+        throw new PaymentStateConflictError(
+          "Only card-transfer featured listing payments can be manually reconciled.",
         );
       }
 
+      let subscriptionPlan: Awaited<ReturnType<typeof tx.subscriptionPlan.findUnique>> = null;
+      let subscriptionPeriod: "MONTHLY" | "YEARLY" | null = null;
+      if (status === "PAID" && before.type === "SUBSCRIPTION") {
+        if (before.gateway !== "MANUAL") {
+          throw new PaymentStateConflictError("Only card-transfer subscription payments can be manually reconciled.");
+        }
+        const [marker, planId, period] = (before.subscriptionId ?? "").split(":");
+        if (marker !== "PLAN" || !planId || !["MONTHLY", "YEARLY"].includes(period)) {
+          throw new PaymentStateConflictError("Subscription payment snapshot is incomplete.");
+        }
+        subscriptionPeriod = period as "MONTHLY" | "YEARLY";
+        subscriptionPlan = await tx.subscriptionPlan.findUnique({ where: { id: planId } });
+        const expectedAmount = subscriptionPeriod === "YEARLY"
+          ? subscriptionPlan?.priceYearly
+          : subscriptionPlan?.priceMonthly;
+        if (
+          !subscriptionPlan?.active ||
+          subscriptionPlan.code !== before.planCode ||
+          before.billingPeriod !== subscriptionPeriod ||
+          before.amount !== expectedAmount ||
+          before.currency !== "IRT" ||
+          subscriptionPlan.currency !== "IRT"
+        ) {
+          throw new PaymentStateConflictError("Subscription payment amount or plan snapshot does not match the active catalogue.");
+        }
+      }
+
+      const paidAt = status === "PAID" ? new Date() : null;
       const transition = await tx.payment.updateMany({
         where: { id, status: "PENDING" },
         data: {
           status,
-          ...(status === "PAID" ? { paidAt: new Date() } : {}),
+          ...(paidAt ? { paidAt } : {}),
           ...(trackingCode !== undefined ? { trackingCode } : {}),
         },
       });
       if (transition.count !== 1) {
         throw new PaymentStateConflictError("Payment was changed by another request");
+      }
+
+      if (status === "PAID" && before.type === "FEATURED_LISTING") {
+        await activateFeaturedListing(tx, before, paidAt ?? new Date());
+      }
+
+      if (status === "PAID" && before.type === "SUBSCRIPTION" && subscriptionPlan && subscriptionPeriod) {
+        const now = paidAt ?? new Date();
+        const current = await tx.premiumSubscription.findUnique({ where: { userId: before.userId } });
+        const canExtend = current?.status === "ACTIVE" && current.plan === subscriptionPlan.code &&
+          current.expiresAt !== null && current.expiresAt.getTime() > now.getTime();
+        const startsAt = canExtend ? current!.expiresAt! : now;
+        const anchorDay = canExtend ? current!.startedAt.getUTCDate() : now.getUTCDate();
+        const expiresAt = addSubscriptionPeriod(startsAt, subscriptionPeriod, anchorDay);
+        await tx.premiumSubscription.upsert({
+          where: { userId: before.userId },
+          create: {
+            userId: before.userId,
+            plan: subscriptionPlan.code,
+            status: "ACTIVE",
+            startedAt: now,
+            expiresAt,
+            featuredCredits: subscriptionPlan.featuredCredits,
+            analyticsAccess: subscriptionPlan.analyticsAccess,
+            aiAssistantAccess: subscriptionPlan.aiAssistantAccess,
+            priorityLeads: subscriptionPlan.priorityLeads,
+            companyPage: subscriptionPlan.companyPage,
+            amount: before.amount,
+            paymentRef: before.id,
+          },
+          update: {
+            plan: subscriptionPlan.code,
+            status: "ACTIVE",
+            startedAt: canExtend ? current!.startedAt : now,
+            expiresAt,
+            featuredCredits: subscriptionPlan.featuredCredits,
+            analyticsAccess: subscriptionPlan.analyticsAccess,
+            aiAssistantAccess: subscriptionPlan.aiAssistantAccess,
+            priorityLeads: subscriptionPlan.priorityLeads,
+            companyPage: subscriptionPlan.companyPage,
+            amount: before.amount,
+            paymentRef: before.id,
+          },
+        });
       }
 
       const after = await tx.payment.findUnique({ where: { id } });
@@ -179,10 +251,7 @@ export async function POST(
     if (err instanceof PaymentNotFoundError) {
       return NextResponse.json({ error: err.message }, { status: 404 });
     }
-    if (
-      err instanceof PaymentStateConflictError ||
-      err instanceof SubscriptionBillingUnavailableError
-    ) {
+    if (err instanceof PaymentStateConflictError) {
       return NextResponse.json({ error: err.message }, { status: 409 });
     }
     trackError(err, { endpoint: "POST /api/payments/[id]/verify", userId: user.id });

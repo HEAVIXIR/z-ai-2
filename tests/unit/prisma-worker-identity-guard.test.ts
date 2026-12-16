@@ -88,6 +88,45 @@ describe("Prisma Worker database identity guard", () => {
     expect(client.user.findMany).toHaveBeenCalledTimes(1);
   });
 
+  it("shares a successful identity proof across request-scoped clients for the same Worker database", async () => {
+    let identityQueries = 0;
+    const makeClient = () => ({
+      $queryRaw: vi.fn(async () => {
+        identityQueries += 1;
+        return [{ system_identifier: "shared-preview-id", database_oid: "515" }];
+      }),
+      user: {
+        findMany: vi.fn(() => lazyPrismaPromise(() => [{ id: "ok" }])),
+      },
+    });
+
+    const first = withIdentityGuard(makeClient(), "shared-preview-id", "515", "App", "unit-shared-app-515");
+    const second = withIdentityGuard(makeClient(), "shared-preview-id", "515", "App", "unit-shared-app-515");
+    await expect(Promise.all([first.user.findMany(), second.user.findMany()])).resolves.toEqual([
+      [{ id: "ok" }],
+      [{ id: "ok" }],
+    ]);
+    expect(identityQueries).toBe(1);
+  });
+
+  it("does not retain a failed shared identity proof for a later request client", async () => {
+    const failedClient = {
+      $queryRaw: vi.fn(async () => [{ system_identifier: "wrong-system", database_oid: "516" }]),
+      user: { findMany: vi.fn(() => lazyPrismaPromise(() => [{ id: "must-not-run" }])) },
+    };
+    const failed = withIdentityGuard(failedClient, "expected-system", "516", "App", "unit-failed-app-516");
+    await expect(failed.user.findMany()).rejects.toMatchObject({ name: "PreviewIdentityMismatchError" });
+
+    const healthyClient = {
+      $queryRaw: vi.fn(async () => [{ system_identifier: "expected-system", database_oid: "516" }]),
+      user: { findMany: vi.fn(() => lazyPrismaPromise(() => [{ id: "healthy" }])) },
+    };
+    const healthy = withIdentityGuard(healthyClient, "expected-system", "516", "App", "unit-failed-app-516");
+    await expect(healthy.user.findMany()).resolves.toEqual([{ id: "healthy" }]);
+    expect(failedClient.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(healthyClient.$queryRaw).toHaveBeenCalledTimes(1);
+  });
+
   it("blocks nested model queries after an identity mismatch and caches failure", async () => {
     let queryExecutions = 0;
     const client = {

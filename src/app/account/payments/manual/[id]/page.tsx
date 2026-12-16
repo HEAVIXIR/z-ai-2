@@ -7,7 +7,7 @@ import { ArrowRight, CheckCircle2, Copy, CreditCard, Loader2, UploadCloud } from
 
 type Payload = {
   ok: boolean;
-  payment: { id: string; listingId: string | null; amount: string; currency: string; status: string; planCode: string | null; billingPeriod: string | null; receiptUrl: string | null; receiptSubmittedAt: string | null; trackingCode: string | null; rejectionReason: string | null };
+  payment: { id: string; listingId: string | null; type: string; amount: string; currency: string; status: string; planCode: string | null; billingPeriod: string | null; receiptUrl: string | null; receiptSubmittedAt: string | null; trackingCode: string | null; rejectionReason: string | null };
   card: { number: string | null; holder: string | null } | null;
 };
 
@@ -53,8 +53,8 @@ export default function ManualPaymentPage() {
       <div className="mx-auto max-w-2xl space-y-5">
         <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm text-white/60"><ArrowRight className="h-4 w-4" /> داشبورد</Link>
         <section className="rounded-3xl border border-white/10 bg-[#111] p-6 sm:p-8">
-          <h1 className="text-2xl font-black">پرداخت اشتراک با کارت‌به‌کارت</h1>
-          <p className="mt-2 text-sm text-white/55">مبلغ واریزی باید دقیقاً با مبلغ زیر برابر باشد.</p>
+          <h1 className="text-2xl font-black">{data.payment.type === "FEATURED_LISTING" ? "ویژه‌سازی آگهی با کارت‌به‌کارت" : "پرداخت اشتراک با کارت‌به‌کارت"}</h1>
+          <p className="mt-2 text-sm text-white/55">{data.payment.type === "FEATURED_LISTING" ? "این پرداخت فقط برای ویژه‌سازی همین آگهی است؛ مبلغ واریزی باید دقیقاً با مبلغ زیر برابر باشد." : "مبلغ واریزی باید دقیقاً با مبلغ زیر برابر باشد."}</p>
           <div className="mt-6 rounded-2xl border border-orange-500/30 bg-orange-500/[0.06] p-5">
             <div className="text-xs text-white/50">مبلغ قابل پرداخت</div>
             <div className="mt-1 text-3xl font-black text-orange-300">{Number(data.payment.amount).toLocaleString("fa-IR")} تومان</div>
@@ -69,8 +69,8 @@ export default function ManualPaymentPage() {
               {data.payment.status === "FAILED" && data.payment.rejectionReason && <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">رسید قبلی رد شده است: {data.payment.rejectionReason} می‌توانید رسید اصلاح‌شده را دوباره ارسال کنید.</div>}
               {data.payment.receiptSubmittedAt && data.payment.status === "PENDING" && <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-200">رسید در تاریخ {new Date(data.payment.receiptSubmittedAt).toLocaleString("fa-IR")} ثبت شده و در انتظار بررسی مدیر است. در صورت نیاز می‌توانید رسید جدید ارسال کنید.</div>}
               <div><label className="mb-2 block text-xs text-white/60">شماره پیگیری بانکی (اختیاری)</label><input value={trackingCode} onChange={(e) => setTrackingCode(e.target.value)} className="h-11 w-full rounded-xl border border-white/10 bg-black/40 px-3 text-sm" /></div>
-              <div><label className="mb-2 block text-xs text-white/60">تصویر رسید پرداخت (JPG / PNG / WEBP، حداکثر ۵ مگابایت)</label><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] || null)} className="block w-full text-sm text-white/70 file:ml-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-white" /></div>
-              <button onClick={upload} disabled={!canUpload || uploading || !file} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-orange-500 font-bold disabled:opacity-40">{uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />} ثبت و ارسال رسید</button>
+              <div><label className="mb-2 block text-xs text-white/60">تصویر رسید پرداخت (JPG / PNG / WEBP، حداکثر ۵ مگابایت)</label><input data-testid="manual-payment-receipt-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] || null)} className="block w-full text-sm text-white/70 file:ml-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-white" /></div>
+              <button data-testid="manual-payment-receipt-submit" onClick={upload} disabled={!canUpload || uploading || !file} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-orange-500 font-bold disabled:opacity-40">{uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />} ثبت و ارسال رسید</button>
             </div>}
           {message && <p className="mt-4 text-sm text-emerald-300">{message}</p>}
           {error && <p className="mt-4 text-sm text-red-300">{error}</p>}

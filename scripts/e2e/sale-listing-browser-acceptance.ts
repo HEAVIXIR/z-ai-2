@@ -5,7 +5,7 @@
  * disposable PostgreSQL database. It drives visible Wizard Steps 1–8 through
  * real Chromium controls: SALE, canonical three-level CATALOG path, required
  * basic details, technical attributes, country/province/city, price, image
- * upload, review, and subscription selection. It then validates listing
+ * upload, review, and per-listing promotion selection. It then validates listing
  * persistence, B2 attachment, idempotency, quota accounting, moderation, and
  * public visibility through authenticated browser API requests.
  *
@@ -25,10 +25,18 @@ import { deleteAsset, getAsset } from "../../src/lib/media-service";
 
 /* ── Playwright type shims (avoids importing playwright at module level) ── */
 type PageLike = {
+  url(): string;
+  waitForLoadState(state?: string, options?: { timeout?: number }): Promise<void>;
   goto(url: string, options?: { waitUntil?: string }): Promise<{ status(): number } | null>;
+  reload(options?: { waitUntil?: string }): Promise<{ status(): number } | null>;
   waitForURL(url: string | RegExp | ((url: URL) => boolean), options?: { waitUntil?: string }): Promise<void>;
   click(selector: string): Promise<void>;
+  waitForResponse(
+    predicate: (response: { url(): string; request(): { method(): string } }) => boolean,
+    options?: { timeout?: number },
+  ): Promise<{ status(): number; url(): string }>;
   evaluate<Arg, Result>(fn: ((arg: Arg) => Result | Promise<Result>) | string, arg: Arg): Promise<Awaited<Result>>;
+  locator(selector: string): { waitFor(options?: { state?: "attached" | "detached" | "visible" | "hidden"; timeout?: number }): Promise<void> };
   setInputFiles(selector: string, files: Array<{ name: string; mimeType: string; buffer: Buffer }>): Promise<void>;
 };
 type APIResponseLike = { status(): number; headers(): Promise<Record<string, string>> };
@@ -289,6 +297,22 @@ async function runSaleWizardCategoryAndDetailsUi(
       }
     })()`, null);
     if (!detailsResult.ok) return detailsResult;
+
+    // Prove that a hard refresh does not discard the in-progress draft. The
+    // wizard is client-rendered state, so this explicitly checks the browser's
+    // tab-scoped recovery record and then verifies the title is restored.
+    const draftPersisted = await waitForStep(
+      "Step 3 draft saved before hard refresh",
+      '(() => { try { const raw = sessionStorage.getItem("heavix:listings:new:draft:v1"); if (!raw) return false; const draft = JSON.parse(raw); return Array.isArray(draft.categoryPath) && draft.categoryPath.length >= 3 && JSON.stringify(draft).includes(' + JSON.stringify(input.title) + '); } catch { return false; } })()',
+    );
+    if (!draftPersisted.ok) return draftPersisted;
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const restoredDraft = await waitForStep(
+      "Step 3 title and draft restored after hard refresh",
+      '!!Array.from(document.querySelectorAll("input")).find(input => input.placeholder?.startsWith("مثلاً: بیل مکانیکی") && input.value === ' + JSON.stringify(input.title) + ')',
+    );
+    if (!restoredDraft.ok) return restoredDraft;
+
     await page.click(nextButtonSelector);
 
     const step4 = await waitForStep("Step 4 technical attributes", 'document.body.innerText.includes("مشخصات تخصصی موضوع آگهی")');
@@ -304,7 +328,7 @@ async function runSaleWizardCategoryAndDetailsUi(
   }
 }
 
-/* ── Real browser coverage for location, media, review, and subscription steps ── */
+/* ── Real browser coverage for location, media, review, and per-listing promotion ── */
 async function runSaleWizardFinalStepsUi(
   page: PageLike,
   input: { countryName: string; provinceName: string; cityName: string; title: string; imageBytes: Buffer },
@@ -418,17 +442,36 @@ async function runSaleWizardFinalStepsUi(
     const advancefromStep7review = await clickEnabledNext("advance from Step 7 review");
     if (!advancefromStep7review.ok) return advancefromStep7review;
 
-    const step8 = await waitForText("انتخاب اشتراک و پرداخت");
+    const step8 = await waitForText("نوع نمایش آگهی");
     if (!step8.ok) return step8;
-    const planScript = "(async () => { const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 180; attempt++) { const buttons = Array.from(document.querySelectorAll('button')); const ready = buttons.some(button => button.textContent?.includes('پایه') && !button.disabled) && buttons.some(button => button.textContent?.includes('ثبت نهایی آگهی رایگان')); if (ready) return true; await pause(); } return false; })()";
+    const planScript = "(async () => { const pause = () => new Promise(resolve => window.setTimeout(resolve, 100)); for (let attempt = 0; attempt < 180; attempt++) { const body = document.body?.innerText ?? ''; const buttons = Array.from(document.querySelectorAll('button')); const ready = body.includes('آگهی پایه') && body.includes('ویژه‌سازی همین آگهی') && body.includes('۱۰۰٬۰۰۰') && body.includes('طرح فعلی حساب') && !body.includes('طرح‌های اشتراک هویکس') && !body.includes('اشتراک پریمیوم') && buttons.some(button => button.textContent?.includes('ثبت نهایی آگهی پایه') && !button.disabled); if (ready) return true; await pause(); } return false; })()";
     const planReady = await page.evaluate<null, boolean>(planScript, null);
     if (!planReady) {
       const body = await page.evaluate<null, string>("document.body.innerText.slice(-1200)", null);
-      return { ok: false, detail: "Step 8 did not render the active BASIC plan and final free-submit control; body=" + body };
+      return { ok: false, detail: "Step 8 did not render the subscription quota summary, one-off 100,000 Toman promotion, and final base-submit control; body=" + body };
     }
+
+    // Verify that selecting the one-off promotion loads both configured
+    // payment methods, then return to the free base option for the main flow.
+    await page.click('[data-testid="listing-promotion-featured"]');
+    const methodsReady = await page.evaluate<null, boolean>(`(async () => {
+      const pause = () => new Promise(resolve => window.setTimeout(resolve, 100));
+      for (let attempt = 0; attempt < 120; attempt++) {
+        const manual = document.querySelector('[data-testid="listing-payment-manual"]');
+        const zarinpal = document.querySelector('[data-testid="listing-payment-zarinpal"]');
+        if (manual instanceof HTMLButtonElement && zarinpal instanceof HTMLButtonElement && !manual.disabled && !zarinpal.disabled) return true;
+        await pause();
+      }
+      return false;
+    })()`, null);
+    if (!methodsReady) {
+      const body = await page.evaluate<null, string>("document.body.innerText.slice(-1200)", null);
+      return { ok: false, detail: "one-off promotion did not expose both configured payment methods; body=" + body };
+    }
+    await page.click('[data-testid="listing-promotion-base"]');
     return {
       ok: true,
-      detail: "Chromium completed visible wizard Steps 5–8: country/province/city, price, real image upload, review, and BASIC subscription/final-submit screen",
+      detail: "Chromium completed Steps 5–8, verified the 100,000 Toman per-listing promotion and both card-transfer/Zarinpal methods, then selected the free base listing",
       imageUrl: imageReady.imageUrl,
     };
   } catch (error) {
@@ -478,7 +521,7 @@ async function submitSaleWizardUi(page: PageLike): Promise<{
     for (let attempt = 0; attempt < 300; attempt++) {
       const body = document.body?.innerText ?? "";
       if (body.includes("آگهی شما ثبت شد!")) return { ok: true, detail: "actual Step 8 form submission reached the listing success screen" };
-      const error = body.match(/ثبت آگهی ناموفق بود[^\\n]*|ایجاد پرداخت اشتراک ناموفق بود[^\\n]*/);
+      const error = body.match(/ثبت آگهی ناموفق بود[^\\n]*|ایجاد پرداخت ویژه‌سازی ناموفق بود[^\\n]*/);
       if (error) return { ok: false, detail: "actual Step 8 submission showed an error: " + error[0] };
       await pause();
     }
@@ -531,7 +574,18 @@ async function main(): Promise<void> {
   const contexts: ContextLike[] = [];
   let listingId: string | null = null;
   let assetId: string | null = null;
+  const paymentIds: string[] = [];
+  const receiptAssetIds: string[] = [];
   let cleanupAdminId: string | null = null;
+  let createdAdminRoleAssignment: { userId: string; roleId: string } | null = null;
+  let originalPaymentSettings: {
+    manualPaymentEnabled: boolean;
+    manualPaymentCardNumber: string | null;
+    manualPaymentCardholder: string | null;
+    zarinpalEnabled: boolean;
+    zarinpalMerchantIdEncrypted: string | null;
+  } | null = null;
+  let paymentSettingsCreated = false;
   const runId = randomUUID();
   const listingTitle = `HEAVIX isolated SALE browser acceptance ${runId.slice(0, 8)}`;
   const createdFixtureIds: {
@@ -586,6 +640,49 @@ async function main(): Promise<void> {
   assert.ok(buyer && buyer.status === "ACTIVE", "active buyer fixture must exist (run seed-test-fixtures first)");
   assert.ok(admin && admin.status === "ACTIVE", "active CI admin fixture must exist");
   cleanupAdminId = admin.id;
+  // The admin layout intentionally authorizes only the canonical RBAC ADMIN
+  // role; a legacy User.role string or a permission-only fixture is not enough.
+  const canonicalAdminRole = await prisma.role.findUnique({ where: { key: "ADMIN" } });
+  assert.ok(canonicalAdminRole, "canonical ADMIN RBAC role must exist in the disposable database");
+  const existingAdminAssignment = await prisma.userRole.findUnique({
+    where: { userId_roleId: { userId: admin.id, roleId: canonicalAdminRole.id } },
+  });
+  if (!existingAdminAssignment) {
+    await prisma.userRole.create({ data: { userId: admin.id, roleId: canonicalAdminRole.id } });
+    createdAdminRoleAssignment = { userId: admin.id, roleId: canonicalAdminRole.id };
+  }
+
+  // Configure disposable payment capabilities so Chromium can exercise both
+  // card-transfer receipt submission and the isolated Zarinpal mock callback.
+  originalPaymentSettings = await prisma.siteSettings.findUnique({
+    where: { id: "main" },
+    select: {
+      manualPaymentEnabled: true,
+      manualPaymentCardNumber: true,
+      manualPaymentCardholder: true,
+      zarinpalEnabled: true,
+      zarinpalMerchantIdEncrypted: true,
+    },
+  });
+  paymentSettingsCreated = !originalPaymentSettings;
+  await prisma.siteSettings.upsert({
+    where: { id: "main" },
+    update: {
+      manualPaymentEnabled: true,
+      manualPaymentCardNumber: "6037990000000000",
+      manualPaymentCardholder: "HEAVIX E2E TEST",
+      zarinpalEnabled: true,
+      zarinpalMerchantIdEncrypted: "e2e-mock-merchant",
+    },
+    create: {
+      id: "main",
+      manualPaymentEnabled: true,
+      manualPaymentCardNumber: "6037990000000000",
+      manualPaymentCardholder: "HEAVIX E2E TEST",
+      zarinpalEnabled: true,
+      zarinpalMerchantIdEncrypted: "e2e-mock-merchant",
+    },
+  });
 
   // ── Create uniquely named location fixtures; cleanup removes only these rows ──
   const suffix = runId.slice(0, 8);
@@ -834,11 +931,84 @@ async function main(): Promise<void> {
     });
     assert.equal(listingCount, 1, "idempotent replay must not create a duplicate listing");
 
-    // ── 11. Verify quota usage was recorded exactly once ──
-    const quotaCount = await prisma.listingQuotaUsage.count({
-      where: { sellerId: buyer.id, listingId },
+    // ── 11. Exercise the one-time card-transfer promotion and receipt flow ──
+    const manualPayment = await browserFetch(buyerBrowser.page, {
+      path: "/api/payments/manual/featured/create",
+      method: "POST",
+      body: { listingId },
+      idempotencyKey: randomUUID(),
     });
-    assert.equal(quotaCount, 1, "exactly one quota usage record must exist for this listing");
+    assert.equal(manualPayment.status, 200, `manual featured payment creation failed: ${JSON.stringify(manualPayment.body)}`);
+    const manualPaymentId = String(manualPayment.body?.paymentId ?? "");
+    assert.ok(manualPaymentId, "manual featured payment must return a payment id");
+    paymentIds.push(manualPaymentId);
+    assert.equal(manualPayment.body?.amount, "100000", "manual featured payment amount must be server-fixed at 100,000 Toman");
+
+    const manualPageResponse = await buyerBrowser.page.goto(
+      `${baseUrl}/account/payments/manual/${encodeURIComponent(manualPaymentId)}`,
+      { waitUntil: "domcontentloaded" },
+    );
+    assert.ok(manualPageResponse && manualPageResponse.status() < 400, "manual featured payment page must load");
+    const manualPageReady = await buyerBrowser.page.evaluate<null, boolean>(`(async () => {
+      const pause = () => new Promise(resolve => window.setTimeout(resolve, 100));
+      for (let attempt = 0; attempt < 100; attempt++) {
+        const body = document.body?.innerText ?? "";
+        if (body.includes("ویژه‌سازی آگهی با کارت‌به‌کارت") && document.querySelector('[data-testid="manual-payment-receipt-file"]')) return true;
+        await pause();
+      }
+      return false;
+    })()`, null);
+    assert.equal(manualPageReady, true, "manual payment page must identify the listing promotion and expose receipt upload");
+
+    await buyerBrowser.page.setInputFiles('[data-testid="manual-payment-receipt-file"]', [{
+      name: "featured-payment-receipt.png",
+      mimeType: "image/png",
+      buffer: imageBytes,
+    }]);
+    await buyerBrowser.page.click('[data-testid="manual-payment-receipt-submit"]');
+    let receiptState: { receiptUrl: string | null; receiptSubmittedAt: Date | null; status: string } | null = null;
+    for (let attempt = 0; attempt < 80; attempt++) {
+      receiptState = await prisma.payment.findUnique({
+        where: { id: manualPaymentId },
+        select: { receiptUrl: true, receiptSubmittedAt: true, status: true },
+      });
+      if (receiptState?.receiptUrl && receiptState.receiptSubmittedAt) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.ok(receiptState?.receiptUrl && receiptState.receiptSubmittedAt, "card-transfer receipt must persist");
+    assert.equal(receiptState.status, "PENDING", "receipt submission must await admin verification");
+    const receiptPath = new URL(receiptState.receiptUrl, baseUrl).pathname;
+    const receiptMatch = new RegExp("^/api/media/([a-f0-9]{24})$").exec(receiptPath);
+    assert.ok(receiptMatch, `receipt must use a private canonical media URL: ${receiptState.receiptUrl}`);
+    receiptAssetIds.push(receiptMatch[1]);
+
+    const manualApproval = await browserFetch(adminBrowser.page, {
+      path: `/api/payments/${encodeURIComponent(manualPaymentId)}/verify`,
+      method: "POST",
+      body: { status: "PAID", reason: "E2E verified the uploaded card-transfer receipt" },
+    });
+    assert.equal(manualApproval.status, 200, `manual payment approval failed: ${JSON.stringify(manualApproval.body)}`);
+    const paidManual = await prisma.payment.findUnique({ where: { id: manualPaymentId } });
+    assert.equal(paidManual?.status, "PAID", "manual featured payment must transition to PAID");
+    const pendingFeaturedListing = await prisma.listing.findUnique({
+      where: { id: listingId },
+      select: { featured: true, featuredUntil: true, featuredSource: true, status: true },
+    });
+    assert.equal(pendingFeaturedListing?.featured, true, "verified manual payment must reserve the featured entitlement");
+    assert.equal(pendingFeaturedListing?.featuredUntil, null, "promotion clock must not run while moderation is pending");
+    assert.equal(pendingFeaturedListing?.featuredSource, "PURCHASE");
+
+    // ── 12. Verify the paid overage credit was granted and consumed exactly once ──
+    const quotaRows = await prisma.listingQuotaUsage.findMany({
+      where: { sellerId: buyer.id, listingId },
+      select: { quotaType: true },
+      orderBy: { quotaType: "asc" },
+    });
+    assert.deepEqual(
+      quotaRows.map((row) => row.quotaType),
+      ["FEATURED", "FEATURED_PURCHASE"],
+      "paid overage must create one purchased credit and consume it for this featured listing",
+    );
 
     // ── 12. Admin moderation: approve the listing ──
     const approved = await browserFetch(adminBrowser.page, {
@@ -850,6 +1020,9 @@ async function main(): Promise<void> {
     const published = await prisma.listing.findUnique({ where: { id: listingId } });
     assert.equal(published?.status, "PUBLISHED", "admin moderation must persist PUBLISHED status");
     assert.ok(published?.publishedAt, "published listing must have a publication timestamp");
+    assert.equal(published?.featured, true, "paid promotion must remain attached through moderation");
+    assert.equal(published?.featuredSource, "PURCHASE");
+    assert.ok(published?.featuredUntil && published.featuredUntil.getTime() > Date.now(), "one-month promotion clock must start when the listing is published");
 
     // ── 13. Verify the admin edit page renders the saved listing ──
     const editPageResponse = await adminBrowser.page.goto(
@@ -857,6 +1030,25 @@ async function main(): Promise<void> {
       { waitUntil: "domcontentloaded" },
     );
     assert.ok(editPageResponse && editPageResponse.status() < 400, "admin listing edit route must respond successfully");
+    const editFormReady = await adminBrowser.page.evaluate<null, boolean>(
+      `(async () => {
+        const deadline = Date.now() + 15000;
+        while (Date.now() < deadline) {
+          const body = document.body?.innerText ?? "";
+          const titleControl = document.querySelector('[data-testid="listing-edit-title"]');
+          const firstStep = document.querySelector('[data-testid="listing-edit-step-1"]');
+          if (body.includes("ویرایش آگهی") && titleControl && firstStep) return true;
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        return false;
+      })()`,
+      null,
+    );
+    assert.equal(
+      editFormReady,
+      true,
+      `admin edit form did not hydrate after route load; url=${adminBrowser.page.url()}; body=${await adminBrowser.page.evaluate<null, string>("document.body?.innerText ?? ''", null)}`,
+    );
     const editPageState = await adminBrowser.page.evaluate<null, { body: string; titleValue: string | null }>(
       `(() => {
         const expectedTitle = ${JSON.stringify(listingTitle)};
@@ -870,6 +1062,117 @@ async function main(): Promise<void> {
     assert.ok(editPageState.body.includes("ویرایش آگهی"), `admin edit page did not render its form: ${editPageState.body}`);
     assert.equal(editPageState.titleValue, listingTitle, "admin edit form must load the persisted listing title");
 
+    // The edit experience must expose the same eight-step structure, with
+    // existing values prefilled and previously empty fields available to add.
+    const editStepCount = await adminBrowser.page.evaluate<null, number>(
+      'document.querySelectorAll(\'[data-testid^="listing-edit-step-"]\').length',
+      null,
+    );
+    assert.equal(editStepCount, 8, "admin edit must expose all eight wizard steps");
+    // DOMContentLoaded can precede React hydration in the local Next.js
+    // acceptance server. Retry real button clicks until React acknowledges
+    // the selected step; do not mistake server-rendered hidden markup for a
+    // working interactive editor.
+    const activateEditStep = async (stepNumber: number) => {
+      const button = adminBrowser.page.locator(`[data-testid="listing-edit-step-${stepNumber}"]`);
+      const active = adminBrowser.page.locator(`[data-testid="listing-edit-step-${stepNumber}"][aria-current="step"]`);
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        await button.click({ timeout: 3000 }).catch(() => undefined);
+        try {
+          await active.waitFor({ state: "visible", timeout: 1000 });
+          return;
+        } catch {
+          // React may not have hydrated yet; retry after Playwright's actionability wait.
+        }
+      }
+      throw new Error(`Admin editor Step ${stepNumber} did not become active after hydration retries`);
+    };
+    await activateEditStep(3);
+    const editFieldsReady = await adminBrowser.page.evaluate<null, { title: string | null; shortDesc: string | null }>(
+      `(() => ({
+        title: document.querySelector('[data-testid="listing-edit-title"]')?.value ?? null,
+        shortDesc: document.querySelector('[data-testid="listing-edit-short-desc"]')?.value ?? null,
+      }))()`,
+      null,
+    );
+    assert.equal(editFieldsReady.title, listingTitle, "edit Step 3 must preload the listing title");
+    const addedShortDesc = "توضیح تکمیلی ویرایش آزمایشی";
+    const shortDescFilled = await adminBrowser.page.evaluate<string, boolean>((value) => {
+      const input = document.querySelector('[data-testid="listing-edit-short-desc"]') as HTMLInputElement | null;
+      if (!input) return false;
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      return input.value === value;
+    }, addedShortDesc);
+    assert.equal(shortDescFilled, true, "an empty optional edit field must accept newly entered data");
+    await activateEditStep(8);
+    const editSaveButton = adminBrowser.page.locator('[data-testid="listing-edit-save"]');
+    await editSaveButton.waitFor({ state: "visible", timeout: 10000 });
+    // Assert the actual save contract, not a transient React toast. The
+    // editor may be reloaded by Next.js while the PATCH is in flight, which
+    // can discard the toast before Playwright observes it. Waiting for the
+    // matching response proves the request completed; the database assertion
+    // below proves the changed value was committed.
+    const saveResponsePromise = adminBrowser.page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === `/api/admin/listings/${listingId}` &&
+        response.request().method() === "PATCH",
+      { timeout: 15000 },
+    );
+    await editSaveButton.click();
+    const saveResponse = await saveResponsePromise;
+    assert.equal(saveResponse.status(), 200, "admin listing edit PATCH must succeed");
+    const editedListing = await prisma.listing.findUnique({ where: { id: listingId }, select: { shortDesc: true } });
+    assert.equal(editedListing?.shortDesc, addedShortDesc, "the newly added optional field must persist on the existing listing");
+
+    // ── Verify Zarinpal mock checkout and paid promotion extension ──
+    const beforeZarinpal = await prisma.listing.findUnique({
+      where: { id: listingId },
+      select: { featuredUntil: true, featured: true },
+    });
+    assert.equal(beforeZarinpal?.featured, true);
+    assert.ok(beforeZarinpal?.featuredUntil, "published listing must already have an active promotion period");
+    // Switch the disposable test settings to the server-side mock provider.
+    // The UI availability assertion above already proved both methods render;
+    // no real merchant credential or live payment is used by this callback test.
+    await prisma.siteSettings.update({
+      where: { id: "main" },
+      data: { zarinpalEnabled: false, zarinpalMerchantIdEncrypted: null },
+    });
+    const zarinpalPayment = await browserFetch(buyerBrowser.page, {
+      path: "/api/payments/featured/create",
+      method: "POST",
+      body: { listingId },
+      idempotencyKey: randomUUID(),
+    });
+    assert.equal(zarinpalPayment.status, 200, `Zarinpal featured checkout creation failed: ${JSON.stringify(zarinpalPayment.body)}`);
+    const zarinpalPaymentId = String(zarinpalPayment.body?.paymentId ?? "");
+    const zarinpalGatewayUrl = String(zarinpalPayment.body?.gatewayUrl ?? "");
+    assert.ok(zarinpalPaymentId && zarinpalGatewayUrl, "Zarinpal checkout must return a payment id and gateway URL");
+    paymentIds.push(zarinpalPaymentId);
+    const gatewayResponse = await buyerBrowser.page.goto(zarinpalGatewayUrl, { waitUntil: "domcontentloaded" });
+    assert.ok(gatewayResponse && gatewayResponse.status() < 400, "isolated Zarinpal callback must complete successfully");
+    let zarinpalStatus: { status: string; trackingCode: string | null } | null = null;
+    for (let attempt = 0; attempt < 80; attempt++) {
+      zarinpalStatus = await prisma.payment.findUnique({
+        where: { id: zarinpalPaymentId },
+        select: { status: true, trackingCode: true },
+      });
+      if (zarinpalStatus?.status === "PAID") break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.equal(zarinpalStatus?.status, "PAID", "Zarinpal mock callback must settle the payment");
+    assert.ok(zarinpalStatus?.trackingCode, "settled Zarinpal payment must retain provider reference");
+    const afterZarinpal = await prisma.listing.findUnique({ where: { id: listingId }, select: { featured: true, featuredUntil: true } });
+    assert.equal(afterZarinpal?.featured, true);
+    assert.ok(
+      afterZarinpal?.featuredUntil && beforeZarinpal.featuredUntil &&
+      afterZarinpal.featuredUntil.getTime() > beforeZarinpal.featuredUntil.getTime(),
+      "a second paid promotion must extend the existing featured period",
+    );
+
     // Verify published listing IS visible to anonymous users.
     const publicListAfter = await browserFetch(publicBrowser.page, { path: "/api/listings?limit=100" });
     assert.equal(publicListAfter.status, 200, "anonymous public feed must remain available after moderation");
@@ -882,7 +1185,7 @@ async function main(): Promise<void> {
       database: "disposable PostgreSQL *_test",
       storage: "isolated Backblaze B2 bucket/prefix",
       checks: [
-        "real Chromium SALE wizard: visible Steps 1–8, including location cascade, price, image upload, review, and BASIC subscription",
+        "real Chromium SALE wizard: visible Steps 1–8, including location cascade, price, image upload, review, and one-off listing promotion choice",
         "authenticated private B2 staging upload",
         "POST /api/listings with SALE + CATALOG category + price + image",
         "Listing row persisted with correct status (PENDING), type (SALE), seller, category, price",
@@ -973,6 +1276,25 @@ async function main(): Promise<void> {
     }
     if (createdSessionHashes.length > 0) {
       await attemptCleanup("session cleanup", () => prisma.session.deleteMany({ where: { token: { in: createdSessionHashes } } }));
+    }
+    if (createdAdminRoleAssignment) {
+      await attemptCleanup("temporary canonical ADMIN role assignment cleanup", () =>
+        prisma.userRole.deleteMany({
+          where: {
+            userId: createdAdminRoleAssignment!.userId,
+            roleId: createdAdminRoleAssignment!.roleId,
+          },
+        }),
+      );
+    }
+    if (originalPaymentSettings) {
+      await attemptCleanup("restore payment settings", () =>
+        prisma.siteSettings.update({ where: { id: "main" }, data: originalPaymentSettings! }),
+      );
+    } else if (paymentSettingsCreated) {
+      await attemptCleanup("remove temporary payment settings", () =>
+        prisma.siteSettings.deleteMany({ where: { id: "main" } }),
+      );
     }
 
     // Keep taxonomy/location fixtures if the listing graph was retained after

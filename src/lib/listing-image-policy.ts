@@ -15,7 +15,7 @@ export async function getListingImagePolicy(userId: string): Promise<ListingImag
   const now = new Date();
   const subscription = await db.premiumSubscription.findUnique({
     where: { userId },
-    select: { plan: true, status: true, expiresAt: true },
+    select: { plan: true, status: true, expiresAt: true, featuredCredits: true },
   });
 
   const isBasicEntitlement =
@@ -32,6 +32,7 @@ export async function getListingImagePolicy(userId: string): Promise<ListingImag
     if (!basicPlan?.active) return FREE_LISTING_IMAGE_POLICY;
     return {
       ...FREE_LISTING_IMAGE_POLICY,
+      planCode: "BASIC",
       monthlyOrdinaryListings: Math.max(0, Number(basicPlan.monthlyOrdinaryListings)),
       monthlyFeaturedListings: Math.max(0, Number(basicPlan.featuredCredits)),
     };
@@ -61,11 +62,14 @@ export async function getListingImagePolicy(userId: string): Promise<ListingImag
 
   return {
     ...tierPolicy,
+    planCode,
     maxListings: tierPolicy.maxListings,
     maxImages: configuredMaxImages > 0
       ? Math.min(configuredMaxImages, tierPolicy.maxImages)
       : tierPolicy.maxImages,
     monthlyOrdinaryListings: Math.max(0, Number(plan?.monthlyOrdinaryListings ?? 0)),
-    monthlyFeaturedListings: Math.max(0, Number(plan?.featuredCredits ?? 0)),
+    // The active subscription stores the entitlement snapshot purchased by
+    // the seller; later catalogue edits must not silently change its credits.
+    monthlyFeaturedListings: Math.max(0, Number(subscription.featuredCredits ?? plan?.featuredCredits ?? 0)),
   };
 }

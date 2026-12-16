@@ -59,6 +59,15 @@ export class PreviewIdentityMismatchError extends Error {
 }
 
 /**
+ * Successful database identity proofs are shared briefly per Worker isolate.
+ * Worker bindings are immutable for a deployed version; this avoids repeating
+ * a bootstrap SQL query for every request-scoped Prisma client. Transaction
+ * clients remain independently guarded.
+ */
+const SHARED_IDENTITY_CACHE_TTL_MS = 15_000;
+const sharedIdentityChecks = new Map<string, { verifiedAt: number; promise: Promise<void> }>();
+
+/**
  * Wraps a PrismaClient in a Proxy that verifies database identity before
  * the FIRST query. If the identity check fails, all subsequent queries
  * also throw (the check result is cached as a failed promise).
@@ -68,59 +77,74 @@ export function withIdentityGuard<TClient extends object>(
   expectedSystemIdentifier: string,
   expectedDatabaseOid: string,
   label: string,
+  identityCacheKey?: string,
 ): TClient {
   let identityCheckPromise: Promise<void> | null = null;
   const delegateProxyCache = new WeakMap<object, object>();
   const identitySql =
     "SELECT (SELECT system_identifier::text FROM pg_control_system()) AS system_identifier, (SELECT oid::text FROM pg_database WHERE datname = current_database()) AS database_oid";
 
-  const ensureIdentity = (): Promise<void> => {
-    if (!identityCheckPromise) {
-      identityCheckPromise = (async () => {
-        const rawMethod = Reflect.get(client, "$queryRaw", client) as
-          | ((strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>)
-          | undefined;
-        if (typeof rawMethod !== "function") {
-          throw new Error(label + ": $queryRaw not available on client — cannot verify identity");
-        }
-
-        // Prisma's tagged-template API expects a TemplateStringsArray with
-        // its raw member. Invoke the underlying client directly so this
-        // bootstrap query does not recursively enter the guard.
-        const strings = Object.assign([identitySql], {
-          raw: [identitySql],
-        }) as unknown as TemplateStringsArray;
-        const rows = await withSingleDatabaseIdentityRetry(
-          () => Reflect.apply(rawMethod, client, [strings]) as Promise<
-            Array<{ system_identifier: string; database_oid: string }> | undefined
-          >,
-          (error) => {
-            const errorCode = getDatabaseIdentityErrorCode(error);
-            console.warn("[db-identity] transient identity query failure; retrying once", {
-              database: label,
-              errorName: error instanceof Error ? error.name : "UnknownError",
-              ...(errorCode ? { errorCode } : {}),
-            });
-          },
-        );
-        const actual = rows?.[0]?.system_identifier ?? "";
-        const actualOid = rows?.[0]?.database_oid ?? "";
-        if (actual !== expectedSystemIdentifier || actualOid !== expectedDatabaseOid) {
-          // Do not log either system identifier or the expected OID. The two
-          // booleans plus actual database OID are enough to locate a wrong
-          // cluster vs. wrong database without disclosing connection secrets.
-          console.error("[db-identity] Preview database identity mismatch", {
-            database: label,
-            systemIdentifierMatches: actual === expectedSystemIdentifier,
-            databaseOidMatches: actualOid === expectedDatabaseOid,
-            actualDatabaseOid: actualOid || null,
-          });
-          throw new PreviewIdentityMismatchError(
-            actual, expectedSystemIdentifier, actualOid, expectedDatabaseOid, label,
-          );
-        }
-      })();
+  const runIdentityCheck = async (): Promise<void> => {
+    const rawMethod = Reflect.get(client, "$queryRaw", client) as
+      | ((strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>)
+      | undefined;
+    if (typeof rawMethod !== "function") {
+      throw new Error(label + ": $queryRaw not available on client — cannot verify identity");
     }
+
+    // Prisma's tagged-template API expects a TemplateStringsArray with its
+    // raw member. Invoke the underlying client directly to avoid recursion.
+    const strings = Object.assign([identitySql], { raw: [identitySql] }) as unknown as TemplateStringsArray;
+    const rows = await withSingleDatabaseIdentityRetry(
+      () => Reflect.apply(rawMethod, client, [strings]) as Promise<
+        Array<{ system_identifier: string; database_oid: string }> | undefined
+      >,
+      (error) => {
+        const errorCode = getDatabaseIdentityErrorCode(error);
+        console.warn("[db-identity] transient identity query failure; retrying once", {
+          database: label,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+          ...(errorCode ? { errorCode } : {}),
+        });
+      },
+    );
+    const actual = rows?.[0]?.system_identifier ?? "";
+    const actualOid = rows?.[0]?.database_oid ?? "";
+    if (actual !== expectedSystemIdentifier || actualOid !== expectedDatabaseOid) {
+      console.error("[db-identity] Preview database identity mismatch", {
+        database: label,
+        systemIdentifierMatches: actual === expectedSystemIdentifier,
+        databaseOidMatches: actualOid === expectedDatabaseOid,
+        actualDatabaseOid: actualOid || null,
+      });
+      throw new PreviewIdentityMismatchError(
+        actual, expectedSystemIdentifier, actualOid, expectedDatabaseOid, label,
+      );
+    }
+  };
+
+  const ensureIdentity = (): Promise<void> => {
+    if (identityCheckPromise) return identityCheckPromise;
+    if (!identityCacheKey) {
+      identityCheckPromise = runIdentityCheck();
+      return identityCheckPromise;
+    }
+
+    const now = Date.now();
+    const cached = sharedIdentityChecks.get(identityCacheKey);
+    if (cached && now - cached.verifiedAt < SHARED_IDENTITY_CACHE_TTL_MS) {
+      identityCheckPromise = cached.promise;
+      return identityCheckPromise;
+    }
+
+    const promise = runIdentityCheck();
+    identityCheckPromise = promise;
+    sharedIdentityChecks.set(identityCacheKey, { verifiedAt: now, promise });
+    void promise.catch(() => {
+      if (sharedIdentityChecks.get(identityCacheKey)?.promise === promise) {
+        sharedIdentityChecks.delete(identityCacheKey);
+      }
+    });
     return identityCheckPromise;
   };
 
@@ -283,7 +307,10 @@ export function createAppWorkerClientResolver() {
         adapter: new PrismaPostgresAdapter({ connectionString }),
         log: ["error", "warn"],
       });
-      return withIdentityGuard(client, EXPECTED_APP_SYSTEM_IDENTIFIER, expectedDatabaseOid, "App");
+      return withIdentityGuard(
+        client, EXPECTED_APP_SYSTEM_IDENTIFIER, expectedDatabaseOid, "App",
+        `app:${EXPECTED_APP_SYSTEM_IDENTIFIER}:${expectedDatabaseOid}`,
+      );
     },
   );
 }
@@ -300,7 +327,10 @@ export function createStoreWorkerClientResolver() {
         adapter: new PrismaPostgresAdapter({ connectionString }),
         log: ["error", "warn"],
       });
-      return withIdentityGuard(client, EXPECTED_STORE_SYSTEM_IDENTIFIER, expectedDatabaseOid, "Store");
+      return withIdentityGuard(
+        client, EXPECTED_STORE_SYSTEM_IDENTIFIER, expectedDatabaseOid, "Store",
+        `store:${EXPECTED_STORE_SYSTEM_IDENTIFIER}:${expectedDatabaseOid}`,
+      );
     },
   );
 }

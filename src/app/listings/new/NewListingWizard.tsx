@@ -15,11 +15,10 @@ import AttributeFields, {
   validateAttributeFields,
   getCachedAttributes,
 } from "@/components/listings/AttributeFields";
-import { toFa, toEnDigits } from "@/lib/format";
+import { toFa, toEnDigits, formatFullPrice } from "@/lib/format";
 import { isRequestTransactionType, minImagesForTransactionType } from "@/lib/transaction-type-routing";
 import { BRAND_STATUS_LABELS } from "@/lib/brand-labels";
 import type { ListingTaxonomyPayload } from "@/lib/listing-taxonomy";
-import { reconcileTransactionTypesFromResponse } from "@/lib/transaction-type-reconciliation";
 import {
   ArrowRight,
   ArrowLeft,
@@ -86,8 +85,11 @@ const STEP_LABELS = [
   "موقعیت",
   "جزئیات",
   "تکمیل",
-  "اشتراک و پرداخت",
+  "ویژه‌سازی آگهی",
 ];
+
+const LISTING_DRAFT_STORAGE_KEY = "heavix:listings:new:draft:v1";
+const LISTING_DRAFT_TTL_MS = 12 * 60 * 60 * 1000;
 
 // Hard-coded rental periods (used when transactionType === RENT)
 const RENTAL_PERIODS = [
@@ -140,92 +142,32 @@ export default function NewListingWizard({
   initialCategoryId?: string;
 }) {
   const [step, setStep] = useState(initialStep);
-  const [subscriptionPlans, setSubscriptionPlans] = useState<Array<{ id: string; code: string; nameFa: string; description: string | null; priceMonthly: string; priceYearly: string | null; currency: string; featuresJson: string | null; monthlyOrdinaryListings: number; featuredCredits: number; maxListings: number; popular: boolean }>>([]);
-  const [plansLoading, setPlansLoading] = useState(false);
-  const [plansLoaded, setPlansLoaded] = useState(false);
+  const [listingQuota, setListingQuota] = useState<{
+    isQuotaExempt?: boolean; planCode: string;
+    quotas: {
+      ordinary: { limit: number; used: number; remaining: number };
+      featured: { baseLimit: number; purchasedCredits: number; limit: number; used: number; remaining: number; durationMonths: number };
+    };
+  } | null>(null);
+  const [quotaLoading, setQuotaLoading] = useState(false);
+  const [quotaError, setQuotaError] = useState<string | null>(null);
+  const [quotaRetryKey, setQuotaRetryKey] = useState(0);
   const [paymentOptionsLoaded, setPaymentOptionsLoaded] = useState(false);
-  const [plansError, setPlansError] = useState<string | null>(null);
-  const [subscriptionCheckoutEnabled, setSubscriptionCheckoutEnabled] = useState(false);
+  const [paymentOptionsLoading, setPaymentOptionsLoading] = useState(false);
+  const [paymentOptionsError, setPaymentOptionsError] = useState<string | null>(null);
+  const [paymentOptionsRetryKey, setPaymentOptionsRetryKey] = useState(0);
   const [manualPaymentAvailable, setManualPaymentAvailable] = useState(false);
   const [zarinpalAvailable, setZarinpalAvailable] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"MANUAL" | "ZARINPAL">("MANUAL");
-  const [selectedPlanCode, setSelectedPlanCode] = useState("BASIC");
   const [sellIn7DaysOptIn, setSellIn7DaysOptIn] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
-  const [listingQuota, setListingQuota] = useState<{ isQuotaExempt?: boolean; quotas: { ordinary: { limit: number; used: number; remaining: number }; featured: { limit: number; used: number; remaining: number; durationMonths: number } } } | null>(null);
-  const [quotaLoading, setQuotaLoading] = useState(true);
-  const [quotaLoadError, setQuotaLoadError] = useState<string | null>(null);
-  const [quotaRetryKey, setQuotaRetryKey] = useState(0);
   const [featuredListing, setFeaturedListing] = useState(false);
-  const [billingPeriod, setBillingPeriod] = useState<"MONTHLY" | "YEARLY">("MONTHLY");
   const [transactionType, setTransactionType] = useState<string>(initialTransactionType);
   useEffect(() => {
-    let active = true;
-    if (!transactionType) {
-      setListingQuota(null);
-      setQuotaLoadError(null);
-      setQuotaLoading(false);
-      return () => { active = false; };
-    }
-    const demandOnly = transactionType === "WANTED" || transactionType === "SERVICE_REQUEST";
-    if (demandOnly) {
-      setListingQuota(null);
-      setQuotaLoadError(null);
-      setQuotaLoading(false);
+    if (transactionType === "WANTED" || transactionType === "SERVICE_REQUEST") {
       setFeaturedListing(false);
-      setSelectedPlanCode("BASIC");
-      setSubscriptionCheckoutEnabled(false);
-      return () => { active = false; };
     }
-
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 8_000);
-    setQuotaLoading(true);
-    setQuotaLoadError(null);
-    fetch("/api/listings/quota", { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok || !payload?.success) {
-          const error = new Error(typeof payload?.error === "string" ? payload.error : "دریافت سهمیه آگهی‌ها ناموفق بود.");
-          (error as Error & { code?: string }).code = typeof payload?.code === "string" ? payload.code : undefined;
-          throw error;
-        }
-        return payload;
-      })
-      .then((payload) => {
-        if (!active) return;
-        setListingQuota(payload);
-        if (payload.isQuotaExempt === true) {
-          setSubscriptionCheckoutEnabled(true);
-          setSelectedPlanCode("PREMIUM");
-        }
-        setQuotaLoadError(null);
-        if (payload.quotas?.featured?.remaining <= 0) setFeaturedListing(false);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setListingQuota(null);
-        const code = error instanceof Error ? (error as Error & { code?: string }).code : undefined;
-        setQuotaLoadError(
-          code === "LISTING_QUOTA_SCHEMA_UNAVAILABLE"
-            ? "زیرساخت سهمیه‌بندی آگهی هنوز در این محیط همگام نشده است؛ ثبت آگهی عرضه تا آماده‌شدن دیتابیس متوقف می‌شود."
-            : error instanceof Error && error.name === "AbortError"
-              ? "دریافت سهمیه بیش از حد طول کشید. دوباره تلاش کنید."
-              : error instanceof Error
-                ? error.message
-                : "دریافت سهمیه آگهی‌ها ناموفق بود.",
-        );
-      })
-      .finally(() => {
-        window.clearTimeout(timeoutId);
-        if (active) setQuotaLoading(false);
-      });
-    return () => {
-      active = false;
-      window.clearTimeout(timeoutId);
-      controller.abort();
-    };
-  }, [transactionType, quotaRetryKey]);
+  }, [transactionType]);
   const [submitted, setSubmitted] = useState(false);
   // P0-B: capture the created listing/request id + slug so the success
   // screen can link to it (previously discarded when mediaStatus !== PENDING).
@@ -359,56 +301,113 @@ export default function NewListingWizard({
   const [brandOpen, setBrandOpen] = useState(false);
   const brandAbort = useRef<AbortController | null>(null);
   const brandWrapRef = useRef<HTMLDivElement>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const paymentIdempotencyKeyRef = useRef<string | null>(null);
+  const [draftHydrated, setDraftHydrated] = useState(false);
 
-
-  // Load transaction types independently from category/service taxonomy.
-  // Both requests start together; a slow category query must never hold Step 1.
-  //
-  // SSR data (from DB or the canonical seed in page.tsx) is used for the first
-  // paint so Step 1 is never blocked on a DB round-trip. After hydration, a
-  // non-blocking background reconciliation fetch ensures admin deactivations
-  // are respected: if the DB says a canonical type is inactive, it is silently
-  // removed from the picker. The picker never shows a loading state during
-  // this fetch because `transactionTypes` is already initialised from SSR data.
-  // On explicit retry (taxonomyRetryKey > 0), clear the current types to show
-  // the loading state while the fetch is in flight.
+  // Restore an in-progress listing after refresh, including uploaded B2 asset
+  // references and the idempotency keys used by the last submission attempt.
+  // Session storage keeps the draft local to this tab and avoids persisting
+  // seller contact details beyond the browser session.
   useEffect(() => {
-    let alive = true;
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10_000);
-    if (taxonomyRetryKey > 0) setTransactionTypes(null);
-    (async () => {
-      try {
-        const res = await fetch("/api/transaction-types", {
-          cache: "default",
-          signal: controller.signal,
-        });
-        if (!alive) return;
-        // Delegate the authoritative-vs-preserve decision to the extracted
-        // pure function so the wizard and the unit tests share a single
-        // source of truth. A valid empty array (types: []) is authoritative
-        // and clears the SSR seed; only transport/HTTP/malformed failures
-        // preserve the seed.
-        const data = res.ok ? await res.json().catch(() => null) : null;
-        // The effect may have been cleaned up while the response body was read.
-        if (!alive) return;
-        const result = reconcileTransactionTypesFromResponse(
-          data !== null ? { ok: res.ok, data } : null,
-        );
-        if (result.authoritative) {
-          setTransactionTypes(result.types);
+    try {
+      const raw = window.sessionStorage.getItem(LISTING_DRAFT_STORAGE_KEY);
+      if (raw) {
+        const draft = JSON.parse(raw) as Record<string, unknown>;
+        const savedAt = typeof draft.savedAt === "number" ? draft.savedAt : 0;
+        const matchesRequestedType = !initialTransactionType || draft.transactionType === initialTransactionType;
+        const canResume = initialStep === 1 && !initialTransactionType || matchesRequestedType;
+        if (draft.version === 1 && canResume && savedAt > 0 && Date.now() - savedAt <= LISTING_DRAFT_TTL_MS) {
+          if (typeof draft.step === "number" && Number.isInteger(draft.step)) setStep(Math.min(8, Math.max(initialStep, draft.step)));
+          if (typeof draft.transactionType === "string") setTransactionType(draft.transactionType);
+          if (draft.wanted && typeof draft.wanted === "object") setWanted((current) => ({ ...current, ...(draft.wanted as Partial<typeof current>) }));
+          if (typeof draft.categoryId === "string") setCategoryId(draft.categoryId);
+          if (Array.isArray(draft.categoryPath)) setCategoryPath(draft.categoryPath as CategoryPathItem[]);
+          if (draft.attributes && typeof draft.attributes === "object") setAttributes(draft.attributes as AttributeValue);
+          if (typeof draft.brandId === "string") setBrandId(draft.brandId);
+          if (typeof draft.brandQuery === "string") setBrandQuery(draft.brandQuery);
+          if (typeof draft.modelId === "string") setModelId(draft.modelId);
+          if (typeof draft.modelName === "string") setModelName(draft.modelName);
+          if (draft.location && typeof draft.location === "object") setLocation((current) => ({ ...current, ...(draft.location as Partial<LocationValue>) }));
+          if (draft.form && typeof draft.form === "object") setForm((current) => ({ ...current, ...(draft.form as Partial<typeof current>) }));
+          if (draft.rental && typeof draft.rental === "object") setRental((current) => ({ ...current, ...(draft.rental as Partial<typeof current>) }));
+          if (draft.auction && typeof draft.auction === "object") setAuction((current) => ({ ...current, ...(draft.auction as Partial<typeof current>) }));
+          if (draft.rfq && typeof draft.rfq === "object") setRfq((current) => ({ ...current, ...(draft.rfq as Partial<typeof current>) }));
+          if (typeof draft.serviceTypeId === "string") setServiceTypeId(draft.serviceTypeId);
+          if (Array.isArray(draft.images)) setImages(draft.images.filter((url): url is string => typeof url === "string"));
+          if (Array.isArray(draft.stagedMediaAssets)) {
+            setStagedMediaAssets(draft.stagedMediaAssets.filter((asset): asset is { assetId: string; url: string } =>
+              Boolean(asset && typeof asset === "object" && typeof (asset as { assetId?: unknown }).assetId === "string" && typeof (asset as { url?: unknown }).url === "string"),
+            ));
+          }
+          if (typeof draft.sellIn7DaysOptIn === "boolean") setSellIn7DaysOptIn(draft.sellIn7DaysOptIn);
+          if (typeof draft.termsAccepted === "boolean") setTermsAccepted(draft.termsAccepted);
+          if (typeof draft.featuredListing === "boolean") setFeaturedListing(draft.featuredListing);
+          if (draft.paymentMethod === "MANUAL" || draft.paymentMethod === "ZARINPAL") setPaymentMethod(draft.paymentMethod);
+          if (typeof draft.idempotencyKey === "string") idempotencyKeyRef.current = draft.idempotencyKey;
+          if (typeof draft.paymentIdempotencyKey === "string") paymentIdempotencyKeyRef.current = draft.paymentIdempotencyKey;
+        } else {
+          window.sessionStorage.removeItem(LISTING_DRAFT_STORAGE_KEY);
         }
-      } catch {
-        // Keep SSR/seed data on failure — the server validates at submit time.
-        if (alive && taxonomyRetryKey > 0) setTransactionTypes([]);
       }
-    })();
-    return () => {
-      alive = false;
-      clearTimeout(timeoutId);
-      controller.abort();
-    };
-  }, [taxonomyRetryKey]);
+    } catch {
+      try { window.sessionStorage.removeItem(LISTING_DRAFT_STORAGE_KEY); } catch { /* storage unavailable */ }
+    } finally {
+      setDraftHydrated(true);
+    }
+  }, []);
+
+  // Save form progress as the user moves through the wizard. A refresh or a
+  // transient Worker/network error must not discard text, selections, images,
+  // or the idempotency key needed to safely retry the same submission.
+  useEffect(() => {
+    if (!draftHydrated) return;
+    if (submitted) {
+      try { window.sessionStorage.removeItem(LISTING_DRAFT_STORAGE_KEY); } catch { /* storage unavailable */ }
+      return;
+    }
+    try {
+      window.sessionStorage.setItem(LISTING_DRAFT_STORAGE_KEY, JSON.stringify({
+        version: 1,
+        savedAt: Date.now(),
+        step,
+        transactionType,
+        wanted,
+        categoryId,
+        categoryPath,
+        attributes,
+        brandId,
+        brandQuery,
+        modelId,
+        modelName,
+        location,
+        form,
+        rental,
+        auction,
+        rfq,
+        serviceTypeId,
+        images,
+        stagedMediaAssets,
+        sellIn7DaysOptIn,
+        termsAccepted,
+        featuredListing,
+        paymentMethod,
+        idempotencyKey: idempotencyKeyRef.current,
+        paymentIdempotencyKey: paymentIdempotencyKeyRef.current,
+      }));
+    } catch {
+      // Storage can be disabled or full; the live wizard remains usable.
+    }
+  }, [
+    draftHydrated, submitted, submitting, submitError, step, transactionType,
+    wanted, categoryId, categoryPath, attributes, brandId, brandQuery, modelId, modelName,
+    location, form, rental, auction, rfq, serviceTypeId, images, stagedMediaAssets,
+    sellIn7DaysOptIn, termsAccepted, featuredListing, paymentMethod,
+  ]);
+
+  // Transaction type keys are supplied from the canonical static seed.
+  // The create API validates the selected key against the active database
+  // catalogue at submission time, avoiding a separate Prisma request here.
 
   // If the background reconciliation fetch removes the currently selected
   // transaction type (admin deactivated it after the SSR seed rendered),
@@ -813,15 +812,7 @@ export default function NewListingWizard({
   const next = () => canProceed() && setStep((s) => Math.min(8, s + 1));
   const back = () => setStep((s) => Math.max(1, s - 1));
 
-  // H.2.4e: stable idempotency key for the current submission attempt.
-  // Generated lazily on first submit and reused on retry so the server
-  // resolves a network-blip resubmission to the prior result instead of
-  // creating a duplicate. Cleared on definitive success so the next
-  // (separate) submission gets a fresh key. A 400/validation failure does
-  // NOT clear the key — but no audit row was written, so the next attempt
-  // is still a fresh create (findIdempotentResult returns null).
-  const idempotencyKeyRef = useRef<string | null>(null);
-  const paymentIdempotencyKeyRef = useRef<string | null>(null);
+  // Idempotency keys are declared above draft recovery and survive refresh.
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -832,19 +823,28 @@ export default function NewListingWizard({
       setSubmitError("برای ثبت آگهی، ابتدا قوانین و مقررات هیفیکس را در استپ ۷ بپذیرید.");
       return;
     }
-    if (!isDemandSubmission) {
+    if (!isDemandSubmission && featuredListing) {
       if (quotaLoading || !listingQuota) {
-        setSubmitError(quotaLoadError ?? "برای ثبت آگهی عرضه، ابتدا باید سهمیه ماهانه از سرور تأیید شود.");
+        setSubmitError(quotaError ?? "برای تعیین سهمیه ویژه، ابتدا اطلاعات اشتراک را دوباره بارگذاری کنید.");
         return;
       }
-      const remaining = featuredListing
-        ? listingQuota.quotas.featured.remaining
-        : listingQuota.quotas.ordinary.remaining;
-      if (remaining <= 0) {
-        setSubmitError(featuredListing
-          ? "سهمیه آگهی ویژه این ماه تمام شده است."
-          : "سهمیه آگهی عادی این ماه تمام شده است. ثبت نهایی انجام نشد.");
-        return;
+      if (!hasFeaturedCredit) {
+        if (!paymentOptionsLoaded || paymentOptionsLoading) {
+          setSubmitError("روش‌های پرداخت ویژه‌سازی هنوز آماده نیستند؛ چند لحظه بعد دوباره تلاش کنید.");
+          return;
+        }
+        if (!manualPaymentAvailable && !zarinpalAvailable) {
+          setSubmitError(paymentOptionsError ?? "در حال حاضر روش پرداخت ویژه‌سازی فعال نیست؛ می‌توانید آگهی پایه را ثبت کنید.");
+          return;
+        }
+        if (paymentMethod === "MANUAL" && !manualPaymentAvailable) {
+          setSubmitError("پرداخت کارت‌به‌کارت در حال حاضر فعال نیست؛ زرین‌پال را انتخاب کنید یا آگهی پایه را ثبت کنید.");
+          return;
+        }
+        if (paymentMethod === "ZARINPAL" && !zarinpalAvailable) {
+          setSubmitError("زرین‌پال در حال حاضر فعال نیست؛ کارت‌به‌کارت را انتخاب کنید یا آگهی پایه را ثبت کنید.");
+          return;
+        }
       }
     }
     setSubmitting(true);
@@ -870,7 +870,15 @@ export default function NewListingWizard({
         // (server stores listingType as String; we keep the key for compatibility).
         listingType: transactionType,
         transactionType,
-        featured: transactionType === "WANTED" || transactionType === "SERVICE_REQUEST" ? undefined : featuredListing,
+        // The server consumes an included credit when available. If the
+        // subscription quota is exhausted, it creates the listing and the
+        // one-off payment intent atomically before handing off to the gateway.
+        featured: transactionType === "WANTED" || transactionType === "SERVICE_REQUEST"
+          ? undefined
+          : featuredListing,
+        featuredPaymentMethod: !isDemandSubmission && featuredListing && !hasFeaturedCredit
+          ? paymentMethod
+          : undefined,
         rentalPeriod: isRent ? form.rentalPeriod : undefined,
         province: location.provinceId || undefined,
         city: location.cityId || undefined,
@@ -942,6 +950,13 @@ export default function NewListingWizard({
       }
 
       const endpoint = isDemandSubmission ? "/api/wanted" : "/api/listings";
+      // Generate the payment idempotency key before the listing request so
+      // the server can reserve the listing and payment in one transaction.
+      if (!isDemandSubmission && featuredListing && !hasFeaturedCredit && !paymentIdempotencyKeyRef.current) {
+        paymentIdempotencyKeyRef.current = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `p${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+      }
       // Generate (or reuse) the idempotency key for this submission.
       if (!idempotencyKeyRef.current) {
         idempotencyKeyRef.current =
@@ -954,11 +969,22 @@ export default function NewListingWizard({
         headers: {
           "Content-Type": "application/json",
           "Idempotency-Key": idempotencyKeyRef.current,
+          ...(paymentIdempotencyKeyRef.current ? { "X-Payment-Idempotency-Key": paymentIdempotencyKeyRef.current } : {}),
         },
         body: JSON.stringify(body),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !(data.ok || data.success)) {
+        if (data.code === "MONTHLY_FEATURED_QUOTA_REACHED") {
+          // Another tab/request may have consumed the last credit after the
+          // quota snapshot loaded. Refresh the server-owned quota and payment
+          // methods instead of trapping the user in a stale disabled choice.
+          setListingQuota(null);
+          setQuotaError("سهمیه ویژه تغییر کرده است؛ در حال به‌روزرسانی سهمیه و روش پرداخت…");
+          setQuotaRetryKey((current) => current + 1);
+          setPaymentOptionsLoaded(false);
+          setPaymentOptionsError(null);
+        }
         setSubmitError(data.error ?? "ثبت آگهی ناموفق بود. لطفاً دوباره تلاش کنید.");
         return;
       }
@@ -992,32 +1018,36 @@ export default function NewListingWizard({
         }
       }
 
-      if (!isDemandSubmission && selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt) {
+      if (!isDemandSubmission && featuredListing && data.featuredPaymentPending === true) {
         if (!paymentIdempotencyKeyRef.current) {
           paymentIdempotencyKeyRef.current = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
             ? crypto.randomUUID()
             : `p${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
         }
-        const paymentEndpoint = paymentMethod === "MANUAL" ? "/api/payments/manual/create" : "/api/payments/create";
+        const paymentEndpoint = paymentMethod === "MANUAL"
+          ? "/api/payments/manual/featured/create"
+          : "/api/payments/featured/create";
         const paymentResponse = await fetch(paymentEndpoint, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             "Idempotency-Key": paymentIdempotencyKeyRef.current,
           },
-          body: JSON.stringify({ planCode: selectedPlanCode, billingPeriod, listingId: data.id }),
+          body: JSON.stringify({ listingId: data.id }),
         });
         const paymentData = await paymentResponse.json().catch(() => ({}));
         if (!paymentResponse.ok || (paymentMethod === "MANUAL" ? !paymentData.paymentId : (!paymentData.gatewayUrl && !paymentData.paid))) {
           if (paymentData.retryable === true) paymentIdempotencyKeyRef.current = null;
-          setSubmitError(paymentData.error ?? "ایجاد پرداخت اشتراک ناموفق بود. آگهی ذخیره شده است؛ دوباره تلاش کنید.");
+          setSubmitError(paymentData.error ?? "آگهی ذخیره شد، اما ایجاد پرداخت ویژه‌سازی ناموفق بود. بدون ثبت دوباره آگهی دوباره تلاش کنید.");
           return;
         }
         if (paymentMethod === "MANUAL" && paymentData.paymentId) {
+          try { window.sessionStorage.removeItem(LISTING_DRAFT_STORAGE_KEY); } catch { /* storage unavailable */ }
           window.location.assign(`/account/payments/manual/${encodeURIComponent(paymentData.paymentId)}`);
           return;
         }
         if (paymentData.gatewayUrl) {
+          try { window.sessionStorage.removeItem(LISTING_DRAFT_STORAGE_KEY); } catch { /* storage unavailable */ }
           window.location.assign(paymentData.gatewayUrl);
           return;
         }
@@ -1079,41 +1109,54 @@ export default function NewListingWizard({
   };
 
   useEffect(() => {
-    if (step !== 8 || plansLoaded) return;
-    let cancelled = false;
-    setPlansLoading(true);
-    setPlansError(null);
-    fetch("/api/subscription-plans", { cache: "no-store" })
+    if (step !== 8) return;
+    let active = true;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8_000);
+    setQuotaLoading(true);
+    setQuotaError(null);
+    fetch("/api/listings/quota", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok || !data.ok) throw new Error(data.error ?? "بارگذاری طرح‌ها ناموفق بود.");
-        if (!cancelled) {
-          setSubscriptionPlans(Array.isArray(data.plans) ? data.plans : []);
-          setSubscriptionCheckoutEnabled(data.checkoutEnabled === true);
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || payload?.success !== true) {
+          throw new Error(typeof payload?.error === "string" ? payload.error : "دریافت سهمیه آگهی ناموفق بود.");
         }
+        if (active) setListingQuota(payload);
       })
       .catch((error: unknown) => {
-        if (!cancelled) {
-          setSubscriptionPlans([]);
-          setSubscriptionCheckoutEnabled(false);
-          setPlansError(error instanceof Error ? error.message : "بارگذاری طرح‌های اشتراک ناموفق بود.");
-        }
+        if (!active) return;
+        const message = error instanceof Error && error.name === "AbortError"
+          ? "دریافت سهمیه آگهی بیش از حد طول کشید."
+          : error instanceof Error ? error.message : "دریافت سهمیه آگهی ناموفق بود.";
+        setQuotaError(message);
+        setListingQuota(null);
       })
-      .finally(() => { if (!cancelled) { setPlansLoading(false); setPlansLoaded(true); } });
-    return () => { cancelled = true; };
-  }, [step, plansLoaded]);
+      .finally(() => {
+        window.clearTimeout(timeoutId);
+        if (active) setQuotaLoading(false);
+      });
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [step, quotaRetryKey]);
 
-  // Keep payment-capability loading independent from the plan-catalogue effect.
-  // Updating plansLoaded must never clean up this request before it can enable
-  // manual card transfer for paid plans.
+  const hasFeaturedCredit = listingQuota?.isQuotaExempt === true ||
+    (listingQuota?.quotas.featured.remaining ?? 0) > 0;
+
   useEffect(() => {
-    if (step !== 8 || paymentOptionsLoaded) return;
+    if (step !== 8 || !featuredListing || !listingQuota || hasFeaturedCredit || paymentOptionsLoaded) return;
     let cancelled = false;
-    fetch("/api/payments/options", { cache: "no-store" })
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8_000);
+    setPaymentOptionsLoading(true);
+    setPaymentOptionsError(null);
+    fetch("/api/payments/options", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         const options = await response.json().catch(() => ({}));
         if (!response.ok || options?.ok !== true) {
-          throw new Error("دریافت روش‌های پرداخت ناموفق بود.");
+          throw new Error(typeof options?.error === "string" ? options.error : "دریافت روش‌های پرداخت ناموفق بود.");
         }
         if (cancelled) return;
         const manualAvailable = options?.methods?.manual?.available === true;
@@ -1122,17 +1165,33 @@ export default function NewListingWizard({
         setZarinpalAvailable(zarinpalIsAvailable);
         if (!manualAvailable && zarinpalIsAvailable) setPaymentMethod("ZARINPAL");
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!cancelled) {
           setManualPaymentAvailable(false);
           setZarinpalAvailable(false);
+          setPaymentOptionsError(
+            error instanceof Error && error.name === "AbortError"
+              ? "دریافت روش‌های پرداخت بیش از حد طول کشید."
+              : error instanceof Error ? error.message : "دریافت روش‌های پرداخت ناموفق بود.",
+          );
         }
       })
       .finally(() => {
-        if (!cancelled) setPaymentOptionsLoaded(true);
+        window.clearTimeout(timeoutId);
+        if (!cancelled) {
+          setPaymentOptionsLoaded(true);
+          setPaymentOptionsLoading(false);
+        }
       });
-    return () => { cancelled = true; };
-  }, [step, paymentOptionsLoaded]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [step, featuredListing, listingQuota, hasFeaturedCredit, paymentOptionsLoaded, paymentOptionsRetryKey]);
+
+  // Subscription catalogue and server-derived quota are displayed for every
+  // listing. Payment methods are loaded only when a featured credit is exhausted.
 
   const inputCls =
     "h-11 w-full rounded-xl border border-white/10 bg-black/50 px-3 text-sm text-white outline-none transition focus:border-[#F58220] focus:shadow-[0_0_0_3px_rgba(245,130,32,.12)] placeholder:text-white/25";
@@ -2122,128 +2181,177 @@ export default function NewListingWizard({
                   </div>
                 )}
 
-                {/* ───── STEP 8: SUBSCRIPTION & PAYMENT ───── */}
+                {/* ───── STEP 8: LISTING QUOTA + PER-LISTING PROMOTION ───── */}
                 {step === 8 && (
                   <div>
                     <SectionTitle
                       icon={<ShieldCheck className="h-5 w-5" />}
-                      title="انتخاب اشتراک و پرداخت"
-                      subtitle="می‌توانید آگهی را رایگان ثبت کنید یا امکانات حساب خود را با خرید اشتراک ارتقا دهید."
+                      title="نوع نمایش آگهی"
+                      subtitle="آگهی پایه رایگان است؛ در صورت تمایل می‌توانید فقط همین آگهی را با پرداخت یک‌باره ویژه کنید."
                     />
-                    <div className="mt-5 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-xs leading-6 text-white/55">
-                      ثبت آگهی عادی رایگان است. اشتراک‌های حرفه‌ای و ویژه امکانات و سهمیه‌های حساب را فعال می‌کنند؛ مبلغ پرداخت از کاتالوگ معتبر سرور دریافت می‌شود.
+
+                    <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-bold text-white">طرح فعلی حساب</p>
+                        {listingQuota && (
+                          <span className="rounded-full border border-[#F58220]/30 bg-[#F58220]/10 px-3 py-1 text-[11px] font-bold text-[#F5A15D]">
+                            {listingQuota.planCode === "PREMIUM" ? "پریمیوم" : listingQuota.planCode === "PRO" ? "پرو" : "پایه"}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-2 text-xs leading-6 text-white/55">
+                        برای ثبت آگهی پایه نیازی به خرید اشتراک جدید نیست. اگر فقط می‌خواهید همین آگهی ویژه باشد، در صورت نداشتن اعتبار ویژه، هزینهٔ یک‌بارهٔ ۱۰۰ هزار تومان پرداخت می‌کنید.
+                      </p>
                     </div>
-                    <div className="mt-4 rounded-xl border border-white/10 bg-black/20 p-4">
-                      <p className="text-sm font-bold text-white">{listingQuota?.isQuotaExempt ? "دسترسی مالک و مدیر" : "سهمیه ماهانه حساب فعلی"}</p>
-                      <p className="mt-1 text-[11px] leading-5 text-white/45">{listingQuota?.isQuotaExempt ? "حساب مالک برای ثبت آگهی پایه، ویژه و پرمیوم محدودیت تعداد یا سهمیه ماهانه ندارد." : "این سهمیه متعلق به اشتراک فعال فعلی شماست؛ اشتراکی که در همین فرم خریداری می‌کنید، پس از تأیید پرداخت برای ثبت آگهی‌های بعدی قابل استفاده خواهد بود."}</p>
-                      {isDemandSubmission ? (
-                        <p className="mt-2 text-xs leading-6 text-white/55">درخواست‌های خرید و خدمت از سهمیه آگهی‌های عرضه کسر نمی‌شوند.</p>
-                      ) : quotaLoading ? (
-                        <p className="mt-2 text-xs text-white/50">در حال بررسی سهمیه فعلی…</p>
-                      ) : listingQuota ? (
-                        <>
-                          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                            <div className="rounded-lg bg-white/[0.04] p-3 text-xs text-white/65">
-                              {listingQuota.isQuotaExempt ? <>آگهی پایه: <strong className="text-white">بدون محدودیت</strong></> : <>آگهی عادی: <strong className="text-white">{toFa(listingQuota.quotas.ordinary.remaining)}</strong> از {toFa(listingQuota.quotas.ordinary.limit)} باقی‌مانده</>}
-                            </div>
-                            <div className="rounded-lg bg-white/[0.04] p-3 text-xs text-white/65">
-                              {listingQuota.isQuotaExempt ? <>آگهی ویژه و پرمیوم: <strong className="text-white">بدون محدودیت</strong></> : <>آگهی ویژه: <strong className="text-white">{toFa(listingQuota.quotas.featured.remaining)}</strong> از {toFa(listingQuota.quotas.featured.limit)} باقی‌مانده</>}
-                            </div>
+
+                    <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-bold text-white">وضعیت سهمیهٔ این ماه</p>
+                        {quotaLoading && <span className="flex items-center gap-1 text-[11px] text-white/50"><Loader2 className="h-3.5 w-3.5 animate-spin" /> در حال دریافت</span>}
+                      </div>
+                      {listingQuota && (
+                        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                          <div className="rounded-xl bg-black/25 p-3">
+                            <p className="text-[11px] text-white/50">آگهی عادی</p>
+                            <p className="mt-1 text-base font-black text-white">{toFa(listingQuota.quotas.ordinary.used)} از {listingQuota.isQuotaExempt ? "نامحدود" : toFa(listingQuota.quotas.ordinary.limit)}</p>
+                            <p className="mt-1 text-[10px] text-white/40">باقی‌مانده: {toFa(listingQuota.quotas.ordinary.remaining)}</p>
                           </div>
-                          {listingQuota.quotas.featured.remaining > 0 && (
-                            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-[#F58220]/25 bg-[#F58220]/[0.06] p-3">
-                              <input
-                                type="checkbox"
-                                checked={featuredListing}
-                                onChange={(event) => setFeaturedListing(event.target.checked)}
-                                className="mt-1 h-4 w-4 accent-[#F58220]"
-                              />
-                              <span>
-                                <span className="block text-sm font-bold text-white">{listingQuota.isQuotaExempt ? "ثبت آگهی ویژه بدون محدودیت" : "استفاده از سهمیه آگهی ویژه"}</span>
-                                <span className="mt-1 block text-xs leading-5 text-white/55">این آگهی پس از تأیید و انتشار به مدت یک ماه ویژه نمایش داده می‌شود.</span>
-                              </span>
-                            </label>
-                          )}
-                          {listingQuota.quotas.featured.remaining <= 0 && (
-                            <p className="mt-3 text-xs text-white/45">سهمیه ویژه این ماه تکمیل شده است.</p>
-                          )}
-                        </>
-                      ) : (
-                        <div className="mt-2 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] p-3" role="alert">
-                          <p className="text-xs leading-6 text-amber-100">{quotaLoadError ?? "سهمیه فعلی قابل دریافت نیست؛ ثبت آگهی عرضه تا تأیید سهمیه متوقف می‌شود."}</p>
-                          <button type="button" onClick={() => setQuotaRetryKey((current) => current + 1)} className="mt-2 rounded-lg border border-amber-300/30 px-3 py-1.5 text-xs font-bold text-amber-100 hover:bg-amber-300/10">
-                            تلاش مجدد برای دریافت سهمیه
-                          </button>
+                          <div className="rounded-xl bg-black/25 p-3">
+                            <p className="text-[11px] text-white/50">آگهی ویژه</p>
+                            <p className="mt-1 text-base font-black text-white">{toFa(listingQuota.quotas.featured.used)} از {listingQuota.isQuotaExempt ? "نامحدود" : toFa(listingQuota.quotas.featured.limit)}</p>
+                            <p className="mt-1 text-[10px] text-white/40">باقی‌مانده: {toFa(listingQuota.quotas.featured.remaining)}</p>
+                          </div>
                         </div>
                       )}
-                    </div>
-                    <div className="mt-6 grid gap-3 md:grid-cols-3">
-                      {plansLoading && <p className="col-span-full text-sm text-white/60">در حال دریافت قیمت‌های به‌روز…</p>}
-                      {subscriptionPlans.map((plan) => {
-                        const selected = selectedPlanCode === plan.code;
-                        const monthly = BigInt(plan.priceMonthly || "0");
-                        const yearly = plan.priceYearly ? BigInt(plan.priceYearly) : null;
-                        const amount = billingPeriod === "YEARLY" ? yearly : monthly;
-                        return (
+                      {quotaError && (
+                        <div className="mt-3" role="alert">
+                          <p className="text-xs leading-6 text-amber-100">{quotaError}</p>
                           <button
                             type="button"
-                            key={plan.id}
-                            disabled={plan.code !== "BASIC" && (!subscriptionCheckoutEnabled || (!manualPaymentAvailable && !zarinpalAvailable))}
-                            onClick={() => { if (plan.code !== "BASIC" && (!subscriptionCheckoutEnabled || (!manualPaymentAvailable && !zarinpalAvailable))) return; setSelectedPlanCode(plan.code); if (!plan.priceYearly) setBillingPeriod("MONTHLY"); paymentIdempotencyKeyRef.current = null; }}
-                            className={`rounded-2xl border p-4 text-right transition ${selected ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10 bg-black/20 hover:border-white/25"} disabled:cursor-not-allowed disabled:opacity-45`}
+                            onClick={() => setQuotaRetryKey((current) => current + 1)}
+                            disabled={quotaLoading}
+                            className="mt-2 rounded-lg border border-amber-300/30 px-3 py-1.5 text-xs font-bold text-amber-100 disabled:opacity-50"
                           >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-black text-white">{plan.nameFa}</span>
-                              {plan.code !== "BASIC" && (!subscriptionCheckoutEnabled || (!manualPaymentAvailable && !zarinpalAvailable))
-                                ? <span className="rounded-full bg-amber-500/15 px-2 py-1 text-[10px] font-bold text-amber-200">روش پرداخت در حال راه‌اندازی</span>
-                                : plan.popular && <span className="rounded-full bg-[#F58220]/20 px-2 py-1 text-[10px] font-bold text-[#F58220]">محبوب</span>}
-                            </div>
-                            <p className="mt-2 text-sm font-bold text-[#F5A15D]">{monthly === 0n ? "رایگان" : amount === null ? "قیمت سالانه ثبت نشده" : `${toFa(Number(amount).toLocaleString("en-US"))} تومان`}</p>
-                            <p className="mt-1 text-[11px] leading-5 text-white/45">{plan.description ?? ""}</p>
-                            <div className="mt-3 space-y-1 text-[11px] text-white/60">
-                              <p>آگهی عادی: {toFa(plan.monthlyOrdinaryListings)} در ماه</p>
-                              <p>آگهی ویژه: {toFa(plan.featuredCredits)} در ماه</p>
-                              <p>سقف آگهی فعال هم‌زمان: {toFa(plan.maxListings)}</p>
-                            </div>
-                            {selected && <p className="mt-3 text-[11px] font-bold text-[#F58220]">انتخاب شده</p>}
+                            دریافت دوباره سهمیه
                           </button>
-                        );
-                      })}
-                      {plansError && (
-                        <div className="col-span-full rounded-xl border border-amber-500/20 bg-amber-500/[0.06] p-4 text-sm leading-6 text-amber-100" role="alert">
-                          {plansError} ثبت آگهی پایه رایگان همچنان در دسترس است.
-                        </div>
-                      )}
-                      {!plansLoading && !plansError && subscriptionPlans.length === 0 && (
-                        <div className="col-span-full rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/60">
-                          هنوز طرح فعالی در پنل اشتراکات تعریف نشده است. ثبت آگهی پایه رایگان همچنان در دسترس است.
                         </div>
                       )}
                     </div>
-                    {selectedPlanCode !== "BASIC" && (
-                      <div className="mt-5 rounded-xl border border-white/10 p-4">
-                        <p className="mb-3 text-sm font-bold text-white">دوره پرداخت</p>
-                        <div className="flex flex-wrap gap-2">
-                          <button type="button" onClick={() => { setBillingPeriod("MONTHLY"); paymentIdempotencyKeyRef.current = null; }} disabled={!subscriptionCheckoutEnabled || (!manualPaymentAvailable && !zarinpalAvailable)} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "MONTHLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"} disabled:cursor-not-allowed disabled:opacity-40`}>ماهانه</button>
-                          <button type="button" onClick={() => { setBillingPeriod("YEARLY"); paymentIdempotencyKeyRef.current = null; }} disabled={!subscriptionCheckoutEnabled || (!manualPaymentAvailable && !zarinpalAvailable) || !subscriptionPlans.find((plan) => plan.code === selectedPlanCode)?.priceYearly} className={`rounded-lg px-4 py-2 text-xs font-bold ${billingPeriod === "YEARLY" ? "bg-[#F58220] text-white" : "bg-white/10 text-white/70"} disabled:cursor-not-allowed disabled:opacity-40`}>سالانه</button>
-                        </div>
-                      </div>
+
+                    <div className="mt-5 grid gap-3 md:grid-cols-2">
+                      <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition ${!featuredListing ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10 bg-black/20 hover:border-white/25"}`}>
+                        <input
+                          type="radio"
+                          data-testid="listing-promotion-base"
+                          name="listing-promotion"
+                          checked={!featuredListing}
+                          onChange={() => { setFeaturedListing(false); paymentIdempotencyKeyRef.current = null; }}
+                          className="mt-1 h-4 w-4 accent-[#F58220]"
+                        />
+                        <span>
+                          <span className="block text-sm font-black text-white">آگهی پایه</span>
+                          <span className="mt-1 block text-lg font-black text-emerald-300">رایگان</span>
+                          <span className="mt-1 block text-xs leading-6 text-white/50">ثبت آگهی پایه رایگان است و از سهمیه عادی حساب شما استفاده می‌کند.</span>
+                        </span>
+                      </label>
+
+                      {!isDemandSubmission && (
+                        <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition ${featuredListing ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10 bg-black/20 hover:border-white/25"}`}>
+                          <input
+                            type="radio"
+                            data-testid="listing-promotion-featured"
+                            name="listing-promotion"
+                            checked={featuredListing}
+                            onChange={() => { setFeaturedListing(true); paymentIdempotencyKeyRef.current = null; }}
+                            className="mt-1 h-4 w-4 accent-[#F58220]"
+                          />
+                          <span>
+                            <span className="block text-sm font-black text-white">ویژه‌سازی همین آگهی</span>
+                            {quotaLoading || !listingQuota ? (
+                              <span className="mt-1 block text-xs text-white/50">در حال بررسی سهمیهٔ ویژه…</span>
+                            ) : hasFeaturedCredit ? (
+                              <>
+                                <span className="mt-1 block text-lg font-black text-emerald-300">بدون پرداخت اضافه</span>
+                                <span className="mt-1 block text-xs leading-6 text-white/50">یک اعتبار از سهمیهٔ ویژهٔ حساب شما مصرف می‌شود.</span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="mt-1 block text-lg font-black text-[#F5A15D]">{formatFullPrice(100_000)}</span>
+                                <span className="mt-1 block text-xs leading-6 text-white/50">سهمیهٔ ویژهٔ این ماه تمام شده؛ با پرداخت یک‌باره، یک اعتبار ویژهٔ مازاد برای همین آگهی خریداری می‌شود.</span>
+                              </>
+                            )}
+                          </span>
+                        </label>
+                      )}
+                    </div>
+
+                    {isDemandSubmission && (
+                      <p className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-xs leading-6 text-white/55">
+                        درخواست خرید و درخواست خدمت رایگان ثبت می‌شوند و گزینهٔ ویژه‌سازی برای آن‌ها کاربرد ندارد.
+                      </p>
                     )}
-                    {selectedPlanCode !== "BASIC" && (
-                      <div className="mt-5 rounded-xl border border-white/10 bg-black/20 p-4">
-                        <p className="mb-3 text-sm font-bold text-white">روش پرداخت اشتراک</p>
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <button type="button" disabled={!manualPaymentAvailable} onClick={() => { setPaymentMethod("MANUAL"); paymentIdempotencyKeyRef.current = null; }} className={`rounded-xl border p-4 text-right ${paymentMethod === "MANUAL" ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10"} disabled:cursor-not-allowed disabled:opacity-45`}>
-                            <span className="block font-bold text-white">کارت‌به‌کارت</span>
-                            <span className="mt-1 block text-[11px] text-white/45">{manualPaymentAvailable ? "انتقال وجه و ارسال تصویر رسید" : "تا ثبت شماره کارت توسط مدیر غیرفعال است"}</span>
-                            {paymentMethod === "MANUAL" && manualPaymentAvailable && <span className="mt-2 block text-[10px] font-bold text-[#F58220]">انتخاب شده</span>}
-                          </button>
-                          <button type="button" disabled={!zarinpalAvailable} onClick={() => { setPaymentMethod("ZARINPAL"); paymentIdempotencyKeyRef.current = null; }} className={`rounded-xl border p-4 text-right ${paymentMethod === "ZARINPAL" ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10"} disabled:cursor-not-allowed disabled:opacity-45`}>
-                            <span className="block font-bold text-white">زرین‌پال</span>
-                            <span className="mt-1 block text-[11px] text-white/45">{zarinpalAvailable ? "پرداخت آنلاین از طریق درگاه" : "در حال راه‌اندازی؛ پس از ثبت API خودکار فعال می‌شود"}</span>
-                            {paymentMethod === "ZARINPAL" && zarinpalAvailable && <span className="mt-2 block text-[10px] font-bold text-[#F58220]">انتخاب شده</span>}
-                          </button>
-                        </div>
+
+                    {!isDemandSubmission && featuredListing && listingQuota && !hasFeaturedCredit && (
+                      <div className="mt-5 rounded-2xl border border-white/10 bg-black/20 p-4">
+                        <p className="text-sm font-bold text-white">پرداخت سهمیهٔ ویژهٔ مازاد</p>
+                        <p className="mt-1 text-xs leading-6 text-white/45">مبلغ ثابت ۱۰۰ هزار تومان است؛ پس از تأیید پرداخت، همین آگهی ویژه می‌شود و یک اعتبار خریداری‌شده در سهمیهٔ ماهانه ثبت خواهد شد.</p>
+
+                        {paymentOptionsLoading && (
+                          <p className="mt-4 flex items-center gap-2 text-xs text-white/60">
+                            <Loader2 className="h-4 w-4 animate-spin" /> در حال دریافت روش‌های پرداخت…
+                          </p>
+                        )}
+
+                        {paymentOptionsError && (
+                          <div className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3" role="alert">
+                            <p className="text-xs leading-6 text-amber-100">{paymentOptionsError}</p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPaymentOptionsLoaded(false);
+                                setPaymentOptionsError(null);
+                                setPaymentOptionsRetryKey((current) => current + 1);
+                              }}
+                              disabled={paymentOptionsLoading}
+                              className="mt-2 rounded-lg border border-amber-300/30 px-3 py-1.5 text-xs font-bold text-amber-100 hover:bg-amber-300/10 disabled:opacity-50"
+                            >
+                              تلاش مجدد برای دریافت روش‌های پرداخت
+                            </button>
+                          </div>
+                        )}
+
+                        {paymentOptionsLoaded && !paymentOptionsError && (
+                          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                            <button
+                              type="button"
+                              data-testid="listing-payment-manual"
+                              disabled={!manualPaymentAvailable}
+                              onClick={() => { setPaymentMethod("MANUAL"); paymentIdempotencyKeyRef.current = null; }}
+                              className={`rounded-xl border p-4 text-right transition ${paymentMethod === "MANUAL" ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10"} disabled:cursor-not-allowed disabled:opacity-40`}
+                            >
+                              <span className="block font-bold text-white">کارت‌به‌کارت</span>
+                              <span className="mt-1 block text-[11px] text-white/45">{manualPaymentAvailable ? "واریز مبلغ و ارسال تصویر رسید" : "در حال حاضر فعال نیست"}</span>
+                              {paymentMethod === "MANUAL" && manualPaymentAvailable && <span className="mt-2 block text-[10px] font-bold text-[#F58220]">انتخاب شده</span>}
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="listing-payment-zarinpal"
+                              disabled={!zarinpalAvailable}
+                              onClick={() => { setPaymentMethod("ZARINPAL"); paymentIdempotencyKeyRef.current = null; }}
+                              className={`rounded-xl border p-4 text-right transition ${paymentMethod === "ZARINPAL" ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10"} disabled:cursor-not-allowed disabled:opacity-40`}
+                            >
+                              <span className="block font-bold text-white">زرین‌پال</span>
+                              <span className="mt-1 block text-[11px] text-white/45">{zarinpalAvailable ? "پرداخت آنلاین از طریق درگاه" : "در حال حاضر فعال نیست"}</span>
+                              {paymentMethod === "ZARINPAL" && zarinpalAvailable && <span className="mt-2 block text-[10px] font-bold text-[#F58220]">انتخاب شده</span>}
+                            </button>
+                          </div>
+                        )}
+
+                        {paymentOptionsLoaded && !manualPaymentAvailable && !zarinpalAvailable && (
+                          <p className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] p-3 text-xs leading-6 text-amber-100">
+                            در حال حاضر هیچ روش پرداخت ویژه‌سازی فعال نیست. می‌توانید گزینهٔ آگهی پایهٔ رایگان را انتخاب کنید.
+                          </p>
+                        )}
                       </div>
                     )}
                   </div>
@@ -2460,7 +2568,7 @@ export default function NewListingWizard({
                   ) : (
                     <button
                       type="submit"
-                      disabled={submitting || imagesUploading}
+                      disabled={submitting || imagesUploading || (!isDemandSubmission && featuredListing && (quotaLoading || !listingQuota || (!hasFeaturedCredit && (!paymentOptionsLoaded || paymentOptionsLoading || (!manualPaymentAvailable && !zarinpalAvailable)))))}
                       className="flex h-12 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-8 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-400 disabled:opacity-50"
                     >
                       {submitting ? (
@@ -2468,7 +2576,7 @@ export default function NewListingWizard({
                       ) : (
                         <Upload className="h-4 w-4" />
                       )}
-                      {submitting ? (!isDemandSubmission && selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt ? "در حال ثبت و انتقال به پرداخت..." : "در حال ثبت...") : (listingQuota?.isQuotaExempt ? "ثبت نهایی آگهی بدون محدودیت" : !isDemandSubmission && selectedPlanCode !== "BASIC" ? "ثبت آگهی و پرداخت اشتراک" : "ثبت نهایی آگهی رایگان")}
+                      {submitting ? (!isDemandSubmission && featuredListing && !hasFeaturedCredit ? "در حال ثبت و انتقال به پرداخت ویژه‌سازی..." : "در حال ثبت...") : isDemandSubmission ? "ثبت نهایی درخواست" : featuredListing && !hasFeaturedCredit ? "ثبت آگهی و پرداخت ویژه‌سازی" : featuredListing ? "ثبت آگهی با سهمیه ویژه اشتراک" : "ثبت نهایی آگهی پایه"}
                     </button>
                   )}
                 </div>

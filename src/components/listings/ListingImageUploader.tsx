@@ -64,6 +64,7 @@ export default function ListingImageUploader({
         if (
           !next ||
           !(next.tier === "FREE" || next.tier === "PRO" || next.tier === "PREMIUM") ||
+          !(next.planCode === "BASIC" || next.planCode === "PRO" || next.planCode === "PREMIUM") ||
           !Number.isInteger(next.maxImages) ||
           !Number.isInteger(next.maxImageBytes)
         ) {
@@ -71,6 +72,7 @@ export default function ListingImageUploader({
         }
         setPolicy({
           tier: next.tier,
+          planCode: next.planCode,
           maxListings:
             next.tier === "PREMIUM"
               ? PREMIUM_LISTING_IMAGE_POLICY.maxListings

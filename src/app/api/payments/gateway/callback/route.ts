@@ -4,6 +4,7 @@ import { verifyPayment } from "@/lib/store-zarinpal";
 import { addSubscriptionPeriod } from "@/lib/subscription-period";
 import { trackError } from "@/lib/error-tracking";
 import { SUBSCRIPTION_CHECKOUT_ENABLED } from "@/lib/subscription-billing-readiness";
+import { activateFeaturedListing, FEATURED_LISTING_PRICE_TOMAN } from "@/lib/featured-listing-payment";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,12 +27,12 @@ export async function GET(req: Request) {
 
   try {
     const payment = await db.payment.findUnique({ where: { id: paymentId } });
-    if (!payment || payment.type !== "SUBSCRIPTION" || payment.providerReference !== authority ||
+    if (!payment || !["SUBSCRIPTION", "FEATURED_LISTING"].includes(payment.type) || payment.providerReference !== authority ||
       !["ZARINPAL", "MOCK"].includes(payment.gateway ?? "")) return fail();
     if (payment.status === "PAID") return success();
-    // Keep callback settlement behind the same server-owned release gate as
-    // checkout creation; pending requests cannot activate while it is off.
-    if (!SUBSCRIPTION_CHECKOUT_ENABLED) return fail();
+    // Subscription checkout remains gated; one-time listing promotion is a
+    // separate product and does not depend on account subscription release.
+    if (payment.type === "SUBSCRIPTION" && !SUBSCRIPTION_CHECKOUT_ENABLED) return fail();
     if (payment.status !== "PENDING") return fail();
     if (payment.gateway === "MOCK" && !isMock) return fail();
     if (payment.gateway !== "MOCK" && isMock) return fail();
@@ -43,6 +44,48 @@ export async function GET(req: Request) {
         data: { status: "FAILED" },
       });
       return fail();
+    }
+
+    if (payment.type === "FEATURED_LISTING") {
+      if (!payment.listingId || payment.amount !== FEATURED_LISTING_PRICE_TOMAN || payment.currency !== "IRT") {
+        await db.payment.updateMany({
+          where: { id: payment.id, status: "PENDING", providerReference: authority },
+          data: { status: "FAILED" },
+        });
+        return fail();
+      }
+      if (status !== "OK") {
+        await db.payment.updateMany({
+          where: { id: payment.id, status: "PENDING", providerReference: authority },
+          data: { status: "FAILED" },
+        });
+        return fail();
+      }
+      const amount = Number(payment.amount);
+      if (!Number.isSafeInteger(amount) || amount <= 0) return fail();
+      const verified = await verifyPayment({ authority, status, amount });
+      if (!verified.success || !verified.refId) return fail();
+
+      const now = new Date();
+      await db.$transaction(async (tx) => {
+        const transitioned = await tx.payment.updateMany({
+          where: {
+            id: payment.id,
+            status: "PENDING",
+            providerReference: authority,
+            type: "FEATURED_LISTING",
+            listingId: payment.listingId,
+            amount: FEATURED_LISTING_PRICE_TOMAN,
+            currency: "IRT",
+          },
+          data: { status: "PAID", paidAt: now, trackingCode: verified.refId },
+        });
+        if (transitioned.count !== 1) return;
+        await activateFeaturedListing(tx, payment, now);
+      });
+
+      const finalPayment = await db.payment.findUnique({ where: { id: payment.id }, select: { status: true } });
+      return finalPayment?.status === "PAID" ? success() : fail();
     }
 
     const [marker, planId, period] = (payment.subscriptionId ?? "").split(":");

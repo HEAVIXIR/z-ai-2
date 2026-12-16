@@ -36,7 +36,7 @@ beforeEach(() => {
     id: "p1",
     status: "PENDING",
     amount: 1000n,
-    type: "FEATURED_LISTING",
+    type: "PROMOTION",
     subscriptionId: "sub-1",
     userId: "seller-1",
     paidAt: null,
@@ -102,11 +102,11 @@ describe("POST /api/payments/[id]/verify", () => {
     mockCurrentUser = { id: "admin-1" };
     mocks.findPayment
       .mockResolvedValueOnce({
-        id: "p1", status: "PENDING", amount: 1000n, type: "FEATURED_LISTING",
+        id: "p1", status: "PENDING", amount: 1000n, type: "PROMOTION",
         subscriptionId: "sub-1", userId: "seller-1", paidAt: null,
       })
       .mockResolvedValueOnce({
-        id: "p1", status: "PAID", amount: 1000n, type: "FEATURED_LISTING",
+        id: "p1", status: "PAID", amount: 1000n, type: "PROMOTION",
         subscriptionId: "sub-1", userId: "seller-1", paidAt: new Date(),
       });
 
@@ -134,10 +134,31 @@ describe("POST /api/payments/[id]/verify", () => {
 
 
 
+  it("NEGATIVE: Zarinpal featured payment cannot be manually marked as paid", async () => {
+    mockCurrentUser = { id: "admin-1" };
+    mocks.findPayment.mockResolvedValue({
+      id: "p1",
+      status: "PENDING",
+      amount: 100_000n,
+      type: "FEATURED_LISTING",
+      gateway: "ZARINPAL",
+      listingId: "listing-1",
+      subscriptionId: null,
+      userId: "seller-1",
+      paidAt: null,
+    });
+
+    const res = await POST(makeReq({ status: "PAID", reason: "reviewed bank evidence" }), ARGS);
+
+    expect(res.status).toBe(409);
+    expect(mocks.updatePaymentMany).not.toHaveBeenCalled();
+    expect(mocks.createAudit).not.toHaveBeenCalled();
+  });
+
   it("NEGATIVE: payment not PENDING → 409 without mutation", async () => {
     mockCurrentUser = { id: "admin-1" };
     mocks.findPayment.mockResolvedValue({
-      id: "p1", status: "PAID", amount: 1000n, type: "FEATURED_LISTING",
+      id: "p1", status: "PAID", amount: 1000n, type: "PROMOTION",
       subscriptionId: "sub-1", userId: "seller-1", paidAt: new Date(),
     });
 
@@ -171,11 +192,11 @@ describe("POST /api/payments/[id]/verify", () => {
     mockCurrentUser = { id: "admin-1" };
     mocks.findPayment
       .mockResolvedValueOnce({
-        id: "p1", status: "PENDING", amount: 1000n, type: "FEATURED_LISTING",
+        id: "p1", status: "PENDING", amount: 1000n, type: "PROMOTION",
         subscriptionId: "sub-1", userId: "seller-1", paidAt: null,
       })
       .mockResolvedValueOnce({
-        id: "p1", status: "PAID", amount: 1000n, type: "FEATURED_LISTING",
+        id: "p1", status: "PAID", amount: 1000n, type: "PROMOTION",
         subscriptionId: "sub-1", userId: "seller-1", paidAt: new Date(),
       });
     mocks.createAudit.mockRejectedValue(new Error("audit unavailable"));
@@ -232,8 +253,12 @@ describe("payment verification source contract", () => {
     );
     expect(source).toContain("await db.$transaction(async (tx) =>");
     expect(source).toContain('where: { id, status: "PENDING" }');
-    expect(source).not.toContain("tx.premiumSubscription.updateMany");
-    expect(source).toContain("SubscriptionBillingUnavailableError");
+    expect(source).toContain('before.type === "FEATURED_LISTING"');
+    expect(source).toContain('before.type === "SUBSCRIPTION"');
+    expect(source).toContain('before.gateway !== "MANUAL"');
+    expect(source).toContain("addSubscriptionPeriod");
+    expect(source).toContain("tx.premiumSubscription.upsert");
+    expect(source).not.toContain("SubscriptionBillingUnavailableError");
     expect(source).toContain("tx.auditLog.create");
     expect(source).not.toContain("await logAudit(");
   });

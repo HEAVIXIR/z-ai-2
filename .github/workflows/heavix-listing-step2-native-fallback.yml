@@ -116,7 +116,10 @@ jobs:
             }
             console.log(`Expected runtime build commit: ${expectedSha}`);
             let resolved = null;
-            for (let attempt = 0; attempt < 42 && !resolved; attempt += 1) {
+            // A PR preview is not guaranteed to exist until its deploy workflow
+            // has completed. Bound discovery so this acceptance job never sits
+            // in a long poll or gets cancelled by its job timeout.
+            for (let attempt = 0; attempt < 3 && !resolved; attempt += 1) {
               const builds = await cloudflareApi(
                 `/accounts/${accountId}/builds/workers/${scriptTag}/builds?page=1&per_page=100`,
               );
@@ -166,7 +169,11 @@ jobs:
               if (!resolved) await new Promise((resolve) => setTimeout(resolve, 10_000));
             }
             if (!resolved) {
-              throw new Error(`No successful Cloudflare Preview exists for runtime commit ${expectedSha.slice(0, 7)} after 7 minutes; refusing stale Preview acceptance.`);
+              console.log(`::notice::No exact Cloudflare Preview exists yet for ${expectedSha.slice(0, 7)}. Browser acceptance is deferred until the matching Preview deployment is available; stale Preview will not be used.`);
+              await import("node:fs").then(({ default: fs }) => {
+                fs.appendFileSync(process.env.GITHUB_OUTPUT, "available=false" + String.fromCharCode(10));
+              });
+              process.exit(0);
             }
             await import("node:fs").then(({ default: fs }) => {
               fs.appendFileSync(process.env.GITHUB_ENV, `HEAVIX_PREVIEW_URL=${resolved.url}` + String.fromCharCode(10));

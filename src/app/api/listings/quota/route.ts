@@ -19,25 +19,39 @@ export async function GET() {
     const periodStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     const periodEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
     const policy = await getListingImagePolicy(user.id);
-    const [ordinaryUsed, featuredUsed] = await Promise.all([
+    const [ordinaryUsed, featuredUsed, purchasedFeaturedCredits] = await Promise.all([
       db.listingQuotaUsage.count({
         where: { sellerId: user.id, periodStart, quotaType: "ORDINARY" },
       }),
       db.listingQuotaUsage.count({
         where: { sellerId: user.id, periodStart, quotaType: "FEATURED" },
       }),
+      db.listingQuotaUsage.count({
+        where: { sellerId: user.id, periodStart, quotaType: "FEATURED_PURCHASE" },
+      }),
     ]);
+    const planCode = policy.planCode ?? "BASIC";
     // Use a finite JSON-safe sentinel for clients that perform numeric
     // remaining checks; the UI renders this as “unlimited”.
     const ordinaryLimit = isQuotaExempt ? Number.MAX_SAFE_INTEGER : policy.monthlyOrdinaryListings;
-    const featuredLimit = isQuotaExempt ? Number.MAX_SAFE_INTEGER : policy.monthlyFeaturedListings;
+    const featuredLimit = isQuotaExempt
+      ? Number.MAX_SAFE_INTEGER
+      : policy.monthlyFeaturedListings + purchasedFeaturedCredits;
     return NextResponse.json({
       success: true,
       isQuotaExempt,
+      planCode,
       period: { startsAt: periodStart.toISOString(), endsAt: periodEnd.toISOString(), timeZone: "UTC" },
       quotas: {
         ordinary: { limit: ordinaryLimit, used: ordinaryUsed, remaining: Math.max(0, ordinaryLimit - ordinaryUsed) },
-        featured: { limit: featuredLimit, used: featuredUsed, remaining: Math.max(0, featuredLimit - featuredUsed), durationMonths: 1 },
+        featured: {
+          baseLimit: isQuotaExempt ? Number.MAX_SAFE_INTEGER : policy.monthlyFeaturedListings,
+          purchasedCredits: purchasedFeaturedCredits,
+          limit: featuredLimit,
+          used: featuredUsed,
+          remaining: Math.max(0, featuredLimit - featuredUsed),
+          durationMonths: 1,
+        },
       },
       activeListings: { limit: isQuotaExempt ? Number.MAX_SAFE_INTEGER : policy.maxListings, unlimited: isQuotaExempt },
     }, { headers: { "Cache-Control": "private, no-store" } });

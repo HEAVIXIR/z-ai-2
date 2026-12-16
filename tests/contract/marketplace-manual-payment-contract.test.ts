@@ -29,7 +29,7 @@ describe("Marketplace manual subscription payment contract", () => {
   it("keeps receipts private, bounded, and owner-scoped", () => {
     const source = read("src/app/api/payments/manual/[id]/receipt/route.ts");
     expect(source).toContain("MAX_RECEIPT_BYTES = 5 * 1024 * 1024");
-    expect(source).toContain('where: { id, userId: user.id, type: "SUBSCRIPTION", gateway: "MANUAL" }');
+    expect(source).toContain('where: { id, userId: user.id, type: { in: ["SUBSCRIPTION", "FEATURED_LISTING"] }, gateway: "MANUAL" }');
     expect(source).toContain('visibility: "PRIVATE"');
     expect(source).toContain("readRequestBodyWithinLimit");
     expect(source).toContain("updateMany");

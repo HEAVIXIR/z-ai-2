@@ -13,33 +13,29 @@ const media = read("src/components/listings/ListingImageUploader.tsx");
 const createListingApi = read("src/app/api/listings/route.ts");
 
 describe("Listing wizard eight-step source contract", () => {
-  it("loads payment capabilities in an independent Step 8 effect so plansLoaded cannot cancel the request", () => {
+  it("loads server quotas and requests payment methods only for featured-credit overage", () => {
     expect(wizard).toContain("const [paymentOptionsLoaded, setPaymentOptionsLoaded] = useState(false);");
-    const planGuard = wizard.indexOf("if (step !== 8 || plansLoaded) return;");
-    const planStart = wizard.lastIndexOf("useEffect(() => {", planGuard);
-    const planEnd = wizard.indexOf("}, [step, plansLoaded]);", planGuard);
-    expect(planGuard).toBeGreaterThanOrEqual(0);
-    expect(planStart).toBeGreaterThanOrEqual(0);
-    expect(planEnd).toBeGreaterThan(planStart);
-    const planEffect = wizard.slice(planStart, planEnd);
-    expect(planEffect).toContain('fetch("/api/subscription-plans"');
-    expect(planEffect).not.toContain('fetch("/api/payments/options"');
-
-    const optionsGuard = wizard.indexOf("if (step !== 8 || paymentOptionsLoaded) return;");
+    expect(wizard).toContain("const [paymentOptionsLoading, setPaymentOptionsLoading] = useState(false);");
+    expect(wizard).not.toContain('fetch("/api/subscription-plans"');
+    expect(wizard).toContain('fetch("/api/listings/quota"');
+    const optionsGuard = wizard.indexOf("if (step !== 8 || !featuredListing || !listingQuota || hasFeaturedCredit || paymentOptionsLoaded) return;");
     const optionsStart = wizard.lastIndexOf("useEffect(() => {", optionsGuard);
-    const optionsEnd = wizard.indexOf("}, [step, paymentOptionsLoaded]);", optionsGuard);
+    const optionsEnd = wizard.indexOf("}, [step, featuredListing, listingQuota, hasFeaturedCredit, paymentOptionsLoaded, paymentOptionsRetryKey]);", optionsGuard);
     expect(optionsGuard).toBeGreaterThanOrEqual(0);
-    expect(optionsStart).toBeGreaterThan(planEnd);
+    expect(optionsStart).toBeGreaterThanOrEqual(0);
     expect(optionsEnd).toBeGreaterThan(optionsStart);
     const optionsEffect = wizard.slice(optionsStart, optionsEnd);
     expect(optionsEffect).toContain('fetch("/api/payments/options"');
     expect(optionsEffect).toContain("setManualPaymentAvailable(manualAvailable)");
     expect(optionsEffect).toContain("setPaymentOptionsLoaded(true)");
-    expect(optionsEffect).toContain("return () => { cancelled = true; };");
+    expect(optionsEffect).toContain("setPaymentOptionsError(");
+    expect(optionsEffect).toContain("return () => {");
+    expect(wizard).toContain('"/api/payments/manual/featured/create"');
+    expect(wizard).toContain('"/api/payments/featured/create"');
   });
   it("keeps the seven user-facing sections in the declared order", () => {
     expect(wizard).toContain('const STEP_LABELS = [');
-    for (const label of ["نوع معامله", "دسته‌بندی", "اطلاعات پایه", "مشخصات تخصصی", "موقعیت", "جزئیات", "تکمیل", "اشتراک و پرداخت"]) {
+    for (const label of ["نوع معامله", "دسته‌بندی", "اطلاعات پایه", "مشخصات تخصصی", "موقعیت", "جزئیات", "تکمیل", "ویژه‌سازی آگهی"]) {
       expect(wizard).toContain(`"${label}"`);
     }
   });
@@ -60,16 +56,16 @@ describe("Listing wizard eight-step source contract", () => {
     expect(wizard).not.toContain('const CascadingCategoryPicker = dynamic(');
   });
 
-  it("bounds server-side prefetch so a slow database cannot block the first step indefinitely", () => {
-    expect(route).toContain("SERVER_PREFETCH_TIMEOUT_MS = 1_200");
+  it("avoids database prefetch for stable transaction keys and defers taxonomy until needed", () => {
+    expect(route).not.toContain("getActiveTransactionTypes");
+    expect(route).toContain("const initialTransactionTypes = STATIC_TRANSACTION_TYPE_SEED;");
+    expect(route).toContain("requestedCategoryPath.length > 0");
+    expect(route).toContain("SERVER_TAXONOMY_PREFETCH_TIMEOUT_MS");
     expect(route).toContain("withSoftTimeout(");
     expect(route).toContain("Promise.race([");
     expect(route).toContain("clearTimeout(timeout)");
-    // Canonical seed fallback: when the prefetch times out on a cold Worker
-    // isolate, the wizard receives the seed instead of null, eliminating the
-    // redundant client-side /api/transaction-types fetch (5s waterfall).
-    expect(route).toContain("STATIC_TRANSACTION_TYPE_SEED");
-    expect(route).toContain("?? STATIC_TRANSACTION_TYPE_SEED");
+    expect(wizard).not.toContain('fetch("/api/transaction-types"');
+    expect(wizard).toContain("The create API validates the selected key");
   });
 
   it("uses industrial marketplace language rather than machine-only wording", () => {
@@ -99,7 +95,7 @@ describe("Listing wizard eight-step source contract", () => {
   });
 
   it("surfaces taxonomy loading failures instead of leaving a permanent loading placeholder", () => {
-    expect(wizard).toContain('fetch("/api/transaction-types", {');
+    expect(wizard).not.toContain('fetch("/api/transaction-types"');
     expect(wizard).toContain('fetch("/api/taxonomy?scope=listing", {');
     expect(wizard).toContain('cache: "default"');
     expect(wizard).toContain('signal: controller.signal');

@@ -30,6 +30,7 @@ import { LISTING_CREATE } from "@/lib/rate-limit-presets";
 import { extractIdempotencyKey, findIdempotentResult } from "@/lib/idempotency";
 import { createHash } from "node:crypto";
 import { getListingImagePolicy } from "@/lib/listing-image-policy";
+import { FEATURED_LISTING_PRICE_TOMAN } from "@/lib/featured-listing-payment";
 import { isBrandSelectable } from "@/lib/brand-labels";
 
 export const runtime = "nodejs";
@@ -428,11 +429,16 @@ export async function POST(req: Request) {
           select: { id: true, slug: true, status: true },
         });
         if (cached) {
+          const pendingFeaturedPayment = await db.payment.findFirst({
+            where: { listingId: cached.id, userId: user.id, type: "FEATURED_LISTING", status: { in: ["PENDING", "FAILED"] } },
+            select: { id: true },
+          });
           return NextResponse.json({
             ok: true,
             id: cached.id,
             slug: cached.slug,
             status: cached.status,
+            featuredPaymentPending: Boolean(pendingFeaturedPayment),
             idempotentReplay: true,
           });
         }
@@ -552,6 +558,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "وضعیت آگهی ویژه معتبر نیست." }, { status: 400 });
     }
     const wantsFeatured = body.featured === true;
+    if (body.featuredPaymentMethod !== undefined &&
+      !["MANUAL", "ZARINPAL"].includes(String(body.featuredPaymentMethod))) {
+      return NextResponse.json({ error: "روش پرداخت ویژه‌سازی معتبر نیست." }, { status: 400 });
+    }
+    const featuredPaymentMethod = body.featuredPaymentMethod === "MANUAL" || body.featuredPaymentMethod === "ZARINPAL"
+      ? body.featuredPaymentMethod
+      : null;
+    const featuredPaymentIdempotencyKey = req.headers.get("X-Payment-Idempotency-Key")?.trim() ?? "";
 
     // Image entitlements, brand/model validation, and the active-listing
     // count are independent reads after the canonical category is validated.
@@ -563,7 +577,7 @@ export async function POST(req: Request) {
       listingType: { in: [...SUPPLY_LISTING_TYPES] },
       status: { in: ["PENDING", "PUBLISHED", "SCHEDULED"] },
     };
-    const [brandResult, modelResult, imagePolicyResult, activeCountResult, ordinaryQuotaCountResult, featuredQuotaCountResult] = await Promise.allSettled([
+    const [brandResult, modelResult, imagePolicyResult, activeCountResult, ordinaryQuotaCountResult, featuredQuotaCountResult, purchasedFeaturedCreditsResult] = await Promise.allSettled([
       body.brandId
         ? db.brand.findUnique({
             where: { id: String(body.brandId) },
@@ -586,6 +600,7 @@ export async function POST(req: Request) {
       db.listing.count({ where: activeListingWhere }),
       db.listingQuotaUsage.count({ where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: "ORDINARY" } }),
       db.listingQuotaUsage.count({ where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: "FEATURED" } }),
+      db.listingQuotaUsage.count({ where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: "FEATURED_PURCHASE" } }),
     ]);
     if (brandResult.status === "rejected") throw brandResult.reason;
     const brand = brandResult.value;
@@ -613,20 +628,70 @@ export async function POST(req: Request) {
     if (activeCountResult.status === "rejected") throw activeCountResult.reason;
     if (ordinaryQuotaCountResult.status === "rejected") throw ordinaryQuotaCountResult.reason;
     if (featuredQuotaCountResult.status === "rejected") throw featuredQuotaCountResult.reason;
+    if (purchasedFeaturedCreditsResult.status === "rejected") throw purchasedFeaturedCreditsResult.reason;
     const activeListingCount = activeCountResult.value;
     const ordinaryQuotaCount = ordinaryQuotaCountResult.value;
     const featuredQuotaCount = featuredQuotaCountResult.value;
+    const purchasedFeaturedCredits = purchasedFeaturedCreditsResult.value;
     if (!isListingQuotaExempt && imagePolicy.maxListings > 0 && activeListingCount >= imagePolicy.maxListings) {
       return NextResponse.json(
         { error: `سقف ${imagePolicy.maxListings} آگهی فعال پلن شما تکمیل شده است. برای ثبت آگهی جدید، ابتدا یکی از آگهی‌های فعال را ببندید یا پلن خود را ارتقا دهید.`, code: "ACTIVE_LISTING_LIMIT_REACHED", limit: imagePolicy.maxListings, current: activeListingCount },
         { status: 403 },
       );
     }
-    const selectedQuotaLimit = wantsFeatured ? imagePolicy.monthlyFeaturedListings : imagePolicy.monthlyOrdinaryListings;
+    const selectedQuotaLimit = wantsFeatured
+      ? imagePolicy.monthlyFeaturedListings + purchasedFeaturedCredits
+      : imagePolicy.monthlyOrdinaryListings;
     const selectedQuotaCount = wantsFeatured ? featuredQuotaCount : ordinaryQuotaCount;
-    if (!isListingQuotaExempt && selectedQuotaCount >= selectedQuotaLimit) {
+    const needsFeaturedPayment = wantsFeatured && !isListingQuotaExempt && selectedQuotaCount >= selectedQuotaLimit;
+    let featuredPaymentSettings: {
+      manualPaymentEnabled: boolean;
+      manualPaymentCardNumber: string | null;
+      manualPaymentCardholder: string | null;
+      zarinpalEnabled: boolean;
+      zarinpalMerchantIdEncrypted: string | null;
+    } | null = null;
+    if (!isListingQuotaExempt && selectedQuotaCount >= selectedQuotaLimit && !needsFeaturedPayment) {
       const quotaName = wantsFeatured ? "ویژه" : "عادی";
       return NextResponse.json({ error: `سهمیه ماهانه آگهی ${quotaName} شما تکمیل شده است.`, code: wantsFeatured ? "MONTHLY_FEATURED_QUOTA_REACHED" : "MONTHLY_ORDINARY_QUOTA_REACHED", limit: selectedQuotaLimit, current: selectedQuotaCount, periodStart: quotaPeriodStart.toISOString() }, { status: 403 });
+    }
+    if (needsFeaturedPayment) {
+      if (!featuredPaymentMethod || featuredPaymentIdempotencyKey.length < 16 || featuredPaymentIdempotencyKey.length > 128) {
+        return NextResponse.json({
+          error: "سهمیه آگهی ویژه شما تکمیل شده است؛ برای ثبت آگهی ویژهٔ مازاد، روش پرداخت را انتخاب کنید.",
+          code: "MONTHLY_FEATURED_QUOTA_REACHED",
+          limit: selectedQuotaLimit,
+          current: selectedQuotaCount,
+        }, { status: 402 });
+      }
+      const [settings, pendingFeaturedPayments] = await Promise.all([
+        db.siteSettings.findUnique({
+          where: { id: "main" },
+          select: {
+            manualPaymentEnabled: true,
+            manualPaymentCardNumber: true,
+            manualPaymentCardholder: true,
+            zarinpalEnabled: true,
+            zarinpalMerchantIdEncrypted: true,
+          },
+        }),
+        db.payment.count({ where: { userId: user.id, type: "FEATURED_LISTING", status: "PENDING" } }),
+      ]);
+      if (pendingFeaturedPayments > 0) {
+        return NextResponse.json({
+          error: "یک پرداخت ویژهٔ ناتمام دارید؛ ابتدا همان پرداخت را تکمیل یا تعیین‌تکلیف کنید.",
+          code: "FEATURED_PAYMENT_ALREADY_PENDING",
+        }, { status: 409 });
+      }
+      if (featuredPaymentMethod === "MANUAL" &&
+        (!settings?.manualPaymentEnabled || !settings.manualPaymentCardNumber || !settings.manualPaymentCardholder)) {
+        return NextResponse.json({ error: "پرداخت کارت‌به‌کارت هنوز پیکربندی نشده است.", code: "MANUAL_PAYMENT_NOT_CONFIGURED" }, { status: 503 });
+      }
+      if (featuredPaymentMethod === "ZARINPAL" &&
+        (!settings?.zarinpalEnabled || !settings.zarinpalMerchantIdEncrypted)) {
+        return NextResponse.json({ error: "زرین‌پال هنوز پیکربندی نشده است.", code: "ZARINPAL_NOT_CONFIGURED" }, { status: 503 });
+      }
+      featuredPaymentSettings = settings;
     }
 
     const rawImages = Array.isArray(body.images) ? body.images : [];
@@ -1063,6 +1128,7 @@ export async function POST(req: Request) {
     // Listing, optional machine passport, and image rows commit together.
     // This prevents orphan listings when nested media-row creation fails.
     let monthlyQuotaExceeded: "ORDINARY" | "FEATURED" | null = null;
+    let featuredPaymentPending = false;
     const listingResult = await db.$transaction(async (tx) => {
       // Re-read the current category/model policy inside the same serializable
       // transaction as the listing write. The earlier validation provides a
@@ -1092,7 +1158,18 @@ export async function POST(req: Request) {
       const currentQuotaCount = await tx.listingQuotaUsage.count({
         where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: wantsFeatured ? "FEATURED" : "ORDINARY" },
       });
-      if (!isListingQuotaExempt && currentQuotaCount >= selectedQuotaLimit) {
+      const currentPurchasedFeaturedCredits = wantsFeatured
+        ? await tx.listingQuotaUsage.count({
+            where: { sellerId: user.id, periodStart: quotaPeriodStart, quotaType: "FEATURED_PURCHASE" },
+          })
+        : 0;
+      const currentQuotaLimit = wantsFeatured
+        ? imagePolicy.monthlyFeaturedListings + currentPurchasedFeaturedCredits
+        : imagePolicy.monthlyOrdinaryListings;
+      const currentFeaturedOverage = wantsFeatured && !isListingQuotaExempt && currentQuotaCount >= currentQuotaLimit;
+      const currentOrdinaryOverage = !wantsFeatured && !isListingQuotaExempt && currentQuotaCount >= currentQuotaLimit;
+      if (currentOrdinaryOverage || (currentFeaturedOverage &&
+        (!featuredPaymentMethod || !featuredPaymentSettings || featuredPaymentIdempotencyKey.length < 16))) {
         monthlyQuotaExceeded = wantsFeatured ? "FEATURED" : "ORDINARY";
         return null;
       }
@@ -1122,6 +1199,8 @@ export async function POST(req: Request) {
       const created = await tx.listing.create({
         data: {
           ...data,
+          featured: wantsFeatured && !currentFeaturedOverage,
+          featuredSource: wantsFeatured && !currentFeaturedOverage ? "SUBSCRIPTION" : "NONE",
           ...(serialNumber ? { passport: { create: { serialNumber } } } : {}),
           ...(auctionData ? { auctions: { create: auctionData } } : {}),
           ...(rfqData ? { rfq: { create: rfqData } } : {}),
@@ -1144,14 +1223,52 @@ export async function POST(req: Request) {
         },
       });
 
-      await tx.listingQuotaUsage.create({
-        data: {
-          sellerId: user.id,
-          listingId: created.id,
-          quotaType: wantsFeatured ? "FEATURED" : "ORDINARY",
-          periodStart: quotaPeriodStart,
-        },
-      });
+      if (currentFeaturedOverage) {
+        const payment = await tx.payment.create({
+          data: {
+            userId: user.id,
+            listingId: created.id,
+            amount: FEATURED_LISTING_PRICE_TOMAN,
+            currency: "IRT",
+            type: "FEATURED_LISTING",
+            status: "PENDING",
+            gateway: featuredPaymentMethod!,
+            idempotencyKey: featuredPaymentIdempotencyKey,
+            ...(featuredPaymentMethod === "MANUAL" ? {
+              manualCardNumberSnapshot: featuredPaymentSettings!.manualPaymentCardNumber!,
+              manualCardholderSnapshot: featuredPaymentSettings!.manualPaymentCardholder!,
+            } : {}),
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            actorId: user.id,
+            actorType: "USER",
+            action: "payment.featured-listing.created-with-listing",
+            entityType: "Payment",
+            entityId: payment.id,
+            afterJson: JSON.stringify({
+              listingId: created.id,
+              amount: FEATURED_LISTING_PRICE_TOMAN.toString(),
+              currency: "IRT",
+              gateway: featuredPaymentMethod,
+            }),
+            reason: "Seller created a featured listing above the included subscription quota",
+            ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
+            userAgent: req.headers.get("user-agent"),
+          },
+        });
+        featuredPaymentPending = true;
+      } else {
+        await tx.listingQuotaUsage.create({
+          data: {
+            sellerId: user.id,
+            listingId: created.id,
+            quotaType: wantsFeatured ? "FEATURED" : "ORDINARY",
+            periodStart: quotaPeriodStart,
+          },
+        });
+      }
 
       // createMany uses scalar foreign keys and stays inside this same
       // transaction, so an attribute write failure rolls the listing back.
@@ -1308,6 +1425,7 @@ export async function POST(req: Request) {
       id: listing.id,
       slug: listing.slug,
       status: listing.status,
+      featuredPaymentPending,
       mediaStatus: mediaPendingIds.length ? "PENDING" : "ATTACHED",
       mediaPendingCount: mediaPendingIds.length,
       duplicateReviewRequired,
@@ -1343,11 +1461,16 @@ export async function POST(req: Request) {
             select: { id: true, slug: true, status: true },
           });
           if (cached) {
+            const pendingFeaturedPayment = await db.payment.findFirst({
+              where: { listingId: cached.id, userId: listingCreateActorId, type: "FEATURED_LISTING", status: { in: ["PENDING", "FAILED"] } },
+              select: { id: true },
+            });
             return NextResponse.json({
               ok: true,
               id: cached.id,
               slug: cached.slug,
               status: cached.status,
+              featuredPaymentPending: Boolean(pendingFeaturedPayment),
               idempotentReplay: true,
             });
           }

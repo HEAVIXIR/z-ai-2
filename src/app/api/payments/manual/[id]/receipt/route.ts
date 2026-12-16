@@ -9,6 +9,7 @@ import { readRequestBodyWithinLimit } from "@/lib/request-body-limit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
+const MAX_RECEIPT_OUTPUT_BYTES = 2 * 1024 * 1024;
 
 type Args = { params: Promise<{ id: string }> };
 
@@ -20,7 +21,7 @@ export async function POST(req: Request, { params }: Args) {
   try {
     const { id } = await params;
     const payment = await db.payment.findFirst({
-      where: { id, userId: user.id, type: "SUBSCRIPTION", gateway: "MANUAL" },
+      where: { id, userId: user.id, type: { in: ["SUBSCRIPTION", "FEATURED_LISTING"] }, gateway: "MANUAL" },
       select: { id: true, status: true, rejectionReason: true },
     });
     if (!payment) return new NextResponse(null, { status: 404 });
@@ -58,8 +59,10 @@ export async function POST(req: Request, { params }: Args) {
       entityType: "PaymentReceipt",
       entityId: payment.id,
       visibility: "PRIVATE",
-      maxOutputBytes: MAX_RECEIPT_BYTES,
-      altText: "رسید پرداخت اشتراک",
+      // The optimizer accepts a maximum generated output of 2 MiB.
+      // Keep the 5 MiB input allowance, but cap the normalized private receipt.
+      maxOutputBytes: MAX_RECEIPT_OUTPUT_BYTES,
+      altText: "رسید پرداخت",
     });
     if (!uploaded.ok || !uploaded.asset) {
       return NextResponse.json({ error: uploaded.error ?? "بارگذاری رسید ناموفق بود.", code: uploaded.code },

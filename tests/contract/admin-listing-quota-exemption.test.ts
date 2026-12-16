@@ -16,9 +16,10 @@ describe("verified owner/admin listing entitlement", () => {
 
   it("bypasses every commercial listing count and monthly quota check", () => {
     expect(createRoute).toContain("if (!isListingQuotaExempt && imagePolicy.maxListings > 0");
-    expect(createRoute).toContain("if (!isListingQuotaExempt && selectedQuotaCount >= selectedQuotaLimit)");
+    expect(createRoute).toContain("if (!isListingQuotaExempt && selectedQuotaCount >= selectedQuotaLimit && !needsFeaturedPayment)");
     expect(createRoute).toContain("if (!isListingQuotaExempt && imagePolicy.maxListings > 0)");
-    expect(createRoute).toContain("if (!isListingQuotaExempt && currentQuotaCount >= selectedQuotaLimit)");
+    expect(createRoute).toContain("const currentFeaturedOverage = wantsFeatured && !isListingQuotaExempt && currentQuotaCount >= currentQuotaLimit;");
+    expect(createRoute).toContain("const currentOrdinaryOverage = !wantsFeatured && !isListingQuotaExempt && currentQuotaCount >= currentQuotaLimit;");
     expect(createRoute).toContain("if (!isListingQuotaExempt)");
   });
 
@@ -31,20 +32,26 @@ describe("verified owner/admin listing entitlement", () => {
     expect(createRoute).toContain("tx.listingQuotaUsage.create");
   });
 
-  it("returns an explicit unlimited quota snapshot to the owner wizard", () => {
+  it("shows server-derived plan quotas without exposing owner/admin-only wording", () => {
     expect(quotaRoute).toContain("isQuotaExempt,");
     expect(quotaRoute).toContain("Number.MAX_SAFE_INTEGER");
     expect(quotaRoute).toContain("unlimited: isQuotaExempt");
-    expect(wizard).toContain("isQuotaExempt?: boolean");
-    expect(wizard).toContain("بدون محدودیت");
-    expect(wizard).toContain("ثبت آگهی ویژه بدون محدودیت");
+    expect(wizard).toContain('fetch("/api/listings/quota"');
+    expect(wizard).not.toContain('fetch("/api/subscription-plans"');
+    expect(wizard).not.toContain("دسترسی مالک و مدیر");
+    expect(wizard).not.toContain("حساب مالک برای ثبت آگهی پایه");
+    expect(wizard).not.toContain("ثبت آگهی ویژه بدون محدودیت");
   });
 
-  it("does not charge the owner for selecting the premium entitlement", () => {
-    expect(wizard).toContain('setSelectedPlanCode("PREMIUM")');
-    expect(wizard).toContain('if (!isDemandSubmission && selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt)');
-    expect(wizard).toContain('listingQuota?.isQuotaExempt ? "ثبت نهایی آگهی بدون محدودیت"');
-    expect(wizard).toContain('if (!isDemandSubmission && selectedPlanCode !== "BASIC" && !listingQuota?.isQuotaExempt)');
-    expect(wizard).toContain('setSelectedPlanCode("BASIC")');
+  it("uses included subscription featured credits before offering a paid overage", () => {
+    expect(wizard).toContain("ویژه‌سازی همین آگهی");
+    expect(wizard).toContain("آگهی پایه");
+    expect(wizard).toContain("ویژه‌سازی همین آگهی");
+    expect(wizard).toContain("hasFeaturedCredit");
+    expect(wizard).toContain("listingQuota.quotas.featured.remaining");
+    expect(wizard).toContain("formatFullPrice(100_000)");
+    expect(wizard).toContain('"/api/payments/manual/featured/create"');
+    expect(wizard).toContain('"/api/payments/featured/create"');
+    expect(quotaRoute).toContain('quotaType: "FEATURED_PURCHASE"');
   });
 });
