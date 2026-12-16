@@ -426,19 +426,49 @@ async function runSaleWizardFinalStepsUi(
     // Use a real Chromium click so React's controlled checkbox state updates.
     // Setting DOM.checked and dispatching synthetic events bypasses React's
     // value tracker and leaves termsAccepted=false, keeping Next disabled.
-    const termsCheckbox = await page.evaluate<null, boolean>(
-      '(() => { const checkbox = document.querySelector("#listing-terms-accepted"); return checkbox instanceof HTMLInputElement && checkbox.type === "checkbox" && !checkbox.disabled; })()',
-      null,
-    );
-    if (!termsCheckbox) {
-      return { ok: false, detail: "required listing terms checkbox was not rendered or enabled on Step 7" };
+    const consentBefore = await page.evaluate<null, {
+      campaignExists: boolean;
+      campaignChecked: boolean;
+      termsExists: boolean;
+      termsChecked: boolean;
+      nextDisabled: boolean;
+    }>(`(() => {
+      const campaign = document.querySelector("#sell-in-7-days-opt-in");
+      const terms = document.querySelector("#listing-terms-accepted");
+      const next = Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("مرحله بعد"));
+      return {
+        campaignExists: !!campaign,
+        campaignChecked: campaign instanceof HTMLInputElement ? campaign.checked : false,
+        termsExists: terms instanceof HTMLInputElement,
+        termsChecked: terms instanceof HTMLInputElement ? terms.checked : false,
+        nextDisabled: next?.disabled ?? true,
+      };
+    })()`, null);
+    if (!consentBefore.campaignExists || consentBefore.campaignChecked) {
+      return { ok: false, detail: "Step 7 must show an optional campaign checkbox that is unchecked by default" };
     }
+    if (!consentBefore.termsExists || consentBefore.termsChecked || !consentBefore.nextDisabled) {
+      return { ok: false, detail: "Step 7 must require legal consent before enabling the next step" };
+    }
+    // Use a real Chromium click so React's controlled checkbox state updates.
     await page.click("#listing-terms-accepted");
-    const termsAccepted = await page.evaluate<null, { ok: boolean; detail: string }>(
-      '(() => { const checkbox = document.querySelector("#listing-terms-accepted"); return { ok: checkbox instanceof HTMLInputElement && checkbox.checked, detail: checkbox instanceof HTMLInputElement && checkbox.checked ? "required listing terms accepted through real Chromium interaction" : "real Chromium click did not update listing terms state" }; })()',
-      null,
-    );
-    if (!termsAccepted.ok) return termsAccepted;
+    const consentAfter = await page.evaluate<null, {
+      campaignChecked: boolean;
+      termsChecked: boolean;
+      nextDisabled: boolean;
+    }>(`(() => {
+      const campaign = document.querySelector("#sell-in-7-days-opt-in");
+      const terms = document.querySelector("#listing-terms-accepted");
+      const next = Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("مرحله بعد"));
+      return {
+        campaignChecked: campaign instanceof HTMLInputElement ? campaign.checked : false,
+        termsChecked: terms instanceof HTMLInputElement ? terms.checked : false,
+        nextDisabled: next?.disabled ?? true,
+      };
+    })()`, null);
+    if (!consentAfter.termsChecked || consentAfter.campaignChecked || consentAfter.nextDisabled) {
+      return { ok: false, detail: "Accepting legal terms must enable Step 7 continuation without opting into the campaign" };
+    }
     const advancefromStep7review = await clickEnabledNext("advance from Step 7 review");
     if (!advancefromStep7review.ok) return advancefromStep7review;
 
