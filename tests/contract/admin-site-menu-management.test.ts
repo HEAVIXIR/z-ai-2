@@ -22,6 +22,8 @@ describe("admin-managed public site menu", () => {
     expect(page).toContain("setLoadError");
     expect(page).toContain("تلاش دوباره");
     expect(adminApi).toContain('hasPermission(sessionUser.id, "admin.navigation.read")');
+    expect(adminApi).toContain('hasPermission(sessionUser.id, "admin.navigation.manage")');
+    expect(adminApi).toContain("if (!canRead && !canManage)");
   });
 
   it("lets an authorized admin initialize defaults only when the table is empty", () => {
