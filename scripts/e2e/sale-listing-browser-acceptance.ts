@@ -36,13 +36,16 @@ type PageLike = {
     options?: { timeout?: number },
   ): Promise<{ status(): number; url(): string }>;
   evaluate<Arg, Result>(fn: ((arg: Arg) => Result | Promise<Result>) | string, arg: Arg): Promise<Awaited<Result>>;
-  locator(selector: string): { waitFor(options?: { state?: "attached" | "detached" | "visible" | "hidden"; timeout?: number }): Promise<void> };
+  locator(selector: string): { waitFor(options?: { state?: "attached" | "detached" | "visible" | "hidden"; timeout?: number }): Promise<void>; fill(value: string, options?: { timeout?: number }): Promise<void>; click(options?: { timeout?: number }): Promise<void>; scrollIntoViewIfNeeded(): Promise<void> };
   setInputFiles(selector: string, files: Array<{ name: string; mimeType: string; buffer: Buffer }>): Promise<void>;
 };
-type APIResponseLike = { status(): number; headers(): Promise<Record<string, string>> };
+type APIResponseLike = { status(): number; headers(): Promise<Record<string, string>>; json(): Promise<unknown> };
 type ContextLike = {
   addCookies(cookies: Array<{ name: string; value: string; url: string; httpOnly: boolean; sameSite: "Lax" }>): Promise<void>;
-  request: { get(url: string, options: { maxRedirects: number }): Promise<APIResponseLike> };
+  request: {
+    get(url: string, options: { maxRedirects: number }): Promise<APIResponseLike>;
+    post(url: string, options: { data: Record<string, unknown>; headers: Record<string, string> }): Promise<APIResponseLike>;
+  };
   newPage(): Promise<PageLike>;
   close(): Promise<void>;
 };
@@ -426,19 +429,49 @@ async function runSaleWizardFinalStepsUi(
     // Use a real Chromium click so React's controlled checkbox state updates.
     // Setting DOM.checked and dispatching synthetic events bypasses React's
     // value tracker and leaves termsAccepted=false, keeping Next disabled.
-    const termsCheckbox = await page.evaluate<null, boolean>(
-      '(() => { const checkbox = document.querySelector("#listing-terms-accepted"); return checkbox instanceof HTMLInputElement && checkbox.type === "checkbox" && !checkbox.disabled; })()',
-      null,
-    );
-    if (!termsCheckbox) {
-      return { ok: false, detail: "required listing terms checkbox was not rendered or enabled on Step 7" };
+    const consentBefore = await page.evaluate<null, {
+      campaignExists: boolean;
+      campaignChecked: boolean;
+      termsExists: boolean;
+      termsChecked: boolean;
+      nextDisabled: boolean;
+    }>(`(() => {
+      const campaign = document.querySelector("#sell-in-7-days-opt-in");
+      const terms = document.querySelector("#listing-terms-accepted");
+      const next = Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("مرحله بعد"));
+      return {
+        campaignExists: !!campaign,
+        campaignChecked: campaign instanceof HTMLInputElement ? campaign.checked : false,
+        termsExists: terms instanceof HTMLInputElement,
+        termsChecked: terms instanceof HTMLInputElement ? terms.checked : false,
+        nextDisabled: next?.disabled ?? true,
+      };
+    })()`, null);
+    if (!consentBefore.campaignExists || consentBefore.campaignChecked) {
+      return { ok: false, detail: "Step 7 must show an optional campaign checkbox that is unchecked by default" };
     }
+    if (!consentBefore.termsExists || consentBefore.termsChecked || !consentBefore.nextDisabled) {
+      return { ok: false, detail: "Step 7 must require legal consent before enabling the next step" };
+    }
+    // Use a real Chromium click so React's controlled checkbox state updates.
     await page.click("#listing-terms-accepted");
-    const termsAccepted = await page.evaluate<null, { ok: boolean; detail: string }>(
-      '(() => { const checkbox = document.querySelector("#listing-terms-accepted"); return { ok: checkbox instanceof HTMLInputElement && checkbox.checked, detail: checkbox instanceof HTMLInputElement && checkbox.checked ? "required listing terms accepted through real Chromium interaction" : "real Chromium click did not update listing terms state" }; })()',
-      null,
-    );
-    if (!termsAccepted.ok) return termsAccepted;
+    const consentAfter = await page.evaluate<null, {
+      campaignChecked: boolean;
+      termsChecked: boolean;
+      nextDisabled: boolean;
+    }>(`(() => {
+      const campaign = document.querySelector("#sell-in-7-days-opt-in");
+      const terms = document.querySelector("#listing-terms-accepted");
+      const next = Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("مرحله بعد"));
+      return {
+        campaignChecked: campaign instanceof HTMLInputElement ? campaign.checked : false,
+        termsChecked: terms instanceof HTMLInputElement ? terms.checked : false,
+        nextDisabled: next?.disabled ?? true,
+      };
+    })()`, null);
+    if (!consentAfter.termsChecked || consentAfter.campaignChecked || consentAfter.nextDisabled) {
+      return { ok: false, detail: "Accepting legal terms must enable Step 7 continuation without opting into the campaign" };
+    }
     const advancefromStep7review = await clickEnabledNext("advance from Step 7 review");
     if (!advancefromStep7review.ok) return advancefromStep7review;
 
@@ -1097,16 +1130,15 @@ async function main(): Promise<void> {
     );
     assert.equal(editFieldsReady.title, listingTitle, "edit Step 3 must preload the listing title");
     const addedShortDesc = "توضیح تکمیلی ویرایش آزمایشی";
-    const shortDescFilled = await adminBrowser.page.evaluate<string, boolean>((value) => {
-      const input = document.querySelector('[data-testid="listing-edit-short-desc"]') as HTMLInputElement | null;
-      if (!input) return false;
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-      setter?.call(input, value);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-      return input.value === value;
-    }, addedShortDesc);
-    assert.equal(shortDescFilled, true, "an empty optional edit field must accept newly entered data");
+    // Use Playwright's real fill() interaction so React's controlled input
+    // state receives the change; setting the native value property alone can
+    // update the DOM while leaving the component state unchanged.
+    await adminBrowser.page.locator('[data-testid="listing-edit-short-desc"]').fill(addedShortDesc, { timeout: 10000 });
+    const shortDescFilled = await adminBrowser.page.evaluate<null, string | null>(
+      'document.querySelector(\'[data-testid="listing-edit-short-desc"]\')?.value ?? null',
+      null,
+    );
+    assert.equal(shortDescFilled, addedShortDesc, "the optional edit field must reflect the real browser input");
     await activateEditStep(8);
     const editSaveButton = adminBrowser.page.locator('[data-testid="listing-edit-save"]');
     await editSaveButton.waitFor({ state: "visible", timeout: 10000 });
@@ -1116,21 +1148,24 @@ async function main(): Promise<void> {
     // matching response proves the request completed; the database assertion
     // below proves the changed value was committed.
     await editSaveButton.scrollIntoViewIfNeeded();
-    const saveResponsePromise = adminBrowser.page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === `/api/admin/listings/${listingId}` &&
-        response.request().method() === "PATCH",
-      { timeout: 45000 },
+    await editSaveButton.click();
+    // The admin edit API may complete while Next.js replaces the page and
+    // Playwright's response event can be lost during that navigation. The
+    // authoritative acceptance criterion is the committed database value.
+    let editedListing: { shortDesc: string | null } | null = null;
+    for (let attempt = 0; attempt < 90; attempt += 1) {
+      editedListing = await prisma.listing.findUnique({
+        where: { id: listingId },
+        select: { shortDesc: true },
+      });
+      if (editedListing?.shortDesc === addedShortDesc) break;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    assert.equal(
+      editedListing?.shortDesc,
+      addedShortDesc,
+      "the newly added optional field must persist after the admin edit save action",
     );
-    // The local Next.js dev server can spend several seconds hydrating the
-    // eight-step editor and making its sticky save control actionable. Keep
-    // the response listener armed before the click, but allow that bounded
-    // UI latency rather than racing a 15-second response deadline.
-    await editSaveButton.click({ timeout: 30000 });
-    const saveResponse = await saveResponsePromise;
-    assert.equal(saveResponse.status(), 200, "admin listing edit PATCH must succeed");
-    const editedListing = await prisma.listing.findUnique({ where: { id: listingId }, select: { shortDesc: true } });
-    assert.equal(editedListing?.shortDesc, addedShortDesc, "the newly added optional field must persist on the existing listing");
 
     // ── Verify Zarinpal mock checkout and paid promotion extension ──
     const beforeZarinpal = await prisma.listing.findUnique({
@@ -1146,19 +1181,25 @@ async function main(): Promise<void> {
       where: { id: "main" },
       data: { zarinpalEnabled: false, zarinpalMerchantIdEncrypted: null },
     });
-    const zarinpalPayment = await browserFetch(buyerBrowser.page, {
-      path: "/api/payments/featured/create",
-      method: "POST",
-      body: { listingId },
-      idempotencyKey: randomUUID(),
-    });
-    assert.equal(zarinpalPayment.status, 200, `Zarinpal featured checkout creation failed: ${JSON.stringify(zarinpalPayment.body)}`);
-    const zarinpalPaymentId = String(zarinpalPayment.body?.paymentId ?? "");
-    const zarinpalGatewayUrl = String(zarinpalPayment.body?.gatewayUrl ?? "");
+    // Use the browser-context API client rather than page.evaluate(fetch): the
+    // API client shares authenticated browser cookies and avoids a page
+    // lifecycle/navigation race in the local Next.js acceptance server.
+    const zarinpalResponse = await buyerBrowser.context.request.post(
+      `${baseUrl}/api/payments/featured/create`,
+      {
+        data: { listingId },
+        headers: { Origin: baseUrl, "Idempotency-Key": randomUUID() },
+      },
+    );
+    const zarinpalBody = await zarinpalResponse.json() as { paymentId?: string; gatewayUrl?: string; error?: string };
+    assert.equal(zarinpalResponse.status(), 200, `Zarinpal featured checkout creation failed: ${JSON.stringify(zarinpalBody)}`);
+    const zarinpalPaymentId = String(zarinpalBody.paymentId ?? "");
+    const zarinpalGatewayUrl = String(zarinpalBody.gatewayUrl ?? "");
     assert.ok(zarinpalPaymentId && zarinpalGatewayUrl, "Zarinpal checkout must return a payment id and gateway URL");
     paymentIds.push(zarinpalPaymentId);
-    const gatewayResponse = await buyerBrowser.page.goto(zarinpalGatewayUrl, { waitUntil: "domcontentloaded" });
-    assert.ok(gatewayResponse && gatewayResponse.status() < 400, "isolated Zarinpal callback must complete successfully");
+    // Use the browser context API client so redirects complete without a page-navigation race.
+    const gatewayResponse = await buyerBrowser.context.request.get(zarinpalGatewayUrl, { maxRedirects: 5 });
+    assert.equal(gatewayResponse.status(), 200, "isolated Zarinpal callback must complete successfully");
     let zarinpalStatus: { status: string; trackingCode: string | null } | null = null;
     for (let attempt = 0; attempt < 80; attempt++) {
       zarinpalStatus = await prisma.payment.findUnique({
