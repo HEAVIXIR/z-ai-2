@@ -330,8 +330,9 @@ export const paymentConfig: AdminResourceConfig = {
   ],
 
   // Payment settlement is handled only by the evidence-backed manual receipt
-  // review API or the verified provider callback. Generic Universal Actions
-  // must never flip a financial ledger row to PAID.
+  // review API or the verified provider callback. The immutable audit record
+  // captures reviewer, receipt evidence, reason and before/after status; a
+  // status-only transition is never exposed as a generic admin action.
   actions: [],
 
   // Bulk financial actions are disabled; each payment requires individual evidence review.
