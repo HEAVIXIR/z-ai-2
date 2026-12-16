@@ -1,0 +1,3 @@
+services:
+  caddy:
+    image: mirror.gcr.io/library/caddy:2-alpine
