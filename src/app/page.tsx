@@ -693,7 +693,14 @@ export default async function HomePage() {
               case "cta":
                 return (
                   <ScrollReveal key={section.id} delay={100}>
-                    <CtaSection cmsConfig={cms} />
+                    <CtaSection
+                      cmsConfig={cms}
+                      trustIndicators={[
+                        { value: "رایگان", label: "ثبت آگهی" },
+                        { value: toFa(brandCount), label: "برند فعال" },
+                        { value: toFa(activeListings), label: "آگهی منتشرشده" },
+                      ]}
+                    />
                   </ScrollReveal>
                 );
               default:
