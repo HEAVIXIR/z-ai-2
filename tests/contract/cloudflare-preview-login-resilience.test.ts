@@ -9,7 +9,7 @@ describe("Cloudflare Integration Preview login resilience", () => {
     const config = read("wrangler.jsonc");
     expect(config).not.toContain('"limits"');
     expect(config).toContain('"HEAVIX_AUTH_ALLOW_LEGACY_BCRYPT": "false"');
-    expect(config).toContain('"HEAVIX_PREVIEW_ORIGIN": "https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavixir.workers.dev"');
+    expect(config).toContain('"HEAVIX_PREVIEW_ORIGIN": "https://heavix-preview.heavixir.workers.dev"');
     const password = read("src/lib/password.ts");
     expect(password).toContain('crypto.subtle.deriveBits');
     expect(password).toContain('iterations: PBKDF2_ITERATIONS');
@@ -20,6 +20,6 @@ describe("Cloudflare Integration Preview login resilience", () => {
     const login = read("src/app/login/LoginForm.tsx");
     expect(login).toContain("res.status === 503");
     expect(login).toContain("این خطا به معنی اشتباه بودن رمز عبور نیست");
-    expect(login).toContain("ارتباط با سرور پیش‌نمایش قطع شد");
+    expect(login).toContain("ارتباط با سرور هویکس قطع شد");
   });
 });
