@@ -1145,6 +1145,7 @@ async function main(): Promise<void> {
     // matching response proves the request completed; the database assertion
     // below proves the changed value was committed.
     await editSaveButton.scrollIntoViewIfNeeded();
+    await editSaveButton.click();
     // The admin edit API may complete while Next.js replaces the page and
     // Playwright's response event can be lost during that navigation. The
     // authoritative acceptance criterion is the committed database value.
