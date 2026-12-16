@@ -57,8 +57,9 @@ export async function POST(req: Request, { params }: Args) {
       }
       subscriptionPlan = await db.subscriptionPlan.findUnique({ where: { id: planId } });
       subscriptionPeriod = period;
-      if (!subscriptionPlan || payment.planCode !== subscriptionPlan.code || payment.billingPeriod !== period) {
-        return NextResponse.json({ error: "طرح یا دوره پرداخت با درخواست ثبت‌شده مطابقت ندارد." }, { status: 409 });
+      if (!subscriptionPlan || payment.planCode !== subscriptionPlan.code ||
+        payment.billingPeriod !== period || payment.currency !== "IRT" || payment.amount <= 0n) {
+        return NextResponse.json({ error: "طرح، مبلغ یا ارز پرداخت با درخواست ثبت‌شده مطابقت ندارد." }, { status: 409 });
       }
     }
 
