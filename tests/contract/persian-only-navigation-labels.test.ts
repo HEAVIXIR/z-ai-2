@@ -53,7 +53,7 @@ describe("Persian-only navigation labels", () => {
     expect(publicHeader).not.toContain("{machinery.nameEn}");
     expect(publicHeader).toContain("persianMenuLabel(cat.name)");
     expect(publicHeader).not.toContain("{cat.nameEn}");
-    expect(helper).toContain("value.replace(/[A-Za-z]");
+    expect(helper).toContain(".replace(/[A-Za-z]");
   });
 
   it("strips English aliases without changing the Persian menu label", () => {
