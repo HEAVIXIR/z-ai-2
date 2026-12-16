@@ -1,21 +1,6 @@
 name: HEAVIX Listing Step 2 Native Fallback Acceptance
 
 on:
-  pull_request:
-    branches:
-      - integration/preview-readiness-workerd-2026-11-15
-    types:
-      - opened
-      - synchronize
-      - reopened
-      - ready_for_review
-    paths:
-      - src/app/listings/new/page.tsx
-      - src/app/listings/new/NewListingWizard.tsx
-      - src/components/listings/CascadingCategoryPicker.tsx
-      - src/lib/listing-taxonomy.ts
-      - .github/scripts/listing-wizard-native-fallback.mjs
-      - .github/workflows/heavix-listing-step2-native-fallback.yml
   workflow_dispatch:
     inputs:
       preview_url:
