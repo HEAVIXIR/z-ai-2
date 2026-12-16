@@ -687,8 +687,10 @@ jobs:
           HEAVIX_HTTPS_HOST_PORT: "18443"
         run: |
           set -euo pipefail
+          # Use production topology with a CI-only mirror override; production compose stays unchanged.
+          export COMPOSE_FILE="docker-compose.prod.yml:.github/docker-compose.ci-mirror.yml"
           cleanup() {
-            docker compose -f docker-compose.prod.yml down || true
+            docker compose down || true
             rm -f .env.production
             mv Caddyfile.prod Caddyfile 2>/dev/null || true
           }
@@ -697,7 +699,7 @@ jobs:
           # Use test Caddyfile (no real TLS) for connectivity test
           cp Caddyfile Caddyfile.prod
           cp Caddyfile.test Caddyfile
-          docker compose --env-file .env.production -f docker-compose.prod.yml up -d
+          docker compose --env-file .env.production up -d
           sleep 20
 
           # Verify the runtime image can perform a paired PostgreSQL backup.
@@ -714,8 +716,8 @@ jobs:
           HTTP_CODE=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:18080/api/health || true)
           if [ "$HTTP_CODE" != "200" ]; then
             echo "FAIL: Expected HTTP 200 from Caddy→app /api/health, got $HTTP_CODE"
-            docker compose -f docker-compose.prod.yml logs caddy
-            docker compose -f docker-compose.prod.yml logs app
+            docker compose logs caddy
+            docker compose logs app
             exit 1
           fi
           echo "SUCCESS: Caddy→app connectivity proven (HTTP 200 from /api/health)"
