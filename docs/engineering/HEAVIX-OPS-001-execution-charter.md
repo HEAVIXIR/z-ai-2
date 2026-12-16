@@ -470,3 +470,19 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 - این نمونه‌ها مربوط به SHA و معماری قدیمی‌اند؛ در کد فعلی Step 1 از server-prefetched transaction types استفاده می‌کند و wrangler.jsonc دیگر cpu_ms ندارد. بنابراین اعداد فوق baseline فعلی نیستند و نباید به‌عنوان نتیجهٔ امروز نقل شوند.
 - Vercel و Cloudflare در آن بررسی روی SHA یکسان نبودند؛ هیچ نتیجهٔ مقایسه‌ای معتبر بین دو میزبان ثبت نشده است.
 - اندازه‌گیری مجدد فقط پس از فعال‌شدن دروازهٔ GitHub Preview، روی exact SHA، با دادهٔ غیرشخصی و بدون cache warming/invalidation روی KV/D1 مشترک انجام شود.
+
+## 16. ممیزی تکمیلی PRها — snapshot پس از بستن شاخه‌های منسوخ (2026-12-16)
+
+### تغییر وضعیت از snapshot بخش 15
+- #369 بسته شد: seed هفت نوع معامله، guard و OpenNext proof در Integration فعلی وجود دارد؛ NewListingWizard جدید جایگزین page قدیمی است.
+- #363 بسته شد: تفکیک SERVICE_REQUEST / SERVICE_OFFER و WANTED در seed و NewListingWizard فعلی موجود است.
+- #366 بسته شد: predecessor دارای defect در isPbkdf2Hash بود؛ مسیر امنیتی واحد از #376 ادامه می‌یابد.
+- #415 بسته شد: Durable Object bcrypt POC خارج از مسیر معماری و ناسازگار با قید Zero-Cost است.
+- #430 بسته شد: benchmark فقط تاریخی بود؛ داده‌ها و محدودیت‌های روش‌شناختی در بخش 15 حفظ شد.
+- #675 بسته شد و با PR #680 روی Integration head جاری بازسازی شد؛ #680 اکنون ready-for-review است و CI exact-head آن در run 49808543084 موفق بود. دو job اختیاری Archive و Preview migration diagnostics skipped ماندند و موفقیت تلقی نمی‌شوند.
+- #681 باز شد تا چهار سند/فایل review-only مربوط به #401، #399، #398 و #422 را در یک PR مستنداتی تجمیع کند؛ CI آن در حال اجراست. پس از پذیرش #681، چهار PR منبع با کامنت superseded بسته شوند.
+
+### فهرست دقیق 24 PR باز با base=Integration پس از این ممیزی
+#680, #681, #418, #417, #432, #606, #678, #674, #676, #668, #671, #608, #612, #605, #376, #448, #439, #424, #423, #422, #416, #401, #399, #398.
+
+این query باید پس از هر merge/close مجدداً اجرا شود. هدف همچنان صفر PR بازِ حل‌نشده برای Integration است. PRهای #340 و سایر PRهای base=Main در این شمارش نیستند و تا پایان پذیرش Integration برای fast-forward نهایی نگه داشته می‌شوند.
