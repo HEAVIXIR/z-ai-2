@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "status": "REVIEW_ONLY_NOT_A_SEED_INPUT",
-  "generatedFromCommit": "integration/preview-readiness-workerd-2026-11-15",
+  "generatedFromCommit": "731e591c397ce8991ff11d3b76cc6693445aac76",
   "policy": {
     "noAutomaticMerge": true,
     "noAliasInferenceFromSuffixOrPunctuation": true,
