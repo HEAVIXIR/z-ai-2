@@ -67,6 +67,17 @@ export async function POST(req: Request) {
         await tx.menuItem.createMany({ data: DEFAULT_SITE_MENU.map((item) => ({ ...item })) });
         return { seeded: true, count: DEFAULT_SITE_MENU.length };
       });
+      if (result.seeded) {
+        await logAudit({
+          actorId: sessionUser.id,
+          actorType: "ADMIN",
+          action: "admin.menuItems.seedDefaults",
+          entityType: "MenuItem",
+          entityId: "site-menu-defaults",
+          after: { count: result.count },
+          reason: "initialized an empty site menu from canonical defaults",
+        });
+      }
       const items = await db.menuItem.findMany({
         orderBy: [{ order: "asc" }, { createdAt: "asc" }],
       });
