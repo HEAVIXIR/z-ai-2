@@ -21,7 +21,7 @@ describe("header taxonomy query contract", () => {
     const route = read("src/app/api/taxonomy/route.ts");
     const taxonomy = read("src/lib/listing-taxonomy.ts");
     expect(taxonomy).toContain('withGrandchildren && node.children.length > 0');
-    expect(taxonomy).toContain('node.children.map((child) => toChild(child, root.slug === "machinery"))');
+    expect(taxonomy).toContain('root.children.map((child) => toChild(child, root.slug === "machinery"))');
     expect(taxonomy).toContain('.filter((root) => root.layer === layer)');
     expect(taxonomy).toContain('catalogRoots: byLayer("CATALOG")');
     expect(route).toContain("return NextResponse.json(\n        { catalogRoots }");
