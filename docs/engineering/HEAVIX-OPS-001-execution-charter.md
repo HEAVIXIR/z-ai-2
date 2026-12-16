@@ -462,3 +462,11 @@ GitHub در snapshot مورخ 2026-12-16 تعداد 28 PR باز را با base 
 
 
 یادداشت rebase: PR #675 به‌دلیل جلو رفتن Integration و mergeable=false با همان تغییرات روی head جدید Integration (`adf53b892b40ae737e509b0b8f0bdf665a3154db`) در PR #680 بازسازی شد. پس از شروع CI دقیق #680، PR #675 به‌عنوان نسخهٔ قدیمی بسته می‌شود.
+
+### سابقهٔ benchmark تاریخی PR #430
+PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchmark منسوخ تعیین تکلیف می‌شود؛ داده‌های آن فقط به‌عنوان baseline تاریخی حفظ می‌شوند:
+- در نمونه‌های 2026-11-27، GET /api/transaction-types بین 6.9 تا 11.4 ثانیه، GET /api/taxonomy حدود 8.46 ثانیه و GET /api/health حدود 7.16 ثانیه ثبت شده بود.
+- Workers Observability برای همان بازه، میانگین 3.37 ثانیه و p95 حدود 6.53 ثانیه برای transaction-types گزارش کرده بود.
+- این نمونه‌ها مربوط به SHA و معماری قدیمی‌اند؛ در کد فعلی Step 1 از server-prefetched transaction types استفاده می‌کند و wrangler.jsonc دیگر cpu_ms ندارد. بنابراین اعداد فوق baseline فعلی نیستند و نباید به‌عنوان نتیجهٔ امروز نقل شوند.
+- Vercel و Cloudflare در آن بررسی روی SHA یکسان نبودند؛ هیچ نتیجهٔ مقایسه‌ای معتبر بین دو میزبان ثبت نشده است.
+- اندازه‌گیری مجدد فقط پس از فعال‌شدن دروازهٔ GitHub Preview، روی exact SHA، با دادهٔ غیرشخصی و بدون cache warming/invalidation روی KV/D1 مشترک انجام شود.
