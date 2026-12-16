@@ -211,14 +211,12 @@ export function buildCanonicalAdminNavigation(permissions: readonly string[]) {
     .map((group) => ({
       key: group.key,
       titleFa: group.titleFa,
-      titleEn: group.key,
       icon: group.icon,
       sortOrder: group.sortOrder,
       items: group.items
         .map((item) => ({
           key: `${group.key}_${item.href.replace(/[^a-z0-9]/gi, "_")}`,
           titleFa: item.titleFa,
-          titleEn: item.href,
           href: item.href,
           icon: item.icon ?? null,
           permissionKey: item.permissionKey ?? null,
@@ -233,7 +231,6 @@ export function buildCanonicalAdminNavigation(permissions: readonly string[]) {
     .map((item) => ({
       key: item.key,
       titleFa: item.titleFa,
-      titleEn: item.key,
       href: item.href,
       icon: item.icon,
       permissionKey: item.permissionKey ?? null,
