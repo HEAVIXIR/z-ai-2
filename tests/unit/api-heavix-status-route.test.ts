@@ -21,7 +21,7 @@ function mockPR(number: number): Record<string, unknown> {
     number,
     title: `PR #${number}`,
     state: "open",
-    draft: [695, 689, 691, 692, 688, 684, 694, 605, 693].includes(number),
+    draft: [700, 701, 697, 698, 699, 688, 376, 605, 668, 671].includes(number),
     merged: false,
     head: { sha: `sha-${number}` },
     mergeable_state: "clean",
@@ -58,7 +58,7 @@ function publicFetch(): typeof globalThis.fetch {
       return mockJSON({ commit: { sha: "public-head", commit: { message: "public preview", author: { date: "2026-12-10T09:00:00Z" } } } });
     }
     if (url.includes("/pulls?state=open")) {
-      return mockJSON([695, 689, 691, 692, 688, 684, 685, 686, 687, 681, 682, 683, 694, 605, 693].map(mockPR));
+      return mockJSON([700, 701, 697, 698, 699, 688, 686, 687, 681, 682, 683, 376, 605, 668, 671].map(mockPR));
     }
     return mockJSON({}, 404);
   }) as typeof globalThis.fetch;
@@ -99,7 +99,7 @@ describe("/api/heavix/status", () => {
     expect(data.stale).toBe(false);
     expect(data.tokenIdentity.login).toBe("HEAVIXIR");
     expect(data.canonical.integrationHead).toBe("abc123");
-    expect(data.prs.map((pr: { number: number }) => pr.number)).toEqual([695, 689, 691, 692, 688, 684, 685, 686, 687, 681, 682, 683, 694, 605, 693]);
+    expect(data.prs.map((pr: { number: number }) => pr.number)).toEqual([700, 701, 697, 698, 699, 688, 686, 687, 681, 682, 683, 376, 605, 668, 671]);
   });
 
   it("returns cached data within TTL without additional GitHub calls", async () => {
