@@ -405,3 +405,47 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 - عبارت قبلی «پس از هر PR پذیرفته‌شده، برای sync Main اجازه گرفته شود» با این اصلاحیه جایگزین می‌شود: PRها ابتدا به‌صورت کامل در Integration تعیین تکلیف و بسته می‌شوند؛ سپس فقط یک fast-forward نهایی Main انجام می‌شود.
 - PR #679 نباید قبل از اتمام Integration به Main ادغام شود. اگر باز است، کامنت تعویق sync ثبت و PR بسته شود؛ نسخهٔ canonical سند در Integration باقی می‌ماند و همراه fast-forward نهایی منتقل خواهد شد.
 - در هر گفت‌وگو، ابتدا آخرین سند از Integration و فهرست کامل PRهای باز GitHub خوانده شود. کد مرجع همچنان HEAVIX-OPS-001 است.
+
+
+## 17. دفتر اقدامات و وضعیت اجرایی — به‌روزرسانی 2026-12-16، 18:59 +0330
+
+### مرجع و کامنت GitHub
+- سند مرجع: `docs/engineering/HEAVIX-OPS-001-execution-charter.md`؛ شناسهٔ یادآوری: **HEAVIX-OPS-001**.
+- کامنت مرجع روی PR ایجاد سند، #677 ثبت شده است: https://github.com/HEAVIXIR/z-ai-2/pull/677#issuecomment-7771532441 . این کامنت الزام بررسی همهٔ Conversation comments، inline review comments، پاسخ‌ها و review submissions را پیش از Merge و refresh درست پیش از Merge تصریح می‌کند.
+- #677 در commit `daac5f1e919841f609d18970c6ac108111da7e64` به Integration ادغام شد.
+
+### آخرین Integration head در زمان ثبت
+- `adf53b892b40ae737e509b0b8f0bdf665a3154db`.
+- مقایسهٔ تمام PRهای باز باید با این SHA یا head جدیدتر تکرار شود؛ mergeable flag به‌تنهایی کافی نیست.
+
+### اقدامات انجام‌شده در این دور
+- PRهای #673، #667، #614، #661، #435، #508، #619، #675، #430، #415، #369، #363 و #366 با کامنت فنی تعیین تکلیف و بسته شدند؛ دلایل و جایگزین‌ها در بخش 16 و کامنت‌های همان PRها ثبت شده‌اند.
+- PR #680 روی Integration head جاری ایجاد شد تا exact-SHA CI gate و GitHub-only Preview workflow را یکپارچه کند. head فعلی در 2026-12-16 برابر `4bac64f828924c694c54fe82228f8a13a2122eaf` و CI run `49810212795` موفق است. Legacy archive inventory و Preview read-only paired migration diagnostics skipped هستند؛ هیچ Preview deploy/Browser Acceptance موفقی از این run ادعا نمی‌شود.
+- PR #681 اسناد ممیزی مدل کاتالوگ، seed safety و zero-cost rate limiter را تجمیع می‌کند. head `0417ed11e46395eddd3a639c4f27d8ba17f83744` و CI run `49809654400` موفق است؛ دو diagnostic اختیاری skipped هستند. PRهای منبع #401/#399/#398/#422 تا پذیرش #681 باز می‌مانند.
+- بررسی نشان داد #674، #678 و #676 نسبت به Integration فعلی stale/diverged هستند؛ CI موفق قدیمی آن‌ها exact-head فعلی را ثابت نمی‌کند.
+- به‌جای merge شاخه‌های قدیمی، transplantهای تازه ساخته شدند:
+  - #682: مهاجرت idempotent سهمیه و تست قرارداد، head `bb9dfeff35e61d29b90f75b973718b01786300b9`؛ CI در حال اجرا هنگام ثبت این دفتر.
+  - #683: تنظیم heap build کلودفلر، head `2bc733218fe40594dcd3b1990d9d51eb325441bb`؛ منتظر CI exact-head.
+- #674/#678 تا پاس‌شدن جایگزین‌های جدید باز می‌مانند؛ هیچ DB migration یا Preview deploy انجام نشده است.
+
+### قید قطعی Zero-Cost
+- هیچ ابزار مرورگر/اتوماسیون پولی، TinyFish پولی، سرویس پولی جایگزین، شارژ wallet یا API مصرفی ثالث استفاده نمی‌شود.
+- Preview فقط با GitHub Actions و GitHub-hosted runnerهای موجود انجام می‌شود. در صورت نبود دسترسی یا سهمیه، وضعیت BLOCKED ثبت می‌شود؛ پرداخت یا دورزدن محدودیت مجاز نیست.
+- Cloudflare build/deploy تکراری یا دستی خارج از workflowهای مجاز ممنوع است. Production و دیتابیس زنده خارج از محدوده‌اند.
+
+### صف باز Integration پس از ایجاد #682 و #683
+در snapshot جست‌وجوی GitHub در 2026-12-16، 26 PR باز با base=Integration دیده شد:
+#680, #681, #418, #417, #432, #606, #678, #674, #676, #668, #671, #608, #612, #605, #376, #448, #439, #424, #423, #422, #416, #401, #399, #398, #682, #683.
+این snapshot باید قبل از هر تصمیم Merge/Close دوباره refresh شود. هدف مرحلهٔ A/B صفر PR بازِ حل‌نشده برای Integration است.
+
+### گام‌های بعدی اجباری
+1. تکمیل CI دقیق #682 و #683؛ سپس refresh تمام comments/reviews/threads، compare SHA و تصمیم merge/transplant/close. #674 و #678 فقط پس از اثبات جایگزین بسته شوند.
+2. #676 را روی Integration head جدید transplant و تست قرارداد را اجرا کن؛ تست مرورگری consent فقط وقتی PASS است که GitHub Actions واقعاً browser job را اجرا کند؛ skipped را PASS نخوان.
+3. #680 را تکمیل کن: GitHub Environment و required reviewer را با API رسمی بررسی کن؛ Preview فقط در صورت وجود approval gate مجاز. اگر محیط/مجوز نیست، BLOCKED و بدون Deploy.
+4. #681 را پس از CI و بررسی فایل‌های مستنداتی بپذیر؛ سپس #401/#399/#398/#422 با ارجاع به #681 بسته شوند.
+5. به‌ترتیب، #668 پرداخت، #671 کیف پول، #376/#416/#424 احراز هویت، #608/#612/#605 عملکرد، #448 کش، #439 مدیریت پلن، #423 proxy docs و #417/#418/#432/#606 workflow/test را بررسی و تعیین تکلیف کن.
+6. تمام PRهای باز مخزن را با صفحه‌بندی بررسی کن؛ PRهای base=Main یا platform-specific فقط جداگانه طبقه‌بندی شوند.
+7. تا زمانی که همهٔ PRهای Integration تعیین تکلیف نشده‌اند و CI/Preview نهایی پذیرفته نشده، هیچ Fast-forward به Main انجام نشود. پس از تکمیل، فقط یک Fast-forward نهایی با حفظ زیرساخت Electron/Mobile اختصاصی Main انجام شود؛ Production نیازمند مجوز جداگانه است.
+
+### گزارش‌دهی و توقف
+هر گام باید خروجی قابل مشاهده داشته باشد: لینک PR/کامنت، commit SHA، Run ID، job status یا دلیل BLOCKED. نمایش عنوان ثابت یا پیام «در حال بررسی» بدون اقدام/شاهد، پیشرفت محسوب نمی‌شود. اگر عملیات به tool response یا approval وابسته است، این وابستگی و آخرین نتیجه باید صریح گزارش شود.
