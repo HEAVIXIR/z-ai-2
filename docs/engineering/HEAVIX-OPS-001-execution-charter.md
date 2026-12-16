@@ -297,3 +297,6 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 - PR #619: بخش‌هایی از cache headers و transaction-type cache در Integration موجود است؛ شاخهٔ PR ۱۹ فایل و کد قدیمی‌تر دارد و در NewListingWizard/page با Integration اختلاف دارد. ادغام کلی ممنوع؛ فقط تفاوت مستقل و اثبات‌شده در صورت نیاز منتقل شود.
 - PR #668: شاخهٔ ۶۰-commit و ۲۴-file دارای پیاده‌سازی‌های قدیمی‌تر در listing/payment/wizard نسبت به Integration است؛ قابلیت‌های آن باید موردبه‌مورد تطبیق داده شوند. ادغام کلی ممنوع.
 - PR #340 یک PR حجیم برای انتقال Integration به Main است؛ فقط پس از درخواست تأیید sync از کارفرما و عبور از دروازهٔ بخش 6 قابل استفاده است. اختلاف‌های Electron/Mobile باید به‌عنوان platform divergence حفظ شوند.
+
+- PR #619 پس از مقایسهٔ فایل‌به‌فایل بسته شد: transaction-types route و picker عیناً در Integration وجود دارند؛ cache headers در taxonomy endpoint موجود است؛ fallback script/workflow و تست‌ها نسخهٔ جدیدتری در Integration دارند و wizard/page در شاخهٔ PR قدیمی‌تر است. ادغام کلی آن خطر regression داشت.
+- PR #400 فعلاً در گروه **B — نیازمند transplant انتخابی** باقی می‌ماند: ایدهٔ fail-closed seed guard و حذف compatibility claims بدون مدرک مفید است، اما query به `pg_control_system()` و کنترل database OID باید با مجوزهای واقعی دیتابیس Preview و workflow فعلی تطبیق داده شود؛ ادغام مستقیم شاخهٔ قدیمی ممنوع است.
