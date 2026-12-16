@@ -10,6 +10,7 @@ describe("admin-managed public site menu", () => {
   const publicApi = read("src/app/api/menu/route.ts");
   const defaults = read("src/lib/site-menu-defaults.ts");
   const homeHub = read("src/app/admin/home/page.tsx");
+  const header = read("src/components/layout/Header.tsx");
 
   it("exposes the menu editor from the admin homepage hub", () => {
     expect(homeHub).toContain('title: "منوی سایت"');
@@ -43,6 +44,14 @@ describe("admin-managed public site menu", () => {
     expect(publicApi).not.toContain("db.menuItem.createMany");
     expect(defaults).toContain('title: "خانه"');
     expect(defaults).toContain('title: "آگهی‌ها"');
+  });
+
+  it("renders admin-managed menu items in the public desktop and mobile header", () => {
+    expect(header).toContain('fetch("/api/menu"');
+    expect(header).toContain("siteMenuItems.filter((item) => !item.parentId && item.href)");
+    expect(header).toContain("menuItems={siteMenuItems}");
+    expect(header).toContain("child.parentId === item.id");
+    expect(header).toContain("target={item.openInNew ? \"_blank\" : undefined}");
   });
 
   it("supports editing, toggling, nesting, ordering, and deleting menu items", () => {
