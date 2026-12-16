@@ -1,0 +1,238 @@
+# HEAVIX — سند جامع حاکمیت و اجرای مهندسی
+
+- کد مرجع پایدار: **HEAVIX-OPS-001**
+- نسخه: 1.0
+- تاریخ ثبت: 2026-12-16
+- مخزن: HEAVIXIR/z-ai-2
+- شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
+- شاخهٔ انتشار: main
+- وضعیت: سند اجرایی مرجع
+
+**یادآوری:** عبارت «HEAVIX-OPS-001» در هر گفت‌وگو یا گزارش یعنی این سند باید بازخوانی شود. تصمیم‌های جدید فقط با به‌روزرسانی همین سند معتبرند. سند موازی یا بازگشت به شاخهٔ قدیمی بدون ثبت دلیل ممنوع است.
+
+## 1. اصول غیرقابل‌مذاکره
+
+1. تمام توسعه از شاخهٔ canonical Integration انجام می‌شود؛ Main مبنای توسعهٔ روزمره نیست.
+2. چرخهٔ کار: تغییر → تست → Preview → ارزیابی نتیجه → تصمیم. بررسی بدون اقدام و نتیجهٔ قابل‌مشاهده پایان کار نیست.
+3. هیچ PR صرفاً به دلیل باز بودن یا سبز بودن ظاهری ادغام نمی‌شود؛ diff، base/head SHA، رفتار، migration و CI بررسی می‌شوند.
+4. Fast-forward فقط روش انتقال تاریخچهٔ Git است، نه تضمین سازگاری برنامه.
+5. قابلیت‌های تأییدشده حفظ می‌شوند؛ حذف یا بازطراحی فقط با دلیل فنی مستند و تأیید مجدد.
+6. هیچ Production deploy، migration دیتابیس زنده یا تغییر Secret بدون مجوز صریح جداگانه انجام نمی‌شود.
+7. Build/Preview تکراری بدون تغییر معنی‌دار ممنوع است؛ سهمیهٔ Build باید کنترل شود.
+
+## 2. نقشهٔ شاخه‌ها و منبع حقیقت
+
+| شاخه | نقش | سیاست |
+|---|---|---|
+| integration/preview-readiness-workerd-2026-11-15 | منبع حقیقت توسعه | تنها مبنای feature/fix branch |
+| main | شاخهٔ انتشار پایدار/قدیمی | فقط پس از تثبیت Integration به‌روزرسانی می‌شود |
+| feature/fix/docs branches | تغییر محدود و قابل بازبینی | هر PR یک هدف روشن و یک شاخه |
+| شاخه‌های قدیمی/divergent | میراث یا منبع patch | ادغام مستقیم ممنوع؛ فقط transplant انتخابی |
+
+### خط مبنای تاریخی در زمان ممیزی
+
+- Main: 2654296cbddd1a65c170b355119e83ee6d46dc22
+- Integration: 797e121c5d2e08fe8e4f0c6023deb74409aa83cb
+- مقایسهٔ ثبت‌شده: Integration حدود ۲۱۰۰ commit جلوتر و صفر commit عقب‌تر؛ Main از نظر تاریخچه ancestor Integration بود.
+- این snapshot تاریخی است؛ قبل از هر همسان‌سازی SHA و graph دوباره خوانده شود.
+- Fast-forward candidate فقط وضعیت graph است، نه تأیید runtime یا مجوز انتشار.
+
+## 3. استاندارد تعیین تکلیف PRها
+
+هر PR باز باید در یکی از این گروه‌ها قرار گیرد:
+
+- **A — آمادهٔ ادغام:** تغییر لازم، diff روشن، تست سبز، Preview موفق و بدون regression.
+- **B — ناقص ولی ارزشمند:** قابلیت لازم است؛ از شاخهٔ تازهٔ مبتنی بر Integration تکمیل شود.
+- **C — تکراری/جذب‌شده:** اثر تغییر در Integration موجود است؛ PR با دلیل مستند بسته شود.
+- **D — منسوخ/متعارض/پرریسک:** ادغام مستقیم ممنوع؛ فقط patch مستقل و اثبات‌شده منتقل شود.
+- **E — مستندات/طرح:** تا زمان پیاده‌سازی و تست، قابلیت تکمیل‌شده محسوب نمی‌شود.
+
+### گردش کار اجباری
+
+1. فهرست PRهای باز به‌روز و بر اساس حوزه/وابستگی گروه‌بندی شود.
+2. برای هر PR، base/head SHA، جلو/عقب بودن، فایل‌های تغییرکرده، diff، تست‌ها و اثر migration خوانده شود.
+3. ابتدا بررسی شود تغییر قبلاً در Integration وجود دارد یا نه.
+4. تغییر ارزشمند از شاخهٔ قدیمی به شاخهٔ تازه‌ای بر پایهٔ Integration منتقل شود؛ شاخهٔ divergent یکجا merge نشود.
+5. تست هدفمند و سپس CI کامل اجرا شود.
+6. پس از CI سبز، همان SHA در Cloudflare Preview مستقر و سناریوهای مرتبط اجرا شوند.
+7. URL، SHA استقرار، سناریوها، نتیجه و موارد باقی‌مانده ثبت شوند.
+8. پس از تأیید، PR ادغام و PR منبع/تکراری با ارجاع به PR جایگزین بسته شود.
+9. پس از هر ادغام، CI و Preview شاخهٔ Integration دوباره کنترل شود.
+
+### قاعدهٔ جلوگیری از چرخهٔ بررسی
+
+- برای هر موضوع یک ممیزی اولیه انجام شود و سپس اقدام اصلاحی آغاز شود.
+- فقط ریسک regression، امنیت، ناسازگاری داده یا مانع انتشار مجوز توقف می‌دهد.
+- یافته‌ای که قبلاً ثبت شده، بدون شواهد جدید دوباره بررسی نمی‌شود.
+- هر تست باید PASS، FAIL با علت و اقدام اصلاحی، یا BLOCKED با وابستگی مشخص داشته باشد.
+- «در حال بررسی» بدون اقدام بعدی، وضعیت قابل‌قبول گزارش نیست.
+
+## 4. معنی Checkهای قرمز GitHub
+
+رنگ قرمز نوع مشکل را مشخص نمی‌کند؛ نام Job و لاگ همان اجرا مرجع تشخیص است.
+
+| دسته | نمونه | معنی شکست |
+|---|---|---|
+| Quality / Verify | lint، typecheck، unit/contract tests | خطای کد، نوع، تست یا قرارداد |
+| Security | CodeQL، dependency audit، secret scan، auth/RBAC tests | آسیب‌پذیری یا شکست کنترل امنیتی |
+| Build | Next.js، Docker، Worker bundle | compilation، حافظه، dependency یا artifact |
+| Runtime | Workerd smoke، Cloudflare compatibility، TLS | ناسازگاری محیط اجرا، binding یا TLS |
+| Deploy / Preview | deploy workflow، Preview health/smoke | شکست استقرار، مقصد یا سلامت نسخه |
+| Operational / Data | migration diagnostics، DB connectivity، transaction audit | migration، دسترسی دیتابیس یا تراکنش |
+
+قواعد:
+- شکست Verify مساوی شکست Security یا Deploy نیست.
+- Security سبز، صحت رفتار محصول را اثبات نمی‌کند.
+- Build سبز به معنی Deploy موفق نیست.
+- Deploy سبز به معنی صحت تمام سناریوهای کاربری نیست؛ تست رفتاری Preview لازم است.
+- skipped به معنی PASS نیست؛ علت skip باید معلوم شود.
+- cancelled نه شکست تست است و نه PASS معتبر؛ باید اجرا دوباره شود.
+- هر گزارش باید نام Job، Run ID، SHA، علت واقعی از log و اقدام اصلاحی را ذکر کند.
+
+### نمونهٔ واقعی — 2026-12-16
+
+- Run: 49792454505
+- Job: verify، ID 153403246968
+- نتیجه: FAIL
+- Vitest: ۲۹۷ فایل موفق از ۲۹۸؛ ۳۳۶۲ تست موفق از ۳۳۶۵؛ سه assertion در tests/contract/monthly-listing-quota-enforcement.test.ts شکست خورد.
+- شکست‌ها:
+  1. تست UI هنوز متن قدیمی سهمیهٔ پلن را انتظار داشت.
+  2. تست خطای بارگذاری سهمیه هنوز نام/ساختار قدیمی quotaLoadError را انتظار داشت.
+  3. تست انقضای ویژه‌سازی هنوز انتظار داشت شرط featuredSource در handler قدیمی باشد.
+- طبقه‌بندی: **Quality / Contract test mismatch**؛ در این لاگ مدرکی برای شکست Security Scan یا Deploy دیده نشد.
+- اقدام: تست‌ها با قرارداد و محل مسئولیت فعلی Integration همگام شوند؛ assertion بدون بررسی رفتار واقعی حذف نشود.
+- در همان Run، phase-tests، audit-transaction، tls-proof، Workerd runtime smoke و Cloudflare compatibility موفق بودند؛ Docker build هنگام مشاهده هنوز در حال اجرا بود. پس آن Run را نباید Deploy ناموفق گزارش کرد.
+
+نمونهٔ مثبت:
+- Run 49792569005 روی commit 37fbc5f0f0e6732cefd6b553d618b63087f3bee4 با نتیجهٔ success تمام شد؛ Verify، Phase Tests، Transaction Audit، TLS، Workerd و Docker Build موفق بودند. این فقط نتیجهٔ همان commit/workflow است.
+
+## 5. دروازهٔ اجباری Preview پس از تست
+
+برای هر PR کاربردی:
+1. تست هدفمند اجرا شود.
+2. CI کامل روی SHA دقیق PR اجرا شود.
+3. پس از CI سبز، همان SHA در Cloudflare Preview مستقر شود.
+4. URL Preview و SHA استقرار ثبت شود.
+5. سناریوی واقعی مرتبط اجرا شود؛ مثلاً ثبت آگهی: ورود، مراحل فرم، دسته/نوع معامله، بارگذاری تصویر، اعتبارسنجی، ثبت، نتیجه و خطاها.
+6. smoke test مسیرهای حیاتی نیز اجرا شود.
+7. نتیجه با PASS/FAIL/BLOCKED و شواهد ثبت شود.
+
+اگر Preview در دسترس نبود، علت و وابستگی دقیق ثبت شود؛ PASS ادعا نشود. کارهای مستقل می‌توانند ادامه یابند، اما PR مربوطه تا رفع مانع Preview آمادهٔ ادغام نیست.
+
+## 6. دروازهٔ همسان‌سازی Integration → Main
+
+این مرحله فقط پس از تثبیت Integration مجاز است.
+
+### پیش‌نیازها
+- PRهای لازم Integration تعیین تکلیف شده باشند.
+- CI روی SHA دقیق Integration سبز باشد.
+- Preview همان SHA موفق و سناریوهای حیاتی تأیید شده باشند.
+- اختلاف Main و Integration فایل‌به‌فایل مرور شود، نه فقط commit count.
+- Prisma schema و migrationها، ترتیب اجرا، idempotency، rollback و compatibility بررسی شوند.
+- Worker config، bindings، environment variables، Secret names، routes، assets و build/runtime مقایسه شوند.
+- امنیت، RBAC، CSRF، auth، رسانه، پرداخت و دسترسی داده مرور شوند.
+- API contract و رفتار UI مسیرهای حیاتی با Main ناسازگار نباشند.
+- branch protection و required checks بررسی شوند.
+
+### روش انتقال
+- graph و merge-base به‌روز خوانده شود.
+- اگر Main ancestor Integration است و بررسی محتوایی/رفتاری PASS است، fast-forward روش انتقال تاریخچه است.
+- اگر graph diverged است، ادغام خودکار و force push ممنوع؛ اختلاف‌ها کنترل‌شده حل شوند.
+- پس از انتقال، CI و Preview/release checks دوباره روی Main اجرا شوند.
+- برای یکسان‌سازی SHA از force push یا بازنویسی تاریخچه استفاده نشود.
+- Production deploy فقط با مجوز صریح کاربر.
+
+## 7. حذف وابستگی عملیاتی ZAI و معماری AI
+
+تصمیم محصول: ZAI فقط برای طراحی UI بوده و نباید وابستگی عملیاتی هوش مصنوعی HEAVIX باشد. هر SDK، env var یا provider عملیاتی ZAI باید حذف شود؛ مگر اینکه با شواهد ثابت شود ابزار توسعهٔ UI است.
+
+### معماری هدف
+- متن، استخراج و ساختاردهی: Cloudflare Workers AI با Llama 3.3 70B، مدل اولیهٔ پیشنهادی.
+- تحلیل تصویر: Moondream 3.1 برای آنچه واقعاً در تصویر دیده می‌شود؛ بدون جعل مشخصات نامرئی.
+- جست‌وجوی وب/تصویر و اطلاعات کالا: adapter مستقل search/retrieval؛ Llama و Moondream موتور جست‌وجو نیستند.
+- ترجمه: pipeline مستقل و provider-agnostic با حفظ برند/مدل، شماره سریال، اعداد، واحدها، قیمت، URL، شناسه و metadata تصویر.
+- تولید تصویر/ویدئو: provider مستقل.
+
+### الزامات فنی
+- استفاده از binding رسمی Workers AI در Worker، تنظیم Wrangler و Env types؛ کلید در کد یا مرورگر قرار نگیرد.
+- Provider router مرکزی و قابل تعویض بماند؛ listing builder، moderation، operational AI و AI Gateway اتصال پراکنده نداشته باشند.
+- AI Gateway و RBAC، budgets، audit، logging، timeout و rate limit حفظ شوند.
+- retry محدود، timeout، fallback و خطای قابل‌فهم؛ شکست مدل نباید draft یا دادهٔ آگهی را از بین ببرد.
+- کیفیت فارسی و latency با سناریوهای واقعی HEAVIX سنجیده شود.
+- quota رسمی Cloudflare برقرار است؛ حذف سقف مصنوعی داخلی به معنی نامحدود بودن سهمیهٔ ارائه‌دهنده نیست.
+- کلید API فقط در Secret Manager؛ هرگز در چت یا commit قرار نگیرد.
+
+### قابلیت‌های قابل انتقال از Banke Rasane
+- provider router و fallback قابل تعویض.
+- زنجیرهٔ تحلیل چندمرحله‌ای، retry و fallback به caption عمومی در خروجی خالی مدل تخصصی.
+- پردازش تصویر از B2 با محدودیت حجم/تعداد و مدیریت خطای auth/quota/storage.
+- جست‌وجو و enrichment چندمنبعی همراه provenance و تفکیک واقعیت تأییدشده از حدس مدل.
+- ترجمهٔ قطعه‌ای متن طولانی، واژه‌نامهٔ دامنه‌ای و حفظ متن اصلی در شکست ترجمه.
+- تست‌های provider/pipeline و کنترل دسترسی/اندازهٔ درخواست.
+- انتقال فقط برای فیلدهای HEAVIX: عنوان/شرح آگهی، مشخصات فنی، برند/مدل، دسته‌بندی، خدمات، مقاله و محتوای بازار؛ منابع اختصاصی پروژهٔ رسانه‌ای Banke Rasane منتقل نشوند.
+
+## 8. نقشهٔ اجرایی و اولویت
+
+### مرحلهٔ 1 — پاکسازی و تکمیل PRها
+PRهای باز در گروه‌های A تا E تعیین تکلیف شوند. ابتدا CI/Preview gate، migration، ثبت آگهی/رسانه، quota/payment و performance. پرداخت و migration بدون تست end-to-end و سازگاری داده merge نشوند.
+
+### مرحلهٔ 2 — تثبیت Integration
+تمام اصلاحات ضروری در یک خط canonical؛ CI و Preview همان commit. سرعت فرم ثبت آگهی، رسانه، taxonomy/transaction types و مسیرهای عمومی در Preview سنجیده و اصلاح شود.
+
+### مرحلهٔ 3 — همسان‌سازی Main
+فقط پس از عبور از دروازهٔ بخش 6؛ اختلاف‌ها و استثناها ثبت شوند.
+
+### مرحلهٔ 4 — AI و حذف ZAI
+inventory همهٔ references در source، package، config، scripts، tests، workflows و docs؛ جایگزینی مرکزی با Workers AI Llama/Moondream؛ حذف SDK و envهای بلااستفاده پس از اثبات نبود مصرف‌کننده؛ تست provider، gateway، security، فارسی و Preview.
+
+### مرحلهٔ 5 — جست‌وجو، enrichment و ترجمه
+adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیلدهای HEAVIX؛ تست timeout، fallback، duplicate و عدم از دست رفتن داده؛ مشاهدهٔ جریان‌ها در Preview.
+
+## 9. Snapshot تعیین تکلیف PRها در زمان ثبت سند
+
+این جدول snapshot است؛ قبل از هر اقدام وضعیت GitHub دوباره خوانده شود.
+
+| PR | موضوع | تصمیم/وضعیت ثبت‌شده |
+|---|---|---|
+| #673 | Cloudflare build heap exhaustion | باز و Draft؛ علت build و CI دقیق باید بررسی شود |
+| #668 | پرداخت/سهمیهٔ ویژه‌سازی | باز و Draft؛ شاخهٔ قدیمی با Integration متفاوت؛ Verify سه assertion قدیمی را شکست؛ transplant کورکورانه ممنوع |
+| #667 | exact-commit Preview gate | منبع قدیمی؛ نسخهٔ canonical در #675 ساخته شد |
+| #675 | exact-commit Preview gate روی Integration | Draft؛ CI run #49792569005 سبز؛ workflow و Preview تأیید شوند، سپس #667 تعیین تکلیف شود |
+| #666 | تست رضایت‌نامهٔ ثبت آگهی | Draft؛ تست‌های اولیه ناقص/قدیمی |
+| #676 | تست رضایت‌نامه و campaign opt-in روی Integration | Draft؛ CI و Preview باید ثبت شود؛ سپس #666 تعیین تکلیف شود |
+| #674 | idempotent quota migration روی Integration | Draft؛ Run #49792454505 در Verify با سه assertion قرارداد قدیمی شکست خورد؛ تست‌ها اصلاح و دوباره اجرا شوند |
+| #614 | migration قدیمی quota | منبع قدیمی؛ #674 transplant canonical است؛ پس از تأیید #674، #614 superseded شود |
+| #611 | BigInt homepage cache | بسته شد؛ helper و مصرف آن در Integration موجود است |
+| #615 | media upload/body limit | بسته شد؛ تغییرات مربوطه در Integration وجود دارد و نسخهٔ فعلی کامل‌تر است |
+| #655 | browser acceptance قدیمی | بسته شد؛ مسیر E2E فعلی و data-hydration marker در Integration موجود است |
+| #619 | taxonomy edge-cache | باز؛ diff/رفتار با Integration مقایسه شود، نه ادغام کامل شاخهٔ قدیمی |
+| #661 | taxonomy dispatch workflow | باز؛ کاربرد و ریسک اجرای seed بررسی شود |
+| #671 | wallet design document | Draft؛ طراحی به معنی پیاده‌سازی ledger یا پرداخت واقعی نیست |
+| #340 | Preview hardening / dual-DB proof | Draft؛ بررسی شود کدام موارد قبلاً در Integration جذب شده‌اند |
+
+بستن PR به معنی حذف قابلیت نیست. قبل از بستن، وجود تغییر در Integration بررسی و دلیل superseded بودن در کامنت PR ثبت شود. اگر شواهد جدید نشان داد قابلیت مفقود است، همان بخش مستقل روی Integration پیاده شود.
+
+## 10. قالب گزارش اجباری هر گام
+
+- کد سند: HEAVIX-OPS-001
+- مرحله/موضوع
+- PR و شاخه
+- Base SHA / Head SHA
+- فایل‌های تغییرکرده
+- تست‌ها و نتیجه
+- CI Run ID و وضعیت هر Job
+- Preview URL و deployed SHA
+- سناریوهای رفتاری اجراشده
+- ریسک/محدودیت باقی‌مانده
+- تصمیم: MERGE / REVISE / CLOSE-SUPERSEDED / BLOCKED
+- گام بعدی مشخص
+
+گزارش «همه‌چیز خوب است» یا «CI سبز است» بدون SHA و شواهد کافی نیست.
+
+## 11. تاریخچهٔ سند
+
+| نسخه | تاریخ | تغییر |
+|---|---|---|
+| 1.0 | 2026-12-16 | تثبیت Integration، قواعد PR و Preview، دروازهٔ Main، تفکیک شکست CI، حذف عملیاتی ZAI و نقشهٔ انتقال AI از Banke Rasane |
+
+**قاعدهٔ نهایی:** هر بار ادامهٔ HEAVIX، ابتدا HEAVIX-OPS-001 و آخرین commit Integration خوانده شود. تصمیم جدید باید در همین سند ثبت شود؛ بازگشت به شاخهٔ قدیمی بدون دلیل مستند ممنوع است.
