@@ -13,6 +13,7 @@ on:
 permissions:
   contents: read
   actions: read
+  deployments: read
 
 concurrency:
   group: heavix-canonical-preview-deploy
@@ -20,6 +21,7 @@ concurrency:
 
 jobs:
   deploy-preview-only:
+    environment: heavix-preview-deploy
     if: github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -38,6 +40,24 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
+      - name: Require protected GitHub Preview environment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          response="$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/environments/heavix-preview-deploy")"
+          printf '%s' "$response" | jq -e '
+            any(.protection_rules[]?;
+              .type == "required_reviewers" and ((.reviewers // []) | length > 0)
+            )
+          ' >/dev/null || {
+            echo "::error::GitHub Environment heavix-preview-deploy must have at least one required reviewer. Refusing deployment."
+            exit 1
+          }
+          echo "Protected GitHub Preview environment verified."
+      
       - name: Enforce Preview-only deployment boundary
         shell: bash
         run: |
