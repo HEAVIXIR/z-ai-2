@@ -174,7 +174,10 @@ function TiltedImageCard({
   // Listing-mode: render image + title + price + link to the listing detail.
   if (listing) {
     const imgSrc = listing.image || src;
-    const priceLabel = formatListingPrice(listing.price, listing.priceType);
+    const priceLabel = formatListingPrice(
+      listing.price === null ? null : Number(listing.price),
+      listing.priceType,
+    );
     return (
       <Link
         href={`/listings/${listing.slug}`}
