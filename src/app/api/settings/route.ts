@@ -30,6 +30,7 @@ export async function GET() {
         footerLogoHeight: s.footerLogoHeight,
         showPersianName: s.showPersianName,
         logoPosition: s.logoPosition,
+        navigationPosition: s.navigationPosition ?? "center",
         footerLogoPosition: s.footerLogoPosition,
         // Tri-brand footer logos (3 separate slots)
         footerHeavixLogoUrl: s.footerHeavixLogoUrl,
