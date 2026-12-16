@@ -68,8 +68,9 @@ export async function getListingImagePolicy(userId: string): Promise<ListingImag
       ? Math.min(configuredMaxImages, tierPolicy.maxImages)
       : tierPolicy.maxImages,
     monthlyOrdinaryListings: Math.max(0, Number(plan?.monthlyOrdinaryListings ?? 0)),
-    // The active subscription stores the entitlement snapshot purchased by
-    // the seller; later catalogue edits must not silently change its credits.
-    monthlyFeaturedListings: Math.max(0, Number(subscription.featuredCredits ?? plan?.featuredCredits ?? 0)),
+    // Monthly listing quotas are defined by the active, admin-managed plan
+    // catalogue. Do not let a legacy/default-zero PremiumSubscription snapshot
+    // erase the published PRO (4) or PREMIUM (8) monthly featured allowance.
+    monthlyFeaturedListings: Math.max(0, Number(plan?.featuredCredits ?? 0)),
   };
 }
