@@ -14,9 +14,11 @@ export async function GET() {
   if (!sessionUser) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (!(await hasPermission(sessionUser.id, "admin.navigation.read"))) {
+  const canRead = await hasPermission(sessionUser.id, "admin.navigation.read");
+  const canManage = await hasPermission(sessionUser.id, "admin.navigation.manage");
+  if (!canRead && !canManage) {
     return NextResponse.json(
-      { error: "Forbidden: requires admin.navigation.read" },
+      { error: "Forbidden: requires admin.navigation.read or admin.navigation.manage" },
       { status: 403 },
     );
   }
