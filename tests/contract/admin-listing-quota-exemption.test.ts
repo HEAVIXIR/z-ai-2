@@ -41,6 +41,8 @@ describe("verified owner/admin listing entitlement", () => {
     expect(wizard).not.toContain("دسترسی مالک و مدیر");
     expect(wizard).not.toContain("حساب مالک برای ثبت آگهی پایه");
     expect(wizard).not.toContain("ثبت آگهی ویژه بدون محدودیت");
+    expect(wizard).toContain('listingQuota.isQuotaExempt ? "نامحدود"');
+    expect(wizard).toContain('"مالک / مدیر · نامحدود"');
   });
 
   it("uses included subscription featured credits before offering a paid overage", () => {
