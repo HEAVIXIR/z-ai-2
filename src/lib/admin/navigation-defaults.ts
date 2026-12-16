@@ -51,7 +51,7 @@ export const ADMIN_NAVIGATION_GROUPS: Group[] = [
       { titleFa: 'رادار فرصت‌ها', href: '/admin/opportunity-radar', permissionKey: 'analytics.read' },
       { titleFa: 'موتور فرصت‌ها', href: '/admin/opportunities', permissionKey: 'analytics.read' },
       { titleFa: 'تحلیل‌گر هوش مصنوعی', href: '/admin/ai-analyst', permissionKey: 'ai.execute' },
-      { titleFa: 'سیگنال‌های تقاضا (AI)', href: '/admin/demand-signals', permissionKey: 'analytics.read' },
+      { titleFa: 'سیگنال‌های تقاضا (هوش مصنوعی)', href: '/admin/demand-signals', permissionKey: 'analytics.read' },
       { titleFa: 'موتور مقایسه', href: '/admin/compare', permissionKey: 'analytics.read' },
       { titleFa: 'سلامت کاتالوگ', href: '/admin/catalog-health', permissionKey: 'taxonomy.read' },
     ],
@@ -65,7 +65,7 @@ export const ADMIN_NAVIGATION_GROUPS: Group[] = [
       { titleFa: 'حمل‌ونقل', href: '/admin/transport', permissionKey: 'transport.read' },
       { titleFa: 'پیشنهادها', href: '/admin/offers', permissionKey: 'offer.read' },
       { titleFa: 'درخواست‌های خرید', href: '/admin/requests', permissionKey: 'request.read' },
-      { titleFa: 'RFQ (B2B)', href: '/admin/rfq', permissionKey: 'rfq.read' },
+      { titleFa: 'درخواست قیمت و تأمین', href: '/admin/rfq', permissionKey: 'rfq.read' },
       { titleFa: 'مزایده ماشین‌آلات', href: '/admin/auctions', permissionKey: 'auction.read' },
       { titleFa: 'فروش در ۷ روز', href: '/admin/sell-in-7-days', permissionKey: 'listing.read' },
       { titleFa: 'ردیابی آگهی', href: '/admin/rejections', permissionKey: 'listing.read' },
@@ -93,7 +93,7 @@ export const ADMIN_NAVIGATION_GROUPS: Group[] = [
     items: [
       { titleFa: 'پرچم‌های ویژگی', href: '/admin/feature-flags', permissionKey: 'system.manage' },
       { titleFa: 'دروازه هوش مصنوعی', href: '/admin/ai-gateway', permissionKey: 'ai.manage' },
-      { titleFa: 'بودجه AI', href: '/admin/ai-budget', permissionKey: 'ai.manage' },
+      { titleFa: 'بودجه هوش مصنوعی', href: '/admin/ai-budget', permissionKey: 'ai.manage' },
       { titleFa: 'ایجنت‌های هوش مصنوعی', href: '/admin/ai-agents', permissionKey: 'ai.manage' },
       { titleFa: 'موتور رشد', href: '/admin/growth-engine', permissionKey: 'system.manage' },
       { titleFa: 'فازهای راه‌اندازی', href: '/admin/launch-phases', permissionKey: 'system.manage' },
@@ -120,7 +120,7 @@ export const ADMIN_NAVIGATION_GROUPS: Group[] = [
       { titleFa: 'مشتریان', href: '/admin/store/customers', permissionKey: 'store.read' },
       { titleFa: 'مکانیک‌ها', href: '/admin/store/mechanics', permissionKey: 'store.read' },
       { titleFa: 'تأمین‌کنندگان', href: '/admin/store/suppliers', permissionKey: 'store.read' },
-      { titleFa: 'تأمین B2B', href: '/admin/resources/procurement', permissionKey: 'procurement.read' },
+      { titleFa: 'تأمین سازمانی', href: '/admin/resources/procurement', permissionKey: 'procurement.read' },
       { titleFa: 'اجاره‌ها', href: '/admin/resources/rentals', permissionKey: 'store.read' },
       { titleFa: 'ارائه‌دهندگان خدمات', href: '/admin/resources/services', permissionKey: 'store.read' },
       { titleFa: 'انبارها', href: '/admin/store/warehouses', permissionKey: 'store.read' },
@@ -211,14 +211,12 @@ export function buildCanonicalAdminNavigation(permissions: readonly string[]) {
     .map((group) => ({
       key: group.key,
       titleFa: group.titleFa,
-      titleEn: group.key,
       icon: group.icon,
       sortOrder: group.sortOrder,
       items: group.items
         .map((item) => ({
           key: `${group.key}_${item.href.replace(/[^a-z0-9]/gi, "_")}`,
           titleFa: item.titleFa,
-          titleEn: item.href,
           href: item.href,
           icon: item.icon ?? null,
           permissionKey: item.permissionKey ?? null,
@@ -233,7 +231,6 @@ export function buildCanonicalAdminNavigation(permissions: readonly string[]) {
     .map((item) => ({
       key: item.key,
       titleFa: item.titleFa,
-      titleEn: item.key,
       href: item.href,
       icon: item.icon,
       permissionKey: item.permissionKey ?? null,

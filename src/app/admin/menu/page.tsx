@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Menu as MenuIcon, Plus, Loader2, Trash2, Pencil, X, Save, ArrowUp, ArrowDown } from "lucide-react";
 import { toFa } from "@/lib/format";
+import { persianMenuLabel } from "@/lib/persian-menu-label";
 
 type MenuItem = {
   id: string;
@@ -244,7 +245,7 @@ export default function AdminMenuPage() {
                             <span className="text-zinc-300" title={`زیرمجموعه ${parentTitle}`}>↳</span>
                           )}
                           {item.icon && <span className="ml-1">{item.icon}</span>}
-                          <span className={depth > 0 ? "text-zinc-600" : ""}>{item.title}</span>
+                          <span className={depth > 0 ? "text-zinc-600" : ""}>{persianMenuLabel(item.title) || "عنوان فارسی ثبت نشده"}</span>
                         </div>
                       </td>
                       <td className="px-4 py-3 text-xs text-zinc-400" dir="ltr">
@@ -427,7 +428,7 @@ function EditModal({
                 .filter((p) => p.id !== item.id) // prevent self-parenting
                 .map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.icon ? `${p.icon} ` : ""}{p.title}
+                    {p.icon ? `${p.icon} ` : ""}{persianMenuLabel(p.title)}
                   </option>
                 ))}
             </select>

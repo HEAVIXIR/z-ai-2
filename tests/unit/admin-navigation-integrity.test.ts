@@ -21,7 +21,7 @@ describe("admin navigation integrity", () => {
     expect(source).toContain('isCollapsed ? "5rem" : "18rem"');
     expect(source).toContain("{!isCollapsed && <span");
     expect(source).toContain("{!isCollapsed && isOpen && (");
-    expect(source).toContain("title={isCollapsed ? group.titleFa : undefined}");
+    expect(source).toContain("title={isCollapsed ? persianMenuLabel(group.titleFa) : undefined}");
   });
 
   it("requires explicit apply for the admin navigation seed and preserves existing rows", () => {

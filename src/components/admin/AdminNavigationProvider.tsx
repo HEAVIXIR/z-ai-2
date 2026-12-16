@@ -11,7 +11,6 @@ import {
 export type AdminNavItem = {
   key: string;
   titleFa: string;
-  titleEn?: string | null;
   href: string;
   icon?: string | null;
   permissionKey?: string | null;
@@ -20,7 +19,6 @@ export type AdminNavItem = {
 export type AdminNavGroup = {
   key: string;
   titleFa: string;
-  titleEn?: string | null;
   icon?: string | null;
   sortOrder: number;
   items: AdminNavItem[];
