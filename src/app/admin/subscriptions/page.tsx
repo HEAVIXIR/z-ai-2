@@ -9,60 +9,12 @@ import {
   Crown,
   CheckCircle2,
   TrendingUp,
-  Users,
   Sparkles,
-  BarChart,
-  Headset,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-const PLAN_FEATURES = [
-  {
-    name: "BASIC",
-    label: "پایه",
-    color: "text-zinc-700",
-    bg: "bg-zinc-100",
-    features: [
-      "تا ۴ آگهی فعال",
-      "نمایش استاندارد در نتایج",
-      "پشتیبانی ایمیلی",
-      "داشبورد پایه",
-    ],
-    icon: Users,
-  },
-  {
-    name: "PRO",
-    label: "حرفه‌ای",
-    color: "text-[#F58220]",
-    bg: "bg-[#F58220]/10",
-    features: [
-      "تا ۱۰ آگهی فعال",
-      "۲ آگهی ویژهٔ ماهانه",
-      "دسترسی به تحلیل بازار",
-      "اولویت در نتایج جستجو",
-      "پشتیبانی تلفنی",
-    ],
-    icon: TrendingUp,
-  },
-  {
-    name: "PREMIUM",
-    label: "پرمیوم",
-    color: "text-amber-600",
-    bg: "bg-amber-100",
-    features: [
-      "تا ۲۰ آگهی فعال",
-      "۵ آگهی ویژهٔ ماهانه",
-      "دسترسی به تحلیل بازار",
-      "اولویت در نتایج جستجو",
-      "دسترسی به هوش مصنوعی",
-      "صفحه اشتراک اختصاصی",
-      "سرنخ‌های اولویت‌دار",
-      "پشتیبانی اختصاصی ۲۴ ساعته",
-    ],
-    icon: Crown,
-  },
-];
+
 
 export default async function SubscriptionsPage() {
   const user = await getCurrentUser();
@@ -107,10 +59,9 @@ export default async function SubscriptionsPage() {
     db.subscriptionPlan.findMany({
       where: { active: true },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-      select: { code: true, nameFa: true, priceMonthly: true, featuresJson: true, maxListings: true, maxImages: true, featuredCredits: true, analyticsAccess: true, aiAssistantAccess: true, priorityLeads: true, companyPage: true, supportLevel: true },
+      select: { code: true, nameFa: true, priceMonthly: true, featuresJson: true, monthlyOrdinaryListings: true, maxListings: true, maxImages: true, featuredCredits: true, analyticsAccess: true, aiAssistantAccess: true, priorityLeads: true, companyPage: true, supportLevel: true },
     }),
   ]);
-  const planPriceByCode = new Map(planCatalog.map((plan) => [plan.code, plan.priceMonthly]));
 
   await logAudit({
     actorId: user.id,
@@ -201,7 +152,7 @@ export default async function SubscriptionsPage() {
                   }).filter(Boolean);
                 }
               } catch { /* malformed legacy display data is ignored */ }
-              const specs = [`حداکثر ${toFa(plan.maxListings)} آگهی فعال`, `حداکثر ${toFa(plan.maxImages)} تصویر`, `${toFa(plan.featuredCredits)} اعتبار آگهی ویژه`, plan.analyticsAccess && "تحلیل بازار", plan.aiAssistantAccess && "دستیار هوش مصنوعی", plan.priorityLeads && "سرنخ اولویت‌دار", plan.companyPage && "صفحهٔ شرکت", plan.supportLevel && `پشتیبانی: ${plan.supportLevel}`].filter(Boolean) as string[];
+              const specs = [`${toFa(plan.monthlyOrdinaryListings)} آگهی عادی ماهانه`, `حداکثر ${toFa(plan.maxListings)} آگهی فعال`, `حداکثر ${toFa(plan.maxImages)} تصویر`, `${toFa(plan.featuredCredits)} اعتبار آگهی ویژه ماهانه`, plan.analyticsAccess && "تحلیل بازار", plan.aiAssistantAccess && "دستیار هوش مصنوعی", plan.priorityLeads && "سرنخ اولویت‌دار", plan.companyPage && "صفحهٔ شرکت", plan.supportLevel && `پشتیبانی: ${plan.supportLevel}`].filter(Boolean) as string[];
               return <article key={plan.code} className="rounded-xl border border-zinc-200 p-4"><div className="flex justify-between"><h3 className="font-black">{plan.nameFa}</h3><span dir="ltr" className="text-xs text-zinc-500">{plan.code}</span></div><p className="mt-2 font-bold">{Number(plan.priceMonthly) === 0 ? "رایگان" : formatCompactPrice(plan.priceMonthly) + " تومان / ماه"}</p><ul className="mt-3 space-y-2 text-xs text-zinc-600">{[...specs, ...features].map((feature, index) => <li key={index}>✓ {feature}</li>)}</ul></article>;
             })}
           </div>
