@@ -8,11 +8,7 @@ import {
   X,
   Search,
   LayoutDashboard,
-  Store,
   ChevronLeft,
-  Gavel,
-  Key,
-  Building2,
 } from "lucide-react";
 import NotificationBell from "@/components/notifications/NotificationBell";
 import CommandPalette from "@/components/admin/CommandPalette";
@@ -234,7 +230,7 @@ export default function Header({
             />
 
             {/* Desktop nav */}
-            <nav className="hidden flex-1 items-center justify-center gap-6 lg:flex" aria-label="منوی اصلی">
+            <nav className="hidden min-w-0 flex-1 items-center justify-start gap-4 overflow-x-auto lg:flex" aria-label="منوی اصلی">
               <DropdownMega
                 label="دسته‌بندی"
                 open={megaOpen === "catalog"}
