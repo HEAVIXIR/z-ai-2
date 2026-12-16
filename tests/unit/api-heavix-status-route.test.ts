@@ -99,7 +99,7 @@ describe("/api/heavix/status", () => {
     expect(data.stale).toBe(false);
     expect(data.tokenIdentity.login).toBe("HEAVIXIR");
     expect(data.canonical.integrationHead).toBe("abc123");
-    expect(data.prs.map((pr: { number: number }) => pr.number)).toEqual([690, 689, 691, 692, 688, 684, 685, 686, 687, 681, 682, 683, 612, 605, 608]);
+    expect(data.prs.map((pr: { number: number }) => pr.number)).toEqual([695, 689, 691, 692, 688, 684, 685, 686, 687, 681, 682, 683, 694, 605, 693]);
   });
 
   it("returns cached data within TTL without additional GitHub calls", async () => {
