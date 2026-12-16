@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, MessageSquare, Heart, PlusCircle, Handshake, ShieldCheck, CreditCard } from "lucide-react";
+import { LayoutDashboard, MessageSquare, Heart, PlusCircle, Handshake, ShieldCheck, CreditCard, Crown } from "lucide-react";
 import UserLogoutButton from "@/app/dashboard/UserLogoutButton";
 
 /* ============================================================
@@ -16,6 +16,7 @@ const LINKS = [
   { href: "/dashboard/messages", label: "پیام‌ها", icon: MessageSquare },
   { href: "/dashboard/favorites", label: "علاقه‌مندی‌ها", icon: Heart },
   { href: "/account/security", label: "پروفایل و امنیت", icon: ShieldCheck },
+  { href: "/plans", label: "طرح‌ها و اشتراک‌ها", icon: Crown },
   { href: "/account/payments", label: "پرداخت‌ها و صورتحساب‌ها", icon: CreditCard },
 ];
 
