@@ -492,8 +492,8 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 
 ### خط مبنای تازه
 - Canonical Integration base هنگام ایجاد successorهای این دور: `adf53b892b40ae737e509b0b8f0bdf665a3154db`.
-- جست‌وجوی تازه برای `base=integration/preview-readiness-workerd-2026-11-15` تعداد **34 PR باز** برگرداند. فهرست دقیق:
-  #376, #398, #399, #401, #416, #417, #418, #422, #423, #424, #432, #439, #448, #605, #606, #608, #612, #668, #671, #676, #678, #680, #681, #682, #683, #684, #685, #686, #687, #688, #689, #690, #691, #692.
+- جست‌وجوی تازه برای `base=integration/preview-readiness-workerd-2026-11-15` پس از تعیین تکلیف سه PR قدیمی، تعداد **30 PR باز** برگرداند. فهرست دقیق:
+  #376, #398, #399, #401, #416, #422, #423, #424, #432, #439, #448, #605, #608, #612, #668, #671, #676, #678, #681, #682, #683, #684, #685, #686, #687, #688, #689, #690, #691, #692.
 - جست‌وجوی کل مخزن به سقف 100 نتیجه رسید؛ این عدد کل PRهای باز را ثابت نمی‌کند. PRهای قدیمی‌تر/شاخه‌های Main باید با جست‌وجوی بازه‌ای جداگانه بررسی شوند.
 
 ### ممیزی مالی و تصمیم‌های successor
@@ -516,13 +516,16 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 ### CI registry blocker و راهکار بدون هزینه
 - #688 و #689 روی workflow قدیمی با خطاهای pull از Docker Hub مواجه شدند: PostgreSQL با 429/auth و Bun با 401. این رخداد پیش از تست‌های محصول بود و verdict کد محسوب نمی‌شود.
 - #690 مسیر imageهای PostgreSQL و Bun را به public Google registry cache منتقل کرد؛ PR مستقل، بدون secret، registry login، حساب AWS یا ابزار پولی.
-- در اولین مشاهدهٔ #690، service containerهای PostgreSQL با موفقیت Initialize شدند و jobهای phase-tests، audit-transaction، TLS، Workerd smoke و Cloudflare compatibility موفق بودند؛ docker-build-proof و verify هنوز در حال اجرا بودند. نتیجهٔ نهایی exact-SHA باید پیش از پذیرش دوباره بررسی شود.
+- #690 در run اولیه `49903105755` نشان داد PostgreSQL و Bun از mirror بدون Docker Hub pull می‌شوند؛ تنها مانع باقی‌مانده image سوم Caddy بود که در تست و workflow هنوز از Docker Hub pull می‌شد و با 429 شکست خورد. این دو مرجع به `mirror.gcr.io/library/caddy:2-alpine` تغییر یافتند.
+- head جدید #690 برابر `e0e3b23e7a085fe3378e39d52c7c38ad7d0e8d03` و run جدید `49904700013` در حال اجراست؛ نتیجه نهایی exact-SHA هنوز ثبت نشده است.
 - #691 نیز به‌دلیل workflow قدیمی و Docker Hub در CI شکست خورد؛ پس از پذیرش #690 باید exact-head CI آن مجدداً اجرا شود.
 - پس از پذیرش #690، CI دقیق #688 و #689 نیز باید دوباره اجرا شود؛ شکست قبلی آن‌ها را نباید به‌عنوان شکست کد ثبت کرد.
 
 ### وضعیت browser/Preview
 - #684 در SHA `0115e2e3b6249c16ea428659ab466bc1c403189a`، CI اصلی و browser acceptance مربوط به SALE و WANTED موفق داشت؛ diagnosticهای Legacy archive و Preview paired migration skipped باقی ماندند. طبق قاعدهٔ این سند، skipped برابر PASS نیست؛ PR Draft می‌ماند.
-- #680 exact-SHA CI gate و manual-only Preview workflow است؛ وجود workflow به‌تنهایی Preview deploy یا browser acceptance محسوب نمی‌شود.
+- #680 با merge SHA `420c02505baaadf92e9a2ea0475fa27c7788c93a` در Integration ادغام شد؛ #417، #418 و #606 پس از انتقال کامل workflow/script canonical با کامنت بسته شدند. این merge هیچ Preview deployی اجرا نکرد.
+- Push CI روی merge SHA در run `49904415599` شکست خورد: سه job به‌علت Docker Hub pull/Initialize containers و Docker build متوقف شدند؛ Workerd smoke، TLS proof و Cloudflare compatibility موفق بودند. Preview تا رفع این CI blocker اجرا نشده است.
+- #680 workflow manual-only است و در connector فعلی ابزار dispatch مستقیم `workflow_dispatch` در دسترس نیست؛ پس از سبزشدن push CI، اجرای Preview نیازمند Run workflow از GitHub Actions و عبور از Environment approval است.
 - #682 migration و #683 Docker heap fix تا اجرای gateهای دقیق و شواهد Preview/diagnostics، مجوز Merge یا DB operation ندارند.
 - #688 موشن Hero/Holo Cards هنوز دروازهٔ CI/Preview را نگذرانده است؛ هیچ ادعای اجرای نهایی موشن در سایت زنده مجاز نیست.
 
