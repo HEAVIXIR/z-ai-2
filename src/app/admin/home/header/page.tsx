@@ -18,6 +18,7 @@ type HeaderSettings = {
   logoHeight: number;
   showPersianName: boolean;
   logoPosition: string;
+  navigationPosition: string;
 };
 
 const DEFAULTS: HeaderSettings = {
@@ -26,6 +27,7 @@ const DEFAULTS: HeaderSettings = {
   logoHeight: 80,
   showPersianName: true,
   logoPosition: "right",
+  navigationPosition: "center",
 };
 
 export default function HeaderEditorPage() {
@@ -46,6 +48,7 @@ export default function HeaderEditorPage() {
             logoHeight: d.settings.logoHeight ?? DEFAULTS.logoHeight,
             showPersianName: d.settings.showPersianName ?? DEFAULTS.showPersianName,
             logoPosition: d.settings.logoPosition ?? DEFAULTS.logoPosition,
+            navigationPosition: d.settings.navigationPosition ?? DEFAULTS.navigationPosition,
           });
         }
       })
@@ -207,6 +210,23 @@ export default function HeaderEditorPage() {
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className="rounded-xl bg-zinc-50 p-4">
+              <label className={labelCls}>موقعیت منوهای هدر</label>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                {[
+                  { value: "right", label: "راست" },
+                  { value: "center", label: "وسط‌چین" },
+                  { value: "left", label: "چپ" },
+                ].map((opt) => (
+                  <button key={opt.value} type="button" onClick={() => setSettings((s) => ({ ...s, navigationPosition: opt.value }))}
+                    className={`rounded-lg border p-2 text-xs font-bold transition ${settings.navigationPosition === opt.value ? "border-[#F58220] bg-[#F58220]/10 text-[#F58220]" : "border-zinc-200 bg-white text-zinc-500 hover:border-zinc-300"}`}>
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-[11px] text-zinc-400">این تنظیم مستقل از موقعیت لوگو است.</p>
             </div>
 
             {/* Persian name toggle */}
