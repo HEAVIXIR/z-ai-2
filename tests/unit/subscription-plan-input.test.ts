@@ -6,6 +6,7 @@ const base = {
   nameFa: "طرح سفارشی",
   priceMonthly: "500000",
   currency: "IRT",
+  monthlyOrdinaryListings: 2,
 };
 
 describe("subscription plan feature catalog validation", () => {
@@ -22,7 +23,19 @@ describe("subscription plan feature catalog validation", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.data.currency).toBe("IRT");
+      expect(result.data.monthlyOrdinaryListings).toBe(2);
       expect(JSON.parse(String(result.data.featuresJson))).toHaveLength(4);
+    }
+  });
+
+  it("keeps Toman as the canonical currency and preserves monthly ordinary quota", () => {
+    const wrongCurrency = parseSubscriptionPlanInput({ ...base, currency: "IRR" }, "create");
+    const valid = parseSubscriptionPlanInput({ ...base, currency: "IRT", monthlyOrdinaryListings: 4 }, "create");
+    expect(wrongCurrency.ok).toBe(false);
+    expect(valid.ok).toBe(true);
+    if (valid.ok) {
+      expect(valid.data.currency).toBe("IRT");
+      expect(valid.data.monthlyOrdinaryListings).toBe(4);
     }
   });
 
