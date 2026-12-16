@@ -249,12 +249,6 @@ export default function AdminSidebarNav() {
         );
       })}
 
-      {/* Permission mode indicator (dev only) */}
-      {process.env.NODE_ENV === 'development' && (
-        <div className="mt-4 px-4 text-[10px] text-zinc-600">
-          Mode: {nav.mode} · {nav.groups.length} groups · {nav.standalone.length} standalone
-        </div>
-      )}
     </div>
   );
 }
