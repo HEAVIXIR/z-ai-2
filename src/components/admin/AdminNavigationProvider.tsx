@@ -19,7 +19,6 @@ export type AdminNavItem = {
 export type AdminNavGroup = {
   key: string;
   titleFa: string;
-  titleEn?: string | null;
   icon?: string | null;
   sortOrder: number;
   items: AdminNavItem[];
