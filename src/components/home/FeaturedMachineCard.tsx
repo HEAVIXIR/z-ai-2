@@ -1,7 +1,7 @@
 import Link from "next/link";
 import GlassPanel from "@/components/ui/GlassPanel";
 import TrustBadge from "@/components/listings/TrustBadge";
-import { formatCompactPrice, PRICE_TYPE_LABELS, toFa } from "@/lib/format";
+import { formatListingPrice, toFa } from "@/lib/format";
 import { MapPin, Calendar, Gauge, Tag, Star, Eye } from "lucide-react";
 
 export type FeaturedListing = {
@@ -24,10 +24,7 @@ export type FeaturedListing = {
 };
 
 export default function FeaturedMachineCard({ l }: { l: FeaturedListing }) {
-  const priceLabel =
-    l.price != null
-      ? formatCompactPrice(l.price)
-      : PRICE_TYPE_LABELS[l.priceType] ?? "تماس بگیرید";
+  const priceLabel = formatListingPrice(l.price, l.priceType);
 
   return (
     <GlassPanel className="group h-full overflow-hidden rounded-3xl border border-white/10 transition-all duration-500 hover:-translate-y-2 hover:border-[#F58220]/40 hover:shadow-[0_20px_60px_rgba(0,0,0,.35)]">
