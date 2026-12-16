@@ -447,7 +447,7 @@ function MobileDrawer({ roots, menuItems, onClose }: { roots: TaxRoot[]; menuIte
               className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
             >
               {item.icon && <span aria-hidden>{item.icon}</span>}
-              {item.title}
+              {persianMenuLabel(item.title)}
             </Link>
             {menuItems.filter((child) => child.parentId === item.id && child.href && persianMenuLabel(child.title)).map((child) => (
               <Link
@@ -460,7 +460,7 @@ function MobileDrawer({ roots, menuItems, onClose }: { roots: TaxRoot[]; menuIte
                 className="mr-5 block rounded-lg px-3 py-2 text-xs text-white/55 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
               >
                 {child.icon && <span aria-hidden>{child.icon} </span>}
-                {child.title}
+                {persianMenuLabel(child.title)}
               </Link>
             ))}
           </div>
@@ -595,7 +595,7 @@ function DropdownMega({
                         className="flex items-center gap-1.5 text-[13px] font-black text-[#F58220] hover:text-[#ff9a3c]"
                       >
                         <span className="text-base">{machinery.icon ?? "🏗️"}</span>
-                        {machinery.name}
+                        {persianMenuLabel(machinery.name)}
                       </Link>
                       <span className="text-[10px] font-bold text-white/30">
                         {machinery.children.length} گروه
@@ -603,23 +603,23 @@ function DropdownMega({
                     </div>
                     <div className="max-h-[440px] overflow-y-auto pl-1 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/15 [&::-webkit-scrollbar-track]:bg-transparent">
                       <div className="grid grid-cols-1 gap-x-5 gap-y-3 sm:grid-cols-2">
-                        {machinery.children.map((l1) => (
+                        {machinery.children.filter((l1) => persianMenuLabel(l1.name)).map((l1) => (
                           <div key={l1.id} className="min-w-0">
                             <Link prefetch={false}
                               href={`/listings?category=${l1.slug}`}
                               className="block truncate rounded px-1 py-0.5 text-[12px] font-bold text-white/85 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
                             >
-                              {l1.name}
+                              {persianMenuLabel(l1.name)}
                             </Link>
                             {l1.children && l1.children.length > 0 && (
                               <div className="mt-0.5 space-y-0">
-                                {l1.children.map((l2) => (
+                                {l1.children.filter((l2) => persianMenuLabel(l2.name)).map((l2) => (
                                   <Link prefetch={false}
                                     key={l2.id}
                                     href={`/listings?category=${l2.slug}`}
                                     className="block truncate rounded px-1 py-0.5 text-[10.5px] text-white/55 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
                                   >
-                                    {l2.name}
+                                    {persianMenuLabel(l2.name)}
                                   </Link>
                                 ))}
                               </div>
@@ -635,7 +635,7 @@ function DropdownMega({
                 <div className="min-w-0 border-r border-white/10 pr-4 md:pr-5">
                   <p className="mb-2 text-[12px] font-black text-white/40">سایر دسته‌ها</p>
                   <div className="grid grid-cols-1 gap-0.5">
-                    {otherRoots.map((cat) => (
+                    {otherRoots.filter((cat) => persianMenuLabel(cat.name)).map((cat) => (
                       <Link prefetch={false}
                         key={cat.id}
                         href={`/listings?category=${cat.slug}`}
