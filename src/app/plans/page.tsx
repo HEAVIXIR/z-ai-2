@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { isAdmin } from "@/lib/authorization";
 import { SUBSCRIPTION_CHECKOUT_ENABLED } from "@/lib/subscription-billing-readiness";
 import DashboardNav from "@/components/dashboard/DashboardNav";
 import PlansPageClient from "./PlansPageClient";
@@ -8,6 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function PlansPage() {
   const user = await getCurrentUser();
+  const quotaExempt = user ? await isAdmin(user.id) : false;
   const [plans, settings, subscription] = await Promise.all([
     db.subscriptionPlan.findMany({
       where: { active: true },
@@ -56,8 +58,9 @@ export default async function PlansPage() {
         authenticated={Boolean(user)}
         checkoutEnabled={SUBSCRIPTION_CHECKOUT_ENABLED}
         zarinpalAvailable={settings?.zarinpalEnabled === true && Boolean(settings.zarinpalMerchantIdEncrypted)}
-        activePlanCode={subscriptionActive ? subscription!.plan : "BASIC"}
-        subscriptionExpiresAt={subscriptionActive ? subscription!.expiresAt?.toISOString() ?? null : null}
+        activePlanCode={quotaExempt ? "ADMIN" : subscriptionActive ? subscription!.plan : "BASIC"}
+        quotaExempt={quotaExempt}
+        subscriptionExpiresAt={subscriptionActive && !quotaExempt ? subscription!.expiresAt?.toISOString() ?? null : null}
       />
     </>
   );
