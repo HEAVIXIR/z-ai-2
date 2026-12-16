@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import NotificationBell from "@/components/notifications/NotificationBell";
 import CommandPalette from "@/components/admin/CommandPalette";
+import { persianMenuLabel } from "@/lib/persian-menu-label";
 
 /* ============================================================
    Header — floating glass pill with nav + mega menu + bell +
@@ -234,7 +235,7 @@ export default function Header({
             <nav className="hidden min-w-0 flex-1 items-center justify-start gap-4 overflow-x-auto lg:flex" aria-label="منوی اصلی">
               {(siteMenuItems === null || categoryMenuItem) && (
                 <DropdownMega
-                  label={categoryMenuItem?.title ?? "دسته‌بندی"}
+                  label={persianMenuLabel(categoryMenuItem?.title) || "دسته‌بندی"}
                   open={megaOpen === "catalog"}
                   onEnter={() => setMegaOpen("catalog")}
                   onLeave={() => setMegaOpen(null)}
@@ -250,8 +251,8 @@ export default function Header({
                   <Link prefetch={false} href="/companies" className="whitespace-nowrap text-[13px] font-medium text-white/70 transition-colors hover:text-[#F58220]">شرکت‌ها</Link>
                   <Link prefetch={false} href="/store" className="whitespace-nowrap text-[13px] font-medium text-white/70 transition-colors hover:text-[#F58220]">فروشگاه</Link>
                 </>
-              ) : siteMenuItems.filter((item) => !item.parentId && item.href && item.title !== "خانه" && item.icon !== "grid").map((item) => {
-                const children = siteMenuItems.filter((child) => child.parentId === item.id && child.href);
+              ) : siteMenuItems.filter((item) => !item.parentId && item.href && item.title !== "خانه" && item.icon !== "grid" && persianMenuLabel(item.title)).map((item) => {
+                const children = siteMenuItems.filter((child) => child.parentId === item.id && child.href && persianMenuLabel(child.title));
                 return (
                   <div key={item.id} className="group relative">
                     <Link
@@ -262,7 +263,7 @@ export default function Header({
                       className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium text-white/70 transition-colors hover:text-[#F58220]"
                     >
                       {item.icon && <span aria-hidden>{item.icon}</span>}
-                      {item.title}
+                      {persianMenuLabel(item.title)}
                       {children.length > 0 && <ChevronDown className="h-3 w-3" />}
                     </Link>
                     {children.length > 0 && (
@@ -277,7 +278,7 @@ export default function Header({
                             className="block rounded-lg px-3 py-2 text-xs text-white/70 hover:bg-white/5 hover:text-[#F58220]"
                           >
                             {child.icon && <span aria-hidden>{child.icon} </span>}
-                            {child.title}
+                            {persianMenuLabel(child.title)}
                           </Link>
                         ))}
                       </div>
@@ -364,10 +365,10 @@ function MobileDrawer({ roots, menuItems, onClose }: { roots: TaxRoot[]; menuIte
               className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-black text-[#F58220] transition-colors hover:bg-[#F58220]/10"
             >
               <span className="text-base">{machinery.icon ?? "🏗️"}</span>
-              {machinery.name}
+              {persianMenuLabel(machinery.name)}
             </Link>
             <div className="mr-4 space-y-0.5 border-r border-white/10 pr-2">
-              {machinery.children.map((l1) => {
+              {machinery.children.filter((l1) => persianMenuLabel(l1.name)).map((l1) => {
                 const isOpen = expanded === l1.id;
                 const hasL2 = (l1.children?.length ?? 0) > 0;
                 return (
@@ -378,7 +379,7 @@ function MobileDrawer({ roots, menuItems, onClose }: { roots: TaxRoot[]; menuIte
                         onClick={onClose}
                         className="flex-1 rounded-lg px-3 py-2 text-[12.5px] font-bold text-white/75 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
                       >
-                        {l1.name}
+                        {persianMenuLabel(l1.name)}
                       </Link>
                       {hasL2 && (
                         <button
@@ -393,14 +394,14 @@ function MobileDrawer({ roots, menuItems, onClose }: { roots: TaxRoot[]; menuIte
                     </div>
                     {isOpen && hasL2 && (
                       <div className="mr-3 space-y-0.5 border-r border-white/5 pr-2">
-                        {l1.children!.map((l2) => (
+                        {l1.children!.filter((l2) => persianMenuLabel(l2.name)).map((l2) => (
                           <Link prefetch={false}
                             key={l2.id}
                             href={`/listings?category=${l2.slug}`}
                             onClick={onClose}
                             className="block rounded-lg px-3 py-1.5 text-[11.5px] text-white/55 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
                           >
-                            {l2.name}
+                            {persianMenuLabel(l2.name)}
                           </Link>
                         ))}
                       </div>
@@ -413,7 +414,7 @@ function MobileDrawer({ roots, menuItems, onClose }: { roots: TaxRoot[]; menuIte
         )}
 
         {/* Other catalog roots — flat links */}
-        {otherRoots.map((c) => (
+        {otherRoots.filter((c) => persianMenuLabel(c.name)).map((c) => (
           <Link prefetch={false}
             key={c.id}
             href={`/listings?category=${c.slug}`}
@@ -421,7 +422,7 @@ function MobileDrawer({ roots, menuItems, onClose }: { roots: TaxRoot[]; menuIte
             className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
           >
             <span className="text-base">{c.icon ?? "🏭"}</span>
-            {c.name}
+            {persianMenuLabel(c.name)}
           </Link>
         ))}
           </>
@@ -435,7 +436,7 @@ function MobileDrawer({ roots, menuItems, onClose }: { roots: TaxRoot[]; menuIte
             <Link prefetch={false} href="/companies" onClick={onClose} className="rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 hover:bg-[#F58220]/10">دایرکتوری شرکت‌ها</Link>
             <Link prefetch={false} href="/store" onClick={onClose} className="rounded-lg px-3 py-2.5 text-sm font-bold text-white/80 hover:bg-[#F58220]/10">فروشگاه</Link>
           </>
-        ) : menuItems.filter((item) => !item.parentId && item.href && item.title !== "خانه" && item.icon !== "grid").map((item) => (
+        ) : menuItems.filter((item) => !item.parentId && item.href && item.title !== "خانه" && item.icon !== "grid" && persianMenuLabel(item.title)).map((item) => (
           <div key={item.id}>
             <Link
               prefetch={false}
@@ -448,7 +449,7 @@ function MobileDrawer({ roots, menuItems, onClose }: { roots: TaxRoot[]; menuIte
               {item.icon && <span aria-hidden>{item.icon}</span>}
               {item.title}
             </Link>
-            {menuItems.filter((child) => child.parentId === item.id && child.href).map((child) => (
+            {menuItems.filter((child) => child.parentId === item.id && child.href && persianMenuLabel(child.title)).map((child) => (
               <Link
                 key={child.id}
                 prefetch={false}
@@ -641,7 +642,7 @@ function DropdownMega({
                         className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[12px] font-bold text-white transition-colors hover:bg-[#F58220]/10 hover:text-[#F58220]"
                       >
                         <span className="text-sm">{cat.icon ?? "🏭"}</span>
-                        <span className="truncate">{cat.name}</span>
+                        <span className="truncate">{persianMenuLabel(cat.name)}</span>
                       </Link>
                     ))}
                   </div>
