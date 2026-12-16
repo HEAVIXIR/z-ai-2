@@ -1109,9 +1109,9 @@ export default function NewListingWizard({
   };
 
   useEffect(() => {
-    // Basic listings are free and do not consume featured quota. Avoid a
-    // quota/database round-trip unless the seller explicitly chooses promotion.
-    if (step !== 8 || !featuredListing) return;
+    // Step 8 always shows both monthly buckets so sellers can understand
+    // their plan before choosing base or featured placement.
+    if (step !== 8) return;
     let active = true;
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 8_000);
@@ -1142,7 +1142,7 @@ export default function NewListingWizard({
       window.clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [step, featuredListing, quotaRetryKey]);
+  }, [step, quotaRetryKey]);
 
   const hasFeaturedCredit = listingQuota?.isQuotaExempt === true ||
     (listingQuota?.quotas.featured.remaining ?? 0) > 0;
@@ -2193,39 +2193,48 @@ export default function NewListingWizard({
                     />
 
                     <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                      <p className="text-xs leading-6 text-white/55">
-                        ثبت آگهی پایه رایگان است و نیازی به خرید اشتراک ندارد. ویژه‌سازی فقط برای همین آگهی انجام می‌شود؛ در صورت نداشتن اعتبار ویژه، هزینهٔ یک‌بارهٔ ۱۰۰ هزار تومان خواهد بود.
-                      </p>
-                    </div>
-
-                    {featuredListing && !listingQuota?.isQuotaExempt && (
-                      <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="text-sm font-bold text-white">وضعیت سهمیهٔ ویژهٔ این ماه</p>
-                          {quotaLoading && <span className="flex items-center gap-1 text-[11px] text-white/50"><Loader2 className="h-3.5 w-3.5 animate-spin" /> در حال دریافت</span>}
-                        </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-bold text-white">وضعیت سهمیهٔ این ماه</p>
                         {listingQuota && (
-                          <div className="mt-3 rounded-xl bg-black/25 p-3">
-                            <p className="text-[11px] text-white/50">آگهی ویژه</p>
-                            <p className="mt-1 text-base font-black text-white">{toFa(listingQuota.quotas.featured.used)} از {toFa(listingQuota.quotas.featured.limit)}</p>
-                            <p className="mt-1 text-[10px] text-white/40">باقی‌مانده: {toFa(listingQuota.quotas.featured.remaining)}</p>
-                          </div>
+                          <span className="rounded-full border border-[#F58220]/30 bg-[#F58220]/10 px-3 py-1 text-[11px] font-bold text-[#F5A15D]">
+                            {listingQuota.isQuotaExempt ? "مالک / مدیر · نامحدود" : listingQuota.planCode === "PREMIUM" ? "پریمیوم" : listingQuota.planCode === "PRO" ? "پرو" : "پایه"}
+                          </span>
                         )}
-                        {quotaError && (
-                          <div className="mt-3" role="alert">
-                            <p className="text-xs leading-6 text-amber-100">{quotaError}</p>
-                            <button
-                              type="button"
-                              onClick={() => setQuotaRetryKey((current) => current + 1)}
-                              disabled={quotaLoading}
-                              className="mt-2 rounded-lg border border-amber-300/30 px-3 py-1.5 text-xs font-bold text-amber-100 disabled:opacity-50"
-                            >
-                              دریافت دوباره سهمیه
-                            </button>
-                          </div>
-                        )}
+                        <a href="/plans" className="text-xs font-bold text-[#F5A15D] hover:underline">مشاهده و خرید اشتراک</a>
                       </div>
-                    )}
+                      {quotaLoading && <p className="mt-3 flex items-center gap-2 text-xs text-white/50"><Loader2 className="h-3.5 w-3.5 animate-spin" /> در حال دریافت سهمیه</p>}
+                      {listingQuota && (
+                        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                          <div className="rounded-xl bg-black/25 p-3">
+                            <p className="text-[11px] text-white/50">آگهی عادی</p>
+                            <p className="mt-1 text-base font-black text-white">{toFa(listingQuota.quotas.ordinary.used)} از {listingQuota.isQuotaExempt ? "نامحدود" : toFa(listingQuota.quotas.ordinary.limit)}</p>
+                            <p className="mt-1 text-[10px] text-white/40">باقی‌مانده: {listingQuota.isQuotaExempt ? "نامحدود" : toFa(listingQuota.quotas.ordinary.remaining)}</p>
+                          </div>
+                          <div className="rounded-xl bg-black/25 p-3">
+                            <p className="text-[11px] text-white/50">آگهی ویژه</p>
+                            <p className="mt-1 text-base font-black text-white">{toFa(listingQuota.quotas.featured.used)} از {listingQuota.isQuotaExempt ? "نامحدود" : toFa(listingQuota.quotas.featured.limit)}</p>
+                            <p className="mt-1 text-[10px] text-white/40">باقی‌مانده: {listingQuota.isQuotaExempt ? "نامحدود" : toFa(listingQuota.quotas.featured.remaining)}</p>
+                            {!listingQuota.isQuotaExempt && listingQuota.quotas.featured.baseLimit === 0 && (
+                              <p className="mt-2 text-[10px] leading-5 text-amber-200">طرح پایه اعتبار ویژه ندارد؛ برای همین آگهی می‌توانید ۱۰۰ هزار تومان بپردازید یا اشتراک پرو / پریمیوم بخرید.</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                      {quotaError && (
+                        <div className="mt-3" role="alert">
+                          <p className="text-xs leading-6 text-amber-100">{quotaError}</p>
+                          <button
+                            type="button"
+                            onClick={() => setQuotaRetryKey((current) => current + 1)}
+                            disabled={quotaLoading}
+                            className="mt-2 rounded-lg border border-amber-300/30 px-3 py-1.5 text-xs font-bold text-amber-100 disabled:opacity-50"
+                          >
+                            دریافت دوباره سهمیه
+                          </button>
+                        </div>
+                      )}
+                      <p className="mt-3 text-[11px] leading-5 text-white/45">آگهی پایه رایگان است و از سهمیهٔ عادی ماهانه استفاده می‌کند. ویژه‌سازی در سهمیهٔ پرو و پریمیوم محاسبه می‌شود؛ خارج از سهمیه، مبلغ ثابت ۱۰۰ هزار تومان فقط برای همین آگهی دریافت می‌شود.</p>
+                    </div>
 
                     <div className="mt-5 grid gap-3 md:grid-cols-2">
                       <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition ${!featuredListing ? "border-[#F58220] bg-[#F58220]/10" : "border-white/10 bg-black/20 hover:border-white/25"}`}>
@@ -2266,7 +2275,7 @@ export default function NewListingWizard({
                             ) : (
                               <>
                                 <span className="mt-1 block text-lg font-black text-[#F5A15D]">{formatFullPrice(100_000)}</span>
-                                <span className="mt-1 block text-xs leading-6 text-white/50">سهمیهٔ ویژهٔ این ماه تمام شده؛ با پرداخت یک‌باره، یک اعتبار ویژهٔ مازاد برای همین آگهی خریداری می‌شود.</span>
+                                <span className="mt-1 block text-xs leading-6 text-white/50">{listingQuota.planCode === "BASIC" ? "طرح پایه سهمیهٔ ویژه ندارد؛ با پرداخت یک‌باره فقط همین آگهی ویژه می‌شود." : "سهمیهٔ ویژهٔ این ماه تمام شده؛ با پرداخت یک‌باره فقط همین آگهی ویژه می‌شود."}</span>
                               </>
                             )}
                           </span>
