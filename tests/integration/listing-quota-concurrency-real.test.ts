@@ -90,11 +90,20 @@ describe.skipIf(!RUN)("Listing quota — concurrent HTTP creates (real PostgreSQ
         email: `quota-concurrency-${suffix}@example.test`,
         mobile: `09${Date.now().toString().slice(-9)}`,
         passwordHash: "integration-test-only",
+        emailVerified: true,
+        status: "ACTIVE",
       },
       select: { id: true },
     });
     sellerId = user.id;
-    mocks.getCurrentUser.mockResolvedValue({ id: sellerId });
+    // Match the production identity gate: integration seller has verified
+    // email and a registered mobile before any listing is created.
+    mocks.getCurrentUser.mockResolvedValue({
+      id: sellerId,
+      emailVerified: true,
+      mobile: `09${Date.now().toString().slice(-9)}`,
+      status: "ACTIVE",
+    });
 
     // Listing creation now enforces canonical country/province selection at
     // the HTTP boundary. Keep this real-PostgreSQL fixture aligned with that
