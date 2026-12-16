@@ -13,7 +13,16 @@ const media = read("src/components/listings/ListingImageUploader.tsx");
 const createListingApi = read("src/app/api/listings/route.ts");
 
 describe("Listing wizard eight-step source contract", () => {
-  it("loads server quotas and requests payment methods only for featured-credit overage", () => {
+  it("keeps the free base-listing path independent of quota and payment lookups", () => {
+    const quotaGuard = wizard.indexOf("if (step !== 8 || !featuredListing) return;");
+    const quotaStart = wizard.lastIndexOf("useEffect(() => {", quotaGuard);
+    const quotaEnd = wizard.indexOf("}, [step, featuredListing, quotaRetryKey]);", quotaGuard);
+    expect(quotaGuard).toBeGreaterThanOrEqual(0);
+    expect(quotaStart).toBeGreaterThanOrEqual(0);
+    expect(quotaEnd).toBeGreaterThan(quotaStart);
+    expect(wizard.slice(quotaStart, quotaEnd)).toContain('fetch("/api/listings/quota"');
+    expect(wizard).toContain("{featuredListing && !listingQuota?.isQuotaExempt && (");
+    expect(wizard).not.toContain('listingQuota.isQuotaExempt ? "نامحدود"');
     expect(wizard).toContain("const [paymentOptionsLoaded, setPaymentOptionsLoaded] = useState(false);");
     expect(wizard).toContain("const [paymentOptionsLoading, setPaymentOptionsLoading] = useState(false);");
     expect(wizard).not.toContain('fetch("/api/subscription-plans"');
