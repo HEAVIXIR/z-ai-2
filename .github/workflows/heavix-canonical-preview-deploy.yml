@@ -184,6 +184,29 @@ jobs:
             console.log("Canonical Preview and both databases are healthy.");
           ' "$RUNNER_TEMP/heavix-canonical-preview-health.json"
 
+      - name: Install pinned Playwright runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/heavix-playwright"
+          npm install --prefix "$RUNNER_TEMP/heavix-playwright" --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/heavix-playwright/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: Run exact-commit listing wizard Preview acceptance
+        env:
+          PLAYWRIGHT_INSTALL_DIR: ${{ runner.temp }}/heavix-playwright/node_modules
+          HEAVIX_PREVIEW_URL: https://heavix-preview.heavixir.workers.dev
+        run: node .github/scripts/listing-wizard-native-fallback.mjs
+
+      - name: Upload listing wizard Preview acceptance report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: heavix-listing-wizard-preview-acceptance
+          path: artifacts/listing-wizard-native-fallback/
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Publish deployment evidence
         if: always()
         run: |
