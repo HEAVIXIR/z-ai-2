@@ -1802,7 +1802,8 @@ model SiteSettings {
   footerLogoHeight  Int?     @default(48)  // footer logo height in px
   showPersianName   Boolean  @default(true) // show "هویکس" next to header logo
   // LOGO-POSITION: admin can control where the logo appears
-  logoPosition      String?  @default("right") // "right" | "center" | "left" for header
+  logoPosition      String?  @default("right") // "right" | "center" | "left" for header logo
+  navigationPosition String? @default("center") // "right" | "center" | "left" for header navigation
   footerLogoPosition String? @default("center") // "right" | "center" | "left" for footer brand column
   // TRI-BRAND FOOTER LOGOS: 3 separate upload slots for the 3 footer brand cards
   footerHeavixLogoUrl  String?  // HEAVIX card logo (defaults to /logos/heavix-logo.svg)
