@@ -9,7 +9,7 @@ const RESPONSE_CACHE_TTL_MS = 300_000;
 const MAX_STALE_AGE_MS = 24 * 60 * 60 * 1000;
 const GITHUB_API_TIMEOUT_MS = 8_000;
 const PRIVATE_NO_STORE_HEADERS = { "Cache-Control": "private, no-store, max-age=0" };
-const TRACKED_PRS = [607, 606, 605, 376, 363, 366] as const;
+const TRACKED_PRS = [695, 689, 691, 692, 688, 684, 685, 686, 687, 681, 682, 683, 694, 605, 693] as const;
 const INTEGRATION_BRANCH = "integration/preview-readiness-workerd-2026-11-15";
 const GITHUB_API_BASE = "https://api.github.com/repos/HEAVIXIR/z-ai-2";
 
