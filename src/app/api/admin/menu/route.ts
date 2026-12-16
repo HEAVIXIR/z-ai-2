@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
+import { DEFAULT_SITE_MENU } from "@/lib/site-menu-defaults";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -59,6 +60,18 @@ export async function POST(req: Request) {
   }
   try {
     const body = await req.json().catch(() => ({}));
+    if (body.action === "seed-defaults") {
+      const result = await db.$transaction(async (tx) => {
+        const existingCount = await tx.menuItem.count();
+        if (existingCount > 0) return { seeded: false, count: existingCount };
+        await tx.menuItem.createMany({ data: DEFAULT_SITE_MENU.map((item) => ({ ...item })) });
+        return { seeded: true, count: DEFAULT_SITE_MENU.length };
+      });
+      const items = await db.menuItem.findMany({
+        orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+      });
+      return NextResponse.json({ ok: true, ...result, items });
+    }
     if (!body.title) {
       return NextResponse.json({ error: "title is required" }, { status: 400 });
     }
