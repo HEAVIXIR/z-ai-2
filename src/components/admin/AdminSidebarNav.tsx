@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { usePreferences } from "@/hooks/admin/use-preferences";
+import { persianMenuLabel } from "@/lib/persian-menu-label";
 
 /* ============================================================
    AdminSidebarNav — Phase 12 DB-driven + permission-aware.
@@ -146,7 +147,7 @@ export default function AdminSidebarNav() {
 
       {/* Standalone items first (dashboard, listings, etc.) — filtered + sorted by prefs */}
       {nav.standalone
-        .filter((item) => !hiddenSet.has(item.key))
+        .filter((item) => !hiddenSet.has(item.key) && persianMenuLabel(item.titleFa))
         .sort((a, b) => {
           const aPinned = pinnedSet.has(a.key);
           const bPinned = pinnedSet.has(b.key);
@@ -166,7 +167,7 @@ export default function AdminSidebarNav() {
               } ${isCollapsed ? "justify-center" : ""}`}
             >
               <Icon size={19} className="shrink-0" />
-              {!isCollapsed && <span className="truncate">{item.titleFa}</span>}
+              {!isCollapsed && <span className="truncate">{persianMenuLabel(item.titleFa)}</span>}
               {pinnedSet.has(item.key) && !isCollapsed && (
                 <Pin size={11} className="mr-auto shrink-0 text-amber-500" />
               )}
@@ -195,7 +196,7 @@ export default function AdminSidebarNav() {
       })}
 
       {/* Groups (collapsible) */}
-      {nav.groups.map((group) => {
+      {nav.groups.filter((group) => persianMenuLabel(group.titleFa)).map((group) => {
         const Icon = getIcon(group.icon);
         const isOpen = openGroups.has(group.key);
         const groupActive = group.items.some(
@@ -206,8 +207,8 @@ export default function AdminSidebarNav() {
           <div key={group.key}>
             <button
               onClick={() => !isCollapsed && toggleGroup(group.key)}
-              title={isCollapsed ? group.titleFa : undefined}
-              aria-label={group.titleFa}
+              title={isCollapsed ? persianMenuLabel(group.titleFa) : undefined}
+              aria-label={persianMenuLabel(group.titleFa)}
               aria-expanded={isCollapsed ? undefined : isOpen}
               className={`flex w-full min-h-11 items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium transition ${
                 groupActive
@@ -216,7 +217,7 @@ export default function AdminSidebarNav() {
               } ${isCollapsed ? "justify-center px-2" : ""}`}
             >
               <Icon size={19} className="shrink-0" />
-              {!isCollapsed && <span className="flex-1 truncate text-right">{group.titleFa}</span>}
+              {!isCollapsed && <span className="flex-1 truncate text-right">{persianMenuLabel(group.titleFa)}</span>}
               {!isCollapsed && (
                 <ChevronDown
                   size={16}
@@ -226,7 +227,7 @@ export default function AdminSidebarNav() {
             </button>
             {!isCollapsed && isOpen && (
               <div className="mr-6 mt-1 space-y-1 border-r border-zinc-800 pr-3">
-                {group.items.filter((item) => !hiddenSet.has(item.key)).map((item) => {
+                {group.items.filter((item) => !hiddenSet.has(item.key) && persianMenuLabel(item.titleFa)).map((item) => {
                   const active =
                     pathname === item.href || pathname.startsWith(item.href + "/");
                   return (
@@ -239,7 +240,7 @@ export default function AdminSidebarNav() {
                           : "text-zinc-400 hover:bg-zinc-800 hover:text-white"
                       }`}
                     >
-                      {item.titleFa}
+                      {persianMenuLabel(item.titleFa)}
                     </Link>
                   );
                 })}
