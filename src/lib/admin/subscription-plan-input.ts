@@ -203,7 +203,10 @@ export function parseSubscriptionPlanInput(
     const requestedCurrency = typeof data.currency === "string"
       ? data.currency.trim().toUpperCase()
       : "IRT";
-    if (requestedCurrency !== "IRT") {
+    // Historical rows used IRR as a label while the schema and prices were
+    // already stored in Tomans. Normalize that legacy marker without scaling
+    // the amount; new writes and API responses use IRT canonically.
+    if (requestedCurrency !== "IRT" && requestedCurrency !== "IRR") {
       return { ok: false, error: "واحد پول اشتراک باید تومان (IRT) باشد" };
     }
     data.currency = "IRT";
