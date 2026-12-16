@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -127,7 +127,7 @@ jobs:
       - name: Security tests
         run: bun run test:security
       - name: Phase C dry-run gate (not executed against non-TLS PostgreSQL service)
-        # This generic postgres:17 service is not configured for TLS, so this step
+        # This generic mirror.gcr.io/library/postgres:17 service is not configured for TLS, so this step
         # does not execute the Phase C dry-run and does not establish Finding D.
         # Real connection-path TLS evidence is produced by the separate tls-proof
         # job, which provisions TLS-enabled PostgreSQL 17 and requires all 13
@@ -295,7 +295,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -384,7 +384,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
