@@ -11,9 +11,10 @@ describe("header taxonomy query contract", () => {
     const route = read("src/app/api/taxonomy/route.ts");
     expect(header).toContain('fetch("/api/taxonomy?scope=header"');
     expect(route).toContain('searchParams.get("scope") === "header"');
-    expect(route).toContain('root.layer === "CATALOG"');
-    expect(route).toContain("db.category.findMany");
-    expect(route).toContain('layer: "CATALOG"');
+    const taxonomy = read("src/lib/listing-taxonomy.ts");
+    expect(route).toContain("getHeaderCatalogRoots()");
+    expect(taxonomy).toContain("const readHeaderCatalogRoots = unstable_cache(");
+    expect(taxonomy).toContain('where: { active: true, layer: "CATALOG", level: { lte: 2 } }');
   });
 
   it("preserves machinery L2 families and other catalog roots", () => {
