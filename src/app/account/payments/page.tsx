@@ -35,6 +35,7 @@ export default async function AccountPaymentsPage({
       status: true,
       gateway: true,
       trackingCode: true,
+      receiptSubmittedAt: true,
       createdAt: true,
       paidAt: true,
     },
@@ -50,7 +51,7 @@ export default async function AccountPaymentsPage({
       </div>
       {params.payment === "success" && (
         <div role="status" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-          پرداخت تأیید شد و اشتراک شما فعال گردید.
+          پرداخت شما تأیید شد. در صورت خرید اشتراک، اشتراک فعال شده و در صورت ویژه‌سازی، آگهی پس از بررسی محتوا منتشر خواهد شد.
         </div>
       )}
       {params.payment === "failed" && (
@@ -81,19 +82,25 @@ export default async function AccountPaymentsPage({
                 <tr key={payment.id}>
                   <td className="px-4 py-3 text-xs text-zinc-500">{faDate(payment.createdAt)}</td>
                   <td className="px-4 py-3 font-medium text-zinc-800">
-                    {payment.type === "SUBSCRIPTION" ? "خرید اشتراک" : payment.type}
+                    {payment.type === "SUBSCRIPTION" ? "خرید اشتراک" : payment.type === "FEATURED_LISTING" ? "ویژه‌سازی آگهی" : payment.type}
                   </td>
                   <td className="px-4 py-3 font-bold text-zinc-900">
                     {formatFullPrice(payment.amount)}
                   </td>
                   <td className="px-4 py-3">
                     <span className={payment.status === "PAID" ? "text-emerald-700" : payment.status === "FAILED" ? "text-rose-700" : "text-amber-700"}>
-                      {statusLabels[payment.status] ?? payment.status}
+                      {payment.gateway === "MANUAL" && ["SUBSCRIPTION", "FEATURED_LISTING"].includes(payment.type) && payment.status === "PENDING" && payment.receiptSubmittedAt
+                        ? "در انتظار بررسی رسید"
+                        : statusLabels[payment.status] ?? payment.status}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-xs text-zinc-500">{payment.gateway ?? "—"}</td>
                   <td className="px-4 py-3">
-                    <Link href={`/account/payments/${payment.id}`} className="font-bold text-[#F58220] hover:underline">
+                    <Link
+                      href={payment.gateway === "MANUAL" && ["SUBSCRIPTION", "FEATURED_LISTING"].includes(payment.type)
+                        ? `/account/payments/manual/${payment.id}`
+                        : `/account/payments/${payment.id}`}
+                      className="font-bold text-[#F58220] hover:underline">
                       مشاهده
                     </Link>
                   </td>
