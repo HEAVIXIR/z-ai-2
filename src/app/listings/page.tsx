@@ -9,7 +9,6 @@ export const metadata: Metadata = {
 };
 import { db } from "@/lib/db";
 import {
-  getCachedListingDirectoryBrands,
   getCachedListingDirectoryCategories,
   getCachedListingDirectoryIran,
   getCachedListingDirectoryIndustries,
@@ -57,7 +56,7 @@ const LISTING_SEARCH_PARAM_KEYS = new Set([
 ]);
 
 function isListingSearchParam(key: string): boolean {
-  return LISTING_SEARCH_PARAM_KEYS.has(key) || /^attr\\.[a-z0-9_-]+(?:_(?:min|max))?$/i.test(key);
+  return LISTING_SEARCH_PARAM_KEYS.has(key) || /^attr\.[a-z0-9_-]+(?:_(?:min|max))?$/i.test(key);
 }
 
 function copyListingSearchParams(
