@@ -18,6 +18,9 @@ describe("customer-facing subscription purchase path", () => {
     expect(client).toContain("plan.monthlyOrdinaryListings");
     expect(client).toContain("plan.featuredCredits");
     expect(client).toContain("plan.maxListings");
+    expect(client).toContain("authenticated && !quotaExempt && activePlanCode === plan.code");
+    expect(client).toContain("حساب مالک / مدیر · دسترسی نامحدود");
+    expect(page).toContain("const quotaExempt = user ? await isAdmin(user.id) : false;");
   });
 
   it("makes subscription plans discoverable from the account and listing wizard", () => {
