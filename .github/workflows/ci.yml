@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -127,7 +127,7 @@ jobs:
       - name: Security tests
         run: bun run test:security
       - name: Phase C dry-run gate (not executed against non-TLS PostgreSQL service)
-        # This generic postgres:17 service is not configured for TLS, so this step
+        # This generic mirror.gcr.io/library/postgres:17 service is not configured for TLS, so this step
         # does not execute the Phase C dry-run and does not establish Finding D.
         # Real connection-path TLS evidence is produced by the separate tls-proof
         # job, which provisions TLS-enabled PostgreSQL 17 and requires all 13
@@ -295,7 +295,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -384,7 +384,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -635,7 +635,7 @@ jobs:
         run: docker image inspect heavix-test-image --format '{{.Id}}' > /dev/null && echo "✓ Docker image built successfully"
 
       - name: Validate Caddyfile syntax
-        run: docker run --rm -e HEAVIX_DOMAIN=test.heavix.example.com -v $(pwd)/Caddyfile:/etc/caddy/Caddyfile caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+        run: docker run --rm -e HEAVIX_DOMAIN=test.heavix.example.com -v $(pwd)/Caddyfile:/etc/caddy/Caddyfile mirror.gcr.io/library/caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
 
       - name: Validate docker-compose.prod.yml config with exact interpolation
         env:
@@ -687,8 +687,10 @@ jobs:
           HEAVIX_HTTPS_HOST_PORT: "18443"
         run: |
           set -euo pipefail
+          # Use production topology with a CI-only mirror override; production compose stays unchanged.
+          export COMPOSE_FILE="docker-compose.prod.yml:.github/docker-compose.ci-mirror.yml"
           cleanup() {
-            docker compose -f docker-compose.prod.yml down || true
+            docker compose down || true
             rm -f .env.production
             mv Caddyfile.prod Caddyfile 2>/dev/null || true
           }
@@ -697,7 +699,7 @@ jobs:
           # Use test Caddyfile (no real TLS) for connectivity test
           cp Caddyfile Caddyfile.prod
           cp Caddyfile.test Caddyfile
-          docker compose --env-file .env.production -f docker-compose.prod.yml up -d
+          docker compose --env-file .env.production up -d
           sleep 20
 
           # Verify the runtime image can perform a paired PostgreSQL backup.
@@ -714,8 +716,8 @@ jobs:
           HTTP_CODE=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:18080/api/health || true)
           if [ "$HTTP_CODE" != "200" ]; then
             echo "FAIL: Expected HTTP 200 from Caddy→app /api/health, got $HTTP_CODE"
-            docker compose -f docker-compose.prod.yml logs caddy
-            docker compose -f docker-compose.prod.yml logs app
+            docker compose logs caddy
+            docker compose logs app
             exit 1
           fi
           echo "SUCCESS: Caddy→app connectivity proven (HTTP 200 from /api/health)"
