@@ -117,6 +117,8 @@ const MOCK_USER = {
 describe("login POST handler — behavioral test with mocked deps", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // These tests cover ordinary buyers, not the environment-specific Preview owner bootstrap.
+    process.env.HEAVIX_ENV = "test";
     csrfPass = true;
     (db.user.findFirst as any).mockResolvedValue(null);
     (verifyPassword as any).mockResolvedValue(false);
