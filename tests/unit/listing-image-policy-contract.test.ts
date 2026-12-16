@@ -72,6 +72,8 @@ describe("listing image subscription policy", () => {
     expect(resolver).toContain("plan?.active");
     expect(resolver).toContain("plan.priceMonthly");
     expect(resolver).toContain("plan.priceYearly");
+    expect(resolver).toContain("monthlyFeaturedListings: Math.max(0, Number(plan?.featuredCredits ?? 0))");
+    expect(resolver).not.toContain("subscription.featuredCredits");
     expect(resolver).toContain("FREE_LISTING_IMAGE_POLICY");
   });
 
