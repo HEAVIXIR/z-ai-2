@@ -36,7 +36,7 @@ type PageLike = {
     options?: { timeout?: number },
   ): Promise<{ status(): number; url(): string }>;
   evaluate<Arg, Result>(fn: ((arg: Arg) => Result | Promise<Result>) | string, arg: Arg): Promise<Awaited<Result>>;
-  locator(selector: string): { waitFor(options?: { state?: "attached" | "detached" | "visible" | "hidden"; timeout?: number }): Promise<void>; fill(value: string, options?: { timeout?: number }): Promise<void> };
+  locator(selector: string): { waitFor(options?: { state?: "attached" | "detached" | "visible" | "hidden"; timeout?: number }): Promise<void>; fill(value: string, options?: { timeout?: number }): Promise<void>; click(options?: { timeout?: number }): Promise<void>; scrollIntoViewIfNeeded(): Promise<void> };
   setInputFiles(selector: string, files: Array<{ name: string; mimeType: string; buffer: Buffer }>): Promise<void>;
 };
 type APIResponseLike = { status(): number; headers(): Promise<Record<string, string>>; json(): Promise<unknown> };
