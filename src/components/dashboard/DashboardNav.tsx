@@ -16,6 +16,7 @@ const LINKS = [
   { href: "/dashboard/messages", label: "پیام‌ها", icon: MessageSquare },
   { href: "/dashboard/favorites", label: "علاقه‌مندی‌ها", icon: Heart },
   { href: "/account/security", label: "پروفایل و امنیت", icon: ShieldCheck },
+  { href: "/account/subscription", label: "اشتراک", icon: Crown },
   { href: "/plans", label: "طرح‌ها و اشتراک‌ها", icon: Crown },
   { href: "/account/payments", label: "پرداخت‌ها و صورتحساب‌ها", icon: CreditCard },
 ];
