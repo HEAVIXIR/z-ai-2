@@ -11,7 +11,6 @@ import {
 export type AdminNavItem = {
   key: string;
   titleFa: string;
-  titleEn?: string | null;
   href: string;
   icon?: string | null;
   permissionKey?: string | null;
