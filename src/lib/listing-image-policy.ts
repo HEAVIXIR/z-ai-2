@@ -15,7 +15,7 @@ export async function getListingImagePolicy(userId: string): Promise<ListingImag
   const now = new Date();
   const subscription = await db.premiumSubscription.findUnique({
     where: { userId },
-    select: { plan: true, status: true, expiresAt: true, featuredCredits: true },
+    select: { plan: true, status: true, expiresAt: true },
   });
 
   const isBasicEntitlement =
