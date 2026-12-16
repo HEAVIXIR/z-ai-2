@@ -33,7 +33,7 @@ async function main() {
   for (const g of GROUPS) {
     const group = await prisma.adminNavigationGroup.upsert({
       where: { key: g.key },
-      create: { key: g.key, titleFa: g.titleFa, titleEn: g.key, icon: g.icon, sortOrder: g.sortOrder },
+      create: { key: g.key, titleFa: g.titleFa, icon: g.icon, sortOrder: g.sortOrder },
       update: {},
     });
 
@@ -46,7 +46,6 @@ async function main() {
         create: {
           key,
           titleFa: item.titleFa,
-          titleEn: item.href,
           href: item.href,
           sortOrder: i,
           permissionKey: item.permissionKey,
@@ -64,7 +63,6 @@ async function main() {
       create: {
         key: s.key,
         titleFa: s.titleFa,
-        titleEn: s.key,
         href: s.href,
         icon: s.icon,
         sortOrder: s.sortOrder,
