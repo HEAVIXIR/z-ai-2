@@ -15,7 +15,7 @@ const DEFAULT_SETTINGS = {
   about: null, phone: null, email: null, address: null, workingHours: null, copyright: null,
   newsletterEnabled: true, logoUrl: null, footerLogoUrl: null, logoText: null,
   logoHeight: 80, footerLogoHeight: 48, showPersianName: true,
-  logoPosition: 'right', footerLogoPosition: 'center',
+  logoPosition: 'right', navigationPosition: 'center', footerLogoPosition: 'center',
   footerHeavixLogoUrl: null, footerMekanixLogoUrl: null, footerAriaLogoUrl: null,
   sellIn7DaysPrepaymentAmount: null, sellIn7DaysCommissionRate: null,
   verifiedSectionTitle: null, verifiedSectionSubtitle: null, verifiedSectionLimit: null,
@@ -123,7 +123,7 @@ export async function PUT(req: Request) {
 
   const stringLimits: Record<string, number> = {
     about: 4000, phone: 80, email: 254, address: 500, workingHours: 300, copyright: 300,
-    logoUrl: 2048, footerLogoUrl: 2048, logoText: 120, logoPosition: 20, footerLogoPosition: 20,
+    logoUrl: 2048, footerLogoUrl: 2048, logoText: 120, logoPosition: 20, navigationPosition: 20, footerLogoPosition: 20,
     footerHeavixLogoUrl: 2048, footerMekanixLogoUrl: 2048, footerAriaLogoUrl: 2048,
     manualPaymentCardNumber: 32, manualPaymentCardholder: 120,
   };
@@ -190,6 +190,9 @@ export async function PUT(req: Request) {
   }
   if (typeof data.email === 'string' && data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
     return NextResponse.json({ error: 'Invalid email' }, { status: 400 });
+  }
+  if (typeof data.navigationPosition === 'string' && !['right', 'center', 'left'].includes(data.navigationPosition)) {
+    return NextResponse.json({ error: 'Invalid navigationPosition' }, { status: 400 });
   }
   if (typeof data.logoPosition === 'string' && !['right', 'center', 'left'].includes(data.logoPosition)) {
     return NextResponse.json({ error: 'Invalid logoPosition' }, { status: 400 });
