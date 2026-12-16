@@ -486,3 +486,47 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 ### قاعدهٔ ادامه
 
 هیچ‌یک از headهای سبز بالا به‌تنهایی مجوز merge نیستند: exact-SHA Preview و پذیرش رفتاری، و برای migrationها gate داده‌ای، همچنان الزامی است. PRهای مستقل می‌توانند هم‌زمان پیش بروند؛ PRهای هم‌پوشان پرداخت، auth، wizard و deploy باید سریالی و بر پایهٔ یک successor canonical مدیریت شوند. تمام ابزارهای خارجی پولی و هزینهٔ خارج از سهمیه ممنوع‌اند.
+
+
+## 19. دفتر ثبت اجرایی — وضعیت مالی، PRهای successor و CI registry — 2026-12-17
+
+### خط مبنای تازه
+- Canonical Integration base هنگام ایجاد successorهای این دور: `adf53b892b40ae737e509b0b8f0bdf665a3154db`.
+- جست‌وجوی تازه برای `base=integration/preview-readiness-workerd-2026-11-15` تعداد **34 PR باز** برگرداند. فهرست دقیق:
+  #376, #398, #399, #401, #416, #417, #418, #422, #423, #424, #432, #439, #448, #605, #606, #608, #612, #668, #671, #676, #678, #680, #681, #682, #683, #684, #685, #686, #687, #688, #689, #690, #691, #692.
+- جست‌وجوی کل مخزن به سقف 100 نتیجه رسید؛ این عدد کل PRهای باز را ثابت نمی‌کند. PRهای قدیمی‌تر/شاخه‌های Main باید با جست‌وجوی بازه‌ای جداگانه بررسی شوند.
+
+### ممیزی مالی و تصمیم‌های successor
+- #668 پرداخت ویژه/سهمیه، 61 commit عقب و 60 commit جلو بود؛ Merge مستقیم ممنوع. انتقال انتخابی روی HEAD جاری در #689 انجام شد. فرض قدیمی `PENDING_PAYMENT` و payment-create عمومی بدون تطبیق با lifecycle فعلی Integration کپی نشد.
+- #439 مدیریت پلن اشتراک، 266 commit عقب بود و چند دامنهٔ مستقل AI/media/entitlement را مخلوط می‌کرد. فقط UI مدیریت کاتالوگ و validation ویژگی‌های typed به #691 منتقل شد. Resolver و enforcement سهمیه/AI عمداً خارج ماند تا رجیستری کلید و نقاط enforcement مستقل طراحی و تست شوند.
+- #671 فقط سند طراحی Wallet بود، نه Wallet اجرایی. سند آن به successor مستنداتی #692 منتقل شد. هیچ Wallet Ledger، موجودی قابل برداشت، top-up، settlement یا balance mutation در محصول وجود ندارد.
+- #689: پرداخت مستقل اشتراک، ادامه‌دادن intent ویژه‌سازی زرین‌پال، بررسی رسید دستی برای SUBSCRIPTION و FEATURED_LISTING، صف بررسی رسید Admin و تفکیک آمار مالی بر اساس ارز. هیچ DB زنده یا پرداخت واقعی لمس نشده است.
+- #691: مدیریت DB-driven پلن‌ها و typed feature metadata؛ این metadata تا اتصال هر کلید به enforcement سمت سرور صرفاً کاتالوگ/نمایش است.
+- #692: انتقال صرفاً مستند Wallet؛ بدون schema، migration، UI یا پرداخت.
+- #668/#439/#671 تا پذیرش successorهای مربوط باز می‌مانند؛ سپس با کامنت superseded بسته می‌شوند.
+
+### ممیزی پول و محدودیت ادعا
+- قیمت مصوب ویژه‌سازی تکی در کد/سند: 100,000 تومان؛ این مبلغ به‌معنی وصول وجه نیست.
+- کاتالوگ اشتراک فعلی در مستندات تجاری: PRO ماهانه 500,000 تومان و PREMIUM ماهانه 1,000,000 تومان؛ مبلغ واقعی checkout باید از رکورد فعال SubscriptionPlan و payment snapshot خوانده شود.
+- پرداخت آنلاین ویژه‌سازی در Integration مسیر callback دارد، اما intent ساخته‌شده در زمان ساخت Listing می‌توانست بدون providerReference باقی بماند؛ اصلاح resume در #689 انجام شده و هنوز CI/Preview نهایی لازم دارد.
+- بررسی رسید دستی ویژه‌سازی قبلاً به‌طور کامل به entitlement متصل نبود؛ #689 آن را با helper مشترک و بررسی receiptUrl/receiptSubmittedAt به تراکنش تأیید وصل می‌کند.
+- جمع‌زدن amount با ارزهای مختلف در آمار Admin نامعتبر بود؛ #689 آمار pending/paid را به تفکیک currency برمی‌گرداند.
+- موجودی/بدهی/طلب واقعی کاربران از این ممیزی قابل استخراج نیست؛ هیچ دسترسی مجاز به رکوردهای مالی Production انجام نشده و هیچ مبلغی به‌عنوان مانده واقعی گزارش نمی‌شود.
+
+### CI registry blocker و راهکار بدون هزینه
+- #688 و #689 روی workflow قدیمی با خطاهای pull از Docker Hub مواجه شدند: PostgreSQL با 429/auth و Bun با 401. این رخداد پیش از تست‌های محصول بود و verdict کد محسوب نمی‌شود.
+- #690 مسیر imageهای PostgreSQL و Bun را به public Google registry cache منتقل کرد؛ PR مستقل، بدون secret، registry login، حساب AWS یا ابزار پولی.
+- در اولین مشاهدهٔ #690، service containerهای PostgreSQL با موفقیت Initialize شدند و jobهای phase-tests، audit-transaction، TLS، Workerd smoke و Cloudflare compatibility موفق بودند؛ docker-build-proof و verify هنوز در حال اجرا بودند. نتیجهٔ نهایی exact-SHA باید پیش از پذیرش دوباره بررسی شود.
+- #691 نیز به‌دلیل workflow قدیمی و Docker Hub در CI شکست خورد؛ پس از پذیرش #690 باید exact-head CI آن مجدداً اجرا شود.
+- پس از پذیرش #690، CI دقیق #688 و #689 نیز باید دوباره اجرا شود؛ شکست قبلی آن‌ها را نباید به‌عنوان شکست کد ثبت کرد.
+
+### وضعیت browser/Preview
+- #684 در SHA `0115e2e3b6249c16ea428659ab466bc1c403189a`، CI اصلی و browser acceptance مربوط به SALE و WANTED موفق داشت؛ diagnosticهای Legacy archive و Preview paired migration skipped باقی ماندند. طبق قاعدهٔ این سند، skipped برابر PASS نیست؛ PR Draft می‌ماند.
+- #680 exact-SHA CI gate و manual-only Preview workflow است؛ وجود workflow به‌تنهایی Preview deploy یا browser acceptance محسوب نمی‌شود.
+- #682 migration و #683 Docker heap fix تا اجرای gateهای دقیق و شواهد Preview/diagnostics، مجوز Merge یا DB operation ندارند.
+- #688 موشن Hero/Holo Cards هنوز دروازهٔ CI/Preview را نگذرانده است؛ هیچ ادعای اجرای نهایی موشن در سایت زنده مجاز نیست.
+
+### تصمیم موازی‌سازی
+- #689 (checkout/payment lifecycle)، #690 (CI registry)، #691 (admin plan catalog) و #692 (wallet architecture doc) روی فایل‌های جدا و مرزهای متفاوت ساخته شدند؛ موازی‌سازی فقط در همین محدودهٔ غیرمتداخل انجام شد.
+- هر تغییر بعدی در یک فایل مشترک payment/subscription باید سریالی و بر اساس successor پذیرفته‌شده انجام شود.
+- هیچ PR در این بخش به Main ادغام نشده؛ هیچ Production deploy، migration، seed، top-up، refund یا تغییر واقعی موجودی انجام نشده است.
