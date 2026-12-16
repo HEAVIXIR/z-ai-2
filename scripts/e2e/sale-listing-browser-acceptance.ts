@@ -36,7 +36,7 @@ type PageLike = {
     options?: { timeout?: number },
   ): Promise<{ status(): number; url(): string }>;
   evaluate<Arg, Result>(fn: ((arg: Arg) => Result | Promise<Result>) | string, arg: Arg): Promise<Awaited<Result>>;
-  locator(selector: string): { waitFor(options?: { state?: "attached" | "detached" | "visible" | "hidden"; timeout?: number }): Promise<void> };
+  locator(selector: string): { waitFor(options?: { state?: "attached" | "detached" | "visible" | "hidden"; timeout?: number }): Promise<void>; fill(value: string, options?: { timeout?: number }): Promise<void> };
   setInputFiles(selector: string, files: Array<{ name: string; mimeType: string; buffer: Buffer }>): Promise<void>;
 };
 type APIResponseLike = { status(): number; headers(): Promise<Record<string, string>> };
@@ -1127,16 +1127,15 @@ async function main(): Promise<void> {
     );
     assert.equal(editFieldsReady.title, listingTitle, "edit Step 3 must preload the listing title");
     const addedShortDesc = "توضیح تکمیلی ویرایش آزمایشی";
-    const shortDescFilled = await adminBrowser.page.evaluate<string, boolean>((value) => {
-      const input = document.querySelector('[data-testid="listing-edit-short-desc"]') as HTMLInputElement | null;
-      if (!input) return false;
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-      setter?.call(input, value);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-      return input.value === value;
-    }, addedShortDesc);
-    assert.equal(shortDescFilled, true, "an empty optional edit field must accept newly entered data");
+    // Use Playwright's real fill() interaction so React's controlled input
+    // state receives the change; setting the native value property alone can
+    // update the DOM while leaving the component state unchanged.
+    await adminBrowser.page.locator('[data-testid="listing-edit-short-desc"]').fill(addedShortDesc, { timeout: 10000 });
+    const shortDescFilled = await adminBrowser.page.evaluate<null, string | null>(
+      'document.querySelector(\'[data-testid="listing-edit-short-desc"]\')?.value ?? null',
+      null,
+    );
+    assert.equal(shortDescFilled, addedShortDesc, "the optional edit field must reflect the real browser input");
     await activateEditStep(8);
     const editSaveButton = adminBrowser.page.locator('[data-testid="listing-edit-save"]');
     await editSaveButton.waitFor({ state: "visible", timeout: 10000 });
