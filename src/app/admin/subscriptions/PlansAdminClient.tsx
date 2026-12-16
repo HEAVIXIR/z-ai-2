@@ -42,7 +42,6 @@ type Plan = {
   priceYearly: string | null;
   currency: string;
   featuredCredits: number;
-  monthlyOrdinaryListings: number;
   analyticsAccess: boolean;
   aiAssistantAccess: boolean;
   priorityLeads: boolean;
@@ -85,16 +84,22 @@ const COLORS: Record<string, { text: string; bg: string; border: string }> = {
 function parseFeatures(json: string | null): string[] {
   if (!json) return [];
   try {
-    const arr = JSON.parse(json);
-    if (Array.isArray(arr)) {
-      return arr.map((x) => (typeof x === "string" ? x : String(x?.label ?? x)));
-    }
-    if (Array.isArray((arr as any)?.features)) {
-      return (arr as any).features.map((x: any) =>
-        typeof x === "string" ? x : String(x?.label ?? x),
-      );
-    }
-    return [];
+    const parsed = JSON.parse(json);
+    const entries = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.features) ? parsed.features : [];
+    return entries.map((entry: unknown) => {
+      if (typeof entry === "string") return entry;
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) return "";
+      const item = entry as Record<string, unknown>;
+      const label = typeof item.labelFa === "string" ? item.labelFa : typeof item.label === "string" ? item.label : "";
+      if (!label) return "";
+      const value = typeof item.value === "boolean"
+        ? (item.value ? "فعال" : "غیرفعال")
+        : typeof item.value === "string" || typeof item.value === "number"
+          ? String(item.value)
+          : "";
+      const unit = typeof item.unit === "string" ? ` ${item.unit}` : "";
+      return value ? `${label}: ${value}${unit}` : label;
+    }).filter(Boolean);
   } catch {
     return [];
   }
@@ -142,7 +147,6 @@ export default function PlansAdminClient() {
       priceYearly: "",
       currency: "IRT",
       featuredCredits: 0,
-      monthlyOrdinaryListings: 0,
       analyticsAccess: false,
       aiAssistantAccess: false,
       priorityLeads: false,
@@ -323,9 +327,8 @@ export default function PlansAdminClient() {
 
                 {/* Quick specs */}
                 <div className="mt-3 flex flex-wrap gap-1">
-                  <Spec>{toFa(p.monthlyOrdinaryListings ?? 0)} آگهی عادی ماهانه</Spec>
                   {p.featuredCredits > 0 && (
-                    <Spec>{toFa(p.featuredCredits)} آگهی ویژه ماهانه</Spec>
+                    <Spec>{toFa(p.featuredCredits)} آگهی ویژه</Spec>
                   )}
                   {p.analyticsAccess && <Spec>تحلیل بازار</Spec>}
                   {p.aiAssistantAccess && <Spec>هوش مصنوعی</Spec>}
@@ -433,9 +436,8 @@ function PlanModal({
           priceYearly: form.priceYearly
             ? String(form.priceYearly).replace(/[^\d]/g, "")
             : null,
-          currency: form.currency || "IRT",
+          currency: form.currency || "IRR",
           featuredCredits: Number(form.featuredCredits) || 0,
-          monthlyOrdinaryListings: Number(form.monthlyOrdinaryListings) || 0,
           analyticsAccess: Boolean(form.analyticsAccess),
           aiAssistantAccess: Boolean(form.aiAssistantAccess),
           priorityLeads: Boolean(form.priorityLeads),
@@ -580,9 +582,9 @@ function PlanModal({
             <div>
               <label className={labelCls}>ارز</label>
               <input
-                value={form.currency || "IRT"}
+                value={form.currency || "IRR"}
                 onChange={(e) => set("currency", e.target.value)}
-                placeholder="IRT"
+                placeholder="IRR"
                 className={inputCls}
                 dir="ltr"
               />
@@ -593,18 +595,6 @@ function PlanModal({
                 type="number"
                 value={form.featuredCredits ?? 0}
                 onChange={(e) => set("featuredCredits", e.target.value)}
-                className={inputCls}
-                dir="ltr"
-              />
-            </div>
-            <div>
-              <label className={labelCls}>سهمیهٔ آگهی عادی ماهانه</label>
-              <input
-                type="number"
-                min={0}
-                step={1}
-                value={form.monthlyOrdinaryListings ?? 0}
-                onChange={(e) => set("monthlyOrdinaryListings", e.target.value)}
                 className={inputCls}
                 dir="ltr"
               />
@@ -683,16 +673,16 @@ function PlanModal({
           </div>
 
           <div>
-            <label className={labelCls}>امکانات (JSON آرایه‌ای از رشته‌ها)</label>
+            <label className={labelCls}>امکانات و مقادیر اختصاصی پلن (JSON)</label>
             <textarea
               value={form.featuresJson || ""}
               onChange={(e) => set("featuresJson", e.target.value)}
-              placeholder={`[\n  "تا ۱۰ آگهی فعال",\n  "نمایش استاندارد در نتایج",\n  "پشتیبانی ایمیلی"\n]`}
+              placeholder={`[\n  { "key": "market.analytics", "labelFa": "تحلیل بازار", "type": "BOOLEAN", "value": true },\n  { "key": "listing.max_active", "labelFa": "حداکثر آگهی فعال", "type": "INTEGER", "value": 10, "unit": "آگهی" },\n  { "key": "support.channel", "labelFa": "نوع پشتیبانی", "type": "TEXT", "value": "تلفنی" }\n]` }
               className={`${taCls} h-32 font-mono text-xs`}
               dir="ltr"
             />
             <p className="mt-1 text-[11px] leading-5 text-zinc-400">
-              هر آیتم یک رشته که به‌عنوان بولت در کارت طرح نمایش داده می‌شود.
+              برای قابلیت‌های ساخت‌یافته از key یکتا و type برابر BOOLEAN، INTEGER یا TEXT استفاده کنید. مقدار هر قابلیت به همین پلن تعلق دارد. رشته‌های سادهٔ قدیمی نیز برای سازگاری پذیرفته می‌شوند. توجه: این مقادیر فعلاً در کاتالوگ پلن ذخیره و اعتبارسنجی می‌شوند؛ تا زمان اتصال هر کلید به کنترل سمت سرور، به‌تنهایی مجوز اجرایی ایجاد نمی‌کنند.
             </p>
           </div>
         </div>
