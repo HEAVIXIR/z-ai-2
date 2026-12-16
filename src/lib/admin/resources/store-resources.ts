@@ -332,6 +332,7 @@ export const paymentConfig: AdminResourceConfig = {
     { key: 'audit', label: 'ممیزی مالی', type: 'audit' },
   ],
 
+  // Payment is an immutable audit record; state changes use the dedicated evidence-review endpoint.
   actions: [],
 
   // Bulk financial actions are disabled; each payment requires individual evidence review.
