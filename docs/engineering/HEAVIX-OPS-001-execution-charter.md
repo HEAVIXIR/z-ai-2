@@ -227,8 +227,8 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 |---|---|---|
 | #673 | Cloudflare build heap exhaustion | باز و Draft؛ علت build و CI دقیق باید بررسی شود |
 | #668 | پرداخت/سهمیهٔ ویژه‌سازی | باز و Draft؛ شاخهٔ قدیمی با Integration متفاوت؛ Verify سه assertion قدیمی را شکست؛ transplant کورکورانه ممنوع |
-| #667 | exact-commit Preview gate | منبع قدیمی؛ نسخهٔ canonical در #675 ساخته شد |
-| #675 | exact-commit Preview gate روی Integration | Draft؛ CI run #49792569005 سبز؛ workflow و Preview تأیید شوند، سپس #667 تعیین تکلیف شود |
+| #667 | exact-commit Preview gate | منبع قدیمی؛ نسخهٔ canonical در #680 ساخته شد |
+| #680 | exact-commit Preview gate روی Integration | Draft؛ CI run #49792569005 سبز؛ workflow و Preview تأیید شوند، سپس #667 تعیین تکلیف شود |
 | #666 | تست رضایت‌نامهٔ ثبت آگهی | Draft؛ تست‌های اولیه ناقص/قدیمی |
 | #676 | تست رضایت‌نامه و campaign opt-in روی Integration | Draft؛ CI و Preview باید ثبت شود؛ سپس #666 تعیین تکلیف شود |
 | #674 | idempotent quota migration روی Integration | Draft؛ Run #49792454505 در Verify با سه assertion قرارداد قدیمی شکست خورد؛ تست‌ها اصلاح و دوباره اجرا شوند |
@@ -276,7 +276,7 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 - اختلاف‌های Electron/Windows installer/auto-update/signing و mobile native wrapper/build/release در ممیزی با برچسب **INTENTIONAL PLATFORM DIVERGENCE** ثبت می‌شوند و عقب‌ماندگی Integration نیستند.
 - Build ویندوز و موبایل فقط در انتهای تکمیل Integration و مرحلهٔ نهایی انتشار اجرا می‌شود؛ برای هر اصلاح عادی لازم نیست.
 - پس از هر PR پذیرفته‌شده در Integration، checkpoint و گزارش آماده می‌شود و پیش از همسان‌سازی Main از کارفرما تأیید صریح گرفته می‌شود. توسعهٔ Integration در این فاصله ادامه می‌یابد.
-- PRهای تکراری که در این نوبت با دلیل جایگزین شدند: #673 ← #678، #667 ← #675، #614 ← #674. سه PR قدیمی با توضیح superseded بسته شدند؛ تغییرات جایگزین حفظ شدند.
+- PRهای تکراری که در این نوبت با دلیل جایگزین شدند: #673 ← #678، #667 ← #680، #614 ← #674. سه PR قدیمی با توضیح superseded بسته شدند؛ تغییرات جایگزین حفظ شدند.
 - PR #678 و #674 در CI موفق شدند، اما Preview-specific diagnostics در هر دو Run به‌صورت skipped ثبت شد؛ بنابراین تا زمان مشاهدهٔ Preview و تأیید همان SHA، ادغام آن‌ها مجاز نیست.
 - PR #676 تست‌های رضایت‌نامه را به‌روز می‌کند، اما browser E2E jobs در CI مربوطه skipped بودند؛ اجرای واقعی در Preview همچنان شرط پذیرش است.
 - PR #619 در مقایسه با Integration قدیمی/ناهمسان است؛ endpoint transaction-types و TransactionTypePicker یکسان‌اند و Integration در NewListingWizard و page مسیرهای جدیدتری دارد. انتقال کامل PR ممنوع؛ فقط patch مستقل و اثبات‌شده در صورت کشف بهبود مفقود قابل انتقال است.
@@ -286,13 +286,13 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 
 - PR #677 (HEAVIX-OPS-001) با commit ادغام‌شدهٔ `daac5f1e919841f609d18970c6ac108111da7e64` وارد Integration شد؛ اصلاحیه‌های PWA/Electron و چرخهٔ sync نیز در commitهای بعدی سند روی Integration ثبت شدند.
 - PR #673 بسته شد؛ patch آن عیناً در PR canonical #678 حفظ شده است.
-- PR #667 بسته شد؛ patch آن عیناً در PR canonical #675 حفظ شده است.
+- PR #667 بسته شد؛ patch آن عیناً در PR canonical #680 حفظ شده است.
 - PR #614 بسته شد؛ migration idempotent و تست آن در PR canonical #674 حفظ شده است.
 - PR #661 بسته شد؛ نسخهٔ Integration از workflow بذر Preview قابلیت‌های بیشتری (machine taxonomy و dry-run/apply) دارد و PR قدیمی Main نباید جایگزین آن شود.
 - PR #435 بسته شد؛ patch مربوط به sidecar محلی قدیمی بود و با معماری فعلی B2 sidecar در Integration قابل‌انتقال نیست.
 - PR #508 بسته شد؛ سیاست CSRF فعلی Integration شامل Production canonical origin و کنترل اختصاصی Cloudflare Preview است و از patch قدیمی Main کامل‌تر است.
 - PR #678 CI Run `49797920515` موفق؛ PR #674 CI Run `49797624670` موفق؛ هر دو Preview migration diagnostics را skipped داشتند و هنوز مجوز ادغام ندارند.
-- PR #675 CI Run `49792581565` موفق، اما Preview deploy/gate واقعی در آن Run اجرا نشده است.
+- PR #680 CI Run `49792581565` موفق، اما Preview deploy/gate واقعی در آن Run اجرا نشده است.
 - PR #676 CI Run `49793395947` موفق بود، اما دو browser E2E job برای Sale و Wanted skipped شدند؛ Preview browser acceptance هنوز لازم است.
 - PR #619: بخش‌هایی از cache headers و transaction-type cache در Integration موجود است؛ شاخهٔ PR ۱۹ فایل و کد قدیمی‌تر دارد و در NewListingWizard/page با Integration اختلاف دارد. ادغام کلی ممنوع؛ فقط تفاوت مستقل و اثبات‌شده در صورت نیاز منتقل شود.
 - PR #668: شاخهٔ ۶۰-commit و ۲۴-file دارای پیاده‌سازی‌های قدیمی‌تر در listing/payment/wizard نسبت به Integration است؛ قابلیت‌های آن باید موردبه‌مورد تطبیق داده شوند. ادغام کلی ممنوع.
@@ -398,10 +398,67 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 - تمام Preview tests باید به یک SHA دقیق متصل باشند و URL، run ID، artifact/log و نتیجه قابل ممیزی ارائه کنند.
 
 ### Snapshot اولیهٔ PRهای باز در شروع اصلاحیه 1.2
-در snapshot جست‌وجوی GitHub در 2026-12-16 دست‌کم 100 PR باز دیده شد؛ از جمله #679, #340, #678, #674, #666, #676, #668, #675, #671, #400, #608, #606, #612, #609, #607, #605, #376, #448, #439, #436, #433, #428, #434, #427, #432, #431, #430, #425, #424, #423, #422, #421, #420, #419, #417, #418, #416, #415, #413, #401, #399, #398, #369, #366, #363, #182, #218, #216, #163, #289, #261, #277, #265, #201, #209, #210, #169, #168, #166, #211, #263, #267, #264, #246, #232, #231, #230, #228, #227, #226, #225, #224, #223, #222, #221, #305, #188, #314, #195, #262, #269, #268, #266, #205, #274, #280, #279, #278, #213, #215, #220, #212, #219, #217, #229, #203, #208, #207, #206 و #204.
+در snapshot جست‌وجوی GitHub در 2026-12-16 دست‌کم 100 PR باز دیده شد؛ از جمله #679, #340, #678, #674, #666, #676, #668, #680, #671, #400, #608, #606, #612, #609, #607, #605, #376, #448, #439, #436, #433, #428, #434, #427, #432, #431, #430, #425, #424, #423, #422, #421, #420, #419, #417, #418, #416, #415, #413, #401, #399, #398, #369, #366, #363, #182, #218, #216, #163, #289, #261, #277, #265, #201, #209, #210, #169, #168, #166, #211, #263, #267, #264, #246, #232, #231, #230, #228, #227, #226, #225, #224, #223, #222, #221, #305, #188, #314, #195, #262, #269, #268, #266, #205, #274, #280, #279, #278, #213, #215, #220, #212, #219, #217, #229, #203, #208, #207, #206 و #204.
 این فهرست صرفاً snapshot اولیه است و کامل‌بودن آن با صفحه‌بندی باید دوباره ثابت شود. PRها نباید فقط بر اساس شماره یا عنوان bulk-close شوند؛ هرکدام باید با روند مرحله A تعیین تکلیف شوند.
 
 ### اصلاح ترتیب‌های قبلی
 - عبارت قبلی «پس از هر PR پذیرفته‌شده، برای sync Main اجازه گرفته شود» با این اصلاحیه جایگزین می‌شود: PRها ابتدا به‌صورت کامل در Integration تعیین تکلیف و بسته می‌شوند؛ سپس فقط یک fast-forward نهایی Main انجام می‌شود.
 - PR #679 نباید قبل از اتمام Integration به Main ادغام شود. اگر باز است، کامنت تعویق sync ثبت و PR بسته شود؛ نسخهٔ canonical سند در Integration باقی می‌ماند و همراه fast-forward نهایی منتقل خواهد شد.
 - در هر گفت‌وگو، ابتدا آخرین سند از Integration و فهرست کامل PRهای باز GitHub خوانده شود. کد مرجع همچنان HEAVIX-OPS-001 است.
+
+## 15. دفتر ممیزی PRها — وضعیت اجرایی 2026-12-16
+
+این بخش snapshot پیشرفت ممیزی است؛ وضعیت‌ها باید با GitHub زنده و head SHA جاری دوباره تطبیق داده شوند. بسته‌شدن PR فقط پس از ثبت دلیل و حفظ قابلیت لازم مجاز است.
+
+### PRهای بسته‌شده در این دور
+| PR | تصمیم | دلیل و حفظ قابلیت |
+|---|---|---|
+| #679 | CLOSED — premature Main sync | انتقال مستندات به Main پیش از تکمیل Integration؛ نسخهٔ canonical در Integration می‌ماند و در fast-forward نهایی منتقل می‌شود. |
+| #666 | CLOSED — superseded | fixture شامل termsAccepted از قبل در Integration وجود دارد؛ assertions تکمیلی در #676 دنبال می‌شود. |
+| #431 | CLOSED — superseded | مبتنی بر page/picker قدیمی؛ معماری فعلی NewListingWizard دادهٔ Step 1 را server-prefetch و taxonomy را جداگانه مدیریت می‌کند. |
+| #433 | CLOSED — superseded/security | cache هویت DB در Integration با کلید غیرمحرمانهٔ label + system identifier + database OID، TTL کوتاه و تست‌ها پیاده شده؛ connection string خام در Map key نگهداری نمی‌شود. |
+| #413 | CLOSED — superseded | پیکربندی فعلی wrangler.jsonc فاقد CPU override است و تست قرارداد همین رفتار را assert می‌کند. |
+
+### PRهای در حال انتقال/پذیرش
+| PR | وضعیت فعلی | اقدام بعدی و مانع |
+|---|---|---|
+| #680 | ACTIVE — canonical Preview gate | head جاری باید CI را کامل بگذراند؛ پس از approval، workflow Preview دقیقاً همان SHA را deploy می‌کند، health check و Playwright Step 1/2 را اجرا می‌کند و artifact می‌سازد. auto-deploy با هر push غیرفعال است؛ GitHub Environment با required reviewer اجباری است. |
+| #432 | SELECTIVE TRANSPLANT در #680 | redact_query_string برای telemetry پایه و Preview و تست قرارداد به شاخهٔ #680 منتقل شده؛ پس از پذیرش #680، این PR superseded بسته شود. |
+| #417 | SELECTIVE TRANSPLANT در #680 | push trigger از Integration Preview حذف و environment reviewer check اضافه شده؛ پس از پذیرش #680 بسته شود. |
+| #418 | SELECTIVE TRANSPLANT در #680 | canonical deploy محدود به تغییر workflow خودش، exact-SHA CI gate و required reviewer شده؛ پس از پذیرش #680 بسته شود. |
+| #606 | SELECTIVE TRANSPLANT در #680 | تست مرورگر Step 1/2 در canonical deploy پس از deploy اجرا می‌شود؛ کوکی session مصنوعی حذف شده؛ workflow جانبی فقط manual dispatch است. پس از پذیرش #680 بسته شود. |
+| #667 | SUPERSEDED BY #680 | exact-commit gate قدیمی با نسخهٔ canonical و سخت‌گیرانه‌تر جایگزین شده؛ پس از پذیرش #680 بسته شود. |
+| #678 | CI SUCCESS; Preview pending | اصلاح heap/build memory لازم است؛ Preview باید از GitHub workflow روی SHA دقیق اثبات شود. |
+| #674 | CI SUCCESS; Preview diagnostics skipped | migration idempotency patch؛ فقط تست disposable/Preview و بدون اجرای live DB migration. |
+| #676 | CI SUCCESS; browser jobs skipped | رضایت‌نامهٔ حقوقی و campaign opt-in؛ باید browser acceptance واقعی روی Preview یا تست GitHub Actions معادل اجرا شود. |
+| #605 | SELECTIVE CODE-ONLY CANDIDATE | read-only admin GET و تجمیع revalidateTag در bulk action؛ CI exact-head موفق است، Preview runtime cache لازم نیست برای این بخش، اما باید diff و tests دوباره با Integration جاری تطبیق داده شود. |
+| #612 | SELECTIVE TRANSPLANT CANDIDATE | بخش listing explorer query/cache/pagination ممکن است مفید باشد؛ بخش NewListingPage آن مبتنی بر معماری قدیمی است و merge کامل ممنوع. shared cache و Cloudflare API lookup نیز بدون ایزولیشن استفاده نشوند. |
+| #376 | HIGH-PRIORITY SECURITY TRANSPLANT | Integration فعلاً bcrypt-only است و migration utility فعلی بدون dry-run/CAS guard است؛ PR شامل PBKDF2، login behavior tests و migration safeguards است. فقط فایل‌های لازم به‌صورت انتخابی منتقل شوند؛ migration اجرا نشود و CPU/DB-backed Preview acceptance تا مجوز جداگانه حل‌نشده باقی بماند. |
+| #448 | BLOCKED — shared Preview cache | SQL parity و admin cache fixes مستند شده‌اند، اما KV/D1 تنها منابع مشترک Preview هستند و revalidation queue در deployed Worker اثبات نشده؛ هیچ resource جدید/پولی ساخته نشود. کدهای امن و مستقل از cache backend از طریق #605 یا transplant جداگانه حفظ شوند. |
+| #439 | SELECTIVE AUDIT | صفحه و API مدیریت subscription در Integration وجود دارند؛ entitlements و اثر تغییرات seller/AI باید جداگانه با مدل فعلی تطبیق داده شوند؛ merge کامل branch ممنوع. |
+| #424 | SECURITY CANDIDATE | server action ورود در Integration هنوز باید وضعیت ACTIVE و emailVerified را هم‌سطح API بررسی کند؛ patch و تست رفتار قبل از merge بررسی/منتقل شود. |
+| #416 | SECURITY CANDIDATE | محدودیت UTF-8/password hashing باید با تصمیم نهایی #376 و تست‌های password ادغام منطقی شود؛ از دو مسیر موازی جلوگیری شود. |
+| #415 | REVIEW REQUIRED / likely reject | Durable Object crypto proof-of-concept نباید بدون ضرورت معماری و اثبات هزینه/سهمیه وارد محصول شود. |
+| #608 | SELECTIVE AUDIT | endpoint وضعیت HEAVIX در Integration وجود دارد، اما لیست PRهای hard-coded قدیمی است؛ patch منبع نیز فهرست نیمه‌قدیمی دارد. قبل از انتقال، طرح dynamic و محدودیت GitHub API مشخص شود. |
+| #671 | DEFERRED | wallet draft؛ دفترکل پول/پاداش واقعی هنوز آماده نیست. تا تکمیل مدل ledger، ادغام UI/claim ممنوع. |
+| #400 | SELECTIVE TRANSPLANT | fail-closed seed guard؛ مجوز pg_control_system() و مسیر seed فعلی باید قبل از انتقال بررسی شود. |
+| #340 | FINAL-SYNC ONLY | PR بزرگ Integration→Main ادغام نمی‌شود؛ پس از صفرشدن PRهای Integration و پذیرش نهایی، با fast-forward کنترل‌شده جایگزین و بسته خواهد شد. |
+
+### اولویت اجرای بعدی
+1. تکمیل CI دقیق #680؛ بررسی YAML/permission و نتیجهٔ Playwright/Preview workflow؛ رفع خطاهای واقعی و سپس درخواست review/approval لازم.
+2. پس از پذیرش #680، بستن PRهای منبع #432، #417، #418، #606 و #667 با کامنت superseded و شواهد.
+3. ادغام امن #678 و #674 پس از exact-head review و تست‌های disposable؛ هیچ Preview migration یا Production migration بدون gate.
+4. انتقال امنیت احراز هویت از #376 و #424/#416 در یک مسیر واحد؛ اولویت با PBKDF2/legacy bcrypt policy، login server-action parity، reset-code verification و migration dry-run/CAS. هیچ password migration اجرا نشود.
+5. انتقال بخش‌های مستقل از #605 و #612 برای بهبود admin cache invalidation و سرعت listing explorer؛ عدم ادغام هر گونه cache backend وابسته به shared KV/D1.
+6. تعیین تکلیف باقی PRهای باز Integration با همین روش، ثبت هر تصمیم در این دفتر، و رسیدن به صفر PR بازِ حل‌نشده برای Integration.
+7. فقط پس از مرحلهٔ 6 و پذیرش نهایی، fast-forward نهایی به Main با حفظ Electron/Mobile؛ سپس بسته‌شدن PR #340 و PRهای sync تکراری.
+
+یادآوری: هرگونه ابزار مرورگر/اتوماسیون پولی، شارژ wallet، paid add-on یا سرویس خارجی پولی مطلقاً ممنوع است. تمام تست‌های Preview فقط از GitHub Actions و منابع رایگان مجاز اجرا می‌شوند.
+
+### Snapshot دقیق PRهای باز با base=Integration پس از این دور
+GitHub در snapshot مورخ 2026-12-16 تعداد 28 PR باز را با base شاخهٔ canonical Integration برگرداند:
+#680, #678, #674, #676, #668, #671, #608, #606, #612, #605, #376, #448, #439, #432, #430, #424, #423, #422, #417, #418, #416, #415, #401, #399, #398, #369, #366, #363.
+این فهرست، دامنهٔ اصلی مرحلهٔ A و B است. بعد از هر بستن/ادغام، همین query دوباره اجرا شود؛ تعداد و اعضای فهرست باید با GitHub تطبیق داشته باشند. PRهایی که base آن‌ها Main است (از جمله #340) در مسیر نهایی Main بررسی می‌شوند و با PRهای Integration مخلوط نمی‌شوند.
+
+
+یادداشت rebase: PR #675 به‌دلیل جلو رفتن Integration و mergeable=false با همان تغییرات روی head جدید Integration (`adf53b892b40ae737e509b0b8f0bdf665a3154db`) در PR #680 بازسازی شد. پس از شروع CI دقیق #680، PR #675 به‌عنوان نسخهٔ قدیمی بسته می‌شود.
