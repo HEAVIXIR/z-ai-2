@@ -31,6 +31,10 @@ type PageLike = {
   reload(options?: { waitUntil?: string }): Promise<{ status(): number } | null>;
   waitForURL(url: string | RegExp | ((url: URL) => boolean), options?: { waitUntil?: string }): Promise<void>;
   click(selector: string): Promise<void>;
+  waitForResponse(
+    predicate: (response: { url(): string; request(): { method(): string } }) => boolean,
+    options?: { timeout?: number },
+  ): Promise<{ status(): number; url(): string }>;
   evaluate<Arg, Result>(fn: ((arg: Arg) => Result | Promise<Result>) | string, arg: Arg): Promise<Awaited<Result>>;
   locator(selector: string): { waitFor(options?: { state?: "attached" | "detached" | "visible" | "hidden"; timeout?: number }): Promise<void> };
   setInputFiles(selector: string, files: Array<{ name: string; mimeType: string; buffer: Buffer }>): Promise<void>;
@@ -1106,14 +1110,20 @@ async function main(): Promise<void> {
     await activateEditStep(8);
     const editSaveButton = adminBrowser.page.locator('[data-testid="listing-edit-save"]');
     await editSaveButton.waitFor({ state: "visible", timeout: 10000 });
+    // Assert the actual save contract, not a transient React toast. The
+    // editor may be reloaded by Next.js while the PATCH is in flight, which
+    // can discard the toast before Playwright observes it. Waiting for the
+    // matching response proves the request completed; the database assertion
+    // below proves the changed value was committed.
+    const saveResponsePromise = adminBrowser.page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === `/api/admin/listings/${listingId}` &&
+        response.request().method() === "PATCH",
+      { timeout: 15000 },
+    );
     await editSaveButton.click();
-    // Saving the edit can navigate/reload the editor after the PATCH returns.
-    // A page.evaluate polling loop is destroyed by that navigation, so wait on
-    // a Playwright locator that survives document replacement instead.
-    await adminBrowser.page.locator("text=تغییرات با موفقیت ذخیره شد.").waitFor({
-      state: "visible",
-      timeout: 10000,
-    });
+    const saveResponse = await saveResponsePromise;
+    assert.equal(saveResponse.status(), 200, "admin listing edit PATCH must succeed");
     const editedListing = await prisma.listing.findUnique({ where: { id: listingId }, select: { shortDesc: true } });
     assert.equal(editedListing?.shortDesc, addedShortDesc, "the newly added optional field must persist on the existing listing");
 
