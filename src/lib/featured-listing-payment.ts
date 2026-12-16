@@ -36,6 +36,9 @@ export async function activateFeaturedListing(
   if (!listing) {
     throw new Error("The paid listing does not belong to the payment owner");
   }
+  if (!["PENDING", "PUBLISHED"].includes(listing.status)) {
+    throw new Error("The paid listing is not eligible for a featured promotion in its current lifecycle state");
+  }
 
   if (listing.featured && !listing.featuredUntil) {
     throw new Error("This listing already has a paid or admin-granted promotion awaiting publication");
