@@ -48,7 +48,7 @@ describe("admin-managed public site menu", () => {
 
   it("renders admin-managed menu items in the public desktop and mobile header", () => {
     expect(header).toContain('fetch("/api/menu"');
-    expect(header).toContain("siteMenuItems.filter((item) => !item.parentId && item.href)");
+    expect(header).toContain('item.title !== "خانه" && item.icon !== "grid"');
     expect(header).toContain("menuItems={siteMenuItems}");
     expect(header).toContain("child.parentId === item.id");
     expect(header).toContain("target={item.openInNew ? \"_blank\" : undefined}");
