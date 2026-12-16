@@ -1115,13 +1115,18 @@ async function main(): Promise<void> {
     // can discard the toast before Playwright observes it. Waiting for the
     // matching response proves the request completed; the database assertion
     // below proves the changed value was committed.
+    await editSaveButton.scrollIntoViewIfNeeded();
     const saveResponsePromise = adminBrowser.page.waitForResponse(
       (response) =>
         new URL(response.url()).pathname === `/api/admin/listings/${listingId}` &&
         response.request().method() === "PATCH",
-      { timeout: 15000 },
+      { timeout: 45000 },
     );
-    await editSaveButton.click();
+    // The local Next.js dev server can spend several seconds hydrating the
+    // eight-step editor and making its sticky save control actionable. Keep
+    // the response listener armed before the click, but allow that bounded
+    // UI latency rather than racing a 15-second response deadline.
+    await editSaveButton.click({ timeout: 30000 });
     const saveResponse = await saveResponsePromise;
     assert.equal(saveResponse.status(), 200, "admin listing edit PATCH must succeed");
     const editedListing = await prisma.listing.findUnique({ where: { id: listingId }, select: { shortDesc: true } });
