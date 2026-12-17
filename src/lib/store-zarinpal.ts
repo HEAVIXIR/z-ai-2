@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
 import { decryptPaymentSecret } from "@/lib/payment-gateway-secrets";
+import { toGatewayRialAmount } from "@/lib/gateway-money";
 
 /**
  * HEAVIX marketplace/store Zarinpal adapter.
@@ -50,17 +51,6 @@ export interface GatewayVerify {
   currency?: "IRR" | "IRT";
 }
 
-/** Convert a Toman amount to the Rial integer required by bank gateways. */
-export function toGatewayRialAmount(amount: number, currency: "IRR" | "IRT" = "IRR"): number {
-  if (!Number.isSafeInteger(amount) || amount <= 0) {
-    throw new Error("مبلغ پرداخت نامعتبر است.");
-  }
-  const rialAmount = currency === "IRT" ? amount * 10 : amount;
-  if (!Number.isSafeInteger(rialAmount)) {
-    throw new Error("مبلغ پس از تبدیل به ریال از محدوده مجاز درگاه خارج است.");
-  }
-  return rialAmount;
-}
 export interface GatewayVerifyResult {
   refId: string | null;
   success: boolean;
