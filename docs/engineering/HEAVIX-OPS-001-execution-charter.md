@@ -592,3 +592,37 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 - دو مرجع تصویری/ویدئویی معرفی‌شده در فایل‌های قابل‌دسترسی این ممیزی نبودند؛ implementation مطابق spec مکتوب است و ادعای تطبیق دقیق با فایل‌های مفقود نمی‌کند.
 - هیچ وابستگی پولی، سرویس بیرونی یا کتابخانهٔ جدید اضافه نشده است.
 - Gate: CI کامل روی SHA دقیق و Preview همان SHA از مسیر GitHub Actions. هیچ Production deploy، migration یا تغییر دادهٔ زنده مجاز نیست.
+
+
+
+## 22. اصلاحیهٔ اجرایی 1.7 — سیاست تک‌شاخه‌ای و منع Branch جدید، 2026-12-17
+
+این اصلاحیه بنا به دستور صریح مالک، بندهای مربوط به feature branch در بخش 2 و گردش کار PR در بخش 3 را برای ادامهٔ پروژه محدود می‌کند.
+
+- از این تاریخ هیچ feature/fix branch یا PR جدیدی ایجاد نشود؛ شاخهٔ توسعهٔ واحد همان `integration/preview-readiness-workerd-2026-11-15` است.
+- PR #720 تنها بستهٔ تلفیقی از قبل ایجادشده برای پذیرش تغییرات جاری است؛ پس از تعیین تکلیف آن، توسعهٔ روزمره مستقیماً روی Integration و در commitهای کوچک، مستقل و قابل‌ردیابی انجام شود.
+- شاخهٔ `main` فقط شاخهٔ انتشار است و تا تکمیل همهٔ گیت‌های Integration و تأیید صریح مالک تغییر نمی‌کند.
+- شاخه‌های قدیمی PRها فقط منبع ممیزی/استخراج هستند؛ ادغام کلی، cherry-pick کور، force-push یا حذف branch انجام نشود. هر قابلیت مفید باید با provenance، diff و تست به‌صورت انتخابی روی Integration اعمال شود.
+- اگر branch protection یا مجوز GitHub مانع commit مستقیم روی Integration شد، حفاظت دور زده نشود؛ عملیات متوقف و محدودیت دقیق گزارش شود. برای دور زدن protection، ساخت branch جدید یا PR جدید بدون دستور صریح مالک ممنوع است.
+- هر commit روی Integration باید تست هدفمند و CI exact-SHA داشته باشد؛ Preview فقط در نقاط پذیرش معنی‌دار اجرا شود تا مصرف Build بی‌جهت افزایش نیابد.
+- هیچ Production deploy، live migration/seed، تغییر Secret، پرداخت واقعی یا Main sync بدون مجوز جداگانه انجام نشود.
+
+## 23. دفتر تطبیق PRها و منشأ تغییرات — 2026-12-17
+
+### بستهٔ تلفیقی جاری
+- PR #720 روی base دقیق Integration یعنی `36f874c8cc494dc5be8b1b7848f50239720318de` ساخته شده و head اولیهٔ آن `fb9f2333bc1fe336a2d23c202a7e8f693afcdac9` است.
+- بسته شامل 78 مسیر یکتا است و تمام مسیرهای تغییرکردهٔ هشت PR منبع #706، #707، #708، #709، #710، #711، #713 و #719 را پوشش می‌دهد.
+- CI، Cloudflare build proof و SALE browser acceptance روی SHA اولیهٔ بسته PASS شدند. Preview canonical و paired read-only diagnostics هنوز اجرا نشده‌اند؛ skipped معادل PASS نیست.
+- PRهای منبع فوق به‌عنوان `SUPERSEDED / CLOSED — NOT MERGED` بسته شده‌اند. شاخه‌های منبع حذف نشده‌اند و در صورت شکست بستهٔ تلفیقی قابل بازیابی‌اند.
+- PR #718 با 13 فایل تغییرکرده و 24 commit، `closed / not merged` است؛ تمام 13 مسیر آن در #711 و سپس #720 حضور دارند. PR #716 نیز جداگانه Merge نشده؛ اصلاحات fail-closed آن در مسیر #711 و بستهٔ #720 آمده‌اند.
+- #712 عمداً از #720 خارج است؛ CI و browser acceptance آن سبز است، اما inventory فقط‌خواندنی password hash و اندازه‌گیری login CPU/session روی Cloudflare Preview هنوز شرط پذیرش‌اند. تا آن زمان Draft/Blocked باقی بماند.
+
+### PRهای قدیمی باقی‌مانده — source-only / نیازمند استخراج انتخابی
+- #605: 9 فایل admin cache/action/export؛ 8 مسیر مستقل از #720 و تداخل در `src/lib/admin/action-engine.ts`. فقط پس از تطبیق روی Integration و تست رفتار cache قابل انتقال است.
+- #668: 24 فایل payment/quota قدیمی؛ شاخه با Integration متعارض است و CI قدیمی شکست داشته. مسیرهای آن نباید wholesale منتقل شوند؛ رفتار quota و featured purchase باید با قرارداد فعلی Integration و lifecycle اتمیک #711/#720 تطبیق داده شود.
+- #612: بخشی از pagination/header cache در #709/#720 جایگزین شده؛ فایل‌های native Step-2 fallback و page-filter باقی‌مانده فقط پس از تست مستقل قابل بررسی‌اند.
+- #439: مدیریت SubscriptionPlan در #710/#720 جایگزین شده؛ seller dashboard/CRM و AI gateway/agent و entitlements خارج از بسته‌اند و باید جداگانه از نظر RBAC، قرارداد API و وابستگی ZAI ممیزی شوند.
+- #376: بستهٔ قدیمی 53 فایلی و divergent؛ بخش auth آن در #712 به‌صورت انتخابی بازسازی شده است. seed، taxonomy، geospatial و workflowهای قدیمی به‌صورت wholesale وارد Integration نشوند؛ فقط نیازهای اثبات‌شده و سازگار جداگانه بررسی شوند.
+- #416: بستهٔ قدیمی bcrypt/auth به‌صورت انتخابی در #712 پوشش داده شده؛ PR بسته‌شده و Merge نشده است.
+- بسته‌شدن هر PR source-only به معنی Merge یا حذف محتوای branch نیست. وضعیت قابلیت فقط وقتی `ACCEPTED IN INTEGRATION` است که commit آن در Integration و تست/Preview لازم ثبت شده باشد.
+
