@@ -8,7 +8,9 @@ describe("public listings directory Worker CPU contract", () => {
   it("uses shared cached filter data instead of issuing repeated metadata queries during SSR", () => {
     const page = read("src/app/listings/page.tsx");
     const cache = read("src/lib/listing-directory-cache.ts");
-    expect(page).toContain("getCachedListingDirectoryBrands()");
+    expect(page).toContain("normalizedBrandSearch");
+    expect(page).toContain("normalizedBrandSearch\n      ? db.brand.findMany");
+    expect(page).not.toContain("getCachedListingDirectoryBrands()");
     expect(page).toContain("getCachedListingDirectoryCategories()");
     expect(page).toContain("getCachedListingDirectoryIran()");
     expect(page).toContain("getCachedListingDirectoryIndustries()");
@@ -16,7 +18,6 @@ describe("public listings directory Worker CPU contract", () => {
     expect(page).toContain("getCachedListingProvince(sp.province)");
     expect(page).toContain("getCachedListingFilterableAttributes(cat.id)");
     expect(page).toContain("getCachedListingAttributeDefinitions(keys)");
-    expect(page).not.toContain("db.brand.findMany");
     expect(page).not.toContain("db.category.findMany");
     expect(page).not.toContain("db.country.findFirst");
     expect(page).not.toContain("db.applicationIndustry.findMany");

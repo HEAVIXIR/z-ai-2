@@ -18,7 +18,7 @@ describe("listings page query parallelism contract", () => {
   });
 
   it("loads the selected province and its cities in the initial Promise.all through the shared cache", () => {
-    expect(source).toContain("industryCategoryRows, selectedProvince] = await Promise.all([");
+    expect(source).toContain("industryCategoryRows, selectedProvince, brandMatches] = await Promise.all([");
     expect(source).toContain("sp.province ? getCachedListingProvince(sp.province) : Promise.resolve(null)");
     expect(cache).toContain("async (provinceId: string) => db.province.findUnique(");
     expect(source).toContain("const cities = selectedProvince?.cities ?? []");
@@ -27,7 +27,7 @@ describe("listings page query parallelism contract", () => {
 
   it("loads category filter metadata concurrently with the listing rows", () => {
     expect(source).toContain("const filterableAttrsPromise: Promise<FilterableAttr[]>");
-    expect(source).toContain("const [rows, filterableAttrs] = await Promise.all([");
+    expect(source).toContain("const [fetchedRows, filterableAttrs] = await Promise.all([");
     expect(source).toContain("filterableAttrsPromise,");
   });
 });
