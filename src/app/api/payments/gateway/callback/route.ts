@@ -63,7 +63,7 @@ export async function GET(req: Request) {
       }
       const amount = Number(payment.amount);
       if (!Number.isSafeInteger(amount) || amount <= 0) return fail();
-      const verified = await verifyPayment({ authority, status, amount });
+      const verified = await verifyPayment({ authority, status, amount, currency: "IRT" });
       if (!verified.success || !verified.refId) return fail();
 
       const now = new Date();
@@ -91,7 +91,7 @@ export async function GET(req: Request) {
     const [marker, planId, period] = (payment.subscriptionId ?? "").split(":");
     if (marker !== "PLAN" || !planId || !["MONTHLY", "YEARLY"].includes(period)) return fail();
     const plan = await db.subscriptionPlan.findUnique({ where: { id: planId } });
-    if (!plan || payment.amount <= 0n || payment.planCode !== plan.code || payment.billingPeriod !== period) return fail();
+    if (!plan || payment.amount <= 0n || payment.currency !== "IRT" || payment.planCode !== plan.code || payment.billingPeriod !== period) return fail();
 
     if (status !== "OK") {
       await db.payment.updateMany({
