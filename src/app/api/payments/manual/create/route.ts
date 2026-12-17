@@ -45,7 +45,7 @@ export async function POST(req: Request) {
     }
     if (!plan) return NextResponse.json({ error: "طرح انتخاب‌شده فعال نیست." }, { status: 404 });
     const amount = period === "YEARLY" ? plan.priceYearly : plan.priceMonthly;
-    if (amount === null || amount <= 0n || amount > BigInt(Number.MAX_SAFE_INTEGER) || !["IRR", "IRT"].includes(plan.currency)) {
+    if (amount === null || amount <= 0n || amount > BigInt(Number.MAX_SAFE_INTEGER) || plan.currency !== "IRT") {
       return NextResponse.json({ error: "مبلغ این طرح برای پرداخت قابل استفاده نیست." }, { status: 422 });
     }
     const subscriptionId = `PLAN:${plan.id}:${period}`;

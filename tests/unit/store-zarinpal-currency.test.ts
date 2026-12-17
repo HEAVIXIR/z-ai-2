@@ -7,7 +7,7 @@ afterEach(() => {
 });
 
 describe("ZarinPal currency units", () => {
-  it("sends subscription Toman amounts as IRT and store amounts as explicit IRR", async () => {
+  it("converts subscription Toman to Rial at the provider boundary and preserves explicit Rial store amounts", async () => {
     vi.stubEnv("ZARINPAL_MERCHANT_ID", "test-merchant");
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("HEAVIX_ENV", "preview");
@@ -33,16 +33,17 @@ describe("ZarinPal currency units", () => {
 
     const tomanRequest = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
     const rialRequest = JSON.parse(String(fetchMock.mock.calls[1][1]?.body));
-    expect(tomanRequest).toMatchObject({ amount: 500_000, currency: "IRT" });
+    expect(tomanRequest).toMatchObject({ amount: 5_000_000, currency: "IRR" });
     expect(rialRequest).toMatchObject({ amount: 5_000_000, currency: "IRR" });
 
     const verification = await verifyPayment({
       authority: "A-IRT",
       status: "OK",
       amount: 500_000,
+      currency: "IRT",
     });
     expect(verification.success).toBe(true);
     const verifyRequest = JSON.parse(String(fetchMock.mock.calls[2][1]?.body));
-    expect(verifyRequest).toMatchObject({ amount: 500_000, authority: "A-IRT" });
+    expect(verifyRequest).toMatchObject({ amount: 5_000_000, authority: "A-IRT" });
   });
 });

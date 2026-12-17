@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
 import { decryptPaymentSecret } from "@/lib/payment-gateway-secrets";
+import { toGatewayRialAmount } from "@/lib/gateway-money";
 
 /**
  * HEAVIX marketplace/store Zarinpal adapter.
@@ -45,8 +46,11 @@ export interface GatewayRequestResult {
 export interface GatewayVerify {
   authority: string;
   status: string;
+  /** Amount in the persisted marketplace unit; IRT means Toman. */
   amount: number;
+  currency?: "IRR" | "IRT";
 }
+
 export interface GatewayVerifyResult {
   refId: string | null;
   success: boolean;
@@ -69,10 +73,11 @@ export async function requestPayment(opts: GatewayRequest): Promise<GatewayReque
     return { authority, gatewayUrl, method: "MOCK" };
   }
 
+  const providerAmount = toGatewayRialAmount(opts.amount, opts.currency ?? "IRR");
   const body = {
     merchant_id: merchantId,
-    amount: opts.amount,
-    currency: opts.currency ?? "IRR",
+    amount: providerAmount,
+    currency: "IRR",
     description: opts.description,
     callback_url: opts.callbackUrl,
     mobile: opts.mobile,
@@ -98,10 +103,11 @@ export async function verifyPayment(opts: GatewayVerify): Promise<GatewayVerifyR
   if (!enabled && !sandbox) return { refId: null, success: false };
   if (sandbox) return { refId: `MOCK-REF-${Date.now()}`, success: opts.status === "OK" };
 
+  const providerAmount = toGatewayRialAmount(opts.amount, opts.currency ?? "IRR");
   const res = await fetch(`${API_BASE}/verify.json`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ merchant_id: merchantId, amount: opts.amount, authority: opts.authority }),
+    body: JSON.stringify({ merchant_id: merchantId, amount: providerAmount, authority: opts.authority }),
     signal: AbortSignal.timeout(15000),
   });
   const data = await res.json();
