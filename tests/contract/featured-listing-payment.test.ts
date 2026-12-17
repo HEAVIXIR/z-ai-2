@@ -139,6 +139,7 @@ describe("featured listing payment routes", () => {
   const receipt = read("src/app/api/payments/manual/[id]/receipt/route.ts");
   const manualPage = read("src/app/account/payments/manual/[id]/page.tsx");
   const verify = read("src/app/api/payments/[id]/verify/route.ts");
+  const review = read("src/app/api/admin/payments/[id]/review/route.ts");
   const callback = read("src/app/api/payments/gateway/callback/route.ts");
   const moderation = read("src/app/api/admin/listings/[id]/route.ts");
   const listingCreate = read("src/app/api/listings/route.ts");
@@ -192,7 +193,9 @@ describe("featured listing payment routes", () => {
   });
 
   it("activates the promotion only after payment settlement and starts its clock on publication", () => {
-    expect(verify).toContain("activateFeaturedListing(tx, before");
+    expect(verify).toContain("Featured listing payments must be approved through the dedicated receipt review endpoint.");
+    expect(verify).not.toContain("activateFeaturedListing");
+    expect(review).toContain("await activateFeaturedListing(tx, payment, now)");
     expect(callback).toContain("activateFeaturedListing(tx, payment");
     expect(moderation).toContain('["SUBSCRIPTION", "PURCHASE"].includes(existing.featuredSource)');
   });

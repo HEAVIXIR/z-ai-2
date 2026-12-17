@@ -535,6 +535,18 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 7. بعد از صفرشدن PRهای حل‌نشدهٔ Integration، exact-SHA CI و Preview نهایی، اختلاف Main/Integration و فایل‌های Electron/Mobile اختصاصی Main بررسی شود. Main sync فقط با تأیید صریح انجام می‌شود.
 
 
+## 14. الزام نمایش قیمت آگهی به تومان — 2026-12-17
+
+- مبلغ آگهی در فرم ثبت، پنل‌ها، جزئیات و کارت‌های عمومی HEAVIX برای کاربر با واحد **تومان** نمایش داده شود؛ برچسب واحد نباید مبهم یا صرفاً «ت» باشد.
+- در ورودی قیمت ثبت آگهی، عدد با ارقام فارسی و جداکنندهٔ سه‌رقمی نمایش داده شود؛ مقدار خام عددی بدون جداکننده در state/payload نگهداری شود تا ذخیره‌سازی و اعتبارسنجی تغییر نکند.
+- هم‌زمان با تایپ، زیر ورودی قیمت معادل کامل مبلغ به تومان و حروف فارسی نمایش داده شود؛ نمونه‌ها: ۱٬۰۰۰ ← «هزار تومان»، ۱۰٬۰۰۰ ← «ده هزار تومان».
+- کارت‌های آگهی صفحهٔ اصلی، Hero، Listing Explorer و ویجت Listing Grid باید مبلغ کامل را با گروه‌بندی سه‌رقمی و واحد صریح تومان نشان دهند؛ خلاصه‌سازی به «میلیون/میلیارد» یا نمایش کوتاه «ت» برای این سطوح پذیرفته نیست.
+- حالت‌های توافقی، تماس بگیرید و مزایده باید مطابق priceType حفظ شوند؛ مبلغ ساختگی یا صفر به‌عنوان قیمت قطعی نمایش داده نشود.
+- این الزام UI نباید مبلغ آگهی را در مسیر ثبت/ذخیره به ریال تبدیل کند. تبدیل تومان به ریال فقط در adapter درگاه و دقیقاً یک‌بار انجام می‌شود؛ قرارداد پرداخت در در adapter درگاه و مستقل از لایهٔ نمایش است.
+- داده‌های تاریخی با واحد نامشخص نباید خودکار ×۱۰ یا ÷۱۰ شوند. نمایش آن‌ها تا تعیین provenance باید fail-closed بماند.
+- پذیرش این قابلیت نیازمند تست واحد/قراردادی برای گروه‌بندی، تبدیل به حروف، انواع priceType و تست مرورگری فرم/کارت روی همان SHA در Preview است.
+
+
 ## 18. اصلاحیهٔ اجرایی 1.4 — معماری موشن Homepage، 2026-12-17
 
 - PR #706 روی Integration جاری، سه کارت Hero را در هر دو renderer کلاسیک و Cinematic با Holo/Glass کنترل‌شده، highlight موضعی pointer، edge sheen و عمق محدود پیاده می‌کند؛ لینک داخلی باید Next Link باشد.
@@ -568,3 +580,99 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 - Wallet PR #671 صرفاً spec است؛ wallet ledger، reward ledger، balance mutation و settlement عملیاتی وجود ندارد. هیچ‌گاه از آن به‌عنوان قابلیت تکمیل‌شده یاد نشود.
 - هیچ پرداخت واقعی، تغییر موجودی، refund، seed، migration، DB write، Preview یا Production deploy در این مرحله انجام نشده است. رسیدهای تست فقط روی DB/storage ایزوله CI/Preview مجازند.
 - Gate: CI exact-SHA + browser acceptance + Preview read-only/isolated acceptance؛ اجرای migration یا هر عملیات پولی واقعی نیازمند مجوز جداگانهٔ مالک است.
+
+
+## 21. اصلاحیهٔ اجرایی — موشن حرفه‌ای Homepage، 2026-12-17
+
+- دامنهٔ مجاز: ارتقای موشن سه کارت Hero و موشن ورود/تعامل سکشن‌های Homepage؛ بدون تغییر ساختار، متن، ترتیب، مسیرها، داده‌ها، Header، Footer یا منطق Marketplace.
+- سه کارت Hero از زبان بصری Holo/Glass صنعتی استفاده می‌کنند: انعکاس کنترل‌شده، edge highlight، عمق ظریف و تعامل Hover/Focus؛ بدون Glow اغراق‌آمیز یا حرکت دائمی سنگین.
+- سکشن‌ها presetهای Reveal متفاوت و غیرتکراری دارند؛ تنظیمات صریح Admin برای none/legacy و موشن‌های ذخیره‌شده اولویت دارند.
+- prefers-reduced-motion، fallback در نبود IntersectionObserver، SSR و نمایش محتوا پیش از hydration الزامی‌اند.
+- ticker برندها و FadeSlideUp فروش ویژه به‌عنوان موشن‌های موجود حفظ می‌شوند؛ هویت سکشن ثابت مورد اشارهٔ مالک هنوز با قطعیت مشخص نشده است.
+- دو مرجع تصویری/ویدئویی معرفی‌شده در فایل‌های قابل‌دسترسی این ممیزی نبودند؛ implementation مطابق spec مکتوب است و ادعای تطبیق دقیق با فایل‌های مفقود نمی‌کند.
+- هیچ وابستگی پولی، سرویس بیرونی یا کتابخانهٔ جدید اضافه نشده است.
+- Gate: CI کامل روی SHA دقیق و Preview همان SHA از مسیر GitHub Actions. هیچ Production deploy، migration یا تغییر دادهٔ زنده مجاز نیست.
+
+
+
+## 22. اصلاحیهٔ اجرایی 1.7 — سیاست تک‌شاخه‌ای و منع Branch جدید، 2026-12-17
+
+این اصلاحیه بنا به دستور صریح مالک، بندهای مربوط به feature branch در بخش 2 و گردش کار PR در بخش 3 را برای ادامهٔ پروژه محدود می‌کند.
+
+- از این تاریخ هیچ feature/fix branch یا PR جدیدی ایجاد نشود؛ شاخهٔ توسعهٔ واحد همان `integration/preview-readiness-workerd-2026-11-15` است.
+- PR #720 تنها بستهٔ تلفیقی از قبل ایجادشده برای پذیرش تغییرات جاری است؛ پس از تعیین تکلیف آن، توسعهٔ روزمره مستقیماً روی Integration و در commitهای کوچک، مستقل و قابل‌ردیابی انجام شود.
+- شاخهٔ `main` فقط شاخهٔ انتشار است و تا تکمیل همهٔ گیت‌های Integration و تأیید صریح مالک تغییر نمی‌کند.
+- شاخه‌های قدیمی PRها فقط منبع ممیزی/استخراج هستند؛ ادغام کلی، cherry-pick کور، force-push یا حذف branch انجام نشود. هر قابلیت مفید باید با provenance، diff و تست به‌صورت انتخابی روی Integration اعمال شود.
+- اگر branch protection یا مجوز GitHub مانع commit مستقیم روی Integration شد، حفاظت دور زده نشود؛ عملیات متوقف و محدودیت دقیق گزارش شود. برای دور زدن protection، ساخت branch جدید یا PR جدید بدون دستور صریح مالک ممنوع است.
+- هر commit روی Integration باید تست هدفمند و CI exact-SHA داشته باشد؛ Preview فقط در نقاط پذیرش معنی‌دار اجرا شود تا مصرف Build بی‌جهت افزایش نیابد.
+- هیچ Production deploy، live migration/seed، تغییر Secret، پرداخت واقعی یا Main sync بدون مجوز جداگانه انجام نشود.
+
+## 23. دفتر تطبیق PRها و منشأ تغییرات — 2026-12-17
+
+### بستهٔ تلفیقی جاری
+- PR #720 روی base دقیق Integration یعنی `36f874c8cc494dc5be8b1b7848f50239720318de` ساخته شده و head اولیهٔ آن `fb9f2333bc1fe336a2d23c202a7e8f693afcdac9` است.
+- بسته شامل 78 مسیر یکتا است و تمام مسیرهای تغییرکردهٔ هشت PR منبع #706، #707، #708، #709، #710، #711، #713 و #719 را پوشش می‌دهد.
+- CI، Cloudflare build proof و SALE browser acceptance روی SHA اولیهٔ بسته PASS شدند. Preview canonical و paired read-only diagnostics هنوز اجرا نشده‌اند؛ skipped معادل PASS نیست.
+- PRهای منبع فوق به‌عنوان `SUPERSEDED / CLOSED — NOT MERGED` بسته شده‌اند. شاخه‌های منبع حذف نشده‌اند و در صورت شکست بستهٔ تلفیقی قابل بازیابی‌اند.
+- PR #718 با 13 فایل تغییرکرده و 24 commit، `closed / not merged` است؛ تمام 13 مسیر آن در #711 و سپس #720 حضور دارند. PR #716 نیز جداگانه Merge نشده؛ اصلاحات fail-closed آن در مسیر #711 و بستهٔ #720 آمده‌اند.
+- #712 عمداً از #720 خارج است و در 2026-12-17 به‌صورت `CLOSED / NOT MERGED — SOURCE ONLY` تعیین تکلیف شد؛ CI و browser acceptance آن سبز بود، اما inventory فقط‌خواندنی password hash و اندازه‌گیری login CPU/session روی Cloudflare Preview هنوز اجرا نشده‌اند. بنابراین کد PBKDF2 وارد Integration نشده و branch منبع فقط برای provenance نگهداری می‌شود.
+
+### PRهای قدیمی تعیین تکلیف‌شده — CLOSED / NOT MERGED / source-only
+- #605: 9 فایل admin cache/action/export؛ 8 مسیر مستقل از #720 و تداخل در `src/lib/admin/action-engine.ts`. فقط پس از تطبیق روی Integration و تست رفتار cache قابل انتقال است.
+- #668: 24 فایل payment/quota قدیمی؛ شاخه با Integration متعارض است و CI قدیمی شکست داشته. مسیرهای آن نباید wholesale منتقل شوند؛ رفتار quota و featured purchase باید با قرارداد فعلی Integration و lifecycle اتمیک #711/#720 تطبیق داده شود.
+- #612: بخشی از pagination/header cache در #709/#720 جایگزین شده؛ فایل‌های native Step-2 fallback و page-filter باقی‌مانده فقط پس از تست مستقل قابل بررسی‌اند.
+- #439: مدیریت SubscriptionPlan در #710/#720 جایگزین شده؛ seller dashboard/CRM و AI gateway/agent و entitlements خارج از بسته‌اند و باید جداگانه از نظر RBAC، قرارداد API و وابستگی ZAI ممیزی شوند.
+- #376: بستهٔ قدیمی 53 فایلی و divergent؛ بخش auth آن در #712 به‌صورت انتخابی بازسازی شده است. seed، taxonomy، geospatial و workflowهای قدیمی به‌صورت wholesale وارد Integration نشوند؛ فقط نیازهای اثبات‌شده و سازگار جداگانه بررسی شوند.
+- #416: بستهٔ قدیمی bcrypt/auth به‌صورت انتخابی در #712 پوشش داده شده؛ PR بسته‌شده و Merge نشده است.
+
+- در پایان این ممیزی، PRهای #605، #668، #612، #439، #376 و #712 نیز با توضیح source-only بسته شدند؛ هیچ‌کدام Merge نشده‌اند و branchهایشان حذف نشده است. PR #720 تنها PR باز روی base canonical Integration است. تمام residualها در همین بخش ثبت شده‌اند تا پس از پذیرش #720 مستقیماً روی Integration و بدون ایجاد branch/PR جدید بررسی شوند.
+
+- بسته‌شدن هر PR source-only به معنی Merge یا حذف محتوای branch نیست. وضعیت قابلیت فقط وقتی `ACCEPTED IN INTEGRATION` است که commit آن در Integration و تست/Preview لازم ثبت شده باشد.
+
+
+## 24. اصلاحیهٔ اجرایی 1.8 — تطبیق تجربهٔ Banke Rasane با HEAVIX، 2026-12-17
+
+### 24.1 اصل انتقال تجربه
+- پاسخ مشاوره‌ای تیم Banke Rasane در تاریخ 2026-12-17 به‌عنوان منبع طراحی بررسی شد؛ انتقال مستقیم کد، مسیرها، دیتامدل رسانه‌ای یا وابستگی‌های آن پروژه مجاز نیست.
+- الگوهای قابل اقتباس عبارت‌اند از: Adapter مستقل برای هر منبع، استخراج ساختاریافته، provenance در سطح فیلد، کنترل SSRF، deduplication مبتنی بر index/hash، جداسازی Providerها، صف پردازش فایل‌های حجیم و guardrailهای صریح برای AI.
+- مدل داده و واژگان HEAVIX باید صنعتی باقی بماند؛ هیچ وابستگی به IMDb، OMDb، Wikipedia/TVmaze یا مفاهیم برنامه/نمایش وارد دامنهٔ ماشین‌آلات نشود.
+
+### 24.2 Source Adapter و استخراج لینک
+- ورودی فقط URLهای HTTP/HTTPS معتبر است. URL، hostname، IP حاصل از DNS، تمام redirectها و مقصد نهایی باید قبل از اتصال اعتبارسنجی شوند؛ loopback، private، link-local، multicast، reserved و metadata endpointها مسدود باشند. DNS rebinding، redirect به IP داخلی، پورت/پروتکل غیرمجاز و URLهای دارای credential رد شوند.
+- محدودیت‌های connect/read timeout، حداکثر redirect، اندازهٔ پاسخ، content-type و تعداد subrequest اجباری است. محتوای PDF/HTML بزرگ یا چندصفحه‌ای باید به Job غیرهمزمان محدود و قابل پایش تبدیل شود؛ درخواست HTTP کاربر نباید تا پایان پردازش سنگین باز بماند.
+- Adapterهای مستقل برای وب‌سایت رسمی سازنده، کاتالوگ PDF، دیتاشیت، آگهی فروش و پایگاه دادهٔ صنعتی طراحی شوند. رعایت robots.txt، شرایط استفاده و مجوز منبع الزامی است؛ CAPTCHA، احراز هویت، paywall یا کنترل ضدبات دور زده نشود.
+- خروجی همهٔ Adapterها به یک قرارداد canonical HEAVIX تبدیل شود؛ مقدار خام منبع حفظ شود و نرمال‌سازی/تبدیل واحد مقدار اصلی را از بین نبرد.
+- برای هر مقدار استخراج‌شده، provenance فیلدی ثبت شود: source URL، نوع منبع، adapter/version، زمان دریافت، مقدار خام، مقدار canonical، وضعیت اعتبارسنجی، evidence/snippet محدود و شناسهٔ Job. نبود داده باید null بماند؛ منبع فروشنده نباید به‌عنوان مشخصات رسمی سازنده برچسب بخورد.
+- تطبیق Brand/Model با canonical catalog و aliasها انجام شود؛ شباهت عنوان به‌تنهایی مجوز ادغام دو موجودیت نیست. جست‌وجوی تکراری باید با normalized key، index و unique constraint مناسب مقیاس PostgreSQL انجام شود، نه full-table scan. برای فایل/تصویر تکراری، SHA-256 پس از دریافت امن و محدودشده ثبت شود.
+
+### 24.3 قرارداد استخراج متنی Llama
+- مدل متنی فقط از طریق AI Gateway و Policy/Quota/Budget/RBAC موجود فراخوانی شود؛ endpoint موازی یا دور زدن AI policy ایجاد نشود.
+- وظیفهٔ استخراج باید JSON مطابق schema نسخه‌دار تولید کند؛ حداقل فیلدهای دامنه شامل brand، model، series، machine_category، manufacture_year، engine_power، operating_weight، dimensions، fuel_type، condition و source_evidence است. فیلدهای فاقد شواهد null هستند؛ مدل حق حدس‌زدن مشخصات فنی را ندارد.
+- نام برند/مدل ابتدا از متن منبع استخراج و سپس با Global Industrial Brand/Model Catalog تطبیق داده شود. تبدیل واحدها باید صریح، آزمون‌پذیر و همراه با مقدار/واحد اصلی باشد.
+- شناسه‌های پیشنهادی Banke Rasane یعنی `@cf/meta/llama-3.3-70b-instruct-fp8-fast` و `@cf/moondream/moondream3.1-9B-A2B` صرفاً candidate برای ارزیابی‌اند؛ فعال‌سازی آن‌ها منوط به تأیید موجودبودن مدل در حساب/Binding، سازگاری runtime، آزمون کیفیت فارسی، اندازه‌گیری latency/CPU و کنترل سهمیهٔ واقعی است. رایگان یا نامحدود بودن فرض نشود و هیچ Provider پولی بدون تأیید مالک فعال نشود.
+
+### 24.4 تحلیل تصویر با Moondream یا Provider جایگزین
+- خروجی بینایی برای هر ویژگی یکی از سه وضعیت را مشخص کند: observed (مستقیماً قابل مشاهده)، inferred (استنباط محدود همراه دلیل)، unknown (غیرقابل تشخیص).
+- هر ویژگی تصویری باید evidence و confidence خام مدل را نگه دارد؛ confidence بدون کالیبراسیون و آزمون مستقل، احتمال واقعی صحت تلقی نشود.
+- از تصویر به‌تنهایی مدل دقیق، سال تولید، توان موتور، ساعات کارکرد یا مشخصات پنهان تعیین نشود. کنترل اندازه، نوع، تعداد و حجم تصاویر پیش از ارسال الزامی است.
+- مسیر تصویر از مسیر متن مستقل باشد؛ شکست Provider تصویر نباید با fallback متنی به‌عنوان تحلیل بینایی موفق گزارش شود.
+
+### 24.5 Provider Orchestration، Cache و خطا
+- Provider Registry باید capability، مدل، ورودی/خروجی، محدودیت اندازه، timeout، هزینه/سهمیه، احراز هویت و وضعیت دسترسی را ثبت کند. مسیرهای Text، Vision/OCR، Search و Translation سیاست fallback مستقل داشته باشند.
+- Retry فقط برای خطاهای گذرا و rate limit با backoff محدود مجاز است؛ خطای auth، ورودی نامعتبر، schema mismatch قطعی و policy denial نباید retry بی‌هدف شوند.
+- Cache key باید hash محتوای نرمال‌شده + provider/model version + prompt/schema version را دربرگیرد. لاگ‌ها باید علت شکست، provider، مدت و مصرف را بدون ثبت دادهٔ حساس یا محتوای کامل خصوصی نگه دارند.
+- در صورت fallback یا کاهش کیفیت (مثلاً caption به‌جای vision extraction)، UI و audit باید صریحاً سطح قابلیت واقعی را نشان دهند.
+
+### 24.6 ترجمهٔ تخصصی
+- ترجمه از ZAI جدا و از طریق Provider قابل‌تعویض انجام شود؛ هیچ وابستگی runtime/API به ZAI پذیرفته نیست.
+- پیش از ترجمه، برند، مدل، شماره سریال، کد قطعه، اعداد، واحدها و اصطلاحات محافظت‌شده با placeholder نگهداری و پس از ترجمه بازیابی و اعتبارسنجی شوند.
+- متن بلند به قطعات محدود و قابل بازترکیب تقسیم شود. واژه‌نامهٔ فنی HEAVIX مستقل باشد؛ برند/مدل/واحدها بی‌دلیل ترجمه یا تغییر نکنند. ترجمهٔ ماشینی باید قابل بازبینی و cache باشد و کیفیت فارسی/انگلیسی با نمونه‌های صنعتی سنجیده شود.
+- Google Translate یا هر Provider خارجی، رایگان/بدون کلید/قابل دسترس از ایران فرض نشود؛ Provider باید بر اساس دسترسی، هزینه و سیاست مالک انتخاب شود.
+
+### 24.7 Definition of Done و ترتیب اجرا
+- ابتدا audit کد موجود برای جلوگیری از ساخت AI Gateway، extractor، translation pipeline، media hash یا job system موازی انجام شود؛ ماژول موجود تکمیل شود.
+- Gateهای تحویل: SSRF/security tests، adapter contract tests، schema validation و no-hallucination tests، unit normalization tests، duplicate/index tests، image-size tests، provider timeout/retry/quota tests، translation placeholder round-trip tests، RBAC/audit tests و مرورگر Preview روی exact SHA.
+- قابلیت‌های سنگین با Job و وضعیت‌های queued/running/succeeded/failed/cancelled اجرا شوند؛ retry و idempotency کلید مستقل داشته باشند.
+- اولویت اجرا: (1) تثبیت ثبت آگهی/رسانه و Preview، (2) استخراج لینک و provenance، (3) Llama structured extraction، (4) Vision، (5) ترجمهٔ تخصصی. AI نباید مانع یا پیش‌نیاز ثبت دستی آگهی باشد.
+- این اصلاحیه تصمیم معماری و معیار پذیرش است، نه ادعای پیاده‌سازی. هیچ API پولی، quota افزایش‌یافته، migration، seed، DB write، Worker/Production deploy یا تغییر Secret را مجاز نمی‌کند.
+- مطابق بخش 22، توسعهٔ بعدی پس از تعیین تکلیف PR #720 مستقیماً روی شاخهٔ canonical Integration انجام می‌شود؛ branch یا PR جدید ساخته نشود.

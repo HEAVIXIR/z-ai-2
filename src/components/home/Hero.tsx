@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { formatListingPrice } from "@/lib/format";
 import HeroStatsPanel from "./HeroStatsPanel";
+import HeroHoloCard from "./HeroHoloCard";
 
 export type HeroStat = { value: string; label: string };
 
@@ -179,7 +180,7 @@ function TiltedImageCard({
       listing.priceType,
     );
     return (
-      <Link
+      <HeroHoloCard
         href={`/listings/${listing.slug}`}
         prefetch={false}
         className={`group relative block w-32 overflow-hidden rounded-2xl border border-white/10 bg-[#111] transition-all duration-500 hover:border-[#F58220]/50 sm:w-36 lg:w-40 ${tilt}`}
@@ -200,12 +201,12 @@ function TiltedImageCard({
           </div>
         </div>
         <div className="absolute bottom-0 left-0 h-[2px] w-0 bg-gradient-to-r from-[#F58220] to-transparent transition-all duration-500 group-hover:w-full" />
-      </Link>
+      </HeroHoloCard>
     );
   }
 
   return (
-    <div className={`group relative w-32 overflow-hidden rounded-2xl border border-white/10 bg-[#111] transition-all duration-500 hover:border-[#F58220]/50 sm:w-36 lg:w-40 ${tilt}`} style={cardStyle}>
+    <HeroHoloCard className={`group relative block w-32 overflow-hidden rounded-2xl border border-white/10 bg-[#111] transition-all duration-500 hover:border-[#F58220]/50 sm:w-36 lg:w-40 ${tilt}`} style={cardStyle}>
       {featured && <span className="absolute right-2 top-2 z-10 rounded-full bg-[#F58220] px-2 py-0.5 text-[9px] font-black text-white">ویژه</span>}
       <div className="relative aspect-[3/4] overflow-hidden" style={aspectStyle}>
         <img src={src} alt={title} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" />
@@ -214,6 +215,6 @@ function TiltedImageCard({
         <div className="absolute bottom-0 left-0 right-0 p-2.5"><h3 className="text-sm font-black text-white">{title}</h3></div>
       </div>
       <div className="absolute bottom-0 left-0 h-[2px] w-0 bg-gradient-to-r from-[#F58220] to-transparent transition-all duration-500 group-hover:w-full" />
-    </div>
+    </HeroHoloCard>
   );
 }

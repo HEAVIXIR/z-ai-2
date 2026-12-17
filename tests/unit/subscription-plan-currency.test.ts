@@ -8,10 +8,10 @@ describe("subscription plan currency", () => {
     if (result.ok) expect(result.data.currency).toBe("IRT");
   });
 
-  it("normalizes the legacy IRR marker to IRT for existing Toman-priced plans", () => {
+  it("rejects the legacy IRR marker until stored plan prices are reconciled", () => {
     const result = parseSubscriptionPlanInput({ currency: "IRR" }, "update");
-    expect(result.ok).toBe(true);
-    if (result.ok) expect(result.data.currency).toBe("IRT");
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain("تطبیق واحد پول");
   });
 
   it("rejects currencies that the approved subscription catalogue does not support", () => {

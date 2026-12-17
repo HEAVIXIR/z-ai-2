@@ -11,15 +11,19 @@ describe("header taxonomy query contract", () => {
     const route = read("src/app/api/taxonomy/route.ts");
     expect(header).toContain('fetch("/api/taxonomy?scope=header"');
     expect(route).toContain('searchParams.get("scope") === "header"');
-    expect(route).toContain('root.layer === "CATALOG"');
-    expect(route).toContain("db.category.findMany");
-    expect(route).toContain('layer: "CATALOG"');
+    const taxonomy = read("src/lib/listing-taxonomy.ts");
+    expect(route).toContain("getHeaderCatalogRoots()");
+    expect(taxonomy).toContain("const readHeaderCatalogRoots = unstable_cache(");
+    expect(taxonomy).toContain('where: { active: true, layer: "CATALOG", level: { lte: 2 } }');
   });
 
   it("preserves machinery L2 families and other catalog roots", () => {
     const route = read("src/app/api/taxonomy/route.ts");
-    expect(route).toContain('root.slug === "machinery" && child.children.length > 0');
-    expect(route).toContain('roots.filter((root) => root.layer === "CATALOG").map((root) => ({');
+    const taxonomy = read("src/lib/listing-taxonomy.ts");
+    expect(taxonomy).toContain('withGrandchildren && node.children.length > 0');
+    expect(taxonomy).toContain('root.children.map((child) => toChild(child, root.slug === "machinery"))');
+    expect(taxonomy).toContain('.filter((root) => root.layer === layer)');
+    expect(taxonomy).toContain('catalogRoots: byLayer("CATALOG")');
     expect(route).toContain("return NextResponse.json(\n        { catalogRoots }");
   });
 

@@ -1,0 +1,39 @@
+name: HEAVIX Cloudflare build proof
+
+on:
+  pull_request:
+    branches:
+      - integration/preview-readiness-workerd-2026-11-15
+    paths:
+      - package.json
+      - bun.lock
+      - wrangler.jsonc
+      - open-next.config.ts
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-build-proof-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cloudflare-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build Cloudflare Worker bundle (no deploy)
+        run: bun run build:cloudflare

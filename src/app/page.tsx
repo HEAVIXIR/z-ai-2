@@ -32,6 +32,7 @@ import RecommendationsSection from "@/components/home/RecommendationsSection";
 import ScrollReveal from "@/components/ScrollReveal";
 import { getActiveStats } from "@/lib/site-stats";
 import HomepageSectionFrame from "@/components/home/HomepageSectionFrame";
+import HomepageMotionObserver from "@/components/home/HomepageMotionObserver";
 import { mergeHomepageSections } from "@/lib/homepage/sections";
 import { markFeaturedExpiryColumnUnavailable, sanitizeHomepageQueryError, shouldSkipFeaturedExpiryColumnQuery, withHomepageQueryDiagnostics } from "@/lib/homepage-query-diagnostics";
 import { createHomepageStageTimer } from "@/lib/homepage-stage-diagnostics";
@@ -530,6 +531,7 @@ export default async function HomePage() {
         }
       />
       <main className="homepage-root flex-1" style={getHomepageGlobalSpacingStyle(homepageLayoutSettings) as CSSProperties}>
+        <HomepageMotionObserver />
         {resolvedHomeSections
           .filter((s) => s.active)
           .sort((a, b) => a.order - b.order)

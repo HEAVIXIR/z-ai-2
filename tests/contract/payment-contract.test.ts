@@ -39,15 +39,11 @@ describe("Payment Resource Contract — immutable financial ledger", () => {
     }
   });
 
-  it("defines transactional verify and keeps unsupported refunds unavailable", () => {
+  it("does not expose generic verify or refund actions for immutable payment records", () => {
     const actions = new Map((cfg?.actions ?? []).map((action) => [action.key, action]));
-    const verify = actions.get("verify");
-
-    expect(verify?.permission).toBe("payment.manage");
-    expect(verify?.transactional).toBe(true);
-    expect(verify?.precondition).toBeTypeOf("function");
-
+    expect(actions.has("verify")).toBe(false);
     expect(actions.has("refund")).toBe(false);
+    expect(cfg?.actions ?? []).toEqual([]);
   });
 
   it("does not advertise unsupported bulk financial actions", () => {

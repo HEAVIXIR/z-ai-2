@@ -13,6 +13,70 @@ export function toEnDigits(value: string): string {
     .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 }
 
+/** Format an integer input with Persian digits and locale thousands separators. */
+export function formatFaInteger(value: string | number | bigint | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  const digits = toEnDigits(String(value)).replace(/[^0-9]/g, "");
+  if (!digits) return "";
+  try {
+    return BigInt(digits).toLocaleString("fa-IR");
+  } catch {
+    return "";
+  }
+}
+
+const PERSIAN_ONES = ["", "یک", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه"];
+const PERSIAN_TEENS = ["ده", "یازده", "دوازده", "سیزده", "چهارده", "پانزده", "شانزده", "هفده", "هجده", "نوزده"];
+const PERSIAN_TENS = ["", "", "بیست", "سی", "چهل", "پنجاه", "شصت", "هفتاد", "هشتاد", "نود"];
+const PERSIAN_HUNDREDS = ["", "صد", "دویست", "سیصد", "چهارصد", "پانصد", "ششصد", "هفتصد", "هشتصد", "نهصد"];
+const PERSIAN_GROUPS = ["", "هزار", "میلیون", "میلیارد", "تریلیون", "کوادریلیون", "کوینتیلیون"];
+
+function underThousandInPersian(value: number): string {
+  const parts: string[] = [];
+  const hundreds = Math.floor(value / 100);
+  const rest = value % 100;
+  if (hundreds) parts.push(PERSIAN_HUNDREDS[hundreds]);
+  if (rest >= 10 && rest < 20) {
+    parts.push(PERSIAN_TEENS[rest - 10]);
+  } else {
+    const tens = Math.floor(rest / 10);
+    const ones = rest % 10;
+    if (tens) parts.push(PERSIAN_TENS[tens]);
+    if (ones) parts.push(PERSIAN_ONES[ones]);
+  }
+  return parts.join(" و ");
+}
+
+/** Human-readable Persian amount for a Toman input; supports values through 10^18-1. */
+export function formatTomanWords(value: string | number | bigint | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  const digits = toEnDigits(String(value)).replace(/[^0-9]/g, "");
+  if (!digits) return "";
+  let amount: bigint;
+  try {
+    amount = BigInt(digits);
+  } catch {
+    return "";
+  }
+  if (amount === 0n) return "صفر تومان";
+  if (amount >= 1_000_000_000_000_000_000n) return "";
+  const groups: number[] = [];
+  while (amount > 0n) {
+    groups.push(Number(amount % 1000n));
+    amount /= 1000n;
+  }
+  const parts: string[] = [];
+  for (let index = groups.length - 1; index >= 0; index--) {
+    const group = groups[index];
+    if (!group) continue;
+    const words = underThousandInPersian(group);
+    const scale = PERSIAN_GROUPS[index];
+    if (index === 1 && group === 1) parts.push(scale);
+    else parts.push(scale ? `${words} ${scale}` : words);
+  }
+  return `${parts.join(" و ")} تومان`;
+}
+
 /** Compact Toman price — e.g. 8,500,000,000 → "۸٫۵ میلیارد تومان" */
 export function formatCompactPrice(price: number | bigint | null | undefined): string {
   if (price === null || price === undefined) return "";
@@ -32,9 +96,8 @@ export function formatCompactPrice(price: number | bigint | null | undefined): s
 /** Full Toman price with thousands separators — e.g. "۸٬۵۰۰٬۰۰۰٬۰۰۰ تومان" */
 export function formatFullPrice(price: number | bigint | null | undefined): string {
   if (price === null || price === undefined) return "";
-  const n = typeof price === "bigint" ? Number(price) : price;
-  if (!isFinite(n)) return "";
-  return `${n.toLocaleString("fa-IR")} تومان`;
+  if (typeof price === "number" && !Number.isFinite(price)) return "";
+  return `${new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 0 }).format(price)} تومان`;
 }
 
 export function timeAgo(date: string | Date | null | undefined): string {
@@ -83,7 +146,7 @@ export function formatListingPrice(
   if (price === null || price === undefined) return "تماس بگیرید";
   const amount = typeof price === "bigint" ? Number(price) : price;
   if (!Number.isFinite(amount) || amount <= 1) return "تماس بگیرید";
-  return formatCompactPrice(price);
+  return formatFullPrice(price);
 }
 
 export const CONDITION_LABELS: Record<string, string> = {
