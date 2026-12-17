@@ -37,7 +37,7 @@ describe("subscription billing release gate", () => {
     expect(source).toContain('const expectedAmount = period === "YEARLY" ? plan?.priceYearly : plan?.priceMonthly;');
     expect(source).toContain("payment.amount !== expectedAmount");
     expect(source).toContain('payment.currency !== "IRT"');
-    expect(source).toContain("!subscriptionPlan?.active");
+    expect(source).toContain("!plan.active");
   });
 
   it("does not offer manual subscription payments in the admin UI", () => {
