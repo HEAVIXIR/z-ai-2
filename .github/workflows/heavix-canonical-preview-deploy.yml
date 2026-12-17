@@ -1,0 +1,323 @@
+name: HEAVIX Canonical Preview Worker Deploy
+# Owner-approved, Preview-only redacted DB identity diagnostic deployment request (2026-11-18).
+# Re-authorized by owner for the current Integration head; Production and database writes remain prohibited.
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Open, non-draft PR number targeting canonical Integration"
+        required: true
+        type: number
+
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+  pull-requests: read
+
+concurrency:
+  group: heavix-canonical-preview-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-preview-only:
+    environment: heavix-preview-deploy
+    if: github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HEAVIX_BUILD_TARGET: cloudflare
+      HEAVIX_ENV: preview
+      NEXT_PUBLIC_SITE_URL: https://heavix-preview.heavixir.workers.dev
+      NODE_ENV: production
+      HEAVIX_NEXT_BUNDLER: webpack
+      UV_THREADPOOL_SIZE: "4"
+      CI: "1"
+      CLOUDFLARE_ACCOUNT_ID: "3fe0437a0aab4bafb2e728e458f67ea0"
+    steps:
+      - name: Resolve and validate target PR head
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || { echo "::error::A numeric PR number is required."; exit 1; }
+          headers=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
+          pr="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
+          base_ref="$(printf '%s' "$pr" | jq -r '.base.ref // empty')"
+          base_sha="$(printf '%s' "$pr" | jq -r '.base.sha // empty')"
+          head_sha="$(printf '%s' "$pr" | jq -r '.head.sha // empty')"
+          head_repo="$(printf '%s' "$pr" | jq -r '.head.repo.full_name // empty')"
+          state="$(printf '%s' "$pr" | jq -r '.state // empty')"
+          draft="$(printf '%s' "$pr" | jq -r '.draft // true')"
+          integration_refs="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/git/matching-refs/heads/integration/preview-readiness-workerd-2026-11-15")"
+          integration_sha="$(printf '%s' "$integration_refs" | jq -r '.[0].object.sha // empty')"
+          test "$state" = "open" || { echo "::error::PR #$PR_NUMBER is not open."; exit 1; }
+          test "$draft" = "false" || { echo "::error::Draft PRs cannot be deployed to Preview."; exit 1; }
+          test "$base_ref" = "integration/preview-readiness-workerd-2026-11-15" || { echo "::error::PR base is not canonical Integration."; exit 1; }
+          test "$head_repo" = "$GITHUB_REPOSITORY" || { echo "::error::Cross-repository PR heads are not allowed."; exit 1; }
+          test -n "$head_sha" && test "$head_sha" != "null" || { echo "::error::PR head SHA is unavailable."; exit 1; }
+          test "$base_sha" = "$integration_sha" || { echo "::error::PR base is stale; update it against the current Integration head first."; exit 1; }
+          echo "sha=$head_sha" >> "$GITHUB_OUTPUT"
+          echo "pr_number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "Target PR #$PR_NUMBER exact head: $head_sha"
+
+      - name: Checkout exact PR head commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+
+      - name: Require protected GitHub Preview environment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          response="$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/environments/heavix-preview-deploy")"
+          printf '%s' "$response" | jq -e '
+            any(.protection_rules[]?;
+              .type == "required_reviewers" and ((.reviewers // []) | length > 0)
+            )
+          ' >/dev/null || {
+            echo "::error::GitHub Environment heavix-preview-deploy must have at least one required reviewer. Refusing deployment."
+            exit 1
+          }
+          echo "Protected GitHub Preview environment verified."
+      
+      - name: Enforce Preview-only deployment boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "${GITHUB_REF_NAME}" = "integration/preview-readiness-workerd-2026-11-15"
+          grep -Eq '^  "name": "heavix-preview",' wrangler.jsonc
+          grep -Eq '^    "HEAVIX_ENV": "preview",' wrangler.jsonc
+          ! grep -Eq '^  "routes"[[:space:]]*:' wrangler.jsonc
+          ! grep -Eq '^  "env"[[:space:]]*:' wrangler.jsonc
+          echo "Preview-only Worker guard passed."
+          test -n "${{ secrets.CLOUDFLARE_API_TOKEN }}" || {
+            echo "::error::CLOUDFLARE_API_TOKEN is not configured."
+            exit 1
+          }
+
+      - name: Wait for exact-PR-head CI and required jobs to pass
+        id: exact_ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_WORKFLOW_FILE: ci.yml
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+          PR_NUMBER: ${{ steps.target.outputs.pr_number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/${CI_WORKFLOW_FILE}/runs"
+          headers=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
+          ci_run_id=""
+          for attempt in $(seq 1 30); do
+            runs="$(curl -fsS "${headers[@]}" "${api}?head_sha=${TARGET_SHA}&event=pull_request&per_page=100")"
+            ci_run_id="$(printf '%s' "$runs" | jq -r --arg sha "$TARGET_SHA" '
+              [.workflow_runs[] | select(.head_sha == $sha and .event == "pull_request" and .path == ".github/workflows/ci.yml")]
+              | sort_by(.created_at) | last | .id // empty
+            ')"
+            if [ -n "$ci_run_id" ]; then
+              echo "Found exact-PR-head CI run: $ci_run_id"
+              break
+            fi
+            sleep 10
+          done
+          if [ -z "$ci_run_id" ]; then
+            echo "::error::No pull_request ci.yml run appeared for exact PR head ${TARGET_SHA} within 5 minutes."
+            exit 1
+          fi
+
+          for attempt in $(seq 1 60); do
+            ci="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${ci_run_id}")"
+            run_sha="$(printf '%s' "$ci" | jq -r '.head_sha')"
+            workflow_path="$(printf '%s' "$ci" | jq -r '.path')"
+            event="$(printf '%s' "$ci" | jq -r '.event')"
+            status="$(printf '%s' "$ci" | jq -r '.status')"
+            conclusion="$(printf '%s' "$ci" | jq -r '.conclusion // empty')"
+            test "$run_sha" = "$TARGET_SHA" || { echo "::error::CI SHA mismatch: expected $TARGET_SHA, got $run_sha"; exit 1; }
+            test "$workflow_path" = ".github/workflows/ci.yml" || { echo "::error::Unexpected CI workflow path: $workflow_path"; exit 1; }
+            test "$event" = "pull_request" || { echo "::error::Unexpected CI event: $event"; exit 1; }
+            if [ "$status" = "completed" ]; then
+              test "$conclusion" = "success" || { echo "::error::Exact-PR-head CI concluded '$conclusion'."; exit 1; }
+              break
+            fi
+            echo "Exact-PR-head CI is $status (attempt $attempt/60)."
+            sleep 10
+          done
+          test "$status" = "completed" && test "$conclusion" = "success" || { echo "::error::Exact-PR-head CI did not complete successfully."; exit 1; }
+
+          jobs="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${ci_run_id}/jobs?per_page=100")"
+          for required_job in verify phase-tests audit-transaction tls-proof docker-build-proof "Workerd runtime smoke (no database)"; do
+            job_conclusion="$(printf '%s' "$jobs" | jq -r --arg name "$required_job" '[.jobs[] | select(.name == $name)] | last | .conclusion // empty')"
+            test "$job_conclusion" = "success" || { echo "::error::Required CI job '$required_job' concluded '${job_conclusion:-missing}'."; exit 1; }
+          done
+
+          changed_files="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100")"
+          has_migrations="$(printf '%s' "$changed_files" | jq -r 'any(.[]; .filename | startswith("prisma/migrations/"))')"
+          echo "has_migrations=$has_migrations" >> "$GITHUB_OUTPUT"
+          echo "Exact PR head and all required CI jobs passed. No migration is executed by this workflow."
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Restore Next.js build cache
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: heavix-canonical-preview-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ steps.target.outputs.sha }}
+          restore-keys: |
+            heavix-next-cache-${{ runner.os }}-${{ hashFiles('bun.lock') }}-integration/preview-readiness-workerd-2026-11-15
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate both Prisma clients
+        run: |
+          bunx prisma generate --schema=prisma/schema.prisma
+          bunx prisma generate --schema=prisma/store/schema.prisma
+
+      - name: Read-only paired Preview migration diagnostics
+        if: steps.exact_ci.outputs.has_migrations == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
+          STORE_DATABASE_URL: ${{ secrets.STORE_PREVIEW_DATABASE_URL }}
+          HEAVIX_APP_PREVIEW_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
+          HEAVIX_STORE_PREVIEW_DATABASE_OID: ${{ secrets.HEAVIX_STORE_PREVIEW_DATABASE_OID }}
+          EXPECTED_APP_SYSTEM_IDENTIFIER: "7701427422680793119"
+          EXPECTED_STORE_SYSTEM_IDENTIFIER: "7701425043360235551"
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$DATABASE_URL" || { echo "::error::MAIN_PREVIEW_DATABASE_URL is missing."; exit 1; }
+          test -n "$STORE_DATABASE_URL" || { echo "::error::STORE_PREVIEW_DATABASE_URL is missing."; exit 1; }
+          test "$DATABASE_URL" != "$STORE_DATABASE_URL" || { echo "::error::App and Store Preview URLs must be distinct."; exit 1; }
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+          export PGSSLMODE=verify-full
+          export PGOPTIONS="-c default_transaction_read_only=on"
+
+          verify_identity() {
+            local label="$1" url="$2" expected_oid="$3" expected_system="$4" observed
+            if [[ ! "$expected_oid" =~ ^[1-9][0-9]{0,9}$ ]] || (( expected_oid > 4294967295 )); then
+              echo "FAIL: $label Preview database OID secret is invalid."
+              return 1
+            fi
+            observed="$(psql "$url" -XAtq -v ON_ERROR_STOP=1 -c "SELECT current_database() || '|' || (SELECT oid::text FROM pg_database WHERE datname=current_database()) || '|' || (SELECT system_identifier::text FROM pg_control_system())")"
+            if [[ "$observed" != "postgres|$expected_oid|$expected_system" ]]; then
+              echo "FAIL: $label Preview identity mismatch; observed identity withheld."
+              return 1
+            fi
+            echo "PASS: $label exact Preview database identity and TLS connection."
+          }
+
+          verify_identity App "$DATABASE_URL" "$HEAVIX_APP_PREVIEW_DATABASE_OID" "$EXPECTED_APP_SYSTEM_IDENTIFIER"
+          verify_identity Store "$STORE_DATABASE_URL" "$HEAVIX_STORE_PREVIEW_DATABASE_OID" "$EXPECTED_STORE_SYSTEM_IDENTIFIER"
+
+          inspect_history() {
+            local label="$1" url="$2"
+            echo "### $label Preview migration history"
+            psql "$url" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT migration_name, started_at, finished_at, rolled_back_at, CASE WHEN finished_at IS NOT NULL AND rolled_back_at IS NULL THEN 'successful' WHEN rolled_back_at IS NOT NULL THEN 'rolled_back' ELSE 'unfinished' END AS state FROM public._prisma_migrations ORDER BY started_at, migration_name"
+            echo "### $label Preview migration counts"
+            psql "$url" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS successful, count(*) FILTER (WHERE finished_at IS NULL AND rolled_back_at IS NULL) AS unfinished, count(*) FILTER (WHERE rolled_back_at IS NOT NULL) AS rolled_back FROM public._prisma_migrations"
+          }
+
+          inspect_history App "$DATABASE_URL"
+          inspect_history Store "$STORE_DATABASE_URL"
+
+          echo "### App Preview schema parity (read-only)"
+          bunx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+          echo "### Store Preview schema parity (read-only)"
+          bunx prisma migrate diff --from-url "$STORE_DATABASE_URL" --to-schema-datamodel prisma/store/schema.prisma --exit-code
+          echo "PASS: paired Preview DB diagnostics completed. No DDL, DML, Prisma migration, seed, or Production connection was invoked."
+
+      - name: Build OpenNext Worker
+        run: |
+          set -euo pipefail
+          ulimit -n 4096 2>/dev/null || true
+          node scripts/patch-next-nft-concurrency.cjs
+          bun run build:cloudflare
+          test -s .open-next/worker.js
+          test -d .open-next/assets
+
+      - name: Validate exact Preview Worker deployment (dry run)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          bunx wrangler deploy --name heavix-preview --dry-run
+
+      - name: Deploy canonical Preview Worker only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          bunx wrangler deploy --name heavix-preview
+
+      - name: Verify canonical Preview and both databases
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://heavix-preview.heavixir.workers.dev"
+          curl --retry 8 --retry-delay 3 --retry-connrefused --max-time 20 -fsS "$base/" -o /dev/null
+          health_code="$(curl -sS --max-time 20 -o "$RUNNER_TEMP/heavix-canonical-preview-health.json" -w '%{http_code}' "$base/api/health" || true)"
+          cat "$RUNNER_TEMP/heavix-canonical-preview-health.json"
+          test "$health_code" = "200"
+          node -e '
+            const fs = require("fs");
+            const h = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            if (h.status !== "ok" || h.checks?.db !== "up" || h.checks?.storeDb !== "up") {
+              throw new Error("Canonical Preview database health gate failed");
+            }
+            console.log("Canonical Preview and both databases are healthy.");
+          ' "$RUNNER_TEMP/heavix-canonical-preview-health.json"
+
+      - name: Install pinned Playwright runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/heavix-playwright"
+          npm install --prefix "$RUNNER_TEMP/heavix-playwright" --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/heavix-playwright/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: Run exact-commit listing wizard Preview acceptance
+        env:
+          PLAYWRIGHT_INSTALL_DIR: ${{ runner.temp }}/heavix-playwright/node_modules
+          HEAVIX_PREVIEW_URL: https://heavix-preview.heavixir.workers.dev
+        run: node .github/scripts/listing-wizard-native-fallback.mjs
+
+      - name: Upload listing wizard Preview acceptance report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: heavix-listing-wizard-preview-acceptance
+          path: artifacts/listing-wizard-native-fallback/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Publish deployment evidence
+        if: always()
+        env:
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+          TARGET_PR: ${{ steps.target.outputs.pr_number }}
+        run: |
+          {
+            echo "## HEAVIX Canonical Preview Deployment"
+            echo
+            echo "- Worker: heavix-preview"
+            echo "- Environment: Preview only"
+            echo "- Pull request: #${TARGET_PR}"
+            echo "- Exact deployed commit: ${TARGET_SHA}"
+            echo "- URL: https://heavix-preview.heavixir.workers.dev"
+            echo "- Production deployment: not invoked"
+            echo "- Preview DB migration diagnostics: read-only only (for migration PRs)"
+            echo "- Database migrations/seeds: not invoked"
+            echo "- Secret values: not changed"
+          } >> "$GITHUB_STEP_SUMMARY"
