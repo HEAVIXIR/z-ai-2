@@ -615,14 +615,17 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 - CI، Cloudflare build proof و SALE browser acceptance روی SHA اولیهٔ بسته PASS شدند. Preview canonical و paired read-only diagnostics هنوز اجرا نشده‌اند؛ skipped معادل PASS نیست.
 - PRهای منبع فوق به‌عنوان `SUPERSEDED / CLOSED — NOT MERGED` بسته شده‌اند. شاخه‌های منبع حذف نشده‌اند و در صورت شکست بستهٔ تلفیقی قابل بازیابی‌اند.
 - PR #718 با 13 فایل تغییرکرده و 24 commit، `closed / not merged` است؛ تمام 13 مسیر آن در #711 و سپس #720 حضور دارند. PR #716 نیز جداگانه Merge نشده؛ اصلاحات fail-closed آن در مسیر #711 و بستهٔ #720 آمده‌اند.
-- #712 عمداً از #720 خارج است؛ CI و browser acceptance آن سبز است، اما inventory فقط‌خواندنی password hash و اندازه‌گیری login CPU/session روی Cloudflare Preview هنوز شرط پذیرش‌اند. تا آن زمان Draft/Blocked باقی بماند.
+- #712 عمداً از #720 خارج است و در 2026-12-17 به‌صورت `CLOSED / NOT MERGED — SOURCE ONLY` تعیین تکلیف شد؛ CI و browser acceptance آن سبز بود، اما inventory فقط‌خواندنی password hash و اندازه‌گیری login CPU/session روی Cloudflare Preview هنوز اجرا نشده‌اند. بنابراین کد PBKDF2 وارد Integration نشده و branch منبع فقط برای provenance نگهداری می‌شود.
 
-### PRهای قدیمی باقی‌مانده — source-only / نیازمند استخراج انتخابی
+### PRهای قدیمی تعیین تکلیف‌شده — CLOSED / NOT MERGED / source-only
 - #605: 9 فایل admin cache/action/export؛ 8 مسیر مستقل از #720 و تداخل در `src/lib/admin/action-engine.ts`. فقط پس از تطبیق روی Integration و تست رفتار cache قابل انتقال است.
 - #668: 24 فایل payment/quota قدیمی؛ شاخه با Integration متعارض است و CI قدیمی شکست داشته. مسیرهای آن نباید wholesale منتقل شوند؛ رفتار quota و featured purchase باید با قرارداد فعلی Integration و lifecycle اتمیک #711/#720 تطبیق داده شود.
 - #612: بخشی از pagination/header cache در #709/#720 جایگزین شده؛ فایل‌های native Step-2 fallback و page-filter باقی‌مانده فقط پس از تست مستقل قابل بررسی‌اند.
 - #439: مدیریت SubscriptionPlan در #710/#720 جایگزین شده؛ seller dashboard/CRM و AI gateway/agent و entitlements خارج از بسته‌اند و باید جداگانه از نظر RBAC، قرارداد API و وابستگی ZAI ممیزی شوند.
 - #376: بستهٔ قدیمی 53 فایلی و divergent؛ بخش auth آن در #712 به‌صورت انتخابی بازسازی شده است. seed، taxonomy، geospatial و workflowهای قدیمی به‌صورت wholesale وارد Integration نشوند؛ فقط نیازهای اثبات‌شده و سازگار جداگانه بررسی شوند.
 - #416: بستهٔ قدیمی bcrypt/auth به‌صورت انتخابی در #712 پوشش داده شده؛ PR بسته‌شده و Merge نشده است.
+
+- در پایان این ممیزی، PRهای #605، #668، #612، #439، #376 و #712 نیز با توضیح source-only بسته شدند؛ هیچ‌کدام Merge نشده‌اند و branchهایشان حذف نشده است. PR #720 تنها PR باز روی base canonical Integration است. تمام residualها در همین بخش ثبت شده‌اند تا پس از پذیرش #720 مستقیماً روی Integration و بدون ایجاد branch/PR جدید بررسی شوند.
+
 - بسته‌شدن هر PR source-only به معنی Merge یا حذف محتوای branch نیست. وضعیت قابلیت فقط وقتی `ACCEPTED IN INTEGRATION` است که commit آن در Integration و تست/Preview لازم ثبت شده باشد.
 
