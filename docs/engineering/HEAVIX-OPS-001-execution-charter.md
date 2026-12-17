@@ -533,3 +533,38 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 5. #702 و #703 را پس از CI دقیق و مرور diff تعیین تکلیف کن؛ migration #703 فقط فایل کد است و اجرای آن مجاز نیست.
 6. پس از پذیرش successorها، PRهای منبع قدیمی با دلیل و لینک جایگزین بسته شوند؛ سپس صف کامل Integration دوباره صفحه‌بندی و ممیزی شود.
 7. بعد از صفرشدن PRهای حل‌نشدهٔ Integration، exact-SHA CI و Preview نهایی، اختلاف Main/Integration و فایل‌های Electron/Mobile اختصاصی Main بررسی شود. Main sync فقط با تأیید صریح انجام می‌شود.
+
+
+## 18. اصلاحیهٔ اجرایی 1.4 — معماری موشن Homepage، 2026-12-17
+
+- PR #706 روی Integration جاری، سه کارت Hero را در هر دو renderer کلاسیک و Cinematic با Holo/Glass کنترل‌شده، highlight موضعی pointer، edge sheen و عمق محدود پیاده می‌کند؛ لینک داخلی باید Next Link باشد.
+- wrapperهای HomepageSectionFrame Server Component باقی می‌مانند و فقط یک HomepageMotionObserver با یک IntersectionObserver تمام سکشن‌ها را مدیریت می‌کند.
+- presetهای rise/soft/clip/depth فقط وقتی animation ذخیره‌شده Admin خالی است اعمال می‌شوند. تنظیمات صریح none/legacy/fade/slide-up/zoom/float اولویت دارند.
+- Exclusive Sale تنها wrapper سکشنی است که ثابت می‌ماند؛ ticker برندها و موشن داخلی اجزای فعلی دست‌نخورده‌اند.
+- SSR محتوا را پیش از hydration قابل مشاهده نگه می‌دارد؛ نبود IntersectionObserver یا prefers-reduced-motion همهٔ سکشن‌ها را visible می‌کند.
+- ساختار، ترتیب، متن، مسیرها، داده‌ها، Header/Footer و منطق Marketplace تغییر نمی‌کنند. هیچ dependency یا سرویس پولی اضافه نمی‌شود.
+- دو فایل مرجع تصویری/ویدئویی که مالک قبلاً معرفی کرده بود در فایل‌های قابل‌دسترسی فعلی پیدا نشدند؛ پیاده‌سازی مطابق spec مکتوب است و ادعای تطبیق دقیق با فایل‌های مفقود نمی‌کند. پس از دسترسی مجدد، tuning تصویری انجام می‌شود.
+- Gate: CI exact-SHA و Preview همان SHA با GitHub Actions و Environment approval؛ Production ممنوع.
+
+## 19. اصلاحیهٔ اجرایی 1.5 — مهاجرت امن رمز عبور برای Worker، 2026-12-17
+
+- مسیرهای API و Server Action ورود قرارداد مشترک دارند: فقط ACTIVE و emailVerified، verify پیش از session، و compare-and-swap روی passwordHash/status/emailVerified برای جلوگیری از overwrite هم‌زمان reset/suspension.
+- هش جدید با WebCrypto PBKDF2-HMAC-SHA256 و 600,000 iterations؛ verification بدون bcrypt در Cloudflare Preview با متغیر صریح HEAVIX_AUTH_ALLOW_LEGACY_BCRYPT=false.
+- اسکریپت inventory فقط read-only است و باید پیش از هر تصمیم دربارهٔ مهاجرت اجرا شود؛ نتیجه تعداد/فرمت hashها را بدون افشای خود hash یا شناسهٔ کاربر ثبت می‌کند.
+- اسکریپت migration فقط Preview را می‌پذیرد؛ هر اجرا (حتی DRY RUN) باید host، database name، OID و PostgreSQL system identifier دقیق را پیش از خواندن User rows تطبیق دهد. --apply علاوه بر این‌ها به backup قابل بازیابی، backup reference و HEAVIX_PASSWORD_MIGRATION_APPROVED=YES نیاز دارد. Production از این اسکریپت صراحتاً خارج است.
+- اسکریپت migration هیچ‌گاه supported bcrypt را به‌عنوان plaintext بازنویسی نمی‌کند؛ حساب‌های bcrypt نیازمند reset password یا مسیر legacy جداگانه با approval هستند. فرمت‌های hash ناشناخته fail-closed می‌شوند.
+- Preview را تا زمانی که inventory نشان دهد حساب‌های موجود با فرمت قابل‌پشتیبانی هستند یا migration/reset امن تأیید شده است، روی نسخه‌ای که legacy bcrypt را رد می‌کند deploy نکنید؛ در غیر این صورت کاربران قدیمی ممکن است نتوانند وارد شوند.
+- Cloudflare Free CPU ceiling باید با تست واقعی Worker/Preview روی exact SHA سنجیده شود؛ تست Node یا Workerd محلی به‌تنهایی اثبات سقف CPU Cloudflare نیست. تا اثبات runtime، Preview deployment BLOCKED است.
+- هیچ inventory یا migration روی DB زنده، password reset واقعی، تغییر session/credential یا Production action در این مرحله انجام نشده است.
+
+## 20. اصلاحیهٔ اجرایی 1.6 — تعیین تکلیف پرداخت و اشتراک، 2026-12-17
+
+- مبلغ one-off ویژه‌سازی آگهی 100,000 تومان ثابت است؛ مالکیت listing و وضعیت مجاز قبل از ایجاد Payment کنترل می‌شود.
+- قیمت، ارز و دورهٔ Subscription فقط از SubscriptionPlan سمت سرور خوانده و در Payment snapshot می‌شوند؛ UI حق تعیین مبلغ ندارد.
+- مسیر MANUAL برای SUBSCRIPTION و FEATURED_LISTING رسید را در Media با visibility=PRIVATE و entityType=PaymentReceipt ذخیره می‌کند؛ خواندن فقط از media read gate و permission=payment.read انجام می‌شود.
+- تأیید/رد رسید فقط از endpoint اختصاصی و با reviewer/reason/audit مجاز است. تغییر Payment.status به PAID و فعال‌سازی entitlement باید در یک تراکنش و فقط پس از APPROVE رخ دهد.
+- Payment یک immutable audit record است؛ Universal Admin Action، generic PATCH و endpoint قدیمی status-only verification غیرفعال‌اند. bulk financial actions خاموش می‌مانند.
+- Refund تا زمان وجود evidence واقعی انتقال وجه و مسیر مستقل reconciliation غیرفعال است.
+- Wallet PR #671 صرفاً spec است؛ wallet ledger، reward ledger، balance mutation و settlement عملیاتی وجود ندارد. هیچ‌گاه از آن به‌عنوان قابلیت تکمیل‌شده یاد نشود.
+- هیچ پرداخت واقعی، تغییر موجودی، refund، seed، migration، DB write، Preview یا Production deploy در این مرحله انجام نشده است. رسیدهای تست فقط روی DB/storage ایزوله CI/Preview مجازند.
+- Gate: CI exact-SHA + browser acceptance + Preview read-only/isolated acceptance؛ اجرای migration یا هر عملیات پولی واقعی نیازمند مجوز جداگانهٔ مالک است.
