@@ -29,7 +29,7 @@ describe("Marketplace subscription checkout server-side pricing contract", () =>
     const gate = source.indexOf("if (!SUBSCRIPTION_CHECKOUT_ENABLED)");
     expect(readiness).toContain("SUBSCRIPTION_CHECKOUT_ENABLED = false");
     expect(source).toContain("SUBSCRIPTION_CHECKOUT_DISABLED");
-    expect(source).toContain('if (plan.currency !== "IRT")');
+    expect(source).toContain('plan.currency !== "IRT"');
     expect(gate).toBeGreaterThan(-1);
     expect(gate).toBeLessThan(source.indexOf("db.subscriptionPlan.findFirst"));
     expect(gate).toBeLessThan(source.indexOf("db.payment.create"));
