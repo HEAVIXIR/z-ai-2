@@ -10,16 +10,19 @@ describe("subscription billing release gate", () => {
     const source = read("src/app/api/admin/payments/route.ts");
     expect(source).toContain('if (type === "SUBSCRIPTION")');
     expect(source).toContain('"SUBSCRIPTION_BILLING_UNAVAILABLE"');
-    expect(source).toContain('["FEATURED_LISTING", "PROMOTION", "LEAD_FEE", "INSPECTION_FEE"]');
+    expect(source).toContain('["PROMOTION", "LEAD_FEE", "INSPECTION_FEE"]');
     expect(source).not.toContain("premiumSubscription.updateMany");
   });
 
-  it("limits legacy subscription settlement to validated manual payments in the direct API", () => {
-    const source = read("src/app/api/payments/[id]/verify/route.ts");
-    expect(source).toContain('status === "PAID" && before.type === "SUBSCRIPTION"');
-    expect(source).toContain('if (before.gateway !== "MANUAL")');
-    expect(source).toContain("Subscription payment snapshot is incomplete.");
-    expect(source).not.toContain("tx.premiumSubscription.updateMany");
+  it("disables legacy status-only settlement and routes manual subscription receipts through evidence review", () => {
+    const legacy = read("src/app/api/payments/[id]/verify/route.ts");
+    const review = read("src/app/api/admin/payments/[id]/review/route.ts");
+    expect(legacy).toContain('code: "MANUAL_PAYMENT_REVIEW_REQUIRED"');
+    expect(legacy).toContain("{ status: 410 }");
+    expect(legacy).not.toContain("premiumSubscription.updateMany");
+    expect(review).toContain('["SUBSCRIPTION", "FEATURED_LISTING"].includes(payment.type)');
+    expect(review).toContain("receiptSubmittedAt: payment.receiptSubmittedAt");
+    expect(review).toContain("tx.premiumSubscription.upsert");
   });
 
   it("keeps the generic admin action engine fail-closed for subscription verification", () => {

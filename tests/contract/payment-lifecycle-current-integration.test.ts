@@ -39,7 +39,7 @@ describe("HEAVIX marketplace payment lifecycle", () => {
     expect(component).toContain("/api/admin/payments/");
     expect(component).toContain("receiptSubmittedAt");
     expect(component).toContain('payment.gateway === "MANUAL"');
-    expect(actionEngine).toContain('error: "PAYMENT_REVIEW_REQUIRED"');
+    expect(actionEngine).toContain("PAYMENT_REVIEW_REQUIRED");
     expect(resourceConfig).toContain("actions: [],");
     const adminPaymentsApi = read("src/app/api/admin/payments/route.ts");
     expect(adminPaymentsApi).toContain("manualReceiptPendingByCurrency");

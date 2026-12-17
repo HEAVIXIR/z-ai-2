@@ -426,6 +426,14 @@ async function runSaleWizardFinalStepsUi(
     const reviewScript = "(() => { const body = document.body?.innerText ?? ''; const title = " + JSON.stringify(input.title) + "; const valid = body.includes(title) && body.includes('تصاویر') && body.includes('1 تصویر'); return { ok: valid, detail: valid ? 'review shows the run-specific title and one uploaded image' : 'review content mismatch; body=' + body.slice(-1200) }; })()";
     const review = await page.evaluate<null, { ok: boolean; detail: string }>(reviewScript, null);
     if (!review.ok) return review;
+    // The optional 7-day campaign opt-in must be present for SALE and remain
+    // unchecked by default; do not silently enroll a seller in the campaign.
+    const campaignOptIn = await page.evaluate<null, { ok: boolean; detail: string }>(
+      '(() => { const checkbox = document.querySelector("#sell-in-7-days-opt-in"); const ok = checkbox instanceof HTMLInputElement && checkbox.type === "checkbox" && !checkbox.disabled && !checkbox.checked; return { ok, detail: ok ? "optional 7-day campaign opt-in is visible and unchecked by default" : "campaign opt-in is missing, disabled, or checked by default" }; })()',
+      null,
+    );
+    if (!campaignOptIn.ok) return campaignOptIn;
+
     // Use a real Chromium click so React's controlled checkbox state updates.
     // Setting DOM.checked and dispatching synthetic events bypasses React's
     // value tracker and leaves termsAccepted=false, keeping Next disabled.
