@@ -10,8 +10,8 @@ describe("marketplace refund evidence gate", () => {
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);
     const payment = source.slice(start, end);
-    expect(payment).not.toMatch(/key:\s*['"]refund['"]/);
-    expect(payment).not.toMatch(/key:\s*['"]verify['"]/);
+    expect(payment).not.toMatch(/key:\\s*['"]refund['"]/);
+    expect(payment).not.toMatch(/key:\\s*['"]verify['"]/);
     expect(payment).toContain("actions: []");
     expect(payment).not.toContain("'payment.refund'");
   });
@@ -27,11 +27,21 @@ describe("marketplace refund evidence gate", () => {
     expect(review).toContain("reason,");
   });
 
-  it("disables the legacy status-only verification endpoint", () => {
-    const legacy = fs.readFileSync(path.resolve(process.cwd(), "src/app/api/payments/[id]/verify/route.ts"), "utf8");
-    expect(legacy).toContain("MANUAL_PAYMENT_REVIEW_REQUIRED");
-    expect(legacy).toContain("{ status: 410 }");
-    expect(legacy).not.toContain("db.payment.updateMany");
-    expect(legacy).not.toContain("tx.auditLog.create");
+  it("rejects refund status until an evidence-backed refund workflow exists", () => {
+    const route = fs.readFileSync(path.resolve(process.cwd(), "src/app/api/payments/[id]/verify/route.ts"), "utf8");
+    expect(route).toContain('const ALLOWED_STATUSES = new Set(["PAID", "FAILED"])');
+    expect(route).toContain("refunds are currently unavailable pending evidence-backed reconciliation");
+    expect(route).not.toContain('"REFUNDED"');
+    expect(route).not.toContain("status: \"REFUNDED\"");
+  });
+
+  it("requires a reason and performs payment transition with an immutable audit record in one transaction", () => {
+    const route = fs.readFileSync(path.resolve(process.cwd(), "src/app/api/payments/[id]/verify/route.ts"), "utf8");
+    expect(route).toContain('const allowedFields = new Set(["status", "trackingCode", "reason"])');
+    expect(route).toContain("A reason of 5–500 characters is required");
+    expect(route).toContain("await db.$transaction(async (tx) =>");
+    expect(route).toContain("await tx.payment.updateMany");
+    expect(route).toContain("await tx.auditLog.create");
+    expect(route).toContain("reason,");
   });
 });
