@@ -9,6 +9,7 @@ import { SUBSCRIPTION_CHECKOUT_DISABLED_MESSAGE, SUBSCRIPTION_CHECKOUT_ENABLED }
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+const MAX_REVIEW_BODY_BYTES = 8 * 1024;
 type Args = { params: Promise<{ id: string }> };
 
 /** Review a seller-submitted receipt. Payment settlement and listing moderation remain separate. */
@@ -19,8 +20,49 @@ export async function POST(req: Request, { params }: Args) {
   if (!checkCsrf(req)) return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
 
   try {
-    const { id } = await params;
-    const body: unknown = await req.json();
+    const contentType = req.headers.get("content-type") ?? "";
+    if (!contentType.toLowerCase().startsWith("application/json")) {
+      return NextResponse.json({ error: "Content-Type must be application/json" }, { status: 415 });
+    }
+
+    const declaredLength = Number(req.headers.get("content-length"));
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_REVIEW_BODY_BYTES) {
+      return NextResponse.json({ error: "Request body is too large" }, { status: 413 });
+    }
+
+    const reader = req.body?.getReader();
+    if (!reader) return NextResponse.json({ error: "Request body is required" }, { status: 400 });
+
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > MAX_REVIEW_BODY_BYTES) {
+          await reader.cancel().catch(() => undefined);
+          return NextResponse.json({ error: "Request body is too large" }, { status: 413 });
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    const bodyBytes = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bodyBytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+
+    let body: unknown;
+    try {
+      body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bodyBytes));
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON request" }, { status: 400 });
+    }
     if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
     const input = body as Record<string, unknown>;
     if (Object.keys(input).some((key) => !["decision", "reason"].includes(key))) return NextResponse.json({ error: "Unknown field" }, { status: 400 });
@@ -30,6 +72,7 @@ export async function POST(req: Request, { params }: Args) {
       return NextResponse.json({ error: "تصمیم یا دلیل بررسی معتبر نیست." }, { status: 400 });
     }
 
+    const { id } = await params;
     const payment = await db.payment.findUnique({ where: { id } });
     if (!payment || !["SUBSCRIPTION", "FEATURED_LISTING"].includes(payment.type) || payment.gateway !== "MANUAL") {
       return NextResponse.json({ error: "پرداخت کارت‌به‌کارت یافت نشد." }, { status: 404 });
@@ -66,7 +109,13 @@ export async function POST(req: Request, { params }: Args) {
     const now = new Date();
     await db.$transaction(async (tx) => {
       const transitioned = await tx.payment.updateMany({
-        where: { id: payment.id, status: "PENDING", gateway: "MANUAL", receiptUrl: payment.receiptUrl },
+        where: {
+          id: payment.id,
+          status: "PENDING",
+          gateway: "MANUAL",
+          receiptUrl: payment.receiptUrl,
+          receiptSubmittedAt: payment.receiptSubmittedAt,
+        },
         data: {
           status: decision === "APPROVE" ? "PAID" : "FAILED",
           paidAt: decision === "APPROVE" ? now : null,

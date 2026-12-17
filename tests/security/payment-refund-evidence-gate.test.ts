@@ -16,15 +16,17 @@ describe("marketplace refund evidence gate", () => {
     expect(payment).not.toContain("'payment.refund'");
   });
 
-  it("documents the evidence requirement", () => {
+  it("documents the evidence requirement and dedicated review path", () => {
     const source = fs.readFileSync(path.resolve(process.cwd(), "src/lib/admin/resources/store-resources.ts"), "utf8");
     const review = fs.readFileSync(path.resolve(process.cwd(), "src/app/api/admin/payments/[id]/review/route.ts"), "utf8");
     expect(source).toContain("immutable audit record");
-    expect(source).toContain("status-only transition");
+    expect(source).toContain("dedicated evidence-review endpoint");
     expect(review).toContain("receiptUrl: payment.receiptUrl");
+    expect(review).toContain("receiptSubmittedAt: payment.receiptSubmittedAt");
     expect(review).toContain("await tx.auditLog.create");
     expect(review).toContain("reason,");
   });
+
   it("disables the legacy status-only verification endpoint", () => {
     const legacy = fs.readFileSync(path.resolve(process.cwd(), "src/app/api/payments/[id]/verify/route.ts"), "utf8");
     expect(legacy).toContain("MANUAL_PAYMENT_REVIEW_REQUIRED");
@@ -32,5 +34,4 @@ describe("marketplace refund evidence gate", () => {
     expect(legacy).not.toContain("db.payment.updateMany");
     expect(legacy).not.toContain("tx.auditLog.create");
   });
-
 });
