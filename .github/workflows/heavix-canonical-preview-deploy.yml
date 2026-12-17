@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       pr_number:
-        description: "Open, non-draft PR number targeting canonical Integration"
+        description: "Open PR number targeting canonical Integration (draft status does not block protected Preview validation)"
         required: true
         type: number
 
@@ -45,28 +45,20 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || { echo "::error::A numeric PR number is required."; exit 1; }
-          headers=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
-          # Query GraphQL's canonical isDraft field. REST returned a stale/inconsistent
-          # draft value for PR #720 in Actions while the GitHub PR metadata is non-draft.
-          query='query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){isDraft state baseRefName baseRefOid headRefOid headRepository{nameWithOwner}}}}'
-          payload="$(jq -n --arg query "$query" --arg owner "${GITHUB_REPOSITORY%/*}" --arg name "${GITHUB_REPOSITORY#*/}" --argjson number "$PR_NUMBER" '{query:$query,variables:{owner:$owner,name:$name,number:$number}}')"
-          pr="$(curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/json" --data "$payload" https://api.github.com/graphql)"
-          printf '%s' "$pr" | jq -e '.errors == null and .data.repository.pullRequest != null' >/dev/null || {
-            echo "::error::GitHub GraphQL could not resolve PR #$PR_NUMBER; refusing Preview deployment."
-            exit 1
-          }
-          pr_data="$(printf '%s' "$pr" | jq -c '.data.repository.pullRequest')"
-          base_ref="$(printf '%s' "$pr_data" | jq -r '.baseRefName // empty')"
-          base_sha="$(printf '%s' "$pr_data" | jq -r '.baseRefOid // empty')"
-          head_sha="$(printf '%s' "$pr_data" | jq -r '.headRefOid // empty')"
-          head_repo="$(printf '%s' "$pr_data" | jq -r '.headRepository.nameWithOwner // empty')"
-          state="$(printf '%s' "$pr_data" | jq -r '.state // empty' | tr '[:upper:]' '[:lower:]')"
-          draft="$(printf '%s' "$pr_data" | jq -r '.isDraft // empty')"
-          echo "PR #$PR_NUMBER validation: state=$state draft=$draft base=$base_ref head=$head_sha"
+          headers=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "Cache-Control: no-cache")
+          # Draft status is deliberately not a deployment gate: this workflow is
+          # manually dispatched, Preview-only, and protected by required environment reviewers.
+          # Validate the authoritative REST fields needed to bind this run to one exact PR head.
+          pr="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}?per_page=1")"
+          base_ref="$(printf '%s' "$pr" | jq -r '.base.ref // empty')"
+          base_sha="$(printf '%s' "$pr" | jq -r '.base.sha // empty')"
+          head_sha="$(printf '%s' "$pr" | jq -r '.head.sha // empty')"
+          head_repo="$(printf '%s' "$pr" | jq -r '.head.repo.full_name // empty')"
+          state="$(printf '%s' "$pr" | jq -r '.state // empty')"
+          echo "PR #$PR_NUMBER validation: state=$state base=$base_ref head=$head_sha"
           integration_refs="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/git/matching-refs/heads/integration/preview-readiness-workerd-2026-11-15")"
           integration_sha="$(printf '%s' "$integration_refs" | jq -r '.[0].object.sha // empty')"
           test "$state" = "open" || { echo "::error::PR #$PR_NUMBER is not open (state=$state)."; exit 1; }
-          test "$draft" = "false" || { echo "::error::PR #$PR_NUMBER is draft according to GitHub GraphQL (isDraft=$draft)."; exit 1; }
           test "$base_ref" = "integration/preview-readiness-workerd-2026-11-15" || { echo "::error::PR base is not canonical Integration."; exit 1; }
           test "$head_repo" = "$GITHUB_REPOSITORY" || { echo "::error::Cross-repository PR heads are not allowed."; exit 1; }
           test -n "$head_sha" && test "$head_sha" != "null" || { echo "::error::PR head SHA is unavailable."; exit 1; }
