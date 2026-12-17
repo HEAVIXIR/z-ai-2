@@ -31,11 +31,13 @@ Choose one representation for plan prices, payment ledger amounts, UI labels, ga
 | Toman canonical | Persist/display Toman | Convert only at gateway adapter boundary; preserve provider-submitted unit/value for reconciliation where required |
 
 Decision record:
-- Canonical unit: **PENDING**
-- Admin input unit and label: **PENDING**
-- Public display unit and label: **PENDING**
-- Gateway conversion contract: **PENDING**
-- Historical Payment-row interpretation/reconciliation: **PENDING**
+- Canonical plan and payment-ledger unit: **TOMAN (IRT)** — approved by product owner on 2026-12-17.
+- Admin input unit and label: **TOMAN (تومان)**.
+- Public display unit and label: **TOMAN (تومان)**; numeric formatting must use locale grouping (three-digit groups) consistently.
+- Gateway request/verification unit: **RIAL (IRR)**. Convert the Toman ledger amount to Rial exactly once at the provider adapter boundary using ×10; e.g. 100,000 Toman → 1,000,000 Rial.
+- Historical Payment-row interpretation/reconciliation: **PENDING**. Do not rewrite old rows or infer their unit from the legacy currency column; reconcile from payment/provider evidence before granting entitlements.
+
+Implementation note (2026-12-17): the Zarinpal adapter now treats `IRT` inputs as Toman and converts them to `IRR` ×10 for provider request and verification. Payment rows continue to store the Toman amount and `IRT`. The subscription checkout release gate remains disabled until D2–D5 and historical-row reconciliation are completed. Featured-listing payment behavior must use the same adapter contract; the provider amount must never be compared directly to the Toman ledger amount.
 
 No automatic 10× conversion is permitted until historical-row semantics and the canonical choice are approved. Reject ambiguous or mixed-unit writes.
 
