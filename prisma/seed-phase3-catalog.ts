@@ -13,6 +13,7 @@ import { db } from "../src/lib/db";
 import { assertPreviewSeedTarget } from "./seed-preview-guard";
 
 async function main() {
+  if (!(await assertPreviewSeedTarget(db, "HEAVIX_PREVIEW_LEGACY_PHASE3_SEED_APPROVED"))) return;
   console.log("=== PHASE 3: CANONICAL CATALOG SEED ===\n");
 
   // ── 1. Canonical Locations (Country → Province → City) ──
