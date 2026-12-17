@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createUserSession } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { verifyPassword } from "@/lib/password";
+import { hashPassword, isLegacyBcryptHash, verifyPassword } from "@/lib/password";
 import { logAudit } from "@/lib/audit";
 import { rateLimit, retryAfterSeconds } from "@/lib/rate-limit";
 import { LOGIN } from "@/lib/rate-limit-presets";
@@ -106,14 +106,37 @@ export async function POST(req: Request) {
 
     if (!user) return fail("کاربر یافت نشد یا رمز نادرست است", 401);
 
-    const passwordValid = await verifyPassword(String(password), user.passwordHash);
-    if (!passwordValid) return fail("کاربر یافت نشد یا رمز نادرست است", 401);
+    const allowLegacyBcrypt = process.env.HEAVIX_AUTH_ALLOW_LEGACY_BCRYPT !== "false";
+    const legacyBcryptHash = isLegacyBcryptHash(user.passwordHash);
+    const passwordValid = await verifyPassword(String(password), user.passwordHash, { allowLegacyBcrypt });
+    if (!passwordValid) return fail("کاربر یافت نشد یا رمز نادرست است؛ در صورت نیاز از بازیابی رمز استفاده کنید.", 401);
 
     if (user.status === "BLOCKED") {
       return fail("حساب کاربری شما مسدود شده است", 403);
     }
     if (!user.emailVerified || user.status !== "ACTIVE") {
       return fail("ابتدا ایمیل خود را با کد ارسال‌شده تأیید کنید.", 403);
+    }
+
+    // Migrate a permitted legacy bcrypt credential only after successful
+    // verification. Compare-and-swap prevents a concurrent reset/suspension
+    // from being overwritten by a login using a stale password hash.
+    const migratedPasswordHash =
+      legacyBcryptHash && allowLegacyBcrypt ? await hashPassword(String(password)) : undefined;
+    const loginWrite = await db.user.updateMany({
+      where: {
+        id: user.id,
+        passwordHash: user.passwordHash,
+        status: "ACTIVE",
+        emailVerified: true,
+      },
+      data: {
+        lastLoginAt: new Date(),
+        ...(migratedPasswordHash ? { passwordHash: migratedPasswordHash } : {}),
+      },
+    });
+    if (loginWrite.count !== 1) {
+      return fail("کاربر یافت نشد یا رمز نادرست است", 401);
     }
 
     // Resolve canonical RBAC roles in the initial user lookup. This avoids
@@ -140,10 +163,13 @@ export async function POST(req: Request) {
 
       const previousRole = user.role;
       await db.$transaction(async (tx) => {
-        await tx.user.update({
-          where: { id: user.id },
+        const activeOwner = await tx.user.updateMany({
+          where: { id: user.id, status: "ACTIVE", emailVerified: true },
           data: { role: "ADMIN" },
         });
+        if (activeOwner.count !== 1) {
+          throw new Error("Owner account is no longer active; Preview bootstrap denied.");
+        }
 
         // Delete the replaceable default roles directly; avoid a read-before-delete
         // round trip while keeping custom roles untouched.
@@ -175,10 +201,6 @@ export async function POST(req: Request) {
       });
     }
 
-    await db.user.update({
-      where: { id: user.id },
-      data: { lastLoginAt: new Date() },
-    });
     await createUserSession(user.id);
 
     const admin = roles.includes("ADMIN");

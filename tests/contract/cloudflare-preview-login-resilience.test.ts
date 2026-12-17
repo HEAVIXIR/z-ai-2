@@ -27,4 +27,15 @@ describe("Cloudflare Integration Preview login resilience", () => {
     expect(config.match(/"redact_query_string": true/g) ?? []).toHaveLength(2);
   });
 
+
+  it("keeps the Worker on the Free-plan CPU ceiling and disables legacy bcrypt in that runtime", () => {
+    const config = read("wrangler.jsonc");
+    expect(config).not.toContain('"limits"');
+    expect(config).toContain('"HEAVIX_AUTH_ALLOW_LEGACY_BCRYPT": "false"');
+    expect(config).toContain('"HEAVIX_PREVIEW_ORIGIN": "https://heavix-preview.heavixir.workers.dev"');
+    const password = read("src/lib/password.ts");
+    expect(password).toContain('crypto.subtle.deriveBits');
+    expect(password).toContain('iterations: PBKDF2_ITERATIONS');
+    expect(password).toContain('process.env.HEAVIX_AUTH_ALLOW_LEGACY_BCRYPT !== "false"');
+  });
 });

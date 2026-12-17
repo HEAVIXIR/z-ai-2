@@ -20,6 +20,7 @@ vi.mock("@/lib/db", () => ({
     user: {
       findFirst: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
     },
     role: {
       findUnique: vi.fn(),
@@ -35,6 +36,8 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 vi.mock("@/lib/password", () => ({
+  hashPassword: vi.fn(),
+  isLegacyBcryptHash: vi.fn(() => false),
   verifyPassword: vi.fn(),
 }));
 
@@ -68,7 +71,7 @@ vi.mock("@/lib/csrf", () => ({
 // Import after mocks are set up.
 const { POST } = await import("@/app/api/auth/login/route");
 const { db } = await import("@/lib/db");
-const { verifyPassword } = await import("@/lib/password");
+const { hashPassword, verifyPassword } = await import("@/lib/password");
 const { checkCsrf } = await import("@/lib/csrf");
 
 function makeFormRequest(identifier: string, password: string): Request {
@@ -100,7 +103,7 @@ function makeJsonRequest(payload: Record<string, unknown>): Request {
 
 const MOCK_USER = {
   id: "user-1",
-  passwordHash: "$2a$10$mockhash",
+  passwordHash: "pbkdf2$sha256$600000$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
   status: "ACTIVE",
   emailVerified: true,
   email: "test@heavixir.preview",
@@ -116,10 +119,15 @@ const MOCK_USER = {
 describe("login POST handler — behavioral test with mocked deps", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // These tests cover ordinary buyers, not the environment-specific Preview owner bootstrap.
+    process.env.HEAVIX_ENV = "test";
+    process.env.HEAVIX_AUTH_ALLOW_LEGACY_BCRYPT = "false";
     csrfPass = true;
     (db.user.findFirst as any).mockResolvedValue(null);
     (verifyPassword as any).mockResolvedValue(false);
+    (hashPassword as any).mockResolvedValue("pbkdf2$sha256$600000$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
     (db.user.update as any).mockResolvedValue(MOCK_USER);
+    (db.user.updateMany as any).mockResolvedValue({ count: 1 });
   });
 
   // ── Form-encoded (no-JS) flow ──
@@ -130,6 +138,7 @@ describe("login POST handler — behavioral test with mocked deps", () => {
 
     const req = makeFormRequest("09120000001", "ValidPass123");
     const res = await POST(req);
+    expect(hashPassword).not.toHaveBeenCalled();
 
     expect(res.status).toBe(303);
     expect(res.headers.get("Location")).toContain("/dashboard");
@@ -183,6 +192,7 @@ describe("login POST handler — behavioral test with mocked deps", () => {
     const req = makeJsonRequest({ mobile: "09120000001", password: "ValidPass123" });
     const res = await POST(req);
     const body = await res.json();
+    expect(hashPassword).not.toHaveBeenCalled();
 
     expect(res.status).toBe(200);
     expect(body.ok).toBe(true);
