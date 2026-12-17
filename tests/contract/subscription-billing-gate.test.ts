@@ -18,6 +18,8 @@ describe("subscription billing release gate", () => {
     const source = read("src/app/api/payments/[id]/verify/route.ts");
     expect(source).toContain('status === "PAID" && before.type === "SUBSCRIPTION"');
     expect(source).toContain('if (before.gateway !== "MANUAL")');
+    expect(source).toContain("SUBSCRIPTION_CHECKOUT_ENABLED");
+    expect(source).toContain("SUBSCRIPTION_CHECKOUT_DISABLED_MESSAGE");
     expect(source).toContain("Subscription payment snapshot is incomplete.");
     expect(source).not.toContain("tx.premiumSubscription.updateMany");
   });
