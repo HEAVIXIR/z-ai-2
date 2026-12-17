@@ -1,14 +1,19 @@
 -- Additive monthly listing quota ledger and one-calendar-month featured expiry.
 -- Usage rows intentionally survive listing deletion so deleting an ad cannot refund quota.
+-- IF NOT EXISTS is intentional: an earlier Preview-only preflight may have applied
+-- this additive schema before Prisma recorded the migration. Keep this migration
+-- safe to reconcile on that Preview while preserving all existing data.
 
 ALTER TABLE "SubscriptionPlan"
-  ADD COLUMN "monthlyOrdinaryListings" INTEGER NOT NULL DEFAULT 0;
+  ADD COLUMN IF NOT EXISTS "monthlyOrdinaryListings" INTEGER NOT NULL DEFAULT 0;
 
 ALTER TABLE "Listing"
-  ADD COLUMN "featuredUntil" TIMESTAMP(3),
-  ADD COLUMN "featuredSource" TEXT NOT NULL DEFAULT 'NONE';
+  ADD COLUMN IF NOT EXISTS "featuredUntil" TIMESTAMP(3);
 
-CREATE TABLE "ListingQuotaUsage" (
+ALTER TABLE "Listing"
+  ADD COLUMN IF NOT EXISTS "featuredSource" TEXT NOT NULL DEFAULT 'NONE';
+
+CREATE TABLE IF NOT EXISTS "ListingQuotaUsage" (
   "id" TEXT NOT NULL,
   "sellerId" TEXT NOT NULL,
   "listingId" TEXT,
@@ -18,10 +23,10 @@ CREATE TABLE "ListingQuotaUsage" (
   CONSTRAINT "ListingQuotaUsage_pkey" PRIMARY KEY ("id")
 );
 
-CREATE INDEX "ListingQuotaUsage_sellerId_periodStart_quotaType_idx"
+CREATE INDEX IF NOT EXISTS "ListingQuotaUsage_sellerId_periodStart_quotaType_idx"
   ON "ListingQuotaUsage"("sellerId", "periodStart", "quotaType");
 
-CREATE INDEX "ListingQuotaUsage_listingId_idx"
+CREATE INDEX IF NOT EXISTS "ListingQuotaUsage_listingId_idx"
   ON "ListingQuotaUsage"("listingId");
 
 -- Apply the agreed quotas to existing standard plans without changing
