@@ -50,8 +50,9 @@ describe("Marketplace subscription checkout server-side pricing contract", () =>
 
   it("keeps plan prices public but exposes only active plan catalogue fields", () => {
     const catalogue = read("src/app/api/subscription-plans/route.ts");
-    expect(catalogue).toContain('where: { active: true }');
+    expect(catalogue).toContain('where: { active: true, currency: "IRT" }');
     expect(catalogue).toContain("priceMonthly");
     expect(catalogue).toContain("priceYearly");
+    expect(catalogue).toContain("currency: plan.currency");
   });
 });

@@ -29,8 +29,6 @@ export async function GET(req: Request) {
     if (!payment || !["SUBSCRIPTION", "FEATURED_LISTING"].includes(payment.type) || payment.providerReference !== authority ||
       !["ZARINPAL", "MOCK"].includes(payment.gateway ?? "")) return fail();
     if (payment.status === "PAID") return success();
-    // Subscription checkout remains gated; one-time listing promotion is a
-    // separate product and does not depend on account subscription release.
     if (payment.status !== "PENDING") return fail();
     if (payment.gateway === "MOCK" && !isMock) return fail();
     if (payment.gateway !== "MOCK" && isMock) return fail();
@@ -91,12 +89,14 @@ export async function GET(req: Request) {
     const plan = await db.subscriptionPlan.findUnique({ where: { id: planId } });
     const expectedAmount = period === "YEARLY" ? plan?.priceYearly : plan?.priceMonthly;
     if (
-      !plan?.active ||
-      expectedAmount === null || expectedAmount === undefined ||
+      !plan ||
+      !plan.active ||
+      plan.currency !== "IRT" ||
+      expectedAmount === null ||
+      expectedAmount === undefined ||
       expectedAmount <= 0n ||
       payment.amount !== expectedAmount ||
       payment.currency !== "IRT" ||
-      plan.currency !== "IRT" ||
       payment.planCode !== plan.code ||
       payment.billingPeriod !== period
     ) return fail();
