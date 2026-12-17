@@ -216,3 +216,18 @@ The listing quota API and create route now return a stable `503` code when the
 known quota schema migration is absent. The wizard no longer silently treats a
 quota lookup failure as permission to continue an ordinary supply listing.
 Demand-only WANTED and SERVICE_REQUEST flows skip the supply quota lookup.
+
+
+## 2026-12-17 independent gate reconciliation
+
+The open decision in Issue #271 remains unresolved. A fresh source audit found that the Integration implementation had drifted from this register: `SUBSCRIPTION_CHECKOUT_ENABLED` was set to `true`, the public catalogue relabelled every plan as IRT, and online checkout accepted legacy `IRR` plan rows without a verified unit conversion. This contradicted the explicit fail-closed release gate above.
+
+The corrective Integration change restores `SUBSCRIPTION_CHECKOUT_ENABLED = false` and adds defense-in-depth:
+
+- Public catalogue exposes only active plans whose stored currency is canonical `IRT`; it does not relabel legacy `IRR` rows.
+- Online checkout rejects any plan whose stored currency is not `IRT`.
+- Provider callback checks active plan, stored currency, exact server-owned amount, plan code, and billing period before verification/activation. Existing valid pending IRT payments may still complete through provider verification.
+- The privileged manual verification endpoint cannot transition a subscription payment to `PAID` while the release gate is disabled.
+- Manual receipt submission may remain available for evidence collection, but approval/activation remains blocked while the gate is disabled.
+
+No product/financial decision is inferred. No database migration, seed, live payment, production deployment, or secret change was performed. Re-enabling checkout still requires explicit resolution of Issue #271, including canonical unit, immutable purchase/entitlement snapshot, billing term and renewal semantics, provider verification, and concurrency/idempotency evidence.

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const plans = await db.subscriptionPlan.findMany({
-      where: { active: true },
+      where: { active: true, currency: "IRT" },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       select: {
         id: true,
@@ -33,7 +33,7 @@ export async function GET() {
       checkoutEnabled: SUBSCRIPTION_CHECKOUT_ENABLED,
       plans: plans.map((plan) => ({
         ...plan,
-        currency: "IRT",
+        currency: plan.currency,
         priceMonthly: plan.priceMonthly.toString(),
         priceYearly: plan.priceYearly?.toString() ?? null,
       })),

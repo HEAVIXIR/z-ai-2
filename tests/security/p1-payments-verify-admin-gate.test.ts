@@ -182,7 +182,7 @@ describe("POST /api/payments/[id]/verify", () => {
     mockCurrentUser = { id: "admin-1" };
     mocks.findPayment.mockResolvedValue({ id: "p1", status: "PENDING", amount: 1000n, type: "SUBSCRIPTION", subscriptionId: "sub-1", userId: "seller-1", paidAt: null });
     const res = await POST(makeReq({ status: "PAID", reason: "reviewed bank evidence" }), ARGS);
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(503);
     expect(mocks.updatePaymentMany).not.toHaveBeenCalled();
     expect(mocks.updateSubscriptionMany).not.toHaveBeenCalled();
     expect(mocks.createAudit).not.toHaveBeenCalled();

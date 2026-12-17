@@ -17,6 +17,7 @@ const MAX_REASON_LENGTH = 500;
 
 class PaymentNotFoundError extends Error {}
 class PaymentStateConflictError extends Error {}
+class SubscriptionCheckoutDisabledError extends Error {}
 
 /**
  * POST /api/payments/[id]/verify
@@ -114,7 +115,7 @@ export async function POST(
       const before = await tx.payment.findUnique({ where: { id } });
       if (!before) throw new PaymentNotFoundError("Payment not found");
       if (status === "PAID" && before.type === "SUBSCRIPTION" && !SUBSCRIPTION_CHECKOUT_ENABLED) {
-        throw new PaymentStateConflictError(SUBSCRIPTION_CHECKOUT_DISABLED_MESSAGE);
+        throw new SubscriptionCheckoutDisabledError(SUBSCRIPTION_CHECKOUT_DISABLED_MESSAGE);
       }
       if (before.status !== "PENDING") {
         throw new PaymentStateConflictError(
@@ -254,6 +255,9 @@ export async function POST(
   } catch (err: unknown) {
     if (err instanceof PaymentNotFoundError) {
       return NextResponse.json({ error: err.message }, { status: 404 });
+    }
+    if (err instanceof SubscriptionCheckoutDisabledError) {
+      return NextResponse.json({ error: err.message, code: "SUBSCRIPTION_CHECKOUT_DISABLED" }, { status: 503 });
     }
     if (err instanceof PaymentStateConflictError) {
       return NextResponse.json({ error: err.message }, { status: 409 });
