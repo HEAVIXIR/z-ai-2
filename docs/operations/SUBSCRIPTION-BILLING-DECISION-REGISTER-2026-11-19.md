@@ -39,7 +39,7 @@ Decision record:
 
 Implementation note (2026-12-17): the Zarinpal adapter now treats `IRT` inputs as Toman and converts them to `IRR` ×10 for provider request and verification. Payment rows continue to store the Toman amount and `IRT`. The subscription checkout release gate remains disabled until D2–D5 and historical-row reconciliation are completed. Featured-listing payment behavior must use the same adapter contract; the provider amount must never be compared directly to the Toman ledger amount.
 
-No automatic 10× conversion is permitted until historical-row semantics and the canonical choice are approved. Reject ambiguous or mixed-unit writes.
+No automatic 10× conversion is permitted for historical rows with ambiguous semantics. New rows explicitly marked IRT are Toman ledger values and are converted only at the gateway boundary. Reject ambiguous or mixed-unit writes.
 
 ## 3. D2 — Immutable purchase snapshot
 
