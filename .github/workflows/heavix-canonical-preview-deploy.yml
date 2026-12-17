@@ -104,6 +104,7 @@ jobs:
           }
 
       - name: Wait for exact-PR-head CI and required jobs to pass
+        id: exact_ci
         env:
           GH_TOKEN: ${{ github.token }}
           CI_WORKFLOW_FILE: ci.yml
@@ -158,10 +159,8 @@ jobs:
           done
 
           changed_files="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100")"
-          if printf '%s' "$changed_files" | jq -e 'any(.[]; .filename | startswith("prisma/migrations/"))' >/dev/null; then
-            migration_conclusion="$(printf '%s' "$jobs" | jq -r '[.jobs[] | select(.name == "Preview read-only paired migration diagnostics")] | last | .conclusion // empty')"
-            test "$migration_conclusion" = "success" || { echo "::error::This PR changes migrations, but Preview read-only paired migration diagnostics concluded '${migration_conclusion:-missing}'."; exit 1; }
-          fi
+          has_migrations="$(printf '%s' "$changed_files" | jq -r 'any(.[]; .filename | startswith("prisma/migrations/"))')"
+          echo "has_migrations=$has_migrations" >> "$GITHUB_OUTPUT"
           echo "Exact PR head and all required CI jobs passed. No migration is executed by this workflow."
 
       - name: Set up Bun
@@ -184,6 +183,60 @@ jobs:
         run: |
           bunx prisma generate --schema=prisma/schema.prisma
           bunx prisma generate --schema=prisma/store/schema.prisma
+
+      - name: Read-only paired Preview migration diagnostics
+        if: steps.exact_ci.outputs.has_migrations == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
+          STORE_DATABASE_URL: ${{ secrets.STORE_PREVIEW_DATABASE_URL }}
+          HEAVIX_APP_PREVIEW_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
+          HEAVIX_STORE_PREVIEW_DATABASE_OID: ${{ secrets.HEAVIX_STORE_PREVIEW_DATABASE_OID }}
+          EXPECTED_APP_SYSTEM_IDENTIFIER: "7701427422680793119"
+          EXPECTED_STORE_SYSTEM_IDENTIFIER: "7701425043360235551"
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$DATABASE_URL" || { echo "::error::MAIN_PREVIEW_DATABASE_URL is missing."; exit 1; }
+          test -n "$STORE_DATABASE_URL" || { echo "::error::STORE_PREVIEW_DATABASE_URL is missing."; exit 1; }
+          test "$DATABASE_URL" != "$STORE_DATABASE_URL" || { echo "::error::App and Store Preview URLs must be distinct."; exit 1; }
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+          export PGSSLMODE=verify-full
+          export PGOPTIONS="-c default_transaction_read_only=on"
+
+          verify_identity() {
+            local label="$1" url="$2" expected_oid="$3" expected_system="$4" observed
+            if [[ ! "$expected_oid" =~ ^[1-9][0-9]{0,9}$ ]] || (( expected_oid > 4294967295 )); then
+              echo "FAIL: $label Preview database OID secret is invalid."
+              return 1
+            fi
+            observed="$(psql "$url" -XAtq -v ON_ERROR_STOP=1 -c "SELECT current_database() || '|' || (SELECT oid::text FROM pg_database WHERE datname=current_database()) || '|' || (SELECT system_identifier::text FROM pg_control_system())")"
+            if [[ "$observed" != "postgres|$expected_oid|$expected_system" ]]; then
+              echo "FAIL: $label Preview identity mismatch; observed identity withheld."
+              return 1
+            fi
+            echo "PASS: $label exact Preview database identity and TLS connection."
+          }
+
+          verify_identity App "$DATABASE_URL" "$HEAVIX_APP_PREVIEW_DATABASE_OID" "$EXPECTED_APP_SYSTEM_IDENTIFIER"
+          verify_identity Store "$STORE_DATABASE_URL" "$HEAVIX_STORE_PREVIEW_DATABASE_OID" "$EXPECTED_STORE_SYSTEM_IDENTIFIER"
+
+          inspect_history() {
+            local label="$1" url="$2"
+            echo "### $label Preview migration history"
+            psql "$url" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT migration_name, started_at, finished_at, rolled_back_at, CASE WHEN finished_at IS NOT NULL AND rolled_back_at IS NULL THEN 'successful' WHEN rolled_back_at IS NOT NULL THEN 'rolled_back' ELSE 'unfinished' END AS state FROM public._prisma_migrations ORDER BY started_at, migration_name"
+            echo "### $label Preview migration counts"
+            psql "$url" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL) AS successful, count(*) FILTER (WHERE finished_at IS NULL AND rolled_back_at IS NULL) AS unfinished, count(*) FILTER (WHERE rolled_back_at IS NOT NULL) AS rolled_back FROM public._prisma_migrations"
+          }
+
+          inspect_history App "$DATABASE_URL"
+          inspect_history Store "$STORE_DATABASE_URL"
+
+          echo "### App Preview schema parity (read-only)"
+          bunx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+          echo "### Store Preview schema parity (read-only)"
+          bunx prisma migrate diff --from-url "$STORE_DATABASE_URL" --to-schema-datamodel prisma/store/schema.prisma --exit-code
+          echo "PASS: paired Preview DB diagnostics completed. No DDL, DML, Prisma migration, seed, or Production connection was invoked."
 
       - name: Build OpenNext Worker
         run: |
@@ -264,6 +317,7 @@ jobs:
             echo "- Exact deployed commit: ${TARGET_SHA}"
             echo "- URL: https://heavix-preview.heavixir.workers.dev"
             echo "- Production deployment: not invoked"
+            echo "- Preview DB migration diagnostics: read-only only (for migration PRs)"
             echo "- Database migrations/seeds: not invoked"
             echo "- Secret values: not changed"
           } >> "$GITHUB_STEP_SUMMARY"
