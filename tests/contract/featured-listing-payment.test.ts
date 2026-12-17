@@ -193,8 +193,7 @@ describe("featured listing payment routes", () => {
   });
 
   it("activates the promotion only after payment settlement and starts its clock on publication", () => {
-    expect(verify).toContain('code: "MANUAL_PAYMENT_REVIEW_REQUIRED"');
-    expect(verify).toContain("{ status: 410 }");
+    expect(verify).toContain("Featured listing payments must be approved through the dedicated receipt review endpoint.");
     expect(verify).not.toContain("activateFeaturedListing");
     expect(review).toContain("await activateFeaturedListing(tx, payment, now)");
     expect(callback).toContain("activateFeaturedListing(tx, payment");

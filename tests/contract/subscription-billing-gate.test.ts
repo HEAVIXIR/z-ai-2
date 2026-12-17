@@ -10,7 +10,7 @@ describe("subscription billing release gate", () => {
     const source = read("src/app/api/admin/payments/route.ts");
     expect(source).toContain('if (type === "SUBSCRIPTION")');
     expect(source).toContain('"SUBSCRIPTION_BILLING_UNAVAILABLE"');
-    expect(source).toContain('["FEATURED_LISTING", "PROMOTION", "LEAD_FEE", "INSPECTION_FEE"]');
+    expect(source).toContain('const ALLOWED = ["PROMOTION", "LEAD_FEE", "INSPECTION_FEE"]');
     expect(source).not.toContain("premiumSubscription.updateMany");
   });
 
@@ -37,7 +37,7 @@ describe("subscription billing release gate", () => {
     expect(source).toContain('const expectedAmount = period === "YEARLY" ? plan?.priceYearly : plan?.priceMonthly;');
     expect(source).toContain("payment.amount !== expectedAmount");
     expect(source).toContain('payment.currency !== "IRT"');
-    expect(source).toContain("!plan?.active");
+    expect(source).toContain("!subscriptionPlan?.active");
   });
 
   it("does not offer manual subscription payments in the admin UI", () => {

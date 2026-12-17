@@ -12,7 +12,7 @@ export default async function PlansPage() {
   const quotaExempt = user ? await isAdmin(user.id) : false;
   const [plans, settings, subscription] = await Promise.all([
     db.subscriptionPlan.findMany({
-      where: { active: true },
+      where: { active: true, currency: "IRT" },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       select: {
         id: true,

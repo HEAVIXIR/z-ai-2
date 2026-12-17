@@ -58,7 +58,7 @@ export async function POST(req: Request) {
     }
 
     const [plan, settings, listing] = await Promise.all([
-      db.subscriptionPlan.findFirst({ where: { code: planCode, active: true } }),
+      db.subscriptionPlan.findFirst({ where: { code: planCode, active: true, currency: "IRT" } }),
       db.siteSettings.findUnique({ where: { id: "main" }, select: { zarinpalEnabled: true, zarinpalMerchantIdEncrypted: true } }),
       listingId ? db.listing.findFirst({ where: { id: listingId, sellerId: user.id }, select: { id: true } }) : Promise.resolve(null),
     ]);

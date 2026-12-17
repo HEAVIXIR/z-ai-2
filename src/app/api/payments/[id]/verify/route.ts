@@ -4,7 +4,6 @@ import { getCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/lib/authorization";
 import { checkCsrf } from "@/lib/csrf";
 import { trackError } from "@/lib/error-tracking";
-import { activateFeaturedListing } from "@/lib/featured-listing-payment";
 import { addSubscriptionPeriod } from "@/lib/subscription-period";
 import { SUBSCRIPTION_CHECKOUT_DISABLED_MESSAGE, SUBSCRIPTION_CHECKOUT_ENABLED } from "@/lib/subscription-billing-readiness";
 
@@ -122,9 +121,9 @@ export async function POST(
           `Payment cannot transition from ${before.status}; only PENDING is eligible`,
         );
       }
-      if (before.type === "FEATURED_LISTING" && before.gateway !== "MANUAL") {
+      if (before.type === "FEATURED_LISTING") {
         throw new PaymentStateConflictError(
-          "Only card-transfer featured listing payments can be manually reconciled.",
+          "Featured listing payments must be approved through the dedicated receipt review endpoint.",
         );
       }
 
@@ -166,10 +165,6 @@ export async function POST(
       });
       if (transition.count !== 1) {
         throw new PaymentStateConflictError("Payment was changed by another request");
-      }
-
-      if (status === "PAID" && before.type === "FEATURED_LISTING") {
-        await activateFeaturedListing(tx, before, paidAt ?? new Date());
       }
 
       if (status === "PAID" && before.type === "SUBSCRIPTION" && subscriptionPlan && subscriptionPeriod) {

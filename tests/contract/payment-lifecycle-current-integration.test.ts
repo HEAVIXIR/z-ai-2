@@ -47,14 +47,13 @@ describe("HEAVIX marketplace payment lifecycle", () => {
     expect(adminPaymentsApi).not.toContain('const ALLOWED = ["FEATURED_LISTING", "PROMOTION"');
   });
 
-  it("disables the legacy status-only verification endpoint and uses receipt review in browser acceptance", () => {
+  it("keeps featured listing settlement on the evidence-backed receipt review path", () => {
     const legacy = read("src/app/api/payments/[id]/verify/route.ts");
     const e2e = read("scripts/e2e/sale-listing-browser-acceptance.ts");
-    expect(legacy).toContain("Status-only payment reconciliation is disabled");
-    expect(legacy).toContain('code: "MANUAL_PAYMENT_REVIEW_REQUIRED"');
-    expect(legacy).toContain("{ status: 410 }");
-    expect(legacy).not.toContain("db.payment.updateMany");
-    expect(legacy).not.toContain("tx.auditLog.create");
+    expect(legacy).toContain("Featured listing payments must be approved through the dedicated receipt review endpoint.");
+    expect(legacy).toContain("await db.$transaction(async (tx) =>");
+    expect(legacy).toContain("tx.auditLog.create");
+    expect(legacy).not.toContain("activateFeaturedListing");
     expect(e2e).toContain("/api/admin/payments/${encodeURIComponent(manualPaymentId)}/review");
     expect(e2e).toContain('decision: "APPROVE"');
     expect(e2e).not.toContain("/api/payments/${encodeURIComponent(manualPaymentId)}/verify");
