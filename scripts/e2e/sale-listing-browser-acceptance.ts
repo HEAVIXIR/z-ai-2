@@ -398,7 +398,7 @@ async function runSaleWizardFinalStepsUi(
 
     const step6 = await waitForText("جزئیات آگهی");
     if (!step6.ok) return step6;
-    const priceScript = "(() => { const price = Array.from(document.querySelectorAll('input')).find(item => item.placeholder === 'مثلاً: 8500000000'); if (!price) return false; const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set; setter?.call(price, '8500000000'); price.dispatchEvent(new Event('input', { bubbles: true })); price.dispatchEvent(new Event('change', { bubbles: true })); return true; })()";
+    const priceScript = "(() => { const price = document.querySelector('input[aria-label=\"قیمت به تومان\"]'); if (!price) return false; const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set; setter?.call(price, '8500000000'); price.dispatchEvent(new Event('input', { bubbles: true })); price.dispatchEvent(new Event('change', { bubbles: true })); return true; })()";
     const priceReady = await page.evaluate<null, boolean>(priceScript, null);
     if (!priceReady) return { ok: false, detail: "SALE price input was not found in Step 6" };
 
