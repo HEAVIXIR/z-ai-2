@@ -32,7 +32,6 @@ export async function GET(req: Request) {
     if (payment.status === "PAID") return success();
     // Subscription checkout remains gated; one-time listing promotion is a
     // separate product and does not depend on account subscription release.
-    if (payment.type === "SUBSCRIPTION" && !SUBSCRIPTION_CHECKOUT_ENABLED) return fail();
     if (payment.status !== "PENDING") return fail();
     if (payment.gateway === "MOCK" && !isMock) return fail();
     if (payment.gateway !== "MOCK" && isMock) return fail();
