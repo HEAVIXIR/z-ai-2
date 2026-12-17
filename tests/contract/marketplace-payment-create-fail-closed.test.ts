@@ -20,6 +20,7 @@ describe("Marketplace subscription checkout server-side pricing contract", () =>
     expect(source).not.toContain("body.amount");
     expect(source).not.toContain("input.amount");
     expect(source).not.toContain("parseBig(body.amount)");
+    expect(source).toContain("amount > BigInt(Math.floor(Number.MAX_SAFE_INTEGER / 10))");
   });
 
   it("fails closed before creating a payment until the billing contract is approved", () => {
@@ -27,7 +28,7 @@ describe("Marketplace subscription checkout server-side pricing contract", () =>
     const source = read("src/app/api/payments/create/route.ts");
     const catalogue = read("src/app/api/subscription-plans/route.ts");
     const gate = source.indexOf("if (!SUBSCRIPTION_CHECKOUT_ENABLED)");
-    expect(readiness).toContain("SUBSCRIPTION_CHECKOUT_ENABLED = true");
+    expect(readiness).toContain("SUBSCRIPTION_CHECKOUT_ENABLED = false");
     expect(source).toContain("SUBSCRIPTION_CHECKOUT_DISABLED");
     expect(gate).toBeGreaterThan(-1);
     expect(gate).toBeLessThan(source.indexOf("db.subscriptionPlan.findFirst"));
