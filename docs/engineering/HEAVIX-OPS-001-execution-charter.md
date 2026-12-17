@@ -568,3 +568,15 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 - Wallet PR #671 صرفاً spec است؛ wallet ledger، reward ledger، balance mutation و settlement عملیاتی وجود ندارد. هیچ‌گاه از آن به‌عنوان قابلیت تکمیل‌شده یاد نشود.
 - هیچ پرداخت واقعی، تغییر موجودی، refund، seed، migration، DB write، Preview یا Production deploy در این مرحله انجام نشده است. رسیدهای تست فقط روی DB/storage ایزوله CI/Preview مجازند.
 - Gate: CI exact-SHA + browser acceptance + Preview read-only/isolated acceptance؛ اجرای migration یا هر عملیات پولی واقعی نیازمند مجوز جداگانهٔ مالک است.
+
+
+## 21. اصلاحیهٔ اجرایی — موشن حرفه‌ای Homepage، 2026-12-17
+
+- دامنهٔ مجاز: ارتقای موشن سه کارت Hero و موشن ورود/تعامل سکشن‌های Homepage؛ بدون تغییر ساختار، متن، ترتیب، مسیرها، داده‌ها، Header، Footer یا منطق Marketplace.
+- سه کارت Hero از زبان بصری Holo/Glass صنعتی استفاده می‌کنند: انعکاس کنترل‌شده، edge highlight، عمق ظریف و تعامل Hover/Focus؛ بدون Glow اغراق‌آمیز یا حرکت دائمی سنگین.
+- سکشن‌ها presetهای Reveal متفاوت و غیرتکراری دارند؛ تنظیمات صریح Admin برای none/legacy و موشن‌های ذخیره‌شده اولویت دارند.
+- prefers-reduced-motion، fallback در نبود IntersectionObserver، SSR و نمایش محتوا پیش از hydration الزامی‌اند.
+- ticker برندها و FadeSlideUp فروش ویژه به‌عنوان موشن‌های موجود حفظ می‌شوند؛ هویت سکشن ثابت مورد اشارهٔ مالک هنوز با قطعیت مشخص نشده است.
+- دو مرجع تصویری/ویدئویی معرفی‌شده در فایل‌های قابل‌دسترسی این ممیزی نبودند؛ implementation مطابق spec مکتوب است و ادعای تطبیق دقیق با فایل‌های مفقود نمی‌کند.
+- هیچ وابستگی پولی، سرویس بیرونی یا کتابخانهٔ جدید اضافه نشده است.
+- Gate: CI کامل روی SHA دقیق و Preview همان SHA از مسیر GitHub Actions. هیچ Production deploy، migration یا تغییر دادهٔ زنده مجاز نیست.
