@@ -35,7 +35,7 @@ describe('F-02 Caddy domain fail-closed', () => {
       'run', '--rm',
       '-v', `${process.cwd()}/Caddyfile:/etc/caddy/Caddyfile`,
       '-e', 'HEAVIX_DOMAIN=',
-      'caddy:2-alpine',
+      'mirror.gcr.io/library/caddy:2-alpine',
       'caddy', 'validate', '--config', '/etc/caddy/Caddyfile',
     ], {
       encoding: 'utf8',
@@ -51,15 +51,17 @@ describe('F-02 Caddy domain fail-closed', () => {
     // With empty HEAVIX_DOMAIN, caddy validate should fail or warn
     const combined = `${result.stdout}\n${result.stderr}`;
     // Either non-zero exit or a warning about the domain
+    // Exit 125 means Docker could not run the container (usually a registry pull failure), not a Caddy rejection.
+    expect(result.status).not.toBe(125);
     expect(result.status).not.toBe(0);
-  });
+  }, 70_000);
 
   it('caddy validate succeeds when HEAVIX_DOMAIN is set to a test domain', () => {
     const result = spawnSync('docker', [
       'run', '--rm',
       '-v', `${process.cwd()}/Caddyfile:/etc/caddy/Caddyfile`,
       '-e', 'HEAVIX_DOMAIN=test.heavix.example.com',
-      'caddy:2-alpine',
+      'mirror.gcr.io/library/caddy:2-alpine',
       'caddy', 'validate', '--config', '/etc/caddy/Caddyfile',
     ], {
       encoding: 'utf8',
@@ -72,5 +74,5 @@ describe('F-02 Caddy domain fail-closed', () => {
     }
 
     expect(result.status).toBe(0);
-  });
+  }, 70_000);
 });

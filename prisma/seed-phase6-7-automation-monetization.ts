@@ -10,8 +10,10 @@
  *
  * Phase 7 — Monetization:
  * - SubscriptionPlans (BASIC/PRO/PREMIUM)
- * - Payment records
- * - PremiumSubscription for existing users
+ *
+ * This seed intentionally does NOT fabricate Payment or PremiumSubscription
+ * rows. Financial settlement and entitlements must come from verified,
+ * audited operational flows, never from user ordering or demo seed data.
  */
 import { db } from "../src/lib/db";
 
@@ -99,15 +101,18 @@ async function main() {
     await db.aIBudget.create({
       data: {
         id: "main",
-        dailyLimitUsd: 10.0,
-        monthlyLimitUsd: 200.0,
-        active: true,
+        dailyLimitUsd: 0,
+        monthlyLimitUsd: 0,
+        active: false,
       },
     }).catch(() => {});
-    console.log("  ✓ AI budget created (daily: $10, monthly: $200)");
-  } else {
-    console.log("  ✓ AI budget already exists");
+  } else if (existingBudget.active) {
+    await db.aIBudget.update({
+      where: { id: "main" },
+      data: { active: false },
+    }).catch(() => {});
   }
+  console.log("  ✓ AI budget remains disabled under the free-infrastructure policy");
 
   // 5. Seed background jobs (placeholder records)
   console.log("\n5. Seeding background job records...");
@@ -124,58 +129,64 @@ async function main() {
       code: "BASIC",
       nameFa: "پایه",
       nameEn: "Basic",
+      currency: "IRT",
       description: "مناسب فروشگاه‌های فردی و تازه‌کار",
       priceMonthly: 0n,
       priceYearly: 0n,
       featuredCredits: 0,
-      maxListings: 5,
-      maxImages: 8,
+      monthlyOrdinaryListings: 2,
+      maxListings: 4,
+      maxImages: 4,
       supportLevel: "BASIC",
       sortOrder: 1,
       active: true,
       popular: false,
-      featuresJson: JSON.stringify(["۵ آگهی فعال", "۸ تصویر برای هر آگهی", "نمایش در نتایج جستجو", "پنل کاربری ساده"]),
+      featuresJson: JSON.stringify(["۲ آگهی عادی در ماه", "۴ آگهی فعال هم‌زمان", "۴ تصویر برای هر آگهی", "نمایش استاندارد در نتایج", "پشتیبانی ایمیلی", "داشبورد پایه"]),
     },
     {
       code: "PRO",
       nameFa: "حرفه‌ای",
       nameEn: "Pro",
+      currency: "IRT",
       description: "برترین انتخاب شرکت‌های متوسط و نمایندگی‌ها",
-      priceMonthly: 2900000n,
-      priceYearly: 29000000n,
-      featuredCredits: 10,
+      priceMonthly: 500000n,
+      priceYearly: 5400000n,
+      featuredCredits: 4,
+      monthlyOrdinaryListings: 2,
       analyticsAccess: true,
-      aiAssistantAccess: true,
-      priorityLeads: true,
-      maxListings: 50,
-      maxImages: 16,
+      aiAssistantAccess: false,
+      priorityLeads: false,
+      maxListings: 10,
+      maxImages: 8,
       verifiedBadge: true,
-      supportLevel: "PRIORITY",
+      supportLevel: "PHONE",
       sortOrder: 2,
       active: true,
       popular: true,
-      featuresJson: JSON.stringify(["۵۰ آگهی فعال", "۱۶ تصویر برای هر آگهی", "۱۰ اعتبار آگهی ویژه", "دسترسی به تحلیل بازار", "دسترسی به دستیار هوش مصنوعی", "اولویت در سرنخ‌ها", "نشان تأییدشده", "پشتیبانی اولویت‌دار"]),
+      featuresJson: JSON.stringify(["۱۰ آگهی فعال", "۸ تصویر برای هر آگهی", "۲ آگهی عادی ماهانه", "۴ آگهی ویژه ماهانه", "دسترسی به تحلیل بازار", "اولویت در نتایج جستجو", "نشان تأییدشده", "پشتیبانی تلفنی"]),
     },
     {
       code: "PREMIUM",
       nameFa: "ویژه",
       nameEn: "Premium",
+      currency: "IRT",
       description: "راهکار کامل برای نمایندگی‌های رسمی و شرکت‌های بزرگ",
-      priceMonthly: 8900000n,
-      priceYearly: 89000000n,
-      featuredCredits: 50,
+      priceMonthly: 1000000n,
+      priceYearly: 10800000n,
+      featuredCredits: 8,
+      monthlyOrdinaryListings: 4,
       analyticsAccess: true,
       aiAssistantAccess: true,
       priorityLeads: true,
       companyPage: true,
-      maxListings: 0,
-      maxImages: 32,
+      maxListings: 20,
+      maxImages: 8,
       verifiedBadge: true,
       supportLevel: "DEDICATED",
       sortOrder: 3,
       active: true,
       popular: false,
-      featuresJson: JSON.stringify(["آگهی نامحدود", "۳۲ تصویر برای هر آگهی", "۵۰ اعتبار آگهی ویژه", "دسترسی کامل به تحلیل بازار", "دسترسی کامل به دستیار هوش مصنوعی", "اولویت ویژه در سرنخ‌ها", "صفحه شرکت اختصاصی", "نشان تأییدشده طلایی", "پشتیبانی اختصاصی ۲۴/۷"]),
+      featuresJson: JSON.stringify(["۲۰ آگهی فعال", "۸ تصویر برای هر آگهی", "۴ آگهی عادی ماهانه", "۸ آگهی ویژه ماهانه", "دسترسی به تحلیل بازار", "اولویت در نتایج جستجو", "دسترسی به هوش مصنوعی", "صفحه اشتراک اختصاصی", "سرنخ‌های اولویت‌دار", "نشان تأییدشده طلایی", "پشتیبانی اختصاصی ۲۴ ساعته"]),
     },
   ];
 
@@ -186,64 +197,30 @@ async function main() {
       await db.subscriptionPlan.create({ data: plan as any });
       planCount++;
     } else {
-      await db.subscriptionPlan.update({ where: { code: plan.code }, data: plan as any });
+      // Existing plans are admin-managed. The monetization seed must not
+      // overwrite prices, image limits, feature flags, support, or custom
+      // feature copy when refreshing the approved monthly quota values.
+      await db.subscriptionPlan.update({
+        where: { code: plan.code },
+        data: {
+          // Explicitly approved catalogue prices and quotas only. Preserve all
+          // other admin-managed plan entitlements and custom feature settings.
+          currency: plan.currency,
+          priceMonthly: plan.priceMonthly,
+          priceYearly: plan.priceYearly,
+          monthlyOrdinaryListings: plan.monthlyOrdinaryListings,
+          featuredCredits: plan.featuredCredits,
+        },
+      });
       planCount++;
     }
   }
   console.log(`  ✓ ${planCount} subscription plans created/updated`);
 
-  // 7. Seed Payment records
-  console.log("\n7. Seeding Payment records...");
-  const users = await db.user.findMany({ take: 2 });
-  let paymentCount = 0;
-  for (let i = 0; i < users.length; i++) {
-    const existing = await db.payment.findFirst({ where: { userId: users[i].id } }).catch(() => null);
-    if (!existing) {
-      await db.payment.create({
-        data: {
-          userId: users[i].id,
-          amount: i === 0 ? 2900000n : 0n,
-          currency: "IRR",
-          type: i === 0 ? "SUBSCRIPTION" : "FEATURED_LISTING",
-          status: i === 0 ? "PAID" : "PENDING",
-          gateway: i === 0 ? "MANUAL" : null,
-          paidAt: i === 0 ? new Date() : null,
-        },
-      }).catch(() => {});
-      paymentCount++;
-    }
-  }
-  console.log(`  ✓ ${paymentCount} payment records created`);
-
-  // 8. Seed PremiumSubscription for admin user
-  console.log("\n8. Seeding PremiumSubscription...");
-  const adminUser = users[0];
-  if (adminUser) {
-    const existing = await db.premiumSubscription.findUnique({ where: { userId: adminUser.id } }).catch(() => null);
-    if (!existing) {
-      const expiresAt = new Date();
-      expiresAt.setMonth(expiresAt.getMonth() + 1);
-      await db.premiumSubscription.create({
-        data: {
-          userId: adminUser.id,
-          plan: "PREMIUM",
-          status: "ACTIVE",
-          startedAt: new Date(),
-          expiresAt,
-          featuredCredits: 50,
-          analyticsAccess: true,
-          aiAssistantAccess: true,
-          priorityLeads: true,
-          companyPage: true,
-          amount: 8900000n,
-          paymentRef: "MANUAL-SEED",
-        },
-      });
-      console.log("  ✓ Premium subscription (PREMIUM plan) assigned to admin user");
-    } else {
-      console.log("  ✓ Premium subscription already exists");
-    }
-  }
+  // 7. Do not seed synthetic financial records or paid entitlements.
+  // A fabricated PAID payment or PREMIUM subscription could grant access
+  // to an arbitrary first user and corrupt the financial ledger.
+  console.log("\n7. Skipping synthetic Payment and PremiumSubscription records.");
 
   console.log("\n=== PHASE 6+7 SEED COMPLETE ===");
 }

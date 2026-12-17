@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { logSafeAdminError } from "@/lib/safe-admin-error-diagnostics";
 import { HOMEPAGE_CACHE_TAGS } from '@/lib/homepage-cache-tags';
 import { revalidateTag } from 'next/cache';
 import { NextResponse } from "next/server";
@@ -5,6 +7,8 @@ import { db } from "@/lib/db";
 import { requireAdminPermission } from "@/lib/auth-helpers/require-admin";
 import { uniqueSlug } from "@/lib/api-helpers";
 import { normalizeAliasValue } from "@/lib/brand-alias";
+import { checkCsrf } from "@/lib/csrf";
+import { readBoundedJson } from "@/lib/read-bounded-json";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,6 +19,9 @@ interface Params {
 
 /* GET /api/taxonomy/brands/[id] — full detail. */
 export async function GET(_req: Request, { params }: Params) {
+  const __auth = await requireAdminPermission("taxonomy.read");
+  if (__auth.error) return __auth.error;
+
   try {
     const { id } = await params;
     const brand = await db.brand.findUnique({
@@ -69,11 +76,61 @@ export async function GET(_req: Request, { params }: Params) {
 /* PATCH /api/taxonomy/brands/[id] */
 export async function PATCH(req: Request, { params }: Params) {
   const __auth = await requireAdminPermission("taxonomy.write"); if (__auth.error) return __auth.error;
+  if (!checkCsrf(req)) return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
+  const requestId = req.headers.get("cf-ray") || randomUUID();
+  let brandId = "unknown";
+  let stage = "params";
   try {
     const { id } = await params;
-    const body = await req.json().catch(() => ({}));
+    brandId = id;
+    stage = "request.parse";
+    const parsed = await readBoundedJson<unknown>(req, 128 * 1024);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    }
+    if (!parsed.value || typeof parsed.value !== "object" || Array.isArray(parsed.value)) {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
+    const body = parsed.value as Record<string, any>;
+    stage = "brand.lookup";
     const existing = await db.brand.findUnique({ where: { id } });
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+    // HARDENING: prevent self-reference and circular parent chains.
+    // If parentBrandId is being set, walk the parent chain to ensure:
+    //   1. parentBrandId !== id (no self-parenting)
+    //   2. the new parent is not a descendant of this brand (no cycles)
+    stage = "brand.parent_chain";
+    if (body.parentBrandId !== undefined) {
+      const newParentId = body.parentBrandId || null;
+      if (newParentId) {
+        if (newParentId === id) {
+          return NextResponse.json(
+            { error: "یک برند نمی‌تواند والد خودش باشد." },
+            { status: 400 },
+          );
+        }
+        // Walk the parent chain of the proposed parent to detect cycles.
+        // Limit to 20 hops to prevent infinite loops on pre-existing bad data.
+        let cursor: string | null = newParentId;
+        const visited = new Set<string>([id]);
+        for (let hop = 0; hop < 20 && cursor; hop++) {
+          if (visited.has(cursor)) {
+            return NextResponse.json(
+              { error: "والد انتخاب‌شده باعث ایجاد چرخه در روابط برند می‌شود." },
+              { status: 400 },
+            );
+          }
+          visited.add(cursor);
+          const node = await db.brand.findUnique({
+            where: { id: cursor },
+            select: { parentBrandId: true },
+          });
+          if (!node) break;
+          cursor = node.parentBrandId;
+        }
+      }
+    }
 
     const data: any = {};
     const allowed = [
@@ -96,18 +153,21 @@ export async function PATCH(req: Request, { params }: Params) {
       data.foundedYear =
         v === undefined || v === null || v === "" ? null : Number(v);
     }
+    stage = "brand.slug";
     if (body.slug && body.slug !== existing.slug) {
       data.slug = await uniqueSlug(db.brand, body.slug);
     } else if (body.name && body.name !== existing.name && !body.slug) {
       data.slug = await uniqueSlug(db.brand, body.name);
     }
 
+    stage = "brand.update";
     const brand = await db.brand.update({ where: { id }, data });
 
     // FIX-SERVICES-KNOWLEDGE-CATS-BRANDS (Part 6): persist BrandDisplay
     // (showOnHomepage, showInFooter, accentColor, displayOrder) when the
     // admin submits the Display tab. Previously the DisplayTab only sent
     // `{ name }` and these fields were silently dropped.
+    stage = "brand.display";
     if (body.display && typeof body.display === "object") {
       const d = body.display as {
         showOnHomepage?: boolean;
@@ -115,8 +175,7 @@ export async function PATCH(req: Request, { params }: Params) {
         accentColor?: string | null;
         displayOrder?: number;
       };
-      try {
-        await db.brandDisplay.upsert({
+      await db.brandDisplay.upsert({
           where: { brandId: id },
           create: {
             brandId: id,
@@ -138,12 +197,32 @@ export async function PATCH(req: Request, { params }: Params) {
                 : undefined,
           },
         });
-      } catch {
-        // BrandDisplay upsert is best-effort — don't fail the whole PATCH.
-      }
+    }
+
+    // SEO — persist the editor payload into the canonical BrandSEO relation.
+    stage = "brand.seo";
+    if (body.seo && typeof body.seo === "object") {
+      const seo = body.seo as {
+        metaTitle?: string | null;
+        metaDescription?: string | null;
+        keywords?: string | null;
+        ogImage?: string | null;
+      };
+      const seoData = {
+        metaTitle: seo.metaTitle?.trim() || null,
+        metaDescription: seo.metaDescription?.trim() || null,
+        keywords: seo.keywords?.trim() || null,
+        ogImage: seo.ogImage?.trim() || null,
+      };
+      await db.brandSEO.upsert({
+        where: { brandId: id },
+        create: { brandId: id, ...seoData },
+        update: seoData,
+      });
     }
 
     // Domain links — replace strategy
+    stage = "brand.domains";
     if (Array.isArray(body.domains)) {
       await db.brandDomain.deleteMany({ where: { brandId: id } });
       if (body.domains.length > 0) {
@@ -153,8 +232,8 @@ export async function PATCH(req: Request, { params }: Params) {
             await db.brandDomain.create({
               data: { brandId: id, domain: d },
             });
-          } catch {
-            // ignore duplicates
+          } catch (error: any) {
+            if (error?.code !== "P2002") throw error;
           }
         }
       }
@@ -163,6 +242,7 @@ export async function PATCH(req: Request, { params }: Params) {
     // Aliases — replace strategy:
     //  - delete existing aliases not in payload
     //  - upsert those in payload
+    stage = "brand.aliases";
     if (Array.isArray(body.aliases)) {
       const incomingKeys = new Set<string>();
       for (const a of body.aliases) {
@@ -193,8 +273,8 @@ export async function PATCH(req: Request, { params }: Params) {
               confidence: Number(a.confidence) || 80,
             },
           });
-        } catch {
-          // ignore individual alias upsert failures
+        } catch (error: any) {
+          if (error?.code !== "P2002") throw error;
         }
       }
       // Delete aliases whose normalized value isn't in payload
@@ -213,6 +293,7 @@ export async function PATCH(req: Request, { params }: Params) {
     // Industries — replace strategy:
     //  - delete existing industry links not in payload
     //  - create those in payload
+    stage = "brand.industries";
     if (Array.isArray(body.industries)) {
       const incomingKeys = (body.industries as any[])
         .filter((k) => typeof k === "string" && k)
@@ -233,27 +314,46 @@ export async function PATCH(req: Request, { params }: Params) {
           await db.brandIndustry.create({
             data: { brandId: id, industry: key },
           });
-        } catch {
-          // ignore duplicates
+        } catch (error: any) {
+          if (error?.code !== "P2002") throw error;
         }
       }
     }
 
     // STEP 15-B.5.4-C.2-P3: Invalidate Homepage cache
-    try { revalidateTag(HOMEPAGE_CACHE_TAGS.brands, 'default'); } catch (e) { console.error('[brands/id] revalidateTag failed:', e); }
+    stage = "cache.revalidate";
+    try {
+      revalidateTag(HOMEPAGE_CACHE_TAGS.brands, "default");
+    } catch (error) {
+      logSafeAdminError({
+        event: "brand.patch.cache_revalidation_failed",
+        requestId,
+        resourceId: brandId,
+        stage,
+        error,
+      });
+    }
 
     return NextResponse.json({ ok: true, brand });
-  } catch (err: any) {
+  } catch (error: unknown) {
+    logSafeAdminError({
+      event: "brand.patch.failed",
+      requestId,
+      resourceId: brandId,
+      stage,
+      error,
+    });
     return NextResponse.json(
-      { error: err?.message ?? "Server error" },
+      { error: "خطای داخلی در ذخیره برند.", requestId },
       { status: 500 },
     );
   }
 }
 
 /* DELETE /api/taxonomy/brands/[id] */
-export async function DELETE(_req: Request, { params }: Params) {
+export async function DELETE(req: Request, { params }: Params) {
   const __auth = await requireAdminPermission("taxonomy.write"); if (__auth.error) return __auth.error;
+  if (!checkCsrf(req)) return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
   try {
     const { id } = await params;
     await db.brand.delete({ where: { id } });

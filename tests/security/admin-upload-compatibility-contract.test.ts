@@ -122,6 +122,7 @@ describe("POST /api/admin/upload compatibility contract", () => {
   it("does not claim success when the canonical media service rejects the file", async () => {
     mocks.uploadAsset.mockResolvedValue({
       ok: false,
+      code: "MEDIA_FILE_INVALID",
       error: "فرمت فایل پشتیبانی نمی‌شود.",
     });
     const file = new File([new Uint8Array([1, 2, 3])], "invalid.jpg");
@@ -135,7 +136,7 @@ describe("POST /api/admin/upload compatibility contract", () => {
 
     const response = await POST(request);
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(422);
     expect(mocks.uploadAsset).toHaveBeenCalledTimes(1);
   });
 });

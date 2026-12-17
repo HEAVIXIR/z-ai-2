@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
+import { DEFAULT_SITE_MENU } from "@/lib/site-menu-defaults";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,9 +14,11 @@ export async function GET() {
   if (!sessionUser) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (!(await hasPermission(sessionUser.id, "admin.navigation.read"))) {
+  const canRead = await hasPermission(sessionUser.id, "admin.navigation.read");
+  const canManage = await hasPermission(sessionUser.id, "admin.navigation.manage");
+  if (!canRead && !canManage) {
     return NextResponse.json(
-      { error: "Forbidden: requires admin.navigation.read" },
+      { error: "Forbidden: requires admin.navigation.read or admin.navigation.manage" },
       { status: 403 },
     );
   }
@@ -59,6 +62,29 @@ export async function POST(req: Request) {
   }
   try {
     const body = await req.json().catch(() => ({}));
+    if (body.action === "seed-defaults") {
+      const result = await db.$transaction(async (tx) => {
+        const existingCount = await tx.menuItem.count();
+        if (existingCount > 0) return { seeded: false, count: existingCount };
+        await tx.menuItem.createMany({ data: DEFAULT_SITE_MENU.map((item) => ({ ...item })) });
+        return { seeded: true, count: DEFAULT_SITE_MENU.length };
+      });
+      if (result.seeded) {
+        await logAudit({
+          actorId: sessionUser.id,
+          actorType: "ADMIN",
+          action: "admin.menuItems.seedDefaults",
+          entityType: "MenuItem",
+          entityId: "site-menu-defaults",
+          after: { count: result.count },
+          reason: "initialized an empty site menu from canonical defaults",
+        });
+      }
+      const items = await db.menuItem.findMany({
+        orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+      });
+      return NextResponse.json({ ok: true, ...result, items });
+    }
     if (!body.title) {
       return NextResponse.json({ error: "title is required" }, { status: 400 });
     }

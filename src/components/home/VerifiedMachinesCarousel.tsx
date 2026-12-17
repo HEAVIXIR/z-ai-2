@@ -4,7 +4,7 @@
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { ArrowLeft, Eye, ShieldCheck } from "lucide-react";
-import { formatCompactPrice, PRICE_TYPE_LABELS, toFa } from "@/lib/format";
+import { formatListingPrice, toFa } from "@/lib/format";
 import type { FeaturedListing } from "./FeaturedMachineCard";
 
 /* ============================================================
@@ -67,8 +67,7 @@ export default function VerifiedMachinesCarousel({
     return offset;
   };
 
-  const priceLabel = (l: FeaturedListing) =>
-    l.price != null ? formatCompactPrice(l.price) : PRICE_TYPE_LABELS[l.priceType] ?? "تماس بگیرید";
+  const priceLabel = (l: FeaturedListing) => formatListingPrice(l.price, l.priceType);
 
   return (
     <section

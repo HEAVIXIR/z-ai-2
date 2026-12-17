@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import ListingEditForm from "@/app/admin/listings/[id]/edit/ListingEditForm";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,7 @@ export default async function SellerListingEditPage({ params }: Args) {
     provinceRel: { select: { id: true, name: true, nameEn: true, code: true, countryId: true } },
     cityRel: { select: { id: true, name: true, nameEn: true, provinceId: true } },
     images: { orderBy: { sortOrder: "asc" } },
+    auctions: { orderBy: { createdAt: "desc" }, take: 1 },
     attributeValues: {
       include: {
         attribute: {
@@ -42,18 +44,38 @@ export default async function SellerListingEditPage({ params }: Args) {
       },
     },
   };
+  const isSchemaCompatibilityError = (error: any) => {
+    const message = String(error?.message ?? "");
+    return ["P2021", "P2022"].includes(String(error?.code ?? "")) ||
+      /Unknown field|Unknown argument|does not exist|column .* not found/i.test(message);
+  };
+  const legacyInclude = {
+    brand: { select: { id: true, name: true } },
+    category: { select: { id: true, name: true } },
+    model: { select: { id: true, name: true } },
+    images: { orderBy: { sortOrder: "asc" } },
+    attributeValues: {
+      include: { attribute: { select: { id: true, key: true, type: true, unit: true } } },
+    },
+  };
+  const minimalInclude = {
+    brand: { select: { id: true, name: true } },
+    category: { select: { id: true, name: true } },
+    model: { select: { id: true, name: true } },
+    images: { orderBy: { sortOrder: "asc" } },
+  };
   let listing: any = null;
   try {
     listing = await db.listing.findUnique({ where: { id }, include: fullInclude });
-  } catch (includeErr: any) {
-    if (
-      typeof includeErr?.message === "string" &&
-      includeErr.message.includes("Unknown field")
-    ) {
-      const { product: _p, transactionType: _t, country: _c, provinceRel: _pr, cityRel: _ci, ...legacyInclude } = fullInclude;
+  } catch (fullErr: any) {
+    if (!isSchemaCompatibilityError(fullErr)) throw fullErr;
+    try {
       listing = await db.listing.findUnique({ where: { id }, include: legacyInclude });
-    } else {
-      throw includeErr;
+    } catch (legacyErr: any) {
+      if (!isSchemaCompatibilityError(legacyErr)) throw legacyErr;
+      // Last-resort compatibility path: keep the seller's core listing and
+      // image manager available even if optional attribute tables lag behind.
+      listing = await db.listing.findUnique({ where: { id }, include: minimalInclude });
     }
   }
 
@@ -87,6 +109,7 @@ export default async function SellerListingEditPage({ params }: Args) {
     brandId: listing.brandId ?? "",
     brandName: listing.brand?.name ?? "",
     categoryId: listing.categoryId ?? "",
+    categoryName: listing.category?.name ?? "",
     modelId: listing.modelId ?? "",
     publishedAt: listing.publishedAt ? listing.publishedAt.toISOString() : null,
     expiresAt: listing.expiresAt ? listing.expiresAt.toISOString() : null,
@@ -95,16 +118,36 @@ export default async function SellerListingEditPage({ params }: Args) {
     countryId: listing.countryId ?? "",
     provinceId: listing.provinceId ?? "",
     cityId: listing.cityId ?? "",
+    locationLatitude: listing.locationLatitude ?? null,
+    locationLongitude: listing.locationLongitude ?? null,
+    serviceTypeId: listing.serviceTypeId ?? "",
+    rentalPeriod: listing.rentalPeriod ?? null,
+    deposit: listing.deposit === null || listing.deposit === undefined ? null : listing.deposit.toString(),
+    minimumRentalPeriod: listing.minimumRentalPeriod ?? null,
+    operatorIncluded: Boolean(listing.operatorIncluded),
+    fuelIncluded: Boolean(listing.fuelIncluded),
+    transportIncluded: Boolean(listing.transportIncluded),
+    availabilityStart: listing.availabilityStart ? listing.availabilityStart.toISOString() : null,
+    availabilityEnd: listing.availabilityEnd ? listing.availabilityEnd.toISOString() : null,
+    auction: listing.auctions?.[0] ? {
+      id: listing.auctions[0].id,
+      startPrice: listing.auctions[0].startPrice.toString(),
+      reservePrice: listing.auctions[0].reservePrice === null ? null : listing.auctions[0].reservePrice.toString(),
+      minIncrement: listing.auctions[0].minIncrement.toString(),
+      startDate: listing.auctions[0].startDate.toISOString(),
+      endDate: listing.auctions[0].endDate.toISOString(),
+      status: listing.auctions[0].status,
+    } : null,
     productId: listing.productId ?? "",
     productCanonicalName: listing.product?.canonicalName ?? "",
-    images: listing.images.map((i) => ({
+    images: (listing.images ?? []).map((i) => ({
       id: i.id,
       url: i.url,
       alt: i.alt,
       isPrimary: i.isPrimary,
       sortOrder: i.sortOrder,
     })),
-    attributeValues: listing.attributeValues.map((av) => ({
+    attributeValues: (listing.attributeValues ?? []).filter((av) => av.attribute).map((av) => ({
       attributeId: av.attributeId,
       key: av.attribute.key,
       type: av.attribute.type,
@@ -120,6 +163,10 @@ export default async function SellerListingEditPage({ params }: Args) {
   return (
     <div className="min-h-screen bg-zinc-100 text-zinc-900">
       <div className="mx-auto max-w-7xl p-4 sm:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-lg font-bold">ویرایش آگهی</h1>
+          <Link href={`/dashboard/listings/${listing.id}/preview`} className="rounded-xl border border-zinc-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-zinc-50">پیش‌نمایش آگهی</Link>
+        </div>
         <ListingEditForm initial={initial} mode="seller" />
       </div>
     </div>

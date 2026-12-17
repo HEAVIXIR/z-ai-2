@@ -4,9 +4,17 @@ import { db } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { getClientIp } from "@/lib/request-context";
+import { checkCsrf } from "@/lib/csrf";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+function normalizeDigits(value: string): string {
+  return value
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+}
+
 
 /* GET /api/wanted/[id]/responses — get seller responses (quotes) for a wanted request.
  * Only the buyer can see all responses. Sellers can see their own.
@@ -18,7 +26,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
     const wanted = await db.buyRequest.findUnique({
       where: { id },
-      select: { userId: true, status: true },
+      select: { userId: true, status: true, publishedAt: true, expiresAt: true },
     });
 
     if (!wanted) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -78,17 +86,32 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     const wanted = await db.buyRequest.findUnique({
       where: { id },
-      select: { status: true },
+      select: { userId: true, status: true, publishedAt: true, expiresAt: true },
     });
 
     if (!wanted) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    if (wanted.status !== "ACTIVE") return NextResponse.json({ error: "Request is not active" }, { status: 409 });
+    if (wanted.userId === userId) return NextResponse.json({ error: "You cannot respond to your own request" }, { status: 403 });
+    const now = new Date();
+    if (wanted.status !== "ACTIVE" || !wanted.publishedAt || wanted.publishedAt > now || (wanted.expiresAt && wanted.expiresAt <= now)) {
+      return NextResponse.json({ error: "Request is not publicly available" }, { status: 404 });
+    }
+    if (!checkCsrf(req)) return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
 
     const body = await req.json().catch(() => ({}));
     const { price, currency, deliveryDays, notes, validityUntil } = body;
 
-    if (!price) {
-      return NextResponse.json({ error: "price is required" }, { status: 400 });
+    const normalizedPrice = normalizeDigits(String(price ?? "")).replace(/[^\d]/g, "");
+    if (!/^\d+$/.test(normalizedPrice) || BigInt(normalizedPrice || "0") <= 0n) {
+      return NextResponse.json({ error: "A positive price is required" }, { status: 400 });
+    }
+    const normalizedDeliveryDays = deliveryDays === null || deliveryDays === undefined || deliveryDays === "" ? null : Number(normalizeDigits(String(deliveryDays)));
+    if (normalizedDeliveryDays !== null && (!Number.isInteger(normalizedDeliveryDays) || normalizedDeliveryDays < 1 || normalizedDeliveryDays > 3650)) {
+      return NextResponse.json({ error: "deliveryDays must be an integer between 1 and 3650" }, { status: 400 });
+    }
+
+    const normalizedCurrency = String(currency || "IRR").toUpperCase();
+    if (!["IRR", "USD"].includes(normalizedCurrency)) {
+      return NextResponse.json({ error: "Unsupported currency" }, { status: 400 });
     }
 
     // Find or create an RFQ for this BuyRequest
@@ -106,9 +129,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       data: {
         rfqId: rfq.id,
         sellerId: userId,
-        price: BigInt(String(price).replace(/[^\d]/g, "")),
-        currency: currency || "IRR",
-        deliveryDays: deliveryDays ? Number(deliveryDays) : null,
+        price: BigInt(normalizedPrice),
+        currency: normalizedCurrency,
+        deliveryDays: normalizedDeliveryDays,
         notes: notes ? String(notes).slice(0, 1000) : null,
         validityUntil: validityUntil ? new Date(validityUntil) : null,
         status: "SUBMITTED",

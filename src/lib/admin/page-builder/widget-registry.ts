@@ -18,7 +18,7 @@ export interface DataSourceDef {
 export const DATA_SOURCES: DataSourceDef[] = [
   { key: 'listing.latest', label: 'آخرین آگهی‌ها', apiPath: '/api/listings?limit=12', cacheTtl: 60, permissions: ['listing.read'] },
   { key: 'listing.featured', label: 'آگهی‌های ویژه', apiPath: '/api/listings?featured=true&limit=8', cacheTtl: 120, permissions: [] },
-  { key: 'taxonomy.categories', label: 'دسته‌بندی‌های عمومی', apiPath: '/api/taxonomy/categories?root=true&layer=CATALOG', cacheTtl: 300, permissions: [] },
+  { key: 'taxonomy.categories', label: 'دسته‌بندی‌های عمومی', apiPath: '/api/taxonomy/categories?root=true&layer=CATALOG&compact=1', cacheTtl: 300, permissions: [] },
   { key: 'product.latest', label: 'آخرین محصولات', apiPath: '/api/admin/resources/products?pageSize=12', cacheTtl: 120, permissions: ['product.read'] },
   { key: 'brand.popular', label: 'برندهای محبوب', apiPath: '/api/taxonomy/brands?limit=24', cacheTtl: 300, permissions: ['brand.read'] },
   { key: 'article.latest', label: 'آخرین مقالات', apiPath: '/api/articles?limit=6', cacheTtl: 120, permissions: ['content.read'] },

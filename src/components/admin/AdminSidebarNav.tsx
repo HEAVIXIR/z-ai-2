@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useAdminNavigation } from "@/components/admin/AdminNavigationProvider";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -13,12 +14,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { usePreferences } from "@/hooks/admin/use-preferences";
+import { persianMenuLabel } from "@/lib/persian-menu-label";
 
 /* ============================================================
    AdminSidebarNav — Phase 12 DB-driven + permission-aware.
    Fetches navigation from /api/admin/navigation (which filters
    by the current user's RBAC permissions).
-   Falls back to a hard-coded minimal menu if the API fails.
+   Uses a shared layout-level provider; API errors remain visible.
    ============================================================ */
 
 // Icon name → component mapper (DB stores icon as string)
@@ -34,35 +36,9 @@ function getIcon(name?: string | null): LucideIcon {
   return ICON_MAP[name] ?? LayoutDashboard;
 }
 
-type NavItem = {
-  key: string;
-  titleFa: string;
-  titleEn?: string | null;
-  href: string;
-  icon?: string | null;
-  permissionKey?: string | null;
-};
-
-type NavGroup = {
-  key: string;
-  titleFa: string;
-  titleEn?: string | null;
-  icon?: string | null;
-  sortOrder: number;
-  items: NavItem[];
-};
-
-type NavResponse = {
-  groups: NavGroup[];
-  standalone: NavItem[];
-  mode: string;
-};
-
 export default function AdminSidebarNav() {
   const pathname = usePathname();
-  const [nav, setNav] = useState<NavResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { nav, loading, error } = useAdminNavigation();
 
   // Track which groups are open (by key)
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
@@ -75,6 +51,18 @@ export default function AdminSidebarNav() {
   const hiddenSet = new Set(prefs.hiddenItems ?? []);
   const pinnedSet = new Set(prefs.pinnedItems ?? []);
   const isCollapsed = prefs.sidebarCollapsed;
+
+  // Keep the fixed sidebar and content offset in sync with the persisted
+  // preference. The CSS fallback covers the first render before hydration.
+  useEffect(() => {
+    document.documentElement.style.setProperty(
+      "--admin-sidebar-width",
+      isCollapsed ? "5rem" : "18rem",
+    );
+    return () => {
+      document.documentElement.style.removeProperty("--admin-sidebar-width");
+    };
+  }, [isCollapsed]);
 
   function togglePin(itemKey: string) {
     const current = new Set(prefs.pinnedItems ?? []);
@@ -93,31 +81,6 @@ export default function AdminSidebarNav() {
   function toggleSidebar() {
     updatePrefs({ sidebarCollapsed: !prefs.sidebarCollapsed });
   }
-
-  useEffect(() => {
-    fetch("/api/admin/navigation", { credentials: "include" })
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      })
-      .then((d) => {
-        if (d.ok) {
-          setNav(d.data);
-          // Auto-open groups that contain the active route
-          const activeGroups = new Set<string>();
-          for (const g of d.data.groups) {
-            if (g.items.some((i: NavItem) => pathname === i.href || pathname.startsWith(i.href + "/"))) {
-              activeGroups.add(g.key);
-            }
-          }
-          setOpenGroups(activeGroups);
-        } else {
-          throw new Error(d.error || "Failed to load navigation");
-        }
-      })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-open group when pathname changes (navigating to a child route)
   useEffect(() => {
@@ -150,9 +113,11 @@ export default function AdminSidebarNav() {
     );
   }
 
-  if (error) {
+  // Keep the server-rendered, permission-filtered canonical menu visible if
+  // the optional DB-personalization refresh fails after hydration.
+  if (error && !nav) {
     return (
-      <div className="p-4 text-center text-xs text-rose-400">
+      <div role="alert" className="p-4 text-center text-xs text-rose-400">
         خطا در بارگذاری منو: {error}
       </div>
     );
@@ -162,6 +127,15 @@ export default function AdminSidebarNav() {
 
   return (
     <div className="space-y-1">
+      {error && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mx-2 mb-2 rounded-lg border border-amber-700/40 bg-amber-950/30 px-3 py-2 text-xs text-amber-200"
+        >
+          منوی پایه نمایش داده شده است؛ دریافت تنظیمات ذخیره‌شده منو ناموفق بود.
+        </div>
+      )}
       {/* Sidebar collapse toggle — wired to AdminPreference.sidebarCollapsed */}
       <button
         onClick={toggleSidebar}
@@ -173,7 +147,7 @@ export default function AdminSidebarNav() {
 
       {/* Standalone items first (dashboard, listings, etc.) — filtered + sorted by prefs */}
       {nav.standalone
-        .filter((item) => !hiddenSet.has(item.key))
+        .filter((item) => !hiddenSet.has(item.key) && persianMenuLabel(item.titleFa))
         .sort((a, b) => {
           const aPinned = pinnedSet.has(a.key);
           const bPinned = pinnedSet.has(b.key);
@@ -193,7 +167,7 @@ export default function AdminSidebarNav() {
               } ${isCollapsed ? "justify-center" : ""}`}
             >
               <Icon size={19} className="shrink-0" />
-              {!isCollapsed && <span className="truncate">{item.titleFa}</span>}
+              {!isCollapsed && <span className="truncate">{persianMenuLabel(item.titleFa)}</span>}
               {pinnedSet.has(item.key) && !isCollapsed && (
                 <Pin size={11} className="mr-auto shrink-0 text-amber-500" />
               )}
@@ -222,7 +196,7 @@ export default function AdminSidebarNav() {
       })}
 
       {/* Groups (collapsible) */}
-      {nav.groups.map((group) => {
+      {nav.groups.filter((group) => persianMenuLabel(group.titleFa)).map((group) => {
         const Icon = getIcon(group.icon);
         const isOpen = openGroups.has(group.key);
         const groupActive = group.items.some(
@@ -232,23 +206,28 @@ export default function AdminSidebarNav() {
         return (
           <div key={group.key}>
             <button
-              onClick={() => toggleGroup(group.key)}
+              onClick={() => !isCollapsed && toggleGroup(group.key)}
+              title={isCollapsed ? persianMenuLabel(group.titleFa) : undefined}
+              aria-label={persianMenuLabel(group.titleFa)}
+              aria-expanded={isCollapsed ? undefined : isOpen}
               className={`flex w-full min-h-11 items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium transition ${
                 groupActive
                   ? "bg-zinc-800 text-white"
                   : "text-zinc-300 hover:bg-zinc-800 hover:text-white"
-              }`}
+              } ${isCollapsed ? "justify-center px-2" : ""}`}
             >
               <Icon size={19} className="shrink-0" />
-              <span className="flex-1 truncate text-right">{group.titleFa}</span>
-              <ChevronDown
-                size={16}
-                className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
-              />
+              {!isCollapsed && <span className="flex-1 truncate text-right">{persianMenuLabel(group.titleFa)}</span>}
+              {!isCollapsed && (
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
+                />
+              )}
             </button>
-            {isOpen && (
+            {!isCollapsed && isOpen && (
               <div className="mr-6 mt-1 space-y-1 border-r border-zinc-800 pr-3">
-                {group.items.filter((item) => !hiddenSet.has(item.key)).map((item) => {
+                {group.items.filter((item) => !hiddenSet.has(item.key) && persianMenuLabel(item.titleFa)).map((item) => {
                   const active =
                     pathname === item.href || pathname.startsWith(item.href + "/");
                   return (
@@ -261,7 +240,7 @@ export default function AdminSidebarNav() {
                           : "text-zinc-400 hover:bg-zinc-800 hover:text-white"
                       }`}
                     >
-                      {item.titleFa}
+                      {persianMenuLabel(item.titleFa)}
                     </Link>
                   );
                 })}
@@ -271,12 +250,6 @@ export default function AdminSidebarNav() {
         );
       })}
 
-      {/* Permission mode indicator (dev only) */}
-      {process.env.NODE_ENV === 'development' && (
-        <div className="mt-4 px-4 text-[10px] text-zinc-600">
-          Mode: {nav.mode} · {nav.groups.length} groups · {nav.standalone.length} standalone
-        </div>
-      )}
     </div>
   );
 }

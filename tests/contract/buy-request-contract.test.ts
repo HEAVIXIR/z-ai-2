@@ -16,8 +16,10 @@ describe('BuyRequest Resource Contract (resource-specific invariants)', () => {
     return;
   }
 
-  it('B1: should have at least 13 fields including required title', () => {
-    expect(cfg.fields.length).toBeGreaterThanOrEqual(13);
+  it('B1: should have at least 12 fields including required title', () => {
+    // P0 audit: status was removed from fields (read-only now, lives in
+    // columns only). The count dropped from 13 to 12. title is still required.
+    expect(cfg.fields.length).toBeGreaterThanOrEqual(12);
     expect(cfg.fields.find(f => f.key === 'title')?.required).toBe(true);
   });
 
@@ -41,11 +43,10 @@ describe('BuyRequest Resource Contract (resource-specific invariants)', () => {
     expect(f?.validation?.pattern).toMatch(/\^0/);
   });
 
-  it('B6: should have actions verify, close, delete', () => {
-    const keys = (cfg.actions ?? []).map(a => a.key);
-    expect(keys).toContain('verify');
-    expect(keys).toContain('close');
-    expect(keys).toContain('delete');
+  it('B6: generic actions stay disabled; moderation uses the dedicated lifecycle API', () => {
+    expect(cfg.actions ?? []).toHaveLength(0);
+    expect(cfg.adminPath).toBe('/admin/requests');
+    expect(cfg.apiBase).toBe('/api/admin/requests');
   });
 
   it('B7: should have key=buy-requests (unique DASH key, not camelCase)', () => {
@@ -60,7 +61,7 @@ describe('BuyRequest Resource Contract (resource-specific invariants)', () => {
     expect(cfg.audit?.enabled).toBe(true);
   });
 
-  // 16-C pass 7 — ADDED missing config sections
+  // Dedicated request management intentionally avoids universal bulk mutations.
   it('B10: buy-requests now has detailTabs (16-C pass 7 added)', () => {
     expect(cfg.detailTabs).toBeDefined();
     expect(cfg.detailTabs?.length).toBeGreaterThanOrEqual(2);
@@ -71,12 +72,8 @@ describe('BuyRequest Resource Contract (resource-specific invariants)', () => {
     expect(cfg.relations?.length).toBeGreaterThanOrEqual(1);
   });
 
-  it('B12: buy-requests now has bulkActions (16-C pass 7 added)', () => {
-    expect(cfg.bulkActions).toBeDefined();
-    expect(cfg.bulkActions?.length).toBeGreaterThanOrEqual(2);
-    const keys = (cfg.bulkActions ?? []).map(a => a.key);
-    expect(keys).toContain('bulk-verify');
-    expect(keys).toContain('bulk-close');
+  it('B12: generic bulk actions stay disabled to preserve request state-machine invariants', () => {
+    expect(cfg.bulkActions ?? []).toHaveLength(0);
   });
 
   it('B13: buy-requests permissions.read references request.read (post 16-C fix)', () => {

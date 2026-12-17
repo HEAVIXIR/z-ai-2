@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/authorization";
+import { checkCsrf } from "@/lib/csrf";
 import { validateTransition, isLeadStatus, LEAD_STATUSES } from "@/lib/crm/lead-status";
 
 /* ============================================================
@@ -40,8 +41,16 @@ export async function GET(req: NextRequest) {
 
   const url = new URL(req.url);
   const statusFilter = url.searchParams.get("status") || "";
+  const requestedLimit = Number(url.searchParams.get("limit") ?? 50);
+  const requestedOffset = Number(url.searchParams.get("offset") ?? 0);
+  const limit = Number.isFinite(requestedLimit)
+    ? Math.min(100, Math.max(1, Math.floor(requestedLimit)))
+    : 50;
+  const offset = Number.isFinite(requestedOffset)
+    ? Math.max(0, Math.floor(requestedOffset))
+    : 0;
 
-  // 3. Seller scope — get user's listing IDs (server-side identity)
+  // Seller identity is derived only from the authenticated session.
   const userListings = await db.listing.findMany({
     where: { sellerId: user.id },
     select: { id: true, title: true, slug: true },
@@ -50,43 +59,68 @@ export async function GET(req: NextRequest) {
   const listingMap: Record<string, any> = {};
   userListings.forEach((l) => { listingMap[l.id] = l; });
 
-  // 4. Build query — scoped by seller's listings + optional status filter
-  const where: Record<string, unknown> = { listingId: { in: listingIds } };
-  // STEP 11.39 FIX: Lead.status exists (PR #9) — use it for filtering
+  const sellerWhere = { listingId: { in: listingIds } };
+  const filteredWhere: Record<string, unknown> = { ...sellerWhere };
   if (statusFilter && isLeadStatus(statusFilter)) {
-    where.status = statusFilter;
+    filteredWhere.status = statusFilter;
   }
 
-  const leads = await db.lead.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    take: 100,
-  });
+  // Keep the table page/filter separate from KPI aggregation. KPI cards and
+  // filter badges always describe every lead owned by this seller.
+  const [leads, total, allLeads, byType, byStatus, listingsWithLeads] =
+    await Promise.all([
+      db.lead.findMany({
+        where: filteredWhere,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: offset,
+        take: limit,
+      }),
+      db.lead.count({ where: filteredWhere }),
+      db.lead.count({ where: sellerWhere }),
+      db.lead.groupBy({
+        by: ["leadType"],
+        where: sellerWhere,
+        _count: { _all: true },
+      }),
+      db.lead.groupBy({
+        by: ["status"],
+        where: sellerWhere,
+        _count: { _all: true },
+      }),
+      db.lead.groupBy({ by: ["listingId"], where: sellerWhere }),
+    ]);
 
-  // 5. Stats — by status AND by type
+  const typeCount = (type: string) =>
+    byType.find((row) => row.leadType === type)?._count._all ?? 0;
+  const statusCount = (status: string) =>
+    byStatus.find((row) => row.status === status)?._count._all ?? 0;
+
   const stats = {
-    total: leads.length,
+    total: allLeads,
     byType: {
-      CALL: leads.filter((l) => l.leadType === "CALL").length,
-      MESSAGE: leads.filter((l) => l.leadType === "MESSAGE").length,
-      FAVORITE: leads.filter((l) => l.leadType === "FAVORITE").length,
-      CONTACT: leads.filter((l) => l.leadType === "CONTACT").length,
-      VIEW: leads.filter((l) => l.leadType === "VIEW").length,
-      OFFER: leads.filter((l) => l.leadType === "OFFER").length,
+      CALL: typeCount("CALL"),
+      MESSAGE: typeCount("MESSAGE"),
+      FAVORITE: typeCount("FAVORITE"),
+      CONTACT: typeCount("CONTACT"),
+      VIEW: typeCount("VIEW"),
+      OFFER: typeCount("OFFER"),
     },
     byStatus: {
-      NEW: leads.filter((l) => l.status === "NEW").length,
-      CONTACTED: leads.filter((l) => l.status === "CONTACTED").length,
-      QUALIFIED: leads.filter((l) => l.status === "QUALIFIED").length,
-      CLOSED: leads.filter((l) => l.status === "CLOSED").length,
-      LOST: leads.filter((l) => l.status === "LOST").length,
+      NEW: statusCount("NEW"),
+      CONTACTED: statusCount("CONTACTED"),
+      QUALIFIED: statusCount("QUALIFIED"),
+      CLOSED: statusCount("CLOSED"),
+      LOST: statusCount("LOST"),
     },
-    listingCount: new Set(leads.map((l) => l.listingId)).size,
+    listingCount: listingsWithLeads.length,
   };
 
   return NextResponse.json({
     success: true,
     stats,
+    total,
+    offset,
+    limit,
     data: leads.map((l) => ({
       ...l,
       listing: listingMap[l.listingId] || null,
@@ -109,6 +143,10 @@ export async function PATCH(req: NextRequest) {
   // 1. Authentication
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  if (!checkCsrf(req)) {
+    return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
+  }
 
   // 2. Authorization — store.crm.manage (write permission)
   const hasCRMManage = await can(user.id, "store.crm.manage");

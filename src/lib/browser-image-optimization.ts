@@ -1,9 +1,15 @@
-export const MAX_IMAGE_UPLOAD_BYTES = 4 * 1024 * 1024;
-const MAX_SOURCE_IMAGE_BYTES = 20 * 1024 * 1024;
-const MAX_DECODED_PIXELS = 16_000_000;
-const MAX_IMAGE_DIMENSION = 6_000;
-const MAX_OUTPUT_DIMENSION = 2_560;
-const MAX_OUTPUT_PIXELS = 8_000_000;
+import {
+  FREE_LISTING_IMAGE_POLICY,
+  PRO_LISTING_IMAGE_POLICY,
+} from "@/lib/listing-image-policy-shared";
+
+export const MAX_IMAGE_UPLOAD_BYTES = PRO_LISTING_IMAGE_POLICY.maxImageBytes;
+export const FREE_MAX_IMAGE_UPLOAD_BYTES = FREE_LISTING_IMAGE_POLICY.maxImageBytes;
+const MAX_DECODED_PIXELS = 48_000_000;
+const MAX_IMAGE_DIMENSION = 12_000;
+const MAX_UNRESIZED_FALLBACK_PIXELS = 12_000_000;
+const MAX_OUTPUT_DIMENSION = 1_920;
+const MAX_OUTPUT_PIXELS = 4_000_000;
 const HEADER_SCAN_BYTES = 2 * 1024 * 1024;
 
 type ImageDimensions = { width: number; height: number; animated: boolean };
@@ -114,102 +120,227 @@ function parseDimensions(bytes: Uint8Array): ImageDimensions | null {
   return readJpegDimensions(bytes);
 }
 
-function canvasToBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (!blob || blob.type !== "image/webp") {
-          reject(new Error("مرورگر نتوانست تصویر WebP بسازد."));
-          return;
-        }
-        resolve(blob);
-      },
-      "image/webp",
-      quality,
-    );
+type DecodedImage = {
+  width: number;
+  height: number;
+  draw: (context: CanvasRenderingContext2D, width: number, height: number) => void;
+  close: () => void;
+};
+
+/** Prefer a downscaled ImageBitmap decode; only use full-resolution fallback for bounded sources. */
+async function decodeImage(
+  file: File,
+  resize?: { width: number; height: number },
+  allowFullResolutionFallback = true,
+): Promise<DecodedImage> {
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = resize
+        ? await createImageBitmap(file, {
+            resizeWidth: resize.width,
+            resizeHeight: resize.height,
+            resizeQuality: "high",
+          })
+        : await createImageBitmap(file);
+      return {
+        width: bitmap.width,
+        height: bitmap.height,
+        draw: (context, width, height) => context.drawImage(bitmap, 0, 0, width, height),
+        close: () => bitmap.close(),
+      };
+    } catch {
+      // Some browsers expose ImageBitmap but fail to decode specific images.
+      // Large inputs must not fall back to a full-resolution HTML image decode.
+      if (!allowFullResolutionFallback) {
+        throw new Error("مرورگر امکان کوچک‌سازی امن تصویر بزرگ را فراهم نمی‌کند؛ مرورگر را به‌روز کنید یا تصویر کوچک‌تری انتخاب کنید.");
+      }
+    }
+  }
+
+  if (!allowFullResolutionFallback) {
+    throw new Error("مرورگر امکان کوچک‌سازی امن تصویر بزرگ را فراهم نمی‌کند؛ مرورگر را به‌روز کنید یا تصویر کوچک‌تری انتخاب کنید.");
+  }
+  if (typeof Image === "undefined" || typeof URL?.createObjectURL !== "function") {
+    throw new Error("مرورگر امکان آماده‌سازی تصویر را فراهم نمی‌کند.");
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  const image = new Image();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("مرورگر نتوانست تصویر را باز کند."));
+      image.src = objectUrl;
+    });
+    return {
+      width: image.naturalWidth,
+      height: image.naturalHeight,
+      draw: (context, width, height) => context.drawImage(image, 0, 0, width, height),
+      close: () => URL.revokeObjectURL(objectUrl),
+    };
+  } catch (error) {
+    URL.revokeObjectURL(objectUrl);
+    throw error;
+  }
+}
+
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  quality: number,
+  type: "image/webp" | "image/jpeg",
+): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    try {
+      canvas.toBlob((blob) => resolve(blob?.type === type ? blob : null), type, quality);
+    } catch {
+      resolve(null);
+    }
   });
 }
 
 function formatBytes(bytes: number): string {
-  return bytes >= 1024 * 1024
-    ? `${(bytes / (1024 * 1024)).toFixed(1)} مگابایت`
-    : `${Math.max(1, Math.round(bytes / 1024))} کیلوبایت`;
+  return bytes >= 1_000_000
+    ? `${(bytes / 1_000_000).toFixed(1)} مگابایت`
+    : `${Math.max(1, Math.round(bytes / 1000))} کیلوبایت`;
 }
 
 /**
- * Compress only oversized static raster images before upload. Header dimensions
- * are checked before decoding; animated formats are rejected rather than
- * flattened. The server still performs independent magic-byte/decode checks.
+ * Normalize JPEG/PNG to metadata-free WebP and compress oversized static
+ * raster images before upload. Header dimensions are checked before decoding;
+ * animated formats are rejected rather than flattened. The server independently
+ * validates the WebP container and re-encodes any input that is not safe to pass through.
  */
 export async function prepareImageForUpload(
   file: File,
   maxBytes = MAX_IMAGE_UPLOAD_BYTES,
 ): Promise<PreparedImageUpload> {
-  const limit = Math.min(maxBytes, MAX_IMAGE_UPLOAD_BYTES);
-  if (file.size <= limit) {
-    return { file, originalBytes: file.size, uploadBytes: file.size, compressed: false };
-  }
-  if (file.size > MAX_SOURCE_IMAGE_BYTES) {
-    throw new Error("حجم تصویر اصلی بیش از ۲۰ مگابایت است؛ تصویر کوچک‌تری انتخاب کنید.");
-  }
-
+  const requestedLimit = Number.isFinite(maxBytes) ? Math.floor(maxBytes) : FREE_MAX_IMAGE_UPLOAD_BYTES;
+  const limit = Math.max(1, Math.min(requestedLimit, MAX_IMAGE_UPLOAD_BYTES));
+  // Inspect dimensions even when the compressed byte size is already below
+  // the plan cap. Large phone photos are resized during browser decode so the
+  // Worker receives only a bounded, already-normalized image.
   const header = new Uint8Array(await file.slice(0, Math.min(file.size, HEADER_SCAN_BYTES)).arrayBuffer());
   const dimensions = parseDimensions(header);
   if (!dimensions) {
     throw new Error("این فرمت تصویر برای فشرده‌سازی مرورگری پشتیبانی نمی‌شود.");
   }
   if (dimensions.animated) {
-    throw new Error("برای حفظ پویانمایی، فایل متحرک بزرگ‌تر از ۴ مگابایت را باید کوچک‌تر کنید.");
+    throw new Error("برای حفظ پویانمایی، فایل متحرک از سقف مجاز این حساب بزرگ‌تر است و باید نسخه کوچک‌تری انتخاب شود.");
   }
+  const sourcePixels = dimensions.width * dimensions.height;
   if (
     !dimensions.width ||
     !dimensions.height ||
     dimensions.width > MAX_IMAGE_DIMENSION ||
     dimensions.height > MAX_IMAGE_DIMENSION ||
-    dimensions.width * dimensions.height > MAX_DECODED_PIXELS
+    sourcePixels > MAX_DECODED_PIXELS
   ) {
     throw new Error("ابعاد تصویر بیش از حد مجاز است.");
   }
 
-  if (typeof createImageBitmap !== "function") {
-    throw new Error("فشرده‌سازی تصویر در این مرورگر پشتیبانی نمی‌شود.");
+  // Normalize JPEG/PNG to metadata-free WebP in the browser even when the
+  // source is already small. The Worker can then validate the bounded WebP
+  // container and avoid an expensive second WASM decode/re-encode on Free CPU.
+  // Existing small WebP files pass through; the server only takes its fast
+  // path when the RIFF container is structurally valid and metadata-free.
+  const requiresNormalization =
+    file.type !== "image/webp" ||
+    file.size > limit ||
+    dimensions.width > MAX_OUTPUT_DIMENSION ||
+    dimensions.height > MAX_OUTPUT_DIMENSION ||
+    dimensions.width * dimensions.height > MAX_OUTPUT_PIXELS;
+  if (!requiresNormalization) {
+    return { file, originalBytes: file.size, uploadBytes: file.size, compressed: false };
   }
 
-  const bitmap = await createImageBitmap(file);
+  // Older browsers without either ImageBitmap or HTMLImageElement decoding
+  // can still upload already-bounded static files. Oversized/high-resolution
+  // files still fail closed because they cannot be safely normalized here.
+  const browserCanDecode =
+    typeof createImageBitmap === "function" ||
+    (typeof Image !== "undefined" && typeof URL?.createObjectURL === "function");
+  if (
+    !browserCanDecode &&
+    file.size <= limit &&
+    dimensions.width <= MAX_OUTPUT_DIMENSION &&
+    dimensions.height <= MAX_OUTPUT_DIMENSION &&
+    dimensions.width * dimensions.height <= MAX_OUTPUT_PIXELS
+  ) {
+    return { file, originalBytes: file.size, uploadBytes: file.size, compressed: false };
+  }
+
+  // Decode large originals directly to the 1920px / 4MP output envelope.
+  // This avoids allocating a full-resolution bitmap for common 24–48MP phone photos.
+  // If ImageBitmap resize is unavailable, fail closed above 12MP rather than
+  // risking a large full-resolution HTMLImageElement allocation on mobile.
+  const resizeScale = Math.min(
+    1,
+    MAX_OUTPUT_DIMENSION / dimensions.width,
+    MAX_OUTPUT_DIMENSION / dimensions.height,
+    Math.sqrt(MAX_OUTPUT_PIXELS / sourcePixels),
+  );
+  const resizeTarget = resizeScale < 1
+    ? {
+        width: Math.max(1, Math.round(dimensions.width * resizeScale)),
+        height: Math.max(1, Math.round(dimensions.height * resizeScale)),
+      }
+    : undefined;
+  const decoded = await decodeImage(
+    file,
+    resizeTarget,
+    sourcePixels <= MAX_UNRESIZED_FALLBACK_PIXELS,
+  );
   try {
     if (
-      !bitmap.width ||
-      !bitmap.height ||
-      bitmap.width > MAX_IMAGE_DIMENSION ||
-      bitmap.height > MAX_IMAGE_DIMENSION ||
-      bitmap.width * bitmap.height > MAX_DECODED_PIXELS
+      !decoded.width ||
+      !decoded.height ||
+      decoded.width > MAX_IMAGE_DIMENSION ||
+      decoded.height > MAX_IMAGE_DIMENSION ||
+      decoded.width * decoded.height > MAX_DECODED_PIXELS
     ) {
       throw new Error("ابعاد تصویر بیش از حد مجاز است.");
     }
 
     let scale = Math.min(
       1,
-      MAX_OUTPUT_DIMENSION / bitmap.width,
-      MAX_OUTPUT_DIMENSION / bitmap.height,
-      Math.sqrt(MAX_OUTPUT_PIXELS / (bitmap.width * bitmap.height)),
+      MAX_OUTPUT_DIMENSION / decoded.width,
+      MAX_OUTPUT_DIMENSION / decoded.height,
+      Math.sqrt(MAX_OUTPUT_PIXELS / (decoded.width * decoded.height)),
     );
 
-    for (let resizeAttempt = 0; resizeAttempt < 4; resizeAttempt++) {
-      const width = Math.max(1, Math.round(bitmap.width * scale));
-      const height = Math.max(1, Math.round(bitmap.height * scale));
+    for (let resizeAttempt = 0; resizeAttempt < 8; resizeAttempt++) {
+      const width = Math.max(1, Math.round(decoded.width * scale));
+      const height = Math.max(1, Math.round(decoded.height * scale));
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
       const context = canvas.getContext("2d", { alpha: true });
       if (!context) throw new Error("فشرده‌سازی تصویر در این مرورگر در دسترس نیست.");
-      context.drawImage(bitmap, 0, 0, width, height);
+      decoded.draw(context, width, height);
 
-      for (const quality of [0.86, 0.8, 0.74, 0.68]) {
-        const blob = await canvasToBlob(canvas, quality);
-        if (blob.size <= limit) {
+      for (const quality of [0.86, 0.76, 0.66, 0.56, 0.44, 0.32, 0.22]) {
+        // WebP is preferred. If the browser lacks WebP encoding (or the
+        // WebP result remains too large), retry as JPEG for ordinary photos.
+        let blob = await canvasToBlob(canvas, quality, "image/webp");
+        let outputType: "image/webp" | "image/jpeg" = "image/webp";
+
+        if (!blob || blob.size > limit) {
+          context.clearRect(0, 0, width, height);
+          context.fillStyle = "#fff";
+          context.fillRect(0, 0, width, height);
+          decoded.draw(context, width, height);
+          const jpegBlob = await canvasToBlob(canvas, quality, "image/jpeg");
+          if (jpegBlob && (!blob || jpegBlob.size < blob.size)) {
+            blob = jpegBlob;
+            outputType = "image/jpeg";
+          }
+        }
+
+        if (blob && blob.size <= limit) {
           const name = file.name.replace(/\.[^.]+$/, "") || "image";
-          const optimized = new File([blob], `${name}.webp`, {
-            type: "image/webp",
+          const ext = outputType === "image/webp" ? "webp" : "jpg";
+          const optimized = new File([blob], `${name}.${ext}`, {
+            type: outputType,
             lastModified: Date.now(),
           });
           return {
@@ -220,10 +351,10 @@ export async function prepareImageForUpload(
           };
         }
       }
-      scale *= 0.8;
+      scale *= 0.7;
     }
   } finally {
-    bitmap.close();
+    decoded.close();
   }
 
   throw new Error("تصویر پس از فشرده‌سازی همچنان بزرگ‌تر از حد مجاز است؛ تصویر کوچک‌تری انتخاب کنید.");
@@ -231,5 +362,8 @@ export async function prepareImageForUpload(
 
 export function describeCompression(result: PreparedImageUpload): string | null {
   if (!result.compressed) return null;
+  if (result.uploadBytes >= result.originalBytes) {
+    return "تصویر برای بارگذاری به فرمت WebP بهینه‌سازی شد.";
+  }
   return `حجم تصویر از ${formatBytes(result.originalBytes)} به ${formatBytes(result.uploadBytes)} کاهش یافت.`;
 }

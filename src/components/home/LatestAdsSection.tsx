@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatCompactPrice, PRICE_TYPE_LABELS, toFa } from "@/lib/format";
+import { formatListingPrice, toFa } from "@/lib/format";
 import TrustBadge from "@/components/listings/TrustBadge";
 import { Eye } from "lucide-react";
 
@@ -98,8 +98,7 @@ export default function LatestAdsSection({
 }
 
 function LatestAdCard({ ad }: { ad: LatestAd }) {
-  const priceLabel =
-    ad.price != null ? formatCompactPrice(ad.price) : PRICE_TYPE_LABELS[ad.priceType] ?? "تماس بگیرید";
+  const priceLabel = formatListingPrice(ad.price, ad.priceType);
 
   return (
     <Link href={`/listings/${ad.slug}`} className="group block h-full">

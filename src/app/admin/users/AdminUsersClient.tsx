@@ -117,7 +117,18 @@ function faDateTime(iso: string | null): string {
 export default function AdminUsersClient() {
   const [users, setUsers] = useState<User[]>([]);
   const [total, setTotal] = useState(0);
+  const [stats, setStats] = useState({
+    total: 0,
+    active: 0,
+    pending: 0,
+    emailVerified: 0,
+    mobileVerified: 0,
+    sellers: 0,
+  });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const pageSize = 50;
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -129,6 +140,7 @@ export default function AdminUsersClient() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const params = new URLSearchParams();
       if (search) params.set("q", search);
@@ -137,18 +149,22 @@ export default function AdminUsersClient() {
       if (emailVerifiedFilter === "yes") params.set("emailVerified", "true");
       if (emailVerifiedFilter === "no") params.set("emailVerified", "false");
       if (sort) params.set("sort", sort);
-      params.set("limit", "100");
+      params.set("limit", String(pageSize));
+      params.set("offset", String(page * pageSize));
       const res = await fetch(`/api/admin/users?${params}`, { cache: "no-store" });
-      const json = await res.json();
-      if (json.success) {
-        setUsers(json.data ?? []);
-        setTotal(json.total ?? 0);
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error ?? "بارگذاری کاربران ناموفق بود");
       }
-    } catch {
-      /* ignore */
+      setUsers(Array.isArray(json.data) ? json.data : []);
+      setTotal(Number.isFinite(json.total) ? json.total : 0);
+      if (json.stats) setStats(json.stats);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "خطای شبکه در بارگذاری کاربران");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
-  }, [search, roleFilter, statusFilter, emailVerifiedFilter, sort]);
+  }, [search, roleFilter, statusFilter, emailVerifiedFilter, sort, page, pageSize]);
 
   useEffect(() => {
     const t = setTimeout(load, 250);
@@ -156,12 +172,16 @@ export default function AdminUsersClient() {
   }, [load]);
 
   const remove = async (u: User) => {
-    if (!confirm(`حذف کاربر «${u.firstName} ${u.lastName}»؟\n\nتوجه: آگهی‌های این کاربر حذف نمی‌شوند (فقط فروشندهٔ آنها null می‌شود). این عمل قابل بازگشت نیست.`)) return;
+    if (!confirm(`حذف کاربر «${u.firstName} ${u.lastName}»؟\\n\\nتوجه: آگهی‌های این کاربر حذف نمی‌شوند (فقط فروشندهٔ آنها null می‌شود). این عمل قابل بازگشت نیست.`)) return;
     try {
-      await fetch(`/api/admin/users/${u.id}`, { method: "DELETE" });
-      load();
-    } catch {
-      /* ignore */
+      const res = await fetch(`/api/admin/users/${u.id}`, { method: "DELETE" });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error ?? "حذف کاربر ناموفق بود");
+      }
+      await load();
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "خطای شبکه هنگام حذف کاربر");
     }
   };
 
@@ -170,15 +190,11 @@ export default function AdminUsersClient() {
     setShowEditModal(true);
   };
 
-  // ── Stats ──
-  const stats = {
-    total,
-    active: users.filter((u) => u.status === "ACTIVE").length,
-    pending: users.filter((u) => u.status === "PENDING").length,
-    emailVerified: users.filter((u) => u.emailVerified).length,
-    mobileVerified: users.filter((u) => u.mobileVerified).length,
-    sellers: users.filter((u) => u.userType === "SELLER").length,
-  };
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+  useEffect(() => {
+    if (page >= totalPages && page > 0) setPage(totalPages - 1);
+  }, [page, totalPages]);
 
   const inputCls =
     "h-9 rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-800 outline-none transition focus:border-[#F58220] focus:bg-white";
@@ -193,7 +209,7 @@ export default function AdminUsersClient() {
             کاربران
           </h1>
           <p className="mt-1 text-sm text-zinc-500">
-            {total.toLocaleString("fa-IR")} کاربر ثبت‌شده · {users.length.toLocaleString("fa-IR")} نمایش داده شده
+            {stats.total.toLocaleString("fa-IR")} کاربر ثبت‌شده · {total.toLocaleString("fa-IR")} نتیجه مطابق فیلتر · {users.length.toLocaleString("fa-IR")} نمایش داده‌شده
           </p>
         </div>
         <button
@@ -221,31 +237,31 @@ export default function AdminUsersClient() {
             <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
             <input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setSearch(e.target.value); setPage(0); }}
               placeholder="جستجو: نام، موبایل، ایمیل، شرکت..."
               className={`${inputCls} w-full pr-9`}
             />
           </div>
-          <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className={inputCls}>
+          <select value={roleFilter} onChange={(e) => { setRoleFilter(e.target.value); setPage(0); }} className={inputCls}>
             <option value="">همه نقش‌ها</option>
             <option value="ADMIN">مدیر</option>
             <option value="SELLER">فروشنده</option>
             <option value="BUYER">خریدار</option>
             <option value="INDIVIDUAL">فرد</option>
           </select>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={inputCls}>
+          <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(0); }} className={inputCls}>
             <option value="">همه وضعیت‌ها</option>
             <option value="ACTIVE">فعال</option>
             <option value="PENDING">در انتظار</option>
             <option value="BLOCKED">مسدود</option>
             <option value="REJECTED">ردشده</option>
           </select>
-          <select value={emailVerifiedFilter} onChange={(e) => setEmailVerifiedFilter(e.target.value)} className={inputCls}>
+          <select value={emailVerifiedFilter} onChange={(e) => { setEmailVerifiedFilter(e.target.value); setPage(0); }} className={inputCls}>
             <option value="">تأیید ایمیل: همه</option>
             <option value="yes">تأییدشده</option>
             <option value="no">تأییدنشده</option>
           </select>
-          <select value={sort} onChange={(e) => setSort(e.target.value)} className={inputCls}>
+          <select value={sort} onChange={(e) => { setSort(e.target.value); setPage(0); }} className={inputCls}>
             <option value="createdAt">جدیدترین</option>
             <option value="lastLoginAt">آخرین ورود</option>
             <option value="name">نام (الفبا)</option>
@@ -253,6 +269,15 @@ export default function AdminUsersClient() {
           </select>
         </div>
       </div>
+
+      {loadError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <span>{loadError}</span>
+          <button onClick={load} className="rounded-lg border border-red-300 px-3 py-1.5 font-bold hover:bg-red-100">
+            تلاش مجدد
+          </button>
+        </div>
+      )}
 
       {/* Table */}
       {loading ? (
@@ -436,6 +461,21 @@ export default function AdminUsersClient() {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {!loading && total > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm">
+          <p className="text-zinc-500">
+            نمایش {(page * pageSize + 1).toLocaleString("fa-IR")} تا {Math.min((page + 1) * pageSize, total).toLocaleString("fa-IR")} از {total.toLocaleString("fa-IR")} نتیجه
+          </p>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setPage(0)} disabled={page === 0} className="rounded-lg border border-zinc-200 px-3 py-1.5 font-bold disabled:cursor-not-allowed disabled:opacity-40">ابتدا</button>
+            <button onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page === 0} className="rounded-lg border border-zinc-200 px-3 py-1.5 font-bold disabled:cursor-not-allowed disabled:opacity-40">قبلی</button>
+            <span className="min-w-[90px] text-center text-zinc-600">صفحه {(page + 1).toLocaleString("fa-IR")} از {totalPages.toLocaleString("fa-IR")}</span>
+            <button onClick={() => setPage((current) => Math.min(totalPages - 1, current + 1))} disabled={page + 1 >= totalPages} className="rounded-lg border border-zinc-200 px-3 py-1.5 font-bold disabled:cursor-not-allowed disabled:opacity-40">بعدی</button>
+            <button onClick={() => setPage(totalPages - 1)} disabled={page + 1 >= totalPages} className="rounded-lg border border-zinc-200 px-3 py-1.5 font-bold disabled:cursor-not-allowed disabled:opacity-40">انتها</button>
           </div>
         </div>
       )}

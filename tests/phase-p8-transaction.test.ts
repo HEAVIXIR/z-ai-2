@@ -195,7 +195,8 @@ describe("Phase P8 — Rental + Auction + Commerce (Transaction deep)", () => {
       const c = read(AUCTION_SVC);
       expect(c).toContain("import { db } from \"@/lib/db\"");
       expect(c).toContain("db.auction");
-      expect(c).toContain("db.auctionBid");
+      expect(c).toContain("db.$transaction");
+      expect(c).toContain("tx.auctionBid");
     });
   });
 

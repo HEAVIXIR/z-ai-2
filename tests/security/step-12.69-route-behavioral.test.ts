@@ -26,8 +26,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // ── Mocks for W-03 (POST /api/listings) ────────────────────
-let mockCurrentUser: { id: string; firstName?: string } | null = null;
+let mockCurrentUser: { id: string; firstName?: string; emailVerified?: boolean; mobile?: string | null; status?: string } | null = null;
 
+vi.mock("@/lib/csrf", () => ({ checkCsrf: () => true }));
 vi.mock("@/lib/auth", () => ({
   getCurrentUser: async () => mockCurrentUser,
   getCurrentUserId: async () => mockCurrentUser?.id ?? null,
@@ -108,12 +109,38 @@ describe("W-03: POST /api/listings — behavioral route test", () => {
     expect(body.error).toBeTruthy();
   });
 
-  it("POSITIVE: authenticated user proceeds (not 401)", async () => {
-    mockCurrentUser = { id: "seller-A" };
+  it("NEGATIVE: authenticated account without verified email or mobile is rejected before listing creation", async () => {
+    mockCurrentUser = { id: "seller-A", emailVerified: false, mobile: null, status: "ACTIVE" };
     const res = await listingsRoute.POST(makePostReq({
       title: "Test Excavator",
       brandId: "brand-1",
       price: "100000000",
+      termsAccepted: true,
+    }));
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.code).toBe("ACCOUNT_VERIFICATION_REQUIRED");
+  });
+
+  it("NEGATIVE: malformed attributeValues object is rejected instead of silently discarded", async () => {
+    mockCurrentUser = { id: "seller-A", emailVerified: true, mobile: "09120000000", status: "ACTIVE" };
+    const res = await listingsRoute.POST(makePostReq({
+      title: "Test Excavator",
+      termsAccepted: true,
+      attributeValues: { attributeId: "weight", numberValue: 12000 },
+    }));
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toContain("مشخصات فنی");
+  });
+
+  it("POSITIVE: authenticated user proceeds (not 401)", async () => {
+    mockCurrentUser = { id: "seller-A", emailVerified: true, mobile: "09120000000", status: "ACTIVE" };
+    const res = await listingsRoute.POST(makePostReq({
+      title: "Test Excavator",
+      brandId: "brand-1",
+      price: "100000000",
+      termsAccepted: true,
     }));
     // Should NOT be 401 — the auth check passed
     expect(res.status).not.toBe(401);

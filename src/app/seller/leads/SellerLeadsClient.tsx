@@ -46,6 +46,9 @@ type CRMResponse = {
     listingCount: number;
   };
   data: Lead[];
+  total: number;
+  offset: number;
+  limit: number;
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -78,16 +81,19 @@ export default function SellerLeadsClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("");
+  const [page, setPage] = useState(0);
+  const pageSize = 50;
   const [updatingLeadId, setUpdatingLeadId] = useState<string | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
 
-  const loadLeads = useCallback((status: string) => {
+  const loadLeads = useCallback((status: string, pageNumber: number) => {
     setLoading(true);
     setError(null);
-    const url = status
-      ? `/api/seller/leads?status=${status}`
-      : "/api/seller/leads";
-    fetch(url)
+    const params = new URLSearchParams();
+    if (status) params.set("status", status);
+    params.set("limit", String(pageSize));
+    params.set("offset", String(pageNumber * pageSize));
+    fetch(`/api/seller/leads?${params.toString()}`)
       .then((r) => {
         if (r.status === 401) throw new Error("برای مشاهده سرنخ‌ها باید وارد شوید");
         if (r.status === 403) throw new Error("دسترسی غیرمجاز: نیاز به مجوز CRM");
@@ -102,8 +108,13 @@ export default function SellerLeadsClient() {
   }, []);
 
   useEffect(() => {
-    loadLeads(statusFilter);
-  }, [statusFilter, loadLeads]);
+    loadLeads(statusFilter, page);
+  }, [statusFilter, page, loadLeads]);
+
+  const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
+  useEffect(() => {
+    if (page >= totalPages && page > 0) setPage(totalPages - 1);
+  }, [page, totalPages]);
 
   const updateLeadStatus = async (leadId: string, newStatus: string) => {
     setUpdatingLeadId(leadId);
@@ -136,7 +147,7 @@ export default function SellerLeadsClient() {
         return;
       }
       // Success — reload leads to reflect the change
-      loadLeads(statusFilter);
+      loadLeads(statusFilter, page);
     } catch {
       setUpdateError("خطای شبکه");
     } finally {
@@ -216,7 +227,7 @@ export default function SellerLeadsClient() {
               <div className="mb-6 flex items-center gap-2 overflow-x-auto pb-2">
                 <Filter className="h-4 w-4 shrink-0 text-white/40" />
                 <button
-                  onClick={() => setStatusFilter("")}
+                  onClick={() => { setStatusFilter(""); setPage(0); }}
                   className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
                     !statusFilter ? "border-[#F58220] bg-[#F58220]/10 text-[#F58220]" : "border-white/10 text-white/40 hover:text-white/70"
                   }`}
@@ -228,7 +239,7 @@ export default function SellerLeadsClient() {
                   return (
                     <button
                       key={key}
-                      onClick={() => setStatusFilter(key)}
+                      onClick={() => { setStatusFilter(key); setPage(0); }}
                       className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
                         statusFilter === key ? STATUS_COLORS[key] : "border-white/10 text-white/40 hover:text-white/70"
                       }`}
@@ -301,6 +312,21 @@ export default function SellerLeadsClient() {
                   })
                 )}
               </div>
+
+              {!loading && (data.total > 0) && (
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#111] px-4 py-3 text-sm">
+                  <p className="text-white/45">
+                    نمایش {toFa(page * pageSize + 1)} تا {toFa(Math.min((page + 1) * pageSize, data.total))} از {toFa(data.total)} سرنخ
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => setPage(0)} disabled={page === 0} className="rounded-lg border border-white/10 px-3 py-1.5 font-bold text-white/70 disabled:opacity-30">ابتدا</button>
+                    <button onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page === 0} className="rounded-lg border border-white/10 px-3 py-1.5 font-bold text-white/70 disabled:opacity-30">قبلی</button>
+                    <span className="min-w-[90px] text-center text-white/50">صفحه {toFa(page + 1)} از {toFa(totalPages)}</span>
+                    <button onClick={() => setPage((current) => Math.min(totalPages - 1, current + 1))} disabled={page + 1 >= totalPages} className="rounded-lg border border-white/10 px-3 py-1.5 font-bold text-white/70 disabled:opacity-30">بعدی</button>
+                    <button onClick={() => setPage(totalPages - 1)} disabled={page + 1 >= totalPages} className="rounded-lg border border-white/10 px-3 py-1.5 font-bold text-white/70 disabled:opacity-30">انتها</button>
+                  </div>
+                </div>
+              )}
             </>
           ) : null}
         </div>

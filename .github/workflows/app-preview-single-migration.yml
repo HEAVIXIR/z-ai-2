@@ -1,0 +1,431 @@
+name: HEAVIX App Preview backup and quota migrations
+
+on:
+  push:
+    branches:
+      - integration/preview-readiness-workerd-2026-11-15
+    paths:
+      - .github/workflows/app-preview-single-migration.yml
+      - prisma/migrations/20261207130000_sell7_dynamic_attributes_listing_link/**
+      - prisma/migrations/20261208190000_monthly_listing_quotas_and_featured_expiry/**
+  workflow_dispatch:
+    inputs:
+      target:
+        description: App Preview only; Store and Production are excluded
+        required: true
+        type: choice
+        options:
+          - APP_PREVIEW_ONLY
+      confirm:
+        description: Type APPLY_APP_PREVIEW_QUOTA_MIGRATIONS_20261209
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heavix-app-preview-single-migration
+  cancel-in-progress: false
+
+jobs:
+  backup-restore-and-migrate:
+    if: >-
+      github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15' &&
+      ((github.event_name == 'push' &&
+      contains(github.event.head_commit.message, 'APPLY_APP_PREVIEW_QUOTA_MIGRATIONS_20261209')) ||
+      (github.event_name == 'workflow_dispatch' &&
+      inputs.target == 'APP_PREVIEW_ONLY' &&
+      inputs.confirm == 'APPLY_APP_PREVIEW_QUOTA_MIGRATIONS_20261209'))
+    environment: preview-backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      restore-db:
+        image: postgres:17
+        env:
+          POSTGRES_USER: restore
+          POSTGRES_PASSWORD: local-restore-only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restore -d postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+
+    steps:
+      - name: Checkout exact Integration commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Enforce exact branch, event and App Preview-only scope
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_TARGET: ${{ inputs.target }}
+          DISPATCH_CONFIRM: ${{ inputs.confirm }}
+          PUSH_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/integration/preview-readiness-workerd-2026-11-15"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            test "$DISPATCH_TARGET" = "APP_PREVIEW_ONLY"
+            test "$DISPATCH_CONFIRM" = "APPLY_APP_PREVIEW_QUOTA_MIGRATIONS_20261209"
+          else
+            test "$EVENT_NAME" = "push"
+            [[ "$PUSH_COMMIT_MESSAGE" == *"APPLY_APP_PREVIEW_QUOTA_MIGRATIONS_20261209"* ]]
+          fi
+          echo "PASS: exact Integration commit and App Preview-only scope."
+
+      - name: Install age, AWS CLI, PostgreSQL client and Bun
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes age awscli postgresql-client
+          curl -fsSL https://bun.sh/install | bash
+          echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+
+      - name: Validate dedicated App Preview backup credentials and encryption keypair
+        shell: bash
+        env:
+          APP_PREVIEW_DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
+          B2_S3_ENDPOINT: ${{ secrets.B2_S3_ENDPOINT }}
+          B2_BUCKET: ${{ secrets.B2_BUCKET }}
+          B2_BACKUP_APPLICATION_KEY_ID: ${{ secrets.B2_BACKUP_APPLICATION_KEY_ID }}
+          B2_BACKUP_APPLICATION_KEY: ${{ secrets.B2_BACKUP_APPLICATION_KEY }}
+          AGE_RECIPIENT: ${{ secrets.AGE_RECIPIENT }}
+          AGE_IDENTITY: ${{ secrets.AGE_IDENTITY }}
+        run: |
+          set -euo pipefail
+          test -n "$APP_PREVIEW_DATABASE_URL"
+          case "$APP_PREVIEW_DATABASE_URL" in postgres://*|postgresql://*) ;; *) echo "Invalid App Preview URL scheme."; exit 1 ;; esac
+          test "$B2_S3_ENDPOINT" = "s3.us-east-005.backblazeb2.com"
+          test "$B2_BUCKET" = "heavix-db-backups"
+          test -n "$B2_BACKUP_APPLICATION_KEY_ID"
+          test -n "$B2_BACKUP_APPLICATION_KEY"
+          echo "PASS: dedicated backup-only B2 key is present; media upload credentials are not reused."
+          test -n "$AGE_RECIPIENT"
+          test -n "$AGE_IDENTITY"
+          printf '%s\n' "$AGE_IDENTITY" > "$RUNNER_TEMP/age-identity.txt"
+          chmod 600 "$RUNNER_TEMP/age-identity.txt"
+          derived="$(age-keygen -y "$RUNNER_TEMP/age-identity.txt")"
+          test "$derived" = "$AGE_RECIPIENT"
+          rm -f "$RUNNER_TEMP/age-identity.txt"
+          echo "PASS: App Preview backup destination and encryption keypair validated; values redacted."
+
+      - name: Verify exact App Preview identity and exact two-migration pending set
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
+          EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
+          EXPECTED_SYSTEM_IDENTIFIER: "7701427422680793119"
+          PGSSLMODE: verify-full
+        run: |
+          set -euo pipefail
+          # Pin the reviewed SQL bytes; any migration edit requires a fresh review.
+          test "$(git hash-object prisma/migrations/20261207130000_sell7_dynamic_attributes_listing_link/migration.sql)" = "2ddfe95e3d67a488e1ae827250ec02e814b97f33"
+          test "$(git hash-object prisma/migrations/20261208190000_monthly_listing_quotas_and_featured_expiry/migration.sql)" = "4446c060e69a868b27e421217397eda8fe883f8b"
+          [[ "$EXPECTED_DATABASE_OID" =~ ^[1-9][0-9]{0,9}$ ]]
+          (( EXPECTED_DATABASE_OID <= 4294967295 ))
+          identity="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT current_database() || '|' || (SELECT oid::text FROM pg_database WHERE datname=current_database()) || '|' || (SELECT system_identifier::text FROM pg_control_system())")"
+          test "$identity" = "postgres|$EXPECTED_DATABASE_OID|$EXPECTED_SYSTEM_IDENTIFIER"
+          test "$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT current_setting('transaction_read_only') = 'off'")" = "t"
+
+          expected_history="$(cat <<'EOF'
+          20261025081255_init_postgresql_baseline
+          20261025193000_add_auditlog_idempotency_key
+          20261112160000_add_selectable_hero_templates
+          20261114150000_product_model_attributes
+          20261116120000_industrial_marketplace_identity_core
+          20261116130000_company_invitations
+          20261118152000_link_listing_service_rfq
+          20261119160000_wanted_structural_storage
+          20261119190000_first_party_geospatial_foundation
+          20261120113000_location_source_codes
+          20261120130000_category_attribute_active_policy
+          20261120150000_buy_request_images
+          20261122203000_listing_model_name
+          20261123120000_buy_request_model_name
+          EOF
+          )"
+          actual_history="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT COALESCE(string_agg(migration_name, E'\n' ORDER BY migration_name), '') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
+          test "$actual_history" = "$expected_history"
+          test "$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL")" = "0"
+          test "$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public._prisma_migrations WHERE rolled_back_at IS NOT NULL")" = "0"
+
+          expected_repo_migrations="$(cat <<'EOF'
+          20261025081255_init_postgresql_baseline
+          20261025193000_add_auditlog_idempotency_key
+          20261112160000_add_selectable_hero_templates
+          20261114150000_product_model_attributes
+          20261116120000_industrial_marketplace_identity_core
+          20261116130000_company_invitations
+          20261118152000_link_listing_service_rfq
+          20261119160000_wanted_structural_storage
+          20261119190000_first_party_geospatial_foundation
+          20261120113000_location_source_codes
+          20261120130000_category_attribute_active_policy
+          20261120150000_buy_request_images
+          20261122203000_listing_model_name
+          20261123120000_buy_request_model_name
+          20261207130000_sell7_dynamic_attributes_listing_link
+          20261208190000_monthly_listing_quotas_and_featured_expiry
+          EOF
+          )"
+          actual_repo_migrations="$(find prisma/migrations -mindepth 2 -maxdepth 2 -name migration.sql -type f -printf '%h\n' | sed 's#^prisma/migrations/##' | sort)"
+          test "$actual_repo_migrations" = "$expected_repo_migrations"
+          pending="$(comm -23 <(printf '%s\n' "$actual_repo_migrations") <(printf '%s\n' "$actual_history"))"
+          expected_pending="$(cat <<'EOF'
+          20261207130000_sell7_dynamic_attributes_listing_link
+          20261208190000_monthly_listing_quotas_and_featured_expiry
+          EOF
+          )"
+          test "$pending" = "$expected_pending"
+
+          preconditions="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT (to_regclass('public.\"SellIn7DaysApplication\"') IS NOT NULL)::text || '|' || (SELECT count(*)=1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SellIn7DaysApplication' AND column_name='attributeValues' AND data_type='jsonb' AND is_nullable='YES' AND column_default IS NULL)::text || '|' || (SELECT count(*)=1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SellIn7DaysApplication' AND column_name='listingId' AND data_type='text' AND is_nullable='YES' AND column_default IS NULL)::text || '|' || (SELECT count(*)=1 FROM pg_indexes WHERE schemaname='public' AND tablename='SellIn7DaysApplication' AND indexname='SellIn7DaysApplication_listingId_idx' AND indexdef='CREATE INDEX \"SellIn7DaysApplication_listingId_idx\" ON public.\"SellIn7DaysApplication\" USING btree (\"listingId\")')::text || '|' || (SELECT count(*)=1 FROM pg_constraint WHERE conname='SellIn7DaysApplication_listingId_fkey' AND contype='f' AND pg_get_constraintdef(oid)='FOREIGN KEY (\"listingId\") REFERENCES \"Listing\"(id) ON UPDATE CASCADE ON DELETE SET NULL')::text || '|' || (NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name IN ('featuredUntil','featuredSource')))::text || '|' || (NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SubscriptionPlan' AND column_name='monthlyOrdinaryListings'))::text || '|' || (to_regclass('public.\"ListingQuotaUsage\"') IS NULL)::text || '|' || (SELECT count(*)=0 FROM public.\"SubscriptionPlan\")::text")"
+          test "$preconditions" = "true|true|true|true|true|true|true|true|true"
+          echo "PASS: exact App Preview identity, 14 applied migrations, 16 repository migrations, exactly two pending migrations; Sell7 DDL exists exactly but is unrecorded; quota DDL is absent."
+
+      - name: Create encrypted App Preview-only backup
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
+          AGE_RECIPIENT: ${{ secrets.AGE_RECIPIENT }}
+          PGSSLMODE: verify-full
+        run: |
+          set -euo pipefail
+          umask 077
+          WORK="$RUNNER_TEMP/heavix-app-preview-backup"
+          mkdir -m 700 -p "$WORK"
+          pg_dump --serializable-deferrable --format=custom --no-owner --no-acl --dbname="$DATABASE_URL" > "$WORK/app-preview.dump"
+          test -s "$WORK/app-preview.dump"
+          pg_restore --list "$WORK/app-preview.dump" > "$WORK/restore.list"
+          test -s "$WORK/restore.list"
+          sha256sum "$WORK/app-preview.dump" > "$WORK/SHA256SUMS"
+          {
+            echo "format=heavix-app-preview-backup-v1"
+            echo "created_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "backup_sha=$GITHUB_SHA"
+            echo "app_system_identifier=7701427422680793119"
+            echo "app_database_oid=${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}"
+            cat "$WORK/SHA256SUMS"
+          } > "$WORK/manifest.txt"
+          age -r "$AGE_RECIPIENT" -o "$WORK/app-preview.dump.age" "$WORK/app-preview.dump"
+          age -r "$AGE_RECIPIENT" -o "$WORK/manifest.txt.age" "$WORK/manifest.txt"
+          sha256sum "$WORK/app-preview.dump.age" "$WORK/manifest.txt.age" > "$WORK/ENCRYPTED_SHA256SUMS"
+          rm -f "$WORK/app-preview.dump" "$WORK/manifest.txt" "$WORK/SHA256SUMS"
+          echo "PASS: App Preview dump created, listed, checksummed and encrypted."
+
+      - name: Upload encrypted backup to B2 and verify read-back
+        shell: bash
+        env:
+          B2_S3_ENDPOINT: ${{ secrets.B2_S3_ENDPOINT }}
+          B2_BUCKET: ${{ secrets.B2_BUCKET }}
+          B2_BACKUP_APPLICATION_KEY_ID: ${{ secrets.B2_BACKUP_APPLICATION_KEY_ID }}
+          B2_BACKUP_APPLICATION_KEY: ${{ secrets.B2_BACKUP_APPLICATION_KEY }}
+          AWS_REGION: us-east-005
+          AWS_DEFAULT_REGION: us-east-005
+          AWS_EC2_METADATA_DISABLED: "true"
+        run: |
+          set -euo pipefail
+          export AWS_ACCESS_KEY_ID="$B2_BACKUP_APPLICATION_KEY_ID"
+          export AWS_SECRET_ACCESS_KEY="$B2_BACKUP_APPLICATION_KEY"
+          WORK="$RUNNER_TEMP/heavix-app-preview-backup"
+          PREFIX="preview/app-only/$(date -u +%Y/%m/%d)/$GITHUB_SHA/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          ENDPOINT="https://$B2_S3_ENDPOINT"
+          for file in app-preview.dump.age manifest.txt.age ENCRYPTED_SHA256SUMS; do
+            aws --endpoint-url "$ENDPOINT" s3 cp "$WORK/$file" "s3://$B2_BUCKET/$PREFIX/$file" --only-show-errors
+          done
+          mkdir -m 700 "$WORK/readback"
+          for file in app-preview.dump.age manifest.txt.age ENCRYPTED_SHA256SUMS; do
+            aws --endpoint-url "$ENDPOINT" s3 cp "s3://$B2_BUCKET/$PREFIX/$file" "$WORK/readback/$file" --only-show-errors
+          done
+          (cd "$WORK/readback" && sha256sum -c ENCRYPTED_SHA256SUMS)
+          echo "HEAVIX_BACKUP_PREFIX=$PREFIX" >> "$GITHUB_ENV"
+          echo "PASS: encrypted App Preview backup uploaded to B2 and read-back checksums verified."
+
+      - name: Decrypt and restore backup into disposable PostgreSQL 17
+        shell: bash
+        env:
+          AGE_IDENTITY: ${{ secrets.AGE_IDENTITY }}
+          RESTORE_PASSWORD: local-restore-only
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/heavix-app-preview-backup"
+          printf '%s\n' "$AGE_IDENTITY" > "$WORK/age-identity.txt"
+          chmod 600 "$WORK/age-identity.txt"
+          age -d -i "$WORK/age-identity.txt" -o "$WORK/app-preview.dump" "$WORK/readback/app-preview.dump.age"
+          age -d -i "$WORK/age-identity.txt" -o "$WORK/manifest.txt" "$WORK/readback/manifest.txt.age"
+          grep -Fxq "backup_sha=$GITHUB_SHA" "$WORK/manifest.txt"
+          (cd "$WORK" && sha256sum -c <(grep 'app-preview.dump$' manifest.txt))
+          export PGPASSWORD="$RESTORE_PASSWORD"
+          createdb -h 127.0.0.1 -U restore app_preview_restore
+          pg_restore --list "$WORK/app-preview.dump" > "$WORK/restore.list"
+          if grep -Eq ' EXTENSION - prisma_postgres' "$WORK/restore.list"; then
+            awk 'index($0, " EXTENSION - prisma_postgres") || index($0, " COMMENT - EXTENSION prisma_postgres") {next} {sub(/\r$/, ""); print}' "$WORK/restore.list" > "$WORK/restore.filtered.list"
+            pg_restore --exit-on-error --no-owner --no-acl --use-list="$WORK/restore.filtered.list" -h 127.0.0.1 -U restore -d app_preview_restore "$WORK/app-preview.dump"
+          else
+            pg_restore --exit-on-error --no-owner --no-acl -h 127.0.0.1 -U restore -d app_preview_restore "$WORK/app-preview.dump"
+          fi
+          table_count="$(psql -h 127.0.0.1 -U restore -d app_preview_restore -XAtq -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema')")"
+          test "$table_count" -gt 0
+          echo "PASS: encrypted App Preview backup decrypted, checksum verified and restored into disposable PostgreSQL 17 ($table_count tables)."
+          rm -rf "$WORK"
+
+      - name: Recheck App Preview identity and exact pending migration set immediately before apply
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
+          EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
+          EXPECTED_SYSTEM_IDENTIFIER: "7701427422680793119"
+          PGSSLMODE: verify-full
+        run: |
+          set -euo pipefail
+          identity="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT current_database() || '|' || (SELECT oid::text FROM pg_database WHERE datname=current_database()) || '|' || (SELECT system_identifier::text FROM pg_control_system())")"
+          test "$identity" = "postgres|$EXPECTED_DATABASE_OID|$EXPECTED_SYSTEM_IDENTIFIER"
+          history="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT COALESCE(string_agg(migration_name, E'\n' ORDER BY migration_name), '') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
+          expected="$(cat <<'EOF'
+          20261025081255_init_postgresql_baseline
+          20261025193000_add_auditlog_idempotency_key
+          20261112160000_add_selectable_hero_templates
+          20261114150000_product_model_attributes
+          20261116120000_industrial_marketplace_identity_core
+          20261116130000_company_invitations
+          20261118152000_link_listing_service_rfq
+          20261119160000_wanted_structural_storage
+          20261119190000_first_party_geospatial_foundation
+          20261120113000_location_source_codes
+          20261120130000_category_attribute_active_policy
+          20261120150000_buy_request_images
+          20261122203000_listing_model_name
+          20261123120000_buy_request_model_name
+          EOF
+          )"
+          test "$history" = "$expected"
+          test "$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL")" = "0"
+          test "$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public._prisma_migrations WHERE rolled_back_at IS NOT NULL")" = "0"
+          preexisting_sell7_schema="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT (to_regclass('public.\"SellIn7DaysApplication\"') IS NOT NULL)::text || '|' || (SELECT count(*)=1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SellIn7DaysApplication' AND column_name='attributeValues' AND data_type='jsonb' AND is_nullable='YES' AND column_default IS NULL)::text || '|' || (SELECT count(*)=1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SellIn7DaysApplication' AND column_name='listingId' AND data_type='text' AND is_nullable='YES' AND column_default IS NULL)::text || '|' || (SELECT count(*)=1 FROM pg_indexes WHERE schemaname='public' AND tablename='SellIn7DaysApplication' AND indexname='SellIn7DaysApplication_listingId_idx' AND indexdef='CREATE INDEX \"SellIn7DaysApplication_listingId_idx\" ON public.\"SellIn7DaysApplication\" USING btree (\"listingId\")')::text || '|' || (SELECT count(*)=1 FROM pg_constraint WHERE conname='SellIn7DaysApplication_listingId_fkey' AND contype='f' AND pg_get_constraintdef(oid)='FOREIGN KEY (\"listingId\") REFERENCES \"Listing\"(id) ON UPDATE CASCADE ON DELETE SET NULL')::text || '|' || (NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name IN ('featuredUntil','featuredSource')))::text || '|' || (NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SubscriptionPlan' AND column_name='monthlyOrdinaryListings'))::text || '|' || (to_regclass('public.\"ListingQuotaUsage\"') IS NULL)::text || '|' || (SELECT count(*)=0 FROM public.\"SubscriptionPlan\")::text")"
+          test "$preexisting_sell7_schema" = "true|true|true|true|true|true|true|true|true"
+          echo "PASS: pre-existing Sell7 columns, nullable types, index and FK match the reviewed migration exactly; quota schema remains absent."
+          echo "PASS: App Preview identity and exact 14-migration starting state rechecked immediately before apply."
+
+      - name: Install dependencies and generate Prisma client
+        run: |
+          set -euo pipefail
+          bun install --frozen-lockfile
+          bunx prisma generate --schema=prisma/schema.prisma
+
+      - name: Reconcile pre-existing Sell7 DDL in Prisma migration history
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
+          PGSSLMODE: verify-full
+        run: |
+          set -euo pipefail
+          # The live schema has been independently verified to match every
+          # statement in this additive migration. Record it as applied only;
+          # do not execute its ALTER/CREATE statements a second time.
+          bunx prisma migrate resolve --applied 20261207130000_sell7_dynamic_attributes_listing_link --schema=prisma/schema.prisma
+
+      - name: Verify Sell7 reconciliation and exactly one remaining migration
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
+          PGSSLMODE: verify-full
+        run: |
+          set -euo pipefail
+          history="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT COALESCE(string_agg(migration_name, E'\n' ORDER BY migration_name), '') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
+          expected="$(cat <<'EOF'
+          20261025081255_init_postgresql_baseline
+          20261025193000_add_auditlog_idempotency_key
+          20261112160000_add_selectable_hero_templates
+          20261114150000_product_model_attributes
+          20261116120000_industrial_marketplace_identity_core
+          20261116130000_company_invitations
+          20261118152000_link_listing_service_rfq
+          20261119160000_wanted_structural_storage
+          20261119190000_first_party_geospatial_foundation
+          20261120113000_location_source_codes
+          20261120130000_category_attribute_active_policy
+          20261120150000_buy_request_images
+          20261122203000_listing_model_name
+          20261123120000_buy_request_model_name
+          20261207130000_sell7_dynamic_attributes_listing_link
+          EOF
+          )"
+          test "$history" = "$expected"
+          test "$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL")" = "0"
+          test "$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public._prisma_migrations WHERE rolled_back_at IS NOT NULL")" = "0"
+          pending="$(comm -23 <(find prisma/migrations -mindepth 2 -maxdepth 2 -name migration.sql -type f -printf '%h\n' | sed 's#^prisma/migrations/##' | sort) <(printf '%s\n' "$history"))"
+          test "$pending" = "20261208190000_monthly_listing_quotas_and_featured_expiry"
+          echo "PASS: Sell7 migration is reconciled; only monthly quota/featured-expiry migration remains pending."
+
+      - name: Apply the remaining App Preview quota migration
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
+          PGSSLMODE: verify-full
+        run: |
+          set -euo pipefail
+          bunx prisma migrate deploy --schema=prisma/schema.prisma
+
+      - name: Verify App Preview migration history and quota/Sell7 schema
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
+          EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
+          EXPECTED_SYSTEM_IDENTIFIER: "7701427422680793119"
+          PGSSLMODE: verify-full
+        run: |
+          set -euo pipefail
+          identity="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT current_database() || '|' || (SELECT oid::text FROM pg_database WHERE datname=current_database()) || '|' || (SELECT system_identifier::text FROM pg_control_system())")"
+          test "$identity" = "postgres|$EXPECTED_DATABASE_OID|$EXPECTED_SYSTEM_IDENTIFIER"
+          history="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT COALESCE(string_agg(migration_name, E'\n' ORDER BY migration_name), '') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
+          expected="$(cat <<'EOF'
+          20261025081255_init_postgresql_baseline
+          20261025193000_add_auditlog_idempotency_key
+          20261112160000_add_selectable_hero_templates
+          20261114150000_product_model_attributes
+          20261116120000_industrial_marketplace_identity_core
+          20261116130000_company_invitations
+          20261118152000_link_listing_service_rfq
+          20261119160000_wanted_structural_storage
+          20261119190000_first_party_geospatial_foundation
+          20261120113000_location_source_codes
+          20261120130000_category_attribute_active_policy
+          20261120150000_buy_request_images
+          20261122203000_listing_model_name
+          20261123120000_buy_request_model_name
+          20261207130000_sell7_dynamic_attributes_listing_link
+          20261208190000_monthly_listing_quotas_and_featured_expiry
+          EOF
+          )"
+          test "$history" = "$expected"
+          test "$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL")" = "0"
+          test "$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public._prisma_migrations WHERE rolled_back_at IS NOT NULL")" = "0"
+
+          schema="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT (SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='SellIn7DaysApplication' AND column_name='attributeValues' AND data_type='jsonb' AND is_nullable='YES')::text || '|' || (SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='SellIn7DaysApplication' AND column_name='listingId' AND data_type='text' AND is_nullable='YES')::text || '|' || (SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name='featuredUntil' AND data_type='timestamp without time zone' AND is_nullable='YES')::text || '|' || (SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name='featuredSource' AND data_type='text' AND is_nullable='NO' AND column_default IS NOT NULL)::text || '|' || (SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='SubscriptionPlan' AND column_name='monthlyOrdinaryListings' AND data_type='integer' AND is_nullable='NO' AND column_default IS NOT NULL)::text || '|' || (to_regclass('public.\"ListingQuotaUsage\"') IS NOT NULL)::text || '|' || (SELECT (count(*)=6 AND count(*) FILTER (WHERE (column_name='id' AND data_type='text' AND is_nullable='NO') OR (column_name='sellerId' AND data_type='text' AND is_nullable='NO') OR (column_name='listingId' AND data_type='text' AND is_nullable='YES') OR (column_name='quotaType' AND data_type='text' AND is_nullable='NO') OR (column_name='periodStart' AND data_type='timestamp without time zone' AND is_nullable='NO') OR (column_name='createdAt' AND data_type='timestamp without time zone' AND is_nullable='NO' AND column_default IS NOT NULL))=6) FROM information_schema.columns WHERE table_schema='public' AND table_name='ListingQuotaUsage')::text || '|' || (SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND tablename='ListingQuotaUsage' AND indexname IN ('ListingQuotaUsage_sellerId_periodStart_quotaType_idx','ListingQuotaUsage_listingId_idx'))::text || '|' || (SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND tablename='SellIn7DaysApplication' AND indexname='SellIn7DaysApplication_listingId_idx')::text || '|' || (SELECT count(*) FROM pg_constraint WHERE conname='SellIn7DaysApplication_listingId_fkey')::text")"
+          test "$schema" = "1|1|1|1|1|true|true|2|1|1"
+
+          plan_count="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.\"SubscriptionPlan\"")"
+          if [[ "$plan_count" == "0" ]]; then
+            echo "::notice::No SubscriptionPlan rows existed. No seed/reset was run; existing Admin-managed plan settings were not overwritten."
+          else
+            psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT code, \"monthlyOrdinaryListings\", \"featuredCredits\", \"priceMonthly\", \"priceYearly\" FROM public.\"SubscriptionPlan\" WHERE code IN ('BASIC','PRO','PREMIUM') ORDER BY code"
+          fi
+
+          {
+            echo "## App Preview quota migration result"
+            echo
+            echo "- Exact Integration SHA: $GITHUB_SHA"
+            echo "- App Preview only: pre-existing Sell7 DDL was safely reconciled in Prisma history, then the monthly quota migration was applied and verified."
+            echo "- Backup: fresh encrypted B2 upload, read-back checksum, decryption and disposable PostgreSQL 17 restore passed before apply."
+            echo "- Schema: existing SellIn7DaysApplication linkage/JSONB/index/FK was matched and reconciled; Listing featured expiry/source, SubscriptionPlan ordinary quota, and ListingQuotaUsage/indexes verified."
+            echo "- Subscription plans: no seed/reset was run; existing plan settings were preserved."
+            echo "- Store: no Store database URL or credentials were supplied."
+            echo "- Production: not accessed."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "PASS: both expected App Preview migrations are recorded and all required schema objects are present."
