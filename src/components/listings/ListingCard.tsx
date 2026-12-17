@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { MapPin, Calendar, Gauge, Star, Eye } from "lucide-react";
-import { formatCompactPrice, PRICE_TYPE_LABELS, toFa } from "@/lib/format";
+import { formatListingPrice, toFa } from "@/lib/format";
 import TrustBadge from "./TrustBadge";
 import FavoriteButton from "./FavoriteButton";
 
@@ -31,8 +31,7 @@ export type ListingCardData = {
 };
 
 export default function ListingCard({ l }: { l: ListingCardData }) {
-  const priceLabel =
-    l.price != null ? formatCompactPrice(l.price) : PRICE_TYPE_LABELS[l.priceType] ?? "تماس بگیرید";
+  const priceLabel = formatListingPrice(l.price, l.priceType);
 
   return (
     <Link

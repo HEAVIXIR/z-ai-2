@@ -99,7 +99,17 @@ export async function GET(req: Request) {
     if (type) where.type = type;
     if (userId) where.userId = userId;
 
-    const [items, total, stats] = await Promise.all([
+    const [
+      items,
+      total,
+      pending,
+      paid,
+      failed,
+      refunded,
+      pendingByCurrency,
+      paidByCurrency,
+      manualReceiptPendingByCurrency,
+    ] = await Promise.all([
       db.payment.findMany({
         where,
         orderBy: { createdAt: "desc" },
@@ -117,17 +127,46 @@ export async function GET(req: Request) {
         },
       }),
       db.payment.count({ where }),
-      {
-        pending: await db.payment.count({ where: { status: "PENDING" } }),
-        paid: await db.payment.count({ where: { status: "PAID" } }),
-        failed: await db.payment.count({ where: { status: "FAILED" } }),
-        refunded: await db.payment.count({ where: { status: "REFUNDED" } }),
-        revenuePaid: (await db.payment.aggregate({
-          where: { status: "PAID" },
-          _sum: { amount: true },
-        }))._sum.amount?.toString() ?? "0",
-      },
+      db.payment.count({ where: { status: "PENDING" } }),
+      db.payment.count({ where: { status: "PAID" } }),
+      db.payment.count({ where: { status: "FAILED" } }),
+      db.payment.count({ where: { status: "REFUNDED" } }),
+      db.payment.groupBy({
+        by: ["currency"],
+        where: { status: "PENDING" },
+        _count: { _all: true },
+        _sum: { amount: true },
+      }),
+      db.payment.groupBy({
+        by: ["currency"],
+        where: { status: "PAID" },
+        _count: { _all: true },
+        _sum: { amount: true },
+      }),
+      db.payment.groupBy({
+        by: ["currency"],
+        where: { status: "PENDING", gateway: "MANUAL", receiptSubmittedAt: { not: null } },
+        _count: { _all: true },
+        _sum: { amount: true },
+      }),
     ]);
+    const serializeCurrencyTotals = (groups: Array<{
+      currency: string;
+      _count: { _all: number };
+      _sum: { amount: bigint | null };
+    }>) => Object.fromEntries(groups.map((group) => [group.currency, {
+      count: group._count._all,
+      amount: group._sum.amount?.toString() ?? "0",
+    }]));
+    const stats = {
+      pending,
+      paid,
+      failed,
+      refunded,
+      pendingByCurrency: serializeCurrencyTotals(pendingByCurrency),
+      paidByCurrency: serializeCurrencyTotals(paidByCurrency),
+      manualReceiptPendingByCurrency: serializeCurrencyTotals(manualReceiptPendingByCurrency),
+    };
 
     return NextResponse.json({
       payments: items.map(serialize),
@@ -151,7 +190,7 @@ export async function GET(req: Request) {
      {
        userId:        string  (required)
        amount:        string|number  (required, IRR)
-       type:          "FEATURED_LISTING" | "PROMOTION" | "LEAD_FEE" | "INSPECTION_FEE"
+       type:          "PROMOTION" | "LEAD_FEE" | "INSPECTION_FEE"
        gateway?:      "MANUAL" (default)
        trackingCode?: string  (e.g. bank receipt number)
        markPaid?:     boolean (default true — admin is creating
@@ -213,10 +252,10 @@ export async function POST(req: Request) {
         { status: 409 },
       );
     }
-    const ALLOWED = ["FEATURED_LISTING", "PROMOTION", "LEAD_FEE", "INSPECTION_FEE"];
+    const ALLOWED = ["PROMOTION", "LEAD_FEE", "INSPECTION_FEE"];
     if (!ALLOWED.includes(type)) {
       return NextResponse.json(
-        { error: "type must be one of: " + ALLOWED.join(", ") },
+        { error: "نوع پرداخت ویژه‌سازی باید از مسیر آگهی و رسید اختصاصی انجام شود؛ انواع مجاز: " + ALLOWED.join(", ") },
         { status: 400 },
       );
     }

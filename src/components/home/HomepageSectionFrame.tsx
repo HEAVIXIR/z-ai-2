@@ -52,7 +52,32 @@ export default function HomepageSectionFrame({
   children: ReactNode;
 }) {
   const d = readDesign(config);
-  const animation = d.animation && d.animation !== "legacy" ? d.animation : "none";
+  const configuredAnimation = d.animation;
+  const sectionMotion: Record<string, "rise" | "soft" | "clip" | "depth" | "none"> = {
+    hero: "none",
+    categories: "rise",
+    "hot-searches": "clip",
+    stats: "soft",
+    recommendations: "depth",
+    "verified-machines": "rise",
+    "featured-machines": "soft",
+    "active-requests": "rise",
+    "exclusive-sale": "none",
+    services: "clip",
+    "latest-ads": "soft",
+    sell7: "depth",
+    "why-us": "rise",
+    brands: "clip",
+    "trusted-brands": "soft",
+    knowledge: "clip",
+    cta: "depth",
+  };
+  // Explicit admin values always win. "legacy" keeps the historic no-new-motion
+  // behavior; only an unset value receives the section-specific reveal preset.
+  const animation = configuredAnimation
+    ? configuredAnimation === "legacy" ? "none" : configuredAnimation
+    : sectionMotion[sectionKey] ?? "rise";
+  const usesScrollReveal = ["rise", "soft", "clip", "depth"].includes(animation);
   const duration = Number.isFinite(d.animationDurationMs) ? Math.min(10000, Math.max(100, Number(d.animationDurationMs))) : 700;
   const delay = Number.isFinite(d.animationDelayMs) ? Math.min(5000, Math.max(0, Number(d.animationDelayMs))) : 0;
   const columns = Number.isInteger(d.columns) ? Math.min(6, Math.max(1, Number(d.columns))) : undefined;
@@ -78,6 +103,7 @@ export default function HomepageSectionFrame({
     <div
       className={`hp-section-frame hp-section-motion-${animation}`}
       data-homepage-section={sectionKey}
+      data-homepage-motion={usesScrollReveal ? animation : undefined}
       style={style}
     >
       {children}

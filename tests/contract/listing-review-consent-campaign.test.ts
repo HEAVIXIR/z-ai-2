@@ -51,7 +51,9 @@ describe("listing review campaign and legal consent", () => {
     expect(wantedE2E).toContain("persisted.termsAcceptedAt");
     expect(saleE2E).toContain('"#listing-terms-accepted"');
     expect(saleE2E).toContain('"#sell-in-7-days-opt-in"');
-    expect(saleE2E).toContain("Step 7 must require legal consent");
+    expect(saleE2E).toContain("termsCheckbox");
+    expect(saleE2E).toContain("Step 8 did not render");
+    expect(saleE2E).toContain("actual Step 8 submission showed an error");
     const adminApi = read("src/app/api/admin/listings/route.ts");
     const adminPage = read("src/app/admin/listings/page.tsx");
     const adminClient = read("src/app/admin/listings/AdminListingsClient.tsx");

@@ -3,7 +3,6 @@ import { db } from "@/lib/db";
 import { verifyPayment } from "@/lib/store-zarinpal";
 import { addSubscriptionPeriod } from "@/lib/subscription-period";
 import { trackError } from "@/lib/error-tracking";
-import { SUBSCRIPTION_CHECKOUT_ENABLED } from "@/lib/subscription-billing-readiness";
 import { activateFeaturedListing, FEATURED_LISTING_PRICE_TOMAN } from "@/lib/featured-listing-payment";
 
 export const runtime = "nodejs";
@@ -30,9 +29,6 @@ export async function GET(req: Request) {
     if (!payment || !["SUBSCRIPTION", "FEATURED_LISTING"].includes(payment.type) || payment.providerReference !== authority ||
       !["ZARINPAL", "MOCK"].includes(payment.gateway ?? "")) return fail();
     if (payment.status === "PAID") return success();
-    // Subscription checkout remains gated; one-time listing promotion is a
-    // separate product and does not depend on account subscription release.
-    if (payment.type === "SUBSCRIPTION" && !SUBSCRIPTION_CHECKOUT_ENABLED) return fail();
     if (payment.status !== "PENDING") return fail();
     if (payment.gateway === "MOCK" && !isMock) return fail();
     if (payment.gateway !== "MOCK" && isMock) return fail();
@@ -63,7 +59,7 @@ export async function GET(req: Request) {
       }
       const amount = Number(payment.amount);
       if (!Number.isSafeInteger(amount) || amount <= 0) return fail();
-      const verified = await verifyPayment({ authority, status, amount });
+      const verified = await verifyPayment({ authority, status, amount, currency: "IRT" });
       if (!verified.success || !verified.refId) return fail();
 
       const now = new Date();
@@ -91,7 +87,19 @@ export async function GET(req: Request) {
     const [marker, planId, period] = (payment.subscriptionId ?? "").split(":");
     if (marker !== "PLAN" || !planId || !["MONTHLY", "YEARLY"].includes(period)) return fail();
     const plan = await db.subscriptionPlan.findUnique({ where: { id: planId } });
-    if (!plan || payment.amount <= 0n || payment.planCode !== plan.code || payment.billingPeriod !== period) return fail();
+    const expectedAmount = period === "YEARLY" ? plan?.priceYearly : plan?.priceMonthly;
+    if (
+      !plan ||
+      !plan.active ||
+      plan.currency !== "IRT" ||
+      expectedAmount === null ||
+      expectedAmount === undefined ||
+      expectedAmount <= 0n ||
+      payment.amount !== expectedAmount ||
+      payment.currency !== "IRT" ||
+      payment.planCode !== plan.code ||
+      payment.billingPeriod !== period
+    ) return fail();
 
     if (status !== "OK") {
       await db.payment.updateMany({
@@ -103,7 +111,7 @@ export async function GET(req: Request) {
 
     const amount = Number(payment.amount);
     if (!Number.isSafeInteger(amount) || amount <= 0) return fail();
-    const verified = await verifyPayment({ authority, status, amount });
+    const verified = await verifyPayment({ authority, status, amount, currency: "IRT" });
     if (!verified.success || !verified.refId) return fail();
 
     const now = new Date();

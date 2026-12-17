@@ -18,16 +18,20 @@ describe("payment mutation request boundaries", () => {
     expect(post).toContain("tx.auditLog.create");
   });
 
-  it("checks CSRF before reading a bounded, strict verification payload", () => {
-    const source = read("src/app/api/payments/[id]/verify/route.ts");
+  it("checks CSRF before reading a bounded, strict evidence-review payload", () => {
+    const source = read("src/app/api/admin/payments/[id]/review/route.ts");
     const csrf = source.indexOf("if (!checkCsrf(req))");
-    const parse = source.indexOf("const rawBody = await req.text()");
-    expect(csrf).toBeGreaterThan(-1);
-    expect(parse).toBeGreaterThan(csrf);
-    expect(source).toContain('startsWith("application/json")');
-    expect(source).toContain("new TextEncoder().encode(rawBody).byteLength > 8 * 1024");
-    expect(source).toContain("Unknown payment verification field");
-    expect(source).toContain('where: { id, status: "PENDING" }');
-    expect(source).toContain("tx.auditLog.create");
+    const contentType = source.indexOf('startsWith("application/json")');
+    const reader = source.indexOf("const reader = req.body?.getReader()");
+    expect(csrf).toBeGreaterThanOrEqual(0);
+    expect(contentType).toBeGreaterThan(csrf);
+    expect(reader).toBeGreaterThan(contentType);
+    expect(source).toContain("MAX_REVIEW_BODY_BYTES = 8 * 1024");
+    expect(source).toContain("totalBytes > MAX_REVIEW_BODY_BYTES");
+    expect(source).toContain("new TextDecoder(");
+    expect(source).toContain("JSON.parse");
+    expect(source).toContain("Unknown field");
+    expect(source).toContain('receiptSubmittedAt: payment.receiptSubmittedAt');
+    expect(source).toContain("await tx.auditLog.create");
   });
 });

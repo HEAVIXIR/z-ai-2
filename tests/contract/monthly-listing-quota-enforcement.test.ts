@@ -37,8 +37,9 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
     expect(seed).toContain("featuredCredits: plan.featuredCredits");
     expect(seed).not.toContain('where: { code: plan.code }, data: plan as any');
     expect(migration).toContain("WHEN 'PRO' THEN 2");
-    expect(migration).toContain("WHEN 'PRO' THEN 4");
-    expect(migration).toContain("WHEN 'PREMIUM' THEN 8");
+    expect(migration).toContain("WHEN 'PRO' THEN 2");
+    expect(migration).toContain("WHEN 'PREMIUM' THEN 4");
+    expect(migration).not.toContain('SET "featuredCredits"');
   });
 
   it("shows the live plan quotas in public plan selection", () => {
@@ -55,8 +56,19 @@ describe("HEAVIX monthly listing quota enforcement contract", () => {
   it("uses a durable quota ledger that is not cascaded when an ad is deleted", () => {
     expect(schema).toContain("model ListingQuotaUsage");
     expect(previewSchema).toContain("model ListingQuotaUsage");
-    expect(migration).toContain('CREATE TABLE "ListingQuotaUsage"');
+    expect(migration).toContain('CREATE TABLE IF NOT EXISTS "ListingQuotaUsage"');
     expect(migration).toContain("Usage rows intentionally survive listing deletion");
+  });
+
+  it("keeps the initial quota migration idempotent for safe Preview reconciliation", () => {
+    expect(migration).toContain('ADD COLUMN IF NOT EXISTS "monthlyOrdinaryListings"');
+    expect(migration).toContain('ADD COLUMN IF NOT EXISTS "featuredUntil"');
+    expect(migration).toContain('ADD COLUMN IF NOT EXISTS "featuredSource"');
+    expect(migration).toContain('CREATE TABLE IF NOT EXISTS "ListingQuotaUsage"');
+    expect(migration).toContain('CREATE INDEX IF NOT EXISTS "ListingQuotaUsage_sellerId_periodStart_quotaType_idx"');
+    expect(migration).toContain('CREATE INDEX IF NOT EXISTS "ListingQuotaUsage_listingId_idx"');
+    expect(migration).toContain('AND "monthlyOrdinaryListings" = 0');
+    expect(migration).not.toContain('SET "featuredCredits"');
   });
 
   it("surfaces an unapplied quota schema as a stable 503 instead of a generic 500", () => {

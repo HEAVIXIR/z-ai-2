@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCompactPrice, formatListingPrice } from "@/lib/format";
+import { formatListingPrice } from "@/lib/format";
 
 describe("formatListingPrice", () => {
   it("uses the declared non-fixed price type even when a placeholder amount exists", () => {
@@ -13,7 +13,7 @@ describe("formatListingPrice", () => {
     expect(formatListingPrice(0n, "FIXED")).toBe("تماس بگیرید");
   });
 
-  it("preserves valid fixed prices", () => {
-    expect(formatListingPrice(1_600_000_000n, "FIXED")).toBe(formatCompactPrice(1_600_000_000n));
+  it("preserves valid fixed prices in full Toman format", () => {
+    expect(formatListingPrice(1_600_000_000n, "FIXED")).toBe("۱٬۶۰۰٬۰۰۰٬۰۰۰ تومان");
   });
 });

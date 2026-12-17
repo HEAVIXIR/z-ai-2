@@ -42,11 +42,14 @@ describe("listing image subscription policy", () => {
     expect(resolver).toContain("PREMIUM_LISTING_IMAGE_POLICY");
     expect(resolver).toContain("PRO_LISTING_IMAGE_POLICY");
     expect(resolver).toContain("maxListings: tierPolicy.maxListings");
-    expect(adminComparison).toContain("تا {toFa(planSettingsByCode.get(p.name)!.maxListings)} آگهی فعال هم‌زمان");
-    expect(adminComparison).toContain("تا {toFa(planSettingsByCode.get(p.name)!.maxListings)} آگهی فعال هم‌زمان");
-    expect(adminComparison).toContain("تا {toFa(planSettingsByCode.get(p.name)!.maxListings)} آگهی فعال هم‌زمان");
+    expect(adminComparison).toContain("monthlyOrdinaryListings: true");
+    expect(adminComparison).toContain("plan.monthlyOrdinaryListings");
+    expect(adminComparison).toContain("plan.maxListings");
+    expect(adminComparison).toContain("plan.featuredCredits");
     expect(adminComparison).toContain("db.subscriptionPlan.findMany");
-    expect(adminComparison).toContain("planPriceByCode");
+    expect(adminComparison).toContain("formatCompactPrice(plan.priceMonthly)");
+    expect(adminComparison).not.toContain("PLAN_FEATURES");
+    expect(adminComparison).not.toContain("planPriceByCode");
     expect(adminComparison).not.toContain("۴۹۹٬۰۰۰ تومان / ماه");
     expect(adminComparison).not.toContain("۱٬۴۹۹٬۰۰۰ تومان / ماه");
   });

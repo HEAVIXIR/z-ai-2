@@ -15,7 +15,7 @@ import AttributeFields, {
   validateAttributeFields,
   getCachedAttributes,
 } from "@/components/listings/AttributeFields";
-import { toFa, toEnDigits, formatFullPrice } from "@/lib/format";
+import { toFa, toEnDigits, formatFaInteger, formatFullPrice, formatTomanWords } from "@/lib/format";
 import { isRequestTransactionType, minImagesForTransactionType } from "@/lib/transaction-type-routing";
 import { BRAND_STATUS_LABELS } from "@/lib/brand-labels";
 import type { ListingTaxonomyPayload } from "@/lib/listing-taxonomy";
@@ -266,6 +266,8 @@ export default function NewListingWizard({
     sellerName: "",
     sellerPhone: "",
   });
+  const priceInputRef = useRef<HTMLInputElement | null>(null);
+  const priceCursorDigitsRef = useRef<number | null>(null);
 
   // P2-5b — Rental-only fields (used when transactionType=RENT).
   const [rental, setRental] = useState({
@@ -572,6 +574,30 @@ export default function NewListingWizard({
   };
 
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  // Keep the editable value as plain digits for API payloads, while showing
+  // grouped Persian digits to the seller. Restore the caret by digit index.
+  useEffect(() => {
+    const desiredDigitIndex = priceCursorDigitsRef.current;
+    const input = priceInputRef.current;
+    if (desiredDigitIndex === null || !input) return;
+    const displayed = input.value;
+    let seen = 0;
+    let position = 0;
+    while (position < displayed.length && seen < desiredDigitIndex) {
+      if (/[۰-۹]/.test(displayed[position])) seen++;
+      position++;
+    }
+    input.setSelectionRange(position, position);
+    priceCursorDigitsRef.current = null;
+  }, [form.price]);
+
+  const handlePriceChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const value = event.currentTarget.value;
+    const cursor = event.currentTarget.selectionStart ?? value.length;
+    priceCursorDigitsRef.current = digitsOnly(value.slice(0, cursor)).length;
+    set("price", digitsOnly(value));
+  };
 
   const isRent = transactionType === "RENT";
   const isAuction = transactionType === "AUCTION";
@@ -1986,12 +2012,22 @@ export default function NewListingWizard({
                               {!isRequestFlow && "*"}
                             </label>
                             <input
-                              value={form.price}
-                              onChange={(e) => set("price", digitsOnly(e.target.value))}
-                              placeholder="مثلاً: 8500000000"
+                              ref={priceInputRef}
+                              value={formatFaInteger(form.price)}
+                              onChange={handlePriceChange}
+                              inputMode="numeric"
+                              aria-label="قیمت به تومان"
+                              placeholder="مثلاً: ۸٬۵۰۰٬۰۰۰٬۰۰۰"
                               dir="ltr"
+                              aria-describedby="listing-price-toman-hint"
                               className={inputCls}
                             />
+                            {digitsOnly(form.price) && (
+                              <div id="listing-price-toman-hint" aria-live="polite" className="mt-2 rounded-xl border border-[#F58220]/20 bg-[#F58220]/[0.06] px-3 py-2">
+                                <p className="text-sm font-bold text-[#F5A15D]">{formatFullPrice(BigInt(digitsOnly(form.price)))}</p>
+                                <p className="mt-1 text-xs text-white/65">{formatTomanWords(form.price)}</p>
+                              </div>
+                            )}
                           </div>
                           {!isRequestFlow && (
                             <div>

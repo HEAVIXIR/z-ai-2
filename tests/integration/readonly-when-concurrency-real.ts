@@ -161,9 +161,9 @@ async function main() {
   }
 
   // ═══════════════════════════════════════════════════════════
-  // TEST 3: Payment verify via real executeAction path
+  // TEST 3: Generic payment verify is fail-closed
   // ═══════════════════════════════════════════════════════════
-  console.log('\n── 3. Payment verify via real executeAction ──');
+  console.log("\n── 3. Generic payment verify is blocked ──");
 
   const payment2 = await db.payment.create({
     data: {
@@ -179,31 +179,23 @@ async function main() {
   try {
     const result = await executeAction('payments', payment2.id, 'verify', {
       userId: adminUser.id,
-      reason: 'Verify test',
+      reason: 'Attempt generic status-only verify',
     });
 
-    assert(result.success === true, 'verify via executeAction succeeds');
+    assert(result.success === false, 'generic verify is rejected');
+    assert(result.error === 'PAYMENT_REVIEW_REQUIRED', 'generic verify requires evidence-backed review');
 
-    const finalPayment = await db.payment.findUnique({ where: { id: payment2.id } });
-    assert(finalPayment?.status === 'PAID', `payment status is PAID (not VERIFIED)`);
-    assert(finalPayment?.paidAt !== null, 'paidAt is set');
+    const unchanged = await db.payment.findUnique({ where: { id: payment2.id } });
+    assert(unchanged?.status === 'PENDING', 'payment remains PENDING without verified receipt/provider settlement');
+    assert(unchanged?.paidAt === null, 'paidAt remains null');
+    const auditCount = await db.auditLog.count({ where: { entityId: payment2.id } });
+    assert(auditCount === 0, 'no payment audit is written for a blocked status-only transition');
 
-    // Verify audit
-    const auditCount = await db.auditLog.count({
-      where: { entityId: payment2.id, action: 'payments.verify' },
-    });
-    assert(auditCount === 1, `exactly 1 audit entry (got ${auditCount})`);
-
-    // ── Try verify on already-PAID payment (should fail) ──
-    console.log('\n  -- Verify on PAID (should fail) --');
-    const result2 = await executeAction('payments', payment2.id, 'verify', {
+    const duplicate = await executeAction('payments', payment2.id, 'verify', {
       userId: adminUser.id,
-      reason: 'Duplicate verify',
+      reason: 'Repeat generic verify',
     });
-
-    assert(result2.success === false, 'verify on PAID fails');
-    assert(result2.error === 'PRECONDITION_FAILED', `returns PRECONDITION_FAILED`);
-
+    assert(duplicate.success === false && duplicate.error === 'PAYMENT_REVIEW_REQUIRED', 'repeat generic verify remains blocked');
   } finally {
     await db.auditLog.deleteMany({ where: { entityId: payment2.id } }).catch(() => {});
     await db.payment.delete({ where: { id: payment2.id } }).catch(() => {});

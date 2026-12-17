@@ -9,7 +9,6 @@ export const metadata: Metadata = {
 };
 import { db } from "@/lib/db";
 import {
-  getCachedListingDirectoryBrands,
   getCachedListingDirectoryCategories,
   getCachedListingDirectoryIran,
   getCachedListingDirectoryIndustries,
@@ -43,9 +42,39 @@ type SearchParams = {
   province?: string;
   city?: string;
   industry?: string;
+  page?: string;
   // Dynamic attribute filters (attr.KEY_min, attr.KEY_max, attr.KEY)
   [key: string]: string | undefined;
 };
+const LISTINGS_PAGE_SIZE = 24;
+const MAX_LISTINGS_PAGE = 500;
+
+const LISTING_SEARCH_PARAM_KEYS = new Set([
+  "q", "category", "brand", "yearFrom", "yearTo", "minPrice", "maxPrice",
+  "featured", "type", "transaction", "province", "city", "industry",
+  "page", "limit", "sort", "condition", "priceMin", "priceMax", "yearMin", "yearMax",
+]);
+
+function isListingSearchParam(key: string): boolean {
+  return LISTING_SEARCH_PARAM_KEYS.has(key) || /^attr\.[a-z0-9_-]+(?:_(?:min|max))?$/i.test(key);
+}
+
+function copyListingSearchParams(
+  params: URLSearchParams,
+  source: SearchParams,
+  excluded: ReadonlySet<string> = new Set(),
+): void {
+  for (const [key, value] of Object.entries(source)) {
+    if (!isListingSearchParam(key) || excluded.has(key) || value === undefined || value === null || value === "") {
+      continue;
+    }
+    const values = Array.isArray(value) ? value : [value];
+    for (const item of values) {
+      if (item !== undefined && item !== null && item !== "") params.append(key, String(item));
+    }
+  }
+}
+
 
 // HBR Taxonomy V1.1 transaction-type chip labels
 const TRANSACTION_CHIPS: { key: string; label: string }[] = [
@@ -61,33 +90,45 @@ export default async function ListingsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await searchParams;
+  const requestedPage = Number.parseInt(sp.page ?? "1", 10);
+  const currentPage = Number.isFinite(requestedPage)
+    ? Math.min(MAX_LISTINGS_PAGE, Math.max(1, requestedPage))
+    : 1;
+  const normalizedBrandSearch = sp.brand?.trim().slice(0, 100) ?? "";
 
-  // Build the search URL string for the SavedSearchButton
+  // Saved searches preserve filters but never pin the user to a pagination offset.
   const searchUrl = (() => {
     const params = new URLSearchParams();
-    for (const [k, v] of Object.entries(sp)) {
-      if (v === undefined || v === null || v === "") continue;
-      if (Array.isArray(v)) {
-        for (const item of v) {
-          if (item) params.append(k, String(item));
-        }
-      } else {
-        params.set(k, String(v));
-      }
-    }
+    copyListingSearchParams(params, sp, new Set(["page"]));
     const qs = params.toString();
     return qs ? `?${qs}` : "";
   })();
 
-  // HBR Taxonomy V1.1 — only CATALOG categories in the filter sidebar.
-  // Resolve Iran for the province cascade.
-  const [allBrands, allActiveCategories, iran, allIndustries, industryCategoryRows, selectedProvince] = await Promise.all([
-    getCachedListingDirectoryBrands(),
+  // Directory metadata is already shared/cached; only fetch matching brands
+  // when the user has entered a brand query instead of rendering hundreds of options.
+  const [allActiveCategories, iran, allIndustries, industryCategoryRows, selectedProvince, brandMatches] = await Promise.all([
     getCachedListingDirectoryCategories(),
     getCachedListingDirectoryIran(),
     getCachedListingDirectoryIndustries(),
     sp.industry ? getCachedListingIndustryCategoryRows(sp.industry) : Promise.resolve([] as { categoryId: string }[]),
     sp.province ? getCachedListingProvince(sp.province) : Promise.resolve(null),
+    normalizedBrandSearch
+      ? db.brand.findMany({
+          where: {
+            active: true,
+            OR: [
+              { id: normalizedBrandSearch },
+              { slug: normalizedBrandSearch },
+              { name: { contains: normalizedBrandSearch, mode: "insensitive" } },
+              { nameEn: { contains: normalizedBrandSearch, mode: "insensitive" } },
+              { shortName: { contains: normalizedBrandSearch, mode: "insensitive" } },
+            ],
+          },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true, slug: true },
+          take: 200,
+        })
+      : Promise.resolve([] as { id: string; name: string; slug: string }[]),
   ]);
   const catalogCategories = allActiveCategories;
 
@@ -149,9 +190,8 @@ export default async function ListingsPage({
     );
     if (cat) where.categoryId = cat.id;
   }
-  if (sp.brand) {
-    const brand = allBrands.find((b) => b.slug === sp.brand || b.id === sp.brand);
-    if (brand) where.brandId = brand.id;
+  if (normalizedBrandSearch) {
+    where.brandId = { in: brandMatches.map((brand) => brand.id) };
   }
   if (sp.yearFrom) where.year = { gte: Number(sp.yearFrom) };
   if (sp.yearTo) {
@@ -263,11 +303,12 @@ export default async function ListingsPage({
     }
   }
 
-  const [rows, filterableAttrs] = await Promise.all([
+  const [fetchedRows, filterableAttrs] = await Promise.all([
     db.listing.findMany({
       where,
-      orderBy: [{ featured: "desc" }, { publishedAt: { sort: "desc", nulls: "last" } }],
-      take: 24,
+      orderBy: [{ featured: "desc" }, { publishedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
+      skip: (currentPage - 1) * LISTINGS_PAGE_SIZE,
+      take: LISTINGS_PAGE_SIZE + 1,
       select: {
         id: true,
         slug: true,
@@ -291,6 +332,10 @@ export default async function ListingsPage({
     }),
     filterableAttrsPromise,
   ]);
+
+  const hasNextPage = currentPage < MAX_LISTINGS_PAGE && fetchedRows.length > LISTINGS_PAGE_SIZE;
+  const hasPreviousPage = currentPage > 1;
+  const rows = fetchedRows.slice(0, LISTINGS_PAGE_SIZE);
 
   const listings: ListingCardData[] = rows.map((l) => ({
     id: l.id,
@@ -316,9 +361,9 @@ export default async function ListingsPage({
     const c = catalogCategories.find((x) => x.slug === sp.category || x.id === sp.category);
     if (c) activeFilters.push({ label: c.name, key: "category" });
   }
-  if (sp.brand) {
-    const b = allBrands.find((x) => x.slug === sp.brand || x.id === sp.brand);
-    if (b) activeFilters.push({ label: b.name, key: "brand" });
+  if (normalizedBrandSearch) {
+    const exactBrand = brandMatches.find((brand) => brand.slug === normalizedBrandSearch || brand.id === normalizedBrandSearch);
+    activeFilters.push({ label: `برند: ${exactBrand?.name ?? normalizedBrandSearch}`, key: "brand" });
   }
   if (sp.featured === "true") activeFilters.push({ label: "ویژه", key: "featured" });
   if (txKey) {
@@ -377,17 +422,7 @@ export default async function ListingsPage({
             {TRANSACTION_CHIPS.map((chip) => {
               const active = txKey === chip.key;
               const params = new URLSearchParams();
-              for (const [k, v] of Object.entries(sp)) {
-                if (k !== "transaction" && k !== "type" && v !== undefined && v !== null && v !== "") {
-                  if (Array.isArray(v)) {
-                    for (const item of v) {
-                      if (item) params.append(k, String(item));
-                    }
-                  } else {
-                    params.set(k, String(v));
-                  }
-                }
-              }
+              copyListingSearchParams(params, sp, new Set(["transaction", "type", "page"]));
               if (!active) params.set("transaction", chip.key);
               const href = `/listings?${params.toString()}`;
               return (
@@ -477,18 +512,16 @@ export default async function ListingsPage({
                 {/* Brand */}
                 <div className="mb-5">
                   <label className="mb-1.5 block text-[11px] font-bold text-white/60">برند</label>
-                  <select
+                  <input
+                    type="search"
                     name="brand"
                     defaultValue={sp.brand ?? ""}
-                    className="h-10 w-full rounded-lg border border-white/10 bg-black/50 px-3 text-xs text-white outline-none transition focus:border-[#F58220]"
-                  >
-                    <option value="">همه</option>
-                    {allBrands.map((b) => (
-                      <option key={b.id} value={b.slug}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
+                    maxLength={100}
+                    placeholder="نام کامل یا بخشی از نام برند"
+                    autoComplete="off"
+                    className="h-10 w-full rounded-lg border border-white/10 bg-black/50 px-3 text-xs text-white outline-none transition placeholder:text-white/30 focus:border-[#F58220]"
+                  />
+                  <p className="mt-1 text-[10px] text-white/35">جستجو در برندهای فعال فارسی و انگلیسی</p>
                 </div>
 
                 {/* Province (cascading from Iran) */}
@@ -765,7 +798,7 @@ export default async function ListingsPage({
                   {activeFilters.map((f) => (
                     <a
                       key={f.key}
-                      href={`/listings?${buildChipUrl(sp, f.key)}`}
+                      href={buildChipUrl(sp, f.key)}
                       className="inline-flex items-center gap-1.5 rounded-full border border-[#F58220]/30 bg-[#F58220]/10 px-3 py-1.5 text-xs font-bold text-[#F58220] transition hover:bg-[#F58220]/20"
                     >
                       {f.label}
@@ -797,6 +830,17 @@ export default async function ListingsPage({
                   ))}
                 </div>
               )}
+              {listings.length > 0 && (hasPreviousPage || hasNextPage) && (
+                <nav aria-label="صفحه‌بندی آگهی‌ها" className="mt-8 flex items-center justify-between rounded-2xl border border-white/10 bg-[#111] px-4 py-3">
+                  {hasPreviousPage ? (
+                    <Link href={buildPageUrl(sp, currentPage - 1)} className="rounded-lg border border-white/10 px-4 py-2 text-xs font-bold text-white/75 transition hover:border-[#F58220]/50 hover:text-white">صفحه قبل</Link>
+                  ) : <span className="px-4 py-2 text-xs text-white/25">صفحه قبل</span>}
+                  <span className="text-xs font-bold text-white/55">صفحه {toFa(currentPage)}</span>
+                  {hasNextPage ? (
+                    <Link href={buildPageUrl(sp, currentPage + 1)} className="rounded-lg border border-[#F58220]/40 px-4 py-2 text-xs font-bold text-[#F58220] transition hover:bg-[#F58220]/10">صفحه بعد</Link>
+                  ) : <span className="px-4 py-2 text-xs text-white/25">صفحه بعد</span>}
+                </nav>
+              )}
             </div>
           </div>
         </div>
@@ -807,24 +851,19 @@ export default async function ListingsPage({
   );
 }
 
-/* Build a URL with one filter removed (for chip removal links).
-   Handles both string and string[] values (the latter from multi-select
-   attr.* checkbox params). */
-function buildChipUrl(sp: SearchParams, removeKey: string): string {
+function buildPageUrl(sp: SearchParams, page: number): string {
   const params = new URLSearchParams();
-  for (const [k, v] of Object.entries(sp)) {
-    if (k !== removeKey && v !== undefined && v !== null && v !== "") {
-      // Removing `transaction` should also clear legacy `type`.
-      if (removeKey === "transaction" && k === "type") continue;
-      if (Array.isArray(v)) {
-        for (const item of v) {
-          if (item) params.append(k, String(item));
-        }
-      } else {
-        params.set(k, String(v));
-      }
-    }
-  }
+  copyListingSearchParams(params, sp, new Set(["page"]));
+  if (page > 1) params.set("page", String(page));
+  const qs = params.toString();
+  return qs ? `/listings?${qs}` : "/listings";
+}
+
+/* Remove one filter and reset pagination. */
+function buildChipUrl(sp: SearchParams, removeKey: string): string {
+  const excluded = new Set([removeKey, "page", ...(removeKey === "transaction" ? ["type"] : [])]);
+  const params = new URLSearchParams();
+  copyListingSearchParams(params, sp, excluded);
   const qs = params.toString();
   return qs ? `/listings?${qs}` : "/listings";
 }

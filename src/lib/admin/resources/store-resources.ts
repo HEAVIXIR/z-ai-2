@@ -309,6 +309,10 @@ export const paymentConfig: AdminResourceConfig = {
       { value: 'ORDER_PAYMENT', label: 'پرداخت سفارش' },
       { value: 'COMMISSION', label: 'کارمزد' },
       { value: 'SUBSCRIPTION', label: 'اشتراک' },
+      { value: 'FEATURED_LISTING', label: 'ویژه‌سازی آگهی' },
+      { value: 'PROMOTION', label: 'تبلیغات' },
+      { value: 'LEAD_FEE', label: 'هزینه سرنخ' },
+      { value: 'INSPECTION_FEE', label: 'هزینه بازرسی' },
       { value: 'REFUND', label: 'بازگشت' },
     ]},
   ],
@@ -328,28 +332,8 @@ export const paymentConfig: AdminResourceConfig = {
     { key: 'audit', label: 'ممیزی مالی', type: 'audit' },
   ],
 
-  actions: [
-    // A status-only transition must never be presented as a completed refund.
-    // Refunds stay disabled until an immutable record captures provider-confirmed money movement.
-// verify requires status === PENDING (precondition) AND runs in a
-    // transaction (transactional: true) — audit is critical for
-    // financial trust reconciliation.
-    {
-      key: 'verify', label: 'تأیید پرداخت', icon: 'CheckCircle', permission: 'payment.manage',
-      type: 'confirm', apiPath: '/api/admin/resources/payments', apiMethod: 'PATCH',
-      transactional: true,
-      precondition: (item) => {
-        const status = String(item.status ?? '');
-        if (status !== 'PENDING') {
-          return {
-            ok: false,
-            message: `تأیید فقط برای پرداخت‌های در انتظار امکان‌پذیر است (فعلی: ${status})`,
-          };
-        }
-        return { ok: true };
-      },
-    },
-  ],
+  // Payment is an immutable audit record; state changes use the dedicated evidence-review endpoint.
+  actions: [],
 
   // Bulk financial actions are disabled; each payment requires individual evidence review.
   bulkActions: [],

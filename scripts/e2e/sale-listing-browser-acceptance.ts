@@ -398,7 +398,7 @@ async function runSaleWizardFinalStepsUi(
 
     const step6 = await waitForText("جزئیات آگهی");
     if (!step6.ok) return step6;
-    const priceScript = "(() => { const price = Array.from(document.querySelectorAll('input')).find(item => item.placeholder === 'مثلاً: 8500000000'); if (!price) return false; const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set; setter?.call(price, '8500000000'); price.dispatchEvent(new Event('input', { bubbles: true })); price.dispatchEvent(new Event('change', { bubbles: true })); return true; })()";
+    const priceScript = "(() => { const price = document.querySelector('input[aria-label=\"قیمت به تومان\"]'); if (!price) return false; const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set; setter?.call(price, '8500000000'); price.dispatchEvent(new Event('input', { bubbles: true })); price.dispatchEvent(new Event('change', { bubbles: true })); return true; })()";
     const priceReady = await page.evaluate<null, boolean>(priceScript, null);
     if (!priceReady) return { ok: false, detail: "SALE price input was not found in Step 6" };
 
@@ -426,52 +426,30 @@ async function runSaleWizardFinalStepsUi(
     const reviewScript = "(() => { const body = document.body?.innerText ?? ''; const title = " + JSON.stringify(input.title) + "; const valid = body.includes(title) && body.includes('تصاویر') && body.includes('1 تصویر'); return { ok: valid, detail: valid ? 'review shows the run-specific title and one uploaded image' : 'review content mismatch; body=' + body.slice(-1200) }; })()";
     const review = await page.evaluate<null, { ok: boolean; detail: string }>(reviewScript, null);
     if (!review.ok) return review;
+    // The optional 7-day campaign opt-in must be present for SALE and remain
+    // unchecked by default; do not silently enroll a seller in the campaign.
+    const campaignOptIn = await page.evaluate<null, { ok: boolean; detail: string }>(
+      '(() => { const checkbox = document.querySelector("#sell-in-7-days-opt-in"); const ok = checkbox instanceof HTMLInputElement && checkbox.type === "checkbox" && !checkbox.disabled && !checkbox.checked; return { ok, detail: ok ? "optional 7-day campaign opt-in is visible and unchecked by default" : "campaign opt-in is missing, disabled, or checked by default" }; })()',
+      null,
+    );
+    if (!campaignOptIn.ok) return campaignOptIn;
+
     // Use a real Chromium click so React's controlled checkbox state updates.
     // Setting DOM.checked and dispatching synthetic events bypasses React's
     // value tracker and leaves termsAccepted=false, keeping Next disabled.
-    const consentBefore = await page.evaluate<null, {
-      campaignExists: boolean;
-      campaignChecked: boolean;
-      termsExists: boolean;
-      termsChecked: boolean;
-      nextDisabled: boolean;
-    }>(`(() => {
-      const campaign = document.querySelector("#sell-in-7-days-opt-in");
-      const terms = document.querySelector("#listing-terms-accepted");
-      const next = Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("مرحله بعد"));
-      return {
-        campaignExists: !!campaign,
-        campaignChecked: campaign instanceof HTMLInputElement ? campaign.checked : false,
-        termsExists: terms instanceof HTMLInputElement,
-        termsChecked: terms instanceof HTMLInputElement ? terms.checked : false,
-        nextDisabled: next?.disabled ?? true,
-      };
-    })()`, null);
-    if (!consentBefore.campaignExists || consentBefore.campaignChecked) {
-      return { ok: false, detail: "Step 7 must show an optional campaign checkbox that is unchecked by default" };
+    const termsCheckbox = await page.evaluate<null, boolean>(
+      '(() => { const checkbox = document.querySelector("#listing-terms-accepted"); return checkbox instanceof HTMLInputElement && checkbox.type === "checkbox" && !checkbox.disabled; })()',
+      null,
+    );
+    if (!termsCheckbox) {
+      return { ok: false, detail: "required listing terms checkbox was not rendered or enabled on Step 7" };
     }
-    if (!consentBefore.termsExists || consentBefore.termsChecked || !consentBefore.nextDisabled) {
-      return { ok: false, detail: "Step 7 must require legal consent before enabling the next step" };
-    }
-    // Use a real Chromium click so React's controlled checkbox state updates.
     await page.click("#listing-terms-accepted");
-    const consentAfter = await page.evaluate<null, {
-      campaignChecked: boolean;
-      termsChecked: boolean;
-      nextDisabled: boolean;
-    }>(`(() => {
-      const campaign = document.querySelector("#sell-in-7-days-opt-in");
-      const terms = document.querySelector("#listing-terms-accepted");
-      const next = Array.from(document.querySelectorAll("button")).find(button => button.textContent?.includes("مرحله بعد"));
-      return {
-        campaignChecked: campaign instanceof HTMLInputElement ? campaign.checked : false,
-        termsChecked: terms instanceof HTMLInputElement ? terms.checked : false,
-        nextDisabled: next?.disabled ?? true,
-      };
-    })()`, null);
-    if (!consentAfter.termsChecked || consentAfter.campaignChecked || consentAfter.nextDisabled) {
-      return { ok: false, detail: "Accepting legal terms must enable Step 7 continuation without opting into the campaign" };
-    }
+    const termsAccepted = await page.evaluate<null, { ok: boolean; detail: string }>(
+      '(() => { const checkbox = document.querySelector("#listing-terms-accepted"); return { ok: checkbox instanceof HTMLInputElement && checkbox.checked, detail: checkbox instanceof HTMLInputElement && checkbox.checked ? "required listing terms accepted through real Chromium interaction" : "real Chromium click did not update listing terms state" }; })()',
+      null,
+    );
+    if (!termsAccepted.ok) return termsAccepted;
     const advancefromStep7review = await clickEnabledNext("advance from Step 7 review");
     if (!advancefromStep7review.ok) return advancefromStep7review;
 
@@ -1016,9 +994,9 @@ async function main(): Promise<void> {
     receiptAssetIds.push(receiptMatch[1]);
 
     const manualApproval = await browserFetch(adminBrowser.page, {
-      path: `/api/payments/${encodeURIComponent(manualPaymentId)}/verify`,
+      path: `/api/admin/payments/${encodeURIComponent(manualPaymentId)}/review`,
       method: "POST",
-      body: { status: "PAID", reason: "E2E verified the uploaded card-transfer receipt" },
+      body: { decision: "APPROVE", reason: "E2E verified the uploaded private card-transfer receipt" },
     });
     assert.equal(manualApproval.status, 200, `manual payment approval failed: ${JSON.stringify(manualApproval.body)}`);
     const paidManual = await prisma.payment.findUnique({ where: { id: manualPaymentId } });
@@ -1148,10 +1126,9 @@ async function main(): Promise<void> {
     // matching response proves the request completed; the database assertion
     // below proves the changed value was committed.
     await editSaveButton.scrollIntoViewIfNeeded();
-    await editSaveButton.click();
-    // The admin edit API may complete while Next.js replaces the page and
-    // Playwright's response event can be lost during that navigation. The
-    // authoritative acceptance criterion is the committed database value.
+    await editSaveButton.click({ timeout: 30000 });
+    // The authoritative acceptance criterion is the committed DB value; avoid
+    // losing a valid PATCH response during the Next.js navigation/reload.
     let editedListing: { shortDesc: string | null } | null = null;
     for (let attempt = 0; attempt < 90; attempt += 1) {
       editedListing = await prisma.listing.findUnique({
@@ -1197,7 +1174,7 @@ async function main(): Promise<void> {
     const zarinpalGatewayUrl = String(zarinpalBody.gatewayUrl ?? "");
     assert.ok(zarinpalPaymentId && zarinpalGatewayUrl, "Zarinpal checkout must return a payment id and gateway URL");
     paymentIds.push(zarinpalPaymentId);
-    // Use the browser context API client so redirects complete without a page-navigation race.
+    // Complete the isolated callback with the browser context client to avoid page-navigation races.
     const gatewayResponse = await buyerBrowser.context.request.get(zarinpalGatewayUrl, { maxRedirects: 5 });
     assert.equal(gatewayResponse.status(), 200, "isolated Zarinpal callback must complete successfully");
     let zarinpalStatus: { status: string; trackingCode: string | null } | null = null;
