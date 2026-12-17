@@ -74,7 +74,7 @@ export async function POST(req: Request) {
     // The approved subscription catalogue is priced in Tomans. Legacy plan
     // rows may still carry the old IRR marker; normalize both supported values
     // to IRT at checkout and never send a Toman amount as default Rial.
-    if (!["IRR", "IRT"].includes(plan.currency) || amount > BigInt(Number.MAX_SAFE_INTEGER)) {
+    if (plan.currency !== "IRT" || amount > BigInt(Number.MAX_SAFE_INTEGER)) {
       return NextResponse.json({ error: "واحد پول یا مبلغ این طرح برای درگاه پشتیبانی نمی‌شود" }, { status: 422 });
     }
 

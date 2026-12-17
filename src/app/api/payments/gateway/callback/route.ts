@@ -91,7 +91,17 @@ export async function GET(req: Request) {
     const [marker, planId, period] = (payment.subscriptionId ?? "").split(":");
     if (marker !== "PLAN" || !planId || !["MONTHLY", "YEARLY"].includes(period)) return fail();
     const plan = await db.subscriptionPlan.findUnique({ where: { id: planId } });
-    if (!plan || payment.amount <= 0n || payment.planCode !== plan.code || payment.billingPeriod !== period) return fail();
+    const expectedAmount = period === "YEARLY" ? plan?.priceYearly : plan?.priceMonthly;
+    if (
+      !plan?.active ||
+      expectedAmount === null || expectedAmount === undefined ||
+      expectedAmount <= 0n ||
+      payment.amount !== expectedAmount ||
+      payment.currency !== "IRT" ||
+      plan.currency !== "IRT" ||
+      payment.planCode !== plan.code ||
+      payment.billingPeriod !== period
+    ) return fail();
 
     if (status !== "OK") {
       await db.payment.updateMany({

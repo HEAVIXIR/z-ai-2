@@ -6,6 +6,7 @@ import { checkCsrf } from "@/lib/csrf";
 import { trackError } from "@/lib/error-tracking";
 import { activateFeaturedListing } from "@/lib/featured-listing-payment";
 import { addSubscriptionPeriod } from "@/lib/subscription-period";
+import { SUBSCRIPTION_CHECKOUT_DISABLED_MESSAGE, SUBSCRIPTION_CHECKOUT_ENABLED } from "@/lib/subscription-billing-readiness";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +17,7 @@ const MAX_REASON_LENGTH = 500;
 
 class PaymentNotFoundError extends Error {}
 class PaymentStateConflictError extends Error {}
+class SubscriptionCheckoutDisabledError extends Error {}
 
 /**
  * POST /api/payments/[id]/verify
@@ -112,6 +114,9 @@ export async function POST(
     const result = await db.$transaction(async (tx) => {
       const before = await tx.payment.findUnique({ where: { id } });
       if (!before) throw new PaymentNotFoundError("Payment not found");
+      if (status === "PAID" && before.type === "SUBSCRIPTION" && !SUBSCRIPTION_CHECKOUT_ENABLED) {
+        throw new SubscriptionCheckoutDisabledError(SUBSCRIPTION_CHECKOUT_DISABLED_MESSAGE);
+      }
       if (before.status !== "PENDING") {
         throw new PaymentStateConflictError(
           `Payment cannot transition from ${before.status}; only PENDING is eligible`,
@@ -250,6 +255,9 @@ export async function POST(
   } catch (err: unknown) {
     if (err instanceof PaymentNotFoundError) {
       return NextResponse.json({ error: err.message }, { status: 404 });
+    }
+    if (err instanceof SubscriptionCheckoutDisabledError) {
+      return NextResponse.json({ error: err.message, code: "SUBSCRIPTION_CHECKOUT_DISABLED" }, { status: 503 });
     }
     if (err instanceof PaymentStateConflictError) {
       return NextResponse.json({ error: err.message }, { status: 409 });

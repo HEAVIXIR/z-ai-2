@@ -27,12 +27,15 @@ describe("Marketplace subscription checkout server-side pricing contract", () =>
     const source = read("src/app/api/payments/create/route.ts");
     const catalogue = read("src/app/api/subscription-plans/route.ts");
     const gate = source.indexOf("if (!SUBSCRIPTION_CHECKOUT_ENABLED)");
-    expect(readiness).toContain("SUBSCRIPTION_CHECKOUT_ENABLED = true");
+    expect(readiness).toContain("SUBSCRIPTION_CHECKOUT_ENABLED = false");
     expect(source).toContain("SUBSCRIPTION_CHECKOUT_DISABLED");
+    expect(source).toContain('if (plan.currency !== "IRT")');
     expect(gate).toBeGreaterThan(-1);
     expect(gate).toBeLessThan(source.indexOf("db.subscriptionPlan.findFirst"));
     expect(gate).toBeLessThan(source.indexOf("db.payment.create"));
     expect(catalogue).toContain("checkoutEnabled: SUBSCRIPTION_CHECKOUT_ENABLED");
+    expect(catalogue).toContain('where: { active: true, currency: "IRT" }');
+    expect(catalogue).toContain("currency: plan.currency");
   });
 
   it("activates entitlements only after provider verification and an atomic pending-to-paid transition", () => {
@@ -45,11 +48,13 @@ describe("Marketplace subscription checkout server-side pricing contract", () =>
     expect(callback).toContain('!["ZARINPAL", "MOCK"].includes(payment.gateway ?? "")');
     expect(callback).toContain("payment.planCode !== plan.code");
     expect(callback).toContain("payment.billingPeriod !== period");
+    expect(callback).toContain("payment.amount !== expectedAmount");
+    expect(callback).toContain('plan.currency !== "IRT"');
   });
 
-  it("keeps plan prices public but exposes only active plan catalogue fields", () => {
+  it("keeps only canonical IRT-priced plans in the public catalogue", () => {
     const catalogue = read("src/app/api/subscription-plans/route.ts");
-    expect(catalogue).toContain('where: { active: true }');
+    expect(catalogue).toContain('where: { active: true, currency: "IRT" }');
     expect(catalogue).toContain("priceMonthly");
     expect(catalogue).toContain("priceYearly");
   });
