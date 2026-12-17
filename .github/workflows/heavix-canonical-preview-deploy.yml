@@ -67,13 +67,21 @@ jobs:
             compare_status="$(printf '%s' "$comparison" | jq -r '.status // empty')"
             ahead_by="$(printf '%s' "$comparison" | jq -r '.ahead_by // 0')"
             behind_by="$(printf '%s' "$comparison" | jq -r '.behind_by // -1')"
-            changed_files="$(printf '%s' "$comparison" | jq -r '[.files[]?.filename] | unique')"
             test "$compare_status" = "ahead" && test "$ahead_by" -gt 0 && test "$behind_by" -eq 0 || {
               echo "::error::PR base is stale or diverged from Integration; refusing Preview deployment."
+              echo "Comparison: base=$base_sha integration=$integration_sha status=$compare_status ahead=$ahead_by behind=$behind_by"
               exit 1
             }
-            test "$changed_files" = '[".github/workflows/heavix-canonical-preview-deploy.yml"]' || {
-              echo "::error::Integration advanced with changes beyond the Preview workflow; update the PR branch before deployment."
+            # Compare the structured filename array directly. Do not compare a
+            # shell-rendered JSON string: diagnostics must expose the exact delta
+            # if GitHub's compare response differs from the expected workflow-only update.
+            changed_files="$(printf '%s' "$comparison" | jq -c '[.files[]?.filename] | unique')"
+            echo "Integration delta: base=$base_sha integration=$integration_sha files=$changed_files"
+            printf '%s' "$comparison" | jq -e '
+              ([.files[]?.filename] | unique) == [".github/workflows/heavix-canonical-preview-deploy.yml"]
+            ' >/dev/null || {
+              echo "::error::Integration advanced with application changes beyond the Preview workflow; refusing Preview deployment."
+              printf '%s' "$comparison" | jq -c '{status, ahead_by, behind_by, files: [.files[]?.filename]}'
               exit 1
             }
             echo "PR base is behind only by the protected Preview workflow correction; exact PR application code remains unchanged."
