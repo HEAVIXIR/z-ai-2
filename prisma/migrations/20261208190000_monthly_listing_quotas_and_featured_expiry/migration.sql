@@ -38,13 +38,5 @@ SET "monthlyOrdinaryListings" = CASE "code"
   WHEN 'PREMIUM' THEN 4
   ELSE "monthlyOrdinaryListings"
 END
-WHERE "code" IN ('BASIC', 'PRO', 'PREMIUM');
-
-UPDATE "SubscriptionPlan"
-SET "featuredCredits" = CASE "code"
-  WHEN 'BASIC' THEN 0
-  WHEN 'PRO' THEN 4
-  WHEN 'PREMIUM' THEN 8
-  ELSE "featuredCredits"
-END
-WHERE "code" IN ('BASIC', 'PRO', 'PREMIUM');
+WHERE "code" IN ('BASIC', 'PRO', 'PREMIUM')
+  AND "monthlyOrdinaryListings" = 0;
