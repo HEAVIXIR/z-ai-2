@@ -2016,6 +2016,7 @@ export default function NewListingWizard({
                               value={formatFaInteger(form.price)}
                               onChange={handlePriceChange}
                               inputMode="numeric"
+                              aria-label="قیمت به تومان"
                               placeholder="مثلاً: ۸٬۵۰۰٬۰۰۰٬۰۰۰"
                               dir="ltr"
                               aria-describedby="listing-price-toman-hint"
