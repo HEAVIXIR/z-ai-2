@@ -10,8 +10,8 @@ describe("marketplace refund evidence gate", () => {
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);
     const payment = source.slice(start, end);
-    expect(payment).not.toMatch(/key:\\s*['"]refund['"]/);
-    expect(payment).not.toMatch(/key:\\s*['"]verify['"]/);
+    expect(payment).not.toMatch(/key:\s*['"]refund['"]/);
+    expect(payment).not.toMatch(/key:\s*['"]verify['"]/);
     expect(payment).toContain("actions: []");
     expect(payment).not.toContain("'payment.refund'");
   });
