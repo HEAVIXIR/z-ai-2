@@ -23,4 +23,12 @@ describe("subscription plan currency safety", () => {
     expect(client).toContain("قیمت نیازمند تطبیق واحد پول");
     expect(client).toContain("disabled={saving || legacyCurrency}");
   });
+  it("preserves the stored currency in the admin API and excludes ambiguous rows from the Toman plan catalogue", () => {
+    const route = read("src/app/api/admin/subscription-plans/route.ts");
+    const page = read("src/app/admin/subscriptions/page.tsx");
+    expect(route).toContain("currency: plan.currency ?? null");
+    expect(route).not.toContain('currency: "IRT"');
+    expect(page).toContain('where: { active: true, currency: "IRT" }');
+  });
+
 });

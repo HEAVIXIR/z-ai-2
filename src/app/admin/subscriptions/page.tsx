@@ -57,7 +57,7 @@ export default async function SubscriptionsPage() {
       active,
     })),
     db.subscriptionPlan.findMany({
-      where: { active: true },
+      where: { active: true, currency: "IRT" },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       select: { code: true, nameFa: true, priceMonthly: true, featuresJson: true, monthlyOrdinaryListings: true, maxListings: true, maxImages: true, featuredCredits: true, analyticsAccess: true, aiAssistantAccess: true, priorityLeads: true, companyPage: true, supportLevel: true },
     }),
