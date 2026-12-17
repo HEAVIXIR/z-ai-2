@@ -31,18 +31,13 @@ describe("subscription billing release gate", () => {
     expect(source).not.toContain("txClient as any).premiumSubscription.updateMany");
   });
 
-  it("prevents a pending gateway callback from activating a subscription while checkout is disabled", () => {
+  it("allows only valid pre-existing pending subscription callbacks while new checkout remains disabled", () => {
     const source = read("src/app/api/payments/gateway/callback/route.ts");
-    expect(source).toContain("SUBSCRIPTION_CHECKOUT_ENABLED");
+    expect(source).not.toContain("SUBSCRIPTION_CHECKOUT_ENABLED");
+    expect(source).toContain('const expectedAmount = period === "YEARLY" ? plan?.priceYearly : plan?.priceMonthly;');
     expect(source).toContain("payment.amount !== expectedAmount");
-    expect(source).toContain('plan.currency !== "IRT"');
-    expect(source).toContain('if (payment.type === "SUBSCRIPTION" && !SUBSCRIPTION_CHECKOUT_ENABLED) return fail();');
-    expect(source.indexOf('if (payment.status === "PAID") return success()')).toBeLessThan(
-      source.indexOf('if (payment.type === "SUBSCRIPTION" && !SUBSCRIPTION_CHECKOUT_ENABLED) return fail();'),
-    );
-    expect(source.indexOf("if (!SUBSCRIPTION_CHECKOUT_ENABLED) return fail()")).toBeLessThan(
-      source.indexOf("await verifyPayment("),
-    );
+    expect(source).toContain('payment.currency !== "IRT"');
+    expect(source).toContain("!plan?.active");
   });
 
   it("does not offer manual subscription payments in the admin UI", () => {
