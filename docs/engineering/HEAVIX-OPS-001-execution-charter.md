@@ -629,3 +629,50 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 
 - بسته‌شدن هر PR source-only به معنی Merge یا حذف محتوای branch نیست. وضعیت قابلیت فقط وقتی `ACCEPTED IN INTEGRATION` است که commit آن در Integration و تست/Preview لازم ثبت شده باشد.
 
+
+## 24. اصلاحیهٔ اجرایی 1.8 — تطبیق تجربهٔ Banke Rasane با HEAVIX، 2026-12-17
+
+### 24.1 اصل انتقال تجربه
+- پاسخ مشاوره‌ای تیم Banke Rasane در تاریخ 2026-12-17 به‌عنوان منبع طراحی بررسی شد؛ انتقال مستقیم کد، مسیرها، دیتامدل رسانه‌ای یا وابستگی‌های آن پروژه مجاز نیست.
+- الگوهای قابل اقتباس عبارت‌اند از: Adapter مستقل برای هر منبع، استخراج ساختاریافته، provenance در سطح فیلد، کنترل SSRF، deduplication مبتنی بر index/hash، جداسازی Providerها، صف پردازش فایل‌های حجیم و guardrailهای صریح برای AI.
+- مدل داده و واژگان HEAVIX باید صنعتی باقی بماند؛ هیچ وابستگی به IMDb، OMDb، Wikipedia/TVmaze یا مفاهیم برنامه/نمایش وارد دامنهٔ ماشین‌آلات نشود.
+
+### 24.2 Source Adapter و استخراج لینک
+- ورودی فقط URLهای HTTP/HTTPS معتبر است. URL، hostname، IP حاصل از DNS، تمام redirectها و مقصد نهایی باید قبل از اتصال اعتبارسنجی شوند؛ loopback، private، link-local، multicast، reserved و metadata endpointها مسدود باشند. DNS rebinding، redirect به IP داخلی، پورت/پروتکل غیرمجاز و URLهای دارای credential رد شوند.
+- محدودیت‌های connect/read timeout، حداکثر redirect، اندازهٔ پاسخ، content-type و تعداد subrequest اجباری است. محتوای PDF/HTML بزرگ یا چندصفحه‌ای باید به Job غیرهمزمان محدود و قابل پایش تبدیل شود؛ درخواست HTTP کاربر نباید تا پایان پردازش سنگین باز بماند.
+- Adapterهای مستقل برای وب‌سایت رسمی سازنده، کاتالوگ PDF، دیتاشیت، آگهی فروش و پایگاه دادهٔ صنعتی طراحی شوند. رعایت robots.txt، شرایط استفاده و مجوز منبع الزامی است؛ CAPTCHA، احراز هویت، paywall یا کنترل ضدبات دور زده نشود.
+- خروجی همهٔ Adapterها به یک قرارداد canonical HEAVIX تبدیل شود؛ مقدار خام منبع حفظ شود و نرمال‌سازی/تبدیل واحد مقدار اصلی را از بین نبرد.
+- برای هر مقدار استخراج‌شده، provenance فیلدی ثبت شود: source URL، نوع منبع، adapter/version، زمان دریافت، مقدار خام، مقدار canonical، وضعیت اعتبارسنجی، evidence/snippet محدود و شناسهٔ Job. نبود داده باید null بماند؛ منبع فروشنده نباید به‌عنوان مشخصات رسمی سازنده برچسب بخورد.
+- تطبیق Brand/Model با canonical catalog و aliasها انجام شود؛ شباهت عنوان به‌تنهایی مجوز ادغام دو موجودیت نیست. جست‌وجوی تکراری باید با normalized key، index و unique constraint مناسب مقیاس PostgreSQL انجام شود، نه full-table scan. برای فایل/تصویر تکراری، SHA-256 پس از دریافت امن و محدودشده ثبت شود.
+
+### 24.3 قرارداد استخراج متنی Llama
+- مدل متنی فقط از طریق AI Gateway و Policy/Quota/Budget/RBAC موجود فراخوانی شود؛ endpoint موازی یا دور زدن AI policy ایجاد نشود.
+- وظیفهٔ استخراج باید JSON مطابق schema نسخه‌دار تولید کند؛ حداقل فیلدهای دامنه شامل brand، model، series، machine_category، manufacture_year، engine_power، operating_weight، dimensions، fuel_type، condition و source_evidence است. فیلدهای فاقد شواهد null هستند؛ مدل حق حدس‌زدن مشخصات فنی را ندارد.
+- نام برند/مدل ابتدا از متن منبع استخراج و سپس با Global Industrial Brand/Model Catalog تطبیق داده شود. تبدیل واحدها باید صریح، آزمون‌پذیر و همراه با مقدار/واحد اصلی باشد.
+- شناسه‌های پیشنهادی Banke Rasane یعنی `@cf/meta/llama-3.3-70b-instruct-fp8-fast` و `@cf/moondream/moondream3.1-9B-A2B` صرفاً candidate برای ارزیابی‌اند؛ فعال‌سازی آن‌ها منوط به تأیید موجودبودن مدل در حساب/Binding، سازگاری runtime، آزمون کیفیت فارسی، اندازه‌گیری latency/CPU و کنترل سهمیهٔ واقعی است. رایگان یا نامحدود بودن فرض نشود و هیچ Provider پولی بدون تأیید مالک فعال نشود.
+
+### 24.4 تحلیل تصویر با Moondream یا Provider جایگزین
+- خروجی بینایی برای هر ویژگی یکی از سه وضعیت را مشخص کند: observed (مستقیماً قابل مشاهده)، inferred (استنباط محدود همراه دلیل)، unknown (غیرقابل تشخیص).
+- هر ویژگی تصویری باید evidence و confidence خام مدل را نگه دارد؛ confidence بدون کالیبراسیون و آزمون مستقل، احتمال واقعی صحت تلقی نشود.
+- از تصویر به‌تنهایی مدل دقیق، سال تولید، توان موتور، ساعات کارکرد یا مشخصات پنهان تعیین نشود. کنترل اندازه، نوع، تعداد و حجم تصاویر پیش از ارسال الزامی است.
+- مسیر تصویر از مسیر متن مستقل باشد؛ شکست Provider تصویر نباید با fallback متنی به‌عنوان تحلیل بینایی موفق گزارش شود.
+
+### 24.5 Provider Orchestration، Cache و خطا
+- Provider Registry باید capability، مدل، ورودی/خروجی، محدودیت اندازه، timeout، هزینه/سهمیه، احراز هویت و وضعیت دسترسی را ثبت کند. مسیرهای Text، Vision/OCR، Search و Translation سیاست fallback مستقل داشته باشند.
+- Retry فقط برای خطاهای گذرا و rate limit با backoff محدود مجاز است؛ خطای auth، ورودی نامعتبر، schema mismatch قطعی و policy denial نباید retry بی‌هدف شوند.
+- Cache key باید hash محتوای نرمال‌شده + provider/model version + prompt/schema version را دربرگیرد. لاگ‌ها باید علت شکست، provider، مدت و مصرف را بدون ثبت دادهٔ حساس یا محتوای کامل خصوصی نگه دارند.
+- در صورت fallback یا کاهش کیفیت (مثلاً caption به‌جای vision extraction)، UI و audit باید صریحاً سطح قابلیت واقعی را نشان دهند.
+
+### 24.6 ترجمهٔ تخصصی
+- ترجمه از ZAI جدا و از طریق Provider قابل‌تعویض انجام شود؛ هیچ وابستگی runtime/API به ZAI پذیرفته نیست.
+- پیش از ترجمه، برند، مدل، شماره سریال، کد قطعه، اعداد، واحدها و اصطلاحات محافظت‌شده با placeholder نگهداری و پس از ترجمه بازیابی و اعتبارسنجی شوند.
+- متن بلند به قطعات محدود و قابل بازترکیب تقسیم شود. واژه‌نامهٔ فنی HEAVIX مستقل باشد؛ برند/مدل/واحدها بی‌دلیل ترجمه یا تغییر نکنند. ترجمهٔ ماشینی باید قابل بازبینی و cache باشد و کیفیت فارسی/انگلیسی با نمونه‌های صنعتی سنجیده شود.
+- Google Translate یا هر Provider خارجی، رایگان/بدون کلید/قابل دسترس از ایران فرض نشود؛ Provider باید بر اساس دسترسی، هزینه و سیاست مالک انتخاب شود.
+
+### 24.7 Definition of Done و ترتیب اجرا
+- ابتدا audit کد موجود برای جلوگیری از ساخت AI Gateway، extractor، translation pipeline، media hash یا job system موازی انجام شود؛ ماژول موجود تکمیل شود.
+- Gateهای تحویل: SSRF/security tests، adapter contract tests، schema validation و no-hallucination tests، unit normalization tests، duplicate/index tests، image-size tests، provider timeout/retry/quota tests، translation placeholder round-trip tests، RBAC/audit tests و مرورگر Preview روی exact SHA.
+- قابلیت‌های سنگین با Job و وضعیت‌های queued/running/succeeded/failed/cancelled اجرا شوند؛ retry و idempotency کلید مستقل داشته باشند.
+- اولویت اجرا: (1) تثبیت ثبت آگهی/رسانه و Preview، (2) استخراج لینک و provenance، (3) Llama structured extraction، (4) Vision، (5) ترجمهٔ تخصصی. AI نباید مانع یا پیش‌نیاز ثبت دستی آگهی باشد.
+- این اصلاحیه تصمیم معماری و معیار پذیرش است، نه ادعای پیاده‌سازی. هیچ API پولی، quota افزایش‌یافته، migration، seed، DB write، Worker/Production deploy یا تغییر Secret را مجاز نمی‌کند.
+- مطابق بخش 22، توسعهٔ بعدی پس از تعیین تکلیف PR #720 مستقیماً روی شاخهٔ canonical Integration انجام می‌شود؛ branch یا PR جدید ساخته نشود.
