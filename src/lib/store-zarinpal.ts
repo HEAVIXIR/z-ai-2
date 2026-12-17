@@ -45,7 +45,21 @@ export interface GatewayRequestResult {
 export interface GatewayVerify {
   authority: string;
   status: string;
+  /** Amount in the persisted marketplace unit; IRT means Toman. */
   amount: number;
+  currency?: "IRR" | "IRT";
+}
+
+/** Convert a Toman amount to the Rial integer required by bank gateways. */
+export function toGatewayRialAmount(amount: number, currency: "IRR" | "IRT" = "IRR"): number {
+  if (!Number.isSafeInteger(amount) || amount <= 0) {
+    throw new Error("مبلغ پرداخت نامعتبر است.");
+  }
+  const rialAmount = currency === "IRT" ? amount * 10 : amount;
+  if (!Number.isSafeInteger(rialAmount)) {
+    throw new Error("مبلغ پس از تبدیل به ریال از محدوده مجاز درگاه خارج است.");
+  }
+  return rialAmount;
 }
 export interface GatewayVerifyResult {
   refId: string | null;
@@ -69,10 +83,11 @@ export async function requestPayment(opts: GatewayRequest): Promise<GatewayReque
     return { authority, gatewayUrl, method: "MOCK" };
   }
 
+  const providerAmount = toGatewayRialAmount(opts.amount, opts.currency ?? "IRR");
   const body = {
     merchant_id: merchantId,
-    amount: opts.amount,
-    currency: opts.currency ?? "IRR",
+    amount: providerAmount,
+    currency: "IRR",
     description: opts.description,
     callback_url: opts.callbackUrl,
     mobile: opts.mobile,
@@ -98,10 +113,11 @@ export async function verifyPayment(opts: GatewayVerify): Promise<GatewayVerifyR
   if (!enabled && !sandbox) return { refId: null, success: false };
   if (sandbox) return { refId: `MOCK-REF-${Date.now()}`, success: opts.status === "OK" };
 
+  const providerAmount = toGatewayRialAmount(opts.amount, opts.currency ?? "IRR");
   const res = await fetch(`${API_BASE}/verify.json`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ merchant_id: merchantId, amount: opts.amount, authority: opts.authority }),
+    body: JSON.stringify({ merchant_id: merchantId, amount: providerAmount, authority: opts.authority }),
     signal: AbortSignal.timeout(15000),
   });
   const data = await res.json();
