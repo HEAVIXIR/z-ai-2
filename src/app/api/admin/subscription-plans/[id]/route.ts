@@ -81,6 +81,7 @@ export async function PATCH(req: Request, { params }: Params) {
     const outcome = await db.$transaction(async (tx) => {
       const before = await tx.subscriptionPlan.findUnique({ where: { id } });
       if (!before) return { kind: "not-found" as const };
+      if (before.currency !== "IRT") return { kind: "legacy-currency" as const, currency: before.currency };
 
       if (typeof parsed.data.code === "string" && parsed.data.code !== before.code) {
         const conflict = await tx.subscriptionPlan.findUnique({
@@ -114,6 +115,13 @@ export async function PATCH(req: Request, { params }: Params) {
 
     if (outcome.kind === "not-found") {
       return NextResponse.json({ success: false, error: "طرح یافت نشد" }, { status: 404 });
+    }
+    if (outcome.kind === "legacy-currency") {
+      return NextResponse.json({
+        success: false,
+        code: "LEGACY_CURRENCY_RECONCILIATION_REQUIRED",
+        error: `این طرح با واحد پول ${outcome.currency} ذخیره شده است و تا تطبیق مدیریتی واحد پول قابل ویرایش نیست.`,
+      }, { status: 409 });
     }
     if (outcome.kind === "conflict") {
       return NextResponse.json({ success: false, error: "کد این پلن قبلاً ثبت شده است" }, { status: 409 });
