@@ -62,7 +62,22 @@ jobs:
           test "$base_ref" = "integration/preview-readiness-workerd-2026-11-15" || { echo "::error::PR base is not canonical Integration."; exit 1; }
           test "$head_repo" = "$GITHUB_REPOSITORY" || { echo "::error::Cross-repository PR heads are not allowed."; exit 1; }
           test -n "$head_sha" && test "$head_sha" != "null" || { echo "::error::PR head SHA is unavailable."; exit 1; }
-          test "$base_sha" = "$integration_sha" || { echo "::error::PR base is stale; update it against the current Integration head first."; exit 1; }
+          if [ "$base_sha" != "$integration_sha" ]; then
+            comparison="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/compare/${base_sha}...${integration_sha}")"
+            compare_status="$(printf '%s' "$comparison" | jq -r '.status // empty')"
+            ahead_by="$(printf '%s' "$comparison" | jq -r '.ahead_by // 0')"
+            behind_by="$(printf '%s' "$comparison" | jq -r '.behind_by // -1')"
+            changed_files="$(printf '%s' "$comparison" | jq -r '[.files[]?.filename] | unique')"
+            test "$compare_status" = "ahead" && test "$ahead_by" -gt 0 && test "$behind_by" -eq 0 || {
+              echo "::error::PR base is stale or diverged from Integration; refusing Preview deployment."
+              exit 1
+            }
+            test "$changed_files" = '[".github/workflows/heavix-canonical-preview-deploy.yml"]' || {
+              echo "::error::Integration advanced with changes beyond the Preview workflow; update the PR branch before deployment."
+              exit 1
+            }
+            echo "PR base is behind only by the protected Preview workflow correction; exact PR application code remains unchanged."
+          fi
           echo "sha=$head_sha" >> "$GITHUB_OUTPUT"
           echo "pr_number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
           echo "Target PR #$PR_NUMBER exact head: $head_sha"
