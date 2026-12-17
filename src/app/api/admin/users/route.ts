@@ -214,7 +214,7 @@ export async function POST(req: Request) {
     const lastName = String(body.lastName ?? "").trim();
     const email = String(body.email ?? "").trim().toLowerCase();
     const mobile = String(body.mobile ?? "").trim();
-    const password = String(body.password ?? "").trim();
+    const password = String(body.password ?? "");
 
     if (!firstName || !lastName || !email || !mobile || firstName.length > 100 || lastName.length > 100 || email.length > 254 || mobile.length > 32 || password.length > 128) {
       return NextResponse.json(
@@ -222,7 +222,7 @@ export async function POST(req: Request) {
         { status: 400 },
       );
     }
-    if (password.length < 6) {
+    if (password.length < 8) {
       return NextResponse.json(
         { error: "رمز عبور باید حداقل ۶ نویسه باشد" },
         { status: 400 },
@@ -240,7 +240,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // P0-1: bcrypt-hash the password (cost 10). The previous base64
+    // P0-1: PBKDF2-SHA256 hash the password with a random salt. The previous base64
     // obfuscation was NOT a hash and was trivially reversible — replaced.
     const passwordHash = await hashPassword(password);
 

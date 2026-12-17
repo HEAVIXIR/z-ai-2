@@ -208,9 +208,13 @@ export async function PATCH(req: Request, { params }: Args) {
       }
     }
 
-    // Optional password reset (P0-1: bcrypt-hash the new password).
-    if (body.password && String(body.password).length >= 6) {
-      data.passwordHash = await hashPassword(String(body.password));
+    // Optional admin password reset. Preserve whitespace and enforce the same
+    // 8–128 character policy as public registration and self-service reset.
+    if (body.password !== undefined && body.password !== null && body.password !== "") {
+      if (typeof body.password !== "string" || body.password.length < 8 || body.password.length > 128) {
+        return NextResponse.json({ error: "رمز عبور باید بین ۸ تا ۱۲۸ کاراکتر باشد" }, { status: 400 });
+      }
+      data.passwordHash = await hashPassword(body.password);
     }
 
     // Update lastLoginAt if requested (e.g. admin marking last known login)
