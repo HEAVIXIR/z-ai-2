@@ -3,7 +3,6 @@ import { db } from "@/lib/db";
 import { verifyPayment } from "@/lib/store-zarinpal";
 import { addSubscriptionPeriod } from "@/lib/subscription-period";
 import { trackError } from "@/lib/error-tracking";
-import { SUBSCRIPTION_CHECKOUT_ENABLED } from "@/lib/subscription-billing-readiness";
 import { activateFeaturedListing, FEATURED_LISTING_PRICE_TOMAN } from "@/lib/featured-listing-payment";
 
 export const runtime = "nodejs";
