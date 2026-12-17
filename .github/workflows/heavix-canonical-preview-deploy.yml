@@ -4,11 +4,17 @@ name: HEAVIX Canonical Preview Worker Deploy
 
 on:
   workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Open, non-draft PR number targeting canonical Integration"
+        required: true
+        type: number
 
 permissions:
   contents: read
   actions: read
   deployments: read
+  pull-requests: read
 
 concurrency:
   group: heavix-canonical-preview-deploy
@@ -30,10 +36,39 @@ jobs:
       CI: "1"
       CLOUDFLARE_ACCOUNT_ID: "3fe0437a0aab4bafb2e728e458f67ea0"
     steps:
-      - name: Checkout exact Integration commit
+      - name: Resolve and validate target PR head
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || { echo "::error::A numeric PR number is required."; exit 1; }
+          headers=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
+          pr="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
+          base_ref="$(printf '%s' "$pr" | jq -r '.base.ref // empty')"
+          base_sha="$(printf '%s' "$pr" | jq -r '.base.sha // empty')"
+          head_sha="$(printf '%s' "$pr" | jq -r '.head.sha // empty')"
+          head_repo="$(printf '%s' "$pr" | jq -r '.head.repo.full_name // empty')"
+          state="$(printf '%s' "$pr" | jq -r '.state // empty')"
+          draft="$(printf '%s' "$pr" | jq -r '.draft // true')"
+          integration_refs="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/git/matching-refs/heads/integration/preview-readiness-workerd-2026-11-15")"
+          integration_sha="$(printf '%s' "$integration_refs" | jq -r '.[0].object.sha // empty')"
+          test "$state" = "open" || { echo "::error::PR #$PR_NUMBER is not open."; exit 1; }
+          test "$draft" = "false" || { echo "::error::Draft PRs cannot be deployed to Preview."; exit 1; }
+          test "$base_ref" = "integration/preview-readiness-workerd-2026-11-15" || { echo "::error::PR base is not canonical Integration."; exit 1; }
+          test "$head_repo" = "$GITHUB_REPOSITORY" || { echo "::error::Cross-repository PR heads are not allowed."; exit 1; }
+          test -n "$head_sha" && test "$head_sha" != "null" || { echo "::error::PR head SHA is unavailable."; exit 1; }
+          test "$base_sha" = "$integration_sha" || { echo "::error::PR base is stale; update it against the current Integration head first."; exit 1; }
+          echo "sha=$head_sha" >> "$GITHUB_OUTPUT"
+          echo "pr_number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "Target PR #$PR_NUMBER exact head: $head_sha"
+
+      - name: Checkout exact PR head commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ steps.target.outputs.sha }}
 
       - name: Require protected GitHub Preview environment
         env:
@@ -68,74 +103,66 @@ jobs:
             exit 1
           }
 
-      - name: Wait for exact-commit CI to pass
+      - name: Wait for exact-PR-head CI and required jobs to pass
         env:
           GH_TOKEN: ${{ github.token }}
           CI_WORKFLOW_FILE: ci.yml
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+          PR_NUMBER: ${{ steps.target.outputs.pr_number }}
         shell: bash
         run: |
           set -euo pipefail
-
           api="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/${CI_WORKFLOW_FILE}/runs"
           headers=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json")
-
-          # A dispatch does not itself trigger CI. Wait at most five minutes for
-          # the push-triggered CI run for this exact SHA to become visible.
           ci_run_id=""
           for attempt in $(seq 1 30); do
-            runs="$(curl -fsS "${headers[@]}" "${api}?head_sha=${GITHUB_SHA}&event=push&per_page=100")"
-            ci_run_id="$(printf '%s' "$runs" | jq -r --arg sha "$GITHUB_SHA" '
-              [.workflow_runs[]
-                | select(.head_sha == $sha and .event == "push")]
-              | sort_by(.created_at)
-              | last
-              | .id // empty
+            runs="$(curl -fsS "${headers[@]}" "${api}?head_sha=${TARGET_SHA}&event=pull_request&per_page=100")"
+            ci_run_id="$(printf '%s' "$runs" | jq -r --arg sha "$TARGET_SHA" '
+              [.workflow_runs[] | select(.head_sha == $sha and .event == "pull_request" and .path == ".github/workflows/ci.yml")]
+              | sort_by(.created_at) | last | .id // empty
             ')"
             if [ -n "$ci_run_id" ]; then
-              echo "Found exact-commit CI run: $ci_run_id"
+              echo "Found exact-PR-head CI run: $ci_run_id"
               break
             fi
             sleep 10
           done
-
           if [ -z "$ci_run_id" ]; then
-            echo "::error::No push-triggered ci.yml run appeared for exact commit ${GITHUB_SHA} within 5 minutes. Refusing Preview deployment."
+            echo "::error::No pull_request ci.yml run appeared for exact PR head ${TARGET_SHA} within 5 minutes."
             exit 1
           fi
 
-          # Once found, poll only that run. Fail immediately on failure,
-          # cancellation, timeout, or any non-success terminal conclusion.
           for attempt in $(seq 1 60); do
             ci="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${ci_run_id}")"
             run_sha="$(printf '%s' "$ci" | jq -r '.head_sha')"
             workflow_path="$(printf '%s' "$ci" | jq -r '.path')"
+            event="$(printf '%s' "$ci" | jq -r '.event')"
             status="$(printf '%s' "$ci" | jq -r '.status')"
             conclusion="$(printf '%s' "$ci" | jq -r '.conclusion // empty')"
-
-            test "$run_sha" = "$GITHUB_SHA" || {
-              echo "::error::CI run SHA mismatch: expected ${GITHUB_SHA}, got $run_sha"
-              exit 1
-            }
-            test "$workflow_path" = ".github/workflows/ci.yml" || {
-              echo "::error::Unexpected workflow for CI run: $workflow_path"
-              exit 1
-            }
-
+            test "$run_sha" = "$TARGET_SHA" || { echo "::error::CI SHA mismatch: expected $TARGET_SHA, got $run_sha"; exit 1; }
+            test "$workflow_path" = ".github/workflows/ci.yml" || { echo "::error::Unexpected CI workflow path: $workflow_path"; exit 1; }
+            test "$event" = "pull_request" || { echo "::error::Unexpected CI event: $event"; exit 1; }
             if [ "$status" = "completed" ]; then
-              test "$conclusion" = "success" || {
-                echo "::error::Exact-commit CI concluded '$conclusion'. Refusing Preview deployment."
-                exit 1
-              }
-              echo "Exact-commit CI passed."
-              exit 0
+              test "$conclusion" = "success" || { echo "::error::Exact-PR-head CI concluded '$conclusion'."; exit 1; }
+              break
             fi
-
-            echo "Exact-commit CI is $status (attempt $attempt/60)."
+            echo "Exact-PR-head CI is $status (attempt $attempt/60)."
             sleep 10
           done
+          test "$status" = "completed" && test "$conclusion" = "success" || { echo "::error::Exact-PR-head CI did not complete successfully."; exit 1; }
 
-          echo "::error::Exact-commit CI remained queued/in progress for 10 minutes. Refusing Preview deployment."
-          exit 1
+          jobs="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${ci_run_id}/jobs?per_page=100")"
+          for required_job in verify phase-tests audit-transaction tls-proof docker-build-proof "Workerd runtime smoke (no database)"; do
+            job_conclusion="$(printf '%s' "$jobs" | jq -r --arg name "$required_job" '[.jobs[] | select(.name == $name)] | last | .conclusion // empty')"
+            test "$job_conclusion" = "success" || { echo "::error::Required CI job '$required_job' concluded '${job_conclusion:-missing}'."; exit 1; }
+          done
+
+          changed_files="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100")"
+          if printf '%s' "$changed_files" | jq -e 'any(.[]; .filename | startswith("prisma/migrations/"))' >/dev/null; then
+            migration_conclusion="$(printf '%s' "$jobs" | jq -r '[.jobs[] | select(.name == "Preview read-only paired migration diagnostics")] | last | .conclusion // empty')"
+            test "$migration_conclusion" = "success" || { echo "::error::This PR changes migrations, but Preview read-only paired migration diagnostics concluded '${migration_conclusion:-missing}'."; exit 1; }
+          fi
+          echo "Exact PR head and all required CI jobs passed. No migration is executed by this workflow."
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -146,7 +173,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .next/cache
-          key: heavix-canonical-preview-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ github.sha }}
+          key: heavix-canonical-preview-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ steps.target.outputs.sha }}
           restore-keys: |
             heavix-next-cache-${{ runner.os }}-${{ hashFiles('bun.lock') }}-integration/preview-readiness-workerd-2026-11-15
 
@@ -224,13 +251,17 @@ jobs:
 
       - name: Publish deployment evidence
         if: always()
+        env:
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+          TARGET_PR: ${{ steps.target.outputs.pr_number }}
         run: |
           {
             echo "## HEAVIX Canonical Preview Deployment"
             echo
             echo "- Worker: heavix-preview"
             echo "- Environment: Preview only"
-            echo "- Commit: ${GITHUB_SHA}"
+            echo "- Pull request: #${TARGET_PR}"
+            echo "- Exact deployed commit: ${TARGET_SHA}"
             echo "- URL: https://heavix-preview.heavixir.workers.dev"
             echo "- Production deployment: not invoked"
             echo "- Database migrations/seeds: not invoked"
