@@ -1,4 +1,6 @@
-import type { CSSProperties, ReactNode } from "react";
+"use client";
+
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { getHomepageSectionSpacingStyle } from "@/lib/homepage-spacing";
 
 type Design = {
@@ -19,6 +21,26 @@ type Design = {
   columns?: number;
   cardGap?: string;
   imageRadius?: string;
+};
+
+const DEFAULT_MOTION: Record<string, "rise" | "soft" | "clip" | "depth" | "none"> = {
+  hero: "none",
+  categories: "rise",
+  "hot-searches": "clip",
+  stats: "soft",
+  recommendations: "depth",
+  "verified-machines": "none",
+  "featured-machines": "none",
+  "active-requests": "rise",
+  "exclusive-sale": "none",
+  services: "clip",
+  "latest-ads": "soft",
+  sell7: "depth",
+  "why-us": "rise",
+  brands: "none",
+  "trusted-brands": "none",
+  knowledge: "clip",
+  cta: "depth",
 };
 
 function safeColor(value: unknown): string | undefined {
@@ -52,9 +74,39 @@ export default function HomepageSectionFrame({
   children: ReactNode;
 }) {
   const d = readDesign(config);
-  const animation = d.animation && d.animation !== "legacy" ? d.animation : "none";
-  const duration = Number.isFinite(d.animationDurationMs) ? Math.min(10000, Math.max(100, Number(d.animationDurationMs))) : 700;
-  const delay = Number.isFinite(d.animationDelayMs) ? Math.min(5000, Math.max(0, Number(d.animationDelayMs))) : 0;
+  const configuredMotion = typeof d.animation === "string" ? d.animation : undefined;
+  // Preserve every explicit legacy/admin-selected preset exactly; only sections
+  // with no saved motion setting receive the new scroll-reveal defaults.
+  const motionPreset = configuredMotion
+    ? configuredMotion === "legacy" ? "none" : configuredMotion
+    : DEFAULT_MOTION[sectionKey] ?? "rise";
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [motionReady, setMotionReady] = useState(false);
+  const [motionVisible, setMotionVisible] = useState(false);
+
+  useEffect(() => {
+    const element = frameRef.current;
+    if (!element || motionPreset === "none") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
+      setMotionReady(true);
+      setMotionVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setMotionVisible(true);
+        observer.disconnect();
+      }
+    }, { threshold: 0.12, rootMargin: "0px 0px -7% 0px" });
+
+    setMotionReady(true);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [motionPreset]);
+
+  const duration = Number.isFinite(d.animationDurationMs) ? Math.min(1400, Math.max(350, Number(d.animationDurationMs))) : 760;
+  const delay = Number.isFinite(d.animationDelayMs) ? Math.min(600, Math.max(0, Number(d.animationDelayMs))) : 0;
   const columns = Number.isInteger(d.columns) ? Math.min(6, Math.max(1, Number(d.columns))) : undefined;
   const style = {
     backgroundColor: safeColor(d.backgroundColor),
@@ -76,8 +128,11 @@ export default function HomepageSectionFrame({
 
   return (
     <div
-      className={`hp-section-frame hp-section-motion-${animation}`}
+      ref={frameRef}
+      className={`hp-section-frame hp-section-motion-${motionPreset}`}
       data-homepage-section={sectionKey}
+      data-motion-ready={motionReady ? "true" : "false"}
+      data-motion-visible={motionVisible ? "true" : "false"}
       style={style}
     >
       {children}

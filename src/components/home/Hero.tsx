@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { formatListingPrice } from "@/lib/format";
 import HeroStatsPanel from "./HeroStatsPanel";
+import { resetHeroHoloPointer, updateHeroHoloPointer } from "./hero-holo-interaction";
 
 export type HeroStat = { value: string; label: string };
 
@@ -182,7 +183,9 @@ function TiltedImageCard({
       <Link
         href={`/listings/${listing.slug}`}
         prefetch={false}
-        className={`group relative block w-32 overflow-hidden rounded-2xl border border-white/10 bg-[#111] transition-all duration-500 hover:border-[#F58220]/50 sm:w-36 lg:w-40 ${tilt}`}
+        className={`hero-holo-card group relative block w-32 overflow-hidden rounded-2xl border border-white/10 bg-[#111] transition-all duration-500 hover:border-[#F58220]/50 sm:w-36 lg:w-40 ${tilt}`}
+        onPointerMove={updateHeroHoloPointer}
+        onPointerLeave={resetHeroHoloPointer}
         style={cardStyle}
         title={listing.title}
       >
@@ -205,7 +208,7 @@ function TiltedImageCard({
   }
 
   return (
-    <div className={`group relative w-32 overflow-hidden rounded-2xl border border-white/10 bg-[#111] transition-all duration-500 hover:border-[#F58220]/50 sm:w-36 lg:w-40 ${tilt}`} style={cardStyle}>
+    <div className={`hero-holo-card group relative w-32 overflow-hidden rounded-2xl border border-white/10 bg-[#111] transition-all duration-500 hover:border-[#F58220]/50 sm:w-36 lg:w-40 ${tilt}`} onPointerMove={updateHeroHoloPointer} onPointerLeave={resetHeroHoloPointer} style={cardStyle}>
       {featured && <span className="absolute right-2 top-2 z-10 rounded-full bg-[#F58220] px-2 py-0.5 text-[9px] font-black text-white">ویژه</span>}
       <div className="relative aspect-[3/4] overflow-hidden" style={aspectStyle}>
         <img src={src} alt={title} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" />

@@ -818,6 +818,21 @@ jobs:
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
 
+      - name: Verify homepage motion contract (no database)
+        run: bunx vitest run tests/contract/homepage-motion-system.test.ts
+
+      - name: Typecheck application (no database)
+        run: bun run typecheck
+
+      - name: Lint homepage motion implementation
+        run: >-
+          bunx eslint
+          src/components/home/HomepageSectionFrame.tsx
+          src/components/home/Hero.tsx
+          src/components/home/CinematicIndustrialHero.tsx
+          src/components/home/hero-holo-interaction.ts
+          tests/contract/homepage-motion-system.test.ts
+
       - name: Generate isolated App and Store Worker clients
         run: |
           bunx prisma generate --schema=prisma/schema.prisma

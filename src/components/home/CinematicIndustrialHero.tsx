@@ -1,33 +1,12 @@
 import type { HeroStat } from "./Hero";
-
-export type CinematicHeroConfig = {
-  backgroundImage?: string;
-  backgroundPosition?: string;
-  overlay?: number;
-  title?: string;
-  subtitle?: string;
-  cards?: Array<{ id: string; eyebrow: string; title: string; image: string; href: string; visible?: boolean }>;
-  metricsTitle?: string;
-  showMetrics?: boolean;
-  showSearch?: boolean;
-};
+import type { CinematicHeroConfig } from "./cinematic-hero-config";
+import HeroHoloAnchor from "./HeroHoloAnchor";
 
 const DEFAULT_CARDS = [
   { id: "exclusive", eyebrow: "HEAVIX EXCLUSIVE", title: "فروش ویژه", image: "/images/hero/card-exclusive.png", href: "/listings?featured=true", visible: true },
   { id: "featured", eyebrow: "FEATURED LISTINGS", title: "آگهی‌های منتخب", image: "/images/hero/card-featured.png", href: "/listings?featured=true", visible: true },
   { id: "services", eyebrow: "PROFESSIONAL SERVICES", title: "خدمات تخصصی", image: "/images/hero/card-services.png", href: "/services", visible: true },
 ];
-
-export function parseCinematicHeroConfig(raw?: string | null): CinematicHeroConfig {
-  if (!raw) return {};
-  try {
-    const value = JSON.parse(raw);
-    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-    return value as CinematicHeroConfig;
-  } catch {
-    return {};
-  }
-}
 
 export default function CinematicIndustrialHero({
   stats,
@@ -49,7 +28,7 @@ export default function CinematicIndustrialHero({
       <div className="relative z-20 mx-auto grid min-h-[570px] max-w-[1600px] grid-cols-1 gap-5 px-4 pb-24 pt-10 sm:px-7 md:min-h-[620px] md:px-10 lg:grid-cols-[minmax(0,1fr)_250px] lg:items-center lg:gap-7 lg:px-12 lg:pb-28">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[1.05fr_1fr_1fr]">
           {cards.map((card, index) => (
-            <a key={card.id} href={card.href || "/listings"} className={`group relative isolate flex min-h-[250px] overflow-hidden rounded-[22px] border border-[#d7c39a]/30 bg-[#101317]/65 shadow-[0_22px_65px_rgba(0,0,0,.48)] backdrop-blur-md transition duration-500 hover:-translate-y-1 hover:border-[#d7b875]/70 ${index === 0 ? "sm:col-span-2 lg:col-span-1 lg:min-h-[345px]" : "lg:min-h-[315px]"}`}>
+            <HeroHoloAnchor key={card.id} href={card.href || "/listings"} className={`group relative isolate flex min-h-[250px] overflow-hidden rounded-[22px] border border-[#d7c39a]/30 bg-[#101317]/65 shadow-[0_22px_65px_rgba(0,0,0,.48)] backdrop-blur-md transition duration-500 hover:-translate-y-1 hover:border-[#d7b875]/70 ${index === 0 ? "sm:col-span-2 lg:col-span-1 lg:min-h-[345px]" : "lg:min-h-[315px]"}`}>
               <div className="absolute inset-0 z-0 bg-cover bg-center transition duration-700 group-hover:scale-105" style={{ backgroundImage: `linear-gradient(0deg,rgba(0,0,0,.82),rgba(0,0,0,.08) 65%),url("${card.image || background}")` }} />
               {index === 0 && <div className="pointer-events-none absolute -left-8 top-0 -z-0 h-full w-1/3 bg-cover bg-left opacity-35 mix-blend-screen" style={{ backgroundImage: `url("${background}")` }} />}
               <div className="relative z-10 mt-auto w-full p-5 sm:p-6">
@@ -58,7 +37,7 @@ export default function CinematicIndustrialHero({
                 <div className="mt-4 h-px w-12 bg-gradient-to-r from-[#f2d59a] to-transparent transition-all group-hover:w-24" />
               </div>
               <div className="pointer-events-none absolute inset-0 z-20 rounded-[22px] ring-1 ring-inset ring-white/10" />
-            </a>
+            </HeroHoloAnchor>
           ))}
         </div>
         {config.showMetrics !== false && (

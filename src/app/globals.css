@@ -515,6 +515,118 @@ section {
 .hp-section-motion-slide-up { animation: hp-section-slide-up var(--hp-motion-duration,700ms) ease both; animation-delay: var(--hp-motion-delay,0ms); }
 .hp-section-motion-zoom { animation: hp-section-zoom var(--hp-motion-duration,700ms) ease both; animation-delay: var(--hp-motion-delay,0ms); }
 .hp-section-motion-float { animation: hp-section-float var(--hp-motion-duration,700ms) ease-in-out infinite; animation-delay: var(--hp-motion-delay,0ms); }
+
+/* Premium homepage motion system: scroll-triggered, varied by section. */
+.hp-section-motion-rise,
+.hp-section-motion-soft,
+.hp-section-motion-clip,
+.hp-section-motion-depth {
+  opacity: 1;
+  transform: none;
+  clip-path: inset(0);
+  transition:
+    opacity var(--hp-motion-duration,760ms) cubic-bezier(.2,.7,.2,1),
+    transform var(--hp-motion-duration,760ms) cubic-bezier(.2,.7,.2,1),
+    clip-path var(--hp-motion-duration,760ms) cubic-bezier(.2,.7,.2,1);
+  transition-delay: var(--hp-motion-delay,0ms);
+}
+.hp-section-motion-rise[data-motion-ready="true"][data-motion-visible="false"] {
+  opacity: 0;
+  transform: translate3d(0,34px,0);
+}
+.hp-section-motion-soft[data-motion-ready="true"][data-motion-visible="false"] {
+  opacity: 0;
+  transform: translate3d(0,18px,0) scale(.985);
+}
+.hp-section-motion-clip[data-motion-ready="true"][data-motion-visible="false"] {
+  opacity: 0;
+  clip-path: inset(0 0 18% 0 round 18px);
+  transform: translate3d(0,20px,0);
+}
+.hp-section-motion-depth[data-motion-ready="true"][data-motion-visible="false"] {
+  opacity: 0;
+  transform: perspective(1200px) translate3d(0,24px,-40px) rotateX(1.5deg) scale(.985);
+}
+.hp-section-motion-rise[data-motion-ready="true"][data-motion-visible="true"],
+.hp-section-motion-soft[data-motion-ready="true"][data-motion-visible="true"],
+.hp-section-motion-clip[data-motion-ready="true"][data-motion-visible="true"],
+.hp-section-motion-depth[data-motion-ready="true"][data-motion-visible="true"] {
+  opacity: 1;
+  transform: none;
+  clip-path: inset(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hp-section-motion-rise,
+  .hp-section-motion-soft,
+  .hp-section-motion-clip,
+  .hp-section-motion-depth,
+  .hp-section-motion-rise[data-motion-ready="true"][data-motion-visible="false"],
+  .hp-section-motion-soft[data-motion-ready="true"][data-motion-visible="false"],
+  .hp-section-motion-clip[data-motion-ready="true"][data-motion-visible="false"],
+  .hp-section-motion-depth[data-motion-ready="true"][data-motion-visible="false"] {
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+    transition: none !important;
+  }
+}
+
+/* Three premium HEAVIX hero cards: smoked-glass edge + restrained holo sheen. */
+.hero-holo-card {
+  position: relative;
+  isolation: isolate;
+  transform-style: preserve-3d;
+  perspective: 1100px;
+}
+.hero-holo-card::before,
+.hero-holo-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 420ms ease, transform 850ms cubic-bezier(.2,.7,.2,1);
+}
+.hero-holo-card::before {
+  z-index: 2;
+  background:
+    radial-gradient(220px circle at var(--holo-x,50%) var(--holo-y,50%), rgba(255,255,255,.18), transparent 66%),
+    linear-gradient(118deg, transparent 12%, rgba(255,255,255,.10) 27%, transparent 42%),
+    linear-gradient(295deg, transparent 48%, rgba(245,130,32,.12) 66%, rgba(120,190,255,.08) 78%, transparent 92%);
+  mix-blend-mode: screen;
+}
+.hero-holo-card::after {
+  z-index: 3;
+  inset: -35% -65%;
+  background: linear-gradient(112deg, transparent 38%, rgba(255,255,255,.22) 48%, rgba(245,130,32,.13) 51%, transparent 62%);
+  transform: translate3d(-32%,0,0) rotate(8deg);
+  mix-blend-mode: screen;
+}
+.hero-holo-card > .relative { z-index: 4; }
+@media (hover: hover) and (pointer: fine) {
+  .hero-holo-card:hover,
+  .hero-holo-card:focus-visible {
+    transform: perspective(1100px) translate3d(0,-7px,0) rotateX(var(--holo-rotate-x,1.2deg)) rotateY(var(--holo-rotate-y,-1.2deg));
+    box-shadow: 0 28px 70px rgba(0,0,0,.52), 0 0 0 1px rgba(245,130,32,.18), 0 0 32px rgba(120,170,210,.08);
+  }
+  .hero-holo-card:hover::before,
+  .hero-holo-card:focus-visible::before { opacity: 1; }
+  .hero-holo-card:hover::after,
+  .hero-holo-card:focus-visible::after {
+    opacity: .9;
+    transform: translate3d(32%,0,0) rotate(8deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-holo-card,
+  .hero-holo-card::before,
+  .hero-holo-card::after {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) { .hp-section-frame[class*="hp-section-motion-"] { animation: none !important; } }
 
 /* Only override legacy component styling when an admin explicitly sets that token. */
