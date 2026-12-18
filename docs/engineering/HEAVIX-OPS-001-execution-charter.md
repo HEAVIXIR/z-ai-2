@@ -1639,3 +1639,21 @@ Artifact دقیق #740 (run `50312663024`, artifact `17234490361`) به‌صور
 - 13/13 آرشیو معتبر، 2,751 entry، 1,715 فایل، 1,652 متن اسکن‌شده، صفر unsafe path و صفر symlink.
 
 بنابراین **manual triage #740 تکمیل شده است**، اما این نتیجه نه live بودن/نبودن secretها را اثبات می‌کند و نه B2 encryption, retention, key recovery یا restore readiness را. هیچ backup، upload، restore یا انتقال Secret انجام نشده است.
+
+
+### 31.12 آماده‌سازی کد برای reconcilliation امن migration drift (2026-12-18)
+
+در App Preview فقط‌خواندنی، 16 migration ثبت‌شده همگی finished و بدون rollback هستند. Store Preview سه migration و Listing Preview Free چهار migration ثبت‌شده دارند؛ همه finished و بدون rollback هستند.
+
+**Schema inspection App Preview:**
+- موجود: `SellIn7DaysApplication.attributeValues`, `listingId`، index و FK آن؛ `SubscriptionPlan.monthlyOrdinaryListings`، `featuredCredits)، `Listing.featuredUntil`، `featuredSource` و جدول/ایندکس‌های `ListingQuotaUsage`.
+- غایب: `SellIn7DaysApplication.mediaAssetIds`، جدول `SellIn7DaysUploadGrant)، جدول `HomepageLayoutSettings)، ستون‌های `Auction.visibility` و `sealedBids)، و جدول `AuctionInvite`.
+- بنابراین migration ledger با بخشی از schema واقعی App Preview هم‌خوان نیست؛ migrationهای 20261207130000 تا 20261212130000 باید با preflight و تطبیق دقیق اجرا شوند، نه با reset یا baseline جدید.
+
+**اصلاحات کد روی candidate:**
+- migration `20261207130000_sell7_dynamic_attributes_listing_link` اکنون از `ADD COLUMN/INDEX IF NOT EXISTS` و constraint guard استفاده می‌کند.
+- migration `20261210193000_sell7_b2_upload_grants`، `20261212120000_add_homepage_layout_settings` و `20261212130000_add_private_auction_invitations` نیز به DDL idempotent و constraint guards مجهز شدند.
+- migrationهای `20261208190000` و `20261210120000` از قبل idempotent بودند؛ backfill آن‌ها با `NOT EXISTS` محدود است.
+- برای این زنجیره و migration پرداخت `20261217220000` تست قراردادی `tests/contract/preview-migration-idempotency.test.ts` اضافه شد.
+
+**محدودیت:** این اصلاحات فقط فایل‌های migration و تست‌ها را تغییر می‌دهند. هیچ migration در App Preview، Store Preview، Listing Preview Free یا Production اجرا نشده است. پس از exact-head CI، paired read-only diagnostics باید schema، index، FK، constraint و migration ledger را دوباره بررسی کند؛ سپس طرح اجرای کنترل‌شدهٔ additive migrations جداگانه review شود. Production همچنان خارج از دامنه است.
