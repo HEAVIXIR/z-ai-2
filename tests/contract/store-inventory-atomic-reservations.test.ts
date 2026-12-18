@@ -12,7 +12,7 @@ describe("Store inventory atomic mutation contract", () => {
   });
   it("serializes reservations and prevents over-reservation", () => {
     const body = section("export async function reserveStock(", "export async function releaseStock(");
-    expect(body).toContain("storeDb.$transaction"); expect(body).toContain('SELECT id FROM "Part" WHERE id = ${partId} FOR UPDATE'); expect(body).toContain("tx.inventoryBalance.updateMany"); expect(body).toContain("reserved: balance.reserved"); expect(body).toContain("balance.reserved + qty > balance.quantity"); expect(body).toContain("await enqueueAuditOutbox(tx"); expect(body).toContain('isolationLevel: "Serializable"'); expect(body).not.toContain("storeDb.inventoryBalance.update(");
+    expect(body).toContain("storeDb.$transaction"); expect(body).toContain('SELECT id FROM "Part" WHERE id = ${partId} FOR UPDATE'); expect(body).toContain("tx.inventoryBalance.updateMany"); expect(body).toContain("reserved: balance.reserved"); expect(body).toContain("balance.reserved + qty > balance.quantity"); expect(body).toContain("await enqueueAuditOutbox(tx"); expect(body).toMatch(/isolationLevel: [\'"]Serializable[\'"]/); expect(body).not.toContain("storeDb.inventoryBalance.update(");
   });
   it("prevents concurrent release underflow and preserves the audit outbox", () => {
     const body = section("export async function releaseStock(", "// ── getLowStockItems");
