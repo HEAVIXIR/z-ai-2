@@ -36,6 +36,10 @@ describe("public PageRenderer response envelopes", () => {
     expect(normalizePublicWidgetCollection({ brands: [] })).toEqual([]);
   });
 
+  it("rejects unknown response envelopes instead of treating them as empty data", () => {
+    expect(normalizePublicWidgetCollection({ unrelated: [{ id: "ignored" }] })).toBeNull();
+  });
+
   it.each([null, undefined, [], "invalid", 42, {}, { brands: "not-an-array" }, { error: "failed" }])(
     "returns null for malformed or missing collection payloads: %o",
     (payload) => {
