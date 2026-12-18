@@ -1370,3 +1370,31 @@ HEAVIX دو bounded context عملیاتی دارد و در Production باید 
 3. Checkout اشتراک پولی تا زمان حل تصمیم‌های D2–D5 در `SUBSCRIPTION-BILLING-DECISION-REGISTER` باید fail-closed بماند؛ `SUBSCRIPTION_CHECKOUT_ENABLED=false` مرجع صحیح است.
 4. روش‌های موجود کارت‌به‌کارت و زرین‌پال بازطراحی نمی‌شوند. برای Preview/CI همهٔ تماس‌های درگاه باید mock/sandbox باشند؛ استفاده از اعتبارنامهٔ زنده فقط در Production صریحاً مجازشده امکان‌پذیر است.
 5. بعد از این الحاقیه، ممیزی مالی Production به‌عنوان پیش‌شرط فعلی همسان‌سازی شاخه‌ها مطرح نیست؛ تصمیم Production در مرحلهٔ بعد و با مجوز مستقل مالک انجام خواهد شد.
+
+
+### الحاقیهٔ فنی — وضعیت Migration و Schema پس از ممیزی فقط‌خواندنی (2026-12-18)
+
+این بخش از ممیزی مالی جداست و Gate آمادگی Schema را باز نگه می‌دارد:
+
+| دیتابیس | مهاجرت موفق ثبت‌شده | unfinished | rolled back |
+|---|---:|---:|---:|
+| App Preview | ۱۶ | ۰ | ۰ |
+| Store Preview | ۳ | ۰ | ۰ |
+| Listing Preview Free | ۴ | ۰ | ۰ |
+
+در App Preview، شش مهاجرت مورد انتظار در تاریخچهٔ `_prisma_migrations` ثبت نشده‌اند. بررسی markerهای Schema نشان داد وضعیت یکدست نیست:
+- موجود: `SellIn7DaysApplication.attributeValues`، `SellIn7DaysApplication.listingId`، `SubscriptionPlan.monthlyOrdinaryListings`، `SubscriptionPlan.featuredCredits`، `Listing.featuredUntil` و جدول `ListingQuotaUsage`.
+- غایب: `SellIn7DaysApplication.mediaAssetIds`، جدول `SellIn7DaysUploadGrant`، جدول `HomepageLayoutSettings)، ستون‌های `Auction.visibility` و `Auction.sealedBids)، و جدول `AuctionInvite`.
+- در نتیجه، برخی تغییرات Schema موجودند اما رکورد Migration متناظر ندارند و برخی تغییرات دیگر هنوز در Schema دیده نمی‌شوند. این وضعیت باید با مقایسهٔ DDL هر Migration و fingerprint واقعی DB تعیین تکلیف شود؛ اجرای کورکورانهٔ `migrate deploy` یا `migrate resolve` مجاز نیست.
+
+در Store Preview هر سه Migration ثبت‌شده موفق‌اند و Migration ناتمام/rollback‌شده دیده نشد. در Listing Preview Free نیز چهار Migration ثبت‌شده موفق‌اند و مورد ناتمام/rollback‌شده مشاهده نشد.
+
+مهاجرت جدید `20261217220000_payment_pending_intent_uniqueness` در App Preview هنوز ثبت نشده است. جدول `Payment` در دیتابیس App Preview صفر ردیف دارد؛ بنابراین precheck مربوط به duplicate pending subscription/featured intent در snapshot فعلی صفر است، اما این موضوع به‌تنهایی مجوز اجرای Migration نیست.
+
+### Gate لازم پیش از ادغام نهایی
+1. اجرای موفق workflow فقط‌خواندنی `.github/workflows/preview-readonly-migration-diagnostics.yml` روی شاخهٔ دقیق Integration و دو اتصال Preview مستقل، با تأیید identity و TLS.
+2. تطبیق هر یک از شش Migration غایب با DDL واقعی: مشخص شود کدام قسمت‌ها قبلاً اعمال شده، کدام قسمت‌ها غایب است و آیا migration history نیازمند repair مستند است.
+3. هیچ `migrate resolve`، `migrate deploy`، DDL یا DML تا زمان تکمیل این تطبیق و تأیید مالک اجرا نشود.
+4. فقط پس از بستن این Gate، اجرای Migration جدید payment-intent uniqueness در Preview و سپس تست‌های واقعی PostgreSQL مجاز خواهد بود.
+
+این یافته‌ها **ماندهٔ مالی نیستند**؛ اما مانع بستن Gate یکپارچگی Schema و ادغام نهایی به Main هستند. Job مربوط به `Preview read-only paired migration diagnostics` در CI شاخهٔ candidate به‌صورت `skipped` گزارش شده و نباید PASS تلقی شود.
