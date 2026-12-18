@@ -24,15 +24,19 @@ describe("store checkout and manual-payment concurrency contracts", () => {
 
   it("protects seller listing mutations and prevents cross-listing image mutation", () => {
     const route = read("src/app/api/listings/[id]/route.ts");
+    const imageMutations = read("src/lib/listing-image-mutations.ts");
     expect((route.match(/checkCsrf\(req\)/g) ?? []).length).toBeGreaterThanOrEqual(2);
     expect(route).toMatch(/where: \{ listingId: id, id: \{ in: ids \} \}/);
-    expect(route).toMatch(/where: \{ id: imgId, listingId: id \}/);
+    expect(imageMutations).toMatch(/where: \{ listingId, id: \{ in: referencedIds \} \}/);
+    expect(imageMutations).toContain("referencedIds.some");
+    expect(imageMutations).toContain("finalCount > 10");
+    expect(route).toContain("Reject conflicting operations before any external B2 cleanup.");
+    expect(route.indexOf("deleteListingMediaAssets")).toBeLessThan(route.indexOf("await mutateListingImages(db, id"));
     expect(route).toMatch(/asset\.uploadedBy !== auth\.userId/);
     expect(route).toMatch(/attachAsset\(asset\.id, "Listing", id, auth\.userId\)/);
     expect(route.indexOf("Validate every requested image mutation")).toBeLessThan(route.indexOf("await db.listing.update"));
-    expect(route).toContain('new RegExp("^/api/media/([a-f0-9]{24})$")');
+    expect(route).toContain('const match = /^\\/api\\/media\\/([a-f0-9]{24})$/.exec');
     expect(route).toContain("فهرست حذف شامل تصویر متعلق به آگهی دیگر");
-
   });
 
   it("cancels only eligible unpaid orders and restores the exact checkout stock ledger", () => {
