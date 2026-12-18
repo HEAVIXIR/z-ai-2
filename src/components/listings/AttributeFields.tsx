@@ -602,22 +602,44 @@ type PayloadEntry = {
 export function buildAttributePayload(
   attributes: AttributeDef[],
   values: AttributeValue,
+  options: { includeEmpty?: boolean } = {},
 ): PayloadEntry[] {
   const out: PayloadEntry[] = [];
   for (const a of attributes) {
     const k = attrKey(a);
     const raw = values[k];
-    if (
+    const empty =
       raw === undefined ||
       raw === null ||
-      raw === "" ||
-      (Array.isArray(raw) && raw.length === 0)
-    ) continue;
+      (typeof raw === "string" && raw.trim() === "") ||
+      (Array.isArray(raw) && raw.length === 0);
+    if (empty && !options.includeEmpty) continue;
     const entry: PayloadEntry = {
       attributeId: a.id,
       unit: a.unit ?? null,
       sourceType: "SELLER_INPUT",
     };
+    if (empty) {
+      switch (a.type) {
+        case "BOOLEAN": entry.booleanValue = null; break;
+        case "SELECT": entry.optionId = null; break;
+        case "MULTI_SELECT": entry.selectedOptionIds = []; entry.textValue = null; break;
+        case "RANGE": entry.textValue = null; break;
+        case "DATE":
+        case "DATETIME": entry.dateValue = null; break;
+        case "INTEGER":
+        case "DECIMAL":
+        case "NUMBER":
+        case "CURRENCY":
+        case "UNIT":
+        case "SIZE":
+        case "WEIGHT":
+        case "YEAR": entry.numberValue = null; break;
+        default: entry.textValue = null;
+      }
+      out.push(entry);
+      continue;
+    }
     switch (a.type) {
       case "BOOLEAN":
         entry.booleanValue = raw === true || raw === "true";
@@ -626,19 +648,14 @@ export function buildAttributePayload(
         entry.optionId = String(raw);
         break;
       case "MULTI_SELECT": {
-        // Persist option IDs as a typed array. The WANTED API stores these
-        // in BuyRequestAttributeOption child rows; serializing them into
-        // textValue makes type validation ambiguous and loses relational shape.
         const arr = Array.isArray(raw) ? raw : String(raw).split("|");
         entry.selectedOptionIds = arr.map(String).map((v) => v.trim()).filter(Boolean);
-        // Keep the legacy comma-separated slot for ListingAttributeValue;
-        // WANTED normalizes selectedOptionIds and ignores this transport copy.
         entry.textValue = entry.selectedOptionIds.join(",");
         break;
       }
       case "RANGE": {
-        // "min|max" → textValue
-        entry.textValue = String(raw);
+        const range = String(raw).split("|");
+        entry.textValue = range.length === 2 && range.every((part) => part.trim() === "") ? null : String(raw);
         break;
       }
       case "DATE":
@@ -652,12 +669,11 @@ export function buildAttributePayload(
       case "UNIT":
       case "SIZE":
       case "WEIGHT":
-      case "YEAR":
-        {
-          const parsed = typeof raw === "number" ? raw : Number(raw);
-          entry.numberValue = Number.isFinite(parsed) ? parsed : null;
-        }
+      case "YEAR": {
+        const parsed = typeof raw === "number" ? raw : Number(raw);
+        entry.numberValue = Number.isFinite(parsed) ? parsed : null;
         break;
+      }
       default:
         entry.textValue = String(raw);
     }
@@ -665,6 +681,7 @@ export function buildAttributePayload(
   }
   return out;
 }
+
 
 /** Validates required attributes — returns an errors record (empty
     when all required fields have a value). */
@@ -680,8 +697,9 @@ export function validateAttributeFields(
     const empty =
       v === undefined ||
       v === null ||
-      v === "" ||
-      (Array.isArray(v) && v.length === 0);
+      (typeof v === "string" && v.trim() === "") ||
+      (Array.isArray(v) && v.length === 0) ||
+      (a.type === "RANGE" && typeof v === "string" && v.split("|").length === 2 && v.split("|").every((part) => part.trim() === ""));
     if (empty) errs[k] = "این فیلد الزامی است";
   }
   return errs;
