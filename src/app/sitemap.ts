@@ -3,6 +3,7 @@ import type { MetadataRoute } from "next";
 import { db } from "@/lib/db";
 import { absoluteUrl } from "@/lib/seo";
 import { IS_PREVIEW_DEPLOYMENT, SITE_BASE_URL } from "@/lib/site-config";
+import { SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
 
 /* ============================================================
    HEAVIX — sitemap.ts (P2-28)
@@ -101,7 +102,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }),
     db.listing
       .findMany({
-        where: { status: "PUBLISHED" },
+        where: { status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
         select: { id: true, slug: true, updatedAt: true },
       })
       .catch(() => {
@@ -119,7 +120,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }),
     db.company
       .findMany({
-        where: { status: "ACTIVE", listings: { some: { status: "PUBLISHED" } } },
+        where: { status: "ACTIVE", listings: { some: { status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } } } },
         select: { id: true, slug: true, updatedAt: true },
       })
       .catch(() => {
