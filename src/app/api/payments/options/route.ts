@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { SUBSCRIPTION_CHECKOUT_DISABLED_MESSAGE, SUBSCRIPTION_CHECKOUT_ENABLED } from "@/lib/subscription-billing-readiness";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,6 +24,10 @@ export async function GET() {
       !!settings.zarinpalMerchantIdEncrypted;
     return NextResponse.json({
       ok: true,
+      subscriptionCheckout: {
+        enabled: SUBSCRIPTION_CHECKOUT_ENABLED,
+        message: SUBSCRIPTION_CHECKOUT_ENABLED ? null : SUBSCRIPTION_CHECKOUT_DISABLED_MESSAGE,
+      },
       methods: {
         manual: { available: manualAvailable },
         zarinpal: { available: zarinpalAvailable, status: zarinpalAvailable ? "ACTIVE" : "COMING_SOON" },
