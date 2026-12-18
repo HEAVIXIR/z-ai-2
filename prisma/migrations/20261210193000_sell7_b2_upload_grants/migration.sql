@@ -30,6 +30,18 @@ DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
+    WHERE conname = 'SellIn7DaysUploadGrant_pkey'
+      AND conrelid = '"SellIn7DaysUploadGrant"'::regclass
+  ) THEN
+    ALTER TABLE "SellIn7DaysUploadGrant"
+      ADD CONSTRAINT "SellIn7DaysUploadGrant_pkey" PRIMARY KEY ("id");
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
     WHERE conname = 'SellIn7DaysUploadGrant_applicationId_fkey'
       AND conrelid = '"SellIn7DaysUploadGrant"'::regclass
   ) THEN
