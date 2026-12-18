@@ -288,7 +288,7 @@ export async function PATCH(req: Request, { params }: Params) {
         },
         hasAttributeValues ? body.attributeValues : [],
         true,
-        categoryChanged || (modelChanged && Boolean(data.modelId ?? existing.modelId)),
+        categoryChanged || (modelChanged && Boolean(data.modelId !== undefined ? data.modelId : existing.modelId)),
       );
       if (!validation.ok) {
         return NextResponse.json({ error: validation.error }, { status: 400 });
