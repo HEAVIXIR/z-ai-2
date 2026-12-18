@@ -1,4 +1,5 @@
-CREATE TABLE "HomepageLayoutSettings" (
+-- Singleton public-homepage layout settings; safe to reconcile after partial Preview rollout.
+CREATE TABLE IF NOT EXISTS "HomepageLayoutSettings" (
     "id" TEXT NOT NULL DEFAULT 'main',
     "homepageSectionPaddingTopDesktop" DOUBLE PRECISION,
     "homepageSectionPaddingBottomDesktop" DOUBLE PRECISION,
