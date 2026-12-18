@@ -475,6 +475,7 @@ describe("PR #41: GET /api/store/payments/gateway/callback — replay prevention
     mockStoreDb.order.findUnique.mockResolvedValue({ ...mockOrder, status: "CANCELLED", payments: [pendingPayment] });
     mockStoreDb.payment.updateMany.mockResolvedValue({ count: 1 });
     mockStoreDb.payment.findMany.mockResolvedValue([{ amountIrr: 1000000 }]);
+    mockStoreDb.payment.findMany.mockResolvedValue([{ amountIrr: 1000000 }]);
     const res = await gatewayCallbackRoute.GET(
       makeReq("http://localhost/api/store/payments/gateway/callback?orderId=order-1&Authority=auth-123&Status=OK"),
     );
