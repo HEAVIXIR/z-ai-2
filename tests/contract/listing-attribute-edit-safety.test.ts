@@ -27,6 +27,8 @@ describe("listing technical attribute edit safety", () => {
   it("emits explicit nulls for empty edit fields while preserving create-form defaults", () => {
     expect(fields).toContain("options: { includeEmpty?: boolean } = {}");
     expect(fields).toContain("if (empty && !options.includeEmpty) continue");
+    expect(fields).toContain("entry.selectedOptionIds = []");
+    expect(fields).toContain("entry.selectedOptionIds = arr.map(String)");
     expect(form).toContain("{ includeEmpty: true }");
   });
 
