@@ -14,7 +14,7 @@ function setup(overrides: Record<string, any> = {}) {
     },
   };
   const db = {
-    $transaction: vi.fn(async (callback: (tx: typeof tx) => unknown) => callback(tx)),
+    $transaction: vi.fn(async (callback: (txArg: any) => unknown) => callback(tx)),
   };
   return { db, tx };
 }
