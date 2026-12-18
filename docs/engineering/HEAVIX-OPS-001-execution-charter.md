@@ -1,8 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 1.0
+- نسخه: 1.9
 - تاریخ ثبت: 2026-12-16
+- آخرین بازنگری اجرایی: 2026-12-18
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -676,3 +677,122 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 - اولویت اجرا: (1) تثبیت ثبت آگهی/رسانه و Preview، (2) استخراج لینک و provenance، (3) Llama structured extraction، (4) Vision، (5) ترجمهٔ تخصصی. AI نباید مانع یا پیش‌نیاز ثبت دستی آگهی باشد.
 - این اصلاحیه تصمیم معماری و معیار پذیرش است، نه ادعای پیاده‌سازی. هیچ API پولی، quota افزایش‌یافته، migration، seed، DB write، Worker/Production deploy یا تغییر Secret را مجاز نمی‌کند.
 - مطابق بخش 22، توسعهٔ بعدی پس از تعیین تکلیف PR #720 مستقیماً روی شاخهٔ canonical Integration انجام می‌شود؛ branch یا PR جدید ساخته نشود.
+
+
+## 25. اصلاحیهٔ اجرایی 1.9 — ممیزی جاری PRها، پرداخت‌ها و دروازهٔ همسان‌سازی شاخه‌ها — 2026-12-18
+
+این اصلاحیه بر snapshotهای قدیمی بخش‌های 9، 15، 16، 17 و 23 مقدم است. تاریخچه حذف یا بازنویسی نشده؛ اعداد و وضعیت‌های قبلی فقط به‌عنوان شواهد تاریخی حفظ می‌شوند.
+
+### 25.1 خط مبنای زندهٔ Git در زمان ممیزی
+
+| مورد | مقدار |
+|---|---|
+| مخزن | `HEAVIXIR/z-ai-2` |
+| شاخهٔ توسعهٔ canonical | `integration/preview-readiness-workerd-2026-11-15` |
+| Integration HEAD | `4db9d9ffb1f7df8c854bc868c4e200239612a1e5` |
+| Main HEAD | `c5d66b5ddfde493c556224448f63ece2028692f1` |
+| Merge-base | `2654296cbddd1a65c170b355119e83ee6d46dc22` |
+| وضعیت graph | `diverged` |
+| Integration نسبت به Main | 2140 commit جلوتر |
+| Main نسبت به Integration | 5 commit جلوتر |
+
+- نتیجهٔ قطعی: Main دیگر ancestor مستقیم Integration نیست؛ fast-forward مستقیم در وضعیت فعلی ممکن نیست.
+- هیچ merge، force-push، reset یا تغییر شاخه‌ای برای رفع این وضعیت مجاز نیست.
+- پنج commit اختصاصی Main باید جداگانه با فهرست commit و diff بررسی شوند؛ سپس فقط تغییرات لازم و سازگار، با حفظ فایل‌های Electron/Desktop/Mobile اختصاصی Main، در طرح sync نهایی تعیین تکلیف شوند.
+- عدد 2140/5 فقط وضعیت graph در زمان این snapshot است؛ قبل از sync باید refs و compare دوباره خوانده شوند.
+
+### 25.2 Snapshot کامل PRهای باز
+
+- در پاسخ GitHub API با `state=open&per_page=100&page=1` تعداد 47 PR باز برگردانده شد؛ تعداد نتایج کمتر از 100 بود، بنابراین همین صفحه کل نتایج بازِ قابل مشاهده در آن لحظه را پوشش می‌داد.
+- از این تعداد، 16 PR مقصدشان شاخهٔ canonical Integration است: #720 و #724 تا #738.
+- PRهای باز با base غیر از Integration نباید به‌صورت خودکار به Integration منتقل یا بسته شوند. آن‌ها باید بر اساس مقصد، منشأ، قابلیت یکتا و تداخلشان تعیین تکلیف شوند.
+- ایجاد branch/PR جدید همچنان طبق بخش 22 ممنوع است. PRهای موجود این snapshot به معنی مجوز ساخت PR/branch جدید یا bulk merge نیستند.
+
+| PR | موضوع | وضعیت/تصمیم اولیه در 2026-12-18 |
+|---:|---|---|
+| #720 | بستهٔ تلفیقی قدیمی readiness | OPEN؛ base قدیمی‌تر از Integration جاری؛ منبع تاریخی #725، نه مقصد ادغام مستقیم |
+| #724 | Preview seed guard و حذف writeهای استنباطی | DRAFT؛ CI و بررسی diff دقیق لازم؛ هیچ seed اجرا نشده |
+| #725 | بازاعمال بستهٔ #720 روی Integration جاری | DRAFT؛ کاندید اصلی بستهٔ تلفیقی؛ دو gate محافظت‌شده هنوز SKIPPED |
+| #726 | انتقال امن Secretهای Preview | DRAFT؛ بررسی workflow، permission و provenance لازم |
+| #727 | ویجت‌های محتوای عمومی PageBuilder | DRAFT؛ با #737 هم‌پوشانی احتمالی؛ فقط یکی پس از مقایسهٔ diff/تست پذیرفته شود |
+| #728 | پایهٔ آرشیو B2 fail-closed | DRAFT؛ با #738 هم‌پوشانی احتمالی؛ backup certification یا اجرای restore ادعا نشود |
+| #729 | خروجی خوانای تست‌های Store audit/atomicity | DRAFT؛ تغییر CI/test reporting؛ اثر واقعی بر test coverage بررسی شود |
+| #730 | ایمنی پرداخت Store و پرداخت‌های هم‌زمان | DRAFT؛ P1 مالی/تراکنشی؛ هنوز merge یا اجرا نشده |
+| #731 | Playwright browser smoke responsive | DRAFT؛ باید روی مسیرهای واقعی و exact SHA اجرا شود |
+| #732 | APIهای reserve/release انبار | DRAFT؛ RBAC، transaction و idempotency بررسی شود |
+| #733 | ایمنی ویرایش technical attributes و category transitions | DRAFT؛ با #734/#735 در یک حوزه؛ تطبیق و جلوگیری از seed تکراری لازم |
+| #734 | seed افزایشی و غیرمخرب attributes | DRAFT؛ با #733/#735 هم‌پوشانی دارد؛ اجرای seed ممنوع تا gate مستقل |
+| #735 | کاتالوگ attributes دستگاه‌محور | DRAFT؛ با #733/#734 هم‌پوشانی دارد؛ فقط یک قرارداد canonical |
+| #736 | SEO sitemap و public supply routes | DRAFT؛ route/indexing و privacy tests لازم |
+| #737 | ویجت‌های عمومی PageBuilder | DRAFT؛ هم‌پوشانی با #727؛ duplicate merge ممنوع |
+| #738 | پایهٔ آرشیو B2 فقط برای Preview | DRAFT؛ هم‌پوشانی با #728؛ duplicate merge ممنوع |
+
+**ترتیب تعیین تکلیف PRهای Integration:**
+1. #725 به‌عنوان بستهٔ اصلی readiness، اما فقط پس از تکمیل gateهای دیتابیس/Preview و مرور همهٔ گفتگوها.
+2. #730 به‌عنوان ریسک مالی و رقابت بین کانال‌های پرداخت Store؛ پس از تست‌های تراکنشی و review مستقل.
+3. #724 به‌عنوان ایمنی seed؛ بدون اجرای seed.
+4. #726 و #731 برای زنجیرهٔ امن Preview و اثبات مرورگر.
+5. جفت‌های هم‌پوشان #727/#737 و #728/#738 و مجموعهٔ #733/#734/#735 با مقایسهٔ فایل/رفتار و انتخاب یک راه‌حل canonical.
+6. #729، #732 و #736 پس از اثبات تست/قرارداد و عدم regression.
+7. #720 پس از انتقال اثبات‌شدهٔ تمام deltaهای لازم به #725 و ثبت disposition، به‌عنوان source-only بسته شود؛ قبل از آن بسته نشود.
+
+### 25.3 وضعیت واقعی CI و Preview برای PR #725
+
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/725
+- Base SHA: `4db9d9ffb1f7df8c854bc868c4e200239612a1e5`
+- Head SHA: `dbe0597d43e58ae6f98bf63e139081ebb8776ff8`
+- Exact-head workflow run: `50257126254`؛ Cloudflare build run: `50257126342`؛ browser E2E run: `50257126271`.
+- PASS: verify، phase-tests، audit-transaction، tls-proof، docker-build-proof، Workerd runtime smoke، Cloudflare compatibility، Cloudflare build و SALE listing browser E2E.
+- SKIPPED (نه PASS): paired Preview read-only migration diagnostics و legacy archive inventory.
+- Commit status در زمان ممیزی `pending` گزارش شد؛ هرچند check-runهای اصلی بالا success هستند، وضعیت کلی باید قبل از promotion مجدداً refresh شود.
+- PR #725 همچنان OPEN / DRAFT / UNMERGED است. هیچ Preview deploy، DB action یا merge در این ممیزی انجام نشد.
+
+### 25.4 دروازه‌های دیتابیس و پرداخت که مانع promotion هستند
+
+1. Migration `20261208190000_monthly_listing_quotas_and_featured_expiry` باید از نظر checksum، سابقهٔ ثبت در App و Store Preview، idempotency و schema parity به‌صورت read-only بررسی شود.
+2. Migration `20261217220000_payment_pending_intent_uniqueness` دارای partial unique indexهایی است که در صورت وجود pending intent تکراری باید fail شوند؛ قبل از هر deploy فقط query تشخیصی read-only و گزارش شمارش/کلیدهای لازم اجرا شود.
+3. paired Preview diagnostics باید App/Store identity، database OID، PostgreSQL system identifier، migration history و schema diff را برای همان مقصد Preview ثابت کند.
+4. legacy archive inventory باید فقط خواندنی اجرا شود؛ SKIPPED به‌معنی نبود archive یا PASS نیست.
+5. هیچ migration، seed، DB write، backup/restore عملیاتی، Production deploy یا تغییر Secret در این مرحله مجاز نشده است.
+6. برای #730، رفتار charge فقط به اندازهٔ ماندهٔ سفارش پس از پرداخت‌های APPROVED مجاز است؛ دو کانال gateway/manual نباید هم‌زمان pending باشند؛ قفل تراکنشی per-order، callback idempotent و عدم بازگشایی سفارش CANCELLED/REFUNDED الزامی است. refund فقط با evidence و workflow مستقل مجاز خواهد بود.
+7. تست‌های #730 باید ثابت کنند capture دیرهنگام پس از cancellation/refund سفارش بسته را reopen نمی‌کند و برای reconciliation علامت‌گذاری می‌شود؛ هیچ refund یا settlement واقعی انجام نشود.
+
+### 25.5 دفتر مالی — تفکیک قیمت، وضعیت قابلیت و پول واقعی
+
+**قیمت‌های کاتالوگی ثبت‌شده در تصمیم مالک:**
+- ویژه‌سازی تکی آگهی: 100,000 تومان.
+- PRO: ماهانه 500,000 تومان.
+- PREMIUM: ماهانه 1,000,000 تومان.
+- سهمیهٔ ثبت‌شده: BASIC دو آگهی عادی/صفر ویژه؛ PRO دو عادی/چهار ویژه؛ PREMIUM چهار عادی/هشت ویژه.
+- واحد canonical ورودی/نمایش محصول تومان (IRT) است؛ تبدیل به ریال فقط در adapter درگاه و دقیقاً یک‌بار انجام می‌شود.
+
+**وضعیت قابلیت‌ها:**
+- در candidate #725، مسیر اشتراک با `SUBSCRIPTION_CHECKOUT_ENABLED` به‌صورت fail-closed خاموش است؛ UI نیز باید همین وضعیت سرور را نمایش دهد. تا زمانی که gate روشن نشده و مسیر billing به‌طور کامل پذیرش نشده، فروش اشتراک فعال تلقی نمی‌شود.
+- مسیر one-off ویژه‌سازی و رسید دستی از اشتراک جداست؛ وجود کد/قیمت به معنی وصول وجه یا فعال‌بودن Production نیست.
+- refund تا زمان evidence واقعی انتقال وجه و reconciliation مستقل خاموش می‌ماند.
+- Wallet/credit ledger، balance mutation، settlement و برداشت عملیاتی در این snapshot تأیید نشده‌اند؛ سند طراحی کیف پول معادل کیف پول فعال نیست.
+- PR #730 مربوط به Store payment lifecycle و race conditionهاست؛ Draft است و هنوز به Integration ادغام نشده.
+- PRهای #221 تا #227 و #223/#230/#231 روی baseهای دیگر (عمدتاً Main) قرار دارند؛ نباید wholesale merge شوند. قابلیت‌های مفقود باید با کد فعلی Integration مقایسه و به شکل انتخابی و تست‌شده تعیین تکلیف شوند.
+- PR #274 روی Main گیت refund و subscription را مستند می‌کند؛ آخرین وضعیت آن به‌تنهایی اثبات نمی‌کند تمام این کنترل‌ها روی Integration موجودند. مسیر refund و subscription باید با #725 و #730 تطبیق رفتاری داده شود.
+
+**محدودیت شواهد مالی واقعی:**
+- در این ممیزی هیچ جدول Payment، تراکنش بانکی/درگاه، رسید واقعی، بدهی کاربر، refund، wallet یا balance از دیتابیس Production خوانده نشده است.
+- بنابراین مبلغ پول‌های واقعاً وصول‌شده، معوق، قابل‌استرداد یا بدهکار در این سند قابل تعیین نیست. قیمت‌های کاتالوگ را نباید به‌عنوان بدهی یا وصول وجه گزارش کرد.
+- تعیین ماندهٔ واقعی فقط با گزارش read-only و مجاز از منبع مالی معتبر، تطبیق provider reference، Payment status، سفارش/اشتراک مرتبط و audit trail امکان‌پذیر است؛ هر write/settlement/refund نیازمند مجوز جداگانهٔ مالک است.
+
+### 25.6 گیت نهایی Integration → Main
+
+- وضعیت graph در این snapshot `diverged` است و Main پنج commit اختصاصی جلوتر دارد؛ بنابراین fast-forward مستقیم ممنوع/غیرممکن است.
+- قبل از sync باید پنج commit Main و همهٔ فایل‌های تغییرکردهٔ آن‌ها استخراج و در سه گروه طبقه‌بندی شوند: (الف) قابلیت مشترک لازم برای Integration، (ب) زیرساخت اختصاصی Electron/Desktop/Mobile که باید در Main حفظ شود، (ج) تغییر منسوخ/متعارض که نیازمند تصمیم مالک است.
+- سپس PRهای باز Integration تعیین تکلیف شوند؛ فقط پس از merge مجازِ موارد پذیرفته‌شده، CI کامل، Preview exact-SHA، browser acceptance، migration/schema parity و مرور مالی/امنیتی می‌توان طرح sync را آماده کرد.
+- روش نهایی sync ممکن است نیازمند merge کنترل‌شده یا بازپایه‌گذاری انتخابی باشد؛ fast-forward فقط اگر graph و بررسی محتوا در آن زمان واقعاً اجازه دهند.
+- هیچ merge به Main، force-push، Production deploy، live migration یا تغییر دادهٔ مالی با این اصلاحیه مجاز نشده است.
+
+### 25.7 قواعد ثبت دائمی تصمیم‌ها و اجرای گام بعد
+
+- هر اقدام از این پس باید در همین فایل با تاریخ، هدف، شاخه، base/head SHA، PR، فایل/تست، Run ID، نتیجهٔ PASS/FAIL/BLOCKED/SKIPPED، ریسک، مجوز و گام بعد ثبت شود.
+- «بررسی شد» بدون مسیر/commit/log قابل‌ردیابی پذیرفته نیست.
+- تصمیم معماری/مالی جدید باید قبل از اجرا ثبت شود؛ تصمیم شفاهی/گفت‌وگویی تا زمانی که به این فایل افزوده نشده، معیار تغییر رفتار محصول نیست.
+- هرجا داده یا دسترسی لازم موجود نیست، وضعیت BLOCKED و مالک اقدام مشخص شود؛ حدس یا ادعای تکمیل ممنوع.
+- اولویت بعدی: تکمیل gateهای #725، تعیین تکلیف #730 و سپس PRهای باقیماندهٔ Integration؛ پس از آن ممیزی پنج commit اختصاصی Main و آماده‌سازی sync نهایی.
+- این اصلاحیه فقط مستندسازی و تعیین دروازه است؛ هیچ merge، deploy، migration، seed، payment، refund، balance mutation یا DB read/write انجام نداده است.
