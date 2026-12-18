@@ -1561,7 +1561,7 @@ HEAVIX دو bounded context عملیاتی دارد و در Production باید 
 
 ### 31.5 ترتیب Gateها
 
-- Gate A — تثبیت candidate اصلی #725: مغایرت اولیهٔ `SUBSCRIPTION_CHECKOUT_ENABLED` با رفتار canonical Integration اصلاح شد؛ اکنون هر دو شاخه مقدار `true` دارند. exact-head CI، اثبات sandbox بودن Preview، review انسانی و paired read-only migration diagnostics همچنان لازم‌اند.
+- Gate A — تثبیت candidate اصلی #725: Feature Gate خرید اشتراک به‌صورت محیط‌محور اصلاح شد؛ Preview/local/staging برای تست فعال و MOCK-only است، اما Production فقط با `HEAVIX_SUBSCRIPTION_CHECKOUT_PRODUCTION=true` و مجوز مستقل فعال می‌شود. exact-head CI، اثبات sandbox بودن Preview، review انسانی و paired read-only migration diagnostics همچنان لازم‌اند.
 - Gate B — تکمیل PRهای مستقل Integration: #724، #726، #728، #729، #730، #731، #732، #733، #735 و #736؛ هر کدام با rebase/compare و exact-head validation.
 - Gate C — بستن source PRهای superseded فقط پس از اثبات جانشین: #188، #195، #216، #230، #231، #232، #289، #400، #436 و موارد پرداختیِ جذب‌شده.
 - Gate D — تعیین تکلیف اسناد/تصمیم‌ها و evidenceهای باز: #175، #177، #178، #202، #204، #206، #207، #208، #209، #263، #740.
@@ -1589,7 +1589,7 @@ HEAVIX دو bounded context عملیاتی دارد و در Production باید 
 
 - لاگ دقیق شکست #731 نشان داد 31 تست موفق، 10 تست skipped و یک تست ناموفق بوده است. علت: selector تست، لینک `فروشگاه` را در `nav[منوی اصلی]` می‌خواست؛ اما `src/lib/site-menu-defaults.ts` در منوی عمومی canonical لینک `آگهی‌ها → /listings` را تعریف می‌کند و لینک `فروشگاه` در default menu وجود ندارد.
 - تست #731 بر اساس قرارداد واقعی منوی عمومی به `آگهی‌ها → /listings` تغییر داده شد. آخرین head اصلاح‌شده: `5d980af9b2d492ea2fd03da73a62930518c921ed`. اجرای exact-head جدید هنوز در زمان ثبت این یادداشت در GitHub Actions قابل مشاهده نبود؛ پس این اصلاح هنوز PASS اعلام نمی‌شود.
-- بررسی مستقیم `src/lib/subscription-billing-readiness.ts` نشان داد candidate اولیه مقدار `SUBSCRIPTION_CHECKOUT_ENABLED=false` را برخلاف Integration داشت. این مغایرت در candidate اصلاح شد و مقدار اکنون با Integration برابر `true` است. `src/lib/store-zarinpal.ts` در محیطی که هر دو شرط `NODE_ENV=production` و `HEAVIX_ENV=production` برقرار نباشند، مسیر MOCK را انتخاب می‌کند؛ بااین‌حال تست دقیق این رفتار در candidate و ممنوعیت هرگونه استقرار Production پابرجاست. هیچ پرداختی انجام نشده است.
+- بررسی مستقیم `src/lib/subscription-billing-readiness.ts` نشان داد candidate اولیه مقدار `SUBSCRIPTION_CHECKOUT_ENABLED=false` را برخلاف قابلیت Preview Integration داشت. به‌جای true/false سراسری، gate محیط‌محور شد: خارج از `HEAVIX_ENV=production` فعال است و در Production فقط با `HEAVIX_SUBSCRIPTION_CHECKOUT_PRODUCTION=true` فعال می‌شود. `src/lib/store-zarinpal.ts` نیز در هر محیط غیر Production مسیر MOCK را انتخاب می‌کند. تست قراردادی این مرز اضافه شد؛ هیچ پرداختی انجام نشده است.
 - آخرین run قابل مشاهدهٔ CI #725 روی head مستنداتی `e530859a02896eda77105c0d0a7a56a64072568c` موفق بود؛ jobهای verify، phase-tests، audit-transaction، TLS، Workerd، Docker و Cloudflare سبز بودند، اما `Preview read-only paired migration diagnostics` و `Legacy archive inventory` در PR context skipped بودند. SALE browser acceptance نیز run جداگانهٔ موفق دارد. موفقیت این jobها blocker رفتاری subscription و review انسانی را رفع نمی‌کند.
 
 
@@ -1618,3 +1618,13 @@ HEAVIX دو bounded context عملیاتی دارد و در Production باید 
 **وضعیت تست کاندید:** source CI برای #265، #267، #724، #729، #730، #731، #733، #735 و #736 سبز بوده است؛ این نتایج جایگزین تست ترکیبی نیست. در CI ترکیبی، یک خطای TypeScript ناشی از ارجاع اشتباه `dataOverride` کشف و در تابع درست اصلاح شد. Cloudflare build proof و SALE browser acceptance روی کد اصلاح‌شده موفق شدند؛ CI اصلی در تلاش‌های قبلی به‌علت لغو jobها کامل نشده بود. اجرای exact-head جدید پس از آخرین تغییرات لازم است. jobهای paired migration diagnostics و archive inventory در PR context skipped هستند، نه PASS.
 
 **Gateهای باز:** exact-head CI کامل، paired read-only migration diagnostics، disposition دستی 34 یافتهٔ redacted در #740، review مستقل، و تعیین تکلیف نهایی همهٔ 46 PR. تا آن زمان هیچ source PR صرفاً به‌دلیل انتقال انتخابی بسته نمی‌شود؛ #725 merge نمی‌شود؛ Main دست‌نخورده می‌ماند.
+
+
+### 31.10 مرزبندی نهایی Feature Gate اشتراک برای Preview و Production (2026-12-18)
+
+برای حفظ قابلیت آزمایش خرید اشتراک در Preview، بدون بازکردن مسیر پول واقعی در Production، gate سراسری اولیه اصلاح شد:
+- در `HEAVIX_ENV` غیر Production، checkout برای آزمایش در دسترس است و adapter درگاه باید MOCK باشد.
+- در `HEAVIX_ENV=production`، checkout به‌صورت پیش‌فرض بسته است و فقط با `HEAVIX_SUBSCRIPTION_CHECKOUT_PRODUCTION=true` و مجوز مستقل release باز می‌شود.
+- هیچ پارامتر عمومی درخواست نمی‌تواند gate را تغییر دهد.
+- تست قراردادی جدید این مرز را کنترل می‌کند؛ تا موفقیت exact-head CI، این اصلاح هنوز PASS اعلام نمی‌شود.
+- این تغییر هیچ پرداخت، callback واقعی، تسویه، migration یا deployment اجرا نکرده است.
