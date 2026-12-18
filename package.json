@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "test:e2e:browser": "playwright test",
     "test:security": "vitest run --config vitest.security.config.ts",
     "db:validate": "prisma validate",
     "db:push": "prisma db push --schema=prisma/schema.prisma",
@@ -147,6 +148,7 @@
     "wasm-feature-detect": "1.9.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.0",
     "@opennextjs/cloudflare": "1.20.14",
     "@tailwindcss/postcss": "^4",
     "@types/react": "^19",
