@@ -4,6 +4,7 @@ import { getStoreUserWithRole } from "@/lib/store-auth";
 import { checkCsrf } from "@/lib/csrf";
 import { enqueueAuditOutbox } from "@/lib/store-audit-outbox";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { lockStorePaymentLedger } from "@/lib/store-payment-lock";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -80,6 +81,7 @@ export async function POST(req: Request) {
     }
 
     const result = await storeDb.$transaction(async (tx: any) => {
+      await lockStorePaymentLedger(tx, orderId);
       const order = await tx.order.findUnique({
         where: { id: orderId },
         include: { customer: true, payments: true },
@@ -108,6 +110,9 @@ export async function POST(req: Request) {
       const pendingPayments = order.payments.filter((payment: any) => payment.status === "PENDING");
       if (pendingPayments.length >= MAX_PENDING_PAYMENTS) {
         return { error: `حداکثر ${MAX_PENDING_PAYMENTS} فیش در انتظار تأیید مجاز است`, status: 409 as const };
+      }
+      if (pendingPayments.some((payment: any) => payment.method === "GATEWAY")) {
+        return { error: "یک پرداخت درگاه در انتظار نتیجه است؛ تا تعیین تکلیف آن فیش دستی ثبت نکنید", status: 409 as const };
       }
 
       const totalIrr = Number(order.totalIrr ?? 0);
