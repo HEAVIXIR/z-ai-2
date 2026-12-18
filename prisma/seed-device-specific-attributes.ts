@@ -4,6 +4,9 @@ const db = new PrismaClient();
 
 // Safe by default: only pass --apply after the dry-run report is reviewed.
 const APPLY_CHANGES = process.argv.includes("--apply");
+if (APPLY_CHANGES && (process.env.NODE_ENV === "production" || process.env.HEAVIX_ENV === "production")) {
+  throw new Error("Refusing to apply device attribute seed in Production.");
+}
 
 type AttributeSpec = {
   key: string; name: string; nameEn: string; type: string; unit?: string;
