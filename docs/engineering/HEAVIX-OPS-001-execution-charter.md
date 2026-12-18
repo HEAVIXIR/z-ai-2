@@ -796,3 +796,24 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 - هرجا داده یا دسترسی لازم موجود نیست، وضعیت BLOCKED و مالک اقدام مشخص شود؛ حدس یا ادعای تکمیل ممنوع.
 - اولویت بعدی: تکمیل gateهای #725، تعیین تکلیف #730 و سپس PRهای باقیماندهٔ Integration؛ پس از آن ممیزی پنج commit اختصاصی Main و آماده‌سازی sync نهایی.
 - این اصلاحیه فقط مستندسازی و تعیین دروازه است؛ هیچ merge، deploy، migration، seed، payment، refund، balance mutation یا DB read/write انجام نداده است.
+
+
+### 25.8 یافتهٔ اجرایی تکمیلی — شکست CI پرداخت Store و اثر به‌روزرسانی همین سند
+
+- PR #730، head `aeef9da56d46e62c575ba03539d734164bc3d7c1`، workflow run `50263532853` در 2026-12-18 با conclusion=FAILURE خاتمه یافت.
+- Jobهای موفق: `tls-proof`، `phase-tests`، `audit-transaction`، `Cloudflare compatibility (report-only)` و `Workerd runtime smoke (no database)`.
+- Jobهای ناموفق:
+  - `verify` در step شمارهٔ 9: `Typecheck Worker-specific Prisma clients`.
+  - `docker-build-proof` در step شمارهٔ 6: `Build Docker image`.
+- paired Preview migration diagnostics و legacy archive inventory هر دو SKIPPED هستند؛ این وضعیت نه PASS است و نه FAIL.
+- PR #730 هیچ Review یا inline comment ثبت‌شده‌ای در snapshot این ممیزی نداشت. این به معنی تأیید فنی نیست؛ PR همچنان Draft و unmerged است.
+- متن خطای کامل stepها از API قابل‌دسترسی این ممیزی دریافت نشد؛ بنابراین علت ریشه‌ای حدس زده نمی‌شود. اقدام بعدی باید log کامل همان دو step را از صفحهٔ run دریافت کند، علت را ثبت کند، اصلاح محدود انجام دهد و exact-head CI را دوباره اجرا کند.
+- این شکست مانع پذیرش #730 است. هیچ پرداخت، callback واقعی، refund، migration یا Preview DB action اجرا نشده است.
+
+### 25.9 وضعیت سند و محدودیت پذیرش پس از این اصلاحیه
+
+- سند از نسخهٔ 1.0 به 1.9 ارتقا یافت و اصلاحیه‌های 25.1 تا 25.8 روی شاخهٔ موجود PR #725 ثبت شد.
+- Commit ثبت اصلاحیهٔ اولیه: `5b9419d632cd436bd6737fade189a51c9a98dc8b`; blob سند: `b5c35ddacc823d3dbdc1de12f48d90b057d9c96d`.
+- این commit head شاخهٔ PR #725 را تغییر داده است؛ در نتیجه CI قبلی PR #725 که روی `dbe0597...` اجرا شده، به‌تنهایی اعتبار exact-head برای head جدید ندارد. CI کامل باید روی head جدید اجرا و نتیجه ثبت شود.
+- این نسخه روی شاخهٔ PR #725 است و هنوز روی canonical Integration یا Main قرار ندارد. این تفاوت باید تا زمان پذیرش/ادغام مجاز صریحاً حفظ شود.
+- هیچ PR یا branch تازه‌ای ایجاد نشده؛ Main و Integration دست‌نخورده‌اند.
