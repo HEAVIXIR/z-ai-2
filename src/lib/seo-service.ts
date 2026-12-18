@@ -26,6 +26,7 @@ import {
 } from "@/lib/seo";
 import { logAudit } from "@/lib/audit";
 import { IS_PREVIEW_DEPLOYMENT, SITE_BASE_URL, SITE_NAME } from "@/lib/site-config";
+import { SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing";
 
 /* STEP 13.00: SITE_BASE_URL / SITE_NAME now imported from the single
    source of truth (@/lib/site-config). The previous local fallback
@@ -230,7 +231,7 @@ export async function generateSitemap(): Promise<string> {
       .catch(() => []),
     db.listing
       .findMany({
-        where: { status: "PUBLISHED" },
+        where: { status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } },
         select: { id: true, slug: true, updatedAt: true },
       })
       .catch(() => []),
@@ -242,7 +243,7 @@ export async function generateSitemap(): Promise<string> {
       .catch(() => []),
     db.company
       .findMany({
-        where: { status: "ACTIVE", listings: { some: { status: "PUBLISHED" } } },
+        where: { status: "ACTIVE", listings: { some: { status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } } } },
         select: { id: true, slug: true, updatedAt: true },
       })
       .catch(() => []),
