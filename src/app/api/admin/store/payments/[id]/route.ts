@@ -119,6 +119,19 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         return { conflict: true as const };
       }
 
+      if (body.status === "APPROVED" && existing.orderId) {
+        const oppositeChannelPending = await tx.payment.findFirst({
+          where: {
+            orderId: existing.orderId,
+            id: { not: id },
+            status: "PENDING",
+            method: existing.method === "GATEWAY" ? { not: "GATEWAY" } : "GATEWAY",
+          },
+          select: { id: true },
+        });
+        if (oppositeChannelPending) return { conflict: true as const };
+      }
+
       const data: any = {};
       if (body.status === "APPROVED" && existing.orderId) {
         const orderForApproval = await tx.order.findUnique({
