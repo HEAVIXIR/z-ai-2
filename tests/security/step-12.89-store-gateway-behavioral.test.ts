@@ -430,11 +430,25 @@ describe("PR #41: POST /api/store/payments/gateway/request — security", () => 
     mockCurrentUser = { id: "user-A", mobile: "09120000000", firstName: "A", role: "BUYER" };
     mockIsAdminResult = false;
     mockStoreDb.order.findUnique.mockResolvedValue(mockOrder);
+    // The route reserves a PENDING intent, contacts the provider, then
+    // finalizes that same intent with a guarded updateMany + read-back.
+    // Model that successful conditional update in this behavioral mock.
+    mockStoreDb.payment.updateMany.mockResolvedValue({ count: 1 });
+    mockStoreDb.payment.findUnique.mockResolvedValue({
+      id: "pay-1",
+      orderId: "order-1",
+      amountIrr: 1000000,
+      status: "PENDING",
+      gateway: "ZARINPAL",
+      authority: "auth-123",
+      gatewayUrl: "https://gateway.example.com/start/auth-123",
+    });
     const res = await gatewayRequestRoute.POST(makePostReq("http://localhost/api/store/payments/gateway/request", { orderId: "order-1" }));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.ok).toBe(true);
     expect(body.paymentId).toBeTruthy();
+    expect(body.authority).toBe("auth-123");
   });
 });
 
