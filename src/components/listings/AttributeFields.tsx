@@ -650,7 +650,7 @@ export function buildAttributePayload(
       case "MULTI_SELECT": {
         const arr = Array.isArray(raw) ? raw : String(raw).split("|");
         entry.selectedOptionIds = arr.map(String).map((v) => v.trim()).filter(Boolean);
-        entry.textValue = entry.selectedOptionIds.join(",") || null;
+        entry.textValue = entry.selectedOptionIds.join(",");
         break;
       }
       case "RANGE": {
