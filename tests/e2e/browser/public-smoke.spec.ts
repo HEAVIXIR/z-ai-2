@@ -54,12 +54,12 @@ test.describe("HEAVIX current Integration browser smoke", () => {
     await expect(page.getByRole("textbox", { name: "موبایل / ایمیل" })).toBeVisible();
     await expect(page.getByLabel("رمز عبور", { exact: true })).toHaveAttribute("autocomplete", "current-password");
     await page.goto("/register", { waitUntil: "domcontentloaded" });
-    await expect(page.getByPlaceholder("نام")).toBeVisible();
-    await expect(page.getByPlaceholder("نام خانوادگی")).toBeVisible();
+    await expect(page.getByPlaceholder("نام", { exact: true })).toBeVisible();
+    await expect(page.getByPlaceholder("نام خانوادگی", { exact: true })).toBeVisible();
     await expect(page.getByPlaceholder("09123456789")).toHaveAttribute("required", "");
     await expect(page.getByPlaceholder("you@example.com")).toHaveAttribute("type", "email");
     await expect(page.getByPlaceholder("حداقل ۸ کاراکتر")).toHaveAttribute("type", "password");
-    await expect(page.getByPlaceholder("نام شرکت")).toBeVisible();
+    await expect(page.getByPlaceholder("نام شرکت", { exact: true })).toBeVisible();
   });
 
   test("anonymous Store catalog APIs provide read-only search and filter envelopes", async ({ request }, testInfo) => {
