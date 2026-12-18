@@ -9,7 +9,7 @@ describe("PageBuilder public rendering compatibility", () => {
     expect(homepage).toContain('pageType: "HOME", status: "PUBLISHED"');
     expect(homepage).toContain("publishedVersionId");
     expect(homepage).toContain("validateLayout(publishedHomeLayout).valid");
-    expect(homepage).toContain("<PageRenderer layout={layout} userId={null} />");
+    expect(homepage).toContain("<PageRenderer layout={publishedHomeLayout} userId={null} />");
     expect(homepage).toContain("createHomepageStageTimer");
     expect(homepage).toContain("getCachedPublishedHomePageLayout");
     expect(homepage).toContain("unstable_cache(");
