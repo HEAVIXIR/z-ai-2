@@ -525,6 +525,18 @@ export async function PATCH(req: Request, { params }: Args) {
       }
     }
 
+    // Reject conflicting operations before any external B2 cleanup.
+    const requestedRemoveIds = new Set(Array.isArray(body.removeImages) ? body.removeImages.map(String) : []);
+    if (body.setPrimaryImage && requestedRemoveIds.has(String(body.setPrimaryImage))) {
+      return NextResponse.json({ error: "تصویر اصلی هم‌زمان برای حذف انتخاب شده است." }, { status: 400 });
+    }
+    if (Array.isArray(body.reorderImages) && body.reorderImages.map(String).some((imageId: string) => requestedRemoveIds.has(imageId))) {
+      return NextResponse.json({ error: "تصویر نمی‌تواند هم‌زمان حذف و مرتب‌سازی شود." }, { status: 400 });
+    }
+    if (body.setPrimaryImage && Array.isArray(body.addImages) && body.addImages.some((image: any) => image?.isPrimary === true)) {
+      return NextResponse.json({ error: "در هر درخواست فقط یک روش برای تعیین تصویر اصلی مجاز است." }, { status: 400 });
+    }
+
     if ("auction" in body) {
       try {
         await db.$transaction(async (tx) => {
