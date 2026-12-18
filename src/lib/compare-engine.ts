@@ -750,7 +750,7 @@ export async function getComparisonData(sessionId: string): Promise<ComparisonDa
  * Used by the "تفاوت‌ها فقط" toggle on the UI.
  */
 export async function getDifferencesOnly(sessionId: string): Promise<ComparisonRow[]> {
-  const data = await getComparisonData(sessionId);
+  const data = dataOverride ?? await getComparisonData(sessionId);
   return data.rows.filter((r) => r.isDifferent);
 }
 
@@ -787,7 +787,7 @@ export async function getSessionByShareToken(
  * The summary is persisted on the session (aiSummary + aiSummaryAt)
  * so subsequent reads of the same session don't re-bill the LLM.
  */
-export async function generateAISummary(sessionId: string): Promise<string> {
+export async function generateAISummary(sessionId: string, dataOverride?: ComparisonData): Promise<string> {
   const cached = await db.comparisonSession.findUnique({
     where: { id: sessionId },
     select: { aiSummary: true, aiSummaryAt: true },
