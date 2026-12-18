@@ -623,7 +623,7 @@ export function buildAttributePayload(
       switch (a.type) {
         case "BOOLEAN": entry.booleanValue = null; break;
         case "SELECT": entry.optionId = null; break;
-        case "MULTI_SELECT":
+        case "MULTI_SELECT": entry.selectedOptionIds = []; entry.textValue = null; break;
         case "RANGE": entry.textValue = null; break;
         case "DATE":
         case "DATETIME": entry.dateValue = null; break;
@@ -649,7 +649,8 @@ export function buildAttributePayload(
         break;
       case "MULTI_SELECT": {
         const arr = Array.isArray(raw) ? raw : String(raw).split("|");
-        entry.textValue = arr.map(String).map((v) => v.trim()).filter(Boolean).join(",") || null;
+        entry.selectedOptionIds = arr.map(String).map((v) => v.trim()).filter(Boolean);
+        entry.textValue = entry.selectedOptionIds.join(",") || null;
         break;
       }
       case "RANGE": {
