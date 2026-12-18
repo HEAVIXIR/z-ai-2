@@ -750,7 +750,7 @@ export async function getComparisonData(sessionId: string): Promise<ComparisonDa
  * Used by the "تفاوت‌ها فقط" toggle on the UI.
  */
 export async function getDifferencesOnly(sessionId: string): Promise<ComparisonRow[]> {
-  const data = dataOverride ?? await getComparisonData(sessionId);
+  const data = await getComparisonData(sessionId);
   return data.rows.filter((r) => r.isDifferent);
 }
 
@@ -799,7 +799,7 @@ export async function generateAISummary(sessionId: string, dataOverride?: Compar
     return cached.aiSummary;
   }
 
-  const data = await getComparisonData(sessionId);
+  const data = dataOverride ?? await getComparisonData(sessionId);
   if (data.items.length < 2) {
     return "حداقل دو مورد برای خلاصه‌سازی لازم است.";
   }
