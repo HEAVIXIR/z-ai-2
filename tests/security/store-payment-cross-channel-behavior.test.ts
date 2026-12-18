@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let mockUser: any = { id: "buyer-1", mobile: "09120000000", mobileVerified: true, isAdmin: false };
+let transactionDepth = 0;
 let mockOrder: any = {
   id: "order-1",
   orderNumber: "HV-ORDER-1",
@@ -29,7 +30,7 @@ const mockStoreDb = {
   },
   auditOutbox: { create: vi.fn(async () => ({ id: "audit-1" })) },
   $queryRawUnsafe: vi.fn(async () => []),
-  $transaction: vi.fn(async (fn: any) => fn(mockStoreDb)),
+  $transaction: vi.fn(async (fn: any) => { transactionDepth += 1; try { return await fn(mockStoreDb); } finally { transactionDepth -= 1; } }),
 };
 
 vi.mock("@/lib/store-db", () => ({ storeDb: mockStoreDb }));
@@ -74,7 +75,8 @@ beforeEach(() => {
   mockStoreDb.payment.create.mockImplementation(async (args: any) => ({ id: "payment-1", ...args.data }));
   mockStoreDb.payment.updateMany.mockResolvedValue({ count: 1 });
   mockStoreDb.$queryRawUnsafe.mockResolvedValue([]);
-  mockStoreDb.$transaction.mockImplementation(async (fn: any) => fn(mockStoreDb));
+  transactionDepth = 0;
+  mockStoreDb.$transaction.mockImplementation(async (fn: any) => { transactionDepth += 1; try { return await fn(mockStoreDb); } finally { transactionDepth -= 1; } });
 });
 
 describe("Store payment cross-channel safety", () => {
@@ -84,7 +86,11 @@ describe("Store payment cross-channel safety", () => {
     expect(response.status).toBe(200);
     expect(zarinpal.requestPayment).toHaveBeenCalledWith(expect.objectContaining({ amount: 600000 }));
     expect(mockStoreDb.payment.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ amountIrr: 600000, method: "GATEWAY", status: "PENDING" }),
+      data: expect.objectContaining({ amountIrr: 600000, method: "GATEWAY", status: "PENDING", authority: null, gatewayUrl: null }),
+    }));
+    expect(mockStoreDb.payment.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: "payment-1", status: "PENDING", authority: null, gatewayUrl: null },
+      data: expect.objectContaining({ authority: "authority-1", gatewayUrl: "https://gateway.example.test/pay/authority-1" }),
     }));
   });
 
@@ -103,6 +109,45 @@ describe("Store payment cross-channel safety", () => {
     }));
     expect(response.status).toBe(409);
     expect(mockStoreDb.payment.create).not.toHaveBeenCalled();
+  });
+
+  it("keeps the provider network request outside the database transaction", async () => {
+    vi.mocked(zarinpal.requestPayment).mockImplementationOnce(async () => {
+      expect(transactionDepth).toBe(0);
+      return {
+        authority: "authority-1",
+        gatewayUrl: "https://gateway.example.test/pay/authority-1",
+        method: "ZARINPAL",
+      };
+    });
+    mockStoreDb.payment.findUnique.mockResolvedValue({
+      id: "payment-1", status: "PENDING", gateway: "ZARINPAL",
+      authority: "authority-1", gatewayUrl: "https://gateway.example.test/pay/authority-1",
+    });
+    const response = await gatewayRequestRoute.POST(post("https://heavix.test/api/store/payments/gateway/request", { orderId: "order-1" }));
+    expect(response.status).toBe(200);
+    expect(transactionDepth).toBe(0);
+  });
+
+  it("returns a retryable conflict while another gateway intent is still being prepared", async () => {
+    mockOrder.payments = [{
+      id: "intent-1", method: "GATEWAY", status: "PENDING",
+      authority: null, gatewayUrl: null, createdAt: new Date(),
+    }];
+    const response = await gatewayRequestRoute.POST(post("https://heavix.test/api/store/payments/gateway/request", { orderId: "order-1" }));
+    expect(response.status).toBe(409);
+    expect(zarinpal.requestPayment).not.toHaveBeenCalled();
+    expect(mockStoreDb.payment.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a reserved intent when the provider request fails", async () => {
+    vi.mocked(zarinpal.requestPayment).mockRejectedValueOnce(new Error("provider unavailable"));
+    const response = await gatewayRequestRoute.POST(post("https://heavix.test/api/store/payments/gateway/request", { orderId: "order-1" }));
+    expect(response.status).toBe(502);
+    expect(mockStoreDb.payment.updateMany).toHaveBeenCalledWith({
+      where: { id: "payment-1", status: "PENDING", authority: null, gatewayUrl: null },
+      data: { status: "REJECTED" },
+    });
   });
 
   it("uses the same parameterized order lock for both initiation paths", async () => {

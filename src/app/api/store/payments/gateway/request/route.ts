@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     }
 
     const origin = new URL(req.url).origin;
-    const outcome = await storeDb.$transaction(async (tx: any) => {
+    const intent = await storeDb.$transaction(async (tx: any) => {
       await lockStorePaymentLedger(tx, orderId);
       const order = await tx.order.findUnique({
         where: { id: orderId },
@@ -55,7 +55,33 @@ export async function POST(req: Request) {
       const pendingGateway = order.payments.find(
         (payment: any) => payment.status === "PENDING" && payment.method === "GATEWAY",
       );
-      if (pendingGateway) return { kind: "existing" as const, payment: pendingGateway };
+      if (pendingGateway) {
+        if (pendingGateway.authority && pendingGateway.gatewayUrl) {
+          return { kind: "existing" as const, payment: pendingGateway };
+        }
+        // A crashed/abandoned provider request must not block the order forever.
+        // It is safe to expire only an intent that has neither authority nor URL.
+        const createdAt = pendingGateway.createdAt ? new Date(pendingGateway.createdAt).getTime() : Date.now();
+        const stale = Number.isFinite(createdAt) && Date.now() - createdAt > 5 * 60 * 1000;
+        if (!stale || pendingGateway.authority || pendingGateway.gatewayUrl) {
+          return { kind: "preparing" as const };
+        }
+        const expired = await tx.payment.updateMany({
+          where: { id: pendingGateway.id, status: "PENDING", authority: null, gatewayUrl: null },
+          data: { status: "REJECTED" },
+        });
+        if (expired.count !== 1) return { kind: "preparing" as const };
+        await enqueueAuditOutbox(tx, {
+          actorId: sessionUser.id,
+          actorType: sessionUser.isAdmin ? "ADMIN" : "USER",
+          action: "store.payment.gateway.intent_expire",
+          entityType: "Payment",
+          entityId: pendingGateway.id,
+          before: { status: "PENDING" },
+          after: { status: "REJECTED", orderId: order.id },
+          reason: "Expired gateway intent without a provider authority",
+        });
+      }
 
       const approvedTotal = order.payments
         .filter((payment: any) => payment.status === "APPROVED")
@@ -69,16 +95,6 @@ export async function POST(req: Request) {
       }
 
       const phone = sessionUser.mobile || order.customer?.phone || "";
-      const callbackUrl = origin + "/api/store/payments/gateway/callback?orderId=" +
-        encodeURIComponent(order.id) + "&phone=" + encodeURIComponent(phone);
-      const gateway = await requestPayment({
-        amount: amountIrr,
-        currency: "IRR",
-        description: "سفارش " + order.orderNumber + " — فروشگاه هویکس",
-        callbackUrl,
-        mobile: phone,
-        orderNumber: order.orderNumber,
-      });
       const payment = await tx.payment.create({
         data: {
           orderId: order.id,
@@ -89,39 +105,152 @@ export async function POST(req: Request) {
             : 0,
           method: "GATEWAY",
           status: "PENDING",
-          gateway: gateway.method,
-          authority: gateway.authority,
-          gatewayUrl: gateway.gatewayUrl,
+          gateway: null,
+          authority: null,
+          gatewayUrl: null,
         },
       });
       await enqueueAuditOutbox(tx, {
         actorId: sessionUser.id,
         actorType: sessionUser.isAdmin ? "ADMIN" : "USER",
+        action: "store.payment.gateway.intent",
+        entityType: "Payment",
+        entityId: payment.id,
+        after: { orderId: order.id, amountIrr: String(amountIrr), method: "GATEWAY", status: "PENDING" },
+        reason: "Gateway payment intent reserved before contacting the provider",
+      });
+      return {
+        kind: "intent" as const,
+        payment,
+        amountIrr,
+        phone,
+        orderNumber: order.orderNumber,
+        orderId: order.id,
+        actorId: sessionUser.id,
+        actorType: sessionUser.isAdmin ? "ADMIN" : "USER",
+      };
+    }, { isolationLevel: "Serializable" });
+
+    if (intent.kind === "not-found") return NextResponse.json({ error: "سفارش یافت نشد" }, { status: 404 });
+    if (intent.kind === "forbidden") return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 403 });
+    if (intent.kind === "closed") return NextResponse.json({ error: "برای این سفارش نمی‌توان پرداخت ثبت کرد" }, { status: 409 });
+    if (intent.kind === "pending-manual") {
+      return NextResponse.json({ error: "یک فیش پرداخت در انتظار بررسی است؛ ابتدا نتیجه آن مشخص شود" }, { status: 409 });
+    }
+    if (intent.kind === "preparing") {
+      return NextResponse.json(
+        { error: "درخواست پرداخت در حال آماده‌سازی است؛ چند لحظه دیگر دوباره تلاش کنید" },
+        { status: 409, headers: { "Retry-After": "3" } },
+      );
+    }
+    if (intent.kind === "invalid-balance") return NextResponse.json({ error: "مبلغ باقیمانده سفارش نامعتبر است" }, { status: 409 });
+    if (intent.kind === "existing") {
+      return NextResponse.json({
+        ok: true,
+        authority: intent.payment.authority,
+        gatewayUrl: intent.payment.gatewayUrl,
+        method: intent.payment.gateway,
+        paymentId: intent.payment.id,
+        message: "درخواست پرداخت قبلی همچنان فعال است",
+      });
+    }
+
+    const callbackUrl = origin + "/api/store/payments/gateway/callback?orderId=" +
+      encodeURIComponent(intent.orderId) + "&phone=" + encodeURIComponent(intent.phone);
+    let gateway;
+    try {
+      // Network I/O is deliberately outside the serializable DB transaction.
+      gateway = await requestPayment({
+        amount: intent.amountIrr,
+        currency: "IRR",
+        description: "سفارش " + intent.orderNumber + " — فروشگاه هویکس",
+        callbackUrl,
+        mobile: intent.phone,
+        orderNumber: intent.orderNumber,
+      });
+    } catch {
+      try {
+        await storeDb.$transaction(async (tx: any) => {
+          await lockStorePaymentLedger(tx, intent.orderId);
+          const rejected = await tx.payment.updateMany({
+            where: { id: intent.payment.id, status: "PENDING", authority: null, gatewayUrl: null },
+            data: { status: "REJECTED" },
+          });
+          if (rejected.count === 1) {
+            await enqueueAuditOutbox(tx, {
+              actorId: intent.actorId,
+              actorType: intent.actorType,
+              action: "store.payment.gateway.request_failed",
+              entityType: "Payment",
+              entityId: intent.payment.id,
+              before: { status: "PENDING" },
+              after: { status: "REJECTED", orderId: intent.orderId, amountIrr: String(intent.amountIrr) },
+              reason: "Gateway provider request failed before an authority was issued",
+            });
+          }
+        }, { isolationLevel: "Serializable" });
+      } catch {
+        console.error("[api/store/payments/gateway/request POST] failed to close provider intent");
+      }
+      return NextResponse.json({ error: "اتصال به درگاه پرداخت ناموفق بود؛ دوباره تلاش کنید" }, { status: 502 });
+    }
+
+    const finalized = await storeDb.$transaction(async (tx: any) => {
+      await lockStorePaymentLedger(tx, intent.orderId);
+      const currentOrder = await tx.order.findUnique({
+        where: { id: intent.orderId },
+        select: { id: true, status: true, paymentStatus: true },
+      });
+      if (!currentOrder || ["CANCELLED", "REFUNDED"].includes(currentOrder.status) ||
+          ["PAID", "REFUNDED"].includes(currentOrder.paymentStatus)) {
+        await tx.payment.updateMany({
+          where: { id: intent.payment.id, status: "PENDING", authority: null, gatewayUrl: null },
+          data: { status: "REJECTED" },
+        });
+        await enqueueAuditOutbox(tx, {
+          actorId: intent.actorId,
+          actorType: intent.actorType,
+          action: "store.payment.gateway.intent_cancel",
+          entityType: "Payment",
+          entityId: intent.payment.id,
+          before: { status: "PENDING" },
+          after: { status: "REJECTED", orderId: intent.orderId },
+          reason: "Order closed while the provider request was in flight",
+        });
+        return { kind: "closed" as const };
+      }
+
+      const updated = await tx.payment.updateMany({
+        where: { id: intent.payment.id, status: "PENDING", authority: null, gatewayUrl: null },
+        data: { gateway: gateway.method, authority: gateway.authority, gatewayUrl: gateway.gatewayUrl },
+      });
+      if (updated.count !== 1) return { kind: "conflict" as const };
+      const payment = await tx.payment.findUnique({ where: { id: intent.payment.id } });
+      if (!payment) return { kind: "conflict" as const };
+      await enqueueAuditOutbox(tx, {
+        actorId: intent.actorId,
+        actorType: intent.actorType,
         action: "store.payment.gateway.request",
         entityType: "Payment",
         entityId: payment.id,
-        after: { orderId: order.id, amountIrr: String(amountIrr), method: payment.gateway, status: payment.status },
-        reason: "Gateway payment initiated for the remaining approved balance",
+        after: { orderId: intent.orderId, amountIrr: String(intent.amountIrr), method: payment.gateway, status: payment.status },
+        reason: "Gateway authority issued for the reserved payment intent",
       });
-      return { kind: "created" as const, payment };
+      return { kind: "ready" as const, payment };
     }, { isolationLevel: "Serializable" });
 
-    if (outcome.kind === "not-found") return NextResponse.json({ error: "سفارش یافت نشد" }, { status: 404 });
-    if (outcome.kind === "forbidden") return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 403 });
-    if (outcome.kind === "closed") return NextResponse.json({ error: "برای این سفارش نمی‌توان پرداخت ثبت کرد" }, { status: 409 });
-    if (outcome.kind === "pending-manual") {
-      return NextResponse.json({ error: "یک فیش پرداخت در انتظار بررسی است؛ ابتدا نتیجه آن مشخص شود" }, { status: 409 });
+    if (finalized.kind === "closed") {
+      return NextResponse.json({ error: "سفارش هنگام آماده‌سازی پرداخت بسته شد" }, { status: 409 });
     }
-    if (outcome.kind === "invalid-balance") return NextResponse.json({ error: "مبلغ باقیمانده سفارش نامعتبر است" }, { status: 409 });
-
-    const payment = outcome.payment;
+    if (finalized.kind === "conflict") {
+      return NextResponse.json({ error: "وضعیت درخواست پرداخت تغییر کرده است؛ وضعیت سفارش را تازه‌سازی کنید" }, { status: 409 });
+    }
     return NextResponse.json({
       ok: true,
-      authority: payment.authority,
-      gatewayUrl: payment.gatewayUrl,
-      method: payment.gateway,
-      paymentId: payment.id,
-      message: outcome.kind === "existing" ? "درخواست پرداخت قبلی همچنان فعال است" : undefined,
+      authority: finalized.payment.authority,
+      gatewayUrl: finalized.payment.gatewayUrl,
+      method: finalized.payment.gateway,
+      paymentId: finalized.payment.id,
     });
   } catch (error: any) {
     if (error?.code === "P2034") {
