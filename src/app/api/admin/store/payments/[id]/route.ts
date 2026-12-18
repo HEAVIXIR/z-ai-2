@@ -5,6 +5,7 @@ import { requirePermission } from "@/lib/authorization";
 import { checkCsrf } from "@/lib/csrf";
 import { enqueueAuditOutbox } from "@/lib/store-audit-outbox";
 import { readBoundedJsonObject } from "@/lib/http/bounded-json";
+import { lockStorePaymentLedger } from "@/lib/store-payment-lock";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -101,6 +102,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       return NextResponse.json({ success: false, error: "یادداشت نامعتبر است" }, { status: 400 });
     }
     const result = await storeDb.$transaction(async (tx) => {
+      const initial = await tx.payment.findUnique({ where: { id } });
+      if (!initial) return { notFound: true as const };
+      if (initial.orderId) await lockStorePaymentLedger(tx, initial.orderId);
       const existing = await tx.payment.findUnique({ where: { id } });
       if (!existing) return { notFound: true as const };
 
@@ -146,14 +150,16 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       else if (body.note === null) data.note = null;
       if (Object.keys(data).length === 0) return { noChanges: true as const };
 
-      const payment = await tx.payment.update({
+      const changed = await tx.payment.updateMany({ where: { id, status: existing.status }, data });
+      if (changed.count !== 1) return { conflict: true as const };
+      const payment = await tx.payment.findUnique({
         where: { id },
-        data,
         include: {
           order: { select: { id: true, orderNumber: true, totalIrr: true, status: true } },
           customer: { select: { id: true, name: true, family: true, phone: true } },
         },
       });
+      if (!payment) return { notFound: true as const };
 
       if (body.status === "APPROVED" && existing.orderId) {
         const order = await tx.order.findUnique({ where: { id: existing.orderId } });
