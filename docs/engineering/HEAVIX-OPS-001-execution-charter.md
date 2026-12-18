@@ -1583,3 +1583,11 @@ HEAVIX دو bounded context عملیاتی دارد و در Production باید 
 - PR #738 در 2026-12-18 بسته شده و merge نشده است؛ علت: **exact duplicate of #728**. هر چهار فایل تغییرکرده در دو شاخه blob SHA یکسان داشته‌اند؛ #728 با پنج commit سابقهٔ کامل‌تری دارد. بنابراین #738 PR باز نیست و در شمارش 46 قرار نمی‌گیرد.
 - این دو مورد administrative deduplication بوده‌اند؛ نه merge و نه حذف قابلیت. #727 و #728 همچنان PRهای باز و مرجع واحد فعلی‌اند.
 - شمارش 46 همچنان با جست‌وجوی مستقل `is:pr is:open` تأیید شد.
+
+
+### 31.8 اصلاح تست مرورگر #731 و تأیید blocker رفتاری #725
+
+- لاگ دقیق شکست #731 نشان داد 31 تست موفق، 10 تست skipped و یک تست ناموفق بوده است. علت: selector تست، لینک `فروشگاه` را در `nav[منوی اصلی]` می‌خواست؛ اما `src/lib/site-menu-defaults.ts` در منوی عمومی canonical لینک `آگهی‌ها → /listings` را تعریف می‌کند و لینک `فروشگاه` در default menu وجود ندارد.
+- تست #731 بر اساس قرارداد واقعی منوی عمومی به `آگهی‌ها → /listings` تغییر داده شد. آخرین head اصلاح‌شده: `5d980af9b2d492ea2fd03da73a62930518c921ed`. اجرای exact-head جدید هنوز در زمان ثبت این یادداشت در GitHub Actions قابل مشاهده نبود؛ پس این اصلاح هنوز PASS اعلام نمی‌شود.
+- بررسی مستقیم `src/lib/subscription-billing-readiness.ts` در دو شاخه نشان داد Integration فعلی مقدار `SUBSCRIPTION_CHECKOUT_ENABLED=true` دارد، اما candidate #725 مقدار آن را `false` می‌کند. این یک تفاوت رفتاری واقعی است، نه صرفاً مستنداتی. تا تعیین دامنهٔ این feature gate در Preview و مقایسه با طراحی دو روش پرداخت تأییدشده، #725 نباید merge شود؛ هیچ‌یک از مسیرهای پرداخت را نباید بی‌دلیل از دسترس تست خارج کرد یا به Production متصل کرد.
+- آخرین run قابل مشاهدهٔ CI #725 روی head مستنداتی `e530859a02896eda77105c0d0a7a56a64072568c` موفق بود؛ jobهای verify، phase-tests، audit-transaction، TLS، Workerd، Docker و Cloudflare سبز بودند، اما `Preview read-only paired migration diagnostics` و `Legacy archive inventory` در PR context skipped بودند. SALE browser acceptance نیز run جداگانهٔ موفق دارد. موفقیت این jobها blocker رفتاری subscription و review انسانی را رفع نمی‌کند.
