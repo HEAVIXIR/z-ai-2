@@ -235,7 +235,6 @@ export default async function HomePage() {
           </>
         );
       }
-    }
   } catch (error) {
     console.warn(
       "[homepage-page-builder-fallback]",
