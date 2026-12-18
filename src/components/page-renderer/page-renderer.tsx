@@ -13,6 +13,8 @@
 import { db } from '@/lib/db';
 import { getWidget, getDataSource, validateLayout, type PageLayout, type PageWidgetInstance } from '@/lib/admin/page-builder/widget-registry';
 import { can } from '@/lib/authorization';
+import { SITE_BASE_URL } from '@/lib/site-config';
+import { normalizePublicWidgetCollection } from '@/lib/page-renderer-data';
 import HeroWidget from './widgets/hero-widget';
 import ListingGridWidget from './widgets/listing-grid-widget';
 import CategoryGridWidget from './widgets/category-grid-widget';
@@ -23,6 +25,8 @@ import ImageWidget from './widgets/image-widget';
 import StatsWidget from './widgets/stats-widget';
 import ArticleListWidget from './widgets/article-list-widget';
 import TrustBadgesWidget from './widgets/trust-badges-widget';
+import BrandGridWidget from './widgets/brand-grid-widget';
+import ServiceGridWidget from './widgets/service-grid-widget';
 
 // Widget key → React component mapper
 const WIDGET_RENDERERS: Record<string, React.ComponentType<{ props: Record<string, any>; data?: any }>> = {
@@ -35,6 +39,8 @@ const WIDGET_RENDERERS: Record<string, React.ComponentType<{ props: Record<strin
   image: ImageWidget,
   stats: StatsWidget,
   'article-list': ArticleListWidget,
+  'brand-grid': BrandGridWidget,
+  'service-grid': ServiceGridWidget,
   'trust-badges': TrustBadgesWidget,
 };
 
@@ -57,12 +63,13 @@ async function fetchWidgetData(widget: PageWidgetInstance): Promise<unknown> {
 
   // Fetch data (server-side fetch)
   try {
-    const deploymentHost = process.env.VERCEL_URL;
-    const base = process.env.NEXT_PUBLIC_BASE_URL || (deploymentHost ? `https://${deploymentHost}` : 'http://localhost:3000');
-    const res = await fetch(`${base}${apiPath}`, { next: { revalidate: ds.cacheTtl || 60 } });
+    // Use the canonical deployment-aware origin. SITE_BASE_URL resolves
+    // Cloudflare Preview to HEAVIX_PREVIEW_ORIGIN and Production to
+    // NEXT_PUBLIC_SITE_URL; NEXT_PUBLIC_BASE_URL is not a configured Worker var.
+    const res = await fetch(SITE_BASE_URL + apiPath, { next: { revalidate: ds.cacheTtl || 60 } });
     if (!res.ok) return null;
-    const json = await res.json();
-    return json?.data?.items ?? json?.items ?? json?.categories ?? json?.data ?? null;
+    const json: unknown = await res.json();
+    return normalizePublicWidgetCollection(json);
   } catch {
     return null;
   }

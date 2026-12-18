@@ -9,6 +9,8 @@ import type { Prisma } from "@prisma/client";
 import { toFa } from "@/lib/format";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
+import { PageRenderer } from "@/components/page-renderer/page-renderer";
+import { validateLayout } from "@/lib/admin/page-builder/widget-registry";
 import Hero, { type HeroStat, type HeroCardListing } from "@/components/home/Hero";
 import HeroSearch from "@/components/home/HeroSearch";
 import CinematicIndustrialHero, { parseCinematicHeroConfig } from "@/components/home/CinematicIndustrialHero";
@@ -198,6 +200,41 @@ const getCachedHeroCardHomepageRows = unstable_cache(
 // listing mutations invalidate the shared tag so new/updated ads appear promptly.
 
 export default async function HomePage() {
+  // A published PageBuilder HOME version is an explicit opt-in override.
+  // Keep the canonical, cached Integration homepage as the default/fallback.
+  try {
+    const publishedHomePage = await db.adminPage.findFirst({
+      where: { pageType: "HOME", status: "PUBLISHED" },
+      select: { publishedVersionId: true },
+    });
+    if (publishedHomePage?.publishedVersionId) {
+      const publishedVersion = await db.adminPageVersion.findUnique({
+        where: { id: publishedHomePage.publishedVersionId },
+        select: { layout: true },
+      });
+      const layout = publishedVersion?.layout;
+      const hasSections = Boolean(
+        layout && typeof layout === "object" &&
+        Array.isArray((layout as { sections?: unknown }).sections) &&
+        (layout as { sections: unknown[] }).sections.length > 0,
+      );
+      if (hasSections && validateLayout(layout).valid) {
+        return (
+          <>
+            <Header />
+            <main><PageRenderer layout={layout} userId={null} /></main>
+            <Footer />
+          </>
+        );
+      }
+    }
+  } catch (error) {
+    console.warn(
+      "[homepage-page-builder-fallback]",
+      error instanceof Error ? error.name : "UnknownError",
+    );
+  }
+
   const stageTimer = createHomepageStageTimer();
   // PERFORMANCE: Merge batch 1 and batch 2 into a single Promise.all.
   // Previously these were 2 separate await calls (2 sequential PPG
