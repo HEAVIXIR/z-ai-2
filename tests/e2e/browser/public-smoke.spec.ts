@@ -27,15 +27,17 @@ test.describe("HEAVIX current Integration browser smoke", () => {
       .toBeLessThanOrEqual(dimensions.viewportWidth + 1);
   });
 
-  test("desktop rental navigation is keyboard accessible", async ({ page }, testInfo) => {
+  test("desktop primary navigation follows the approved menu and is keyboard accessible", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium-desktop-1280", "Desktop navigation only.");
     await page.goto("/", { waitUntil: "domcontentloaded" });
     const navigation = page.getByRole("navigation", { name: "منوی اصلی" });
-    const rentalLink = navigation.getByRole("link", { name: "اجاره" });
-    await expect(rentalLink).toBeVisible();
-    await rentalLink.focus();
+    const storeLink = navigation.getByRole("link", { name: "فروشگاه" });
+    await expect(storeLink).toBeVisible();
+    await expect(storeLink).toHaveAttribute("href", "/store");
+    await storeLink.focus();
+    await expect(storeLink).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/rentals\/?$/);
+    await expect(page).toHaveURL(/\\/store\\/?$/);
   });
 
   test("mobile menu opens from the keyboard", async ({ page }, testInfo) => {
