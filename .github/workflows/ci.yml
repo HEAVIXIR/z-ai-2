@@ -39,6 +39,9 @@ jobs:
       STORE_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/heavix_store_test?schema=public"
       ADMIN_USERNAME: "ci-admin"
       ADMIN_PASSWORD: "ci-password-not-real"
+      NEXTAUTH_URL: "http://127.0.0.1:3000"
+      NEXTAUTH_SECRET: "heavix-ci-only-not-a-real-secret"
+      PLAYWRIGHT_BASE_URL: "http://127.0.0.1:3000"
 
     steps:
       - uses: actions/checkout@v4
@@ -285,6 +288,20 @@ jobs:
           bash scripts/test-migration-baseline-adoption.sh
       - name: Production build
         run: bun run build
+      - name: Install Chromium for browser smoke tests
+        run: bunx playwright install --with-deps chromium
+      - name: Run responsive public browser smoke
+        run: bun run test:e2e:browser
+      - name: Upload browser diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: heavix-public-browser-smoke
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Integration — p3a-real-server-http (STEP 13.57 P3-A real Next.js server)
         run: bunx vitest run --config vitest.integration.config.ts tests/integration/p3a-real-server-http.ts
 
