@@ -8,6 +8,8 @@ import { getAsset, attachAsset, deleteListingMediaAssets } from "@/lib/media-ser
 import { isAuthenticated, getCurrentUserId } from "@/lib/auth";
 import { isAdmin as rbacIsAdmin } from "@/lib/authorization";
 import { parseBig, parseNumber, slugify } from "@/lib/api-helpers";
+import { validateListingAttributeValues, type NormalizedListingAttributeValue } from "@/lib/listing-attributes";
+import { mutateListingImages } from "@/lib/listing-image-mutations";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -231,6 +233,10 @@ export async function PATCH(req: Request, { params }: Args) {
     const existing = await db.listing.findUnique({ where: { id } });
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
+    let normalizedAttributeValues: NormalizedListingAttributeValue[] | null = null;
+    let allowedAttributeIds: string[] | null = null;
+    let attributeScopeChanged = false;
+    let stagedImageAdds: Array<{ id: string; url: string; alt: string | null; isPrimary: boolean; sortOrder: number }> = [];
     const data: any = {};
     const allowedFields = [
       "title", "description", "shortDesc", "priceType", "listingType",
@@ -426,6 +432,31 @@ export async function PATCH(req: Request, { params }: Args) {
       // Seller extend: keep current status (PUBLISHED stays PUBLISHED).
     }
 
+    const categoryChanged = data.categoryId !== undefined && data.categoryId !== existing.categoryId;
+    const modelChanged = data.modelId !== undefined && data.modelId !== existing.modelId;
+    attributeScopeChanged = categoryChanged || modelChanged;
+    const hasAttributeValues = Object.prototype.hasOwnProperty.call(body, "attributeValues");
+    if (hasAttributeValues || categoryChanged || modelChanged) {
+      if (hasAttributeValues && !Array.isArray(body.attributeValues)) {
+        return NextResponse.json({ error: "فهرست ویژگی‌های آگهی معتبر نیست." }, { status: 400 });
+      }
+      const validation = await validateListingAttributeValues(
+        db,
+        {
+          categoryId: data.categoryId !== undefined ? data.categoryId : existing.categoryId,
+          modelId: data.modelId !== undefined ? data.modelId : existing.modelId,
+        },
+        hasAttributeValues ? body.attributeValues : [],
+        isAdmin,
+        categoryChanged || (modelChanged && Boolean(data.modelId !== undefined ? data.modelId : existing.modelId)),
+      );
+      if (!validation.ok) {
+        return NextResponse.json({ error: validation.error }, { status: 400 });
+      }
+      normalizedAttributeValues = validation.values;
+      allowedAttributeIds = validation.allowedAttributeIds;
+    }
+
     // Validate every requested image mutation before changing the listing row.
     // This keeps malformed/foreign media requests from producing partial updates.
     if (Array.isArray(body.addImages)) {
@@ -434,12 +465,13 @@ export async function PATCH(req: Request, { params }: Args) {
         return NextResponse.json({ error: "فهرست تصاویر یا تصویر اصلی نامعتبر است." }, { status: 400 });
       }
       const existingCount = await db.listingImage.count({ where: { listingId: id } });
-      if (existingCount + additions.length > 10) {
+      const removeCount = Array.isArray(body.removeImages) ? body.removeImages.length : 0;
+      if (existingCount - removeCount < 0 || existingCount - removeCount + additions.length > 10) {
         return NextResponse.json({ error: "حداکثر ۱۰ تصویر برای هر آگهی مجاز است." }, { status: 400 });
       }
       const assetIds: string[] = [];
       for (const image of additions) {
-        const match = new RegExp("^/api/media/([a-f0-9]{24})$").exec(String(image?.url ?? image ?? ""));
+        const match = /^\/api\/media\/([a-f0-9]{24})$/.exec(String(image?.url ?? image ?? ""));
         if (!match) {
           return NextResponse.json({ error: "تصاویر باید از مسیر امن رسانه بارگذاری شوند." }, { status: 400 });
         }
@@ -448,12 +480,22 @@ export async function PATCH(req: Request, { params }: Args) {
       if (new Set(assetIds).size !== assetIds.length) {
         return NextResponse.json({ error: "تصویر تکراری در فهرست ارسال شده است." }, { status: 400 });
       }
-      for (const assetId of assetIds) {
-        const asset = await getAsset(assetId);
+      const hasRequestedPrimary = additions.some((image: any) => image?.isPrimary === true);
+      for (const [index, image] of additions.entries()) {
+        const asset = await getAsset(assetIds[index]);
         if (!asset || asset.uploadedBy !== auth.userId || asset.visibility !== "PRIVATE" ||
             asset.status !== "STAGED" || asset.entityType !== "Listing" || asset.entityId !== null) {
           return NextResponse.json({ error: "یکی از تصاویر متعلق به حساب شما نیست یا قبلاً استفاده شده است." }, { status: 403 });
         }
+        stagedImageAdds.push({
+          id: asset.id,
+          url: asset.url,
+          alt: typeof image?.alt === "string" ? image.alt.slice(0, 500) : null,
+          isPrimary: image?.isPrimary === true || (!hasRequestedPrimary && index === 0 && existingCount === removeCount),
+          sortOrder: Number.isSafeInteger(image?.sortOrder) && image.sortOrder >= 0
+            ? image.sortOrder
+            : Math.max(0, existingCount - removeCount + index),
+        });
       }
     }
     if (Array.isArray(body.removeImages)) {
@@ -481,6 +523,18 @@ export async function PATCH(req: Request, { params }: Args) {
       if (owned.length !== ids.length) {
         return NextResponse.json({ error: "فهرست تصاویر شامل تصویر متعلق به آگهی دیگر است." }, { status: 403 });
       }
+    }
+
+    // Reject conflicting operations before any external B2 cleanup.
+    const requestedRemoveIds = new Set(Array.isArray(body.removeImages) ? body.removeImages.map(String) : []);
+    if (body.setPrimaryImage && requestedRemoveIds.has(String(body.setPrimaryImage))) {
+      return NextResponse.json({ error: "تصویر اصلی هم‌زمان برای حذف انتخاب شده است." }, { status: 400 });
+    }
+    if (Array.isArray(body.reorderImages) && body.reorderImages.map(String).some((imageId: string) => requestedRemoveIds.has(imageId))) {
+      return NextResponse.json({ error: "تصویر نمی‌تواند هم‌زمان حذف و مرتب‌سازی شود." }, { status: 400 });
+    }
+    if (body.setPrimaryImage && Array.isArray(body.addImages) && body.addImages.some((image: any) => image?.isPrimary === true)) {
+      return NextResponse.json({ error: "در هر درخواست فقط یک روش برای تعیین تصویر اصلی مجاز است." }, { status: 400 });
     }
 
     if ("auction" in body) {
@@ -526,90 +580,13 @@ export async function PATCH(req: Request, { params }: Args) {
     }
 
 
-    // Image management (seller can add/remove/reorder/primary).
-    // Keep manifest rows when finalization fails: the canonical /media retry
-    // endpoint needs these rows to discover and safely re-attach staged assets.
+    // Keep B2 cleanup ahead of the transactional ListingImage delete. If B2
+    // refuses cleanup, the manifest rows remain available for safe retry.
     let mediaPendingCount = 0;
-    if (body.addImages && Array.isArray(body.addImages)) {
-      const additions = body.addImages;
-      if (additions.filter((image: any) => image?.isPrimary === true).length > 1) {
-        return NextResponse.json({ error: "فقط یک تصویر می‌تواند تصویر اصلی باشد." }, { status: 400 });
-      }
-      if (additions.length > 10) {
-        return NextResponse.json({ error: "حداکثر ۱۰ تصویر برای هر آگهی مجاز است." }, { status: 400 });
-      }
-      const existingCount = await db.listingImage.count({ where: { listingId: id } });
-      if (existingCount + additions.length > 10) {
-        return NextResponse.json({ error: "حداکثر ۱۰ تصویر برای هر آگهی مجاز است." }, { status: 400 });
-      }
-      const hasRequestedPrimary = additions.some((image: any) => image?.isPrimary === true);
-      const staged: Array<{ id: string; url: string; alt: string | null; isPrimary: boolean; sortOrder: number }> = [];
-      for (const [idx, image] of additions.entries()) {
-        const imageUrl = String(image?.url ?? image ?? "");
-        const match = /^\/api\/media\/([a-f0-9]{24})$/.exec(imageUrl);
-        if (!match) {
-          return NextResponse.json({ error: "تصاویر باید از مسیر امن رسانه بارگذاری شوند." }, { status: 400 });
-        }
-        const asset = await getAsset(match[1]);
-        if (
-          !asset ||
-          asset.uploadedBy !== auth.userId ||
-          asset.visibility !== "PRIVATE" ||
-          asset.status !== "STAGED" ||
-          asset.entityType !== "Listing" ||
-          asset.entityId !== null
-        ) {
-          return NextResponse.json({ error: "یکی از تصاویر متعلق به حساب شما نیست یا قبلاً استفاده شده است." }, { status: 403 });
-        }
-        staged.push({
-          id: asset.id,
-          url: asset.url,
-          alt: typeof image?.alt === "string" ? image.alt.slice(0, 500) : null,
-          isPrimary: Boolean(image?.isPrimary) || (!hasRequestedPrimary && idx === 0 && existingCount === 0),
-          sortOrder: Number.isSafeInteger(image?.sortOrder) && image.sortOrder >= 0 ? image.sortOrder : idx,
-        });
-      }
-      if (new Set(staged.map((asset) => asset.id)).size !== staged.length) {
-        return NextResponse.json({ error: "تصویر تکراری در فهرست ارسال شده است." }, { status: 400 });
-      }
-      await db.listingImage.createMany({
-        data: staged.map((asset, idx) => ({
-          listingId: id,
-          url: asset.url,
-          alt: asset.alt,
-          isPrimary: asset.isPrimary,
-          sortOrder: existingCount + idx,
-        })),
-      });
-      const primaryAsset = staged.find((asset) => asset.isPrimary);
-      if (primaryAsset) {
-        await db.listingImage.updateMany({
-          where: { listingId: id },
-          data: { isPrimary: false },
-        });
-        await db.listingImage.updateMany({
-          where: { listingId: id, url: primaryAsset.url },
-          data: { isPrimary: true },
-        });
-      }
-      for (const asset of staged) {
-        try {
-          const attached = await attachAsset(asset.id, "Listing", id, auth.userId);
-          if (!attached.ok) mediaPendingCount += 1;
-        } catch (attachError) {
-          // The staged asset and its ListingImage manifest row remain intact.
-          // The seller can retry through POST /api/listings/[id]/media.
-          mediaPendingCount += 1;
-        }
-      }
-    }
-    if (body.removeImages && Array.isArray(body.removeImages)) {
-      const ids = body.removeImages.map(String);
-      if (new Set(ids).size !== ids.length) {
-        return NextResponse.json({ error: "شناسه تصویر تکراری است." }, { status: 400 });
-      }
+    const removeIds = Array.isArray(body.removeImages) ? body.removeImages.map(String) : [];
+    if (removeIds.length > 0) {
       const imagesToRemove = await db.listingImage.findMany({
-        where: { listingId: id, id: { in: ids } },
+        where: { listingId: id, id: { in: removeIds } },
         select: { url: true },
       });
       const mediaCleanup = await deleteListingMediaAssets({
@@ -625,80 +602,56 @@ export async function PATCH(req: Request, { params }: Args) {
           { status: 503 },
         );
       }
-      await db.listingImage.deleteMany({
-        where: { listingId: id, id: { in: ids } },
-      });
     }
-    if (body.setPrimaryImage) {
-      const imageId = String(body.setPrimaryImage);
-      const ownedImage = await db.listingImage.findFirst({ where: { id: imageId, listingId: id }, select: { id: true } });
-      if (!ownedImage) {
-        return NextResponse.json({ error: "تصویر متعلق به این آگهی نیست." }, { status: 404 });
-      }
-      await db.listingImage.updateMany({
-        where: { listingId: id },
-        data: { isPrimary: false },
+
+    try {
+      await mutateListingImages(db, id, {
+        addImages: stagedImageAdds.map(({ id: _assetId, ...image }) => image),
+        removeImages: body.removeImages,
+        setPrimaryImage: body.setPrimaryImage,
+        reorderImages: body.reorderImages,
       });
-      await db.listingImage.updateMany({
-        where: { id: imageId, listingId: id },
-        data: { isPrimary: true },
-      });
-    }
-    if (body.reorderImages && Array.isArray(body.reorderImages)) {
-      const ids = body.reorderImages.map(String);
-      if (new Set(ids).size !== ids.length) {
-        return NextResponse.json({ error: "شناسه تصویر تکراری است." }, { status: 400 });
-      }
-      const ownedImages = await db.listingImage.findMany({
-        where: { listingId: id, id: { in: ids } },
-        select: { id: true },
-      });
-      if (ownedImages.length !== ids.length) {
-        return NextResponse.json({ error: "فهرست تصاویر شامل تصویر متعلق به آگهی دیگر است." }, { status: 403 });
-      }
-      await Promise.all(
-        ids.map((imgId: string, idx: number) =>
-          db.listingImage.updateMany({ where: { id: imgId, listingId: id }, data: { sortOrder: idx } }),
-        ),
+    } catch (imageMutationError: any) {
+      return NextResponse.json(
+        { error: String(imageMutationError?.message ?? "تغییر تصاویر ناموفق بود.") },
+        { status: Number(imageMutationError?.status) || 400 },
       );
     }
 
-    // Attribute values upsert
-    if (Array.isArray(body.attributeValues)) {
-      const incoming: any[] = body.attributeValues;
-      for (const v of incoming) {
-        if (!v || !v.attributeId) continue;
-        const aid = String(v.attributeId);
-        const dateValue =
-          v.dateValue === undefined || v.dateValue === null || v.dateValue === ""
-            ? null
-            : new Date(v.dateValue);
+    // Keep staged manifests if B2 finalization fails; /media retry uses them
+    // to re-attach the asset without requiring the seller to upload again.
+    for (const asset of stagedImageAdds) {
+      try {
+        const attached = await attachAsset(asset.id, "Listing", id, auth.userId);
+        if (!attached.ok) mediaPendingCount += 1;
+      } catch {
+        mediaPendingCount += 1;
+      }
+    }
+
+    // Persist only values that passed the shared category/model/type validator.
+    if (Array.isArray(body.attributeValues) && normalizedAttributeValues) {
+      for (const value of normalizedAttributeValues) {
+        const { attributeId, ...normalized } = value;
         await db.listingAttributeValue.upsert({
-          where: { listingId_attributeId: { listingId: id, attributeId: aid } },
-          create: {
-            listingId: id,
-            attributeId: aid,
-            textValue: v.textValue == null ? null : String(v.textValue),
-            numberValue: v.numberValue == null || v.numberValue === "" ? null : Number(v.numberValue),
-            booleanValue: v.booleanValue == null ? null : Boolean(v.booleanValue),
-            dateValue: isNaN(dateValue?.getTime() ?? NaN) ? null : dateValue,
-            optionId: v.optionId == null || v.optionId === "" ? null : String(v.optionId),
-            unit: v.unit == null || v.unit === "" ? null : String(v.unit),
-            sourceType: isAdmin ? "ADMIN_VERIFIED" : "SELLER_INPUT",
-            verifiedAt: isAdmin ? new Date() : null,
-            verifiedBy: isAdmin ? "admin" : null,
-          },
-          update: {
-            textValue: v.textValue == null ? null : String(v.textValue),
-            numberValue: v.numberValue == null || v.numberValue === "" ? null : Number(v.numberValue),
-            booleanValue: v.booleanValue == null ? null : Boolean(v.booleanValue),
-            dateValue: isNaN(dateValue?.getTime() ?? NaN) ? null : dateValue,
-            optionId: v.optionId == null || v.optionId === "" ? null : String(v.optionId),
-            unit: v.unit == null || v.unit === "" ? null : String(v.unit),
-            sourceType: isAdmin ? "ADMIN_VERIFIED" : "SELLER_INPUT",
-            verifiedAt: isAdmin ? new Date() : null,
-            verifiedBy: isAdmin ? "admin" : null,
-          },
+          where: { listingId_attributeId: { listingId: id, attributeId } },
+          create: { listingId: id, attributeId, ...normalized },
+          update: normalized,
+        });
+      }
+    }
+    // A category/model change removes only values that are no longer in scope.
+    // Shared ancestor attributes remain intact even if a client sends stale IDs.
+    if (attributeScopeChanged && allowedAttributeIds) {
+      const currentValues = await db.listingAttributeValue.findMany({
+        where: { listingId: id },
+        select: { attributeId: true },
+      });
+      const allowed = new Set(allowedAttributeIds);
+      const staleIds = currentValues.map((value) => value.attributeId).filter((attributeId) => !allowed.has(attributeId));
+      if (staleIds.length > 0) {
+        await db.listingAttributeValue.deleteMany({
+          where: { listingId: id, attributeId: { in: staleIds } },
         });
       }
     }
