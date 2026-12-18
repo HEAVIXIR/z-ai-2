@@ -118,6 +118,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       if (body.status !== undefined && existing.status !== "PENDING") {
         return { conflict: true as const };
       }
+      // Provider-owned gateway states must only be settled by verified callbacks.
+      if (body.status !== undefined && existing.method === "GATEWAY") {
+        return { conflict: true as const };
+      }
 
       if (body.status === "APPROVED" && existing.orderId) {
         const oppositeChannelPending = await tx.payment.findFirst({
