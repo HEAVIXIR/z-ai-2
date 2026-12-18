@@ -817,3 +817,15 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 - این commit head شاخهٔ PR #725 را تغییر داده است؛ در نتیجه CI قبلی PR #725 که روی `dbe0597...` اجرا شده، به‌تنهایی اعتبار exact-head برای head جدید ندارد. CI کامل باید روی head جدید اجرا و نتیجه ثبت شود.
 - این نسخه روی شاخهٔ PR #725 است و هنوز روی canonical Integration یا Main قرار ندارد. این تفاوت باید تا زمان پذیرش/ادغام مجاز صریحاً حفظ شود.
 - هیچ PR یا branch تازه‌ای ایجاد نشده؛ Main و Integration دست‌نخورده‌اند.
+
+
+### 25.10 ریشه‌یابی و اصلاح محدود PR #730 — 2026-12-18
+
+- لاگ کامل jobهای ناموفق run `50263532853` دریافت شد؛ سه خطای TypeScript همگی از ارسال `intent.actorType` به `enqueueAuditOutbox` ناشی می‌شدند. نوع conditional در شیء intent به `string` widen شده بود، درحالی‌که `LogAuditParams.actorType` از نوع `AuditActorType` است.
+- اصلاح محدود روی همان branch موجود PR #730 انجام شد: در مقدار بازگشتی intent، دو literal نوع actor با `as const` نگه داشته شدند تا نوع نهایی `"ADMIN" | "USER"` باقی بماند. هیچ مسیر مالی یا منطق تراکنش تغییر نکرد.
+- فایل: `src/app/api/store/payments/gateway/request/route.ts`
+- Commit اصلاحی: `cb33cb48d8f05dec4c4a03bad5d6000f38891afc`
+- HEAD فعلی PR #730 پس از اصلاح: `cb33cb48d8f05dec4c4a03bad5d6000f38891afc`.
+- این اصلاح علت سه خطای typecheck را هدف می‌گیرد؛ هنوز نتیجهٔ CI روی commit جدید دریافت نشده است. بنابراین وضعیت #730 همچنان BLOCKED تا exact-head CI و Store integration tests سبز شوند.
+- پیام `FATAL: prisma/preview-schema.prisma not found` در همان log پس از گزارش معتبر بودن schema و موفقیت `prisma db push` چاپ شده بود؛ شکست نهایی job با سه خطای TypeScript مشخص شد. این پیام فعلاً علت شکست Build محسوب نمی‌شود و نباید بدون بررسی مستقل به‌عنوان ریشهٔ خطا گزارش شود.
+- هیچ پرداخت واقعی، callback درگاه، refund، migration یا DB mutation اجرا نشده است.
