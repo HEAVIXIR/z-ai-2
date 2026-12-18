@@ -1467,3 +1467,110 @@ HEAVIX دو bounded context عملیاتی دارد و در Production باید 
 - Artifact خوانای redacted با نام `legacy-archive-inventory-025bf4097cbbebbac33578921b52271253f82aa5`، شناسهٔ `17234490361` و SHA-256 برابر `0f5805b050f8e74cf80b40cf659d651d4d19d11afc9c03842c485be155399c01` بارگذاری شد.
 - نتیجه: **اسکن فنی PASS؛ بازبینی و disposition یافته‌ها هنوز OPEN است.** تا تعیین تکلیف ۳۴ finding و nested archives، Gate آرشیو برای promotion #725 بسته محسوب نمی‌شود.
 - هیچ Secret خوانده/منتقل/چرخانده، هیچ فایل آرشیوی استخراج/اجرا، و هیچ DB، Production، deploy یا resource ابری تغییر داده نشد.
+
+
+## 31. ممیزی سراسری PRهای باز پیش از هرگونه همسان‌سازی Main (2026-12-18)
+
+### 31.1 قاعدهٔ توقف
+
+- در زمان ممیزی، جست‌وجوی GitHub برای `repo:HEAVIXIR/z-ai-2 is:pr is:open` دقیقاً **46 PR باز** برگرداند.
+- تا تعیین تکلیف هر 46 مورد، PR #340 و هر عملیات همسان‌سازی Integration→Main در وضعیت **HOLD / DO NOT MERGE** می‌ماند.
+- هیچ PR صرفاً برای کاهش شمارش بسته نمی‌شود. برای هر PR باید یکی از dispositionهای مستند زیر ثبت شود: `INTEGRATE`, `SELECTIVELY PORT`, `SUPERSEDED`, `KEEP AS DOC/DECISION`, `HOLD FOR SECURITY/OPS`, یا `REJECT WITH EVIDENCE`.
+- CI سبز روی شاخهٔ قدیمی، سازگاری با Integration امروز را ثابت نمی‌کند. همهٔ کدهای قابل‌ادغام باید روی base و SHA نهایی Integration دوباره اعتبارسنجی شوند.
+- وضعیت‌های زیر ممیزی اولیهٔ فایل‌ها، توضیحات، تاریخچهٔ نظرات، review submissions و CI روی SHAهای گزارش‌شده‌اند؛ هر مورد تا بستن checklist خودش «نهایی‌شده» تلقی نمی‌شود.
+
+### 31.2 شمارش و کیفیت اولیه
+
+| شاخص | نتیجه |
+|---|---:|
+| PR باز | 46 |
+| Draft | 40 |
+| Ready for review | 6 |
+| Base = Main | 27 |
+| Base = Integration | 15 |
+| Base = سایر شاخه‌های قدیمی/میانی | 4 |
+| دارای CI موفق روی SHA فعلیِ مشاهده‌شده | 41 |
+| دارای CI ناموفق | 1 (#731) |
+| بدون run قابل مشاهده روی SHA فعلی | 4 (#188، #216، #340، #400) |
+| دارای review submission رسمی | 3 (#175، #195، #210) |
+| بدون review submission رسمی | 43 |
+
+توضیح: review comment با review submission یکسان نیست. #175 دارای `CHANGES_REQUESTED` است؛ #195 و #210 دارای approval روی SHA/پایهٔ قدیمی هستند و آن approvalها تأیید Integration فعلی محسوب نمی‌شوند. #188 نیز نظرهای مهندسی مهم دارد، اما review submission رسمی ندارد.
+
+### 31.3 دفتر تعیین تکلیف تک‌تک PRها
+
+| PR | حوزه و وضعیت مبنا | disposition اولیه و شرط بستن |
+|---:|---|---|
+| #175 | Legacy file comparison؛ Main؛ Draft؛ CI سبز قدیمی؛ review دارای CHANGES_REQUESTED | **HOLD / اصلاح شواهد** — مغایرت‌های manifest، provenance و شمارش/طبقه‌بندی در reviewها باید بازرسی و اصلاح شوند؛ تا آن زمان ادغام ممنوع. |
+| #177 | گزارش اولیهٔ ممیزی مدیر؛ Main؛ Draft؛ docs-only؛ CI سبز | **KEEP AS DOC** — صحت سه یافته و ارتباطشان با وضعیت فعلی کد تأیید و در مرجع مهندسی ثبت شود؛ سپس ادغام مستنداتی یا بستن با ارجاع. |
+| #178 | تصمیم‌های تطبیق legacy؛ Main؛ Draft؛ docs-only؛ CI سبز | **KEEP AS DOC** — به‌عنوان تصمیم معماری نگهداری شود؛ با شواهد فعلی تطبیق داده و از انتقال کد legacy بدون بررسی جلوگیری شود. |
+| #188 | زیرساخت آرشیو B2؛ Main؛ Draft؛ CI قابل مشاهده نیست | **SELECTIVELY PORT / HOLD** — قابلیت در #728 روی Integration کپی شده؛ معماری read-only، retention، کلید بازیابی و restore واقعی هنوز تأیید نشده است. منبع تا پذیرش جانشین و تعیین تکلیف recovery باز بماند. |
+| #195 | ویجت‌های عمومی صفحهٔ اصلی/PageBuilder؛ Main؛ Draft؛ CI سبز و approval قدیمی | **SUPERSEDED SOURCE** — قابلیت‌ها به‌صورت انتخابی در #727 منتقل شده‌اند؛ اختلاف body با فهرست فایل‌های تغییرکرده و پذیرش رفتار HOME باید بررسی شود؛ سپس #195 با ارجاع به جانشین بسته شود. |
+| #202 | قرارداد Owner Control Plane؛ Main؛ Draft؛ docs-only؛ CI سبز | **KEEP AS DOC** — قرارداد تجربهٔ مدیریت مالک باید در اسناد مرجع Integration ادغام/ارجاع شود؛ پیاده‌سازی از این سند به‌تنهایی مجاز نیست. |
+| #204 | برنامهٔ تکمیل قابلیت‌ها و کنترل مدیریت؛ Main؛ Draft؛ docs-only؛ CI سبز | **KEEP AS ROADMAP** — با وضعیت واقعی قابلیت‌ها و برنامهٔ انتشار تطبیق داده شود؛ موارد تکمیل‌شده و باقی‌مانده از هم جدا شوند. |
+| #206 | رشد، درآمدزایی و تجربهٔ نقش‌محور؛ Main؛ Draft؛ docs-only؛ CI سبز | **KEEP AS DECISION** — نگهداری شود؛ قیمت‌گذاری و فعال‌سازی monetization تا تصمیم‌های تجاری/مالی مستقل بسته بماند. |
+| #207 | اعتبار، وفاداری و اقتصاد شبکه؛ Main؛ Draft؛ docs-only؛ CI سبز | **KEEP AS FUTURE PRODUCT** — سند راهبردی حفظ شود؛ هیچ اعتبار قابل‌خرج یا اقتصاد پولی از مقادیر فرضی سند فعال نشود. |
+| #208 | نقشهٔ راه Android/iOS؛ Main؛ Draft؛ docs-only؛ CI سبز | **KEEP AS ROADMAP** — حفظ شود؛ اجرای موبایل بعد از اولویت وب/Preview برنامه‌ریزی شود. |
+| #209 | Runbook اثبات مقصد Secretهای Preview؛ Main؛ Draft؛ CI سبز قدیمی | **RECONCILE DOCS** — تاریخچهٔ قدیمی با وضعیت فعلی Worker/Prisma/OPS-001 بازنویسی شود؛ هیچ Secret خوانده یا منتقل نشود و مقصدی بدون اثبات قطعی اعلام نشود. |
+| #210 | دروازهٔ امنیت Worker Preview؛ base قدیمی؛ Draft؛ CI و Workerd قدیمی سبز؛ approval قدیمی | **HOLD FOR SECURITY REVIEW** — در Integration فعلی پیاده‌سازی نشده؛ طراحی session، revocation، brute-force، host/origin، asset/RSC/API و فرایند Secret باید بازبینی شود؛ کپی یا deploy مستقیم ممنوع. |
+| #216 | SEO و indexing؛ base قدیمی infra؛ Draft؛ run فعلی قابل مشاهده نیست | **SUPERSEDED SOURCE / SELECTIVE PORT** — بخش عمده در Integration موجود است؛ فقط اختلاف sitemap/policy در #736 منتقل شده؛ نسخهٔ قدیمی robots/Preview نباید جایگزین سیاست قوی‌تر Integration شود. |
+| #221 | تراکنش اتمیک چرخهٔ عمر کاربر و Audit؛ Main؛ Draft؛ CI سبز قدیمی | **SELECTIVE PORT** — با RBAC و UserRole فعلی Integration مقایسه شود؛ dual-write قدیمی User.role یا منطق revoke ناسازگار بازنگردد. |
+| #222 | تراکنش اتمیک تغییرات پرداخت ادمین؛ Main؛ Draft؛ CI سبز قدیمی | **CONSOLIDATE** — با #274 و پیاده‌سازی پرداخت #725 هم‌پوشانی دارد؛ مسیرهای تغییر/حذف/ثبت دستی، permission و audit فقط در یک پیاده‌سازی canonical باقی بمانند. |
+| #223 | Store payment ledger و AuditOutbox؛ Main؛ Draft؛ CI سبز قدیمی | **SELECTIVELY PORT / REJECT REFUND PATCH** — outbox و audit فعلی حفظ شوند؛ انتقال وضعیت عمومی APPROVED→REFUNDED بدون مدرک بازپرداخت رد شود؛ #730 فقط شکاف cross-channel را پوشش می‌دهد. |
+| #224 | اعطای PremiumSubscription توسط ادمین؛ Main؛ Draft؛ CI سبز قدیمی | **HOLD / BILLING GATE** — با #225 و #274 و مسیرهای پرداخت #725 یکپارچه شود؛ اعطای entitlement پولی بدون پرداخت تأییدشده ممنوع بماند. |
+| #225 | CRUD طرح اشتراک و Audit؛ Main؛ Draft؛ CI سبز قدیمی | **CONSOLIDATE** — API و parser اتمیک با مسیر plan-management موجود در #725 و billing gate تطبیق داده شود؛ واحد پول و snapshot قیمت باید قطعی باشد. |
+| #226 | تأیید پرداخت و فعال‌سازی اشتراک؛ Main؛ Draft؛ CI سبز قدیمی | **CONSOLIDATE** — route فعلی در #725 وجود دارد؛ تست‌های اتمیک/مالکیت این PR باید با تست‌های canonical تطبیق داده شوند؛ route دوم ایجاد نشود. |
+| #227 | ایجاد پرداخت کاربر؛ Main؛ Draft؛ CI سبز قدیمی | **CONSOLIDATE** — route در #725 وجود دارد؛ تست‌های اتمیک/مالکیت منتقل یا معادل‌سازی شوند؛ ثبت PAID یا entitlement مصنوعی ممنوع است. |
+| #230 | ارسال رسید دستی Store؛ Main؛ Draft؛ CI سبز قدیمی | **SUPERSEDED SOURCE** — رفتار cross-channel و lock در #730 پیاده شده؛ پس از اثبات تست‌های معادل و پذیرش #730 بسته شود. |
+| #231 | چرخهٔ درخواست/Callback درگاه Store؛ Main؛ Draft؛ CI سبز قدیمی | **SUPERSEDED SOURCE** — منطق باقی‌مانده به #730 منتقل شده؛ refund عمومی یا reopen سفارش لغوشده وارد نشود؛ پس از پذیرش #730 بسته شود. |
+| #232 | موجودی، رزرو و آزادسازی انبار؛ Main؛ Draft؛ CI سبز قدیمی | **SUPERSEDED SOURCE** — سرویس انبار فعلی Integration پیشرفته‌تر و warehouse-aware است؛ فقط سخت‌سازی routeها در #732 منتقل شده؛ پس از پذیرش #732 بسته شود. |
+| #263 | مشخصات ارتقای پولی آگهی؛ Main؛ Draft؛ CI سبز قدیمی | **KEEP AS PRODUCT DECISION** — سند فرضیهٔ محصول است نه پیاده‌سازی یا قیمت مصوب؛ تا تصمیم قیمت، واحد پول و مدل مالی هیچ خریدی فعال نشود. |
+| #265 | حذف PII خریدار از prompt ایجنت فروش؛ Main؛ Draft؛ CI سبز قدیمی | **SELECTIVE PORT** — اصلاح امنیتی مستقل؛ وجود معادل آن در Integration بررسی و در صورت نبود، با تست prompt projection منتقل شود. |
+| #267 | سیاست/بودجه/کش خلاصهٔ AI مقایسه؛ Main؛ Draft؛ CI سبز قدیمی | **SELECTIVE PORT** — preflight، quota، cost log، cache و seed باید روی Integration با ترتیب واقعی و deny-by-default اعتبارسنجی شوند. |
+| #274 | سخت‌سازی Payment، شواهد refund و subscription gate؛ Main؛ Draft؛ CI سبز قدیمی | **CONSOLIDATE / HIGH PRIORITY** — با #222/#224/#225/#226/#227 و #725 یکپارچه شود؛ refund بدون مدرک و subscription checkout بدون تصمیم مالی fail-closed بماند. |
+| #289 | Playwright و Store inventory/procurement؛ base قدیمی CI؛ Draft؛ CI سبز قدیمی | **SPLIT / SUPERSEDED SOURCE** — سرویس‌های Store قدیمی با معماری فعلی ناسازگارند؛ فقط browser harness به #731 منتقل شده؛ #731 باید اصلاح و روی base فعلی اعتبارسنجی شود. |
+| #340 | PR تجمیع Integration→Main؛ Main؛ Draft؛ 2,147+ commit؛ mergeable=false | **HOLD / NO MERGE** — تنها وسیلهٔ قدیمی roll-up است، نه مجوز انتشار؛ تا تعیین تکلیف 46 PR، پذیرش Integration، workflow ancestry و checkpoint نهایی نباید ادغام شود. |
+| #400 | ایمنی seed کاتالوگ؛ base قدیمی audit؛ Ready؛ run قابل مشاهده نیست | **SUPERSEDED + RETAIN UNIQUE EVIDENCE** — guard و حذف inferred writes در #724 منتقل شده؛ دو فایل review-only و ابزار audit فقط‌خواندنیِ اختصاصی باید جداگانه بررسی و در صورت نیاز به Integration افزوده شوند. |
+| #436 | فرم‌های فنی دستگاه، اعتبارسنجی و media؛ Main؛ Draft؛ CI سبز قدیمی | **SPLIT / SELECTIVE PORT** — رفتار فرم/ویرایش در #733 و seed امن در #735 منتقل شده؛ media filesystem و upload route قدیمی رد می‌شوند چون با B2 خصوصی ناسازگارند؛ فقط یافته‌های مستقل باقی‌مانده بررسی شوند. |
+| #724 | guard ایمنی seed کاتالوگ؛ Integration؛ Draft؛ CI سبز | **INTEGRATE AFTER TEST COMPLETION** — جهت ایمنی درست است؛ review خواستار تست رفتاری خود guard، ترتیب zero-query در حالت رد و اثبات read-only است؛ این موارد باید قبل از پذیرش اضافه شوند. |
+| #725 | candidate تجمیعی Integration؛ Integration؛ Ready؛ CI/phase/audit/TLS/Workerd/Docker/Cloudflare سبز؛ browser acceptance سبز؛ migration diagnostics و archive inventory در PR context skipped | **HOLD / BLOCKING BEHAVIOR REVIEW** — مهم‌ترین ایراد کشف‌شده: `SUBSCRIPTION_CHECKOUT_ENABLED=false` در candidate درحالی‌که Integration فعلی `true` است؛ این تغییر checkout اشتراک را در هر دو مسیر دستی و درگاه می‌بندد. دامنهٔ این تغییر با طراحی دوکانالهٔ تأییدشده باید پیش از پذیرش روشن و اصلاح شود. همچنین review انسانی ثبت نشده و paired migration diagnostics اجرا نشده است. |
+| #726 | انتقال امن چهار Secret Preview از Main؛ Integration؛ Ready؛ CI سبز | **PRESERVE / HOLD FOR REVIEW** — تنها workflow یکتای Main است؛ باید Main-only، manual، confirmation-gated و protected باقی بماند؛ هیچ انتقالی انجام نشود؛ پس از review و sync ancestry حفظ شود. |
+| #727 | ویجت‌های عمومی PageBuilder؛ Integration؛ Ready؛ CI سبز | **INTEGRATE / VERIFY BODY-DIFF CONSISTENCY** — قابلیت‌های public-safe و normalizer حفظ شوند؛ تعارض توضیح PR دربارهٔ تغییرنکردن `src/app/page.tsx` با فهرست changed files بررسی شود؛ صفحهٔ اصلی canonical جایگزین نشود. |
+| #728 | B2 archive foundation؛ Integration؛ Draft؛ CI و static archive check سبز | **PRESERVE / OPS HOLD** — workflow manual-only و hard gate فعلی حفظ شود؛ سبز بودن static check به معنی backup، upload، decrypt یا restore واقعی نیست؛ retention و key recovery باز است. |
+| #729 | خروجی خوانای تست Store audit؛ Integration؛ Draft؛ CI سبز | **INTEGRATE CANDIDATE** — تغییر یک‌خطی observability حفظ شود؛ بعد از بررسی اینکه reporter machine-readable را حذف نکرده و test exit code fail-closed است، با تغییرات CI دیگر تجمیع شود. |
+| #730 | ایمنی پرداخت cross-channel در Store؛ Integration؛ Ready؛ CI سبز | **INTEGRATE AFTER REBASE/REVALIDATION** — lock مشترک، remaining balance، pending-channel exclusion و late-capture reconciliation حفظ شوند؛ روی SHA نهایی Integration دوباره تست شوند؛ این PR تأیید حسابداری/آمادگی پول واقعی نیست. |
+| #731 | Playwright public browser smoke؛ Integration؛ Draft؛ CI ناموفق | **FIX / REBASE / RETEST** — run `50328790874`: 31 passed، 10 skipped، 1 failed. تست desktop لینک «فروشگاه» را در منوی اصلی انتظار دارد، ولی دادهٔ canonical `DEFAULT_SITE_MENU` لینک «آگهی‌ها» و چند مورد دیگر دارد و «فروشگاه» در آن نیست. تست باید بر اساس قرارداد واقعی منو اصلاح شود؛ base این PR نیز 7 commit از Integration فعلی عقب است. |
+| #732 | APIهای رزرو/آزادسازی انبار؛ Integration؛ Draft؛ CI سبز | **INTEGRATE CANDIDATE** — routeها additive هستند و باید service lock order، warehouseId، CSRF، RBAC، bounded JSON و outbox فعلی را حفظ کنند؛ پس از revalidation و review پذیرفته شوند. |
+| #733 | ایمنی ویرایش ویژگی‌های فنی و تغییر دسته/مدل؛ Integration؛ Draft؛ CI و SALE browser acceptance سبز | **INTEGRATE CANDIDATE** — validator فعلی، explicit null، provenance، image mutation اتمیک و B2 sidecar حفظ شوند؛ هیچ media filesystem قدیمی وارد نشود. |
+| #734 | seed ویژگی‌های دستگاه؛ Integration؛ Draft؛ CI سبز | **SUPERSEDED CANDIDATE** — با #735 روی همان فایل seed هم‌پوشانی دارد؛ نسخهٔ قوی‌تر #735 با identity guard، dry-run، resolution پیش از write و transaction مرجع بررسی باشد؛ پس از تطبیق تست‌ها #734 بسته شود. |
+| #735 | seed امن ویژگی‌های دستگاه؛ Integration؛ Draft؛ CI سبز | **INTEGRATE AFTER READ-ONLY PREVIEW DRY RUN** — identity guard، dry-run پیش‌فرض، حفظ داده‌های مدیر و transaction حفظ شود؛ ابتدا گزارش فقط‌خواندنی در محیط Preview محافظت‌شده، سپس تأیید مستقل برای هر `--apply`. تا آن زمان هیچ seed اجرا نشود. |
+| #736 | SEO sitemap و supply routes؛ Integration؛ Draft؛ CI سبز | **INTEGRATE CANDIDATE** — sitemap باید فقط supply listingهای عمومی را نشان دهد و سیاست deny-all crawler در Preview حفظ شود؛ با تست route/sitemap پذیرفته شود. |
+| #739 | ZarinPal sandbox در Preview/non-production؛ Integration؛ Ready؛ CI سبز روی SHA مشاهده‌شده | **VERIFY IN #725 THEN SUPERSEDE** — guard دوگانهٔ Production identity و تست‌های currency/provider در #725 بررسی شود؛ اگر دقیقاً منتقل شده، source PR با ارجاع بسته شود؛ هیچ network call واقعی مجاز نیست. |
+| #740 | ممیزی read-only آرشیوهای legacy؛ Integration؛ Draft؛ CI موفق | **KEEP AS AUDIT EVIDENCE / FINDINGS OPEN** — 13 آرشیو، 2,751 entry و 34 یافتهٔ redacted (17 credential-pattern، 13 مسیر حساس، 4 nested archive) گزارش شده؛ zero unsafe path/symlink. اسکن موفق است اما disposition یافته‌ها و quarantine آن‌ها باز است. |
+
+### 31.4 خوشه‌های هم‌پوشانی و ترتیب تعیین تکلیف
+
+1. **Legacy / documentation:** #175، #177، #178، #202، #204، #206، #207، #208، #209، #263. اسناد تصمیمی را با هم ادغام/ارجاع بده؛ evidence با review blocker را جدا نگه دار؛ اسناد را به‌عنوان کد اجرایی تلقی نکن.
+2. **Homepage / PageBuilder / SEO:** #195 → #727 و #216 → #736. کد قدیمی wholesale منتقل نشود؛ فقط قابلیت‌های عمومی مجاز و sitemap gap حفظ شوند.
+3. **Archive / Worker security:** #188 → #728، #209 و #210، و audit #740. B2 archive و Worker route gate دو مسئلهٔ مستقل‌اند؛ هیچ‌کدام بدون restore/security review عملیاتی نشوند.
+4. **Marketplace payment/subscription:** #222، #224، #225، #226، #227، #263، #274، #725 و #739. فقط یک مسیر canonical؛ قیمت/واحد پول server-owned؛ refund فقط با evidence؛ طراحی دو روش پرداخت تأییدشده تغییر نکند.
+5. **Store payment:** #223، #230، #231 → #730. Store ledger از Marketplace Payment جدا بماند؛ status REFUNDED بدون سند بازپرداخت وارد نشود.
+6. **Store inventory/browser:** #232 → #732 و #289 → #731. سرویس فعلی warehouse-aware مرجع است؛ route hardening و browser tests به‌صورت جداگانه ارزیابی شوند.
+7. **Catalog/device seed:** #400 → #724 و #436 → #733/#735؛ #734 به‌عنوان seed رقیب تعیین تکلیف شود. هیچ seedی در این ممیزی اجرا نمی‌شود.
+8. **Integration→Main:** #340 آخرین مرحله است، نه ابزار حل‌وفصل سایر PRها.
+
+### 31.5 ترتیب Gateها
+
+- Gate A — تثبیت candidate اصلی #725: رفع اختلاف `SUBSCRIPTION_CHECKOUT_ENABLED`، review انسانی، paired read-only migration diagnostics و تعیین تکلیف ارتباط #739/#727.
+- Gate B — تکمیل PRهای مستقل Integration: #724، #726، #728، #729، #730، #731، #732، #733، #735 و #736؛ هر کدام با rebase/compare و exact-head validation.
+- Gate C — بستن source PRهای superseded فقط پس از اثبات جانشین: #188، #195، #216، #230، #231، #232، #289، #400، #436 و موارد پرداختیِ جذب‌شده.
+- Gate D — تعیین تکلیف اسناد/تصمیم‌ها و evidenceهای باز: #175، #177، #178، #202، #204، #206، #207، #208، #209، #263، #740.
+- Gate E — بازبینی نهایی 46/46: هیچ PR باز بدون disposition، owner/reviewer، جانشین یا دلیل نگهداری باقی نماند.
+- Gate F — تنها پس از Gate E، بازبینی Main-only workflowها و checkpoint سند OPS-001؛ سپس تصمیم جداگانه برای #340 و همسان‌سازی غیرمخرب.
+
+### 31.6 نتیجهٔ این ممیزی
+
+- این ممیزی 46 PR را شناسایی و برای هر کدام disposition اولیه تعیین کرده است؛ **هیچ‌کدام در این مرحله merge یا close نشده‌اند**.
+- Main و Integration دست‌نخورده‌اند؛ هیچ migration، seed، deploy، secret transfer، payment یا DB write انجام نشده است.
+- **همسان‌سازی Main تا بسته‌شدن Gate E ممنوع/متوقف است.**
+- این register باید در هر تغییر PR، head SHA، نتیجهٔ CI، review و disposition به‌روز شود؛ شمارش باز به‌تنهایی معیار پیشرفت نیست.
