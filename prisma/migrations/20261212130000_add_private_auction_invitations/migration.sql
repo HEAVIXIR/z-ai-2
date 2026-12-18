@@ -1,14 +1,25 @@
+-- Private auction invitations and sealed-bid controls.
+-- Idempotent DDL supports a reviewed reconciliation when Preview schema objects
+-- exist without their corresponding _prisma_migrations ledger entry.
 ALTER TABLE "Auction"
-  ADD COLUMN "visibility" TEXT NOT NULL DEFAULT 'PUBLIC',
-  ADD COLUMN "sealedBids" BOOLEAN NOT NULL DEFAULT false,
-  ADD COLUMN "sellerDecision" TEXT NOT NULL DEFAULT 'PENDING',
-  ADD COLUMN "sellerDecisionAt" TIMESTAMP(3),
-  ADD COLUMN "sellerDecisionById" TEXT;
+  ADD COLUMN IF NOT EXISTS "visibility" TEXT NOT NULL DEFAULT 'PUBLIC';
 
-CREATE INDEX "Auction_visibility_status_endDate_idx"
+ALTER TABLE "Auction"
+  ADD COLUMN IF NOT EXISTS "sealedBids" BOOLEAN NOT NULL DEFAULT false;
+
+ALTER TABLE "Auction"
+  ADD COLUMN IF NOT EXISTS "sellerDecision" TEXT NOT NULL DEFAULT 'PENDING';
+
+ALTER TABLE "Auction"
+  ADD COLUMN IF NOT EXISTS "sellerDecisionAt" TIMESTAMP(3);
+
+ALTER TABLE "Auction"
+  ADD COLUMN IF NOT EXISTS "sellerDecisionById" TEXT;
+
+CREATE INDEX IF NOT EXISTS "Auction_visibility_status_endDate_idx"
   ON "Auction"("visibility", "status", "endDate");
 
-CREATE TABLE "AuctionInvite" (
+CREATE TABLE IF NOT EXISTS "AuctionInvite" (
   "id" TEXT NOT NULL,
   "auctionId" TEXT NOT NULL,
   "userId" TEXT NOT NULL,
@@ -21,22 +32,45 @@ CREATE TABLE "AuctionInvite" (
   CONSTRAINT "AuctionInvite_pkey" PRIMARY KEY ("id")
 );
 
-CREATE UNIQUE INDEX "AuctionInvite_auctionId_userId_key"
+CREATE UNIQUE INDEX IF NOT EXISTS "AuctionInvite_auctionId_userId_key"
   ON "AuctionInvite"("auctionId", "userId");
-CREATE INDEX "AuctionInvite_userId_status_expiresAt_idx"
+CREATE INDEX IF NOT EXISTS "AuctionInvite_userId_status_expiresAt_idx"
   ON "AuctionInvite"("userId", "status", "expiresAt");
-CREATE INDEX "AuctionInvite_auctionId_status_idx"
+CREATE INDEX IF NOT EXISTS "AuctionInvite_auctionId_status_idx"
   ON "AuctionInvite"("auctionId", "status");
 
-ALTER TABLE "AuctionInvite"
-  ADD CONSTRAINT "AuctionInvite_auctionId_fkey"
-  FOREIGN KEY ("auctionId") REFERENCES "Auction"("id")
-  ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "AuctionInvite"
-  ADD CONSTRAINT "AuctionInvite_userId_fkey"
-  FOREIGN KEY ("userId") REFERENCES "User"("id")
-  ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "AuctionInvite"
-  ADD CONSTRAINT "AuctionInvite_companyId_fkey"
-  FOREIGN KEY ("companyId") REFERENCES "Company"("id")
-  ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'AuctionInvite_auctionId_fkey'
+      AND conrelid = '"AuctionInvite"'::regclass
+  ) THEN
+    ALTER TABLE "AuctionInvite"
+      ADD CONSTRAINT "AuctionInvite_auctionId_fkey"
+      FOREIGN KEY ("auctionId") REFERENCES "Auction"("id")
+      ON DELETE CASCADE ON UPDATE CASCADE;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'AuctionInvite_userId_fkey'
+      AND conrelid = '"AuctionInvite"'::regclass
+  ) THEN
+    ALTER TABLE "AuctionInvite"
+      ADD CONSTRAINT "AuctionInvite_userId_fkey"
+      FOREIGN KEY ("userId") REFERENCES "User"("id")
+      ON DELETE CASCADE ON UPDATE CASCADE;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'AuctionInvite_companyId_fkey'
+      AND conrelid = '"AuctionInvite"'::regclass
+  ) THEN
+    ALTER TABLE "AuctionInvite"
+      ADD CONSTRAINT "AuctionInvite_companyId_fkey"
+      FOREIGN KEY ("companyId") REFERENCES "Company"("id")
+      ON DELETE SET NULL ON UPDATE CASCADE;
+  END IF;
+END $$;
