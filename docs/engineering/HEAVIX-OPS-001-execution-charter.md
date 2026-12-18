@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 2.4
+- نسخه: 2.5
 - تاریخ ثبت: 2026-12-16
-- آخرین بازنگری اجرایی: 2026-12-18 (ممیزی اجرایی GitHub، Cloudflare و Prisma)
+- آخرین بازنگری اجرایی: 2026-12-18 (تثبیت شاخهٔ توسعه/انتشار و تفکیک پایگاه‌داده‌های App و Store)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -37,12 +37,14 @@
 
 ## 2. نقشهٔ شاخه‌ها و منبع حقیقت
 
-| شاخه | نقش | سیاست |
-|---|---|---|
-| integration/preview-readiness-workerd-2026-11-15 | منبع حقیقت توسعه | تنها مبنای feature/fix branch |
-| main | شاخهٔ انتشار پایدار/قدیمی | فقط پس از تثبیت Integration به‌روزرسانی می‌شود |
-| feature/fix/docs branches | تغییر محدود و قابل بازبینی | هر PR یک هدف روشن و یک شاخه |
-| شاخه‌های قدیمی/divergent | میراث یا منبع patch | ادغام مستقیم ممنوع؛ فقط transplant انتخابی |
+| شاخه | نقش دائمی | مقصد اجرا | سیاست |
+|---|---|---|---|
+| `main` | شاخهٔ انتشار Production | Cloudflare Production و دامنهٔ اصلی | تنها منبع انتشار عمومی؛ محافظت‌شده، فقط از طریق PR پذیرفته‌شده از Integration |
+| `integration/preview-readiness-workerd-2026-11-15` | شاخهٔ دائمی توسعه | Cloudflare Preview و دیتابیس‌های Preview | تنها شاخهٔ توسعهٔ روزمره؛ تغییرات هفتگی/ماهانه در این شاخه تجمیع می‌شوند |
+| `feature/*`, `fix/*`, `chore/*` | شاخه‌های کاری کوتاه‌عمر، در صورت نیاز | Preview branch isolation در صورت پشتیبانی | از Integration منشعب، یک هدف مستقل، پس از پذیرش ادغام و سپس حذف فقط با تأیید/رویهٔ نگهداری |
+| `audit/*`, `test/*`, `docs/*` قدیمی | شاخه‌های میراثی | بدون مقصد Production | منبع شواهد/patch؛ ادغام کلی ممنوع |
+
+جریان رسمی تغییر و انتشار: `feature/* → integration/preview-readiness-workerd-2026-11-15 → main → Cloudflare Production → دامنهٔ اصلی`. در اصلاحات کوچک، تغییر مستقیم روی Integration فقط وقتی مجاز است که کنترل دسترسی/حفاظت شاخه اجازه دهد و تغییر کوچک، مستقل و exact-SHA-tested باشد. Main هیچ‌گاه شاخهٔ توسعهٔ روزمره نیست.
 
 ### خط مبنای تاریخی در زمان ممیزی
 
@@ -610,17 +612,17 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 
 
 
-## 22. اصلاحیهٔ اجرایی 1.7 — سیاست تک‌شاخه‌ای و منع Branch جدید، 2026-12-17
+## 22. اصلاحیهٔ اجرایی 1.7 — سیاست تک‌شاخه‌ای اولیه، superseded در 2026-12-18
 
-این اصلاحیه بنا به دستور صریح مالک، بندهای مربوط به feature branch در بخش 2 و گردش کار PR در بخش 3 را برای ادامهٔ پروژه محدود می‌کند.
+این بند تاریخچهٔ تصمیم 2026-12-17 را حفظ می‌کند، اما از زمان تصویب §28 دیگر سیاست جاری نیست. ممنوعیت قبلی branch/PR جدید برای جلوگیری از پراکندگی موقت بود؛ این ممنوعیت اکنون با مدل دوشاخه‌ای دائمی و شاخه‌های کاری کوتاه‌عمر جایگزین شده است.
 
-- از این تاریخ هیچ feature/fix branch یا PR جدیدی ایجاد نشود؛ شاخهٔ توسعهٔ واحد همان `integration/preview-readiness-workerd-2026-11-15` است.
-- PR #720 تنها بستهٔ تلفیقی از قبل ایجادشده برای پذیرش تغییرات جاری است؛ پس از تعیین تکلیف آن، توسعهٔ روزمره مستقیماً روی Integration و در commitهای کوچک، مستقل و قابل‌ردیابی انجام شود.
-- شاخهٔ `main` فقط شاخهٔ انتشار است و تا تکمیل همهٔ گیت‌های Integration و تأیید صریح مالک تغییر نمی‌کند.
-- شاخه‌های قدیمی PRها فقط منبع ممیزی/استخراج هستند؛ ادغام کلی، cherry-pick کور، force-push یا حذف branch انجام نشود. هر قابلیت مفید باید با provenance، diff و تست به‌صورت انتخابی روی Integration اعمال شود.
-- اگر branch protection یا مجوز GitHub مانع commit مستقیم روی Integration شد، حفاظت دور زده نشود؛ عملیات متوقف و محدودیت دقیق گزارش شود. برای دور زدن protection، ساخت branch جدید یا PR جدید بدون دستور صریح مالک ممنوع است.
-- هر commit روی Integration باید تست هدفمند و CI exact-SHA داشته باشد؛ Preview فقط در نقاط پذیرش معنی‌دار اجرا شود تا مصرف Build بی‌جهت افزایش نیابد.
-- هیچ Production deploy، live migration/seed، تغییر Secret، پرداخت واقعی یا Main sync بدون مجوز جداگانه انجام نشود.
+- شاخهٔ توسعهٔ دائمی `integration/preview-readiness-workerd-2026-11-15` است.
+- شاخهٔ انتشار دائمی `main` است.
+- PRهای موجود و تاریخچهٔ آن‌ها طبق provenance حفظ می‌شوند؛ هیچ شاخه‌ای صرفاً به‌دلیل قدیمی‌بودن حذف یا ادغام نمی‌شود.
+- از این پس شاخهٔ کاری کوتاه‌عمر فقط برای یک تغییر مستقل و در صورت نیاز ساخته می‌شود؛ هرگز از Main منشعب نمی‌شود و پس از پذیرش/بسته‌شدن، طبق سیاست نگهداری مخزن تعیین تکلیف می‌شود.
+- حفاظت Main دور زده نمی‌شود. Integration نیز باید پیش از تثبیت مدل جدید، از نظر required checks و مجوز نوشتن بازبینی و در صورت امکان محافظت شود.
+- هر تغییر باید روی exact SHA تست شود؛ Preview فقط در نقاط معنی‌دار پذیرش اجرا می‌شود تا سهمیهٔ Build Cloudflare حفظ شود.
+- هیچ Production deploy، live migration/seed، تغییر Secret یا پرداخت واقعی بدون مجوز و runbook جداگانه انجام نمی‌شود.
 
 ## 23. دفتر تطبیق PRها و منشأ تغییرات — 2026-12-17
 
@@ -1118,7 +1120,7 @@ ORDER BY o."createdAt" ASC;
 - HEAD شاخهٔ canonical Integration در زمان ممیزی: `4db9d9ffb1f7df8c854bc868c4e200239612a1e5`.
 - HEAD شاخهٔ Main: `c5d66b5ddfde493c556224448f63ece2028692f1`.
 - GitHub API گزارش می‌کند Main محافظت‌شده است و checkهای اجباری آن `verify`، `audit-transaction`، `phase-tests`، `docker-build-proof` و `tls-proof` هستند. Integration در حال حاضر branch protection فعال ندارد.
-- سیاست تک‌شاخه‌ای §22 همچنان لازم‌الاجراست: از این نقطه branch یا PR جدید ساخته نشود؛ توسعهٔ بعدی مستقیماً و با commitهای کوچک روی Integration انجام شود. PRهای موجود فقط تا تعیین تکلیف باقی می‌مانند؛ این snapshot مجوز merge آن‌ها نیست.
+- سیاست جاری §28 دو شاخهٔ دائمی `main` (انتشار) و `integration/preview-readiness-workerd-2026-11-15` (توسعه) است؛ شاخه‌های کاری کوتاه‌عمر برای تغییرات مستقل مجازند. PRهای موجود فقط تا تعیین تکلیف باقی می‌مانند؛ این snapshot مجوز merge آن‌ها نیست.
 - هیچ branch ref، Main، secret یا workflow تغییر نکرده است.
 
 ### 27.2 وضعیت دقیق PRها و آزمون‌ها
@@ -1151,8 +1153,9 @@ ORDER BY o."createdAt" ASC;
 - Workspace پنج پروژه نشان می‌دهد: `heavix-app-preview`، `heavix-store-preview`، `heavix-production`، `heavix-web-preview` و `heavix-listing-preview-free`.
 - فهرست دیتابیس‌های قابل‌مشاهده چهار مورد را برگرداند: `heavix-production`، `heavix-app-preview`، `heavix-store-preview` و `heavix-listing-preview-free`. وضعیت هر چهار مورد در فهرست provider برابر `ready` و region برابر Frankfurt بود.
 - پروژهٔ `heavix-production` یک branch با نام `main` و role برابر production دارد؛ topology گزارش‌شده برای آن خالی است، هیچ app متصل در این topology برنگشت و `writtenAt=null` است.
-- پروژهٔ `heavix-store-preview` نیز branch با نام `main` و role برابر production دارد؛ resource قابل‌مشاهدهٔ آن همچنان با نام `heavix-store-preview` فهرست شده است. در این Workspace resource مجزایی با نام دقیق `heavix-store-production` برنگشت.
-- این اطلاعات، ابهام نام‌گذاری/ساختار مقصد Store Production را برای cutover باز می‌گذارد؛ **نه وجود دیتابیس خالی را اثبات می‌کند و نه استفاده‌شدن آن را**. topology خالی و نبود app متصل نیز معادل بررسی داده‌های داخل DB نیست.
+- پروژهٔ `heavix-store-preview` نیز branch با نام `main` و role برابر production دارد؛ resource قابل‌مشاهدهٔ آن همچنان با نام `heavix-store-preview` فهرست شده است. این branch از نظر Prisma نقش production دارد، اما نام پروژه با نقش واقعی آن ناسازگار است و نباید صرفاً از روی نام آن نتیجه‌گیری کرد.
+- پروژهٔ `heavix-app-preview` نیز branch `main` با role برابر production و branch متناظر با Integration با role برابر preview دارد؛ این پروژه در کنار پروژهٔ مستقل `heavix-production` وجود دارد و نقش branch `main` آن به‌تنهایی تعیین نمی‌کند کدام resource باید به Cloudflare Production متصل شود.
+- بنابراین دو مقصد منطقی Production باید مستقل بمانند (App و Store)، اما اتصال نهایی هرکدام به Worker/دامنه فقط پس از تطبیق resource ID، branch ID، migration history و تنظیمات نام‌محور bindingها در runbook cutover مجاز است. **هیچ‌یک از وضعیت `ready`، نقش `production` یا نام پروژه به‌تنهایی خالی‌بودن/استفاده‌نشدن DB را اثبات نمی‌کند.**
 - هیچ SQL، شمارش جدول/ردیف، migration، seed، اتصال مستقیم، backup یا write روی هیچ branch از Prisma اجرا نشده است. Production همچنان خارج از دامنهٔ توسعه و دست‌نخورده باقی می‌ماند.
 
 ### 27.5 اقدام بعدی با ترتیب و وابستگی روشن
@@ -1163,7 +1166,63 @@ ORDER BY o."createdAt" ASC;
 4. #726 را فقط پس از تثبیت Integration جدید و بازبینی مستقل workflow/permissions/environment نگه دارید؛ انتقال secret صرفاً در زمان لازم و با approval جداگانه.
 5. #727 را پس از review و تست رفتاری PageBuilder تعیین تکلیف کنید؛ #728 تا اثبات معماری export امن Prisma، retention محدود، key custody و restore واقعی B2 در Draft باقی بماند.
 6. بعد از پذیرش بستهٔ Integration، اختلاف Main/Integration و فایل‌های اختصاصی Electron/Mobile Main طبق §2.1 ممیزی شود. همسان‌سازی Main فقط با تأیید صریح مالک انجام شود.
-7. پیش از cutover، نام و هویت دقیق Store Production database در Prisma باید با شناسهٔ resource/branch و runbook تطبیق داده شود؛ صرف وجود branch با role=production یا status=ready اثبات مقصد صحیح نیست.
+7. پیش از cutover، هویت قطعی App Production و Store Production در Prisma باید با شناسهٔ resource/branch، migration history و Cloudflare bindings تطبیق داده شود؛ Store project فعلی نام `heavix-store-preview` دارد اما branch `main` آن role=production است و نباید resource جدید موازی بدون رفع این ابهام ساخته شود.
 8. Cloudflare deploy نهایی، تغییر domain/route، migration/seed Production، انتقال داده، secret rotation و فعال‌سازی پرداخت واقعی خارج از این مرحله‌اند و هرکدام به مجوز و runbook جداگانه نیاز دارند.
 
 **نتیجهٔ این مرحله:** وضعیت شاخه‌ها، PRها، Worker مستقر و منابع Prisma با شواهد زنده ثبت شد؛ هیچ تغییر runtime یا داده‌ای انجام نشد. مانع بعدی مشخص، اجرای دو gate محافظت‌شدهٔ #725 و دریافت reviewهای انسانی است.
+
+
+## 28. اصلاحیهٔ معماری 2.5 — دو شاخهٔ دائمی و جداسازی App/Store Production — 2026-12-18
+
+این اصلاحیه با درخواست مالک تصویب شده و بندهای متعارض §1، §2، §3، §22 و snapshotهای قدیمی را از این تاریخ supersede می‌کند. مسیر یگانهٔ سند همچنان همین فایل است.
+
+### 28.1 قرارداد قطعی Git و انتشار
+
+**دو شاخهٔ دائمی و فقط دو شاخهٔ دائمی داریم:**
+
+1. `main` — شاخهٔ انتشار رسمی Production. دامنهٔ اصلی فقط از commit پذیرفته‌شدهٔ این شاخه به‌روزرسانی می‌شود. هیچ توسعهٔ روزمره، آزمایش یا hotfix بدون PR و کنترل لازم مستقیماً روی آن انجام نمی‌شود.
+2. `integration/preview-readiness-workerd-2026-11-15` — شاخهٔ دائمی توسعه. تمام توسعهٔ هفتگی/ماهانه و اصلاحات بعد از انتشار از این شاخه ادامه می‌یابد. مقصد آن Cloudflare Preview و منابع Preview در Prisma است.
+
+چرخهٔ انتشار: `feature/* → integration/preview-readiness-workerd-2026-11-15 → main → Cloudflare Production → دامنهٔ اصلی`.
+
+- Feature/Fix/Chore branchها کوتاه‌عمرند و در صورت نیاز برای جداسازی کار موازی ساخته می‌شوند؛ branch دائمی سوم ایجاد نمی‌شود.
+- پس از ادغام تغییر در Integration، تست exact-SHA، CI و پذیرش Preview، یک Release Candidate مشخص می‌شود و فقط همان تغییرات پذیرفته‌شده از Integration به Main منتقل می‌شوند.
+- Main باید branch protection، required checks، review انسانی و منع force-push داشته باشد. Integration نیز باید حداقل required CI checks و منع force-push داشته باشد؛ تنظیم حفاظت فعلی Integration در ممیزی 2026-12-18 فعال نبود و این یک اقدام پیکربندی باز است.
+- Cloudflare Production باید فقط از `main` deploy شود و دامنهٔ اصلی به deployment موفق همان شاخه متصل باشد. Cloudflare Preview فقط از شاخهٔ دائمی Integration و/یا branchهای کاری موردنیاز، با URL غیرعمومی/Preview استفاده می‌کند.
+- در ممیزی فعلی فقط Worker با نام `heavix-preview` دیده شد و Production Worker/domain mapping در حساب Cloudflare متصل اثبات نشد. بنابراین این قرارداد مقصد نهایی است، نه ادعای وجود deploy Production حاضر.
+- هر تغییر در مسیر deployment، custom domain، route یا production secret به تأیید و runbook جداگانه نیاز دارد. تغییر شاخه به‌تنهایی نباید دامنهٔ اصلی را جابه‌جا کند.
+
+### 28.2 قرارداد دیتابیس‌های مستقل
+
+HEAVIX دو bounded context عملیاتی دارد و در Production باید دو دیتابیس مستقل داشته باشد:
+
+| دامنه | Production DB | Preview DB | مسئولیت |
+|---|---|---|---|
+| Marketplace / App | App Production در Prisma | App Preview | کاربران، هویت، آگهی‌ها، taxonomy، اشتراک و کیف‌پول/تراکنش‌های Marketplace |
+| Store | Store Production در Prisma | Store Preview | کاتالوگ فروشگاه، موجودی، سبد، سفارش و پرداخت‌های Store |
+
+- جداسازی App و Store الزامی است؛ ادغام کد یا یکسان‌بودن دامنهٔ وب به معنی ادغام دیتابیس، migration history، credentials یا چرخهٔ پشتیبان‌گیری نیست.
+- نام‌های env در runtime باید صریح و مستقل باشند: `DATABASE_URL` برای App و `STORE_DATABASE_URL` برای Store. هر دو در Preview به منابع Preview و در Production به منابع Production متناظر متصل می‌شوند.
+- migrationهای App و Store جداگانه، با ترتیب و rollback plan مستقل اجرا می‌شوند. هیچ migration یا seed از Preview به Production کپی/اجرا نمی‌شود؛ Production از migrationهای نسخه‌بندی‌شدهٔ کد و seedهای مصوب ساخته/تکمیل می‌شود.
+- پرداخت‌های Store و Marketplace در دیتابیس و ledger مربوط به خود باقی می‌مانند؛ واحدهای IRR/IRT/USD و تراکنش‌ها بین دو سیستم بدون قرارداد مالی صریح تجمیع نمی‌شوند.
+
+### 28.3 تطبیق وضعیت واقعی Prisma در ممیزی 2026-12-18
+
+- پروژهٔ `heavix-production` دارای branch `main` با role=production و database resource با همین نام است؛ این resource نامزد اصلی App Production در این معماری است، اما پیش از اتصال نهایی باید ID و migration history آن با binding واقعی Worker تطبیق داده شود.
+- پروژهٔ `heavix-store-preview` دارای branch `main` با role=production است و دو branch preview دیگر دارد. بنابراین یک مقصد production-role برای Store در ساختار موجود وجود دارد؛ اما نام پروژه/DB آن هنوز `heavix-store-preview` است. این مقصد را به‌عنوان **Store Production candidate** نگه می‌داریم و پروژه/DB موازی تازه نمی‌سازیم تا هویت آن از روی ID و migration history قطعی شود.
+- پروژهٔ `heavix-app-preview` دارای branch دقیق Integration با role=preview و branch `main` با role=production است. این مورد Preview integration فعلی را میزبانی می‌کند؛ branch `main` آن به دلیل نام/نقش provider به‌تنهایی جایگزین resource مستقل `heavix-production` نمی‌شود.
+- پروژهٔ `heavix-production` و branchهای production-role در پروژه‌های preview هیچ‌کدام در topology گزارش‌شده app متصل یا graph ثبت‌شده نداشتند؛ `writtenAt=null` و graph خالی است. این یعنی topology گزارش نشده، نه اینکه DB قطعاً خالی باشد.
+- در پروژهٔ Store، branch متناظر با نام Integration وجود ندارد؛ فقط `main` production و دو branch preview با نام‌های آزمایشی دیده شدند. این یک ناهماهنگی بین چرخهٔ Preview App و Store است. قبل از استفادهٔ عملیاتی از Store Preview باید branch متناظر Integration و DB وابسته به آن از طریق workflow/Console مصوب ایجاد و با migrationهای Store آماده شود.
+- ایجاد پروژه یا دیتابیس جدید، rename منابع، ایجاد branch خالی، اتصال endpoint، تغییر connection string، migration، seed، query داده یا انتقال داده در این مرحله انجام نشده است.
+
+### 28.4 Gateهای لازم پیش از فعال‌سازی Production
+
+1. تأیید قطعی mapping شناسهٔ App Production resource/branch به `DATABASE_URL` محیط Production.
+2. تأیید قطعی mapping شناسهٔ Store Production candidate به `STORE_DATABASE_URL` محیط Production.
+3. ثبت branch/DB متناظر Integration برای Store Preview؛ ابتدا تشخیص اینکه آیا Prisma branch auto-provisioning در این پروژه DB ایجاد می‌کند یا نیازمند مرحلهٔ جداگانهٔ ایجاد/اتصال DB است.
+4. بررسی فقط‌خواندنی migration status/history روی هر چهار مقصد (App Preview، Store Preview، App Production، Store Production) با credentialهای مجاز و بدون افشای secret؛ Production فقط با دسترسی read-only.
+5. اطمینان از اینکه Cloudflare Preview و Production دو مجموعه binding و secret مستقل دارند و هیچ Preview URL یا credential در محیط Production مصرف نمی‌شود.
+6. اجرای migrationهای Production فقط پس از release approval، backup/PITR تأییدشده، rollback plan و پنجرهٔ نگهداری مصوب.
+7. تأیید health/smoke و دامنهٔ اصلی پس از deploy از `main`؛ تغییر DNS/route یا promotion بدون پذیرش نهایی ممنوع.
+
+**تصمیم نهایی:** دو شاخهٔ دائمی `main` و Integration موجود؛ دو دیتابیس مستقل Production برای App و Store؛ دو دیتابیس مستقل Preview برای App و Store. هیچ زیرساخت یا پروژهٔ دیتابیس موازی جدیدی صرفاً برای اصلاح نام‌گذاری ایجاد نمی‌شود. ابهام resource identity و ناهماهنگی Store Preview باید پیش از cutover با شواهد حل شود.
