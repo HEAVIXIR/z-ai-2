@@ -191,4 +191,21 @@ describe("listing attribute validation", () => {
     );
     expect(result).toMatchObject({ ok: false, error: "یکی از گزینه‌های چندانتخابی متعلق به این ویژگی نیست." });
   });
+
+  it("forces admin edits to use verified provenance", async () => {
+    const db = createDb();
+    const result = await validateListingAttributeValues(
+      db,
+      { categoryId: "leaf-1", modelId: null },
+      [{ attributeId: "attr-1", optionId: "option-1", sourceType: "SELLER_INPUT" }],
+      true,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.values[0]).toMatchObject({
+      sourceType: "ADMIN_VERIFIED",
+      verifiedBy: "admin",
+    });
+    expect(result.values[0].verifiedAt).toBeInstanceOf(Date);
+  });
 });
