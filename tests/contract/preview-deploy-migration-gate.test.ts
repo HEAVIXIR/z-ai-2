@@ -28,4 +28,16 @@ describe("protected Preview migration deployment gate", () => {
       workflow.indexOf("Deploy canonical Preview Worker only"),
     );
   });
+
+  it("uses the owner-selected canonical branch and supports the controlled Main cutover", () => {
+    const workflow = read(".github/workflows/heavix-canonical-preview-deploy.yml");
+    expect(workflow).toContain("vars.HEAVIX_CANONICAL_BRANCH");
+    expect(workflow).toContain("CANONICAL_BRANCH");
+    expect(workflow).toContain("integration/preview-readiness-workerd-2026-11-15|main");
+    expect(workflow).toContain('test "$base_ref" = "$CANONICAL_BRANCH"');
+    expect(workflow).toContain('test "${GITHUB_REF_NAME}" = "$CANONICAL_BRANCH"');
+    expect(workflow).toContain("git/matching-refs/heads/$CANONICAL_BRANCH");
+    expect(workflow).not.toContain('github.ref == \'refs/heads/integration/preview-readiness-workerd-2026-11-15\'');
+  });
+
 });
