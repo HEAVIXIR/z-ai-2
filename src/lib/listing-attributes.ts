@@ -14,7 +14,7 @@ export type NormalizedListingAttributeValue = {
 };
 
 export type ListingAttributeValidation =
-  | { ok: true; values: NormalizedListingAttributeValue[] }
+  | { ok: true; values: NormalizedListingAttributeValue[]; allowedAttributeIds: string[] }
   | { ok: false; error: string };
 
 /**
@@ -124,7 +124,7 @@ export async function validateListingAttributeValues(
         value.booleanValue,
         value.dateValue,
         value.optionId,
-      ].some((item) => item !== undefined && item !== null && item !== "");
+      ].some((item) => item !== undefined && item !== null && (typeof item !== "string" || item.trim() !== ""));
     });
     if (missingRequired.length > 0) {
       const definitions = await db.attributeDefinition.findMany({
@@ -140,7 +140,7 @@ export async function validateListingAttributeValues(
     }
   }
 
-  if (incoming.length === 0) return { ok: true, values: [] };
+  if (incoming.length === 0) return { ok: true, values: [], allowedAttributeIds: [...allowedAttributeIds] };
   const outOfScope = attrIds.filter((attributeId) => !allowedAttributeIds.has(attributeId));
   if (outOfScope.length > 0) {
     return { ok: false, error: "یکی از ویژگی‌ها به دسته‌بندی یا مدل این آگهی متصل نیست." };
@@ -176,15 +176,16 @@ export async function validateListingAttributeValues(
     }
     if (attribute.type === "MULTI_SELECT" && value.textValue != null && value.textValue !== "") {
       const selectedOptions = String(value.textValue).split(",").filter(Boolean);
-      if (selectedOptions.some((optionId) => !optionIds.has(optionId))) {
+      if (new Set(selectedOptions).size !== selectedOptions.length || selectedOptions.some((optionId) => !optionIds.has(optionId))) {
         return { ok: false, error: "یکی از گزینه‌های چندانتخابی متعلق به این ویژگی نیست." };
       }
     }
 
+    const numberRaw = typeof value.numberValue === "string" ? value.numberValue.trim() : value.numberValue;
     const numberValue =
-      value.numberValue === undefined || value.numberValue === null || value.numberValue === ""
+      numberRaw === undefined || numberRaw === null || numberRaw === ""
         ? null
-        : Number(value.numberValue);
+        : Number(numberRaw);
     if (numberValue !== null && !Number.isFinite(numberValue)) {
       return { ok: false, error: "مقدار عددی ویژگی معتبر نیست." };
     }
@@ -214,7 +215,9 @@ export async function validateListingAttributeValues(
       return { ok: false, error: "مقدار بله/خیر ویژگی معتبر نیست." };
     }
 
-    const hasText = value.textValue !== undefined && value.textValue !== null && value.textValue !== "";
+    const hasText = typeof value.textValue === "string"
+      ? value.textValue.trim().length > 0
+      : value.textValue !== undefined && value.textValue !== null && value.textValue !== "";
     const hasNumber = numberValue !== null;
     const hasBoolean = value.booleanValue !== undefined && value.booleanValue !== null;
     const hasDate = dateValue !== null;
@@ -226,7 +229,8 @@ export async function validateListingAttributeValues(
       (hasDate && !allowed.includes("date")) ||
       (hasOption && !allowed.includes("option"));
 
-    switch (attribute.type) {
+    if (hasText || hasNumber || hasBoolean || hasDate || hasOption) {
+      switch (attribute.type) {
       case "BOOLEAN":
         if (!hasBoolean || incompatible(["boolean"])) {
           return { ok: false, error: "مقدار بله/خیر ویژگی با نوع آن سازگار نیست." };
@@ -290,11 +294,12 @@ export async function validateListingAttributeValues(
         if (!hasText || incompatible(["text"])) {
           return { ok: false, error: "مقدار متنی ویژگی با نوع آن سازگار نیست." };
         }
+      }
     }
 
     normalized.push({
       attributeId,
-      textValue: value.textValue === undefined || value.textValue === null ? null : String(value.textValue),
+      textValue: value.textValue === undefined || value.textValue === null || (typeof value.textValue === "string" && value.textValue.trim() === "") ? null : String(value.textValue),
       numberValue,
       booleanValue:
         value.booleanValue === undefined || value.booleanValue === null
@@ -316,5 +321,5 @@ export async function validateListingAttributeValues(
     });
   }
 
-  return { ok: true, values: normalized };
+  return { ok: true, values: normalized, allowedAttributeIds: [...allowedAttributeIds] };
 }
