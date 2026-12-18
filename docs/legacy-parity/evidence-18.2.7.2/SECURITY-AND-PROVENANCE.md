@@ -58,3 +58,7 @@ To independently verify:
 7. Compare the 844 computed hashes against the 844 non-self-referencing entries
 
 This method is fully independent of the manifest's own hash.
+
+## Later inventory qualification — 2026-12-18
+
+This historical extraction scan is not current archive clearance. PR #740's later read-only scan of 13 archives / 2,751 entries found 34 redacted candidates (17 credential-pattern candidates, 13 sensitive-path candidates, and 4 nested archives). Those candidates are not confirmed live credentials, but they require manual disposition. Use `docs/ops/LEGACY-ARCHIVE-INVENTORY-2026-12-18.md` as the current inventory evidence; do not rely on the older “none found” statement as a present-day security conclusion.
