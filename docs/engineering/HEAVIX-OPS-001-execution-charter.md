@@ -1076,7 +1076,7 @@ ORDER BY o."createdAt" ASC;
 
 ### 26.7 snapshot اجرایی پس از ممیزی تاریخی Production — 2026-12-18
 
-- نسخهٔ این سند 2.3 است. آخرین commit سند در این مرحله پس از ثبت شواهد legacy برابر `fc154db83006a9a5a0c19ab53f5f5b59c0a1538e` است.
+- نسخهٔ این سند 2.3 است. commit `fc154db83006a9a5a0c19ab53f5f5b59c0a1538e` شواهد اسکریپت legacy را به سند افزود؛ اصلاحیه‌های بعدی در همین شاخه ادامه یافته‌اند.
 - **Production:** شواهد ADR-001، PR #33 و legacy runtime-build script در §26.3 ثبت شدند. Production مقصد خالی انتشار نهایی باقی می‌ماند؛ هیچ read-only financial reconciliation، seed، migration، deploy یا انتقال Preview data به Production انجام نشده و لازم هم نیست تا cutover مصوب.
 - **PR #725:** head فعلی `fc154db83006a9a5a0c19ab53f5f5b59c0a1538e` است. مقایسه با code head تأییدشدهٔ `74de2d77cd2efb326386e152b83ff3832b0597ff` نشان می‌دهد تنها فایل تغییرکرده `docs/engineering/HEAVIX-OPS-001-execution-charter.md` است؛ هیچ کد اجرایی عوض نشده است. CI run `50273237187` روی code head مذکور تمام jobهای اجرایی را PASS کرده؛ paired Preview migration diagnostics و legacy archive inventory همچنان SKIPPED/manual هستند. PR آمادهٔ review انسانی است و ادغام نشده.
 - **PR #727:** exact-head `22a11c228aa0c13a0182e5a7af28de7c242450ba` در run `50275087324` تمام jobهای اجرایی (verify، phase-tests، audit-transaction، TLS، Cloudflare compatibility، Workerd smoke و Docker build) را PASS کرد. دو gate عمومی Preview/archive به‌صورت SKIPPED باقی ماندند. PR از Draft خارج و Ready for Review شد؛ review انسانی هنوز ثبت نشده.
@@ -1086,3 +1086,10 @@ ORDER BY o."createdAt" ASC;
 - **PR #728:** همچنان Draft؛ archive/restore certification هنوز انجام نشده و نباید merge شود.
 - **PR #340:** همچنان dirty و غیرقابل merge؛ همگام‌سازی Main فقط پس از تکمیل توالی #725، #730 و #726 انجام می‌شود.
 - در این snapshot هیچ PR ادغام نشده، هیچ branch ref تغییر نکرده، هیچ deployment، database migration، seed، production write یا secret transfer اجرا نشده است.
+
+
+### 26.8 تکمیل ممیزی و اصلاح دامنهٔ بلوکهٔ مالی — 2026-12-18
+
+- بررسی تکمیلی سند نشان داد بند تاریخی §25.14 دربارهٔ نیاز به اتصال read-only به Main/Store ممکن است با مقصد Production اشتباه گرفته شود. در این نسخه تصریح شد که آن بند فقط به مبالغ احتمالی ledger عملیاتی/Preview مربوط است و هیچ الزام اتصال یا reconciliation برای Production خالی ایجاد نمی‌کند.
+- وضعیت PR #727 پس از اجرای run `50275087324` به Ready for Review تغییر کرد؛ همهٔ jobهای اجرایی PASS شدند. PR #737 پس از تأیید هم‌پوشانی کامل و انتقال assertionهای یکتا به #727، بدون merge و با حفظ branch بسته شد.
+- آخرین تغییرات این مرحله فقط مستندات OPS-001 و وضعیت PRها بوده‌اند؛ runtime code، دیتابیس‌ها، migrationها، seedها، secretها و محیط Production تغییر نکرده‌اند.
