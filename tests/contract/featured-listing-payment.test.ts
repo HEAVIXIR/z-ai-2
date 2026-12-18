@@ -180,7 +180,8 @@ describe("featured listing payment routes", () => {
     expect(gatewayCreate).toContain('process.env.HEAVIX_E2E === "1" && process.env.NODE_ENV !== "production"');
     expect(gatewayCreate).toContain("zarinpalSandboxAllowed");
     const zarinpalAdapter = read("src/lib/store-zarinpal.ts");
-    expect(zarinpalAdapter).toContain('process.env.HEAVIX_E2E === "1" && process.env.NODE_ENV !== "production"');
+    expect(zarinpalAdapter).toContain('process.env.NODE_ENV !== "production" || process.env.HEAVIX_ENV !== "production"');
+    expect(zarinpalAdapter).toContain("Preview, CI, local development, staging");
     expect(zarinpalAdapter).toContain('return { merchantId: "", enabled: false }');
     expect(gatewayCreate).toContain("providerReference: gateway.authority");
   });

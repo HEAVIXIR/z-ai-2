@@ -12,7 +12,8 @@ describe("Store payment gateway production fail-closed contract", () => {
     expect(source).toContain("merchantConfiguration()");
     expect(source).toContain("decryptPaymentSecret");
     expect(source).toContain('process.env.NODE_ENV !== "production"');
-    expect(source).toContain('process.env.HEAVIX_ENV === "preview"');
+    expect(source).toContain('process.env.HEAVIX_ENV !== "production"');
+    expect(source).toContain("Preview, CI, local development, staging");
     expect(source).toContain("if (!enabled && !sandbox) throw new Error");
   });
 
