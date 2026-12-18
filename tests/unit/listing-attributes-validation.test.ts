@@ -128,13 +128,67 @@ describe("listing attribute validation", () => {
       false,
       true,
     );
-    expect(result).toEqual({ ok: true, values: [] });
+    expect(result).toMatchObject({ ok: true, values: [] });
+    if (result.ok) expect(result.allowedAttributeIds).toContain("attr-1");
   });
 
   it("returns an empty normalized payload without querying the catalog when no scope exists", async () => {
     const db = createDb();
     const result = await validateListingAttributeValues(db, {}, [], false);
-    expect(result).toEqual({ ok: true, values: [] });
+    expect(result).toMatchObject({ ok: true, values: [] });
     expect(db.attributeDefinition.findMany).not.toHaveBeenCalled();
+  });
+
+  it("accepts explicit nulls so an edit can clear a previously stored typed value", async () => {
+    const db = createDb();
+    const result = await validateListingAttributeValues(
+      db,
+      { categoryId: "leaf-1", modelId: null },
+      [{ attributeId: "attr-1", optionId: null, textValue: null }],
+      false,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.values[0]).toMatchObject({
+      attributeId: "attr-1",
+      optionId: null,
+      textValue: null,
+      numberValue: null,
+      booleanValue: null,
+      dateValue: null,
+    });
+    expect(result.allowedAttributeIds).toEqual(["attr-1"]);
+  });
+
+  it("treats whitespace-only required values as missing", async () => {
+    const db = createDb();
+    db.categoryAttribute.findMany.mockResolvedValue([
+      { categoryId: "leaf-1", attributeId: "attr-1", required: true },
+    ]);
+    const result = await validateListingAttributeValues(
+      db,
+      { categoryId: "leaf-1" },
+      [{ attributeId: "attr-1", textValue: " " }],
+      false,
+      true,
+    );
+    expect(result).toMatchObject({ ok: false, error: "لطفاً این مشخصات الزامی را تکمیل کنید: وزن عملیاتی" });
+  });
+
+  it("rejects duplicate option IDs in multi-select values", async () => {
+    const db = createDb();
+    db.attributeDefinition.findMany.mockResolvedValue([{
+      id: "attr-1",
+      name: "Equipment type",
+      type: "MULTI_SELECT",
+      options: [{ id: "option-1" }, { id: "option-2" }],
+    }]);
+    const result = await validateListingAttributeValues(
+      db,
+      { categoryId: "leaf-1", modelId: null },
+      [{ attributeId: "attr-1", textValue: "option-1,option-1" }],
+      false,
+    );
+    expect(result).toMatchObject({ ok: false, error: "یکی از گزینه‌های چندانتخابی متعلق به این ویژگی نیست." });
   });
 });
