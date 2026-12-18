@@ -1398,3 +1398,15 @@ HEAVIX دو bounded context عملیاتی دارد و در Production باید 
 4. فقط پس از بستن این Gate، اجرای Migration جدید payment-intent uniqueness در Preview و سپس تست‌های واقعی PostgreSQL مجاز خواهد بود.
 
 این یافته‌ها **ماندهٔ مالی نیستند**؛ اما مانع بستن Gate یکپارچگی Schema و ادغام نهایی به Main هستند. Job مربوط به `Preview read-only paired migration diagnostics` در CI شاخهٔ candidate به‌صورت `skipped` گزارش شده و نباید PASS تلقی شود.
+
+
+### تکمیل شواهد Schema برای Migrationهای غایب
+
+بررسی دقیق‌تر markerها در App Preview این جزئیات را تأیید کرد:
+- آثار Schema مربوط به `20261207130000_sell7_dynamic_attributes_listing_link` حاضرند: هر دو ستون `attributeValues` و `listingId)، ایندکس `SellIn7DaysApplication_listingId_idx` و FK متناظر موجودند؛ اما رکورد Migration در `_prisma_migrations` وجود ندارد.
+- آثار Schema و دادهٔ مربوط به quota نیز حاضرند: `Listing.featuredSource`، هر دو ایندکس `ListingQuotaUsage`، ستون‌های quota و مقادیر plan موجودند؛ اما رکوردهای `20261208190000_monthly_listing_quotas_and_featured_expiry` و `20261210120000_add_listing_quota_runtime_schema` در تاریخچه نیستند.
+- مقادیر فعلی کاتالوگ طرح‌ها: BASIC با قیمت صفر، PRO با قیمت ۵۰۰٬۰۰۰ و PREMIUM با قیمت ۱٬۰۰۰٬۰۰۰؛ همه با واحد ذخیره‌شدهٔ `IRT`. سهمیهٔ آگهی عادی ۲/۲/۴ و اعتبار ویژه ۰/۴/۸ است. این‌ها فقط مقادیر کاتالوگ و entitlement هستند و هیچ‌کدام خرید، پرداخت یا وصول وجه محسوب نمی‌شوند.
+- markerهای `mediaAssetIds` و `SellIn7DaysUploadGrant`، `HomepageLayoutSettings)، `Auction.visibility)، `Auction.sealedBids) و `AuctionInvite) همچنان غایب‌اند؛ بنابراین Migrationهای مربوط به آن‌ها هنوز اثر Schema مورد انتظار را ایجاد نکرده‌اند.
+- دو ایندکس `Payment_one_pending_subscription_per_user` و `Payment_one_pending_featured_per_listing` هنوز وجود ندارند. جدول `Payment` صفر ردیف دارد و هیچ duplicate pending intent مشاهده نشده؛ Migration مربوط به این دو ایندکس هنوز اجرا نشده است.
+
+**تصمیم ایمنی:** Migrationهای غایبِ دارای آثار Schema موجود (به‌خصوص 20261207130000 و 20261208190000) نباید دوباره اجرا شوند؛ اجرای دوبارهٔ SQL غیر-idempotent ممکن است به خطای duplicate column/table/index منجر شود. ابتدا باید DDL کامل و مقادیر DML با فایل Migration تطبیق داده شوند، سپس فقط با تصمیم مستند دربارهٔ `migrate resolve` یا repair ادامه داده شود. هیچ‌یک از این عملیات در ممیزی فعلی انجام نشده است.
