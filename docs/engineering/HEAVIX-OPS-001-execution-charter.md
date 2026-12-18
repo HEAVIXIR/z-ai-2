@@ -1072,3 +1072,17 @@ ORDER BY o."createdAt" ASC;
 - بررسی workspace متصل‌شده در Prisma فقط همان workspace را توصیف می‌کند و وجود/عدم وجود تمام resourceهای خارج از آن را ثابت نمی‌کند. جست‌وجوی مخزن نیز نام دقیق resourceهای Production را پیدا نکرد؛ تاریخ ساخت و provider واقعی آن‌ها خارج از Git ثبت شده است.
 - اصلاح مهم نسبت به snapshot قبلی: Production طبق شواهد تاریخی و توضیح مالک، مقصد خالی انتشار نهایی است؛ بنابراین اتصال read-only و reconciliation مالی Production دیگر gate یا blocker نیست. اگر نیاز به حسابرسی مبلغ جاری باشد، آن کار فقط روی ledgerهای فعال Preview و صورت‌حساب درگاه/بانک انجام می‌شود؛ هیچ مبلغی از دیتابیس مقصد Production استنتاج نمی‌شود.
 - آخرین سند یگانه همچنان همین مسیر است: `docs/engineering/HEAVIX-OPS-001-execution-charter.md`. PR #725 head جدید، محل فعلی نسخهٔ 2.2 است؛ پس از پذیرش #725 این فایل به Integration و سپس از طریق PR #340 به Main منتقل خواهد شد.
+
+
+### 26.7 snapshot اجرایی پس از ممیزی تاریخی Production — 2026-12-18
+
+- نسخهٔ این سند 2.3 است. آخرین commit سند در این مرحله پس از ثبت شواهد legacy برابر `fc154db83006a9a5a0c19ab53f5f5b59c0a1538e` است.
+- **Production:** شواهد ADR-001، PR #33 و legacy runtime-build script در §26.3 ثبت شدند. Production مقصد خالی انتشار نهایی باقی می‌ماند؛ هیچ read-only financial reconciliation، seed، migration، deploy یا انتقال Preview data به Production انجام نشده و لازم هم نیست تا cutover مصوب.
+- **PR #725:** head فعلی `fc154db83006a9a5a0c19ab53f5f5b59c0a1538e` است. مقایسه با code head تأییدشدهٔ `74de2d77cd2efb326386e152b83ff3832b0597ff` نشان می‌دهد تنها فایل تغییرکرده `docs/engineering/HEAVIX-OPS-001-execution-charter.md` است؛ هیچ کد اجرایی عوض نشده است. CI run `50273237187` روی code head مذکور تمام jobهای اجرایی را PASS کرده؛ paired Preview migration diagnostics و legacy archive inventory همچنان SKIPPED/manual هستند. PR آمادهٔ review انسانی است و ادغام نشده.
+- **PR #727:** exact-head `22a11c228aa0c13a0182e5a7af28de7c242450ba` در run `50275087324` تمام jobهای اجرایی (verify، phase-tests، audit-transaction، TLS، Cloudflare compatibility، Workerd smoke و Docker build) را PASS کرد. دو gate عمومی Preview/archive به‌صورت SKIPPED باقی ماندند. PR از Draft خارج و Ready for Review شد؛ review انسانی هنوز ثبت نشده.
+- **PR #737:** پس از تأیید اینکه 9 فایل آن در #727 حضور دارند و تست‌های منحصربه‌فرد public/admin و response-envelope به #727 منتقل شده‌اند، به‌عنوان superseded بسته شد. branch حفظ شده و هیچ کدی merge یا حذف نشد.
+- **PR #730:** Ready for Review؛ run `50271667460` تمام jobهای اجرایی را PASS کرده است. پس از ادغام #725 باید روی Integration جدید rebase و exact-head CI مجدداً اجرا شود.
+- **PR #726:** Ready for Review؛ برای حفظ ancestry Main در طرح همگام‌سازی نگه داشته شده است. هنوز نباید قبل از #725 و بازبینی انسانی ادغام شود.
+- **PR #728:** همچنان Draft؛ archive/restore certification هنوز انجام نشده و نباید merge شود.
+- **PR #340:** همچنان dirty و غیرقابل merge؛ همگام‌سازی Main فقط پس از تکمیل توالی #725، #730 و #726 انجام می‌شود.
+- در این snapshot هیچ PR ادغام نشده، هیچ branch ref تغییر نکرده، هیچ deployment، database migration، seed، production write یا secret transfer اجرا نشده است.
