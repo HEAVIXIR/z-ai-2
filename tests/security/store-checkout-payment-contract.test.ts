@@ -29,6 +29,9 @@ describe("store checkout and manual-payment concurrency contracts", () => {
     expect(route).toMatch(/where: \{ listingId: id, id: \{ in: ids \} \}/);
     expect(imageMutations).toMatch(/where: \{ listingId, id: \{ in: referencedIds \} \}/);
     expect(imageMutations).toContain("referencedIds.some");
+    expect(imageMutations).toContain("finalCount > 10");
+    expect(route).toContain("Reject conflicting operations before any external B2 cleanup.");
+    expect(route.indexOf("deleteListingMediaAssets")).toBeLessThan(route.indexOf("await mutateListingImages(db, id"));
     expect(route).toMatch(/asset\.uploadedBy !== auth\.userId/);
     expect(route).toMatch(/attachAsset\(asset\.id, "Listing", id, auth\.userId\)/);
     expect(route.indexOf("Validate every requested image mutation")).toBeLessThan(route.indexOf("await db.listing.update"));
