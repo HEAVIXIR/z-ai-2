@@ -251,14 +251,14 @@ const DEVICE_CATEGORY_SLUGS: Record<string, string[]> = {
   "Backhoe Loader": ["backhoe-loader"],
   Bulldozer: ["bulldozer"],
   "Motor Grader": ["motor-grader", "grader"],
-  Crane: ["mobile-crane"],
+  Crane: [],
   Forklift: ["forklift"],
   "Reach Truck": ["reach-truck"],
-  Stackers: ["stacker", "stackers"],
+  Stackers: ["stackers", "stacker"],
   "Mining Dump Truck": ["dump-truck", "mining-dump-truck"],
   "Rigid Dump Truck": ["rigid-mining-truck"],
   "Articulated Dump Truck": ["articulated-mining-truck"],
-  "Drilling Machine": ["drill-rig", "drilling"],
+  "Drilling Machine": [],
   // Generic crusher fields are shared across every crusher subtype, not just jaw crushers.
   Crusher: [],
   "Screening Machine": ["screen"],
@@ -268,7 +268,7 @@ const DEVICE_CATEGORY_SLUGS: Record<string, string[]> = {
   // Stabilizer and Cold Milling Machine intentionally use exact nameEn fallback;
   // their broad road-construction parents must not receive device-specific fields.
   "Batching Plant": ["batching-plant"],
-  "Concrete Mixer": ["concrete-mixer", "transit-mixer"],
+  "Concrete Mixer": [],
   "Concrete Pump": ["concrete-pump"],
   Generators: ["generator", "generators"],
   Compressors: ["compressor", "compressors"],
@@ -281,11 +281,16 @@ const DEVICE_CATEGORY_SLUGS: Record<string, string[]> = {
 // Keeping these links on leaves avoids exposing crusher-only fields on screens,
 // conveyors, feeders, or other equipment in the broader crushing-processing group.
 const DEVICE_CATEGORY_GROUP_SLUGS: Record<string, string[]> = {
+  Crane: ["cranes-lifting"],
+  "Drilling Machine": ["drilling", "mining-drilling"],
+  "Concrete Mixer": ["concrete-mixer", "transit-mixer"],
   Crusher: [
     "jaw-crusher",
     "cone-crusher",
     "impact-crusher",
     "cubiti-crusher",
+    "cubic-crusher",
+    "mobile-mining-crusher",
     "hammer-crusher",
     "gyratory-crusher",
     "roll-crusher",
