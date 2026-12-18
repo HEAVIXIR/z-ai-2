@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { checkCsrf } from "@/lib/csrf";
 import { requirePermission } from "@/lib/authorization";
+import { readBoundedJsonObject } from "@/lib/http/bounded-json";
 import {
   listMovements,
   adjustStock,
@@ -29,10 +30,9 @@ function toErrorResponse(e: unknown) {
       { status: e.status },
     );
   }
-  const err = e as Error;
-  console.error("[store/inventory] error:", err);
+  console.error("[store/inventory] operation failed");
   return NextResponse.json(
-    { success: false, error: err?.message ?? "Internal error" },
+    { success: false, error: "خطای داخلی سرور" },
     { status: 500 },
   );
 }
@@ -79,25 +79,36 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Forbidden: requires inventory.manage" }, { status: 403 });
   }
   try {
-    const body = await req.json();
-    const { partId, type, quantity, reason, reference, warehouseId } = body;
-    if (typeof warehouseId !== "string" || !warehouseId.trim()) {
-      return NextResponse.json(
-        { success: false, error: "برای ثبت حرکت موجودی، انتخاب صریح انبار الزامی است" },
-        { status: 400 },
-      );
+    const parsed = await readBoundedJsonObject(req, 8 * 1024);
+    if (!parsed.ok) {
+      return NextResponse.json({ success: false, error: parsed.error }, { status: parsed.status });
+    }
+    const input = parsed.value;
+    const allowedFields = new Set(["partId", "type", "quantity", "reason", "reference", "warehouseId"]);
+    const { partId, type, quantity, reason, reference, warehouseId } = input;
+    const qty = typeof quantity === "number" ? quantity : Number.NaN;
+    if (
+      Object.keys(input).some((key) => !allowedFields.has(key)) ||
+      typeof partId !== "string" || !partId.trim() || partId.length > 128 ||
+      typeof type !== "string" || !type.trim() ||
+      typeof warehouseId !== "string" || !warehouseId.trim() || warehouseId.length > 128 ||
+      !Number.isSafeInteger(qty) || qty === 0 ||
+      (reason !== undefined && reason !== null && (typeof reason !== "string" || reason.length > 500)) ||
+      (reference !== undefined && reference !== null && (typeof reference !== "string" || reference.length > 120))
+    ) {
+      return NextResponse.json({ success: false, error: "اطلاعات حرکت موجودی نامعتبر است" }, { status: 400 });
     }
     const result = await adjustStock(
-      partId,
-      warehouseId,
-      quantity,
-      type,
-      reason,
-      reference,
+      partId.trim(),
+      warehouseId.trim(),
+      qty,
+      type.trim(),
+      typeof reason === "string" ? reason.trim() : reason as null | undefined,
+      typeof reference === "string" ? reference.trim() : reference as null | undefined,
       user.id,
     );
     return NextResponse.json({ success: true, data: result });
-  } catch (e: any) {
+  } catch (e: unknown) {
     return toErrorResponse(e);
   }
 }
