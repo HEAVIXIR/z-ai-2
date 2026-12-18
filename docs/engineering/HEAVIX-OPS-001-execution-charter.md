@@ -1156,7 +1156,12 @@ ORDER BY o."createdAt" ASC;
 - پروژهٔ `heavix-store-preview` نیز branch با نام `main` و role برابر production دارد؛ resource قابل‌مشاهدهٔ آن همچنان با نام `heavix-store-preview` فهرست شده است. این branch از نظر Prisma نقش production دارد، اما نام پروژه با نقش واقعی آن ناسازگار است و نباید صرفاً از روی نام آن نتیجه‌گیری کرد.
 - پروژهٔ `heavix-app-preview` نیز branch `main` با role برابر production و branch متناظر با Integration با role برابر preview دارد؛ این پروژه در کنار پروژهٔ مستقل `heavix-production` وجود دارد و نقش branch `main` آن به‌تنهایی تعیین نمی‌کند کدام resource باید به Cloudflare Production متصل شود.
 - بنابراین دو مقصد منطقی Production باید مستقل بمانند (App و Store)، اما اتصال نهایی هرکدام به Worker/دامنه فقط پس از تطبیق resource ID، branch ID، migration history و تنظیمات نام‌محور bindingها در runbook cutover مجاز است. **هیچ‌یک از وضعیت `ready`، نقش `production` یا نام پروژه به‌تنهایی خالی‌بودن/استفاده‌نشدن DB را اثبات نمی‌کند.**
-- هیچ SQL، شمارش جدول/ردیف، migration، seed، اتصال مستقیم، backup یا write روی هیچ branch از Prisma اجرا نشده است. Production همچنان خارج از دامنهٔ توسعه و دست‌نخورده باقی می‌ماند.
+- در پیگیری اجرایی 2026-12-18، فقط دو query تجمیعی و کاملاً read-only روی منابع Preview اجرا شد؛ هیچ business row، مقدار مالی، PII یا محتوای رکورد خوانده نشد و هیچ write/schema change/migration/seed/backup/connection-string mutation انجام نشد. نتایج:
+  - App Preview: پروژهٔ `heavix-app-preview` (`proj_ixevv7dtzykr8qbj3xdxpcbq`)، resource `heavix-app-preview` (`db_ew8d6duermpt125paxaqorr9`)، `current_database()=postgres`، 133 جدول کاربری، 16 migration ثبت‌شده؛ هر 16 مورد finished و بدون rollback/incomplete؛ آخرین `finished_at=2026-12-15T13:36:25Z`.
+  - Store Preview: پروژهٔ `heavix-store-preview` (`proj_ai0qym0x93siv4oeo11bkmuy`)، resource `heavix-store-preview` (`db_cmtgxfrfwxw5mi77020tcnc3`)، `current_database()=postgres`، 37 جدول کاربری، 3 migration ثبت‌شده؛ هر 3 مورد finished و بدون rollback/incomplete؛ آخرین `finished_at=2026-11-17T09:18:41Z`.
+  - این شمارش‌ها فقط وضعیت دو resource مشخص Preview را نشان می‌دهند؛ به‌تنهایی برابری schema با Git، کامل‌بودن داده، سلامت رفتار runtime یا وضعیت Production را اثبات نمی‌کنند. Production در این مرحله query نشده و دست‌نخورده مانده است.
+  - App project دارای branch دقیق canonical Integration با role=preview است؛ Store project هنوز branch متناظر canonical Integration ندارد و فقط `main` با role=production و دو preview branch آزمایشی دارد. بنابراین Store Preview هنوز از نظر branch topology با App Preview هم‌تراز نیست.
+  - هیچ bucket در فهرست Object Store متصل به workspace Prisma دیده نشد؛ این فقط نبود bucket در Prisma Object Store را ثابت می‌کند و دربارهٔ Backblaze B2 نتیجه‌ای نمی‌دهد.
 
 ### 27.5 اقدام بعدی با ترتیب و وابستگی روشن
 
