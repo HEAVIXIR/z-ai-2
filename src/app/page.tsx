@@ -219,26 +219,27 @@ const getCachedPublishedHomePageLayout = unstable_cache(
 export default async function HomePage() {
   // A published PageBuilder HOME version is an explicit opt-in override.
   // Keep the canonical, cached Integration homepage as the default/fallback.
+  let publishedHomeLayout: unknown = null;
   try {
-    const layout = await getCachedPublishedHomePageLayout();
-      const hasSections = Boolean(
-        layout && typeof layout === "object" &&
-        Array.isArray((layout as { sections?: unknown }).sections) &&
-        (layout as { sections: unknown[] }).sections.length > 0,
-      );
-      if (hasSections && validateLayout(layout).valid) {
-        return (
-          <>
-            <Header />
-            <main><PageRenderer layout={layout} userId={null} /></main>
-            <Footer />
-          </>
-        );
-      }
+    publishedHomeLayout = await getCachedPublishedHomePageLayout();
   } catch (error) {
     console.warn(
       "[homepage-page-builder-fallback]",
       error instanceof Error ? error.name : "UnknownError",
+    );
+  }
+  const hasPublishedSections = Boolean(
+    publishedHomeLayout && typeof publishedHomeLayout === "object" &&
+    Array.isArray((publishedHomeLayout as { sections?: unknown }).sections) &&
+    (publishedHomeLayout as { sections: unknown[] }).sections.length > 0,
+  );
+  if (hasPublishedSections && validateLayout(publishedHomeLayout).valid) {
+    return (
+      <>
+        <Header />
+        <main><PageRenderer layout={publishedHomeLayout} userId={null} /></main>
+        <Footer />
+      </>
     );
   }
 
