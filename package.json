@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "test:e2e": "playwright test",
     "test:e2e:browser": "playwright test",
     "test:security": "vitest run --config vitest.security.config.ts",
     "db:validate": "prisma validate",
@@ -63,7 +63,8 @@
     "typecheck:worker": "tsc --noEmit -p tsconfig.worker.json",
     "test:workerd": "bun scripts/run-prisma-workerd-proof.mjs",
     "test:preview-proof": "vitest run --config vitest.preview-proof.config.mjs",
-    "db:brands:crosswalk:dry-run": "tsx prisma/seed-brand-category-crosswalk.ts"
+    "db:brands:crosswalk:dry-run": "tsx prisma/seed-brand-category-crosswalk.ts",
+    "test:e2e:smoke": "vitest run --config vitest.e2e.config.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
