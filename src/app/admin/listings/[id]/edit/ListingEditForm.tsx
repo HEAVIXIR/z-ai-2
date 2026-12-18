@@ -625,11 +625,11 @@ export default function ListingEditForm({
       setSaving(false);
       return;
     }
-    if (categoryId !== initial.categoryId && categoryId) {
+    if ((categoryId !== initial.categoryId && categoryId) || (modelId !== initial.modelId && modelId)) {
       const errors = validateAttributeFields(attributeDefs, attributeValues);
       setAttributeErrors(errors);
       if (Object.keys(errors).length > 0) {
-        setError("لطفاً مشخصات فنی الزامی را تکمیل کنید.");
+        setError("لطفاً مشخصات فنی دسته‌بندی یا مدل جدید را تکمیل کنید.");
         setSaving(false);
         return;
       }
