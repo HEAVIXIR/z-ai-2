@@ -1,7 +1,8 @@
 'use client';
 import Link from 'next/link';
 export default function CategoryGridWidget({ props, data }: { props: Record<string, any>; data?: any }) {
-  const items = (data as Record<string, any>[]) || [];
+  const items = Array.isArray(data) ? (data as Record<string, any>[]) : [];
+  if (items.length === 0) return null;
   const cols = props.columns === '3' ? 'md:grid-cols-3' : 'md:grid-cols-4';
   return (
     <div>
