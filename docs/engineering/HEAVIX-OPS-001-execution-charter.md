@@ -1,8 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 1.0
+- نسخه: 2.5
 - تاریخ ثبت: 2026-12-16
+- آخرین بازنگری اجرایی: 2026-12-18 (تثبیت شاخهٔ توسعه/انتشار و تفکیک پایگاه‌داده‌های App و Store)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -20,14 +21,30 @@
 6. هیچ Production deploy، migration دیتابیس زنده یا تغییر Secret بدون مجوز صریح جداگانه انجام نمی‌شود.
 7. Build/Preview تکراری بدون تغییر معنی‌دار ممنوع است؛ سهمیهٔ Build باید کنترل شود.
 
+## 1.1 مرز قطعی زیرساخت و محیط‌های اجرا — تأیید مالک، 2026-12-18
+
+این بند اصلاح معماری و مرجع قطعی تمام تصمیم‌های اجرایی بعدی است:
+
+- **GitHub**: مخزن کد، تاریخچه، شاخه‌ها، Pull Requestها، CI و گردش‌کارهای کنترل‌شده.
+- **Cloudflare**: زیرساخت اجرای نهایی وب/PWA و Worker، مسیرهای شبکه و Preview/Production؛ مصرف Build باید مطابق سهمیه و با پرهیز از build تکراری کنترل شود.
+- **Prisma Postgres**: تنها زیرساخت پایگاه‌دادهٔ مدیریت‌شدهٔ پروژه؛ دیتابیس‌های Preview برای توسعه/تست و دیتابیس‌های Production به‌عنوان مقصد خالی انتشار نهایی.
+- **Backblaze B2**: زیرساخت ذخیره‌سازی فایل/رسانه و مقصد آرشیوهای مصوب.
+- **Vercel**: صرفاً میزبان موقت Preview در دورهٔ توسعه برای مقایسه/آزمایش و جلوگیری از مصرف بی‌مورد سهمیهٔ Build کلودفلر بوده است؛ زیرساخت Production یا وابستگی عملیاتی نهایی HEAVIX نیست و نباید در معماری نهایی، مسیر انتشار یا runbook عملیاتی به‌عنوان میزبان محصول منظور شود.
+- **هیچ زیرساخت عملیاتی دیگری وجود ندارد.** Docker، Compose، Caddy یا PostgreSQL محلی که در فایل‌های تاریخی/CI دیده می‌شوند، به‌خودی‌خود زیرساخت مستقر پروژه نیستند؛ فقط ابزار/آزمایش موقت یا طرح تاریخی‌اند، مگر آنکه مالک در آینده صریحاً تصمیم دیگری ثبت کند.
+- بنابراین هر اشارهٔ قدیمی به استقرار روی میزبان دیگر، سرور مستقل، Docker Compose/Caddy production یا انتقال میزبانی به Vercel، تصمیم اجرایی معتبر نیست و نباید مبنای ایجاد سرویس، هزینه یا تغییر معماری قرار گیرد.
+- مسیر هدف پس از پذیرش: GitHub → Cloudflare Worker/Pages (مطابق پیکربندی واقعی مخزن) + Prisma Postgres + Backblaze B2. Preview و Production در همان ارائه‌دهندگان اصلی، با منابع و secrets جداگانه مدیریت می‌شوند.
+- این اصلاحیه هیچ resource، secret، دیتابیس یا deploy را تغییر نمی‌دهد؛ صرفاً مرز معماری را قطعی و مستند می‌کند.
+
 ## 2. نقشهٔ شاخه‌ها و منبع حقیقت
 
-| شاخه | نقش | سیاست |
-|---|---|---|
-| integration/preview-readiness-workerd-2026-11-15 | منبع حقیقت توسعه | تنها مبنای feature/fix branch |
-| main | شاخهٔ انتشار پایدار/قدیمی | فقط پس از تثبیت Integration به‌روزرسانی می‌شود |
-| feature/fix/docs branches | تغییر محدود و قابل بازبینی | هر PR یک هدف روشن و یک شاخه |
-| شاخه‌های قدیمی/divergent | میراث یا منبع patch | ادغام مستقیم ممنوع؛ فقط transplant انتخابی |
+| شاخه | نقش دائمی | مقصد اجرا | سیاست |
+|---|---|---|---|
+| `main` | شاخهٔ انتشار Production | Cloudflare Production و دامنهٔ اصلی | تنها منبع انتشار عمومی؛ محافظت‌شده، فقط از طریق PR پذیرفته‌شده از Integration |
+| `integration/preview-readiness-workerd-2026-11-15` | شاخهٔ دائمی توسعه | Cloudflare Preview و دیتابیس‌های Preview | تنها شاخهٔ توسعهٔ روزمره؛ تغییرات هفتگی/ماهانه در این شاخه تجمیع می‌شوند |
+| `feature/*`, `fix/*`, `chore/*` | شاخه‌های کاری کوتاه‌عمر، در صورت نیاز | Preview branch isolation در صورت پشتیبانی | از Integration منشعب، یک هدف مستقل، پس از پذیرش ادغام و سپس حذف فقط با تأیید/رویهٔ نگهداری |
+| `audit/*`, `test/*`, `docs/*` قدیمی | شاخه‌های میراثی | بدون مقصد Production | منبع شواهد/patch؛ ادغام کلی ممنوع |
+
+جریان رسمی تغییر و انتشار: `feature/* → integration/preview-readiness-workerd-2026-11-15 → main → Cloudflare Production → دامنهٔ اصلی`. در اصلاحات کوچک، تغییر مستقیم روی Integration فقط وقتی مجاز است که کنترل دسترسی/حفاظت شاخه اجازه دهد و تغییر کوچک، مستقل و exact-SHA-tested باشد. Main هیچ‌گاه شاخهٔ توسعهٔ روزمره نیست.
 
 ### خط مبنای تاریخی در زمان ممیزی
 
@@ -535,6 +552,18 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 7. بعد از صفرشدن PRهای حل‌نشدهٔ Integration، exact-SHA CI و Preview نهایی، اختلاف Main/Integration و فایل‌های Electron/Mobile اختصاصی Main بررسی شود. Main sync فقط با تأیید صریح انجام می‌شود.
 
 
+## 14. الزام نمایش قیمت آگهی به تومان — 2026-12-17
+
+- مبلغ آگهی در فرم ثبت، پنل‌ها، جزئیات و کارت‌های عمومی HEAVIX برای کاربر با واحد **تومان** نمایش داده شود؛ برچسب واحد نباید مبهم یا صرفاً «ت» باشد.
+- در ورودی قیمت ثبت آگهی، عدد با ارقام فارسی و جداکنندهٔ سه‌رقمی نمایش داده شود؛ مقدار خام عددی بدون جداکننده در state/payload نگهداری شود تا ذخیره‌سازی و اعتبارسنجی تغییر نکند.
+- هم‌زمان با تایپ، زیر ورودی قیمت معادل کامل مبلغ به تومان و حروف فارسی نمایش داده شود؛ نمونه‌ها: ۱٬۰۰۰ ← «هزار تومان»، ۱۰٬۰۰۰ ← «ده هزار تومان».
+- کارت‌های آگهی صفحهٔ اصلی، Hero، Listing Explorer و ویجت Listing Grid باید مبلغ کامل را با گروه‌بندی سه‌رقمی و واحد صریح تومان نشان دهند؛ خلاصه‌سازی به «میلیون/میلیارد» یا نمایش کوتاه «ت» برای این سطوح پذیرفته نیست.
+- حالت‌های توافقی، تماس بگیرید و مزایده باید مطابق priceType حفظ شوند؛ مبلغ ساختگی یا صفر به‌عنوان قیمت قطعی نمایش داده نشود.
+- این الزام UI نباید مبلغ آگهی را در مسیر ثبت/ذخیره به ریال تبدیل کند. تبدیل تومان به ریال فقط در adapter درگاه و دقیقاً یک‌بار انجام می‌شود؛ قرارداد پرداخت در در adapter درگاه و مستقل از لایهٔ نمایش است.
+- داده‌های تاریخی با واحد نامشخص نباید خودکار ×۱۰ یا ÷۱۰ شوند. نمایش آن‌ها تا تعیین provenance باید fail-closed بماند.
+- پذیرش این قابلیت نیازمند تست واحد/قراردادی برای گروه‌بندی، تبدیل به حروف، انواع priceType و تست مرورگری فرم/کارت روی همان SHA در Preview است.
+
+
 ## 18. اصلاحیهٔ اجرایی 1.4 — معماری موشن Homepage، 2026-12-17
 
 - PR #706 روی Integration جاری، سه کارت Hero را در هر دو renderer کلاسیک و Cinematic با Holo/Glass کنترل‌شده، highlight موضعی pointer، edge sheen و عمق محدود پیاده می‌کند؛ لینک داخلی باید Next Link باشد.
@@ -568,3 +597,734 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 - Wallet PR #671 صرفاً spec است؛ wallet ledger، reward ledger، balance mutation و settlement عملیاتی وجود ندارد. هیچ‌گاه از آن به‌عنوان قابلیت تکمیل‌شده یاد نشود.
 - هیچ پرداخت واقعی، تغییر موجودی، refund، seed، migration، DB write، Preview یا Production deploy در این مرحله انجام نشده است. رسیدهای تست فقط روی DB/storage ایزوله CI/Preview مجازند.
 - Gate: CI exact-SHA + browser acceptance + Preview read-only/isolated acceptance؛ اجرای migration یا هر عملیات پولی واقعی نیازمند مجوز جداگانهٔ مالک است.
+
+
+## 21. اصلاحیهٔ اجرایی — موشن حرفه‌ای Homepage، 2026-12-17
+
+- دامنهٔ مجاز: ارتقای موشن سه کارت Hero و موشن ورود/تعامل سکشن‌های Homepage؛ بدون تغییر ساختار، متن، ترتیب، مسیرها، داده‌ها، Header، Footer یا منطق Marketplace.
+- سه کارت Hero از زبان بصری Holo/Glass صنعتی استفاده می‌کنند: انعکاس کنترل‌شده، edge highlight، عمق ظریف و تعامل Hover/Focus؛ بدون Glow اغراق‌آمیز یا حرکت دائمی سنگین.
+- سکشن‌ها presetهای Reveal متفاوت و غیرتکراری دارند؛ تنظیمات صریح Admin برای none/legacy و موشن‌های ذخیره‌شده اولویت دارند.
+- prefers-reduced-motion، fallback در نبود IntersectionObserver، SSR و نمایش محتوا پیش از hydration الزامی‌اند.
+- ticker برندها و FadeSlideUp فروش ویژه به‌عنوان موشن‌های موجود حفظ می‌شوند؛ هویت سکشن ثابت مورد اشارهٔ مالک هنوز با قطعیت مشخص نشده است.
+- دو مرجع تصویری/ویدئویی معرفی‌شده در فایل‌های قابل‌دسترسی این ممیزی نبودند؛ implementation مطابق spec مکتوب است و ادعای تطبیق دقیق با فایل‌های مفقود نمی‌کند.
+- هیچ وابستگی پولی، سرویس بیرونی یا کتابخانهٔ جدید اضافه نشده است.
+- Gate: CI کامل روی SHA دقیق و Preview همان SHA از مسیر GitHub Actions. هیچ Production deploy، migration یا تغییر دادهٔ زنده مجاز نیست.
+
+
+
+## 22. اصلاحیهٔ اجرایی 1.7 — سیاست تک‌شاخه‌ای اولیه، superseded در 2026-12-18
+
+این بند تاریخچهٔ تصمیم 2026-12-17 را حفظ می‌کند، اما از زمان تصویب §28 دیگر سیاست جاری نیست. ممنوعیت قبلی branch/PR جدید برای جلوگیری از پراکندگی موقت بود؛ این ممنوعیت اکنون با مدل دوشاخه‌ای دائمی و شاخه‌های کاری کوتاه‌عمر جایگزین شده است.
+
+- شاخهٔ توسعهٔ دائمی `integration/preview-readiness-workerd-2026-11-15` است.
+- شاخهٔ انتشار دائمی `main` است.
+- PRهای موجود و تاریخچهٔ آن‌ها طبق provenance حفظ می‌شوند؛ هیچ شاخه‌ای صرفاً به‌دلیل قدیمی‌بودن حذف یا ادغام نمی‌شود.
+- از این پس شاخهٔ کاری کوتاه‌عمر فقط برای یک تغییر مستقل و در صورت نیاز ساخته می‌شود؛ هرگز از Main منشعب نمی‌شود و پس از پذیرش/بسته‌شدن، طبق سیاست نگهداری مخزن تعیین تکلیف می‌شود.
+- حفاظت Main دور زده نمی‌شود. Integration نیز باید پیش از تثبیت مدل جدید، از نظر required checks و مجوز نوشتن بازبینی و در صورت امکان محافظت شود.
+- هر تغییر باید روی exact SHA تست شود؛ Preview فقط در نقاط معنی‌دار پذیرش اجرا می‌شود تا سهمیهٔ Build Cloudflare حفظ شود.
+- هیچ Production deploy، live migration/seed، تغییر Secret یا پرداخت واقعی بدون مجوز و runbook جداگانه انجام نمی‌شود.
+
+## 23. دفتر تطبیق PRها و منشأ تغییرات — 2026-12-17
+
+### بستهٔ تلفیقی جاری
+- PR #720 روی base دقیق Integration یعنی `36f874c8cc494dc5be8b1b7848f50239720318de` ساخته شده و head اولیهٔ آن `fb9f2333bc1fe336a2d23c202a7e8f693afcdac9` است.
+- بسته شامل 78 مسیر یکتا است و تمام مسیرهای تغییرکردهٔ هشت PR منبع #706، #707، #708، #709، #710، #711، #713 و #719 را پوشش می‌دهد.
+- CI، Cloudflare build proof و SALE browser acceptance روی SHA اولیهٔ بسته PASS شدند. Preview canonical و paired read-only diagnostics هنوز اجرا نشده‌اند؛ skipped معادل PASS نیست.
+- PRهای منبع فوق به‌عنوان `SUPERSEDED / CLOSED — NOT MERGED` بسته شده‌اند. شاخه‌های منبع حذف نشده‌اند و در صورت شکست بستهٔ تلفیقی قابل بازیابی‌اند.
+- PR #718 با 13 فایل تغییرکرده و 24 commit، `closed / not merged` است؛ تمام 13 مسیر آن در #711 و سپس #720 حضور دارند. PR #716 نیز جداگانه Merge نشده؛ اصلاحات fail-closed آن در مسیر #711 و بستهٔ #720 آمده‌اند.
+- #712 عمداً از #720 خارج است و در 2026-12-17 به‌صورت `CLOSED / NOT MERGED — SOURCE ONLY` تعیین تکلیف شد؛ CI و browser acceptance آن سبز بود، اما inventory فقط‌خواندنی password hash و اندازه‌گیری login CPU/session روی Cloudflare Preview هنوز اجرا نشده‌اند. بنابراین کد PBKDF2 وارد Integration نشده و branch منبع فقط برای provenance نگهداری می‌شود.
+
+### PRهای قدیمی تعیین تکلیف‌شده — CLOSED / NOT MERGED / source-only
+- #605: 9 فایل admin cache/action/export؛ 8 مسیر مستقل از #720 و تداخل در `src/lib/admin/action-engine.ts`. فقط پس از تطبیق روی Integration و تست رفتار cache قابل انتقال است.
+- #668: 24 فایل payment/quota قدیمی؛ شاخه با Integration متعارض است و CI قدیمی شکست داشته. مسیرهای آن نباید wholesale منتقل شوند؛ رفتار quota و featured purchase باید با قرارداد فعلی Integration و lifecycle اتمیک #711/#720 تطبیق داده شود.
+- #612: بخشی از pagination/header cache در #709/#720 جایگزین شده؛ فایل‌های native Step-2 fallback و page-filter باقی‌مانده فقط پس از تست مستقل قابل بررسی‌اند.
+- #439: مدیریت SubscriptionPlan در #710/#720 جایگزین شده؛ seller dashboard/CRM و AI gateway/agent و entitlements خارج از بسته‌اند و باید جداگانه از نظر RBAC، قرارداد API و وابستگی ZAI ممیزی شوند.
+- #376: بستهٔ قدیمی 53 فایلی و divergent؛ بخش auth آن در #712 به‌صورت انتخابی بازسازی شده است. seed، taxonomy، geospatial و workflowهای قدیمی به‌صورت wholesale وارد Integration نشوند؛ فقط نیازهای اثبات‌شده و سازگار جداگانه بررسی شوند.
+- #416: بستهٔ قدیمی bcrypt/auth به‌صورت انتخابی در #712 پوشش داده شده؛ PR بسته‌شده و Merge نشده است.
+
+- در پایان این ممیزی، PRهای #605، #668، #612، #439، #376 و #712 نیز با توضیح source-only بسته شدند؛ هیچ‌کدام Merge نشده‌اند و branchهایشان حذف نشده است. PR #720 تنها PR باز روی base canonical Integration است. تمام residualها در همین بخش ثبت شده‌اند تا پس از پذیرش #720 مستقیماً روی Integration و بدون ایجاد branch/PR جدید بررسی شوند.
+
+- بسته‌شدن هر PR source-only به معنی Merge یا حذف محتوای branch نیست. وضعیت قابلیت فقط وقتی `ACCEPTED IN INTEGRATION` است که commit آن در Integration و تست/Preview لازم ثبت شده باشد.
+
+
+## 24. اصلاحیهٔ اجرایی 1.8 — تطبیق تجربهٔ Banke Rasane با HEAVIX، 2026-12-17
+
+### 24.1 اصل انتقال تجربه
+- پاسخ مشاوره‌ای تیم Banke Rasane در تاریخ 2026-12-17 به‌عنوان منبع طراحی بررسی شد؛ انتقال مستقیم کد، مسیرها، دیتامدل رسانه‌ای یا وابستگی‌های آن پروژه مجاز نیست.
+- الگوهای قابل اقتباس عبارت‌اند از: Adapter مستقل برای هر منبع، استخراج ساختاریافته، provenance در سطح فیلد، کنترل SSRF، deduplication مبتنی بر index/hash، جداسازی Providerها، صف پردازش فایل‌های حجیم و guardrailهای صریح برای AI.
+- مدل داده و واژگان HEAVIX باید صنعتی باقی بماند؛ هیچ وابستگی به IMDb، OMDb، Wikipedia/TVmaze یا مفاهیم برنامه/نمایش وارد دامنهٔ ماشین‌آلات نشود.
+
+### 24.2 Source Adapter و استخراج لینک
+- ورودی فقط URLهای HTTP/HTTPS معتبر است. URL، hostname، IP حاصل از DNS، تمام redirectها و مقصد نهایی باید قبل از اتصال اعتبارسنجی شوند؛ loopback، private، link-local، multicast، reserved و metadata endpointها مسدود باشند. DNS rebinding، redirect به IP داخلی، پورت/پروتکل غیرمجاز و URLهای دارای credential رد شوند.
+- محدودیت‌های connect/read timeout، حداکثر redirect، اندازهٔ پاسخ، content-type و تعداد subrequest اجباری است. محتوای PDF/HTML بزرگ یا چندصفحه‌ای باید به Job غیرهمزمان محدود و قابل پایش تبدیل شود؛ درخواست HTTP کاربر نباید تا پایان پردازش سنگین باز بماند.
+- Adapterهای مستقل برای وب‌سایت رسمی سازنده، کاتالوگ PDF، دیتاشیت، آگهی فروش و پایگاه دادهٔ صنعتی طراحی شوند. رعایت robots.txt، شرایط استفاده و مجوز منبع الزامی است؛ CAPTCHA، احراز هویت، paywall یا کنترل ضدبات دور زده نشود.
+- خروجی همهٔ Adapterها به یک قرارداد canonical HEAVIX تبدیل شود؛ مقدار خام منبع حفظ شود و نرمال‌سازی/تبدیل واحد مقدار اصلی را از بین نبرد.
+- برای هر مقدار استخراج‌شده، provenance فیلدی ثبت شود: source URL، نوع منبع، adapter/version، زمان دریافت، مقدار خام، مقدار canonical، وضعیت اعتبارسنجی، evidence/snippet محدود و شناسهٔ Job. نبود داده باید null بماند؛ منبع فروشنده نباید به‌عنوان مشخصات رسمی سازنده برچسب بخورد.
+- تطبیق Brand/Model با canonical catalog و aliasها انجام شود؛ شباهت عنوان به‌تنهایی مجوز ادغام دو موجودیت نیست. جست‌وجوی تکراری باید با normalized key، index و unique constraint مناسب مقیاس PostgreSQL انجام شود، نه full-table scan. برای فایل/تصویر تکراری، SHA-256 پس از دریافت امن و محدودشده ثبت شود.
+
+### 24.3 قرارداد استخراج متنی Llama
+- مدل متنی فقط از طریق AI Gateway و Policy/Quota/Budget/RBAC موجود فراخوانی شود؛ endpoint موازی یا دور زدن AI policy ایجاد نشود.
+- وظیفهٔ استخراج باید JSON مطابق schema نسخه‌دار تولید کند؛ حداقل فیلدهای دامنه شامل brand، model، series، machine_category، manufacture_year، engine_power، operating_weight، dimensions، fuel_type، condition و source_evidence است. فیلدهای فاقد شواهد null هستند؛ مدل حق حدس‌زدن مشخصات فنی را ندارد.
+- نام برند/مدل ابتدا از متن منبع استخراج و سپس با Global Industrial Brand/Model Catalog تطبیق داده شود. تبدیل واحدها باید صریح، آزمون‌پذیر و همراه با مقدار/واحد اصلی باشد.
+- شناسه‌های پیشنهادی Banke Rasane یعنی `@cf/meta/llama-3.3-70b-instruct-fp8-fast` و `@cf/moondream/moondream3.1-9B-A2B` صرفاً candidate برای ارزیابی‌اند؛ فعال‌سازی آن‌ها منوط به تأیید موجودبودن مدل در حساب/Binding، سازگاری runtime، آزمون کیفیت فارسی، اندازه‌گیری latency/CPU و کنترل سهمیهٔ واقعی است. رایگان یا نامحدود بودن فرض نشود و هیچ Provider پولی بدون تأیید مالک فعال نشود.
+
+### 24.4 تحلیل تصویر با Moondream یا Provider جایگزین
+- خروجی بینایی برای هر ویژگی یکی از سه وضعیت را مشخص کند: observed (مستقیماً قابل مشاهده)، inferred (استنباط محدود همراه دلیل)، unknown (غیرقابل تشخیص).
+- هر ویژگی تصویری باید evidence و confidence خام مدل را نگه دارد؛ confidence بدون کالیبراسیون و آزمون مستقل، احتمال واقعی صحت تلقی نشود.
+- از تصویر به‌تنهایی مدل دقیق، سال تولید، توان موتور، ساعات کارکرد یا مشخصات پنهان تعیین نشود. کنترل اندازه، نوع، تعداد و حجم تصاویر پیش از ارسال الزامی است.
+- مسیر تصویر از مسیر متن مستقل باشد؛ شکست Provider تصویر نباید با fallback متنی به‌عنوان تحلیل بینایی موفق گزارش شود.
+
+### 24.5 Provider Orchestration، Cache و خطا
+- Provider Registry باید capability، مدل، ورودی/خروجی، محدودیت اندازه، timeout، هزینه/سهمیه، احراز هویت و وضعیت دسترسی را ثبت کند. مسیرهای Text، Vision/OCR، Search و Translation سیاست fallback مستقل داشته باشند.
+- Retry فقط برای خطاهای گذرا و rate limit با backoff محدود مجاز است؛ خطای auth، ورودی نامعتبر، schema mismatch قطعی و policy denial نباید retry بی‌هدف شوند.
+- Cache key باید hash محتوای نرمال‌شده + provider/model version + prompt/schema version را دربرگیرد. لاگ‌ها باید علت شکست، provider، مدت و مصرف را بدون ثبت دادهٔ حساس یا محتوای کامل خصوصی نگه دارند.
+- در صورت fallback یا کاهش کیفیت (مثلاً caption به‌جای vision extraction)، UI و audit باید صریحاً سطح قابلیت واقعی را نشان دهند.
+
+### 24.6 ترجمهٔ تخصصی
+- ترجمه از ZAI جدا و از طریق Provider قابل‌تعویض انجام شود؛ هیچ وابستگی runtime/API به ZAI پذیرفته نیست.
+- پیش از ترجمه، برند، مدل، شماره سریال، کد قطعه، اعداد، واحدها و اصطلاحات محافظت‌شده با placeholder نگهداری و پس از ترجمه بازیابی و اعتبارسنجی شوند.
+- متن بلند به قطعات محدود و قابل بازترکیب تقسیم شود. واژه‌نامهٔ فنی HEAVIX مستقل باشد؛ برند/مدل/واحدها بی‌دلیل ترجمه یا تغییر نکنند. ترجمهٔ ماشینی باید قابل بازبینی و cache باشد و کیفیت فارسی/انگلیسی با نمونه‌های صنعتی سنجیده شود.
+- Google Translate یا هر Provider خارجی، رایگان/بدون کلید/قابل دسترس از ایران فرض نشود؛ Provider باید بر اساس دسترسی، هزینه و سیاست مالک انتخاب شود.
+
+### 24.7 Definition of Done و ترتیب اجرا
+- ابتدا audit کد موجود برای جلوگیری از ساخت AI Gateway، extractor، translation pipeline، media hash یا job system موازی انجام شود؛ ماژول موجود تکمیل شود.
+- Gateهای تحویل: SSRF/security tests، adapter contract tests، schema validation و no-hallucination tests، unit normalization tests، duplicate/index tests، image-size tests، provider timeout/retry/quota tests، translation placeholder round-trip tests، RBAC/audit tests و مرورگر Preview روی exact SHA.
+- قابلیت‌های سنگین با Job و وضعیت‌های queued/running/succeeded/failed/cancelled اجرا شوند؛ retry و idempotency کلید مستقل داشته باشند.
+- اولویت اجرا: (1) تثبیت ثبت آگهی/رسانه و Preview، (2) استخراج لینک و provenance، (3) Llama structured extraction، (4) Vision، (5) ترجمهٔ تخصصی. AI نباید مانع یا پیش‌نیاز ثبت دستی آگهی باشد.
+- این اصلاحیه تصمیم معماری و معیار پذیرش است، نه ادعای پیاده‌سازی. هیچ API پولی، quota افزایش‌یافته، migration، seed، DB write، Worker/Production deploy یا تغییر Secret را مجاز نمی‌کند.
+- مطابق بخش 22، توسعهٔ بعدی پس از تعیین تکلیف PR #720 مستقیماً روی شاخهٔ canonical Integration انجام می‌شود؛ branch یا PR جدید ساخته نشود.
+
+
+## 25. اصلاحیهٔ اجرایی 1.9 — ممیزی جاری PRها، پرداخت‌ها و دروازهٔ همسان‌سازی شاخه‌ها — 2026-12-18
+
+این اصلاحیه بر snapshotهای قدیمی بخش‌های 9، 15، 16، 17 و 23 مقدم است. تاریخچه حذف یا بازنویسی نشده؛ اعداد و وضعیت‌های قبلی فقط به‌عنوان شواهد تاریخی حفظ می‌شوند.
+
+### 25.1 خط مبنای زندهٔ Git در زمان ممیزی
+
+| مورد | مقدار |
+|---|---|
+| مخزن | `HEAVIXIR/z-ai-2` |
+| شاخهٔ توسعهٔ canonical | `integration/preview-readiness-workerd-2026-11-15` |
+| Integration HEAD | `4db9d9ffb1f7df8c854bc868c4e200239612a1e5` |
+| Main HEAD | `c5d66b5ddfde493c556224448f63ece2028692f1` |
+| Merge-base | `2654296cbddd1a65c170b355119e83ee6d46dc22` |
+| وضعیت graph | `diverged` |
+| Integration نسبت به Main | 2140 commit جلوتر |
+| Main نسبت به Integration | 5 commit جلوتر |
+
+- نتیجهٔ قطعی: Main دیگر ancestor مستقیم Integration نیست؛ fast-forward مستقیم در وضعیت فعلی ممکن نیست.
+- هیچ merge، force-push، reset یا تغییر شاخه‌ای برای رفع این وضعیت مجاز نیست.
+- پنج commit اختصاصی Main باید جداگانه با فهرست commit و diff بررسی شوند؛ سپس فقط تغییرات لازم و سازگار، با حفظ فایل‌های Electron/Desktop/Mobile اختصاصی Main، در طرح sync نهایی تعیین تکلیف شوند.
+- عدد 2140/5 فقط وضعیت graph در زمان این snapshot است؛ قبل از sync باید refs و compare دوباره خوانده شوند.
+
+### 25.2 Snapshot کامل PRهای باز
+
+- در پاسخ GitHub API با `state=open&per_page=100&page=1` تعداد 47 PR باز برگردانده شد؛ تعداد نتایج کمتر از 100 بود، بنابراین همین صفحه کل نتایج بازِ قابل مشاهده در آن لحظه را پوشش می‌داد.
+- از این تعداد، 16 PR مقصدشان شاخهٔ canonical Integration است: #720 و #724 تا #738.
+- PRهای باز با base غیر از Integration نباید به‌صورت خودکار به Integration منتقل یا بسته شوند. آن‌ها باید بر اساس مقصد، منشأ، قابلیت یکتا و تداخلشان تعیین تکلیف شوند.
+- ایجاد branch/PR جدید همچنان طبق بخش 22 ممنوع است. PRهای موجود این snapshot به معنی مجوز ساخت PR/branch جدید یا bulk merge نیستند.
+
+| PR | موضوع | وضعیت/تصمیم اولیه در 2026-12-18 |
+|---:|---|---|
+| #720 | بستهٔ تلفیقی قدیمی readiness | OPEN؛ base قدیمی‌تر از Integration جاری؛ منبع تاریخی #725، نه مقصد ادغام مستقیم |
+| #724 | Preview seed guard و حذف writeهای استنباطی | DRAFT؛ CI و بررسی diff دقیق لازم؛ هیچ seed اجرا نشده |
+| #725 | بازاعمال بستهٔ #720 روی Integration جاری | DRAFT؛ کاندید اصلی بستهٔ تلفیقی؛ دو gate محافظت‌شده هنوز SKIPPED |
+| #726 | انتقال امن Secretهای Preview | DRAFT؛ بررسی workflow، permission و provenance لازم |
+| #727 | ویجت‌های محتوای عمومی PageBuilder | DRAFT؛ با #737 هم‌پوشانی احتمالی؛ فقط یکی پس از مقایسهٔ diff/تست پذیرفته شود |
+| #728 | پایهٔ آرشیو B2 fail-closed | DRAFT؛ با #738 هم‌پوشانی احتمالی؛ backup certification یا اجرای restore ادعا نشود |
+| #729 | خروجی خوانای تست‌های Store audit/atomicity | DRAFT؛ تغییر CI/test reporting؛ اثر واقعی بر test coverage بررسی شود |
+| #730 | ایمنی پرداخت Store و پرداخت‌های هم‌زمان | DRAFT؛ P1 مالی/تراکنشی؛ هنوز merge یا اجرا نشده |
+| #731 | Playwright browser smoke responsive | DRAFT؛ باید روی مسیرهای واقعی و exact SHA اجرا شود |
+| #732 | APIهای reserve/release انبار | DRAFT؛ RBAC، transaction و idempotency بررسی شود |
+| #733 | ایمنی ویرایش technical attributes و category transitions | DRAFT؛ با #734/#735 در یک حوزه؛ تطبیق و جلوگیری از seed تکراری لازم |
+| #734 | seed افزایشی و غیرمخرب attributes | DRAFT؛ با #733/#735 هم‌پوشانی دارد؛ اجرای seed ممنوع تا gate مستقل |
+| #735 | کاتالوگ attributes دستگاه‌محور | DRAFT؛ با #733/#734 هم‌پوشانی دارد؛ فقط یک قرارداد canonical |
+| #736 | SEO sitemap و public supply routes | DRAFT؛ route/indexing و privacy tests لازم |
+| #737 | ویجت‌های عمومی PageBuilder | DRAFT؛ هم‌پوشانی با #727؛ duplicate merge ممنوع |
+| #738 | پایهٔ آرشیو B2 فقط برای Preview | DRAFT؛ هم‌پوشانی با #728؛ duplicate merge ممنوع |
+
+**ترتیب تعیین تکلیف PRهای Integration:**
+1. #725 به‌عنوان بستهٔ اصلی readiness، اما فقط پس از تکمیل gateهای دیتابیس/Preview و مرور همهٔ گفتگوها.
+2. #730 به‌عنوان ریسک مالی و رقابت بین کانال‌های پرداخت Store؛ پس از تست‌های تراکنشی و review مستقل.
+3. #724 به‌عنوان ایمنی seed؛ بدون اجرای seed.
+4. #726 و #731 برای زنجیرهٔ امن Preview و اثبات مرورگر.
+5. جفت‌های هم‌پوشان #727/#737 و #728/#738 و مجموعهٔ #733/#734/#735 با مقایسهٔ فایل/رفتار و انتخاب یک راه‌حل canonical.
+6. #729، #732 و #736 پس از اثبات تست/قرارداد و عدم regression.
+7. #720 پس از انتقال اثبات‌شدهٔ تمام deltaهای لازم به #725 و ثبت disposition، به‌عنوان source-only بسته شود؛ قبل از آن بسته نشود.
+
+### 25.3 وضعیت واقعی CI و Preview برای PR #725
+
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/725
+- Base SHA: `4db9d9ffb1f7df8c854bc868c4e200239612a1e5`
+- Head SHA: `dbe0597d43e58ae6f98bf63e139081ebb8776ff8`
+- Exact-head workflow run: `50257126254`؛ Cloudflare build run: `50257126342`؛ browser E2E run: `50257126271`.
+- PASS: verify، phase-tests، audit-transaction، tls-proof، docker-build-proof، Workerd runtime smoke، Cloudflare compatibility، Cloudflare build و SALE listing browser E2E.
+- SKIPPED (نه PASS): paired Preview read-only migration diagnostics و legacy archive inventory.
+- Commit status در زمان ممیزی `pending` گزارش شد؛ هرچند check-runهای اصلی بالا success هستند، وضعیت کلی باید قبل از promotion مجدداً refresh شود.
+- PR #725 همچنان OPEN / DRAFT / UNMERGED است. هیچ Preview deploy، DB action یا merge در این ممیزی انجام نشد.
+
+### 25.4 دروازه‌های دیتابیس و پرداخت که مانع promotion هستند
+
+1. Migration `20261208190000_monthly_listing_quotas_and_featured_expiry` باید از نظر checksum، سابقهٔ ثبت در App و Store Preview، idempotency و schema parity به‌صورت read-only بررسی شود.
+2. Migration `20261217220000_payment_pending_intent_uniqueness` دارای partial unique indexهایی است که در صورت وجود pending intent تکراری باید fail شوند؛ قبل از هر deploy فقط query تشخیصی read-only و گزارش شمارش/کلیدهای لازم اجرا شود.
+3. paired Preview diagnostics باید App/Store identity، database OID، PostgreSQL system identifier، migration history و schema diff را برای همان مقصد Preview ثابت کند.
+4. legacy archive inventory باید فقط خواندنی اجرا شود؛ SKIPPED به‌معنی نبود archive یا PASS نیست.
+5. هیچ migration، seed، DB write، backup/restore عملیاتی، Production deploy یا تغییر Secret در این مرحله مجاز نشده است.
+6. برای #730، رفتار charge فقط به اندازهٔ ماندهٔ سفارش پس از پرداخت‌های APPROVED مجاز است؛ دو کانال gateway/manual نباید هم‌زمان pending باشند؛ قفل تراکنشی per-order، callback idempotent و عدم بازگشایی سفارش CANCELLED/REFUNDED الزامی است. refund فقط با evidence و workflow مستقل مجاز خواهد بود.
+7. تست‌های #730 باید ثابت کنند capture دیرهنگام پس از cancellation/refund سفارش بسته را reopen نمی‌کند و برای reconciliation علامت‌گذاری می‌شود؛ هیچ refund یا settlement واقعی انجام نشود.
+
+### 25.5 دفتر مالی — تفکیک قیمت، وضعیت قابلیت و پول واقعی
+
+**قیمت‌های کاتالوگی ثبت‌شده در تصمیم مالک:**
+- ویژه‌سازی تکی آگهی: 100,000 تومان.
+- PRO: ماهانه 500,000 تومان.
+- PREMIUM: ماهانه 1,000,000 تومان.
+- سهمیهٔ ثبت‌شده: BASIC دو آگهی عادی/صفر ویژه؛ PRO دو عادی/چهار ویژه؛ PREMIUM چهار عادی/هشت ویژه.
+- واحد canonical ورودی/نمایش محصول تومان (IRT) است؛ تبدیل به ریال فقط در adapter درگاه و دقیقاً یک‌بار انجام می‌شود.
+
+**وضعیت قابلیت‌ها:**
+- در candidate #725، مسیر اشتراک با `SUBSCRIPTION_CHECKOUT_ENABLED` به‌صورت fail-closed خاموش است؛ UI نیز باید همین وضعیت سرور را نمایش دهد. تا زمانی که gate روشن نشده و مسیر billing به‌طور کامل پذیرش نشده، فروش اشتراک فعال تلقی نمی‌شود.
+- مسیر one-off ویژه‌سازی و رسید دستی از اشتراک جداست؛ وجود کد/قیمت به معنی وصول وجه یا فعال‌بودن Production نیست.
+- refund تا زمان evidence واقعی انتقال وجه و reconciliation مستقل خاموش می‌ماند.
+- Wallet/credit ledger، balance mutation، settlement و برداشت عملیاتی در این snapshot تأیید نشده‌اند؛ سند طراحی کیف پول معادل کیف پول فعال نیست.
+- PR #730 مربوط به Store payment lifecycle و race conditionهاست؛ Draft است و هنوز به Integration ادغام نشده.
+- PRهای #221 تا #227 و #223/#230/#231 روی baseهای دیگر (عمدتاً Main) قرار دارند؛ نباید wholesale merge شوند. قابلیت‌های مفقود باید با کد فعلی Integration مقایسه و به شکل انتخابی و تست‌شده تعیین تکلیف شوند.
+- PR #274 روی Main گیت refund و subscription را مستند می‌کند؛ آخرین وضعیت آن به‌تنهایی اثبات نمی‌کند تمام این کنترل‌ها روی Integration موجودند. مسیر refund و subscription باید با #725 و #730 تطبیق رفتاری داده شود.
+
+**محدودیت شواهد مالی واقعی:**
+- در این ممیزی هیچ جدول Payment، تراکنش بانکی/درگاه، رسید واقعی، بدهی کاربر، refund، wallet یا balance از دیتابیس Production خوانده نشده است.
+- بنابراین مبلغ پول‌های واقعاً وصول‌شده، معوق، قابل‌استرداد یا بدهکار در این سند قابل تعیین نیست. قیمت‌های کاتالوگ را نباید به‌عنوان بدهی یا وصول وجه گزارش کرد.
+- تعیین ماندهٔ واقعی فقط با گزارش read-only و مجاز از منبع مالی معتبر، تطبیق provider reference، Payment status، سفارش/اشتراک مرتبط و audit trail امکان‌پذیر است؛ هر write/settlement/refund نیازمند مجوز جداگانهٔ مالک است.
+
+### 25.6 گیت نهایی Integration → Main
+
+- وضعیت graph در این snapshot `diverged` است و Main پنج commit اختصاصی جلوتر دارد؛ بنابراین fast-forward مستقیم ممنوع/غیرممکن است.
+- قبل از sync باید پنج commit Main و همهٔ فایل‌های تغییرکردهٔ آن‌ها استخراج و در سه گروه طبقه‌بندی شوند: (الف) قابلیت مشترک لازم برای Integration، (ب) زیرساخت اختصاصی Electron/Desktop/Mobile که باید در Main حفظ شود، (ج) تغییر منسوخ/متعارض که نیازمند تصمیم مالک است.
+- سپس PRهای باز Integration تعیین تکلیف شوند؛ فقط پس از merge مجازِ موارد پذیرفته‌شده، CI کامل، Preview exact-SHA، browser acceptance، migration/schema parity و مرور مالی/امنیتی می‌توان طرح sync را آماده کرد.
+- روش نهایی sync ممکن است نیازمند merge کنترل‌شده یا بازپایه‌گذاری انتخابی باشد؛ fast-forward فقط اگر graph و بررسی محتوا در آن زمان واقعاً اجازه دهند.
+- هیچ merge به Main، force-push، Production deploy، live migration یا تغییر دادهٔ مالی با این اصلاحیه مجاز نشده است.
+
+### 25.7 قواعد ثبت دائمی تصمیم‌ها و اجرای گام بعد
+
+- هر اقدام از این پس باید در همین فایل با تاریخ، هدف، شاخه، base/head SHA، PR، فایل/تست، Run ID، نتیجهٔ PASS/FAIL/BLOCKED/SKIPPED، ریسک، مجوز و گام بعد ثبت شود.
+- «بررسی شد» بدون مسیر/commit/log قابل‌ردیابی پذیرفته نیست.
+- تصمیم معماری/مالی جدید باید قبل از اجرا ثبت شود؛ تصمیم شفاهی/گفت‌وگویی تا زمانی که به این فایل افزوده نشده، معیار تغییر رفتار محصول نیست.
+- هرجا داده یا دسترسی لازم موجود نیست، وضعیت BLOCKED و مالک اقدام مشخص شود؛ حدس یا ادعای تکمیل ممنوع.
+- اولویت بعدی: تکمیل gateهای #725، تعیین تکلیف #730 و سپس PRهای باقیماندهٔ Integration؛ پس از آن ممیزی پنج commit اختصاصی Main و آماده‌سازی sync نهایی.
+- این اصلاحیه فقط مستندسازی و تعیین دروازه است؛ هیچ merge، deploy، migration، seed، payment، refund، balance mutation یا DB read/write انجام نداده است.
+
+
+### 25.8 یافتهٔ اجرایی تکمیلی — شکست CI پرداخت Store و اثر به‌روزرسانی همین سند
+
+- PR #730، head `aeef9da56d46e62c575ba03539d734164bc3d7c1`، workflow run `50263532853` در 2026-12-18 با conclusion=FAILURE خاتمه یافت.
+- Jobهای موفق: `tls-proof`، `phase-tests`، `audit-transaction`، `Cloudflare compatibility (report-only)` و `Workerd runtime smoke (no database)`.
+- Jobهای ناموفق:
+  - `verify` در step شمارهٔ 9: `Typecheck Worker-specific Prisma clients`.
+  - `docker-build-proof` در step شمارهٔ 6: `Build Docker image`.
+- paired Preview migration diagnostics و legacy archive inventory هر دو SKIPPED هستند؛ این وضعیت نه PASS است و نه FAIL.
+- PR #730 هیچ Review یا inline comment ثبت‌شده‌ای در snapshot این ممیزی نداشت. این به معنی تأیید فنی نیست؛ PR همچنان Draft و unmerged است.
+- متن خطای کامل stepها از API قابل‌دسترسی این ممیزی دریافت نشد؛ بنابراین علت ریشه‌ای حدس زده نمی‌شود. اقدام بعدی باید log کامل همان دو step را از صفحهٔ run دریافت کند، علت را ثبت کند، اصلاح محدود انجام دهد و exact-head CI را دوباره اجرا کند.
+- این شکست مانع پذیرش #730 است. هیچ پرداخت، callback واقعی، refund، migration یا Preview DB action اجرا نشده است.
+
+### 25.9 وضعیت سند و محدودیت پذیرش پس از این اصلاحیه
+
+- سند از نسخهٔ 1.0 به 1.9 ارتقا یافت و اصلاحیه‌های 25.1 تا 25.8 روی شاخهٔ موجود PR #725 ثبت شد.
+- Commit ثبت اصلاحیهٔ اولیه: `5b9419d632cd436bd6737fade189a51c9a98dc8b`; blob سند: `b5c35ddacc823d3dbdc1de12f48d90b057d9c96d`.
+- این commit head شاخهٔ PR #725 را تغییر داده است؛ در نتیجه CI قبلی PR #725 که روی `dbe0597...` اجرا شده، به‌تنهایی اعتبار exact-head برای head جدید ندارد. CI کامل باید روی head جدید اجرا و نتیجه ثبت شود.
+- این نسخه روی شاخهٔ PR #725 است و هنوز روی canonical Integration یا Main قرار ندارد. این تفاوت باید تا زمان پذیرش/ادغام مجاز صریحاً حفظ شود.
+- هیچ PR یا branch تازه‌ای ایجاد نشده؛ Main و Integration دست‌نخورده‌اند.
+
+
+### 25.10 ریشه‌یابی و اصلاح محدود PR #730 — 2026-12-18
+
+- لاگ کامل jobهای ناموفق run `50263532853` دریافت شد؛ سه خطای TypeScript همگی از ارسال `intent.actorType` به `enqueueAuditOutbox` ناشی می‌شدند. نوع conditional در شیء intent به `string` widen شده بود، درحالی‌که `LogAuditParams.actorType` از نوع `AuditActorType` است.
+- اصلاح محدود روی همان branch موجود PR #730 انجام شد: در مقدار بازگشتی intent، دو literal نوع actor با `as const` نگه داشته شدند تا نوع نهایی `"ADMIN" | "USER"` باقی بماند. هیچ مسیر مالی یا منطق تراکنش تغییر نکرد.
+- فایل: `src/app/api/store/payments/gateway/request/route.ts`
+- Commit اصلاحی: `cb33cb48d8f05dec4c4a03bad5d6000f38891afc`
+- HEAD فعلی PR #730 پس از اصلاح: `cb33cb48d8f05dec4c4a03bad5d6000f38891afc`.
+- این اصلاح علت سه خطای typecheck را هدف می‌گیرد؛ هنوز نتیجهٔ CI روی commit جدید دریافت نشده است. بنابراین وضعیت #730 همچنان BLOCKED تا exact-head CI و Store integration tests سبز شوند.
+- پیام `FATAL: prisma/preview-schema.prisma not found` در همان log پس از گزارش معتبر بودن schema و موفقیت `prisma db push` چاپ شده بود؛ شکست نهایی job با سه خطای TypeScript مشخص شد. این پیام فعلاً علت شکست Build محسوب نمی‌شود و نباید بدون بررسی مستقل به‌عنوان ریشهٔ خطا گزارش شود.
+- هیچ پرداخت واقعی، callback درگاه، refund، migration یا DB mutation اجرا نشده است.
+
+
+### 25.11 وضعیت اجرایی به‌روزشدهٔ شش‌مرحله‌ای — 2026-12-18
+
+این بخش snapshot قبلی را با نتایج تازه جایگزین می‌کند؛ تاریخچهٔ قبلی برای audit حفظ شده است.
+
+**مرحلهٔ 1 — تکمیل gateهای PR #725**
+- PR #725 در SHA فعلی `1e553834ef8b6eb8c565cde14319241fe842baeb` همچنان OPEN / DRAFT / UNMERGED است.
+- CI run `50270323123`: verify، phase-tests، audit-transaction، tls-proof، Docker build proof و Workerd smoke همگی PASS.
+- Cloudflare build run `50270323176`: PASS.
+- SALE browser acceptance run `50270323230`: PASS.
+- دو gate همچنان SKIPPED: paired Preview read-only migration diagnostics و legacy archive inventory.
+- هیچ‌یک از SKIPPEDها به‌عنوان PASS تفسیر نمی‌شود. به علت نبود امکان اجرای workflow محافظت‌شدهٔ manual از این اتصال، PR #725 هنوز قابل promotion نیست.
+- هیچ Preview deploy یا DB operation انجام نشد.
+
+**مرحلهٔ 2 — تعیین تکلیف Store payments در PR #730**
+- پس از اصلاح actorType، CI run `50270263354` روی SHA `cb33cb48d8f05dec4c4a03bad5d6000f38891afc`، TypeScript و Docker را PASS کرد؛ اما verify به علت یک تست امنیتی شکست خورد.
+- نتیجهٔ دقیق: 99 test files passed و 1 failed؛ 1405 tests passed و 1 failed.
+- شکست: `tests/security/step-12.89-store-gateway-behavioral.test.ts`، تست مثبت «owner, valid order»؛ انتظار HTTP 200 بود اما mock در پاسخ نهایی 409 تولید می‌کرد.
+- علت تست: route جدید ابتدا intent را رزرو می‌کند، سپس بعد از پاسخ provider با `payment.updateMany` آن را نهایی و با `payment.findUnique` دوباره می‌خواند؛ mock موفقیت update و رکورد نهایی را شبیه‌سازی نکرده بود.
+- تست با تنظیم صریح `updateMany.count=1` و read-back payment نهایی به‌روزرسانی شد.
+- Commit تست: `33b4be5af3b3c24aaf7940bf3c5a1ae5f619dd9c`.
+- HEAD فعلی PR #730 باید از API دوباره refresh شود؛ تا زمانی که exact-head CI برای این commit PASS نشده، PR BLOCKED باقی می‌ماند. هیچ رفتار تراکنشی Production تغییر نکرده است.
+- دو gate Preview و archive در #730 نیز SKIPPED باقی ماندند.
+
+**مرحلهٔ 3 — PRهای Integration و حذف هم‌پوشانی**
+- تمام PRهای #724 تا #738 در snapshot قبلی باز و Draft بودند؛ وضعیت جدید هرکدام باید پیش از merge مجدداً خوانده شود.
+- هم‌پوشانی‌های نیازمند انتخاب یک implementation canonical: #727/#737 (PageBuilder)، #728/#738 (B2 archive)، #733/#734/#735 (device attributes).
+- هیچ bulk merge مجاز نیست. برای هر گروه باید file-level diff، تست‌های رفتاری و provenance بررسی شود و فقط یک مسیر canonical پذیرفته شود.
+- #726 تنها یک workflow انتقال چهار secret به محیط Preview دارد و باید به‌عنوان capability جداگانه با محدودیت‌های امنیتی خودش بررسی شود.
+
+**مرحلهٔ 4 — ممیزی اختلاف Main**
+- Git refs در زمان ممیزی: Main `c5d66b5ddfde493c556224448f63ece2028692f1` و Integration `4db9d9ffb1f7df8c854bc868c4e200239612a1e5`.
+- merge-base: `2654296cbddd1a65c170b355119e83ee6d46dc22`; graph: diverged؛ Main پنج commit جلوتر و Integration دو هزار و یکصد و چهل commit جلوتر.
+- پنج commit Main-only:
+  1. `b38cd082c8474aaea167bc38952ec61c5a5a404e` — معرفی canonical Preview workflow روی default branch.
+  2. `f08beb8a298308836a4ff461ffad412babb794f9` — تکمیل همان تغییر از PR #721.
+  3. `0fb7b5db2aeec58d18d680359b7eb6e7d95707c6` — ایجاد secret-transfer workflow.
+  4. `0692b986fbd8f0aa05f3d5ac6b72e9fb630cf9ac` — اجرای secret transfer از Main.
+  5. `c5d66b5ddfde493c556224448f63ece2028692f1` — merge PR #723.
+- diff فایل در Main-only delta دو workflow است: `.github/workflows/heavix-canonical-preview-deploy.yml` و `.github/workflows/heavix-transfer-preview-secrets.yml`.
+- PR #726 روی Integration workflow دوم را با شرط اجرای فقط روی `refs/heads/main`، تأیید متنی صریح، محیط `preview-backup`، encryption با SealedBox و verify نام secretها حفظ می‌کند. PR #726 در snapshot فعلی OPEN/DRAFT/UNMERGED است.
+- workflow canonical Preview روی Main نسخهٔ قدیمی‌تر است؛ طبق یادداشت PR #725 نباید کورکورانه روی Integration کپی شود، چون Integration نسخهٔ محافظت‌شده‌تر و کامل‌تر دارد. قبل از sync باید محتوا و نام/trigger هر دو workflow از هر دو شاخه مقایسه شود.
+- تا تعیین تکلیف #726 و بررسی workflow canonical، هیچ merge مستقیم Main → Integration یا Integration → Main انجام نشود.
+
+### 25.12 ممیزی پول‌های باز — قرارداد داده و SQLهای فقط‌خواندنی
+
+**محدوده و محدودیت دسترسی**
+- مدل پرداخت Main در `prisma/schema.prisma` است؛ فیلدهای کلیدی: `Payment.amount` (BigInt)، `currency`، `type`، `status`، `gateway`، `providerReference`، `trackingCode`، `paidAt`، `listingId`، `planCode`، `createdAt` و `updatedAt`.
+- مدل پرداخت Store در `prisma/store/schema.prisma` است؛ فیلدهای کلیدی: `Payment.amountIrr`، `amountUsd`، `method`، `status`، `gateway`، `authority`، `refId`، `referenceCode`، `reviewedAt`، `orderId` و `createdAt`.
+- دو منبع داده جدا هستند؛ جمع آن‌ها در یک عدد بدون تبدیل واحد و reconciliation ممنوع است.
+- در این اجرای GitHub، دسترسی read-only به ledgerهای Preview و Production برقرار نبود و هیچ ردیف مالی زنده از آن‌ها خوانده نشد. Production طبق توضیح صریح مالک پروژه از زمان ایجاد تاکنون خالی و استفاده‌نشده بوده و صرفاً به‌عنوان مقصد دیتابیس نسخهٔ نهایی پس از اتمام توسعهٔ Preview در نظر گرفته شده است؛ بنابراین خالی بودن Production وضعیت مورد انتظار است، نه ماندهٔ مالی یا نقص عملیاتی. هیچ رقم وصول، طلب، refund یا بدهی از Production نباید استنباط شود. قیمت plan یا تعداد رکوردهای کد، پول وصول‌شده محسوب نمی‌شود.
+
+**تعریف وضعیت مالی**
+- Main: `PENDING` و `AUTHORIZED` تعهد/درخواست باز هستند و وصول قطعی نیستند؛ `PAID` وصول ثبت‌شده؛ `FAILED` و `CANCELLED` وصول نیستند؛ `REFUNDED` باید جداگانه به‌عنوان خروج وجه reconciliation شود.
+- Store: `PENDING` فیش یا intent باز است، نه وصول قطعی؛ `APPROVED` پرداخت تأییدشده؛ `REJECTED` وصول نیست؛ `REFUNDED` بازپرداخت ثبت‌شده. Gateway و manual باید جدا گزارش شوند.
+- ماندهٔ سفارش Store برای هر سفارش = `max(totalIrr - SUM(APPROVED.amountIrr), 0)`. پرداخت‌های PENDING جداگانه نمایش داده شوند و از وصول‌شده کسر نشوند. هر مبلغ تأییدشدهٔ اضافه، پرداخت بدون سفارش، duplicate provider reference یا capture دیرهنگام بعد از cancellation/refund نیازمند reconciliation دستی است.
+- مبلغ‌های Main با currency و واحد واقعی همان منبع گزارش شوند. تا زمانی که واحد ذخیره‌سازی در مسیر ایجاد پرداخت و قرارداد درگاه برای هر `type` اثبات نشده، تبدیل IRR/IRT انجام نشود.
+
+**SQLهای پیشنهادی برای DBA/اپراتور مجاز — فقط SELECT، بدون تغییر داده**
+
+Main DB:
+```sql
+SELECT "currency", "type", "status", COALESCE("gateway",'(none)') AS gateway,
+       COUNT(*) AS payment_count, SUM("amount") AS amount_sum,
+       MIN("createdAt") AS oldest_created, MAX("updatedAt") AS latest_updated
+FROM "Payment"
+GROUP BY "currency", "type", "status", COALESCE("gateway",'(none)')
+ORDER BY "currency", "type", "status", gateway;
+```
+
+Main DB — ردیف‌های باز و قابل reconciliation:
+```sql
+SELECT "id", "userId", "subscriptionId", "orderId", "listingId",
+       "amount", "currency", "type", "status", "gateway",
+       "providerReference", "trackingCode", "paidAt", "createdAt", "updatedAt"
+FROM "Payment"
+WHERE "status" IN ('PENDING','AUTHORIZED','REFUNDED')
+ORDER BY "createdAt" ASC;
+```
+
+Store DB:
+```sql
+SELECT "status", "method", COALESCE("gateway",'(none)') AS gateway,
+       COUNT(*) AS payment_count,
+       ROUND(SUM("amountIrr")::numeric,0) AS amount_irr,
+       ROUND(SUM("amountUsd")::numeric,2) AS amount_usd,
+       MIN("createdAt") AS oldest_created, MAX("updatedAt") AS latest_updated
+FROM "Payment"
+GROUP BY "status", "method", COALESCE("gateway",'(none)')
+ORDER BY "status", "method", gateway;
+```
+
+Store DB — ماندهٔ سفارش‌ها و پرداخت‌های در انتظار:
+```sql
+SELECT o."id", o."orderNumber", o."status" AS order_status,
+       o."paymentStatus", o."totalIrr", o."totalUsd",
+       ROUND(COALESCE(SUM(p."amountIrr") FILTER (WHERE p."status"='APPROVED'),0)::numeric,0) AS approved_irr,
+       ROUND(COALESCE(SUM(p."amountUsd") FILTER (WHERE p."status"='APPROVED'),0)::numeric,2) AS approved_usd,
+       GREATEST(o."totalIrr" - COALESCE(SUM(p."amountIrr") FILTER (WHERE p."status"='APPROVED'),0),0) AS remaining_irr,
+       GREATEST(o."totalUsd" - COALESCE(SUM(p."amountUsd") FILTER (WHERE p."status"='APPROVED'),0),0) AS remaining_usd,
+       ROUND(COALESCE(SUM(p."amountIrr") FILTER (WHERE p."status"='PENDING'),0)::numeric,0) AS pending_irr,
+       ROUND(COALESCE(SUM(p."amountUsd") FILTER (WHERE p."status"='PENDING'),0)::numeric,2) AS pending_usd,
+       COUNT(p."id") FILTER (WHERE p."status"='PENDING') AS pending_count
+FROM "Order" o
+LEFT JOIN "Payment" p ON p."orderId"=o."id"
+GROUP BY o."id", o."orderNumber", o."status", o."paymentStatus", o."totalIrr", o."totalUsd", o."createdAt"
+HAVING COALESCE(SUM(p."amountIrr") FILTER (WHERE p."status"='PENDING'),0)>0
+    OR COALESCE(SUM(p."amountUsd") FILTER (WHERE p."status"='PENDING'),0)>0
+    OR GREATEST(o."totalIrr" - COALESCE(SUM(p."amountIrr") FILTER (WHERE p."status"='APPROVED'),0),0)>0
+    OR GREATEST(o."totalUsd" - COALESCE(SUM(p."amountUsd") FILTER (WHERE p."status"='APPROVED'),0),0)>0
+ORDER BY o."createdAt" ASC;
+```
+
+- اجرای این queryها فقط روی اتصال read-only به مقصدی که OID و database identity آن تأیید شده مجاز است. Preview و Production نباید با هم اشتباه شوند.
+- خروجی باید با provider dashboard/bank statement، provider reference، رسید دستی، سفارش/اشتراک و audit trail تطبیق داده شود. مبلغ pending تا زمان confirmation provider یا تأیید معتبر رسید، وصول‌شده محسوب نمی‌شود.
+- پس از reconciliation، ledger نهایی باید جداگانه شامل gross collected، pending intent، manual receipt awaiting review، outstanding customer balance، refund paid، duplicate/orphan و net reconciled باشد؛ ارز/واحد و تاریخ cutoff اجباری است.
+- هیچ UPDATE/DELETE/INSERT، refund، settlement یا اصلاح balance با این اصلاحیه مجاز نشده است.
+
+### 25.13 تصمیم جاری برای همسان‌سازی Main و Integration
+
+- هدف نهایی مالک: پس از آماده‌شدن Integration، Main با آن همسان و سپس توسعهٔ روزمره روی Main ادامه یابد.
+- برای جلوگیری از از دست رفتن زیرساخت، ابتدا Main-only workflowها تعیین تکلیف می‌شوند؛ #726 مسیر secret transfer را روی Integration حفظ می‌کند، workflow قدیمی canonical Preview باید با نسخهٔ Integration تطبیق داده شود.
+- پس از پذیرش PRهای لازم روی Integration، دو مسیر ممکن است: (الف) merge کنترل‌شدهٔ Main به Integration و سپس Integration به Main؛ یا (ب) sync انتخابی با حفظ workflowهای اختصاصی Main. انتخاب نهایی فقط بعد از بررسی diff دقیق و branch protection انجام می‌شود.
+- چون graph diverged است، fast-forward مستقیم اکنون ممکن نیست. از force-push، reset، overwrite Main و merge انبوه استفاده نشود.
+- Main فقط وقتی مقصد توسعهٔ روزمره می‌شود که Integration و Main از نظر tree، migrations، workflows، env contract، build، smoke/browser acceptance و payment reconciliation همسان شده باشند و یک merge commit ثبت‌شده این رابطه را اثبات کند.
+- این اصلاحیه هیچ merge/deploy/migration/DB write/payment/refund انجام نداده است.
+
+### 25.14 ثبت اقدام و نیازمندی دسترسی
+
+- اصلاح test double روی شاخهٔ PR #730 انجام شد؛ commit `33b4be5af3b3c24aaf7940bf3c5a1ae5f619dd9c`. هنوز exact-head workflow result برای این SHA در GitHub مشاهده نشده است.
+- PR #730 همچنان تا تأیید تست جدید BLOCKED است.
+- برای اجرای gate محافظت‌شدهٔ paired Preview diagnostics و archive inventory، workflow باید از محیط GitHub Actions با `workflow_dispatch` و تأیید مجاز اجرا شود. اتصال فعلی GitHub در این جلسه فقط خواندن منابع و ثبت تغییرات فایل/کامنت را در اختیار گذاشت؛ endpoint اجرای workflow در دسترس نبود.
+- **یادداشت supersession در نسخهٔ 2.3:** این دو bullet یک snapshot تاریخی از 2026-12-18 هستند و نباید به‌عنوان درخواست اتصال مالی به Production تفسیر شوند. ممیزی تاریخی §26.3 نشان می‌دهد Production مقصد خالی انتشار نهایی است؛ بنابراین این بلوکه‌بودن فقط به اثبات مبالغ احتمالی در ledger عملیاتی/Preview و تطبیق با درگاه مربوط می‌شود، نه به Production و نه به ادامهٔ توسعه.
+- تا وقتی ledger عملیاتی واقعی و صورت‌حساب درگاه به‌صورت read-only در دسترس نباشند، مبالغ جاری قابل اعلام نیستند؛ عددسازی یا استفاده از قیمت کاتالوگ به‌عنوان مانده ممنوع است.
+
+
+## 26. اصلاحیهٔ اجرایی 2.1 — وضعیت زندهٔ CI، PRهای مالی و کشف منبع دادهٔ Production — 2026-12-18
+
+این بخش وضعیت‌های قبلی را به‌روزرسانی می‌کند؛ snapshotهای پیشین برای تاریخچه باقی می‌مانند.
+
+### 26.1 وضعیت دقیق PRها پس از اقدامات این نوبت
+
+| PR | وضعیت فعلی | نتیجه/تصمیم |
+|---:|---|---|
+| #725 | OPEN / Ready for review | head `74de2d77cd2efb326386e152b83ff3832b0597ff`; CI run `50273237187` PASS، Cloudflare build `50273237219` PASS، browser acceptance `50273237237` PASS؛ paired Preview diagnostics و archive inventory SKIPPED و هنوز blocker هستند. |
+| #730 | OPEN / Ready for review | head `33b4be5af3b3c24aaf7940bf3c5a1ae5f619dd9c`; run `50271667460` تمام jobهای اجرایی PASS؛ paired Preview diagnostics و archive inventory SKIPPED. بررسی انسانی و بازپایه‌گذاری پس از #725 لازم است. |
+| #726 | OPEN / Ready for review | head `430948b9933be6682b3bcfe81b1b68a594a668ea`; تنها capability انتقال secretهای Preview؛ blob فایل workflow دقیقاً با Main برابر است. هیچ secret خوانده یا منتقل نشده است. |
+| #727 | OPEN / Draft | دو assertion تست contract با پیاده‌سازی هماهنگ شدند؛ head `6cd68e450659155ebe25e06ee11ff390e602336e`; CI run `50273482066` در زمان ثبت این اصلاحیه هنوز در حال اجراست. |
+| #737 | OPEN / Draft | پیاده‌سازی هم‌پوشان PageBuilder؛ lint/verify قبلی شکست داشت. تا PASS شدن #727 و مقایسهٔ نهایی، باز بماند. |
+| #728 | OPEN / Draft | تنها candidate آرشیو B2؛ inventory/restore proof هنوز SKIPPED است. |
+| #738 | CLOSED / duplicate | پس از اثبات یکسانی blob هر چهار فایل تغییرکرده با #728 و نبود فایل/محتوای یکتا بسته شد؛ شاخه حذف نشد. #728 مرجع واحد باقی است. |
+| #340 | OPEN / Draft | مسیر موجود Integration→Main؛ هنوز `mergeable_state=dirty` و غیرقابل‌ادغام. |
+
+- تعداد PRهای باز مخزن پس از بستن #738: 46؛ تعداد مقصد Integration: 15، مقصد Main: 27، و 4 مورد با baseهای دیگر.
+- هیچ PR یا branch جدیدی ایجاد نشده و هیچ PR دارای Migration/پرداخت merge نشده است.
+
+### 26.2 پذیرش PR #725 و تغییر workflow برای Main cutover
+
+- روی head `74de2d77cd2efb326386e152b83ff3832b0597ff` همهٔ jobهای اجرایی CI PASS شدند: verify، phase-tests، audit-transaction، TLS، Docker build/connectivity، Workerd smoke و Cloudflare compatibility.
+- Cloudflare build و SALE browser acceptance نیز روی همان SHA موفق شدند.
+- دو gate مستقل همچنان SKIPPED هستند؛ بنابراین این PR هنوز مجوز merge ندارد.
+- workflow محافظت‌شدهٔ `.github/workflows/heavix-canonical-preview-deploy.yml` اکنون از repository variable به نام `HEAVIX_CANONICAL_BRANCH` استفاده می‌کند. مقدار پیش‌فرض `integration/preview-readiness-workerd-2026-11-15` است و فقط دو مقدار مجاز Integration یا `main` هستند.
+- در cutover نهایی، پس از همسان‌سازی و تأیید مالک، مقدار repository variable باید به `main` تغییر کند. در آن حالت workflow فقط از Main اجرا می‌شود و PR باید base=main داشته باشد؛ exact-head، environment reviewer، Preview-only و read-only migration diagnostics همچنان اجباری می‌مانند.
+- این تغییر مانع تبدیل Main به شاخهٔ توسعهٔ اصلی در حالی می‌شود که Preview gate هنوز Integration را hard-code کرده باشد.
+- workflow جدید روی PR #725 است؛ workflow موجود روی Integration تا زمان merge #725 نسخهٔ قبلی را اجرا می‌کند. اجرای manual Preview برای PR #725 باید از Integration و با شمارهٔ PR 725 انجام شود و تأیید environment محافظت‌شده لازم دارد.
+
+### 26.3 بازسازی تاریخی هدف Production از GitHub و تصمیم معماری قطعی
+
+**نتیجهٔ اجرایی:** Production App و Production Store مقصدهای مستقل انتشار نهایی هستند؛ محیط توسعه/آزمون فعال، Preview است. خالی بودن Production با هدف ثبت‌شدهٔ معماری سازگار است و نباید مانع توسعه یا موضوع reconciliation مالی تلقی شود.
+
+#### شواهد تاریخی به ترتیب زمانی
+
+1. **2026-09-20 تا 2026-09-24 — ADR-001 و مرجع معماری**
+   - فایل `docs/ADR-001-database-strategy.md` در commit `500aa1faf26c156b3e1d02d6a7fe398421302b8c` وارد مخزن شد. ADR، PostgreSQL را پایگاه Production و SQLite را پایگاه Local/Preview تعریف می‌کند.
+   - بخش Cutover Log با تاریخ 2026-09-22 می‌گوید provider دو schema به PostgreSQL تغییر کرده و برای Main و Store دو URL جدا (`DATABASE_URL` و `STORE_DATABASE_URL`) در نظر گرفته شده است. همان متن صریحاً می‌گوید اسکریپت انتقال داده از SQLite نوشته/بازبینی شده اما در sandbox به‌دلیل نبود دسترسی شبکه به PostgreSQL واقعی، end-to-end اجرا نشده است. بنابراین عبارت «cutover executed» در آن ADR اثبات نمی‌کند که دیتابیس Production میزبانی‌شده واقعاً پر یا به دامنهٔ اصلی متصل شده باشد؛ این عبارت دست‌کم تغییر schema/provider و آماده‌سازی مسیر انتقال را توصیف می‌کند.
+   - `docs/HEAVIX-CORRECTED-REFERENCE-V1.1.md` در همان commit، PostgreSQL را برای Production و SQLite را فقط برای Local/Preview مقرر می‌کند.
+
+2. **2026-09-25/26 — چک‌لیست آمادگی Production**
+   - `docs/PRODUCTION-READINESS-CHECKLIST.md` با تاریخ سند 2026-09-25 در commit `7cae5c12b195e8ac6c7d9118c550c63fbc27f420` اضافه شد. در آن «PostgreSQL runtime روی 5432»، «119 جدول Main + 21 جدول Store» و seedهای 238 دسته و 197 برند تیک خورده‌اند.
+   - این چک‌لیست نام host، شناسهٔ سرویس، محیط Preview/Production یا مقصد دامنهٔ اصلی را ثبت نمی‌کند؛ اشارهٔ آن به استخراج `pgsrc/*.deb` نیز با یک runtime محلی/sandbox سازگار است. پس این مدرک، وجود کار با PostgreSQL و دادهٔ seed در یک محیط اجرایی آن زمان را نشان می‌دهد، اما به‌تنهایی اثبات نمی‌کند که دیتابیس‌های مقصد Production که مالک اکنون توصیف کرده همان دیتابیس‌ها بوده‌اند یا در آن‌ها داده نوشته شده است.
+
+3. **2026-10-10 — PR #33، روشن‌ترین سند استقرار جداگانه**
+   - PR #33 با عنوان `deployment infrastructure — Dockerfile, health check, backup/restore, env example` در 2026-10-10 ادغام شد؛ merge commit: `266996ded87a1300325660822d7303e07302668a`.
+   - فایل `docker-compose.prod.yml` با عنوان صریح «Production Docker Compose» یک app، دو سرویس مستقل PostgreSQL برای Main و Store و Caddy را تعریف می‌کند؛ پیش‌نیازها `.env.production` و domain متصل به host هستند. داده‌های PostgreSQL روی دو named volume مستقل نگهداری می‌شوند.
+   - متن PR صریحاً می‌گوید Preview و Production باید با Docker Compose environmentهای جدا باشند. همچنین CI deploy، Preview environment، E2E، load test، monitoring و rollback test را در فهرست کارهای انجام‌نشده قرار می‌دهد.
+   - در compose تولیدی هیچ فرمان `prisma migrate deploy` یا seed وجود ندارد و هیچ داده‌ای از Preview کپی نمی‌شود. بنابراین فایل، زیرساخت مقصد جداگانه را تعریف می‌کند؛ صرف وجود فایل، به معنی اجرای آن یا ایجاد schema/data در دیتابیس‌های میزبانی‌شده نیست. volume تازهٔ PostgreSQL ابتدا خالی است و schema فقط با migration مجاز ایجاد می‌شود.
+
+4. **2026-10-03 legacy build script — شاهد مستقیم دربارهٔ دیتابیس خالی، با محدودیت مهم**
+   - در آرشیو قدیمی پروژه که برای ممیزی read-only در 2026-11-03 استخراج شد، فایل [`database-runtime-build.sh`](https://github.com/dellk00k/z/blob/legacy/extracted-archives/extracted/.zscripts/.zscripts/database-runtime-build.sh) وجود دارد.
+   - متن اسکریپت می‌گوید اگر `db/custom.db` وجود نداشته باشد، «پایگاه دادهٔ خالی Production» در build artifact مقداردهی اولیه می‌شود؛ اگر فایل Preview وجود داشته باشد، همان فایل ابتدا به build artifact کپی می‌شود و سپس دستور `db:push` اجرا می‌شود.
+   - این قوی‌ترین شاهد صریح پیدا‌شده در تاریخچه دربارهٔ امکان شروع Production از دیتابیس خالی است؛ اما **اسکریپت legacy و مشروط** است و نشان می‌دهد در آن پیاده‌سازی مسیر کپی Preview هم وجود داشته است. آن را نباید به‌عنوان دستور cutover فعلی اجرا کرد. ممیزی Issue #80 در 2026-10-25 بعداً همین مسیر را با schema/provider PostgreSQL ناسازگار تشخیص داد و خواستار جداسازی واقعی Preview SQLite از Main/Store PostgreSQL شد. این اسکریپت اکنون فقط شاهد تاریخی است، نه روش مصوب انتقال.
+
+5. **2026-10-25/26 — تثبیت migrationها**
+   - PR #84 و PR #87 تاریخچه‌های مستقل PostgreSQL برای Main و Store، fresh deploy و baseline-adoption را در دیتابیس‌های disposable/CI اثبات کردند. توضیحات PR #84 صریحاً «No staging/production/backfill» را ثبت می‌کند. این شواهد صحت مسیر ساخت schema را تقویت می‌کنند، نه اینکه Production واقعی قبلاً استفاده شده باشد.
+   - Release Readiness مورخ 2026-10-26 نیز تصمیم را `NO-GO / PENDING` اعلام می‌کند و CI را از مجوز یا اثبات عملیات Production جدا می‌داند.
+
+6. **جست‌وجوی ارجاع به resourceهای ابری**
+   - جست‌وجوی کد GitHub برای نام‌های دقیق `heavix-production` و `heavix-store-production` هیچ نتیجه‌ای در فایل‌های مخزن نداد. بنابراین تاریخ دقیق ساخت resourceهای ابری، provider و شناسهٔ آن‌ها از Git history قابل اثبات نیست؛ این اطلاعات احتمالاً در پنل provider/پیکربندی امن خارج از Git ثبت شده‌اند. هیچ Secret یا connection string خوانده یا منتشر نشده است.
+
+#### جمع‌بندی و قواعد اجرایی
+
+- توضیح مالک پروژه در 2026-12-18 مبنی بر اینکه Production App/Store هم‌زمان با Preview ایجاد شده‌اند، تاکنون استفاده نشده‌اند و برای انتقال نسخهٔ نهایی روی دامنهٔ اصلی نگه داشته شده‌اند، با معماری جداگانهٔ ثبت‌شده در PR #33 و نبود deploy/migration/seed مجاز سازگار است.
+- اسناد قدیمیِ PostgreSQL runtime و seed را پنهان یا حذف نمی‌کنیم؛ دامنهٔ آن‌ها مبهم است و نمی‌توان آن‌ها را به دیتابیس‌های مقصد Production نسبت داد. برای اثبات استفادهٔ تاریخی از resourceهای ابری باید audit log همان provider بررسی شود؛ تا آن زمان ادعای مالک مبنای عملیاتی است و اسناد GitHub آن را از نظر معماری تأیید می‌کنند، اما timestamp ساخت resource را ثابت نمی‌کنند.
+- **Production یک مقصد release است، نه ledger فعال.** هیچ reconciliation مالی، query مالی یا اتصال read-only به Production خالی لازم نیست و این مورد blocker توسعه نیست.
+- هیچ دادهٔ Preview به Production منتقل نمی‌شود. پس از پذیرش نهایی Preview، روی دیتابیس‌های خالی Production فقط migrationهای reviewed و seedهای ضروریِ صریحاً تأییدشده اجرا می‌شوند؛ backup/restore، هویت مقصد، rollback، مجوز انتشار و smoke test باید در runbook cutover ثبت شوند.
+- اگر حسابرسی مالی جاری لازم باشد، آن را جداگانه روی ledger فعال Preview و گزارش درگاه/بانک، با تفکیک App/Store و currency انجام می‌دهیم. از Production خالی هیچ مبلغی استنباط نمی‌شود.
+
+**منابع تاریخی:** [Legacy runtime-build script (read-only archive)](https://github.com/dellk00k/z/blob/legacy/extracted-archives/extracted/.zscripts/.zscripts/database-runtime-build.sh) · [ADR-001 و تاریخچهٔ آن](https://github.com/HEAVIXIR/z-ai-2/blob/500aa1faf26c156b3e1d02d6a7fe398421302b8c/docs/ADR-001-database-strategy.md) · [Corrected Reference V1.1](https://github.com/HEAVIXIR/z-ai-2/blob/500aa1faf26c156b3e1d02d6a7fe398421302b8c/docs/HEAVIX-CORRECTED-REFERENCE-V1.1.md) · [Production Readiness Checklist](https://github.com/HEAVIXIR/z-ai-2/blob/7cae5c12b195e8ac6c7d9118c550c63fbc27f420/docs/PRODUCTION-READINESS-CHECKLIST.md) · [PR #33](https://github.com/HEAVIXIR/z-ai-2/pull/33) · [Production Compose در merge commit](https://github.com/HEAVIXIR/z-ai-2/blob/266996ded87a1300325660822d7303e07302668a/docker-compose.prod.yml) · [PR #84](https://github.com/HEAVIXIR/z-ai-2/pull/84) · [Release Readiness 2026-10-26](https://github.com/HEAVIXIR/z-ai-2/blob/1b27a4bdf4de465263cf4095614320a87e917b60/docs/RELEASE-READINESS-2026-10-26.md).
+
+### 26.4 وضعیت مالی در کد candidate و تکمیل SQL reconciliation
+
+- در candidate Integration مربوط به #725، `SUBSCRIPTION_CHECKOUT_ENABLED=false` است؛ endpoint ایجاد subscription payment به‌صورت fail-closed پاسخ disabled می‌دهد. Refund نیز در verify/admin routes غیرفعال است تا workflow مبتنی بر evidence و reconciliation تصویب شود.
+- این وضعیت فقط کد candidate است و به‌معنی اثبات وضعیت deploy فعلی Main نیست.
+- PR #730 پس از اصلاح test double، exact-head CI را کامل PASS کرد و Ready for review شد؛ هیچ gateway call واقعی، capture، refund یا Store DB write انجام نشده است.
+- SQLهای 25.12 برای Store اکنون هر دو واحد `amountIrr` و `amountUsd` را گزارش می‌کنند. ماندهٔ هر سفارش نیز در هر دو واحد جدا محاسبه می‌شود؛ هرگز USD و IRR/IRT با هم جمع نشوند.
+- برای Main Orderها، ماندهٔ باز باید با `priceSnapshot` و `currencySnapshot` و فقط Paymentهای `type='ORDER_PAYMENT'` و `status='PAID'` محاسبه شود. Paymentهای `PENDING/AUTHORIZED` در ستون جداگانه بمانند و وصول قطعی محسوب نشوند.
+- هر query مالی فقط SELECT باشد، روی مقصد با identity تأییدشده اجرا شود، cutoff زمانی و واحد پول ثبت شود و با provider/bank statement تطبیق داده شود. هیچ status update، refund، settlement یا balance mutation مجاز نشده است.
+
+### 26.5 مسیر نهایی همسان‌سازی و انتقال توسعه به Main
+
+1. PR #725 پس از اجرای manual paired Preview migration diagnostics روی exact head و تکمیل archive inventory، با review انسانی و merge method مجاز وارد Integration شود.
+2. PR #730 پس از review، تست‌های پرداخت و reconciliation، روی Integration جدید بازپایه‌گذاری و exact-head CI مجدداً اجرا شود؛ سپس PRهای قدیمی Main مربوط به payments فقط پس از اثبات انتقال قابلیت disposition شوند.
+3. PR #726 پس از #725 روی Integration جدید بازپایه‌گذاری می‌شود. برای حفظ تاریخچهٔ Main بدون force-push، از همین شاخهٔ موجود می‌توان merge commitهای fast-forward-safe ساخت که parentهای آن‌ها Integration جدید و Main باشند و tree نهایی، Integration hardened Preview workflow به‌علاوهٔ secret-transfer workflow یکسان با Main را حفظ کند. Merge نهایی #726 باید با روش `merge` باشد، نه squash/rebase، تا ancestry Main حفظ شود. این عملیات هنوز انجام نشده است.
+4. پس از ورود Main به ancestry شاخهٔ Integration، PR #340 باید از حالت dirty خارج شود. diff نهایی باید نسخهٔ سخت‌گیرانه‌تر Integration از canonical Preview workflow و secret-transfer workflow حفظ‌شده را نشان دهد.
+5. PR #340 با merge commit (نه squash/rebase) به Main منتقل شود؛ سپس tree SHA دو شاخه باید برابر باشد. Main به شاخهٔ اصلی توسعه تبدیل و Integration برای جلوگیری از drift freeze شود.
+6. در همان cutover، repository variable `HEAVIX_CANONICAL_BRANCH=main` تنظیم و یک Preview dispatch روی Main با PR آزمایشی exact-head اجرا شود. پس از PASS، توسعهٔ روزمره فقط روی Main ادامه یابد.
+
+- این طرح از PR/branch جدید و force-push استفاده نمی‌کند؛ هیچ‌یک از mergeهای فوق هنوز انجام نشده است.
+- وضعیت نهایی این اصلاحیه: Production به‌عنوان مقصد خالی انتشار نهایی مستند و از مسیر مالی جاری خارج شد. gateهای manual Preview/archive و reviewهای انسانی PRها همچنان باز هستند؛ اجرای cutover و migration روی Production تا مجوز جداگانه ممنوع است.
+
+
+### 26.6 آخرین snapshot اجرای همین سند — 2026-12-18
+
+- این اصلاحیه روی شاخهٔ PR #725 ثبت می‌شود؛ commit این اصلاحیه head را تغییر می‌دهد، بنابراین نتیجهٔ CI مربوط به head قبلی فقط سابقه است و CI exact-head باید مجدداً PASS شود.
+- PR #725 قبل از این اصلاحیه روی head `2655b9c51b43e65facf0287c70f1ff6fb1d1d215` بود: Cloudflare build run `50274808846` و browser acceptance run `50274808810` PASS؛ CI run `50274814654` در حال اجرا بود (Lint و Docker build). paired Preview diagnostics و archive inventory SKIPPED.
+- PR #727 پس از port کردن تست‌های public/admin data-source و unknown-envelope، به head `22a11c228aa0c13a0182e5a7af28de7c242450ba` رسید؛ run `50275087324` در زمان snapshot PENDING بود. head قبلی `6cd68e450659155ebe25e06ee11ff390e602336e` در run `50273482066` PASS شد. تا PASS شدن head جدید، #737 باز می‌ماند.
+- PR #730 روی head `33b4be5af3b3c24aaf7940bf3c5a1ae5f619dd9c` در run `50271667460` تمام jobهای اجرایی را PASS کرده و Ready for review است؛ review انسانی هنوز ثبت نشده.
+- PR #726 Ready for review است؛ review انسانی هنوز ثبت نشده. هیچ secret خوانده یا منتقل نشده.
+- PR #738 به‌عنوان duplicate دقیق #728 بسته شده؛ #728 همچنان Draft و فاقد archive/restore certification است.
+- بررسی workspace متصل‌شده در Prisma فقط همان workspace را توصیف می‌کند و وجود/عدم وجود تمام resourceهای خارج از آن را ثابت نمی‌کند. جست‌وجوی مخزن نیز نام دقیق resourceهای Production را پیدا نکرد؛ تاریخ ساخت و provider واقعی آن‌ها خارج از Git ثبت شده است.
+- اصلاح مهم نسبت به snapshot قبلی: Production طبق شواهد تاریخی و توضیح مالک، مقصد خالی انتشار نهایی است؛ بنابراین اتصال read-only و reconciliation مالی Production دیگر gate یا blocker نیست. اگر نیاز به حسابرسی مبلغ جاری باشد، آن کار فقط روی ledgerهای فعال Preview و صورت‌حساب درگاه/بانک انجام می‌شود؛ هیچ مبلغی از دیتابیس مقصد Production استنتاج نمی‌شود.
+- آخرین سند یگانه همچنان همین مسیر است: `docs/engineering/HEAVIX-OPS-001-execution-charter.md`. PR #725 head جدید، محل فعلی نسخهٔ 2.2 است؛ پس از پذیرش #725 این فایل به Integration و سپس از طریق PR #340 به Main منتقل خواهد شد.
+
+
+### 26.7 snapshot اجرایی پس از ممیزی تاریخی Production — 2026-12-18
+
+- نسخهٔ این سند 2.3 است. commit `fc154db83006a9a5a0c19ab53f5f5b59c0a1538e` شواهد اسکریپت legacy را به سند افزود؛ اصلاحیه‌های بعدی در همین شاخه ادامه یافته‌اند.
+- **Production:** شواهد ADR-001، PR #33 و legacy runtime-build script در §26.3 ثبت شدند. Production مقصد خالی انتشار نهایی باقی می‌ماند؛ هیچ read-only financial reconciliation، seed، migration، deploy یا انتقال Preview data به Production انجام نشده و لازم هم نیست تا cutover مصوب.
+- **PR #725:** head فعلی `fc154db83006a9a5a0c19ab53f5f5b59c0a1538e` است. مقایسه با code head تأییدشدهٔ `74de2d77cd2efb326386e152b83ff3832b0597ff` نشان می‌دهد تنها فایل تغییرکرده `docs/engineering/HEAVIX-OPS-001-execution-charter.md` است؛ هیچ کد اجرایی عوض نشده است. CI run `50273237187` روی code head مذکور تمام jobهای اجرایی را PASS کرده؛ paired Preview migration diagnostics و legacy archive inventory همچنان SKIPPED/manual هستند. PR آمادهٔ review انسانی است و ادغام نشده.
+- **PR #727:** exact-head `22a11c228aa0c13a0182e5a7af28de7c242450ba` در run `50275087324` تمام jobهای اجرایی (verify، phase-tests، audit-transaction، TLS، Cloudflare compatibility، Workerd smoke و Docker build) را PASS کرد. دو gate عمومی Preview/archive به‌صورت SKIPPED باقی ماندند. PR از Draft خارج و Ready for Review شد؛ review انسانی هنوز ثبت نشده.
+- **PR #737:** پس از تأیید اینکه 9 فایل آن در #727 حضور دارند و تست‌های منحصربه‌فرد public/admin و response-envelope به #727 منتقل شده‌اند، به‌عنوان superseded بسته شد. branch حفظ شده و هیچ کدی merge یا حذف نشد.
+- **PR #730:** Ready for Review؛ run `50271667460` تمام jobهای اجرایی را PASS کرده است. پس از ادغام #725 باید روی Integration جدید rebase و exact-head CI مجدداً اجرا شود.
+- **PR #726:** Ready for Review؛ برای حفظ ancestry Main در طرح همگام‌سازی نگه داشته شده است. هنوز نباید قبل از #725 و بازبینی انسانی ادغام شود.
+- **PR #728:** همچنان Draft؛ archive/restore certification هنوز انجام نشده و نباید merge شود.
+- **PR #340:** همچنان dirty و غیرقابل merge؛ همگام‌سازی Main فقط پس از تکمیل توالی #725، #730 و #726 انجام می‌شود.
+- در این snapshot هیچ PR ادغام نشده، هیچ branch ref تغییر نکرده، هیچ deployment، database migration، seed، production write یا secret transfer اجرا نشده است.
+
+
+### 26.8 تکمیل ممیزی و اصلاح دامنهٔ بلوکهٔ مالی — 2026-12-18
+
+- بررسی تکمیلی سند نشان داد بند تاریخی §25.14 دربارهٔ نیاز به اتصال read-only به Main/Store ممکن است با مقصد Production اشتباه گرفته شود. در این نسخه تصریح شد که آن بند فقط به مبالغ احتمالی ledger عملیاتی/Preview مربوط است و هیچ الزام اتصال یا reconciliation برای Production خالی ایجاد نمی‌کند.
+- وضعیت PR #727 پس از اجرای run `50275087324` به Ready for Review تغییر کرد؛ همهٔ jobهای اجرایی PASS شدند. PR #737 پس از تأیید هم‌پوشانی کامل و انتقال assertionهای یکتا به #727، بدون merge و با حفظ branch بسته شد.
+- آخرین تغییرات این مرحله فقط مستندات OPS-001 و وضعیت PRها بوده‌اند؛ runtime code، دیتابیس‌ها، migrationها، seedها، secretها و محیط Production تغییر نکرده‌اند.
+
+
+## 27. اجرای موازی و ممیزی واقعی زیرساخت — 2026-12-18
+
+این snapshot روی شاخهٔ canonical Integration ثبت می‌شود. منبع آن دادهٔ زندهٔ فقط‌خواندنی GitHub، Cloudflare و Prisma و وضعیت واقعی workflowهاست؛ هیچ Secret value، دادهٔ مالی، ردیف کاربر یا محتوای DB خوانده نشده است.
+
+### 27.1 شاخه‌ها و کنترل تغییر
+
+- HEAD شاخهٔ canonical Integration در زمان ممیزی: `4db9d9ffb1f7df8c854bc868c4e200239612a1e5`.
+- HEAD شاخهٔ Main: `c5d66b5ddfde493c556224448f63ece2028692f1`.
+- GitHub API گزارش می‌کند Main محافظت‌شده است و checkهای اجباری آن `verify`، `audit-transaction`، `phase-tests`، `docker-build-proof` و `tls-proof` هستند. Integration در حال حاضر branch protection فعال ندارد.
+- سیاست جاری §28 دو شاخهٔ دائمی `main` (انتشار) و `integration/preview-readiness-workerd-2026-11-15` (توسعه) است؛ شاخه‌های کاری کوتاه‌عمر برای تغییرات مستقل مجازند. PRهای موجود فقط تا تعیین تکلیف باقی می‌مانند؛ این snapshot مجوز merge آن‌ها نیست.
+- هیچ branch ref، Main، secret یا workflow تغییر نکرده است.
+
+### 27.2 وضعیت دقیق PRها و آزمون‌ها
+
+| PR | HEAD | شواهد exact-head | وضعیت بازدارنده |
+|---|---|---|---|
+| #725 | `18c83d48aab7ab2020fb3ed67220230cd54a5f23` | CI `50280371818`، browser `50280325171` و Cloudflare build proof `50280325054` موفق | دو gate دستی Preview diagnostics و archive inventory در CI برابر SKIPPED؛ review انسانی ثبت نشده |
+| #730 | `33b4be5af3b3c24aaf7940bf3c5a1ae5f619dd9c` | CI `50272824625` و `50271667460` موفق | review انسانی ثبت نشده؛ پس از هر تغییر base باید روی Integration جدید دوباره validate شود |
+| #726 | `430948b9933be6682b3bcfe81b1b68a594a668ea` | CI `50272141470` و `50186168807` موفق | review انسانی و تأیید گردش secret-transfer ثبت نشده؛ هیچ secret منتقل نشده |
+| #727 | `22a11c228aa0c13a0182e5a7af28de7c242450ba` | CI `50278118033` و `50275087324` موفق | review انسانی ثبت نشده |
+| #728 | `75055aeb7bc85157a429434548ebefc6f1c091c6` | بستهٔ آرشیو فقط static foundation است | Draft؛ inventory/restore certification، retention/cost cap و key custody اثبات نشده |
+| #340 | Integration head `4db9d9ffb1f7df8c854bc868c4e200239612a1e5` به Main | همسان‌سازی نهایی اجرا نشده | Draft و dirty؛ mergeable=false؛ تا تکمیل توالی و تأیید صریح مالک متوقف |
+
+- در چهار PR #725، #730، #726 و #727 هیچ review submission یا inline review thread ثبت نشده است؛ درخواست reviewer به‌تنهایی review یا approval محسوب نمی‌شود.
+- در PR #725 تمام jobهای اجرایی اصلی PASS هستند، اما دو job «Preview read-only paired migration diagnostics» و «Legacy archive inventory (read-only)» SKIPPED هستند. skipped به‌هیچ‌وجه PASS نیست.
+- browser acceptance فعلی، تست Chromium با دیتابیس disposable است؛ این مدرک به‌تنهایی deploy و پذیرش مرورگری روی Cloudflare Preview واقعی را اثبات نمی‌کند.
+- ابزار متصل GitHub در این نشست workflow_dispatch یا تأیید Environment محافظت‌شده را در اختیار نمی‌گذارد؛ بنابراین این دو gate را اجراشده اعلام نمی‌کنیم و از مسیر جایگزین برای دور زدن approval استفاده نمی‌کنیم.
+
+### 27.3 Cloudflare — وضعیت Worker مستقر
+
+- فهرست API حساب متصل فقط یک Worker با نام `heavix-preview` نشان داد؛ آخرین تغییر تنظیمات ثبت‌شده 2026-12-16 است.
+- تنظیمات آن صریحاً `HEAVIX_ENV=preview` و `HEAVIX_PREVIEW_ORIGIN=https://heavix-preview.heavixir.workers.dev` را نشان می‌دهد. بنابراین Worker مشاهده‌شده Preview است؛ از این snapshot وجود Worker Production یا deploy نهایی نتیجه‌گیری نمی‌شود.
+- bindingهای نام‌محور `DATABASE_URL` و `STORE_DATABASE_URL`، دو OID محرمانهٔ Preview، B2 bucket برابر `heavix-dev-assets`، KV cache و D1 tag cache در تنظیمات وجود دارند. فقط نام/نوع bindingها خوانده شد؛ هیچ secret value یا محتوای DB دریافت نشد.
+- آخرین deploymentهای فهرست‌شده برای Worker مربوط به 2026-12-16 هستند؛ آخرین نسخهٔ 100% traffic همان deployment ثبت‌شده است. این snapshot build یا deploy جدیدی انجام نداده است.
+- فهرست Zoneهای قابل‌مشاهده در حساب متصل خالی بود؛ این موضوع فقط دامنهٔ دید همین اتصال را نشان می‌دهد و به‌تنهایی عدم وجود zone در حساب دیگر را ثابت نمی‌کند.
+- Cloudflare build proof در PRها روی GitHub Actions انجام شده و deploy به Cloudflare محسوب نمی‌شود. هیچ Build یا Deploy جدید Cloudflare برای صرفه‌جویی در سهمیه اجرا نشد.
+
+### 27.4 Prisma — تفکیک منابع Preview و Production
+
+- Workspace پنج پروژه نشان می‌دهد: `heavix-app-preview`، `heavix-store-preview`، `heavix-production`، `heavix-web-preview` و `heavix-listing-preview-free`.
+- فهرست دیتابیس‌های قابل‌مشاهده چهار مورد را برگرداند: `heavix-production`، `heavix-app-preview`، `heavix-store-preview` و `heavix-listing-preview-free`. وضعیت هر چهار مورد در فهرست provider برابر `ready` و region برابر Frankfurt بود.
+- پروژهٔ `heavix-production` یک branch با نام `main` و role برابر production دارد؛ topology گزارش‌شده برای آن خالی است، هیچ app متصل در این topology برنگشت و `writtenAt=null` است.
+- پروژهٔ `heavix-store-preview` نیز branch با نام `main` و role برابر production دارد؛ resource قابل‌مشاهدهٔ آن همچنان با نام `heavix-store-preview` فهرست شده است. این branch از نظر Prisma نقش production دارد، اما نام پروژه با نقش واقعی آن ناسازگار است و نباید صرفاً از روی نام آن نتیجه‌گیری کرد.
+- پروژهٔ `heavix-app-preview` نیز branch `main` با role برابر production و branch متناظر با Integration با role برابر preview دارد؛ این پروژه در کنار پروژهٔ مستقل `heavix-production` وجود دارد و نقش branch `main` آن به‌تنهایی تعیین نمی‌کند کدام resource باید به Cloudflare Production متصل شود.
+- بنابراین دو مقصد منطقی Production باید مستقل بمانند (App و Store)، اما اتصال نهایی هرکدام به Worker/دامنه فقط پس از تطبیق resource ID، branch ID، migration history و تنظیمات نام‌محور bindingها در runbook cutover مجاز است. **هیچ‌یک از وضعیت `ready`، نقش `production` یا نام پروژه به‌تنهایی خالی‌بودن/استفاده‌نشدن DB را اثبات نمی‌کند.**
+- در پیگیری اجرایی 2026-12-18، فقط دو query تجمیعی و کاملاً read-only روی منابع Preview اجرا شد؛ هیچ business row، مقدار مالی، PII یا محتوای رکورد خوانده نشد و هیچ write/schema change/migration/seed/backup/connection-string mutation انجام نشد. نتایج:
+  - App Preview: پروژهٔ `heavix-app-preview` (`proj_ixevv7dtzykr8qbj3xdxpcbq`)، resource `heavix-app-preview` (`db_ew8d6duermpt125paxaqorr9`)، `current_database()=postgres`، 133 جدول کاربری، 16 migration ثبت‌شده؛ هر 16 مورد finished و بدون rollback/incomplete؛ آخرین `finished_at=2026-12-15T13:36:25Z`.
+  - Store Preview: پروژهٔ `heavix-store-preview` (`proj_ai0qym0x93siv4oeo11bkmuy`)، resource `heavix-store-preview` (`db_cmtgxfrfwxw5mi77020tcnc3`)، `current_database()=postgres`، 37 جدول کاربری، 3 migration ثبت‌شده؛ هر 3 مورد finished و بدون rollback/incomplete؛ آخرین `finished_at=2026-11-17T09:18:41Z`.
+  - این شمارش‌ها فقط وضعیت دو resource مشخص Preview را نشان می‌دهند؛ به‌تنهایی برابری schema با Git، کامل‌بودن داده، سلامت رفتار runtime یا وضعیت Production را اثبات نمی‌کنند. Production در این مرحله query نشده و دست‌نخورده مانده است.
+  - App project دارای branch دقیق canonical Integration با role=preview است؛ Store project هنوز branch متناظر canonical Integration ندارد و فقط `main` با role=production و دو preview branch آزمایشی دارد. بنابراین Store Preview هنوز از نظر branch topology با App Preview هم‌تراز نیست.
+  - هیچ bucket در فهرست Object Store متصل به workspace Prisma دیده نشد؛ این فقط نبود bucket در Prisma Object Store را ثابت می‌کند و دربارهٔ Backblaze B2 نتیجه‌ای نمی‌دهد.
+
+### 27.5 اقدام بعدی با ترتیب و وابستگی روشن
+
+1. از طریق GitHub Actions، paired Preview diagnostics و archive inventory را برای exact head مربوط به #725 اجرا کنید و Environment approval لازم را از reviewer مجاز دریافت کنید؛ هر دو باید نتیجهٔ واقعی و artifact قابل‌ممیزی داشته باشند.
+2. review انسانی diff و تاریخچهٔ کامل #725 را ثبت کنید. تا آن زمان merge انجام نشود.
+3. پس از پذیرش #725، #730 را روی Integration جدید بازپایه‌گذاری/تطبیق دهید و exact-head CI را دوباره اجرا کنید؛ سپس review و پذیرش آن.
+4. #726 را فقط پس از تثبیت Integration جدید و بازبینی مستقل workflow/permissions/environment نگه دارید؛ انتقال secret صرفاً در زمان لازم و با approval جداگانه.
+5. #727 را پس از review و تست رفتاری PageBuilder تعیین تکلیف کنید؛ #728 تا اثبات معماری export امن Prisma، retention محدود، key custody و restore واقعی B2 در Draft باقی بماند.
+6. بعد از پذیرش بستهٔ Integration، اختلاف Main/Integration و فایل‌های اختصاصی Electron/Mobile Main طبق §2.1 ممیزی شود. همسان‌سازی Main فقط با تأیید صریح مالک انجام شود.
+7. پیش از cutover، هویت قطعی App Production و Store Production در Prisma باید با شناسهٔ resource/branch، migration history و Cloudflare bindings تطبیق داده شود؛ Store project فعلی نام `heavix-store-preview` دارد اما branch `main` آن role=production است و نباید resource جدید موازی بدون رفع این ابهام ساخته شود.
+8. Cloudflare deploy نهایی، تغییر domain/route، migration/seed Production، انتقال داده، secret rotation و فعال‌سازی پرداخت واقعی خارج از این مرحله‌اند و هرکدام به مجوز و runbook جداگانه نیاز دارند.
+
+**نتیجهٔ این مرحله:** وضعیت شاخه‌ها، PRها، Worker مستقر و منابع Prisma با شواهد زنده ثبت شد؛ هیچ تغییر runtime یا داده‌ای انجام نشد. مانع بعدی مشخص، اجرای دو gate محافظت‌شدهٔ #725 و دریافت reviewهای انسانی است.
+
+
+## 28. اصلاحیهٔ معماری 2.5 — دو شاخهٔ دائمی و جداسازی App/Store Production — 2026-12-18
+
+این اصلاحیه با درخواست مالک تصویب شده و بندهای متعارض §1، §2، §3، §22 و snapshotهای قدیمی را از این تاریخ supersede می‌کند. مسیر یگانهٔ سند همچنان همین فایل است.
+
+### 28.1 قرارداد قطعی Git و انتشار
+
+**دو شاخهٔ دائمی و فقط دو شاخهٔ دائمی داریم:**
+
+1. `main` — شاخهٔ انتشار رسمی Production. دامنهٔ اصلی فقط از commit پذیرفته‌شدهٔ این شاخه به‌روزرسانی می‌شود. هیچ توسعهٔ روزمره، آزمایش یا hotfix بدون PR و کنترل لازم مستقیماً روی آن انجام نمی‌شود.
+2. `integration/preview-readiness-workerd-2026-11-15` — شاخهٔ دائمی توسعه. تمام توسعهٔ هفتگی/ماهانه و اصلاحات بعد از انتشار از این شاخه ادامه می‌یابد. مقصد آن Cloudflare Preview و منابع Preview در Prisma است.
+
+چرخهٔ انتشار: `feature/* → integration/preview-readiness-workerd-2026-11-15 → main → Cloudflare Production → دامنهٔ اصلی`.
+
+- Feature/Fix/Chore branchها کوتاه‌عمرند و در صورت نیاز برای جداسازی کار موازی ساخته می‌شوند؛ branch دائمی سوم ایجاد نمی‌شود.
+- پس از ادغام تغییر در Integration، تست exact-SHA، CI و پذیرش Preview، یک Release Candidate مشخص می‌شود و فقط همان تغییرات پذیرفته‌شده از Integration به Main منتقل می‌شوند.
+- Main باید branch protection، required checks، review انسانی و منع force-push داشته باشد. Integration نیز باید حداقل required CI checks و منع force-push داشته باشد؛ تنظیم حفاظت فعلی Integration در ممیزی 2026-12-18 فعال نبود و این یک اقدام پیکربندی باز است.
+- Cloudflare Production باید فقط از `main` deploy شود و دامنهٔ اصلی به deployment موفق همان شاخه متصل باشد. Cloudflare Preview فقط از شاخهٔ دائمی Integration و/یا branchهای کاری موردنیاز، با URL غیرعمومی/Preview استفاده می‌کند.
+- در ممیزی فعلی فقط Worker با نام `heavix-preview` دیده شد و Production Worker/domain mapping در حساب Cloudflare متصل اثبات نشد. بنابراین این قرارداد مقصد نهایی است، نه ادعای وجود deploy Production حاضر.
+- هر تغییر در مسیر deployment، custom domain، route یا production secret به تأیید و runbook جداگانه نیاز دارد. تغییر شاخه به‌تنهایی نباید دامنهٔ اصلی را جابه‌جا کند.
+
+### 28.2 قرارداد دیتابیس‌های مستقل
+
+HEAVIX دو bounded context عملیاتی دارد و در Production باید دو دیتابیس مستقل داشته باشد:
+
+| دامنه | Production DB | Preview DB | مسئولیت |
+|---|---|---|---|
+| Marketplace / App | App Production در Prisma | App Preview | کاربران، هویت، آگهی‌ها، taxonomy، اشتراک و کیف‌پول/تراکنش‌های Marketplace |
+| Store | Store Production در Prisma | Store Preview | کاتالوگ فروشگاه، موجودی، سبد، سفارش و پرداخت‌های Store |
+
+- جداسازی App و Store الزامی است؛ ادغام کد یا یکسان‌بودن دامنهٔ وب به معنی ادغام دیتابیس، migration history، credentials یا چرخهٔ پشتیبان‌گیری نیست.
+- نام‌های env در runtime باید صریح و مستقل باشند: `DATABASE_URL` برای App و `STORE_DATABASE_URL` برای Store. هر دو در Preview به منابع Preview و در Production به منابع Production متناظر متصل می‌شوند.
+- migrationهای App و Store جداگانه، با ترتیب و rollback plan مستقل اجرا می‌شوند. هیچ migration یا seed از Preview به Production کپی/اجرا نمی‌شود؛ Production از migrationهای نسخه‌بندی‌شدهٔ کد و seedهای مصوب ساخته/تکمیل می‌شود.
+- پرداخت‌های Store و Marketplace در دیتابیس و ledger مربوط به خود باقی می‌مانند؛ واحدهای IRR/IRT/USD و تراکنش‌ها بین دو سیستم بدون قرارداد مالی صریح تجمیع نمی‌شوند.
+
+### 28.3 تطبیق وضعیت واقعی Prisma در ممیزی 2026-12-18
+
+- پروژهٔ `heavix-production` دارای branch `main` با role=production و database resource با همین نام است؛ این resource نامزد اصلی App Production در این معماری است، اما پیش از اتصال نهایی باید ID و migration history آن با binding واقعی Worker تطبیق داده شود.
+- پروژهٔ `heavix-store-preview` دارای branch `main` با role=production است و دو branch preview دیگر دارد. بنابراین یک مقصد production-role برای Store در ساختار موجود وجود دارد؛ اما نام پروژه/DB آن هنوز `heavix-store-preview` است. این مقصد را به‌عنوان **Store Production candidate** نگه می‌داریم و پروژه/DB موازی تازه نمی‌سازیم تا هویت آن از روی ID و migration history قطعی شود.
+- پروژهٔ `heavix-app-preview` دارای branch دقیق Integration با role=preview و branch `main` با role=production است. این مورد Preview integration فعلی را میزبانی می‌کند؛ branch `main` آن به دلیل نام/نقش provider به‌تنهایی جایگزین resource مستقل `heavix-production` نمی‌شود.
+- پروژهٔ `heavix-production` و branchهای production-role در پروژه‌های preview هیچ‌کدام در topology گزارش‌شده app متصل یا graph ثبت‌شده نداشتند؛ `writtenAt=null` و graph خالی است. این یعنی topology گزارش نشده، نه اینکه DB قطعاً خالی باشد.
+- در پروژهٔ Store، branch متناظر با نام Integration وجود ندارد؛ فقط `main` production و دو branch preview با نام‌های آزمایشی دیده شدند. این یک ناهماهنگی بین چرخهٔ Preview App و Store است. قبل از استفادهٔ عملیاتی از Store Preview باید branch متناظر Integration و DB وابسته به آن از طریق workflow/Console مصوب ایجاد و با migrationهای Store آماده شود.
+- ایجاد پروژه یا دیتابیس جدید، rename منابع، ایجاد branch خالی، اتصال endpoint، تغییر connection string، migration، seed، query داده یا انتقال داده در این مرحله انجام نشده است.
+
+### 28.4 Gateهای لازم پیش از فعال‌سازی Production
+
+1. تأیید قطعی mapping شناسهٔ App Production resource/branch به `DATABASE_URL` محیط Production.
+2. تأیید قطعی mapping شناسهٔ Store Production candidate به `STORE_DATABASE_URL` محیط Production.
+3. ثبت branch/DB متناظر Integration برای Store Preview؛ ابتدا تشخیص اینکه آیا Prisma branch auto-provisioning در این پروژه DB ایجاد می‌کند یا نیازمند مرحلهٔ جداگانهٔ ایجاد/اتصال DB است.
+4. بررسی فقط‌خواندنی migration status/history روی هر چهار مقصد (App Preview، Store Preview، App Production، Store Production) با credentialهای مجاز و بدون افشای secret؛ Production فقط با دسترسی read-only.
+5. اطمینان از اینکه Cloudflare Preview و Production دو مجموعه binding و secret مستقل دارند و هیچ Preview URL یا credential در محیط Production مصرف نمی‌شود.
+6. اجرای migrationهای Production فقط پس از release approval، backup/PITR تأییدشده، rollback plan و پنجرهٔ نگهداری مصوب.
+7. تأیید health/smoke و دامنهٔ اصلی پس از deploy از `main`؛ تغییر DNS/route یا promotion بدون پذیرش نهایی ممنوع.
+
+**تصمیم نهایی:** دو شاخهٔ دائمی `main` و Integration موجود؛ دو دیتابیس مستقل Production برای App و Store؛ دو دیتابیس مستقل Preview برای App و Store. هیچ زیرساخت یا پروژهٔ دیتابیس موازی جدیدی صرفاً برای اصلاح نام‌گذاری ایجاد نمی‌شود. ابهام resource identity و ناهماهنگی Store Preview باید پیش از cutover با شواهد حل شود.
+
+
+## 16. تصریح وضعیت پایلوت و نبود سابقهٔ پرداخت — 2026-12-18
+
+اظهار قطعی مالک پروژه:
+- HEAVIX تا این تاریخ صرفاً پایلوت/محیط آزمایشی بوده است.
+- هیچ پرداخت واقعی در پروژه انجام نشده است.
+- هیچ پرداخت آزمایشی نیز در پروژه انجام نشده است.
+- هیچ سابقهٔ تراکنش، تسویه، بدهی، بازپرداخت یا درآمد واقعی/آزمایشی نباید برای این پروژه فرض یا گزارش شود، مگر آنکه مالک در آینده صریحاً خلاف آن را اعلام کند.
+
+الزامات اجرایی ناشی از این تصریح:
+1. وجود مدل، جدول، endpoint، gateway adapter یا رکوردهای وضعیت پرداخت در کد/دیتابیس به‌تنهایی به معنی انجام پرداخت نیست.
+2. داده‌های تستی احتمالی، fixtureها، seedها یا رکوردهای مصنوعی نباید به‌عنوان پرداخت انجام‌شده یا سابقهٔ مالی تفسیر شوند.
+3. تمام آزمون‌های آیندهٔ پرداخت باید با gateway mock/sandbox کاملاً ایزوله و داده‌های مصنوعی انجام شوند؛ هیچ capture، settlement، refund یا انتقال وجه واقعی مجاز نیست.
+4. هر گزارش مالی/ممیزی باید صریحاً وضعیت را «بدون سابقهٔ پرداخت طبق اظهار مالک» ثبت کند و میان قابلیت نرم‌افزاری پرداخت و پرداخت انجام‌شده تمایز بگذارد.
+5. این تصریح، نیاز به بررسی فنی schema، migration، idempotency و رفتار fail-closed را حذف نمی‌کند؛ اما هرگونه ادعای تطبیق مالی با تراکنش واقعی را منتفی می‌سازد.
+6. این بند در تفسیر بخش‌های قبلی سند و PRهای مرتبط با Payment اولویت دارد.
+
+
+## 17. مرز رسمی پایلوت و آغاز عملیات مالی واقعی — 2026-12-18
+
+تصمیم و تصریح مالک پروژه:
+- تمام فعالیت HEAVIX تا پیش از راه‌اندازی رسمی روی دامنهٔ اصلی، پایلوت/آزمایشی بوده است.
+- در دورهٔ پایلوت نه پرداخت واقعی و نه حتی پرداخت آزمایشی انجام نشده است؛ هیچ سابقهٔ واقعی فاکتور، تراکنش، تسویه، بازپرداخت، درآمد یا بدهی وجود ندارد.
+- **نقطهٔ شروع عملیات واقعی تجاری، راه‌اندازی رسمی نسخهٔ Main روی دامنهٔ اصلی پس از عبور از دروازهٔ انتشار و تأیید مالک است.** صرف merge شدن کد به شاخهٔ Main یا یک deploy فنیِ آزمایشی، به‌تنهایی به معنی آغاز دریافت وجه نیست.
+- از آن نقطه به بعد سامانه باید به‌صورت واقعی و قابل حسابرسی عملیات کند: سفارش، پرداخت از درگاه Production، صدور فاکتور، رسید، اشتراک/تمدید، لغو و بازپرداخت، تسویه، گزارش‌های مالی و سوابق حسابرسی.
+
+### الزامات اجباری پیش از فعال‌سازی عملیات واقعی
+1. **درگاه پرداخت:** حساب پذیرندگی و کلیدهای Production متعلق به مالک، callback/return امن، اعتبارسنجی سمت سرور، idempotency، کنترل مبلغ/ارز، جلوگیری از replay و ثبت قابل پیگیری شناسه‌های مرجع درگاه؛ هیچ کلید Production در Preview یا CI قرار نگیرد.
+2. **دفتر مالی:** مدل ledger تغییرناپذیر و دوبل‌طرفه یا طراحی حسابداری مصوب، ثبت رویدادهای مالی با مرجع یکتا، تفکیک ارزها و واحدها؛ هرگز IRR، IRT و USD با هم جمع نشوند. وضعیت پرداخت به‌تنهایی جای ثبت سند مالی را نمی‌گیرد.
+3. **فاکتور:** شماره یکتای غیرقابل تکرار، توالی امن، تاریخ و منطقهٔ زمانی مشخص، مشخصات فروشنده/خریدار، شرح کالا/خدمت، تعداد، مبلغ پایه، تخفیف، مالیات/عوارض طبق مقررات محل فعالیت، مبلغ نهایی، واحد پول، وضعیت پرداخت، ارجاع به سفارش و سند اصلاح/ابطال. فاکتور صادرشده نباید بی‌ردپا ویرایش یا حذف شود؛ اصلاح از مسیر سند اصلاحی/ابطالی انجام شود.
+4. **چرخهٔ سفارش و پرداخت:** تفکیک سفارش، تلاش پرداخت، تراکنش تأییدشده، فاکتور، refund و settlement؛ گذارهای وضعیت محدود و معتبر، webhook امضاشده، پردازش تکرارپذیر و reconciliation دوره‌ای با گزارش درگاه و حساب بانکی.
+5. **بازپرداخت و اختلاف:** سیاست روشن برای refund/partial refund، جلوگیری از بازپرداخت بیش از مبلغ وصول‌شده، ثبت دلیل و عامل، و فرایند رسیدگی به dispute/chargeback در صورت پشتیبانی درگاه.
+6. **امنیت و حریم خصوصی:** عدم ذخیرهٔ اطلاعات کارت؛ استفاده از میزبانی امن درگاه/توکن‌سازی، کنترل دسترسی مبتنی بر نقش، ثبت audit log، رمزنگاری secrets و داده‌های حساس، محدودیت دسترسی پشتیبانی و سیاست نگهداری داده.
+7. **آزمون و پذیرش:** تمام مسیرها ابتدا با mock و sandbox و دادهٔ مصنوعی آزموده شوند؛ سپس آزمون Production فقط پس از فعال‌سازی مجاز و با مجوز مستقل مالک و روش کم‌ریسک درگاه انجام شود. هیچ‌یک از این تست‌های آینده سابقهٔ مالی دورهٔ پایلوت تلقی نمی‌شوند.
+8. **قانون و مالیات:** حوزهٔ قضایی، شخصیت/مشخصات حقوقی فروشنده، مقررات مالیات و الزامات صورتحساب الکترونیکی باید توسط مالک/مشاور واجد صلاحیت تعیین و در پیاده‌سازی پیکربندی شود؛ نرخ یا الزام قانونی حدس زده نشود.
+9. **پایداری و بازیابی:** backup و restore آزمایش‌شده، مانیتورینگ خطا و callback، هشدار تراکنش‌های معلق، تطبیق مالی، و runbook رخدادهای مالی پیش از بازکردن دریافت وجه آماده باشند.
+10. **مجوز نهایی:** فعال‌سازی کلیدهای درگاه Production، تغییر مسیر دامنهٔ اصلی به نسخهٔ Production، migration نهایی و بازکردن دریافت وجه، مراحل مستقل و نیازمند تأیید صریح مالک هستند.
+
+### اصل عدم اختلاط محیط‌ها
+- Preview و CI: فقط mock/sandbox، دادهٔ مصنوعی و منابع جداگانه؛ هیچ کلید، webhook یا ledger Production.
+- Main قبل از cutover: کد آمادهٔ انتشار است ولی دریافت وجه خاموش می‌ماند.
+- Production پس از cutover مصوب: عملیات واقعی مطابق الزامات بالا.
+- هیچ دادهٔ ساختگی Preview به‌عنوان تراکنش، فاکتور یا سابقهٔ مالی Production منتقل نشود.
+
+
+---
+
+## الحاقیهٔ مالی — تثبیت تصمیم مالک دربارهٔ دو روش پرداخت و اولویت مبالغ باز (2026-12-18)
+
+### تصمیم محصول؛ بدون بازطراحی مجدد روش‌های پرداخت
+مالک پروژه تأیید کرد که مکانیزم پایهٔ پرداخت HEAVIX در محصول بر دو روش بنا شده و باید همین معماری حفظ شود:
+1. **کارت‌به‌کارت:** با شماره کارت مقصد و نام صاحب کارت که مدیر در پنل تنظیمات ثبت می‌کند؛ کاربر این روش را انتخاب می‌کند، رسید/اطلاعات انتقال را می‌فرستد و پرداخت از مسیر بررسی مدیریتی تعیین تکلیف می‌شود.
+2. **زرین‌پال:** با ثبت شناسهٔ پذیرنده (Merchant ID) در پنل مدیر؛ شناسه در پایگاه داده به‌صورت رمزنگاری‌شده نگهداری می‌شود و پس از ذخیره و فعال‌سازی، کاربر می‌تواند زرین‌پال را انتخاب کند.
+3. انتخاب روش پرداخت در سمت کاربر انجام می‌شود. افزودن درگاه‌ها/روش‌های جدید در آینده باید از همین مرز توسعه‌پذیر عبور کند، نه با بازنویسی دو روش موجود.
+
+این تصمیم به معنی وجود سابقهٔ تراکنش یا تأیید وصول وجه نیست. «مکانیزم آماده/فعال» از «پرداخت ثبت‌شده و تسویه‌شده» جداست؛ تصریح بخش‌های 16 و 17 دربارهٔ نبود سابقهٔ واقعی یا آزمایشی در دورهٔ پایلوت همچنان معتبر است.
+
+### قرارداد فنی تنظیم زرین‌پال
+- فیلد فعلی پنل مدیر **Merchant ID / شناسه پذیرنده** است و اعتبارسنجی کد آن UUID است؛ نباید آن را با هر رشته یا رمز دلخواهی به‌عنوان API Key اشتباه گرفت.
+- با ثبت شناسهٔ معتبر، سرور آن را با AES-GCM رمزنگاری و `zarinpalEnabled` را فعال می‌کند؛ مقدار محرمانه پس از ذخیره دوباره به UI بازگردانده نمی‌شود.
+- متغیر محیطی `PAYMENT_CONFIG_ENCRYPTION_KEY` باید در همان محیطی که شناسه در آن ذخیره/مصرف می‌شود، به‌صورت Secret و با طول حداقل 32 کاراکتر تنظیم باشد. این Secret یا Merchant ID نباید در چت، لاگ، Preview عمومی یا CI افشا شود.
+- API قابلیت‌های عمومی فقط وضعیت available بودن روش‌ها را می‌دهد و نباید شماره کارت یا شناسهٔ درگاه را افشا کند.
+
+### Snapshot فقط‌خواندنی Preview در 2026-12-18
+- App Preview: کارت‌به‌کارت فعال و شماره کارت/نام دارنده موجود بود؛ زرین‌پال خاموش بود و شناسهٔ رمزنگاری‌شده ثبت نشده بود.
+- App Preview: جدول Payment و Order و Deal و PremiumSubscription خالی بود؛ رویداد Audit مرتبط با Payment نیز صفر بود.
+- Store Preview: جدول‌های Payment، Order، PurchaseOrder، Return، WalletTransaction و AuditOutbox خالی بودند؛ Customer نیز صفر بود و ماندهٔ کیف پول صفر بود.
+- این Snapshot فقط محیط‌های Preview را پوشش می‌دهد و هیچ نتیجه‌ای دربارهٔ Production نمی‌دهد. Store Preview هنوز نباید به‌عنوان منبعی برای استنباط سابقهٔ مالی دامنهٔ اصلی استفاده شود.
+
+### اولویت P0 — تعیین تکلیف همهٔ مبالغ باز
+پیش از هر توسعهٔ مالی دیگر، یک گزارش read-only و تفکیک‌شده از App Production و Store Production تهیه شود. دامنهٔ بررسی:
+- پرداخت‌های PENDING / AUTHORIZED / FAILED یا دارای callback/receipt ناقص؛
+- رسیدهای کارت‌به‌کارت ثبت‌شده و در انتظار بررسی؛
+- سفارش‌های UNPAID / PARTIAL و اختلاف مبلغ سفارش با مجموع پرداخت‌های تأییدشده؛
+- درخواست‌ها/تلاش‌های درگاه با authority یا provider reference بدون وضعیت نهایی؛
+- مبالغ قابل پرداخت به تأمین‌کننده در PurchaseOrderهای باز؛
+- برگشت وجه، مرجوعی، اختلاف و هر پرداخت/تسویهٔ نامنطبق؛
+- Dealهای تأییدشده یا تکمیل‌شده‌ای که تعهد مالی مرتبط دارند، بدون فرض اینکه قیمت توافق‌شده مساوی وجه وصول‌شده است.
+
+خروجی باید برای هر قلم شامل منبع/شناسهٔ داخلی، مبلغ و واحد، وضعیت، روش، تاریخ، مرجع درگاه/بانک در صورت وجود، طرف‌های معامله به‌صورت کنترل‌شده، علت بازماندن، اقدام پیشنهادی و مدرک لازم باشد. مبالغ IRR، IRT و USD هرگز با هم جمع نشوند. وضعیت‌ها خودکار تغییر نکنند؛ تعیین وصول/رد/بازپرداخت فقط با مدرک و مجوز مربوط انجام شود.
+
+### مجوز و مرز ایمنی
+- بررسی Production در این مرحله فقط پس از تأیید صریح مالک برای **خواندن فقط‌خواندنی** انجام می‌شود؛ هیچ UPDATE/INSERT/DELETE، تأیید یا رد پرداخت، refund، capture، migration، seed، deploy یا انتقال داده در این ممیزی مجاز نیست.
+- اگر هیچ رکوردی در Production وجود نداشته باشد، نتیجه باید «صفر مبالغ باز ثبت‌شده در سامانه» باشد؛ نه اینکه از آن، نبود تعهدات خارج از سامانه یا انتقال‌های بانکی مستقیم استنباط شود.
+- PR #730 برای محاسبهٔ ماندهٔ واقعی سفارش و جلوگیری از هم‌زمانی دو کانال پرداخت/ثبت رسید، یک اصلاح تکمیلی در همین مکانیزم موجود است؛ این کار بازطراحی روش پرداخت نیست.
+- پیش از ادغام PR #725 باید اختلاف وضعیت `SUBSCRIPTION_CHECKOUT_ENABLED` بین Integration فعلی و شاخهٔ candidate آن تعیین تکلیف شود؛ این اختلاف نباید ناخواسته مسیر اشتراک را خاموش یا روشن کند.
+
+
+### اصلاحیهٔ ممیزی — ابهام در اتصال DB به Branch (2026-12-18)
+بازبینی متادیتای Prisma نشان داد نام پروژه به‌تنهایی برای تشخیص Preview/Production کافی نیست:
+- پروژهٔ `heavix-app-preview` هم شاخهٔ Integration با role=preview دارد و هم شاخهٔ `main` با role=production.
+- پروژهٔ `heavix-store-preview` شاخهٔ `main` با role=production و دو شاخهٔ Preview آزمایشی دارد؛ شاخهٔ canonical متناظر Integration در فهرست نیست.
+- فهرست دیتابیس‌های Workspace شناسهٔ پروژه و DB را نشان می‌دهد، اما اتصال دقیق DB ID به Branch ID را در خروجی فعلی مشخص نمی‌کند.
+- بنابراین شمارش صفر رکوردی که با DB IDهای `db_ew8d6duermpt125paxaqorr9` و `db_cmtgxfrfwxw5mi77020tcnc3` انجام شد، فعلاً **به‌عنوان مدرک قطعی Preview یا اثبات صفر بودن مبالغ باز Production پذیرفته نمی‌شود**. این‌ها صرفاً خروجی SELECT روی دو شناسهٔ موجودند و تا تأیید binding به محیط مشخص، در گزارش نهایی مالی استفاده نمی‌شوند.
+- هیچ دستور نوشتنی اجرا نشد و هیچ داده‌ای تغییر نکرد.
+- کاندیدهای Production ثبت‌شده در این سند عبارت‌اند از App: `heavix-production/main` و Store: `heavix-store-preview/main`؛ اما قبل از هر query مالی، مالک باید این mapping و DB ID متناظر را صریحاً تأیید کند. پروژهٔ `heavix-app-preview/main` نیز به‌دلیل role=production از دامنهٔ بررسی خارج نمی‌شود مگر آنکه mapping نهایی آن مشخص شود.
