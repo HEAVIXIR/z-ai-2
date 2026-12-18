@@ -236,6 +236,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
     let normalizedAttributeValues: NormalizedListingAttributeValue[] | null = null;
     let allowedAttributeIds: string[] | null = null;
+    let attributeScopeChanged = false;
     const data: any = {};
     const allowedFields = [
       "title", "description", "shortDesc", "priceType", "listingType",
@@ -273,6 +274,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
     const categoryChanged = data.categoryId !== undefined && data.categoryId !== existing.categoryId;
     const modelChanged = data.modelId !== undefined && data.modelId !== existing.modelId;
+    attributeScopeChanged = categoryChanged || modelChanged;
     const hasAttributeValues = Object.prototype.hasOwnProperty.call(body, "attributeValues");
     if (hasAttributeValues || categoryChanged || modelChanged) {
       if (hasAttributeValues && !Array.isArray(body.attributeValues)) {
@@ -692,7 +694,7 @@ export async function PATCH(req: Request, { params }: Params) {
       });
     }
     // Retain shared category/model attributes and delete only out-of-scope values.
-    if (allowedAttributeIds) {
+    if (attributeScopeChanged && allowedAttributeIds) {
       const currentValues = await db.listingAttributeValue.findMany({
         where: { listingId: id },
         select: { attributeId: true },
