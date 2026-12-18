@@ -374,7 +374,7 @@ async function main() {
         : [];
       const plannedLinks = categories.length * specs.length;
       console.log(
-        `[device-attributes] DRY RUN — ${category.name}: ${specs.length} fields, ${specs.length - existingDefinitions.length} definitions to create, ${plannedLinks - existingLinks.length} category links to create. No writes performed.`,
+        `[device-attributes] DRY RUN — ${deviceNameEn} (${categories.map((category) => category.name).join(", ")}): ${specs.length} fields, ${specs.length - existingDefinitions.length} definitions to create, ${plannedLinks - existingLinks.length} category links to create. No writes performed.`,
       );
       continue;
     }
