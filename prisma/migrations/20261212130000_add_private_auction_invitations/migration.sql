@@ -43,6 +43,18 @@ DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
+    WHERE conname = 'AuctionInvite_pkey'
+      AND conrelid = '"AuctionInvite"'::regclass
+  ) THEN
+    ALTER TABLE "AuctionInvite"
+      ADD CONSTRAINT "AuctionInvite_pkey" PRIMARY KEY ("id");
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
     WHERE conname = 'AuctionInvite_auctionId_fkey'
       AND conrelid = '"AuctionInvite"'::regclass
   ) THEN
