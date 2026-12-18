@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 2.3
+- نسخه: 2.4
 - تاریخ ثبت: 2026-12-16
-- آخرین بازنگری اجرایی: 2026-12-18 (بازسازی تاریخی هدف Production)
+- آخرین بازنگری اجرایی: 2026-12-18 (ممیزی اجرایی GitHub، Cloudflare و Prisma)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -1107,3 +1107,63 @@ ORDER BY o."createdAt" ASC;
 - بررسی تکمیلی سند نشان داد بند تاریخی §25.14 دربارهٔ نیاز به اتصال read-only به Main/Store ممکن است با مقصد Production اشتباه گرفته شود. در این نسخه تصریح شد که آن بند فقط به مبالغ احتمالی ledger عملیاتی/Preview مربوط است و هیچ الزام اتصال یا reconciliation برای Production خالی ایجاد نمی‌کند.
 - وضعیت PR #727 پس از اجرای run `50275087324` به Ready for Review تغییر کرد؛ همهٔ jobهای اجرایی PASS شدند. PR #737 پس از تأیید هم‌پوشانی کامل و انتقال assertionهای یکتا به #727، بدون merge و با حفظ branch بسته شد.
 - آخرین تغییرات این مرحله فقط مستندات OPS-001 و وضعیت PRها بوده‌اند؛ runtime code، دیتابیس‌ها، migrationها، seedها، secretها و محیط Production تغییر نکرده‌اند.
+
+
+## 27. اجرای موازی و ممیزی واقعی زیرساخت — 2026-12-18
+
+این snapshot روی شاخهٔ canonical Integration ثبت می‌شود. منبع آن دادهٔ زندهٔ فقط‌خواندنی GitHub، Cloudflare و Prisma و وضعیت واقعی workflowهاست؛ هیچ Secret value، دادهٔ مالی، ردیف کاربر یا محتوای DB خوانده نشده است.
+
+### 27.1 شاخه‌ها و کنترل تغییر
+
+- HEAD شاخهٔ canonical Integration در زمان ممیزی: `4db9d9ffb1f7df8c854bc868c4e200239612a1e5`.
+- HEAD شاخهٔ Main: `c5d66b5ddfde493c556224448f63ece2028692f1`.
+- GitHub API گزارش می‌کند Main محافظت‌شده است و checkهای اجباری آن `verify`، `audit-transaction`، `phase-tests`، `docker-build-proof` و `tls-proof` هستند. Integration در حال حاضر branch protection فعال ندارد.
+- سیاست تک‌شاخه‌ای §22 همچنان لازم‌الاجراست: از این نقطه branch یا PR جدید ساخته نشود؛ توسعهٔ بعدی مستقیماً و با commitهای کوچک روی Integration انجام شود. PRهای موجود فقط تا تعیین تکلیف باقی می‌مانند؛ این snapshot مجوز merge آن‌ها نیست.
+- هیچ branch ref، Main، secret یا workflow تغییر نکرده است.
+
+### 27.2 وضعیت دقیق PRها و آزمون‌ها
+
+| PR | HEAD | شواهد exact-head | وضعیت بازدارنده |
+|---|---|---|---|
+| #725 | `18c83d48aab7ab2020fb3ed67220230cd54a5f23` | CI `50280371818`، browser `50280325171` و Cloudflare build proof `50280325054` موفق | دو gate دستی Preview diagnostics و archive inventory در CI برابر SKIPPED؛ review انسانی ثبت نشده |
+| #730 | `33b4be5af3b3c24aaf7940bf3c5a1ae5f619dd9c` | CI `50272824625` و `50271667460` موفق | review انسانی ثبت نشده؛ پس از هر تغییر base باید روی Integration جدید دوباره validate شود |
+| #726 | `430948b9933be6682b3bcfe81b1b68a594a668ea` | CI `50272141470` و `50186168807` موفق | review انسانی و تأیید گردش secret-transfer ثبت نشده؛ هیچ secret منتقل نشده |
+| #727 | `22a11c228aa0c13a0182e5a7af28de7c242450ba` | CI `50278118033` و `50275087324` موفق | review انسانی ثبت نشده |
+| #728 | `75055aeb7bc85157a429434548ebefc6f1c091c6` | بستهٔ آرشیو فقط static foundation است | Draft؛ inventory/restore certification، retention/cost cap و key custody اثبات نشده |
+| #340 | Integration head `4db9d9ffb1f7df8c854bc868c4e200239612a1e5` به Main | همسان‌سازی نهایی اجرا نشده | Draft و dirty؛ mergeable=false؛ تا تکمیل توالی و تأیید صریح مالک متوقف |
+
+- در چهار PR #725، #730، #726 و #727 هیچ review submission یا inline review thread ثبت نشده است؛ درخواست reviewer به‌تنهایی review یا approval محسوب نمی‌شود.
+- در PR #725 تمام jobهای اجرایی اصلی PASS هستند، اما دو job «Preview read-only paired migration diagnostics» و «Legacy archive inventory (read-only)» SKIPPED هستند. skipped به‌هیچ‌وجه PASS نیست.
+- browser acceptance فعلی، تست Chromium با دیتابیس disposable است؛ این مدرک به‌تنهایی deploy و پذیرش مرورگری روی Cloudflare Preview واقعی را اثبات نمی‌کند.
+- ابزار متصل GitHub در این نشست workflow_dispatch یا تأیید Environment محافظت‌شده را در اختیار نمی‌گذارد؛ بنابراین این دو gate را اجراشده اعلام نمی‌کنیم و از مسیر جایگزین برای دور زدن approval استفاده نمی‌کنیم.
+
+### 27.3 Cloudflare — وضعیت Worker مستقر
+
+- فهرست API حساب متصل فقط یک Worker با نام `heavix-preview` نشان داد؛ آخرین تغییر تنظیمات ثبت‌شده 2026-12-16 است.
+- تنظیمات آن صریحاً `HEAVIX_ENV=preview` و `HEAVIX_PREVIEW_ORIGIN=https://heavix-preview.heavixir.workers.dev` را نشان می‌دهد. بنابراین Worker مشاهده‌شده Preview است؛ از این snapshot وجود Worker Production یا deploy نهایی نتیجه‌گیری نمی‌شود.
+- bindingهای نام‌محور `DATABASE_URL` و `STORE_DATABASE_URL`، دو OID محرمانهٔ Preview، B2 bucket برابر `heavix-dev-assets`، KV cache و D1 tag cache در تنظیمات وجود دارند. فقط نام/نوع bindingها خوانده شد؛ هیچ secret value یا محتوای DB دریافت نشد.
+- آخرین deploymentهای فهرست‌شده برای Worker مربوط به 2026-12-16 هستند؛ آخرین نسخهٔ 100% traffic همان deployment ثبت‌شده است. این snapshot build یا deploy جدیدی انجام نداده است.
+- فهرست Zoneهای قابل‌مشاهده در حساب متصل خالی بود؛ این موضوع فقط دامنهٔ دید همین اتصال را نشان می‌دهد و به‌تنهایی عدم وجود zone در حساب دیگر را ثابت نمی‌کند.
+- Cloudflare build proof در PRها روی GitHub Actions انجام شده و deploy به Cloudflare محسوب نمی‌شود. هیچ Build یا Deploy جدید Cloudflare برای صرفه‌جویی در سهمیه اجرا نشد.
+
+### 27.4 Prisma — تفکیک منابع Preview و Production
+
+- Workspace پنج پروژه نشان می‌دهد: `heavix-app-preview`، `heavix-store-preview`، `heavix-production`، `heavix-web-preview` و `heavix-listing-preview-free`.
+- فهرست دیتابیس‌های قابل‌مشاهده چهار مورد را برگرداند: `heavix-production`، `heavix-app-preview`، `heavix-store-preview` و `heavix-listing-preview-free`. وضعیت هر چهار مورد در فهرست provider برابر `ready` و region برابر Frankfurt بود.
+- پروژهٔ `heavix-production` یک branch با نام `main` و role برابر production دارد؛ topology گزارش‌شده برای آن خالی است، هیچ app متصل در این topology برنگشت و `writtenAt=null` است.
+- پروژهٔ `heavix-store-preview` نیز branch با نام `main` و role برابر production دارد؛ resource قابل‌مشاهدهٔ آن همچنان با نام `heavix-store-preview` فهرست شده است. در این Workspace resource مجزایی با نام دقیق `heavix-store-production` برنگشت.
+- این اطلاعات، ابهام نام‌گذاری/ساختار مقصد Store Production را برای cutover باز می‌گذارد؛ **نه وجود دیتابیس خالی را اثبات می‌کند و نه استفاده‌شدن آن را**. topology خالی و نبود app متصل نیز معادل بررسی داده‌های داخل DB نیست.
+- هیچ SQL، شمارش جدول/ردیف، migration، seed، اتصال مستقیم، backup یا write روی هیچ branch از Prisma اجرا نشده است. Production همچنان خارج از دامنهٔ توسعه و دست‌نخورده باقی می‌ماند.
+
+### 27.5 اقدام بعدی با ترتیب و وابستگی روشن
+
+1. از طریق GitHub Actions، paired Preview diagnostics و archive inventory را برای exact head مربوط به #725 اجرا کنید و Environment approval لازم را از reviewer مجاز دریافت کنید؛ هر دو باید نتیجهٔ واقعی و artifact قابل‌ممیزی داشته باشند.
+2. review انسانی diff و تاریخچهٔ کامل #725 را ثبت کنید. تا آن زمان merge انجام نشود.
+3. پس از پذیرش #725، #730 را روی Integration جدید بازپایه‌گذاری/تطبیق دهید و exact-head CI را دوباره اجرا کنید؛ سپس review و پذیرش آن.
+4. #726 را فقط پس از تثبیت Integration جدید و بازبینی مستقل workflow/permissions/environment نگه دارید؛ انتقال secret صرفاً در زمان لازم و با approval جداگانه.
+5. #727 را پس از review و تست رفتاری PageBuilder تعیین تکلیف کنید؛ #728 تا اثبات معماری export امن Prisma، retention محدود، key custody و restore واقعی B2 در Draft باقی بماند.
+6. بعد از پذیرش بستهٔ Integration، اختلاف Main/Integration و فایل‌های اختصاصی Electron/Mobile Main طبق §2.1 ممیزی شود. همسان‌سازی Main فقط با تأیید صریح مالک انجام شود.
+7. پیش از cutover، نام و هویت دقیق Store Production database در Prisma باید با شناسهٔ resource/branch و runbook تطبیق داده شود؛ صرف وجود branch با role=production یا status=ready اثبات مقصد صحیح نیست.
+8. Cloudflare deploy نهایی، تغییر domain/route، migration/seed Production، انتقال داده، secret rotation و فعال‌سازی پرداخت واقعی خارج از این مرحله‌اند و هرکدام به مجوز و runbook جداگانه نیاز دارند.
+
+**نتیجهٔ این مرحله:** وضعیت شاخه‌ها، PRها، Worker مستقر و منابع Prisma با شواهد زنده ثبت شد؛ هیچ تغییر runtime یا داده‌ای انجام نشد. مانع بعدی مشخص، اجرای دو gate محافظت‌شدهٔ #725 و دریافت reviewهای انسانی است.
