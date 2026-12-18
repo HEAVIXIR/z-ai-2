@@ -127,7 +127,7 @@ export async function POST(req: Request) {
         orderNumber: order.orderNumber,
         orderId: order.id,
         actorId: sessionUser.id,
-        actorType: sessionUser.isAdmin ? "ADMIN" : "USER",
+        actorType: sessionUser.isAdmin ? ("ADMIN" as const) : ("USER" as const),
       };
     }, { isolationLevel: "Serializable" });
 
