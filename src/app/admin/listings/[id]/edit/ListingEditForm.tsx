@@ -17,6 +17,7 @@ import {
   Film,
 } from "lucide-react";
 import AttributeFields, {
+  attrKey,
   buildAttributePayload,
   validateAttributeFields,
   type AttributeDef,
@@ -1035,6 +1036,7 @@ export default function ListingEditForm({
                   onChange={(e) => {
                     setModelId(e.target.value);
                     setAttributeDefsModelId(null);
+                    setAttributeErrors({});
                   }}
                   className={inputCls}
                   disabled={!brandId || models.length === 0}
@@ -1466,6 +1468,10 @@ export default function ListingEditForm({
                     setAttributeDefs(defs);
                     setAttributeDefsCategoryId(categoryId);
                     setAttributeDefsModelId(modelId || "");
+                    const allowedKeys = new Set(defs.map((definition) => attrKey(definition)));
+                    setAttributeValues((current) => Object.fromEntries(
+                      Object.entries(current).filter(([key]) => allowedKeys.has(key)),
+                    ));
                   }}
                 />
               </div>
