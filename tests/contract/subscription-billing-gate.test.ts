@@ -79,6 +79,16 @@ describe("subscription billing release gate", () => {
     expect(source).toContain("disabled={busy === p.id || !p.receiptUrl}");
   });
 
+  it("keeps Preview subscription checkout sandbox-only and Production disabled by default", () => {
+    const readiness = read("src/lib/subscription-billing-readiness.ts");
+    const adapter = read("src/lib/store-zarinpal.ts");
+    expect(readiness).toContain('process.env.HEAVIX_ENV !== "production" || productionCheckoutExplicitlyEnabled');
+    expect(readiness).toContain('process.env.HEAVIX_SUBSCRIPTION_CHECKOUT_PRODUCTION === "true"');
+    expect(readiness).not.toContain("SUBSCRIPTION_CHECKOUT_ENABLED = true;");
+    expect(readiness).not.toContain("SUBSCRIPTION_CHECKOUT_ENABLED = false;");
+    expect(adapter).toContain('process.env.NODE_ENV !== "production" || process.env.HEAVIX_ENV !== "production"');
+  });
+
   it("publishes the server-owned subscription checkout release gate to the account UI", () => {
     const options = read("src/app/api/payments/options/route.ts");
     const page = read("src/app/account/subscription/page.tsx");
