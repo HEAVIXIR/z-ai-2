@@ -880,7 +880,7 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 - مدل پرداخت Main در `prisma/schema.prisma` است؛ فیلدهای کلیدی: `Payment.amount` (BigInt)، `currency`، `type`، `status`، `gateway`، `providerReference`، `trackingCode`، `paidAt`، `listingId`، `planCode`، `createdAt` و `updatedAt`.
 - مدل پرداخت Store در `prisma/store/schema.prisma` است؛ فیلدهای کلیدی: `Payment.amountIrr`، `amountUsd`، `method`، `status`، `gateway`، `authority`، `refId`، `referenceCode`، `reviewedAt`، `orderId` و `createdAt`.
 - دو منبع داده جدا هستند؛ جمع آن‌ها در یک عدد بدون تبدیل واحد و reconciliation ممنوع است.
-- در این اجرای GitHub، دسترسی read-only به PostgreSQL Main و Store برقرار نبود. هیچ ردیف مالی زنده خوانده نشد؛ بنابراین مبلغ وصول‌شده، ماندهٔ معوق، طلب، refund و بدهی واقعی هنوز UNKNOWN است. قیمت plan یا تعداد رکوردهای کد، پول وصول‌شده محسوب نمی‌شود.
+- در این اجرای GitHub، دسترسی read-only به ledgerهای Preview برقرار بود/نیست؟ هیچ ردیف مالی زنده از Preview یا Production در این مرحله خوانده نشده است. Production طبق توضیح صریح مالک پروژه از زمان ایجاد تاکنون خالی و استفاده‌نشده بوده و صرفاً به‌عنوان مقصد دیتابیس نسخهٔ نهایی پس از اتمام توسعهٔ Preview در نظر گرفته شده است؛ بنابراین خالی بودن Production وضعیت مورد انتظار است، نه ماندهٔ مالی یا نقص عملیاتی. هیچ رقم وصول، طلب، refund یا بدهی از Production نباید استنباط شود. قیمت plan یا تعداد رکوردهای کد، پول وصول‌شده محسوب نمی‌شود.
 
 **تعریف وضعیت مالی**
 - Main: `PENDING` و `AUTHORIZED` تعهد/درخواست باز هستند و وصول قطعی نیستند؛ `PAID` وصول ثبت‌شده؛ `FAILED` و `CANCELLED` وصول نیستند؛ `REFUNDED` باید جداگانه به‌عنوان خروج وجه reconciliation شود.
@@ -996,15 +996,14 @@ ORDER BY o."createdAt" ASC;
 - این تغییر مانع تبدیل Main به شاخهٔ توسعهٔ اصلی در حالی می‌شود که Preview gate هنوز Integration را hard-code کرده باشد.
 - workflow جدید روی PR #725 است؛ workflow موجود روی Integration تا زمان merge #725 نسخهٔ قبلی را اجرا می‌کند. اجرای manual Preview برای PR #725 باید از Integration و با شمارهٔ PR 725 انجام شود و تأیید environment محافظت‌شده لازم دارد.
 
-### 26.3 وضعیت واقعی دسترسی به داده‌های مالی Production
+### 26.3 وضعیت Production DB و توضیح قطعی مالک پروژه
 
-- اتصال Prisma در workspace فعلی پروژه‌هایی با نام‌های `heavix-app-preview` و `heavix-store-preview` و یک پروژهٔ `heavix-production` را فهرست می‌کند.
-- پروژهٔ `heavix-production` در metadata یک branch با نام `main` و یک database با نام `heavix-production` نشان می‌دهد؛ اما topology آن هیچ app/service متصل ندارد و شمار جدول‌های قابل مشاهده در schemaهای `public` و `ppg` صفر است.
-- اجرای query فقط‌خواندنی روی همان resource، `current_database() = postgres` را برگرداند و هیچ جدول کاربری/مالی در `public` یافت نشد. APIهای introspection و connection-string آن resource نیز `Resource not found` برگرداندند.
-- در این workspace هیچ database با نام `heavix-store-production` وجود ندارد؛ فقط `heavix-store-preview` ثبت شده است.
-- نتیجه: این Prisma project، ledger واقعی Production HEAVIX را در اختیار نمی‌گذارد و نباید به‌عنوان منبع مالی واقعی استفاده شود. هیچ ردیف Payment واقعی از Production خوانده نشده و هیچ مبلغی قابل اعلام نیست.
-- میزبان واقعی PostgreSQL مورد استفادهٔ runtime از repository یا metadata فعلی مشخص نشد؛ مقادیر Secretها خوانده نشده‌اند. برای تعیین مبلغ واقعی باید provider واقعی App و Store Production با دسترسی read-only متصل شود. Neon و Supabase گزینه‌های قابل اتصال هستند، اما تا تأیید میزبان واقعی نباید فرض شود که یکی از آن‌ها provider پروژه است.
-- تا دریافت دو ledger واقعی، وضعیت مبلغ وصول‌شده، pending، ماندهٔ سفارش، refund و بدهی واقعی همچنان UNKNOWN/BLOCKED است.
+- توضیح صریح مالک پروژه (ثبت‌شده در 2026-12-18): دیتابیس‌های Production App و Store هم‌زمان با محیط‌های Preview ایجاد شده‌اند تا پس از پایان توسعه، آزمون و اصلاحات در Preview، نسخهٔ نهایی سایت روی دامنهٔ اصلی به آن‌ها منتقل شود. طبق اطلاع مالک، این دیتابیس‌ها تاکنون استفاده نشده‌اند و باید خالی باشند.
+- بنابراین Production در معماری فعلی **مقصد انتشار آینده** است، نه منبع دادهٔ عملیاتی فعلی و نه ledger مالی برای محاسبهٔ مبالغ وصول‌شده. خالی بودن آن‌ها وضعیت مورد انتظار است و نباید به‌عنوان خطا، بدهی، کسری مالی یا مانع توسعه گزارش شود.
+- بررسی فنی قبلی در Prisma workspace نیز resource با نام `heavix-production` را بدون app/service متصل و بدون جدول کاربری در schemaهای قابل مشاهده نشان داد؛ query فقط‌خواندنی `current_database() = postgres` را برگرداند. این بررسی صرفاً workspace متصل‌شده را توصیف می‌کند و به‌تنهایی اثبات نمی‌کند که همهٔ دیتابیس‌های مقصد نهایی runtime به همان workspace متصل‌اند.
+- در همان workspace دیتابیس `heavix-store-production` وجود نداشت؛ فقط `heavix-store-preview` فهرست شده بود. این نکته به معنی نبود دیتابیس مقصد Store در کل زیرساخت نیست؛ provider و شناسهٔ واقعی آن باید هنگام آماده‌سازی cutover از پیکربندی امن runtime شناسایی شود، بدون خواندن یا افشای Secretها.
+- **تصمیم اجرایی:** هیچ query مالی یا reconciliation روی Production خالی لازم نیست؛ هیچ دادهٔ Preview نباید برای پر کردن Production کپی شود. پس از پایان و تأیید Preview، فقط schema/migrationهای نسخهٔ نهایی روی دیتابیس‌های خالی Production طبق runbook مستقل و با backup/restore proof و مجوز انتشار اجرا می‌شوند. Seed فقط در صورت نیاز محصول و با تأیید مستقل مجاز است.
+- مبالغ مالی جاری، در صورت نیاز به حسابرسی، باید از ledgerهای فعال Preview و گزارش‌های درگاه/بانک با تفکیک App و Store و واحد پول بررسی شوند؛ این موضوع از آماده‌سازی دیتابیس مقصد Production جداست. هیچ مبلغ واقعی از Production استنباط یا اعلام نمی‌شود.
 
 ### 26.4 وضعیت مالی در کد candidate و تکمیل SQL reconciliation
 
