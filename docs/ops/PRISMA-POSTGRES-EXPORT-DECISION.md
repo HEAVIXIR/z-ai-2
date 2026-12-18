@@ -90,3 +90,10 @@ Any proposal must first establish both Preview destinations without exposing cre
 ## Next engineering step
 
 Build a disposable-fixture proof of the application-mediated logical export's safety boundaries against the repository's actual Prisma 6.11.1 client, without any Preview or Production connection. In parallel, document the complete App and Store model inventories and classify exportable versus excluded data. Keep the archive workflow hard-blocked throughout.
+
+
+## Integration carry-forward — 2026-12-18
+
+This archive foundation is preserved as source material in canonical Integration. Its workflow is intentionally static-validation-only for pull requests and manual-dispatch-only for the archive path. The dispatch gate and archive job are restricted to the canonical Integration branch. The code-level Prisma full-access credential blocker remains hard-coded false; no archive job can proceed until a separately reviewed least-privilege export architecture replaces the current direct pg_dump path. The workflow does not authorize or perform Production backups, migrations, seeds, or deployments.
+
+The B2 archive is not certified complete: the full remote-object read-back, offline decrypt, and isolated PostgreSQL 17 restore from those exact B2 objects remain unproven. Retention and storage caps, recovery-key custody verification, and Preview identity re-attestation remain required. Do not dispatch the archive workflow during this carry-forward.

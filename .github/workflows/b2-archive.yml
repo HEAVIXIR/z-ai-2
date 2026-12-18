@@ -6,6 +6,7 @@ on:
       - '.github/workflows/b2-archive.yml'
       - 'docs/ops/BACKBLAZE-B2-ARCHIVE.md'
       - 'docs/ops/BACKUP-ENCRYPTION-DESIGN.md'
+      - 'docs/ops/PRISMA-POSTGRES-EXPORT-DECISION.md'
   workflow_dispatch:
 
 permissions:
@@ -42,9 +43,9 @@ jobs:
           gate_job = jobs.fetch("database-identity-dispatch-gate")
           archive_job = jobs.fetch("archive")
           abort("Static validation must run only for pull requests") unless static_job["if"] == "github.event_name == 'pull_request'"
-          abort("Dispatch gate must be workflow_dispatch-only") unless gate_job["if"] == "github.event_name == 'workflow_dispatch'"
+          abort("Dispatch gate must be workflow_dispatch-only") unless gate_job["if"] == "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'"
           abort("Archive must require the dispatch gate") unless archive_job["needs"] == "database-identity-dispatch-gate"
-          abort("Archive must be workflow_dispatch-only") unless archive_job["if"] == "github.event_name == 'workflow_dispatch'"
+          abort("Archive must be workflow_dispatch-only") unless archive_job["if"] == "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'"
           gate_script = gate_job.fetch("steps").map { |step| step["run"].to_s }.join("\\n")
           gate_env_bindings = gate_job.fetch("steps").map { |step| step.fetch("env", {}).map { |key, value| "#{key}=#{value}" }.join(" ") }.join(" ")
           gate_configuration = gate_script + " " + gate_env_bindings
@@ -215,7 +216,7 @@ jobs:
           echo "Synthetic manifest, self-checksum, read-back, and tamper-detection checks passed."
   database-identity-dispatch-gate:
     name: Require Preview identity, archive readiness, and encryption implementation
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -247,7 +248,7 @@ jobs:
           echo "Preview identity, archive readiness, encryption, and least-privilege access gates are present."
 
   archive:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
     needs: database-identity-dispatch-gate
     name: Verify and archive databases and Git history
     runs-on: ubuntu-latest

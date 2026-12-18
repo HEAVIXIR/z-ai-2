@@ -308,3 +308,10 @@ It is inaccurate to say that “B2 is not set up” or that “no backup testing
 It is also inaccurate to call the full off-site database backup chain complete: the integrated encrypted PostgreSQL-to-B2 archive, remote read-back of real dump objects, offline decryption, and restore from those exact remote objects have not been demonstrated. Keep PR #188 Draft/Open and its fail-closed dispatch gate intact until a safe export design compatible with Prisma's access model is reviewed and the complete chain is rehearsed.
 
 No secret values, database URLs, or private age identity are stored in this document.
+
+
+## Integration carry-forward — 2026-12-18
+
+This archive foundation is preserved as source material in canonical Integration. Its workflow is intentionally static-validation-only for pull requests and manual-dispatch-only for the archive path. The dispatch gate and archive job are restricted to the canonical Integration branch. The code-level Prisma full-access credential blocker remains hard-coded false; no archive job can proceed until a separately reviewed least-privilege export architecture replaces the current direct pg_dump path. The workflow does not authorize or perform Production backups, migrations, seeds, or deployments.
+
+The B2 archive is not certified complete: the full remote-object read-back, offline decrypt, and isolated PostgreSQL 17 restore from those exact B2 objects remain unproven. Retention and storage caps, recovery-key custody verification, and Preview identity re-attestation remain required. Do not dispatch the archive workflow during this carry-forward.

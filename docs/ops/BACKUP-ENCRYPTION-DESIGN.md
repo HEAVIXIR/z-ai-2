@@ -118,3 +118,10 @@ The zero-cost recovery strategy must be redesigned around an export mechanism th
 Prisma's own automated snapshots are not currently available in the inspected Preview backup inventories. Official documentation says daily snapshots are included on Starter, Pro, and Business plans and not on Free. No paid upgrade is authorized under the zero-cost constraint.
 
 This section supersedes any earlier implication that the current direct-Postgres workflow is ready for dispatch merely because age encryption, B2 configuration, or static CI checks pass.
+
+
+## Integration carry-forward — 2026-12-18
+
+This archive foundation is preserved as source material in canonical Integration. Its workflow is intentionally static-validation-only for pull requests and manual-dispatch-only for the archive path. The dispatch gate and archive job are restricted to the canonical Integration branch. The code-level Prisma full-access credential blocker remains hard-coded false; no archive job can proceed until a separately reviewed least-privilege export architecture replaces the current direct pg_dump path. The workflow does not authorize or perform Production backups, migrations, seeds, or deployments.
+
+The B2 archive is not certified complete: the full remote-object read-back, offline decrypt, and isolated PostgreSQL 17 restore from those exact B2 objects remain unproven. Retention and storage caps, recovery-key custody verification, and Preview identity re-attestation remain required. Do not dispatch the archive workflow during this carry-forward.
