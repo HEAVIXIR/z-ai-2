@@ -11,6 +11,7 @@ import { attachAsset, deleteListingMediaAssets, listingMediaAssetIdFromUrl } fro
 import { hasPermission } from "@/lib/rbac";
 import { isAdmin } from "@/lib/authorization";
 import { parseBig, parseNumber, slugify } from "@/lib/api-helpers";
+import { validateListingAttributeValues, type NormalizedListingAttributeValue } from "@/lib/listing-attributes";
 
 // STEP 11.32 NEW-C1 FIX: these legacy admin routes are ADMIN-ONLY.
 // See src/app/api/admin/listings/route.ts for full rationale.
@@ -233,6 +234,8 @@ export async function PATCH(req: Request, { params }: Params) {
     const bodyAction = body.action as string | undefined;
     const action = queryAction ?? bodyAction;
 
+    let normalizedAttributeValues: NormalizedListingAttributeValue[] | null = null;
+    let allowedAttributeIds: string[] | null = null;
     const data: any = {};
     const allowedFields = [
       "title", "description", "shortDesc", "priceType", "listingType",
@@ -266,6 +269,30 @@ export async function PATCH(req: Request, { params }: Params) {
     }
     if ("price" in body) {
       data.price = parseBig(body.price);
+    }
+
+    const categoryChanged = data.categoryId !== undefined && data.categoryId !== existing.categoryId;
+    const modelChanged = data.modelId !== undefined && data.modelId !== existing.modelId;
+    const hasAttributeValues = Object.prototype.hasOwnProperty.call(body, "attributeValues");
+    if (hasAttributeValues || categoryChanged || modelChanged) {
+      if (hasAttributeValues && !Array.isArray(body.attributeValues)) {
+        return NextResponse.json({ error: "فهرست ویژگی‌های آگهی معتبر نیست." }, { status: 400 });
+      }
+      const validation = await validateListingAttributeValues(
+        db,
+        {
+          categoryId: data.categoryId !== undefined ? data.categoryId : existing.categoryId,
+          modelId: data.modelId !== undefined ? data.modelId : existing.modelId,
+        },
+        hasAttributeValues ? body.attributeValues : [],
+        true,
+        categoryChanged,
+      );
+      if (!validation.ok) {
+        return NextResponse.json({ error: validation.error }, { status: 400 });
+      }
+      normalizedAttributeValues = validation.values;
+      allowedAttributeIds = validation.allowedAttributeIds;
     }
 
     const effectiveListingType = String(body.listingType ?? existing.listingType);
@@ -646,52 +673,14 @@ export async function PATCH(req: Request, { params }: Params) {
       });
     }
 
-    // ── Attribute values upsert (full attribute editing) ──
-    if (Array.isArray(body.attributeValues)) {
-      const incoming: any[] = body.attributeValues;
-      for (const v of incoming) {
-        if (!v || !v.attributeId) continue;
-        const aid = String(v.attributeId);
-        const dateValue =
-          v.dateValue === undefined || v.dateValue === null || v.dateValue === ""
-            ? null
-            : new Date(v.dateValue);
+    // ── Attribute values upsert (validated against the selected category/model) ──
+    if (Array.isArray(body.attributeValues) && normalizedAttributeValues) {
+      for (const value of normalizedAttributeValues) {
+        const { attributeId, ...normalized } = value;
         await db.listingAttributeValue.upsert({
-          where: { listingId_attributeId: { listingId: id, attributeId: aid } },
-          create: {
-            listingId: id,
-            attributeId: aid,
-            textValue: v.textValue == null ? null : String(v.textValue),
-            numberValue:
-              v.numberValue == null || v.numberValue === ""
-                ? null
-                : Number(v.numberValue),
-            booleanValue:
-              v.booleanValue == null ? null : Boolean(v.booleanValue),
-            dateValue: isNaN(dateValue?.getTime() ?? NaN) ? null : dateValue,
-            optionId:
-              v.optionId == null || v.optionId === "" ? null : String(v.optionId),
-            unit: v.unit == null || v.unit === "" ? null : String(v.unit),
-            sourceType: "ADMIN_VERIFIED",
-            verifiedAt: new Date(),
-            verifiedBy: "admin",
-          },
-          update: {
-            textValue: v.textValue == null ? null : String(v.textValue),
-            numberValue:
-              v.numberValue == null || v.numberValue === ""
-                ? null
-                : Number(v.numberValue),
-            booleanValue:
-              v.booleanValue == null ? null : Boolean(v.booleanValue),
-            dateValue: isNaN(dateValue?.getTime() ?? NaN) ? null : dateValue,
-            optionId:
-              v.optionId == null || v.optionId === "" ? null : String(v.optionId),
-            unit: v.unit == null || v.unit === "" ? null : String(v.unit),
-            sourceType: "ADMIN_VERIFIED",
-            verifiedAt: new Date(),
-            verifiedBy: "admin",
-          },
+          where: { listingId_attributeId: { listingId: id, attributeId } },
+          create: { listingId: id, attributeId, ...normalized },
+          update: normalized,
         });
       }
       await logAudit({
@@ -699,25 +688,29 @@ export async function PATCH(req: Request, { params }: Params) {
         actorType: 'ADMIN',
         action: 'marketplace.listing_attribute_value.bulk_upsert',
         entityType: 'ListingAttributeValue',
-        after: { count: body.attributeValues.length },
+        after: { count: normalizedAttributeValues.length },
       });
     }
-    // Optional: delete attribute values for attributes not in the incoming set
-    if (Array.isArray(body.removeAttributeIds) && body.removeAttributeIds.length) {
-      await db.listingAttributeValue.deleteMany({
-        where: {
-          listingId: id,
-          attributeId: { in: body.removeAttributeIds.map(String) },
-        },
+    // Retain shared category/model attributes and delete only out-of-scope values.
+    if (allowedAttributeIds) {
+      const currentValues = await db.listingAttributeValue.findMany({
+        where: { listingId: id },
+        select: { attributeId: true },
       });
-    await logAudit({
-      actorId: user?.id ?? null,
-      actorType: 'ADMIN',
-      action: 'marketplace.listing_attribute_value.bulk_deleteMany',
-      entityType: 'ListingAttributeValue',
-      after: { bulk: true },
-    });
-
+      const allowed = new Set(allowedAttributeIds);
+      const staleIds = currentValues.map((value) => value.attributeId).filter((attributeId) => !allowed.has(attributeId));
+      if (staleIds.length > 0) {
+        await db.listingAttributeValue.deleteMany({
+          where: { listingId: id, attributeId: { in: staleIds } },
+        });
+        await logAudit({
+          actorId: user?.id ?? null,
+          actorType: 'ADMIN',
+          action: 'marketplace.listing_attribute_value.bulk_deleteMany',
+          entityType: 'ListingAttributeValue',
+          after: { count: staleIds.length },
+        });
+      }
     }
 
     const fresh = await db.listing.findUnique({
