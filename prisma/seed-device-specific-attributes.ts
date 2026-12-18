@@ -243,7 +243,7 @@ async function ensureAttribute(spec: AttributeSpec) {
 // with Persian names and stable slugs (without a nameEn field).
 const DEVICE_CATEGORY_SLUGS: Record<string, string[]> = {
   Excavator: ["excavator"],
-  "Mining Excavator": ["mining-excavator-machine", "excavator-mining"],
+  "Mining Excavator": ["excavator-mining", "mining-excavator-machine"],
   "Wheel Loader": ["wheel-loader", "loader"],
   "Skid Steer Loader": ["skid-steer-loader", "compact-loader"],
   Compactor: ["soil-roller"],
@@ -391,7 +391,9 @@ async function main() {
       console.log(`[device-attributes] ${category.name} — ${specs.length} fields`);
     }
   }
-  console.log(`[device-attributes] complete: ${deviceNames.length} device definitions, ${linked} category links`);
+  console.log(APPLY_CHANGES
+    ? `[device-attributes] applied: ${deviceNames.length} device definitions, ${linked} category links`
+    : `[device-attributes] dry-run complete: ${deviceNames.length} device definitions inspected; no writes performed`);
 }
 
 main().catch((error) => {
