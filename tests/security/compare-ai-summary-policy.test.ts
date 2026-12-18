@@ -20,11 +20,11 @@ describe("comparison AI summary policy contract", () => {
 
   it("returns a fresh cached summary without another model call", () => {
     const route = read("src/app/api/compare/[id]/ai-summary/route.ts");
-    const cacheIndex = route.indexOf("if (cacheFresh)");
+    const cacheIndex = route.indexOf("if (session.aiSummary && cacheAgeMs >= 0 && cacheAgeMs < 15 * 60 * 1000)");
     const preflightIndex = route.indexOf("const preflight = await preflightAIRequest(");
     expect(cacheIndex).toBeGreaterThan(-1);
     expect(cacheIndex).toBeLessThan(preflightIndex);
-    expect(route).toContain("60 * 60 * 1000");
+    expect(route).toContain("15 * 60 * 1000");
   });
 
   it("seeds a deny-by-default policy for comparison summaries", () => {
