@@ -1561,7 +1561,7 @@ HEAVIX دو bounded context عملیاتی دارد و در Production باید 
 
 ### 31.5 ترتیب Gateها
 
-- Gate A — تثبیت candidate اصلی #725: رفع اختلاف `SUBSCRIPTION_CHECKOUT_ENABLED`، review انسانی، paired read-only migration diagnostics و تعیین تکلیف ارتباط #739/#727.
+- Gate A — تثبیت candidate اصلی #725: مغایرت اولیهٔ `SUBSCRIPTION_CHECKOUT_ENABLED` با رفتار canonical Integration اصلاح شد؛ اکنون هر دو شاخه مقدار `true` دارند. exact-head CI، اثبات sandbox بودن Preview، review انسانی و paired read-only migration diagnostics همچنان لازم‌اند.
 - Gate B — تکمیل PRهای مستقل Integration: #724، #726، #728، #729، #730، #731، #732، #733، #735 و #736؛ هر کدام با rebase/compare و exact-head validation.
 - Gate C — بستن source PRهای superseded فقط پس از اثبات جانشین: #188، #195، #216، #230، #231، #232، #289، #400، #436 و موارد پرداختیِ جذب‌شده.
 - Gate D — تعیین تکلیف اسناد/تصمیم‌ها و evidenceهای باز: #175، #177، #178، #202، #204، #206، #207، #208، #209، #263، #740.
@@ -1589,5 +1589,32 @@ HEAVIX دو bounded context عملیاتی دارد و در Production باید 
 
 - لاگ دقیق شکست #731 نشان داد 31 تست موفق، 10 تست skipped و یک تست ناموفق بوده است. علت: selector تست، لینک `فروشگاه` را در `nav[منوی اصلی]` می‌خواست؛ اما `src/lib/site-menu-defaults.ts` در منوی عمومی canonical لینک `آگهی‌ها → /listings` را تعریف می‌کند و لینک `فروشگاه` در default menu وجود ندارد.
 - تست #731 بر اساس قرارداد واقعی منوی عمومی به `آگهی‌ها → /listings` تغییر داده شد. آخرین head اصلاح‌شده: `5d980af9b2d492ea2fd03da73a62930518c921ed`. اجرای exact-head جدید هنوز در زمان ثبت این یادداشت در GitHub Actions قابل مشاهده نبود؛ پس این اصلاح هنوز PASS اعلام نمی‌شود.
-- بررسی مستقیم `src/lib/subscription-billing-readiness.ts` در دو شاخه نشان داد Integration فعلی مقدار `SUBSCRIPTION_CHECKOUT_ENABLED=true` دارد، اما candidate #725 مقدار آن را `false` می‌کند. این یک تفاوت رفتاری واقعی است، نه صرفاً مستنداتی. تا تعیین دامنهٔ این feature gate در Preview و مقایسه با طراحی دو روش پرداخت تأییدشده، #725 نباید merge شود؛ هیچ‌یک از مسیرهای پرداخت را نباید بی‌دلیل از دسترس تست خارج کرد یا به Production متصل کرد.
+- بررسی مستقیم `src/lib/subscription-billing-readiness.ts` نشان داد candidate اولیه مقدار `SUBSCRIPTION_CHECKOUT_ENABLED=false` را برخلاف Integration داشت. این مغایرت در candidate اصلاح شد و مقدار اکنون با Integration برابر `true` است. `src/lib/store-zarinpal.ts` در محیطی که هر دو شرط `NODE_ENV=production` و `HEAVIX_ENV=production` برقرار نباشند، مسیر MOCK را انتخاب می‌کند؛ بااین‌حال تست دقیق این رفتار در candidate و ممنوعیت هرگونه استقرار Production پابرجاست. هیچ پرداختی انجام نشده است.
 - آخرین run قابل مشاهدهٔ CI #725 روی head مستنداتی `e530859a02896eda77105c0d0a7a56a64072568c` موفق بود؛ jobهای verify، phase-tests، audit-transaction، TLS، Workerd، Docker و Cloudflare سبز بودند، اما `Preview read-only paired migration diagnostics` و `Legacy archive inventory` در PR context skipped بودند. SALE browser acceptance نیز run جداگانهٔ موفق دارد. موفقیت این jobها blocker رفتاری subscription و review انسانی را رفع نمی‌کند.
+
+
+### 31.9 پیشرفت تطبیق و انتقال انتخابی PRها به کاندید Integration (2026-12-18)
+
+**کاندید:** `integration/reconcile-pr720-current-head-2026-12-18`؛ پایهٔ آن شاخهٔ canonical Integration است. این کاندید هنوز با شاخهٔ canonical Integration ادغام نشده و تمام تغییرات این بخش در انتظار exact-head CI و review هستند.
+
+**قابلیت‌ها و شواهدی که روی کاندید ثبت شدند:**
+- #730: قفل مشترک cross-channel برای پرداخت دستی و درگاه، چهار مسیر Store و تست‌های قراردادی/رفتاری.
+- #724: Preview catalog seed guard و تست‌های ایمنی؛ اجرای seed انجام نشده است.
+- #267: سیاست COMPARE_SUMMARY، کنترل هزینه و quota، cache، ثبت AI Gateway log و تست‌های regression. اصلاح scope در `compare-engine.ts` نیز انجام شد.
+- #733: اعتبارسنجی ویژگی‌های فنی، کنترل تغییر دسته/مدل، سرویس atomic image mutation و تست‌ها؛ workflow branch-filter متعارض آن کپی نشد و workflow فعلی کاندید حفظ شد.
+- #735: seed ویژگی‌های دستگاه با نسخهٔ محافظت‌شده و تست؛ بر #734 و seed قدیمی #436 ترجیح داده شد. هیچ seed اجرا نشده است.
+- #736: همسان‌سازی sitemap و SEO metadata با مسیرهای عمومی.
+- #729 و #731: reporter خوانای Store، Playwright browser smoke در سه اندازه، و CI browser coverage.
+- #289: جداسازی دستور Playwright از Vitest smoke، تست‌های harness و ignore کردن خروجی‌های browser؛ تغییرات قدیمی service/inventory آن به‌دلیل تعارض با سرویس warehouse-aware فعلی منتقل نشد.
+- #726: workflow انتقال Secretهای Preview حفظ شد؛ شرط Main-only و confirmation/protected environment آن دست‌نخورده است و workflow اجرا نشده است.
+- #728 و #740: B2 archive foundation، inventory read-only، گزارش و تست‌ها ثبت شدند. اجرای workflow B2 فقط validation YAML داشت و jobهای archive/identity در PR context skipped بودند؛ هیچ backup/upload/restore انجام نشد.
+- #736 و #727/#739 به‌ترتیب SEO، PageBuilder و sandbox درگاه نیز در کاندید حضور دارند.
+- اسناد راهبردی #202، #204، #206، #207، #263، سند core infrastructure از #209، و شواهد تاریخی #175/#177/#178 حفظ شدند. runbook قدیمی #209 به‌دلیل تناقض‌های تاریخی به‌عنوان وضعیت جاری کپی نشد.
+
+**تعیین تکلیف Main-only delta:** پنج commit انحصاری Main فقط به دو workflow مربوط‌اند. نسخهٔ جدیدتر canonical Preview در Integration حفظ شد؛ workflow یکتای انتقال Secretها از #726 به کاندید افزوده شد. هیچ‌یک اجرا نشدند.
+
+**وضعیت مالی/DB:** ممیزی قبلی فقط‌خواندنی بدون تغییر است: هیچ پرداخت/تعهد واقعی وجود ندارد؛ Production DB خالی از جدول‌های اپلیکیشن است؛ migration/schema drift در App Preview همچنان باز است. هیچ migration یا seed اجرا نشده است.
+
+**وضعیت تست کاندید:** source CI برای #265، #267، #724، #729، #730، #731، #733، #735 و #736 سبز بوده است؛ این نتایج جایگزین تست ترکیبی نیست. در CI ترکیبی، یک خطای TypeScript ناشی از ارجاع اشتباه `dataOverride` کشف و در تابع درست اصلاح شد. Cloudflare build proof و SALE browser acceptance روی کد اصلاح‌شده موفق شدند؛ CI اصلی در تلاش‌های قبلی به‌علت لغو jobها کامل نشده بود. اجرای exact-head جدید پس از آخرین تغییرات لازم است. jobهای paired migration diagnostics و archive inventory در PR context skipped هستند، نه PASS.
+
+**Gateهای باز:** exact-head CI کامل، paired read-only migration diagnostics، disposition دستی 34 یافتهٔ redacted در #740، review مستقل، و تعیین تکلیف نهایی همهٔ 46 PR. تا آن زمان هیچ source PR صرفاً به‌دلیل انتقال انتخابی بسته نمی‌شود؛ #725 merge نمی‌شود؛ Main دست‌نخورده می‌ماند.
