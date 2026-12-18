@@ -1,9 +1,10 @@
 -- Private, short-lived capability grants for anonymous Sell in 7 Days B2 uploads.
 -- Existing applications remain valid; mediaAssetIds is nullable and grants are additive.
+-- All DDL is idempotent so an interrupted Preview rollout can be reconciled safely.
 ALTER TABLE "SellIn7DaysApplication"
-  ADD COLUMN "mediaAssetIds" JSONB;
+  ADD COLUMN IF NOT EXISTS "mediaAssetIds" JSONB;
 
-CREATE TABLE "SellIn7DaysUploadGrant" (
+CREATE TABLE IF NOT EXISTS "SellIn7DaysUploadGrant" (
   "id" TEXT NOT NULL,
   "tokenHash" TEXT NOT NULL,
   "expiresAt" TIMESTAMP(3) NOT NULL,
@@ -16,16 +17,25 @@ CREATE TABLE "SellIn7DaysUploadGrant" (
   CONSTRAINT "SellIn7DaysUploadGrant_pkey" PRIMARY KEY ("id")
 );
 
-CREATE UNIQUE INDEX "SellIn7DaysUploadGrant_tokenHash_key"
+CREATE UNIQUE INDEX IF NOT EXISTS "SellIn7DaysUploadGrant_tokenHash_key"
   ON "SellIn7DaysUploadGrant"("tokenHash");
 
-CREATE UNIQUE INDEX "SellIn7DaysUploadGrant_applicationId_key"
+CREATE UNIQUE INDEX IF NOT EXISTS "SellIn7DaysUploadGrant_applicationId_key"
   ON "SellIn7DaysUploadGrant"("applicationId");
 
-CREATE INDEX "SellIn7DaysUploadGrant_expiresAt_consumedAt_idx"
+CREATE INDEX IF NOT EXISTS "SellIn7DaysUploadGrant_expiresAt_consumedAt_idx"
   ON "SellIn7DaysUploadGrant"("expiresAt", "consumedAt");
 
-ALTER TABLE "SellIn7DaysUploadGrant"
-  ADD CONSTRAINT "SellIn7DaysUploadGrant_applicationId_fkey"
-  FOREIGN KEY ("applicationId") REFERENCES "SellIn7DaysApplication"("id")
-  ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'SellIn7DaysUploadGrant_applicationId_fkey'
+      AND conrelid = '"SellIn7DaysUploadGrant"'::regclass
+  ) THEN
+    ALTER TABLE "SellIn7DaysUploadGrant"
+      ADD CONSTRAINT "SellIn7DaysUploadGrant_applicationId_fkey"
+      FOREIGN KEY ("applicationId") REFERENCES "SellIn7DaysApplication"("id")
+      ON DELETE SET NULL ON UPDATE CASCADE;
+  END IF;
+END $$;
