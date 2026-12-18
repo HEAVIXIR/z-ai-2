@@ -1,7 +1,7 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 2.1
+- نسخه: 2.2
 - تاریخ ثبت: 2026-12-16
 - آخرین بازنگری اجرایی: 2026-12-18
 - مخزن: HEAVIXIR/z-ai-2
@@ -1026,3 +1026,16 @@ ORDER BY o."createdAt" ASC;
 
 - این طرح از PR/branch جدید و force-push استفاده نمی‌کند؛ هیچ‌یک از mergeهای فوق هنوز انجام نشده است.
 - وضعیت نهایی این اصلاحیه: مستندسازی و CI انجام شد؛ دو gate manual Preview/archive، اتصال read-only واقعی App/Store Production و reviewهای انسانی هنوز blocker هستند.
+
+
+### 26.6 آخرین snapshot اجرای همین سند — 2026-12-18
+
+- این اصلاحیه روی شاخهٔ PR #725 ثبت می‌شود؛ commit این اصلاحیه head را تغییر می‌دهد، بنابراین نتیجهٔ CI مربوط به head قبلی فقط سابقه است و CI exact-head باید مجدداً PASS شود.
+- PR #725 قبل از این اصلاحیه روی head `2655b9c51b43e65facf0287c70f1ff6fb1d1d215` بود: Cloudflare build run `50274808846` و browser acceptance run `50274808810` PASS؛ CI run `50274814654` در حال اجرا بود (Lint و Docker build). paired Preview diagnostics و archive inventory SKIPPED.
+- PR #727 پس از port کردن تست‌های public/admin data-source و unknown-envelope، به head `22a11c228aa0c13a0182e5a7af28de7c242450ba` رسید؛ run `50275087324` در زمان snapshot PENDING بود. head قبلی `6cd68e450659155ebe25e06ee11ff390e602336e` در run `50273482066` PASS شد. تا PASS شدن head جدید، #737 باز می‌ماند.
+- PR #730 روی head `33b4be5af3b3c24aaf7940bf3c5a1ae5f619dd9c` در run `50271667460` تمام jobهای اجرایی را PASS کرده و Ready for review است؛ review انسانی هنوز ثبت نشده.
+- PR #726 Ready for review است؛ review انسانی هنوز ثبت نشده. هیچ secret خوانده یا منتقل نشده.
+- PR #738 به‌عنوان duplicate دقیق #728 بسته شده؛ #728 همچنان Draft و فاقد archive/restore certification است.
+- Prisma workspace metadata و SQL فقط‌خواندنی نشان داد resource با نام `heavix-production` هیچ app/service و هیچ جدول کاربری ندارد؛ Store Production نیز در آن workspace وجود ندارد. این resource منبع مالی واقعی نیست. هیچ Payment واقعی از Production خوانده نشده.
+- مبلغ واقعی pending/collected/refund و ماندهٔ سفارش همچنان UNKNOWN/BLOCKED تا اتصال provider واقعی App و Store Production. هیچ مبلغی از قیمت کاتالوگ استنتاج نشود.
+- آخرین سند یگانه همچنان همین مسیر است: `docs/engineering/HEAVIX-OPS-001-execution-charter.md`. PR #725 head جدید، محل فعلی نسخهٔ 2.2 است؛ پس از پذیرش #725 این فایل به Integration و سپس از طریق PR #340 به Main منتقل خواهد شد.
