@@ -4,6 +4,33 @@ const db = new PrismaClient();
 
 // Safe by default: only pass --apply after the dry-run report is reviewed.
 const APPLY_CHANGES = process.argv.includes("--apply");
+const EXPECTED_SYSTEM_IDENTIFIER = "7701427422680793119";
+
+async function assertPreviewTarget() {
+  if (
+    process.env.NODE_ENV === "production" ||
+    process.env.HEAVIX_ENV !== "preview" ||
+    process.env.HEAVIX_SEED_TARGET !== "app-preview" ||
+    !process.env.DATABASE_URL
+  ) {
+    throw new Error("Blocked: device attribute seed is restricted to the approved App Preview target.");
+  }
+  const expectedOid = process.env.HEAVIX_APP_PREVIEW_DATABASE_OID?.trim();
+  if (!expectedOid || !/^[1-9]\d{0,9}$/.test(expectedOid)) {
+    throw new Error("Missing approved App Preview database OID.");
+  }
+  const identity = await db.$queryRawUnsafe<Array<{ database_oid: string; system_identifier: string }>>(
+    "SELECT (SELECT oid FROM pg_database WHERE datname=current_database())::text AS database_oid, (SELECT system_identifier::text FROM pg_control_system()) AS system_identifier",
+  );
+  if (
+    identity[0]?.database_oid !== expectedOid ||
+    identity[0]?.system_identifier !== EXPECTED_SYSTEM_IDENTIFIER
+  ) {
+    throw new Error("Blocked: database identity does not match the approved App Preview target.");
+  }
+}
+
+
 if (APPLY_CHANGES && (process.env.NODE_ENV === "production" || process.env.HEAVIX_ENV === "production")) {
   throw new Error("Refusing to apply device attribute seed in Production.");
 }
@@ -306,6 +333,7 @@ const DEVICE_DOMAINS: Record<string, string> = {
 };
 
 async function main() {
+  await assertPreviewTarget();
   let linked = 0;
   const deviceNames = Object.keys(deviceCatalog);
   for (const [deviceNameEn, specific] of Object.entries(deviceCatalog)) {

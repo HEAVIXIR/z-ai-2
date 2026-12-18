@@ -12,6 +12,15 @@ describe("device-specific attribute catalog seed safety", () => {
     expect(seed).toContain("Refusing to apply device attribute seed in Production.");
   });
 
+  it("verifies the exact App Preview database identity before any seed reads or writes", () => {
+    expect(seed).toContain('process.env.HEAVIX_ENV !== "preview"');
+    expect(seed).toContain('process.env.HEAVIX_SEED_TARGET !== "app-preview"');
+    expect(seed).toContain("HEAVIX_APP_PREVIEW_DATABASE_OID");
+    expect(seed).toContain("pg_control_system()");
+    expect(seed).toContain("EXPECTED_SYSTEM_IDENTIFIER");
+    expect(seed).toContain("await assertPreviewTarget();");
+  });
+
   it("preserves existing attribute definitions, options and category policy", () => {
     expect(seed).toContain("Refusing an implicit type change.");
     expect(seed).toContain("if (!optionExists)");
