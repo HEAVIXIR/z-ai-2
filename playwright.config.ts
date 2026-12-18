@@ -34,6 +34,6 @@ export default defineConfig({
     url: baseURL + "/",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    env: { HOSTNAME: "127.0.0.1", PORT: "3000", NODE_ENV: "production" },
+    env: { HOSTNAME: "127.0.0.1", PORT: "3000", NODE_ENV: "production", NEXTAUTH_URL: baseURL, NEXTAUTH_SECRET: "heavix-ci-only-not-a-real-secret" },
   },
 });
