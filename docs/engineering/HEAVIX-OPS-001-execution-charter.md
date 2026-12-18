@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 2.2
+- نسخه: 2.3
 - تاریخ ثبت: 2026-12-16
-- آخرین بازنگری اجرایی: 2026-12-18
+- آخرین بازنگری اجرایی: 2026-12-18 (بازسازی تاریخی هدف Production)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -996,14 +996,43 @@ ORDER BY o."createdAt" ASC;
 - این تغییر مانع تبدیل Main به شاخهٔ توسعهٔ اصلی در حالی می‌شود که Preview gate هنوز Integration را hard-code کرده باشد.
 - workflow جدید روی PR #725 است؛ workflow موجود روی Integration تا زمان merge #725 نسخهٔ قبلی را اجرا می‌کند. اجرای manual Preview برای PR #725 باید از Integration و با شمارهٔ PR 725 انجام شود و تأیید environment محافظت‌شده لازم دارد.
 
-### 26.3 وضعیت Production DB و توضیح قطعی مالک پروژه
+### 26.3 بازسازی تاریخی هدف Production از GitHub و تصمیم معماری قطعی
 
-- توضیح صریح مالک پروژه (ثبت‌شده در 2026-12-18): دیتابیس‌های Production App و Store هم‌زمان با محیط‌های Preview ایجاد شده‌اند تا پس از پایان توسعه، آزمون و اصلاحات در Preview، نسخهٔ نهایی سایت روی دامنهٔ اصلی به آن‌ها منتقل شود. طبق اطلاع مالک، این دیتابیس‌ها تاکنون استفاده نشده‌اند و باید خالی باشند.
-- بنابراین Production در معماری فعلی **مقصد انتشار آینده** است، نه منبع دادهٔ عملیاتی فعلی و نه ledger مالی برای محاسبهٔ مبالغ وصول‌شده. خالی بودن آن‌ها وضعیت مورد انتظار است و نباید به‌عنوان خطا، بدهی، کسری مالی یا مانع توسعه گزارش شود.
-- بررسی فنی قبلی در Prisma workspace نیز resource با نام `heavix-production` را بدون app/service متصل و بدون جدول کاربری در schemaهای قابل مشاهده نشان داد؛ query فقط‌خواندنی `current_database() = postgres` را برگرداند. این بررسی صرفاً workspace متصل‌شده را توصیف می‌کند و به‌تنهایی اثبات نمی‌کند که همهٔ دیتابیس‌های مقصد نهایی runtime به همان workspace متصل‌اند.
-- در همان workspace دیتابیس `heavix-store-production` وجود نداشت؛ فقط `heavix-store-preview` فهرست شده بود. این نکته به معنی نبود دیتابیس مقصد Store در کل زیرساخت نیست؛ provider و شناسهٔ واقعی آن باید هنگام آماده‌سازی cutover از پیکربندی امن runtime شناسایی شود، بدون خواندن یا افشای Secretها.
-- **تصمیم اجرایی:** هیچ query مالی یا reconciliation روی Production خالی لازم نیست؛ هیچ دادهٔ Preview نباید برای پر کردن Production کپی شود. پس از پایان و تأیید Preview، فقط schema/migrationهای نسخهٔ نهایی روی دیتابیس‌های خالی Production طبق runbook مستقل و با backup/restore proof و مجوز انتشار اجرا می‌شوند. Seed فقط در صورت نیاز محصول و با تأیید مستقل مجاز است.
-- مبالغ مالی جاری، در صورت نیاز به حسابرسی، باید از ledgerهای فعال Preview و گزارش‌های درگاه/بانک با تفکیک App و Store و واحد پول بررسی شوند؛ این موضوع از آماده‌سازی دیتابیس مقصد Production جداست. هیچ مبلغ واقعی از Production استنباط یا اعلام نمی‌شود.
+**نتیجهٔ اجرایی:** Production App و Production Store مقصدهای مستقل انتشار نهایی هستند؛ محیط توسعه/آزمون فعال، Preview است. خالی بودن Production با هدف ثبت‌شدهٔ معماری سازگار است و نباید مانع توسعه یا موضوع reconciliation مالی تلقی شود.
+
+#### شواهد تاریخی به ترتیب زمانی
+
+1. **2026-09-20 تا 2026-09-24 — ADR-001 و مرجع معماری**
+   - فایل `docs/ADR-001-database-strategy.md` در commit `500aa1faf26c156b3e1d02d6a7fe398421302b8c` وارد مخزن شد. ADR، PostgreSQL را پایگاه Production و SQLite را پایگاه Local/Preview تعریف می‌کند.
+   - بخش Cutover Log با تاریخ 2026-09-22 می‌گوید provider دو schema به PostgreSQL تغییر کرده و برای Main و Store دو URL جدا (`DATABASE_URL` و `STORE_DATABASE_URL`) در نظر گرفته شده است. همان متن صریحاً می‌گوید اسکریپت انتقال داده از SQLite نوشته/بازبینی شده اما در sandbox به‌دلیل نبود دسترسی شبکه به PostgreSQL واقعی، end-to-end اجرا نشده است. بنابراین عبارت «cutover executed» در آن ADR اثبات نمی‌کند که دیتابیس Production میزبانی‌شده واقعاً پر یا به دامنهٔ اصلی متصل شده باشد؛ این عبارت دست‌کم تغییر schema/provider و آماده‌سازی مسیر انتقال را توصیف می‌کند.
+   - `docs/HEAVIX-CORRECTED-REFERENCE-V1.1.md` در همان commit، PostgreSQL را برای Production و SQLite را فقط برای Local/Preview مقرر می‌کند.
+
+2. **2026-09-25/26 — چک‌لیست آمادگی Production**
+   - `docs/PRODUCTION-READINESS-CHECKLIST.md` با تاریخ سند 2026-09-25 در commit `7cae5c12b195e8ac6c7d9118c550c63fbc27f420` اضافه شد. در آن «PostgreSQL runtime روی 5432»، «119 جدول Main + 21 جدول Store» و seedهای 238 دسته و 197 برند تیک خورده‌اند.
+   - این چک‌لیست نام host، شناسهٔ سرویس، محیط Preview/Production یا مقصد دامنهٔ اصلی را ثبت نمی‌کند؛ اشارهٔ آن به استخراج `pgsrc/*.deb` نیز با یک runtime محلی/sandbox سازگار است. پس این مدرک، وجود کار با PostgreSQL و دادهٔ seed در یک محیط اجرایی آن زمان را نشان می‌دهد، اما به‌تنهایی اثبات نمی‌کند که دیتابیس‌های مقصد Production که مالک اکنون توصیف کرده همان دیتابیس‌ها بوده‌اند یا در آن‌ها داده نوشته شده است.
+
+3. **2026-10-10 — PR #33، روشن‌ترین سند استقرار جداگانه**
+   - PR #33 با عنوان `deployment infrastructure — Dockerfile, health check, backup/restore, env example` در 2026-10-10 ادغام شد؛ merge commit: `266996ded87a1300325660822d7303e07302668a`.
+   - فایل `docker-compose.prod.yml` با عنوان صریح «Production Docker Compose» یک app، دو سرویس مستقل PostgreSQL برای Main و Store و Caddy را تعریف می‌کند؛ پیش‌نیازها `.env.production` و domain متصل به host هستند. داده‌های PostgreSQL روی دو named volume مستقل نگهداری می‌شوند.
+   - متن PR صریحاً می‌گوید Preview و Production باید با Docker Compose environmentهای جدا باشند. همچنین CI deploy، Preview environment، E2E، load test، monitoring و rollback test را در فهرست کارهای انجام‌نشده قرار می‌دهد.
+   - در compose تولیدی هیچ فرمان `prisma migrate deploy` یا seed وجود ندارد و هیچ داده‌ای از Preview کپی نمی‌شود. بنابراین فایل، زیرساخت مقصد جداگانه را تعریف می‌کند؛ صرف وجود فایل، به معنی اجرای آن یا ایجاد schema/data در دیتابیس‌های میزبانی‌شده نیست. volume تازهٔ PostgreSQL ابتدا خالی است و schema فقط با migration مجاز ایجاد می‌شود.
+
+4. **2026-10-25/26 — تثبیت migrationها**
+   - PR #84 و PR #87 تاریخچه‌های مستقل PostgreSQL برای Main و Store، fresh deploy و baseline-adoption را در دیتابیس‌های disposable/CI اثبات کردند. توضیحات PR #84 صریحاً «No staging/production/backfill» را ثبت می‌کند. این شواهد صحت مسیر ساخت schema را تقویت می‌کنند، نه اینکه Production واقعی قبلاً استفاده شده باشد.
+   - Release Readiness مورخ 2026-10-26 نیز تصمیم را `NO-GO / PENDING` اعلام می‌کند و CI را از مجوز یا اثبات عملیات Production جدا می‌داند.
+
+5. **جست‌وجوی ارجاع به resourceهای ابری**
+   - جست‌وجوی کد GitHub برای نام‌های دقیق `heavix-production` و `heavix-store-production` هیچ نتیجه‌ای در فایل‌های مخزن نداد. بنابراین تاریخ دقیق ساخت resourceهای ابری، provider و شناسهٔ آن‌ها از Git history قابل اثبات نیست؛ این اطلاعات احتمالاً در پنل provider/پیکربندی امن خارج از Git ثبت شده‌اند. هیچ Secret یا connection string خوانده یا منتشر نشده است.
+
+#### جمع‌بندی و قواعد اجرایی
+
+- توضیح مالک پروژه در 2026-12-18 مبنی بر اینکه Production App/Store هم‌زمان با Preview ایجاد شده‌اند، تاکنون استفاده نشده‌اند و برای انتقال نسخهٔ نهایی روی دامنهٔ اصلی نگه داشته شده‌اند، با معماری جداگانهٔ ثبت‌شده در PR #33 و نبود deploy/migration/seed مجاز سازگار است.
+- اسناد قدیمیِ PostgreSQL runtime و seed را پنهان یا حذف نمی‌کنیم؛ دامنهٔ آن‌ها مبهم است و نمی‌توان آن‌ها را به دیتابیس‌های مقصد Production نسبت داد. برای اثبات استفادهٔ تاریخی از resourceهای ابری باید audit log همان provider بررسی شود؛ تا آن زمان ادعای مالک مبنای عملیاتی است و اسناد GitHub آن را از نظر معماری تأیید می‌کنند، اما timestamp ساخت resource را ثابت نمی‌کنند.
+- **Production یک مقصد release است، نه ledger فعال.** هیچ reconciliation مالی، query مالی یا اتصال read-only به Production خالی لازم نیست و این مورد blocker توسعه نیست.
+- هیچ دادهٔ Preview به Production منتقل نمی‌شود. پس از پذیرش نهایی Preview، روی دیتابیس‌های خالی Production فقط migrationهای reviewed و seedهای ضروریِ صریحاً تأییدشده اجرا می‌شوند؛ backup/restore، هویت مقصد، rollback، مجوز انتشار و smoke test باید در runbook cutover ثبت شوند.
+- اگر حسابرسی مالی جاری لازم باشد، آن را جداگانه روی ledger فعال Preview و گزارش درگاه/بانک، با تفکیک App/Store و currency انجام می‌دهیم. از Production خالی هیچ مبلغی استنباط نمی‌شود.
+
+**منابع تاریخی:** [ADR-001 و تاریخچهٔ آن](https://github.com/HEAVIXIR/z-ai-2/blob/500aa1faf26c156b3e1d02d6a7fe398421302b8c/docs/ADR-001-database-strategy.md) · [Corrected Reference V1.1](https://github.com/HEAVIXIR/z-ai-2/blob/500aa1faf26c156b3e1d02d6a7fe398421302b8c/docs/HEAVIX-CORRECTED-REFERENCE-V1.1.md) · [Production Readiness Checklist](https://github.com/HEAVIXIR/z-ai-2/blob/7cae5c12b195e8ac6c7d9118c550c63fbc27f420/docs/PRODUCTION-READINESS-CHECKLIST.md) · [PR #33](https://github.com/HEAVIXIR/z-ai-2/pull/33) · [Production Compose در merge commit](https://github.com/HEAVIXIR/z-ai-2/blob/266996ded87a1300325660822d7303e07302668a/docker-compose.prod.yml) · [PR #84](https://github.com/HEAVIXIR/z-ai-2/pull/84) · [Release Readiness 2026-10-26](https://github.com/HEAVIXIR/z-ai-2/blob/1b27a4bdf4de465263cf4095614320a87e917b60/docs/RELEASE-READINESS-2026-10-26.md).
 
 ### 26.4 وضعیت مالی در کد candidate و تکمیل SQL reconciliation
 
@@ -1024,7 +1053,7 @@ ORDER BY o."createdAt" ASC;
 6. در همان cutover، repository variable `HEAVIX_CANONICAL_BRANCH=main` تنظیم و یک Preview dispatch روی Main با PR آزمایشی exact-head اجرا شود. پس از PASS، توسعهٔ روزمره فقط روی Main ادامه یابد.
 
 - این طرح از PR/branch جدید و force-push استفاده نمی‌کند؛ هیچ‌یک از mergeهای فوق هنوز انجام نشده است.
-- وضعیت نهایی این اصلاحیه: مستندسازی و CI انجام شد؛ دو gate manual Preview/archive، اتصال read-only واقعی App/Store Production و reviewهای انسانی هنوز blocker هستند.
+- وضعیت نهایی این اصلاحیه: Production به‌عنوان مقصد خالی انتشار نهایی مستند و از مسیر مالی جاری خارج شد. gateهای manual Preview/archive و reviewهای انسانی PRها همچنان باز هستند؛ اجرای cutover و migration روی Production تا مجوز جداگانه ممنوع است.
 
 
 ### 26.6 آخرین snapshot اجرای همین سند — 2026-12-18
@@ -1035,6 +1064,6 @@ ORDER BY o."createdAt" ASC;
 - PR #730 روی head `33b4be5af3b3c24aaf7940bf3c5a1ae5f619dd9c` در run `50271667460` تمام jobهای اجرایی را PASS کرده و Ready for review است؛ review انسانی هنوز ثبت نشده.
 - PR #726 Ready for review است؛ review انسانی هنوز ثبت نشده. هیچ secret خوانده یا منتقل نشده.
 - PR #738 به‌عنوان duplicate دقیق #728 بسته شده؛ #728 همچنان Draft و فاقد archive/restore certification است.
-- Prisma workspace metadata و SQL فقط‌خواندنی نشان داد resource با نام `heavix-production` هیچ app/service و هیچ جدول کاربری ندارد؛ Store Production نیز در آن workspace وجود ندارد. این resource منبع مالی واقعی نیست. هیچ Payment واقعی از Production خوانده نشده.
-- مبلغ واقعی pending/collected/refund و ماندهٔ سفارش همچنان UNKNOWN/BLOCKED تا اتصال provider واقعی App و Store Production. هیچ مبلغی از قیمت کاتالوگ استنتاج نشود.
+- بررسی workspace متصل‌شده در Prisma فقط همان workspace را توصیف می‌کند و وجود/عدم وجود تمام resourceهای خارج از آن را ثابت نمی‌کند. جست‌وجوی مخزن نیز نام دقیق resourceهای Production را پیدا نکرد؛ تاریخ ساخت و provider واقعی آن‌ها خارج از Git ثبت شده است.
+- اصلاح مهم نسبت به snapshot قبلی: Production طبق شواهد تاریخی و توضیح مالک، مقصد خالی انتشار نهایی است؛ بنابراین اتصال read-only و reconciliation مالی Production دیگر gate یا blocker نیست. اگر نیاز به حسابرسی مبلغ جاری باشد، آن کار فقط روی ledgerهای فعال Preview و صورت‌حساب درگاه/بانک انجام می‌شود؛ هیچ مبلغی از دیتابیس مقصد Production استنتاج نمی‌شود.
 - آخرین سند یگانه همچنان همین مسیر است: `docs/engineering/HEAVIX-OPS-001-execution-charter.md`. PR #725 head جدید، محل فعلی نسخهٔ 2.2 است؛ پس از پذیرش #725 این فایل به Integration و سپس از طریق PR #340 به Main منتقل خواهد شد.
