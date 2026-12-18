@@ -784,6 +784,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Test archive inventory detection rules
+        run: python tests/test_audit_legacy_archives.py
       - name: Download legacy archive repository
         run: git clone --depth=1 https://github.com/HEAVIXIR/z.git "$RUNNER_TEMP/heavix-legacy"
       - name: Inventory ZIP contents without extraction or execution
