@@ -8,6 +8,7 @@ import { getAsset, attachAsset, deleteListingMediaAssets } from "@/lib/media-ser
 import { isAuthenticated, getCurrentUserId } from "@/lib/auth";
 import { isAdmin as rbacIsAdmin } from "@/lib/authorization";
 import { parseBig, parseNumber, slugify } from "@/lib/api-helpers";
+import { validateListingAttributeValues, type NormalizedListingAttributeValue } from "@/lib/listing-attributes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -231,6 +232,8 @@ export async function PATCH(req: Request, { params }: Args) {
     const existing = await db.listing.findUnique({ where: { id } });
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
+    let normalizedAttributeValues: NormalizedListingAttributeValue[] | null = null;
+    let allowedAttributeIds: string[] | null = null;
     const data: any = {};
     const allowedFields = [
       "title", "description", "shortDesc", "priceType", "listingType",
@@ -424,6 +427,30 @@ export async function PATCH(req: Request, { params }: Args) {
       data.publishedAt = now;
       data.expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
       // Seller extend: keep current status (PUBLISHED stays PUBLISHED).
+    }
+
+    const categoryChanged = data.categoryId !== undefined && data.categoryId !== existing.categoryId;
+    const modelChanged = data.modelId !== undefined && data.modelId !== existing.modelId;
+    const hasAttributeValues = Object.prototype.hasOwnProperty.call(body, "attributeValues");
+    if (hasAttributeValues || categoryChanged || modelChanged) {
+      if (hasAttributeValues && !Array.isArray(body.attributeValues)) {
+        return NextResponse.json({ error: "فهرست ویژگی‌های آگهی معتبر نیست." }, { status: 400 });
+      }
+      const validation = await validateListingAttributeValues(
+        db,
+        {
+          categoryId: data.categoryId !== undefined ? data.categoryId : existing.categoryId,
+          modelId: data.modelId !== undefined ? data.modelId : existing.modelId,
+        },
+        hasAttributeValues ? body.attributeValues : [],
+        isAdmin,
+        categoryChanged,
+      );
+      if (!validation.ok) {
+        return NextResponse.json({ error: validation.error }, { status: 400 });
+      }
+      normalizedAttributeValues = validation.values;
+      allowedAttributeIds = validation.allowedAttributeIds;
     }
 
     // Validate every requested image mutation before changing the listing row.
@@ -663,42 +690,29 @@ export async function PATCH(req: Request, { params }: Args) {
       );
     }
 
-    // Attribute values upsert
-    if (Array.isArray(body.attributeValues)) {
-      const incoming: any[] = body.attributeValues;
-      for (const v of incoming) {
-        if (!v || !v.attributeId) continue;
-        const aid = String(v.attributeId);
-        const dateValue =
-          v.dateValue === undefined || v.dateValue === null || v.dateValue === ""
-            ? null
-            : new Date(v.dateValue);
+    // Persist only values that passed the shared category/model/type validator.
+    if (Array.isArray(body.attributeValues) && normalizedAttributeValues) {
+      for (const value of normalizedAttributeValues) {
+        const { attributeId, ...normalized } = value;
         await db.listingAttributeValue.upsert({
-          where: { listingId_attributeId: { listingId: id, attributeId: aid } },
-          create: {
-            listingId: id,
-            attributeId: aid,
-            textValue: v.textValue == null ? null : String(v.textValue),
-            numberValue: v.numberValue == null || v.numberValue === "" ? null : Number(v.numberValue),
-            booleanValue: v.booleanValue == null ? null : Boolean(v.booleanValue),
-            dateValue: isNaN(dateValue?.getTime() ?? NaN) ? null : dateValue,
-            optionId: v.optionId == null || v.optionId === "" ? null : String(v.optionId),
-            unit: v.unit == null || v.unit === "" ? null : String(v.unit),
-            sourceType: isAdmin ? "ADMIN_VERIFIED" : "SELLER_INPUT",
-            verifiedAt: isAdmin ? new Date() : null,
-            verifiedBy: isAdmin ? "admin" : null,
-          },
-          update: {
-            textValue: v.textValue == null ? null : String(v.textValue),
-            numberValue: v.numberValue == null || v.numberValue === "" ? null : Number(v.numberValue),
-            booleanValue: v.booleanValue == null ? null : Boolean(v.booleanValue),
-            dateValue: isNaN(dateValue?.getTime() ?? NaN) ? null : dateValue,
-            optionId: v.optionId == null || v.optionId === "" ? null : String(v.optionId),
-            unit: v.unit == null || v.unit === "" ? null : String(v.unit),
-            sourceType: isAdmin ? "ADMIN_VERIFIED" : "SELLER_INPUT",
-            verifiedAt: isAdmin ? new Date() : null,
-            verifiedBy: isAdmin ? "admin" : null,
-          },
+          where: { listingId_attributeId: { listingId: id, attributeId } },
+          create: { listingId: id, attributeId, ...normalized },
+          update: normalized,
+        });
+      }
+    }
+    // A category/model change removes only values that are no longer in scope.
+    // Shared ancestor attributes remain intact even if a client sends stale IDs.
+    if (allowedAttributeIds) {
+      const currentValues = await db.listingAttributeValue.findMany({
+        where: { listingId: id },
+        select: { attributeId: true },
+      });
+      const allowed = new Set(allowedAttributeIds);
+      const staleIds = currentValues.map((value) => value.attributeId).filter((attributeId) => !allowed.has(attributeId));
+      if (staleIds.length > 0) {
+        await db.listingAttributeValue.deleteMany({
+          where: { listingId: id, attributeId: { in: staleIds } },
         });
       }
     }
