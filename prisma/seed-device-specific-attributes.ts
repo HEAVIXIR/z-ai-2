@@ -238,7 +238,7 @@ async function assertPreviewTarget() {
     throw new Error("Blocked: run only against HEAVIX app-preview with HEAVIX_ENV=preview.");
   }
   const expectedOid = process.env.HEAVIX_APP_PREVIEW_DATABASE_OID?.trim();
-  if (!expectedOid || !/^[1-9]\\d{0,9}$/.test(expectedOid)) {
+  if (!expectedOid || !/^[1-9]\d{0,9}$/.test(expectedOid)) {
     throw new Error("Missing approved app-preview database OID.");
   }
   const identity = await db.$queryRaw<Array<{ database_oid: string; system_identifier: string }>>`
