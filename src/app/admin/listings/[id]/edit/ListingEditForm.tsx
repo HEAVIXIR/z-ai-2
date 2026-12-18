@@ -289,6 +289,7 @@ export default function ListingEditForm({
   // ── Attributes ──
   const [attributeDefs, setAttributeDefs] = useState<AttributeDef[]>([]);
   const [attributeDefsCategoryId, setAttributeDefsCategoryId] = useState<string | null>(initial.categoryId);
+  const [attributeDefsModelId, setAttributeDefsModelId] = useState<string | null>(initial.modelId || "");
   const [attributeValues, setAttributeValues] = useState<AttributeValue>({});
   const [attributeErrors, setAttributeErrors] = useState<Record<string, string>>({});
 
@@ -618,7 +619,7 @@ export default function ListingEditForm({
     setSaving(true);
     setError(null);
     setSuccess(null);
-    if (categoryId && attributeDefsCategoryId !== categoryId) {
+    if (categoryId && (attributeDefsCategoryId !== categoryId || attributeDefsModelId !== modelId)) {
       setError("لطفاً تا بارگذاری مشخصات فنی دستهٔ جدید صبر کنید.");
       setSaving(false);
       return;
@@ -948,6 +949,9 @@ export default function ListingEditForm({
                       setAttributeErrors({});
                       setAttributeDefs([]);
                       setAttributeDefsCategoryId(null);
+                      setAttributeDefsModelId(null);
+                      setModelId("");
+                      setModels([]);
                     }
                     setCategoryId(nextCategoryId);
                   }}
@@ -1028,7 +1032,10 @@ export default function ListingEditForm({
                 <label className={labelCls}>مدل (اختیاری)</label>
                 <select
                   value={modelId}
-                  onChange={(e) => setModelId(e.target.value)}
+                  onChange={(e) => {
+                    setModelId(e.target.value);
+                    setAttributeDefsModelId(null);
+                  }}
                   className={inputCls}
                   disabled={!brandId || models.length === 0}
                 >
@@ -1446,6 +1453,7 @@ export default function ListingEditForm({
               <div className="rounded-xl bg-zinc-950 p-4">
                 <AttributeFields
                   categoryId={categoryId}
+                  modelId={modelId || null}
                   values={attributeValues}
                   errors={attributeErrors}
                   onChange={(next) => {
@@ -1457,6 +1465,7 @@ export default function ListingEditForm({
                   onAttributesLoaded={(defs) => {
                     setAttributeDefs(defs);
                     setAttributeDefsCategoryId(categoryId);
+                    setAttributeDefsModelId(modelId || "");
                   }}
                 />
               </div>
