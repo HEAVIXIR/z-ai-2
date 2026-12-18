@@ -1,12 +1,13 @@
 name: HEAVIX Canonical Preview Worker Deploy
 # Owner-approved, Preview-only redacted DB identity diagnostic deployment request (2026-11-18).
-# Re-authorized by owner for the current Integration head; Production and database writes remain prohibited.
+# Canonical branch is HEAVIX_CANONICAL_BRANCH (defaults to Integration until the owner-approved Main cutover).
+# Preview only; Production and database writes remain prohibited.
 
 on:
   workflow_dispatch:
     inputs:
       pr_number:
-        description: "Open PR number targeting canonical Integration (draft status does not block protected Preview validation)"
+        description: "Open PR targeting the selected canonical branch (Integration by default; switch to main only at the approved cutover)"
         required: true
         type: number
 
@@ -23,7 +24,7 @@ concurrency:
 jobs:
   deploy-preview-only:
     environment: heavix-preview-deploy
-    if: github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
+    if: github.ref == format('refs/heads/{0}', vars.HEAVIX_CANONICAL_BRANCH || 'integration/preview-readiness-workerd-2026-11-15')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -35,6 +36,7 @@ jobs:
       UV_THREADPOOL_SIZE: "4"
       CI: "1"
       CLOUDFLARE_ACCOUNT_ID: "3fe0437a0aab4bafb2e728e458f67ea0"
+      CANONICAL_BRANCH: ${{ vars.HEAVIX_CANONICAL_BRANCH || 'integration/preview-readiness-workerd-2026-11-15' }}
     steps:
       - name: Resolve and validate target PR head
         id: target
@@ -56,27 +58,32 @@ jobs:
           head_repo="$(printf '%s' "$pr" | jq -r '.head.repo.full_name // empty')"
           state="$(printf '%s' "$pr" | jq -r '.state // empty')"
           echo "PR #$PR_NUMBER validation: state=$state base=$base_ref head=$head_sha"
-          integration_refs="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/git/matching-refs/heads/integration/preview-readiness-workerd-2026-11-15")"
-          integration_sha="$(printf '%s' "$integration_refs" | jq -r '.[0].object.sha // empty')"
+          case "$CANONICAL_BRANCH" in
+            integration/preview-readiness-workerd-2026-11-15|main) ;;
+            *) echo "::error::Unsupported canonical branch: $CANONICAL_BRANCH"; exit 1 ;;
+          esac
+          canonical_refs="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/git/matching-refs/heads/$CANONICAL_BRANCH")"
+          canonical_sha="$(printf '%s' "$canonical_refs" | jq -r '.[0].object.sha // empty')"
+          test -n "$canonical_sha" && test "$canonical_sha" != "null" || { echo "::error::Canonical branch ref is unavailable."; exit 1; }
           test "$state" = "open" || { echo "::error::PR #$PR_NUMBER is not open (state=$state)."; exit 1; }
-          test "$base_ref" = "integration/preview-readiness-workerd-2026-11-15" || { echo "::error::PR base is not canonical Integration."; exit 1; }
+          test "$base_ref" = "$CANONICAL_BRANCH" || { echo "::error::PR base is not the selected canonical branch ($CANONICAL_BRANCH)."; exit 1; }
           test "$head_repo" = "$GITHUB_REPOSITORY" || { echo "::error::Cross-repository PR heads are not allowed."; exit 1; }
           test -n "$head_sha" && test "$head_sha" != "null" || { echo "::error::PR head SHA is unavailable."; exit 1; }
-          if [ "$base_sha" != "$integration_sha" ]; then
-            comparison="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/compare/${base_sha}...${integration_sha}")"
+          if [ "$base_sha" != "$canonical_sha" ]; then
+            comparison="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/compare/${base_sha}...${canonical_sha}")"
             compare_status="$(printf '%s' "$comparison" | jq -r '.status // empty')"
             ahead_by="$(printf '%s' "$comparison" | jq -r '.ahead_by // 0')"
             behind_by="$(printf '%s' "$comparison" | jq -r '.behind_by // -1')"
             test "$compare_status" = "ahead" && test "$ahead_by" -gt 0 && test "$behind_by" -eq 0 || {
-              echo "::error::PR base is stale or diverged from Integration; refusing Preview deployment."
-              echo "Comparison: base=$base_sha integration=$integration_sha status=$compare_status ahead=$ahead_by behind=$behind_by"
+              echo "::error::PR base is stale or diverged from the selected canonical branch; refusing Preview deployment."
+              echo "Comparison: base=$base_sha canonical=$canonical_sha status=$compare_status ahead=$ahead_by behind=$behind_by"
               exit 1
             }
             # Compare the structured filename array directly. Do not compare a
             # shell-rendered JSON string: diagnostics must expose the exact delta
             # if GitHub's compare response differs from the expected workflow-only update.
             changed_files="$(printf '%s' "$comparison" | jq -c '[.files[]?.filename] | unique')"
-            echo "Integration delta: base=$base_sha integration=$integration_sha files=$changed_files"
+            echo "Canonical branch delta: base=$base_sha branch=$CANONICAL_BRANCH head=$canonical_sha files=$changed_files"
             printf '%s' "$comparison" | jq -e '
               ([.files[]?.filename] | unique) == [".github/workflows/heavix-canonical-preview-deploy.yml"]
             ' >/dev/null || {
@@ -117,7 +124,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "${GITHUB_REF_NAME}" = "integration/preview-readiness-workerd-2026-11-15"
+          test "${GITHUB_REF_NAME}" = "$CANONICAL_BRANCH"
           grep -Eq '^  "name": "heavix-preview",' wrangler.jsonc
           grep -Eq '^    "HEAVIX_ENV": "preview",' wrangler.jsonc
           ! grep -Eq '^  "routes"[[:space:]]*:' wrangler.jsonc
@@ -199,7 +206,7 @@ jobs:
           path: .next/cache
           key: heavix-canonical-preview-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ steps.target.outputs.sha }}
           restore-keys: |
-            heavix-next-cache-${{ runner.os }}-${{ hashFiles('bun.lock') }}-integration/preview-readiness-workerd-2026-11-15
+            heavix-next-cache-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ vars.HEAVIX_CANONICAL_BRANCH || 'integration/preview-readiness-workerd-2026-11-15' }}
 
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
