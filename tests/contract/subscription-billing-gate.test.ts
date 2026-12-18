@@ -31,7 +31,7 @@ describe("subscription billing release gate", () => {
     expect(source).not.toContain("txClient as any).premiumSubscription.updateMany");
   });
 
-  it("allows only valid pre-existing pending subscription callbacks while new checkout remains disabled", () => {
+  it("allows only valid pre-existing pending subscription callbacks and preserves the settlement boundary", () => {
     const source = read("src/app/api/payments/gateway/callback/route.ts");
     expect(source).not.toContain("SUBSCRIPTION_CHECKOUT_ENABLED");
     expect(source).toContain('const expectedAmount = period === "YEARLY" ? plan?.priceYearly : plan?.priceMonthly;');
