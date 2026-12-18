@@ -27,6 +27,8 @@ export default function AccountSubscriptionPage() {
   const [billingPeriod, setBillingPeriod] = useState<"MONTHLY" | "YEARLY">("MONTHLY");
   const [paymentMethod, setPaymentMethod] = useState<"MANUAL" | "ZARINPAL">("MANUAL");
   const [manualAvailable, setManualAvailable] = useState(false);
+  const [subscriptionCheckoutEnabled, setSubscriptionCheckoutEnabled] = useState(false);
+  const [subscriptionCheckoutMessage, setSubscriptionCheckoutMessage] = useState("خرید اشتراک پولی موقتاً غیرفعال است؛ ثبت آگهی پایه رایگان و ویژه‌سازی مستقل آگهی همچنان از مسیرهای مربوط در دسترس خواهند بود.");
   const [zarinpalAvailable, setZarinpalAvailable] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -60,6 +62,11 @@ export default function AccountSubscriptionPage() {
         availablePlans.find((p) => p.code === "PRO") ??
         availablePlans.find((p) => p.code !== "BASIC");
       if (nextPlan) setSelectedPlanCode(nextPlan.code);
+      const checkoutEnabled = options.subscriptionCheckout?.enabled === true;
+      setSubscriptionCheckoutEnabled(checkoutEnabled);
+      setSubscriptionCheckoutMessage(typeof options.subscriptionCheckout?.message === "string" && options.subscriptionCheckout.message
+        ? options.subscriptionCheckout.message
+        : "خرید اشتراک پولی موقتاً غیرفعال است؛ ثبت آگهی پایه رایگان و ویژه‌سازی مستقل آگهی همچنان از مسیرهای مربوط در دسترس خواهند بود.");
       const manual = options.methods?.manual?.available === true;
       const zarinpal = options.methods?.zarinpal?.available === true;
       setManualAvailable(manual);
@@ -79,6 +86,10 @@ export default function AccountSubscriptionPage() {
     : null;
 
   const purchase = async () => {
+    if (!subscriptionCheckoutEnabled) {
+      setError(subscriptionCheckoutMessage);
+      return;
+    }
     if (!selectedPlan || selectedPlan.code === "BASIC") {
       setError("برای خرید اشتراک، یکی از طرح‌های PRO یا PREMIUM را انتخاب کنید.");
       return;
@@ -185,17 +196,18 @@ export default function AccountSubscriptionPage() {
                   <button type="button" disabled={!selectedPlan.priceYearly} onClick={() => setBillingPeriod("YEARLY")} className={`rounded-lg px-4 py-2 text-sm font-bold ${billingPeriod === "YEARLY" ? "bg-orange-500 text-white" : "bg-zinc-100 text-zinc-700"} disabled:opacity-40`}>سالانه</button>
                 </div>
                 <p className="mt-4 text-2xl font-black text-orange-600">{money(amount)}{billingPeriod === "MONTHLY" ? " / ماه" : " / سال"}</p>
+                {!subscriptionCheckoutEnabled && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-800">{subscriptionCheckoutMessage}</p>}
                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                  <button type="button" disabled={!manualAvailable} onClick={() => setPaymentMethod("MANUAL")} className={`rounded-xl border p-4 text-right ${paymentMethod === "MANUAL" ? "border-orange-500 bg-orange-50" : "border-zinc-200"} disabled:opacity-40`}>
+                  <button type="button" disabled={!subscriptionCheckoutEnabled || !manualAvailable} onClick={() => setPaymentMethod("MANUAL")} className={`rounded-xl border p-4 text-right ${paymentMethod === "MANUAL" ? "border-orange-500 bg-orange-50" : "border-zinc-200"} disabled:opacity-40`}>
                     <span className="block font-bold">کارت‌به‌کارت</span>
                     <span className="mt-1 block text-xs text-zinc-500">{manualAvailable ? "واریز و ارسال تصویر رسید" : "اطلاعات کارت توسط مدیر ثبت نشده است"}</span>
                   </button>
-                  <button type="button" disabled={!zarinpalAvailable} onClick={() => setPaymentMethod("ZARINPAL")} className={`rounded-xl border p-4 text-right ${paymentMethod === "ZARINPAL" ? "border-orange-500 bg-orange-50" : "border-zinc-200"} disabled:opacity-40`}>
+                  <button type="button" disabled={!subscriptionCheckoutEnabled || !zarinpalAvailable} onClick={() => setPaymentMethod("ZARINPAL")} className={`rounded-xl border p-4 text-right ${paymentMethod === "ZARINPAL" ? "border-orange-500 bg-orange-50" : "border-zinc-200"} disabled:opacity-40`}>
                     <span className="block font-bold">زرین‌پال</span>
                     <span className="mt-1 block text-xs text-zinc-500">{zarinpalAvailable ? "پرداخت آنلاین" : "پس از فعال‌سازی درگاه در دسترس خواهد بود"}</span>
                   </button>
                 </div>
-                <button type="button" onClick={purchase} disabled={submitting || (paymentMethod === "MANUAL" ? !manualAvailable : !zarinpalAvailable)} className="mt-5 flex h-12 w-full items-center justify-center rounded-xl bg-orange-500 font-black text-white hover:bg-orange-600 disabled:opacity-40">
+                <button type="button" onClick={purchase} disabled={!subscriptionCheckoutEnabled || submitting || (paymentMethod === "MANUAL" ? !manualAvailable : !zarinpalAvailable)} className="mt-5 flex h-12 w-full items-center justify-center rounded-xl bg-orange-500 font-black text-white hover:bg-orange-600 disabled:opacity-40">
                   {submitting ? "در حال ایجاد پرداخت…" : "ادامه و پرداخت اشتراک"}
                 </button>
               </section>
