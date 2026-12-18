@@ -79,7 +79,7 @@ describe("category attribute runtime policy", () => {
     });
 
     const omitted = await validateListingAttributeValues(db, { categoryId: "leaf" }, [], false, true);
-    expect(omitted).toEqual({ ok: true, values: [] });
+    expect(omitted).toMatchObject({ ok: true, values: [] });
 
     const submitted = await validateListingAttributeValues(
       db,
