@@ -79,4 +79,14 @@ describe("subscription billing release gate", () => {
     expect(source).toContain("disabled={busy === p.id || !p.receiptUrl}");
   });
 
+  it("publishes the server-owned subscription checkout release gate to the account UI", () => {
+    const options = read("src/app/api/payments/options/route.ts");
+    const page = read("src/app/account/subscription/page.tsx");
+    expect(options).toContain("SUBSCRIPTION_CHECKOUT_ENABLED");
+    expect(options).toContain("subscriptionCheckout:");
+    expect(page).toContain("options.subscriptionCheckout?.enabled === true");
+    expect(page).toContain("disabled={!subscriptionCheckoutEnabled");
+    expect(page).toContain("خرید اشتراک پولی موقتاً غیرفعال است");
+  });
+
 });
