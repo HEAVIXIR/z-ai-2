@@ -12,9 +12,10 @@ const API_BASE = "https://api.zarinpal.com/pg/v4/payment";
 const START_PAY = "https://www.zarinpal.com/pg/StartPay/";
 
 async function merchantConfiguration(): Promise<{ merchantId: string; enabled: boolean }> {
-  // Never contact the live payment provider from an isolated E2E runtime,
-  // even if CI happens to expose a merchant credential.
-  if (process.env.HEAVIX_E2E === "1" && process.env.NODE_ENV !== "production") {
+  // Never read or use live merchant credentials outside Production.
+  // This guard applies even when Preview has encrypted site settings or a
+  // fallback merchant ID: Preview, CI, and local development are mock-only.
+  if (process.env.NODE_ENV !== "production" || process.env.HEAVIX_ENV === "preview") {
     return { merchantId: "", enabled: false };
   }
   const settings = await db.siteSettings.findUnique({
