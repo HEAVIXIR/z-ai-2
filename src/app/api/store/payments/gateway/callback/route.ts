@@ -50,7 +50,10 @@ export async function GET(req: Request) {
           where: { id: payment.id, status: "PENDING" },
           data: { status: "REJECTED" },
         });
-        if (rejected.count === 0) return;
+        if (rejected.count === 0) {
+          const latest = await tx.payment.findUnique({ where: { id: payment.id }, select: { status: true } });
+          return { changed: false as const, status: latest?.status ?? "UNKNOWN" };
+        }
 
         const [approvedPayments, currentOrder] = await Promise.all([
           tx.payment.findMany({ where: { orderId: order.id, status: "APPROVED" }, select: { amountIrr: true } }),
