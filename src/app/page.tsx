@@ -199,20 +199,28 @@ const getCachedHeroCardHomepageRows = unstable_cache(
 // expiry-column error. Public listing-card snapshots are shared for 30 seconds;
 // listing mutations invalidate the shared tag so new/updated ads appear promptly.
 
-export default async function HomePage() {
-  // A published PageBuilder HOME version is an explicit opt-in override.
-  // Keep the canonical, cached Integration homepage as the default/fallback.
-  try {
+const getCachedPublishedHomePageLayout = unstable_cache(
+  async () => {
     const publishedHomePage = await db.adminPage.findFirst({
       where: { pageType: "HOME", status: "PUBLISHED" },
       select: { publishedVersionId: true },
     });
-    if (publishedHomePage?.publishedVersionId) {
-      const publishedVersion = await db.adminPageVersion.findUnique({
-        where: { id: publishedHomePage.publishedVersionId },
-        select: { layout: true },
-      });
-      const layout = publishedVersion?.layout;
+    if (!publishedHomePage?.publishedVersionId) return null;
+    const publishedVersion = await db.adminPageVersion.findUnique({
+      where: { id: publishedHomePage.publishedVersionId },
+      select: { layout: true },
+    });
+    return publishedVersion?.layout ?? null;
+  },
+  ["homepage-published-admin-page-layout"],
+  { revalidate: 30 },
+);
+
+export default async function HomePage() {
+  // A published PageBuilder HOME version is an explicit opt-in override.
+  // Keep the canonical, cached Integration homepage as the default/fallback.
+  try {
+    const layout = await getCachedPublishedHomePageLayout();
       const hasSections = Boolean(
         layout && typeof layout === "object" &&
         Array.isArray((layout as { sections?: unknown }).sections) &&
