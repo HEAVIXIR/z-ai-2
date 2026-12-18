@@ -66,7 +66,9 @@ const mockStoreDb = {
   payment: {
     create: vi.fn(async (args: any) => ({ id: "pay-1", ...args.data })),
     findFirst: vi.fn(async () => null),
+    findUnique: vi.fn(async () => null),
     findMany: vi.fn(async () => []),
+    updateMany: vi.fn(async () => ({ count: 0 })),
     update: vi.fn(async () => ({})),
   },
   auditOutbox: {
@@ -85,6 +87,7 @@ const mockStoreDb = {
       order: mockStoreDb.order,
       customer: mockStoreDb.customer,
       auditOutbox: mockStoreDb.auditOutbox,
+      $queryRawUnsafe: vi.fn(async () => []),
     };
     return fn(tx);
   }),
@@ -118,6 +121,9 @@ beforeEach(() => {
   mockStoreDb.customer.findUnique.mockResolvedValue(null);
   mockStoreDb.customer.upsert.mockResolvedValue({ id: "cust-1", phone: "09120000000", userId: null });
   mockStoreDb.payment.create.mockResolvedValue({ id: "pay-1" });
+  mockStoreDb.payment.findUnique.mockResolvedValue(null);
+  mockStoreDb.payment.findMany.mockResolvedValue([]);
+  mockStoreDb.payment.updateMany.mockResolvedValue({ count: 0 });
   mockStoreDb.wishlist.findMany.mockResolvedValue([]);
 });
 
@@ -457,7 +463,7 @@ describe("PR #41: GET /api/store/payments/gateway/callback — replay prevention
     expect(mockStoreDb.payment.update).not.toHaveBeenCalled();
   });
 
-  it("NEGATIVE: cancelled order → redirect to failed", async () => {
+  it("POSITIVE: late successful capture after cancellation is recorded and flagged for review", async () => {
     const pendingPayment = {
       id: "pay-1",
       method: "GATEWAY",
@@ -467,12 +473,21 @@ describe("PR #41: GET /api/store/payments/gateway/callback — replay prevention
       amountIrr: 1000000,
     };
     mockStoreDb.order.findUnique.mockResolvedValue({ ...mockOrder, status: "CANCELLED", payments: [pendingPayment] });
+    mockStoreDb.payment.updateMany.mockResolvedValue({ count: 1 });
+    mockStoreDb.payment.findMany.mockResolvedValue([{ amountIrr: 1000000 }]);
     const res = await gatewayCallbackRoute.GET(
       makeReq("http://localhost/api/store/payments/gateway/callback?orderId=order-1&Authority=auth-123&Status=OK"),
     );
     expect(res.status).toBeGreaterThanOrEqual(300);
-    // Verify payment was NOT approved
-    expect(mockStoreDb.payment.update).not.toHaveBeenCalled();
+    expect(res.status).toBeLessThan(400);
+    expect(res.headers.get("location")).toContain("review=1");
+    expect(mockStoreDb.payment.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: "pay-1", status: "PENDING" },
+      data: expect.objectContaining({ status: "APPROVED", refId: "ref-123" }),
+    }));
+    expect(mockStoreDb.order.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: { paymentStatus: "PAID", status: "CANCELLED" },
+    }));
   });
 });
 
