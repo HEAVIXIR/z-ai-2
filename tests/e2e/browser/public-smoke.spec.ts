@@ -37,7 +37,7 @@ test.describe("HEAVIX current Integration browser smoke", () => {
     await listingsLink.focus();
     await expect(listingsLink).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\\/listings\\/?$/);
+    await expect(page).toHaveURL(/\/listings\/?$/);
   });
 
   test("mobile menu opens from the keyboard", async ({ page }, testInfo) => {
