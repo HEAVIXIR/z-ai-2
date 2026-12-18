@@ -491,7 +491,7 @@ export async function PATCH(req: Request, { params }: Args) {
           id: asset.id,
           url: asset.url,
           alt: typeof image?.alt === "string" ? image.alt.slice(0, 500) : null,
-          isPrimary: Boolean(image?.isPrimary) || (!hasRequestedPrimary && index === 0 && existingCount === removeCount),
+          isPrimary: image?.isPrimary === true || (!hasRequestedPrimary && index === 0 && existingCount === removeCount),
           sortOrder: Number.isSafeInteger(image?.sortOrder) && image.sortOrder >= 0
             ? image.sortOrder
             : Math.max(0, existingCount - removeCount + index),
