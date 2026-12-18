@@ -46,6 +46,7 @@ vi.mock("@/lib/store-zarinpal", () => ({
 }));
 
 const manualRoute = await import("@/app/api/store/payments/manual/route");
+const callbackRoute = await import("@/app/api/store/payments/gateway/callback/route");
 const gatewayRequestRoute = await import("@/app/api/store/payments/gateway/request/route");
 const zarinpal = await import("@/lib/store-zarinpal");
 
@@ -120,4 +121,43 @@ describe("Store payment cross-channel safety", () => {
       "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "order-1",
     );
   });
+  it("records a verified late gateway capture without reopening a cancelled order", async () => {
+    mockOrder.status = "CANCELLED";
+    mockOrder.payments = [{
+      id: "payment-1", authority: "authority-1", status: "PENDING",
+      method: "GATEWAY", gateway: "ZARINPAL", amountIrr: 1000000,
+    }];
+    mockStoreDb.payment.findMany.mockResolvedValue([{ amountIrr: 1000000 }]);
+    const response = await callbackRoute.GET(new Request(
+      "https://heavix.test/api/store/payments/gateway/callback?orderId=order-1&Authority=authority-1&Status=OK",
+    ));
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toContain("review=1");
+    expect(mockStoreDb.$queryRawUnsafe).toHaveBeenCalledWith(
+      "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "order-1",
+    );
+    expect(mockStoreDb.order.update).toHaveBeenCalledWith({
+      where: { id: "order-1" },
+      data: { paymentStatus: "PAID", status: "CANCELLED" },
+    });
+    expect(zarinpal.verifyPayment).toHaveBeenCalledWith({
+      authority: "authority-1", status: "OK", amount: 1000000,
+    });
+  });
+
+  it("does not apply a duplicate callback after the payment is already settled", async () => {
+    mockOrder.payments = [{
+      id: "payment-1", authority: "authority-1", status: "PENDING",
+      method: "GATEWAY", gateway: "ZARINPAL", amountIrr: 1000000,
+    }];
+    mockStoreDb.payment.updateMany.mockResolvedValue({ count: 0 });
+    mockStoreDb.payment.findUnique.mockResolvedValue({ status: "APPROVED" });
+    const response = await callbackRoute.GET(new Request(
+      "https://heavix.test/api/store/payments/gateway/callback?orderId=order-1&Authority=authority-1&Status=OK",
+    ));
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toContain("payment=success");
+    expect(mockStoreDb.order.update).not.toHaveBeenCalled();
+  });
+
 });
