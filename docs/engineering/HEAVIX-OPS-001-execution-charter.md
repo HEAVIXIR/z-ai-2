@@ -1641,7 +1641,7 @@ Artifact دقیق #740 (run `50312663024`, artifact `17234490361`) به‌صور
 بنابراین **manual triage #740 تکمیل شده است**، اما این نتیجه نه live بودن/نبودن secretها را اثبات می‌کند و نه B2 encryption, retention, key recovery یا restore readiness را. هیچ backup، upload، restore یا انتقال Secret انجام نشده است.
 
 
-### 31.12 آماده‌سازی کد برای reconcilliation امن migration drift (2026-12-18)
+### 31.12 آماده‌سازی کد برای reconciliation امن migration drift (2026-12-18)
 
 در App Preview فقط‌خواندنی، 16 migration ثبت‌شده همگی finished و بدون rollback هستند. Store Preview سه migration و Listing Preview Free چهار migration ثبت‌شده دارند؛ همه finished و بدون rollback هستند.
 
