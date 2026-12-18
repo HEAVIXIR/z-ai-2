@@ -1,0 +1,123 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+let mockUser: any = { id: "buyer-1", mobile: "09120000000", mobileVerified: true, isAdmin: false };
+let mockOrder: any = {
+  id: "order-1",
+  orderNumber: "HV-ORDER-1",
+  userId: "buyer-1",
+  customerId: "customer-1",
+  customer: { id: "customer-1", phone: "09120000000" },
+  status: "PENDING",
+  paymentStatus: "UNPAID",
+  totalIrr: 1000000,
+  currencyRateAtOrder: 100000,
+  marginPercentAtOrder: 0,
+  payments: [],
+};
+
+const mockStoreDb = {
+  order: {
+    findUnique: vi.fn(async () => mockOrder),
+    update: vi.fn(async (args: any) => ({ id: "order-1", ...args.data })),
+  },
+  payment: {
+    findFirst: vi.fn(async () => null),
+    findUnique: vi.fn(async () => ({ status: "APPROVED" })),
+    findMany: vi.fn(async () => []),
+    create: vi.fn(async (args: any) => ({ id: "payment-1", ...args.data })),
+    updateMany: vi.fn(async () => ({ count: 1 })),
+  },
+  auditOutbox: { create: vi.fn(async () => ({ id: "audit-1" })) },
+  $queryRawUnsafe: vi.fn(async () => []),
+  $transaction: vi.fn(async (fn: any) => fn(mockStoreDb)),
+};
+
+vi.mock("@/lib/store-db", () => ({ storeDb: mockStoreDb }));
+vi.mock("@/lib/store-auth", () => ({ getStoreUserWithRole: async () => mockUser }));
+vi.mock("@/lib/csrf", () => ({ checkCsrf: () => true }));
+vi.mock("@/lib/store-audit-outbox", () => ({ enqueueAuditOutbox: vi.fn(async () => undefined) }));
+vi.mock("@/lib/store-zarinpal", () => ({
+  requestPayment: vi.fn(async () => ({
+    authority: "authority-1",
+    gatewayUrl: "https://gateway.example.test/pay/authority-1",
+    method: "ZARINPAL",
+  })),
+  verifyPayment: vi.fn(async () => ({ success: true, refId: "ref-verified-1" })),
+}));
+
+const manualRoute = await import("@/app/api/store/payments/manual/route");
+const gatewayRequestRoute = await import("@/app/api/store/payments/gateway/request/route");
+const zarinpal = await import("@/lib/store-zarinpal");
+
+function post(url: string, body: unknown) {
+  return new Request(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+beforeEach(() => {
+  mockUser = { id: "buyer-1", mobile: "09120000000", mobileVerified: true, isAdmin: false };
+  mockOrder = {
+    id: "order-1", orderNumber: "HV-ORDER-1", userId: "buyer-1", customerId: "customer-1",
+    customer: { id: "customer-1", phone: "09120000000" }, status: "PENDING", paymentStatus: "UNPAID",
+    totalIrr: 1000000, currencyRateAtOrder: 100000, marginPercentAtOrder: 0, payments: [],
+  };
+  vi.clearAllMocks();
+  mockStoreDb.order.findUnique.mockImplementation(async () => mockOrder);
+  mockStoreDb.order.update.mockImplementation(async (args: any) => ({ id: "order-1", ...args.data }));
+  mockStoreDb.payment.findFirst.mockResolvedValue(null);
+  mockStoreDb.payment.findUnique.mockResolvedValue({ status: "APPROVED" });
+  mockStoreDb.payment.findMany.mockResolvedValue([]);
+  mockStoreDb.payment.create.mockImplementation(async (args: any) => ({ id: "payment-1", ...args.data }));
+  mockStoreDb.payment.updateMany.mockResolvedValue({ count: 1 });
+  mockStoreDb.$queryRawUnsafe.mockResolvedValue([]);
+  mockStoreDb.$transaction.mockImplementation(async (fn: any) => fn(mockStoreDb));
+});
+
+describe("Store payment cross-channel safety", () => {
+  it("charges only the remaining balance after approved manual payments", async () => {
+    mockOrder.payments = [{ id: "manual-approved", method: "CARD", status: "APPROVED", amountIrr: 400000 }];
+    const response = await gatewayRequestRoute.POST(post("https://heavix.test/api/store/payments/gateway/request", { orderId: "order-1" }));
+    expect(response.status).toBe(200);
+    expect(zarinpal.requestPayment).toHaveBeenCalledWith(expect.objectContaining({ amount: 600000 }));
+    expect(mockStoreDb.payment.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ amountIrr: 600000, method: "GATEWAY", status: "PENDING" }),
+    }));
+  });
+
+  it("refuses a gateway request while a manual receipt is pending", async () => {
+    mockOrder.payments = [{ id: "manual-pending", method: "CARD", status: "PENDING", amountIrr: 400000 }];
+    const response = await gatewayRequestRoute.POST(post("https://heavix.test/api/store/payments/gateway/request", { orderId: "order-1" }));
+    expect(response.status).toBe(409);
+    expect(zarinpal.requestPayment).not.toHaveBeenCalled();
+    expect(mockStoreDb.payment.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a manual receipt while a gateway payment is pending", async () => {
+    mockOrder.payments = [{ id: "gateway-pending", method: "GATEWAY", status: "PENDING", amountIrr: 600000 }];
+    const response = await manualRoute.POST(post("https://heavix.test/api/store/payments/manual", {
+      orderId: "order-1", method: "CARD", amountIrr: 400000,
+    }));
+    expect(response.status).toBe(409);
+    expect(mockStoreDb.payment.create).not.toHaveBeenCalled();
+  });
+
+  it("uses the same parameterized order lock for both initiation paths", async () => {
+    await gatewayRequestRoute.POST(post("https://heavix.test/api/store/payments/gateway/request", { orderId: "order-1" }));
+    expect(mockStoreDb.$queryRawUnsafe).toHaveBeenCalledWith(
+      "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "order-1",
+    );
+    vi.clearAllMocks();
+    mockStoreDb.order.findUnique.mockImplementation(async () => mockOrder);
+    mockStoreDb.payment.create.mockImplementation(async (args: any) => ({ id: "payment-1", ...args.data }));
+    mockStoreDb.$transaction.mockImplementation(async (fn: any) => fn(mockStoreDb));
+    await manualRoute.POST(post("https://heavix.test/api/store/payments/manual", {
+      orderId: "order-1", method: "CARD", amountIrr: 100000,
+    }));
+    expect(mockStoreDb.$queryRawUnsafe).toHaveBeenCalledWith(
+      "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "order-1",
+    );
+  });
+});
