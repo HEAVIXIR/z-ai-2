@@ -1546,7 +1546,7 @@ HEAVIX دو bounded context عملیاتی دارد و در Production باید 
 | #735 | seed امن ویژگی‌های دستگاه؛ Integration؛ Draft؛ CI سبز | **INTEGRATE AFTER READ-ONLY PREVIEW DRY RUN** — identity guard، dry-run پیش‌فرض، حفظ داده‌های مدیر و transaction حفظ شود؛ ابتدا گزارش فقط‌خواندنی در محیط Preview محافظت‌شده، سپس تأیید مستقل برای هر `--apply`. تا آن زمان هیچ seed اجرا نشود. |
 | #736 | SEO sitemap و supply routes؛ Integration؛ Draft؛ CI سبز | **INTEGRATE CANDIDATE** — sitemap باید فقط supply listingهای عمومی را نشان دهد و سیاست deny-all crawler در Preview حفظ شود؛ با تست route/sitemap پذیرفته شود. |
 | #739 | ZarinPal sandbox در Preview/non-production؛ Integration؛ Ready؛ CI سبز روی SHA مشاهده‌شده | **VERIFY IN #725 THEN SUPERSEDE** — guard دوگانهٔ Production identity و تست‌های currency/provider در #725 بررسی شود؛ اگر دقیقاً منتقل شده، source PR با ارجاع بسته شود؛ هیچ network call واقعی مجاز نیست. |
-| #740 | ممیزی read-only آرشیوهای legacy؛ Integration؛ Draft؛ CI موفق | **KEEP AS AUDIT EVIDENCE / FINDINGS OPEN** — 13 آرشیو، 2,751 entry و 34 یافتهٔ redacted (17 credential-pattern، 13 مسیر حساس، 4 nested archive) گزارش شده؛ zero unsafe path/symlink. اسکن موفق است اما disposition یافته‌ها و quarantine آن‌ها باز است. |
+| #740 | ممیزی read-only آرشیوهای legacy؛ Integration؛ Draft؛ CI موفق | **KEEP AS AUDIT EVIDENCE / TRIAGE COMPLETE** — 13 آرشیو، 2,751 entry و 34 یافتهٔ redacted (17 credential-pattern، 13 مسیر حساس، 4 nested archive) گزارش شده؛ zero unsafe path/symlink. هر 34 مورد با تصمیم quarantine/no-import ثبت شده‌اند؛ B2 restore/readiness همچنان Gate جداگانه است. |
 
 ### 31.4 خوشه‌های هم‌پوشانی و ترتیب تعیین تکلیف
 
@@ -1564,7 +1564,7 @@ HEAVIX دو bounded context عملیاتی دارد و در Production باید 
 - Gate A — تثبیت candidate اصلی #725: Feature Gate خرید اشتراک به‌صورت محیط‌محور اصلاح شد؛ Preview/local/staging برای تست فعال و MOCK-only است، اما Production فقط با `HEAVIX_SUBSCRIPTION_CHECKOUT_PRODUCTION=true` و مجوز مستقل فعال می‌شود. exact-head CI، اثبات sandbox بودن Preview، review انسانی و paired read-only migration diagnostics همچنان لازم‌اند.
 - Gate B — تکمیل PRهای مستقل Integration: #724، #726، #728، #729، #730، #731، #732، #733، #735 و #736؛ هر کدام با rebase/compare و exact-head validation.
 - Gate C — بستن source PRهای superseded فقط پس از اثبات جانشین: #188، #195، #216، #230، #231، #232، #289، #400، #436 و موارد پرداختیِ جذب‌شده.
-- Gate D — تعیین تکلیف اسناد/تصمیم‌ها و evidenceهای باز: #175، #177، #178، #202، #204، #206، #207، #208، #209، #263، #740.
+- Gate D — تعیین تکلیف اسناد/تصمیم‌ها و evidenceهای باز: #175، #177، #178، #202، #204، #206، #207، #208، #209، #263؛ triage #740 انجام شده اما readiness/restore آرشیو همچنان جداگانه باز است.
 - Gate E — بازبینی نهایی 46/46: هیچ PR باز بدون disposition، owner/reviewer، جانشین یا دلیل نگهداری باقی نماند.
 - Gate F — تنها پس از Gate E، بازبینی Main-only workflowها و checkpoint سند OPS-001؛ سپس تصمیم جداگانه برای #340 و همسان‌سازی غیرمخرب.
 
@@ -1607,7 +1607,7 @@ HEAVIX دو bounded context عملیاتی دارد و در Production باید 
 - #729 و #731: reporter خوانای Store، Playwright browser smoke در سه اندازه، و CI browser coverage.
 - #289: جداسازی دستور Playwright از Vitest smoke، تست‌های harness و ignore کردن خروجی‌های browser؛ تغییرات قدیمی service/inventory آن به‌دلیل تعارض با سرویس warehouse-aware فعلی منتقل نشد.
 - #726: workflow انتقال Secretهای Preview حفظ شد؛ شرط Main-only و confirmation/protected environment آن دست‌نخورده است و workflow اجرا نشده است.
-- #728 و #740: B2 archive foundation، inventory read-only، گزارش و تست‌ها ثبت شدند. اجرای workflow B2 فقط validation YAML داشت و jobهای archive/identity در PR context skipped بودند؛ هیچ backup/upload/restore انجام نشد.
+- #728 و #740: B2 archive foundation، inventory read-only، گزارش و تست‌ها ثبت شدند. هر 34 یافتهٔ redacted #740 با تصمیم quarantine/no-import تعیین تکلیف شد؛ اجرای workflow B2 فقط validation YAML داشت و jobهای archive/identity در PR context skipped بودند؛ هیچ backup/upload/restore انجام نشد.
 - #736 و #727/#739 به‌ترتیب SEO، PageBuilder و sandbox درگاه نیز در کاندید حضور دارند.
 - اسناد راهبردی #202، #204، #206، #207، #263، سند core infrastructure از #209، و شواهد تاریخی #175/#177/#178 حفظ شدند. runbook قدیمی #209 به‌دلیل تناقض‌های تاریخی به‌عنوان وضعیت جاری کپی نشد.
 
@@ -1617,7 +1617,7 @@ HEAVIX دو bounded context عملیاتی دارد و در Production باید 
 
 **وضعیت تست کاندید:** source CI برای #265، #267، #724، #729، #730، #731، #733، #735 و #736 سبز بوده است؛ این نتایج جایگزین تست ترکیبی نیست. در CI ترکیبی، یک خطای TypeScript ناشی از ارجاع اشتباه `dataOverride` کشف و در تابع درست اصلاح شد. Cloudflare build proof و SALE browser acceptance روی کد اصلاح‌شده موفق شدند؛ CI اصلی در تلاش‌های قبلی به‌علت لغو jobها کامل نشده بود. اجرای exact-head جدید پس از آخرین تغییرات لازم است. jobهای paired migration diagnostics و archive inventory در PR context skipped هستند، نه PASS.
 
-**Gateهای باز:** exact-head CI کامل، paired read-only migration diagnostics، disposition دستی 34 یافتهٔ redacted در #740، review مستقل، و تعیین تکلیف نهایی همهٔ 46 PR. تا آن زمان هیچ source PR صرفاً به‌دلیل انتقال انتخابی بسته نمی‌شود؛ #725 merge نمی‌شود؛ Main دست‌نخورده می‌ماند.
+**Gateهای باز:** exact-head CI کامل، paired read-only migration diagnostics، review مستقل، تعیین تکلیف نهایی همهٔ 46 PR و اثبات جداگانهٔ B2 restore/readiness. Triage 34 یافتهٔ #740 با تصمیم quarantine/no-import ثبت شده است. تا آن زمان هیچ source PR صرفاً به‌دلیل انتقال انتخابی بسته نمی‌شود؛ #725 merge نمی‌شود؛ Main دست‌نخورده می‌ماند.
 
 
 ### 31.10 مرزبندی نهایی Feature Gate اشتراک برای Preview و Production (2026-12-18)
@@ -1628,3 +1628,14 @@ HEAVIX دو bounded context عملیاتی دارد و در Production باید 
 - هیچ پارامتر عمومی درخواست نمی‌تواند gate را تغییر دهد.
 - تست قراردادی جدید این مرز را کنترل می‌کند؛ تا موفقیت exact-head CI، این اصلاح هنوز PASS اعلام نمی‌شود.
 - این تغییر هیچ پرداخت، callback واقعی، تسویه، migration یا deployment اجرا نکرده است.
+
+
+### 31.11 تکمیل triage یافته‌های Legacy Archive (2026-12-18)
+
+Artifact دقیق #740 (run `50312663024`, artifact `17234490361`) به‌صورت read-only بررسی شد؛ هیچ عضو آرشیو extract یا execute نشد. 34 مورد به شرح زیر disposition شدند:
+- 17 credential-pattern match: مقدارها همچنان redacted و تأییدنشده‌اند؛ به‌عنوان secret بالقوه quarantine می‌شوند، به runtime/Integration منتقل نمی‌شوند و هیچ rotation/transfer انجام نشد.
+- 13 sensitive-path candidate: مسیرهای SQLite database/backup قدیمی هستند؛ به‌عنوان دادهٔ legacy غیرقابل‌اعتماد quarantine می‌شوند؛ restore، اتصال، migration یا import ممنوع است.
+- 4 nested archive: باز/استخراج نمی‌شوند؛ quarantine و نیازمند scan مستقل read-only هستند.
+- 13/13 آرشیو معتبر، 2,751 entry، 1,715 فایل، 1,652 متن اسکن‌شده، صفر unsafe path و صفر symlink.
+
+بنابراین **manual triage #740 تکمیل شده است**، اما این نتیجه نه live بودن/نبودن secretها را اثبات می‌کند و نه B2 encryption, retention, key recovery یا restore readiness را. هیچ backup، upload، restore یا انتقال Secret انجام نشده است.
