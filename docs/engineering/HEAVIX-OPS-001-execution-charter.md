@@ -1017,11 +1017,16 @@ ORDER BY o."createdAt" ASC;
    - متن PR صریحاً می‌گوید Preview و Production باید با Docker Compose environmentهای جدا باشند. همچنین CI deploy، Preview environment، E2E، load test، monitoring و rollback test را در فهرست کارهای انجام‌نشده قرار می‌دهد.
    - در compose تولیدی هیچ فرمان `prisma migrate deploy` یا seed وجود ندارد و هیچ داده‌ای از Preview کپی نمی‌شود. بنابراین فایل، زیرساخت مقصد جداگانه را تعریف می‌کند؛ صرف وجود فایل، به معنی اجرای آن یا ایجاد schema/data در دیتابیس‌های میزبانی‌شده نیست. volume تازهٔ PostgreSQL ابتدا خالی است و schema فقط با migration مجاز ایجاد می‌شود.
 
-4. **2026-10-25/26 — تثبیت migrationها**
+4. **2026-10-03 legacy build script — شاهد مستقیم دربارهٔ دیتابیس خالی، با محدودیت مهم**
+   - در آرشیو قدیمی پروژه که برای ممیزی read-only در 2026-11-03 استخراج شد، فایل [`database-runtime-build.sh`](https://github.com/dellk00k/z/blob/legacy/extracted-archives/extracted/.zscripts/.zscripts/database-runtime-build.sh) وجود دارد.
+   - متن اسکریپت می‌گوید اگر `db/custom.db` وجود نداشته باشد، «پایگاه دادهٔ خالی Production» در build artifact مقداردهی اولیه می‌شود؛ اگر فایل Preview وجود داشته باشد، همان فایل ابتدا به build artifact کپی می‌شود و سپس دستور `db:push` اجرا می‌شود.
+   - این قوی‌ترین شاهد صریح پیدا‌شده در تاریخچه دربارهٔ امکان شروع Production از دیتابیس خالی است؛ اما **اسکریپت legacy و مشروط** است و نشان می‌دهد در آن پیاده‌سازی مسیر کپی Preview هم وجود داشته است. آن را نباید به‌عنوان دستور cutover فعلی اجرا کرد. ممیزی Issue #80 در 2026-10-25 بعداً همین مسیر را با schema/provider PostgreSQL ناسازگار تشخیص داد و خواستار جداسازی واقعی Preview SQLite از Main/Store PostgreSQL شد. این اسکریپت اکنون فقط شاهد تاریخی است، نه روش مصوب انتقال.
+
+5. **2026-10-25/26 — تثبیت migrationها**
    - PR #84 و PR #87 تاریخچه‌های مستقل PostgreSQL برای Main و Store، fresh deploy و baseline-adoption را در دیتابیس‌های disposable/CI اثبات کردند. توضیحات PR #84 صریحاً «No staging/production/backfill» را ثبت می‌کند. این شواهد صحت مسیر ساخت schema را تقویت می‌کنند، نه اینکه Production واقعی قبلاً استفاده شده باشد.
    - Release Readiness مورخ 2026-10-26 نیز تصمیم را `NO-GO / PENDING` اعلام می‌کند و CI را از مجوز یا اثبات عملیات Production جدا می‌داند.
 
-5. **جست‌وجوی ارجاع به resourceهای ابری**
+6. **جست‌وجوی ارجاع به resourceهای ابری**
    - جست‌وجوی کد GitHub برای نام‌های دقیق `heavix-production` و `heavix-store-production` هیچ نتیجه‌ای در فایل‌های مخزن نداد. بنابراین تاریخ دقیق ساخت resourceهای ابری، provider و شناسهٔ آن‌ها از Git history قابل اثبات نیست؛ این اطلاعات احتمالاً در پنل provider/پیکربندی امن خارج از Git ثبت شده‌اند. هیچ Secret یا connection string خوانده یا منتشر نشده است.
 
 #### جمع‌بندی و قواعد اجرایی
@@ -1032,7 +1037,7 @@ ORDER BY o."createdAt" ASC;
 - هیچ دادهٔ Preview به Production منتقل نمی‌شود. پس از پذیرش نهایی Preview، روی دیتابیس‌های خالی Production فقط migrationهای reviewed و seedهای ضروریِ صریحاً تأییدشده اجرا می‌شوند؛ backup/restore، هویت مقصد، rollback، مجوز انتشار و smoke test باید در runbook cutover ثبت شوند.
 - اگر حسابرسی مالی جاری لازم باشد، آن را جداگانه روی ledger فعال Preview و گزارش درگاه/بانک، با تفکیک App/Store و currency انجام می‌دهیم. از Production خالی هیچ مبلغی استنباط نمی‌شود.
 
-**منابع تاریخی:** [ADR-001 و تاریخچهٔ آن](https://github.com/HEAVIXIR/z-ai-2/blob/500aa1faf26c156b3e1d02d6a7fe398421302b8c/docs/ADR-001-database-strategy.md) · [Corrected Reference V1.1](https://github.com/HEAVIXIR/z-ai-2/blob/500aa1faf26c156b3e1d02d6a7fe398421302b8c/docs/HEAVIX-CORRECTED-REFERENCE-V1.1.md) · [Production Readiness Checklist](https://github.com/HEAVIXIR/z-ai-2/blob/7cae5c12b195e8ac6c7d9118c550c63fbc27f420/docs/PRODUCTION-READINESS-CHECKLIST.md) · [PR #33](https://github.com/HEAVIXIR/z-ai-2/pull/33) · [Production Compose در merge commit](https://github.com/HEAVIXIR/z-ai-2/blob/266996ded87a1300325660822d7303e07302668a/docker-compose.prod.yml) · [PR #84](https://github.com/HEAVIXIR/z-ai-2/pull/84) · [Release Readiness 2026-10-26](https://github.com/HEAVIXIR/z-ai-2/blob/1b27a4bdf4de465263cf4095614320a87e917b60/docs/RELEASE-READINESS-2026-10-26.md).
+**منابع تاریخی:** [Legacy runtime-build script (read-only archive)](https://github.com/dellk00k/z/blob/legacy/extracted-archives/extracted/.zscripts/.zscripts/database-runtime-build.sh) · [ADR-001 و تاریخچهٔ آن](https://github.com/HEAVIXIR/z-ai-2/blob/500aa1faf26c156b3e1d02d6a7fe398421302b8c/docs/ADR-001-database-strategy.md) · [Corrected Reference V1.1](https://github.com/HEAVIXIR/z-ai-2/blob/500aa1faf26c156b3e1d02d6a7fe398421302b8c/docs/HEAVIX-CORRECTED-REFERENCE-V1.1.md) · [Production Readiness Checklist](https://github.com/HEAVIXIR/z-ai-2/blob/7cae5c12b195e8ac6c7d9118c550c63fbc27f420/docs/PRODUCTION-READINESS-CHECKLIST.md) · [PR #33](https://github.com/HEAVIXIR/z-ai-2/pull/33) · [Production Compose در merge commit](https://github.com/HEAVIXIR/z-ai-2/blob/266996ded87a1300325660822d7303e07302668a/docker-compose.prod.yml) · [PR #84](https://github.com/HEAVIXIR/z-ai-2/pull/84) · [Release Readiness 2026-10-26](https://github.com/HEAVIXIR/z-ai-2/blob/1b27a4bdf4de465263cf4095614320a87e917b60/docs/RELEASE-READINESS-2026-10-26.md).
 
 ### 26.4 وضعیت مالی در کد candidate و تکمیل SQL reconciliation
 
