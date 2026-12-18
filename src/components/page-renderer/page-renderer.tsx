@@ -26,6 +26,7 @@ import BrandGridWidget from './widgets/brand-grid-widget';
 import ServiceGridWidget from './widgets/service-grid-widget';
 import TrustBadgesWidget from './widgets/trust-badges-widget';
 import { normalizePublicWidgetCollection } from '@/lib/page-renderer-data';
+import { SITE_BASE_URL } from '@/lib/site-config';
 
 // Widget key → React component mapper
 const WIDGET_RENDERERS: Record<string, React.ComponentType<{ props: Record<string, any>; data?: any }>> = {
@@ -62,9 +63,8 @@ async function fetchWidgetData(widget: PageWidgetInstance): Promise<unknown> {
 
   // Fetch data (server-side fetch)
   try {
-    const deploymentHost = process.env.VERCEL_URL;
-    const base = process.env.NEXT_PUBLIC_BASE_URL || (deploymentHost ? `https://${deploymentHost}` : 'http://localhost:3000');
-    const res = await fetch(`${base}${apiPath}`, { next: { revalidate: ds.cacheTtl || 60 } });
+    // Use the canonical deployment-aware origin for Cloudflare Preview and Production.
+    const res = await fetch(SITE_BASE_URL + apiPath, { next: { revalidate: ds.cacheTtl || 60 } });
     if (!res.ok) return null;
     const json: unknown = await res.json();
     return normalizePublicWidgetCollection(json);

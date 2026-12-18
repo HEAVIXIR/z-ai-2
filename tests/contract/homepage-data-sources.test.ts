@@ -38,7 +38,7 @@ describe("public homepage renderer contracts", () => {
 
   it("keeps PageBuilder data sources registered for custom pages and preview flows", () => {
     const featured = getDataSource("listing.featured");
-    expect(featured?.apiPath).toBe("/api/listings?featured=true&limit=8");
+    expect(featured?.apiPath).toBe("/api/listings?sort=featured&limit=8");
     expect(featured?.permissions).toEqual([]);
 
     const categories = getDataSource("taxonomy.categories");
