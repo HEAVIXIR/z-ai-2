@@ -55,7 +55,7 @@ export interface GatewayVerifyResult {
 
 export async function requestPayment(opts: GatewayRequest): Promise<GatewayRequestResult> {
   const { merchantId, enabled } = await merchantConfiguration();
-  const sandbox = !enabled && (process.env.NODE_ENV !== "production" || process.env.HEAVIX_ENV === "preview");
+  const sandbox = !enabled && (process.env.NODE_ENV !== "production" || process.env.HEAVIX_ENV !== "production");
   if (!enabled && !sandbox) throw new Error("زرین‌پال هنوز توسط مدیر پیکربندی نشده است.");
   if (sandbox) {
     const authority = `MOCK-${Date.now()}-${randomBytes(16).toString("hex")}`;
@@ -95,7 +95,7 @@ export async function requestPayment(opts: GatewayRequest): Promise<GatewayReque
 
 export async function verifyPayment(opts: GatewayVerify): Promise<GatewayVerifyResult> {
   const { merchantId, enabled } = await merchantConfiguration();
-  const sandbox = !enabled && (process.env.NODE_ENV !== "production" || process.env.HEAVIX_ENV === "preview");
+  const sandbox = !enabled && (process.env.NODE_ENV !== "production" || process.env.HEAVIX_ENV !== "production");
   if (!enabled && !sandbox) return { refId: null, success: false };
   if (sandbox) return { refId: `MOCK-REF-${Date.now()}`, success: opts.status === "OK" };
 
