@@ -1,5 +1,5 @@
 type StorePaymentLockTransaction = {
-  $executeRawUnsafe(query: string, ...values: unknown[]): Promise<unknown>;
+  $queryRawUnsafe(query: string, ...values: unknown[]): Promise<unknown>;
 };
 
 /**
