@@ -1,7 +1,7 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 1.9
+- نسخه: 2.0
 - تاریخ ثبت: 2026-12-16
 - آخرین بازنگری اجرایی: 2026-12-18
 - مخزن: HEAVIXIR/z-ai-2
@@ -829,3 +829,131 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 - این اصلاح علت سه خطای typecheck را هدف می‌گیرد؛ هنوز نتیجهٔ CI روی commit جدید دریافت نشده است. بنابراین وضعیت #730 همچنان BLOCKED تا exact-head CI و Store integration tests سبز شوند.
 - پیام `FATAL: prisma/preview-schema.prisma not found` در همان log پس از گزارش معتبر بودن schema و موفقیت `prisma db push` چاپ شده بود؛ شکست نهایی job با سه خطای TypeScript مشخص شد. این پیام فعلاً علت شکست Build محسوب نمی‌شود و نباید بدون بررسی مستقل به‌عنوان ریشهٔ خطا گزارش شود.
 - هیچ پرداخت واقعی، callback درگاه، refund، migration یا DB mutation اجرا نشده است.
+
+
+### 25.11 وضعیت اجرایی به‌روزشدهٔ شش‌مرحله‌ای — 2026-12-18
+
+این بخش snapshot قبلی را با نتایج تازه جایگزین می‌کند؛ تاریخچهٔ قبلی برای audit حفظ شده است.
+
+**مرحلهٔ 1 — تکمیل gateهای PR #725**
+- PR #725 در SHA فعلی `1e553834ef8b6eb8c565cde14319241fe842baeb` همچنان OPEN / DRAFT / UNMERGED است.
+- CI run `50270323123`: verify، phase-tests، audit-transaction، tls-proof، Docker build proof و Workerd smoke همگی PASS.
+- Cloudflare build run `50270323176`: PASS.
+- SALE browser acceptance run `50270323230`: PASS.
+- دو gate همچنان SKIPPED: paired Preview read-only migration diagnostics و legacy archive inventory.
+- هیچ‌یک از SKIPPEDها به‌عنوان PASS تفسیر نمی‌شود. به علت نبود امکان اجرای workflow محافظت‌شدهٔ manual از این اتصال، PR #725 هنوز قابل promotion نیست.
+- هیچ Preview deploy یا DB operation انجام نشد.
+
+**مرحلهٔ 2 — تعیین تکلیف Store payments در PR #730**
+- پس از اصلاح actorType، CI run `50270263354` روی SHA `cb33cb48d8f05dec4c4a03bad5d6000f38891afc`، TypeScript و Docker را PASS کرد؛ اما verify به علت یک تست امنیتی شکست خورد.
+- نتیجهٔ دقیق: 99 test files passed و 1 failed؛ 1405 tests passed و 1 failed.
+- شکست: `tests/security/step-12.89-store-gateway-behavioral.test.ts`، تست مثبت «owner, valid order»؛ انتظار HTTP 200 بود اما mock در پاسخ نهایی 409 تولید می‌کرد.
+- علت تست: route جدید ابتدا intent را رزرو می‌کند، سپس بعد از پاسخ provider با `payment.updateMany` آن را نهایی و با `payment.findUnique` دوباره می‌خواند؛ mock موفقیت update و رکورد نهایی را شبیه‌سازی نکرده بود.
+- تست با تنظیم صریح `updateMany.count=1` و read-back payment نهایی به‌روزرسانی شد.
+- Commit تست: `33b4be5af3b3c24aaf7940bf3c5a1ae5f619dd9c`.
+- HEAD فعلی PR #730 باید از API دوباره refresh شود؛ تا زمانی که exact-head CI برای این commit PASS نشده، PR BLOCKED باقی می‌ماند. هیچ رفتار تراکنشی Production تغییر نکرده است.
+- دو gate Preview و archive در #730 نیز SKIPPED باقی ماندند.
+
+**مرحلهٔ 3 — PRهای Integration و حذف هم‌پوشانی**
+- تمام PRهای #724 تا #738 در snapshot قبلی باز و Draft بودند؛ وضعیت جدید هرکدام باید پیش از merge مجدداً خوانده شود.
+- هم‌پوشانی‌های نیازمند انتخاب یک implementation canonical: #727/#737 (PageBuilder)، #728/#738 (B2 archive)، #733/#734/#735 (device attributes).
+- هیچ bulk merge مجاز نیست. برای هر گروه باید file-level diff، تست‌های رفتاری و provenance بررسی شود و فقط یک مسیر canonical پذیرفته شود.
+- #726 تنها یک workflow انتقال چهار secret به محیط Preview دارد و باید به‌عنوان capability جداگانه با محدودیت‌های امنیتی خودش بررسی شود.
+
+**مرحلهٔ 4 — ممیزی اختلاف Main**
+- Git refs در زمان ممیزی: Main `c5d66b5ddfde493c556224448f63ece2028692f1` و Integration `4db9d9ffb1f7df8c854bc868c4e200239612a1e5`.
+- merge-base: `2654296cbddd1a65c170b355119e83ee6d46dc22`; graph: diverged؛ Main پنج commit جلوتر و Integration دو هزار و یکصد و چهل commit جلوتر.
+- پنج commit Main-only:
+  1. `b38cd082c8474aaea167bc38952ec61c5a5a404e` — معرفی canonical Preview workflow روی default branch.
+  2. `f08beb8a298308836a4ff461ffad412babb794f9` — تکمیل همان تغییر از PR #721.
+  3. `0fb7b5db2aeec58d18d680359b7eb6e7d95707c6` — ایجاد secret-transfer workflow.
+  4. `0692b986fbd8f0aa05f3d5ac6b72e9fb630cf9ac` — اجرای secret transfer از Main.
+  5. `c5d66b5ddfde493c556224448f63ece2028692f1` — merge PR #723.
+- diff فایل در Main-only delta دو workflow است: `.github/workflows/heavix-canonical-preview-deploy.yml` و `.github/workflows/heavix-transfer-preview-secrets.yml`.
+- PR #726 روی Integration workflow دوم را با شرط اجرای فقط روی `refs/heads/main`، تأیید متنی صریح، محیط `preview-backup`، encryption با SealedBox و verify نام secretها حفظ می‌کند. PR #726 در snapshot فعلی OPEN/DRAFT/UNMERGED است.
+- workflow canonical Preview روی Main نسخهٔ قدیمی‌تر است؛ طبق یادداشت PR #725 نباید کورکورانه روی Integration کپی شود، چون Integration نسخهٔ محافظت‌شده‌تر و کامل‌تر دارد. قبل از sync باید محتوا و نام/trigger هر دو workflow از هر دو شاخه مقایسه شود.
+- تا تعیین تکلیف #726 و بررسی workflow canonical، هیچ merge مستقیم Main → Integration یا Integration → Main انجام نشود.
+
+### 25.12 ممیزی پول‌های باز — قرارداد داده و SQLهای فقط‌خواندنی
+
+**محدوده و محدودیت دسترسی**
+- مدل پرداخت Main در `prisma/schema.prisma` است؛ فیلدهای کلیدی: `Payment.amount` (BigInt)، `currency`، `type`، `status`، `gateway`، `providerReference`، `trackingCode`، `paidAt`، `listingId`، `planCode`، `createdAt` و `updatedAt`.
+- مدل پرداخت Store در `prisma/store/schema.prisma` است؛ فیلدهای کلیدی: `Payment.amountIrr`، `amountUsd`، `method`، `status`، `gateway`، `authority`، `refId`، `referenceCode`، `reviewedAt`، `orderId` و `createdAt`.
+- دو منبع داده جدا هستند؛ جمع آن‌ها در یک عدد بدون تبدیل واحد و reconciliation ممنوع است.
+- در این اجرای GitHub، دسترسی read-only به PostgreSQL Main و Store برقرار نبود. هیچ ردیف مالی زنده خوانده نشد؛ بنابراین مبلغ وصول‌شده، ماندهٔ معوق، طلب، refund و بدهی واقعی هنوز UNKNOWN است. قیمت plan یا تعداد رکوردهای کد، پول وصول‌شده محسوب نمی‌شود.
+
+**تعریف وضعیت مالی**
+- Main: `PENDING` و `AUTHORIZED` تعهد/درخواست باز هستند و وصول قطعی نیستند؛ `PAID` وصول ثبت‌شده؛ `FAILED` و `CANCELLED` وصول نیستند؛ `REFUNDED` باید جداگانه به‌عنوان خروج وجه reconciliation شود.
+- Store: `PENDING` فیش یا intent باز است، نه وصول قطعی؛ `APPROVED` پرداخت تأییدشده؛ `REJECTED` وصول نیست؛ `REFUNDED` بازپرداخت ثبت‌شده. Gateway و manual باید جدا گزارش شوند.
+- ماندهٔ سفارش Store برای هر سفارش = `max(totalIrr - SUM(APPROVED.amountIrr), 0)`. پرداخت‌های PENDING جداگانه نمایش داده شوند و از وصول‌شده کسر نشوند. هر مبلغ تأییدشدهٔ اضافه، پرداخت بدون سفارش، duplicate provider reference یا capture دیرهنگام بعد از cancellation/refund نیازمند reconciliation دستی است.
+- مبلغ‌های Main با currency و واحد واقعی همان منبع گزارش شوند. تا زمانی که واحد ذخیره‌سازی در مسیر ایجاد پرداخت و قرارداد درگاه برای هر `type` اثبات نشده، تبدیل IRR/IRT انجام نشود.
+
+**SQLهای پیشنهادی برای DBA/اپراتور مجاز — فقط SELECT، بدون تغییر داده**
+
+Main DB:
+```sql
+SELECT "currency", "type", "status", COALESCE("gateway",'(none)') AS gateway,
+       COUNT(*) AS payment_count, SUM("amount") AS amount_sum,
+       MIN("createdAt") AS oldest_created, MAX("updatedAt") AS latest_updated
+FROM "Payment"
+GROUP BY "currency", "type", "status", COALESCE("gateway",'(none)')
+ORDER BY "currency", "type", "status", gateway;
+```
+
+Main DB — ردیف‌های باز و قابل reconciliation:
+```sql
+SELECT "id", "userId", "subscriptionId", "orderId", "listingId",
+       "amount", "currency", "type", "status", "gateway",
+       "providerReference", "trackingCode", "paidAt", "createdAt", "updatedAt"
+FROM "Payment"
+WHERE "status" IN ('PENDING','AUTHORIZED','REFUNDED')
+ORDER BY "createdAt" ASC;
+```
+
+Store DB:
+```sql
+SELECT "status", "method", COALESCE("gateway",'(none)') AS gateway,
+       COUNT(*) AS payment_count, SUM("amountIrr") AS amount_irr,
+       MIN("createdAt") AS oldest_created, MAX("updatedAt") AS latest_updated
+FROM "Payment"
+GROUP BY "status", "method", COALESCE("gateway",'(none)')
+ORDER BY "status", "method", gateway;
+```
+
+Store DB — ماندهٔ سفارش‌ها و پرداخت‌های در انتظار:
+```sql
+SELECT o."id", o."orderNumber", o."status" AS order_status,
+       o."paymentStatus", o."totalIrr",
+       COALESCE(SUM(p."amountIrr") FILTER (WHERE p."status"='APPROVED'),0) AS approved_irr,
+       GREATEST(o."totalIrr" - COALESCE(SUM(p."amountIrr") FILTER (WHERE p."status"='APPROVED'),0),0) AS remaining_irr,
+       COALESCE(SUM(p."amountIrr") FILTER (WHERE p."status"='PENDING'),0) AS pending_irr,
+       COUNT(p."id") FILTER (WHERE p."status"='PENDING') AS pending_count
+FROM "Order" o
+LEFT JOIN "Payment" p ON p."orderId"=o."id"
+GROUP BY o."id", o."orderNumber", o."status", o."paymentStatus", o."totalIrr"
+HAVING COALESCE(SUM(p."amountIrr") FILTER (WHERE p."status"='PENDING'),0)>0
+    OR GREATEST(o."totalIrr" - COALESCE(SUM(p."amountIrr") FILTER (WHERE p."status"='APPROVED'),0),0)>0
+ORDER BY o."createdAt" ASC;
+```
+
+- اجرای این queryها فقط روی اتصال read-only به مقصدی که OID و database identity آن تأیید شده مجاز است. Preview و Production نباید با هم اشتباه شوند.
+- خروجی باید با provider dashboard/bank statement، provider reference، رسید دستی، سفارش/اشتراک و audit trail تطبیق داده شود. مبلغ pending تا زمان confirmation provider یا تأیید معتبر رسید، وصول‌شده محسوب نمی‌شود.
+- پس از reconciliation، ledger نهایی باید جداگانه شامل gross collected، pending intent، manual receipt awaiting review، outstanding customer balance، refund paid، duplicate/orphan و net reconciled باشد؛ ارز/واحد و تاریخ cutoff اجباری است.
+- هیچ UPDATE/DELETE/INSERT، refund، settlement یا اصلاح balance با این اصلاحیه مجاز نشده است.
+
+### 25.13 تصمیم جاری برای همسان‌سازی Main و Integration
+
+- هدف نهایی مالک: پس از آماده‌شدن Integration، Main با آن همسان و سپس توسعهٔ روزمره روی Main ادامه یابد.
+- برای جلوگیری از از دست رفتن زیرساخت، ابتدا Main-only workflowها تعیین تکلیف می‌شوند؛ #726 مسیر secret transfer را روی Integration حفظ می‌کند، workflow قدیمی canonical Preview باید با نسخهٔ Integration تطبیق داده شود.
+- پس از پذیرش PRهای لازم روی Integration، دو مسیر ممکن است: (الف) merge کنترل‌شدهٔ Main به Integration و سپس Integration به Main؛ یا (ب) sync انتخابی با حفظ workflowهای اختصاصی Main. انتخاب نهایی فقط بعد از بررسی diff دقیق و branch protection انجام می‌شود.
+- چون graph diverged است، fast-forward مستقیم اکنون ممکن نیست. از force-push، reset، overwrite Main و merge انبوه استفاده نشود.
+- Main فقط وقتی مقصد توسعهٔ روزمره می‌شود که Integration و Main از نظر tree، migrations، workflows، env contract، build، smoke/browser acceptance و payment reconciliation همسان شده باشند و یک merge commit ثبت‌شده این رابطه را اثبات کند.
+- این اصلاحیه هیچ merge/deploy/migration/DB write/payment/refund انجام نداده است.
+
+### 25.14 ثبت اقدام و نیازمندی دسترسی
+
+- اصلاح test double روی شاخهٔ PR #730 انجام شد؛ commit `33b4be5af3b3c24aaf7940bf3c5a1ae5f619dd9c`. هنوز exact-head workflow result برای این SHA در GitHub مشاهده نشده است.
+- PR #730 همچنان تا تأیید تست جدید BLOCKED است.
+- برای اجرای gate محافظت‌شدهٔ paired Preview diagnostics و archive inventory، workflow باید از محیط GitHub Actions با `workflow_dispatch` و تأیید مجاز اجرا شود. اتصال فعلی GitHub در این جلسه فقط خواندن منابع و ثبت تغییرات فایل/کامنت را در اختیار گذاشت؛ endpoint اجرای workflow در دسترس نبود.
+- برای تعیین مبلغ واقعی پول‌های باز، اتصال read-only و مجاز به هر دو PostgreSQL مقصد (Main App DB و Store DB) یا خروجی رسمی queryهای فوق لازم است. این جلسه چنین اتصال مستقیمی نداشت.
+- تا دریافت این شواهد، پول‌های واقعی در وضعیت UNKNOWN/BLOCKED باقی می‌مانند؛ عددسازی یا استفاده از قیمت کاتالوگ به‌عنوان مانده ممنوع است.
