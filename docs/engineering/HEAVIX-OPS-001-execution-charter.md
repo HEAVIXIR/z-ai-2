@@ -1,7 +1,7 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 2.0
+- نسخه: 2.1
 - تاریخ ثبت: 2026-12-16
 - آخرین بازنگری اجرایی: 2026-12-18
 - مخزن: HEAVIXIR/z-ai-2
@@ -913,7 +913,9 @@ ORDER BY "createdAt" ASC;
 Store DB:
 ```sql
 SELECT "status", "method", COALESCE("gateway",'(none)') AS gateway,
-       COUNT(*) AS payment_count, SUM("amountIrr") AS amount_irr,
+       COUNT(*) AS payment_count,
+       ROUND(SUM("amountIrr")::numeric,0) AS amount_irr,
+       ROUND(SUM("amountUsd")::numeric,2) AS amount_usd,
        MIN("createdAt") AS oldest_created, MAX("updatedAt") AS latest_updated
 FROM "Payment"
 GROUP BY "status", "method", COALESCE("gateway",'(none)')
@@ -923,16 +925,21 @@ ORDER BY "status", "method", gateway;
 Store DB — ماندهٔ سفارش‌ها و پرداخت‌های در انتظار:
 ```sql
 SELECT o."id", o."orderNumber", o."status" AS order_status,
-       o."paymentStatus", o."totalIrr",
-       COALESCE(SUM(p."amountIrr") FILTER (WHERE p."status"='APPROVED'),0) AS approved_irr,
+       o."paymentStatus", o."totalIrr", o."totalUsd",
+       ROUND(COALESCE(SUM(p."amountIrr") FILTER (WHERE p."status"='APPROVED'),0)::numeric,0) AS approved_irr,
+       ROUND(COALESCE(SUM(p."amountUsd") FILTER (WHERE p."status"='APPROVED'),0)::numeric,2) AS approved_usd,
        GREATEST(o."totalIrr" - COALESCE(SUM(p."amountIrr") FILTER (WHERE p."status"='APPROVED'),0),0) AS remaining_irr,
-       COALESCE(SUM(p."amountIrr") FILTER (WHERE p."status"='PENDING'),0) AS pending_irr,
+       GREATEST(o."totalUsd" - COALESCE(SUM(p."amountUsd") FILTER (WHERE p."status"='APPROVED'),0),0) AS remaining_usd,
+       ROUND(COALESCE(SUM(p."amountIrr") FILTER (WHERE p."status"='PENDING'),0)::numeric,0) AS pending_irr,
+       ROUND(COALESCE(SUM(p."amountUsd") FILTER (WHERE p."status"='PENDING'),0)::numeric,2) AS pending_usd,
        COUNT(p."id") FILTER (WHERE p."status"='PENDING') AS pending_count
 FROM "Order" o
 LEFT JOIN "Payment" p ON p."orderId"=o."id"
-GROUP BY o."id", o."orderNumber", o."status", o."paymentStatus", o."totalIrr"
+GROUP BY o."id", o."orderNumber", o."status", o."paymentStatus", o."totalIrr", o."totalUsd", o."createdAt"
 HAVING COALESCE(SUM(p."amountIrr") FILTER (WHERE p."status"='PENDING'),0)>0
+    OR COALESCE(SUM(p."amountUsd") FILTER (WHERE p."status"='PENDING'),0)>0
     OR GREATEST(o."totalIrr" - COALESCE(SUM(p."amountIrr") FILTER (WHERE p."status"='APPROVED'),0),0)>0
+    OR GREATEST(o."totalUsd" - COALESCE(SUM(p."amountUsd") FILTER (WHERE p."status"='APPROVED'),0),0)>0
 ORDER BY o."createdAt" ASC;
 ```
 
@@ -957,3 +964,65 @@ ORDER BY o."createdAt" ASC;
 - برای اجرای gate محافظت‌شدهٔ paired Preview diagnostics و archive inventory، workflow باید از محیط GitHub Actions با `workflow_dispatch` و تأیید مجاز اجرا شود. اتصال فعلی GitHub در این جلسه فقط خواندن منابع و ثبت تغییرات فایل/کامنت را در اختیار گذاشت؛ endpoint اجرای workflow در دسترس نبود.
 - برای تعیین مبلغ واقعی پول‌های باز، اتصال read-only و مجاز به هر دو PostgreSQL مقصد (Main App DB و Store DB) یا خروجی رسمی queryهای فوق لازم است. این جلسه چنین اتصال مستقیمی نداشت.
 - تا دریافت این شواهد، پول‌های واقعی در وضعیت UNKNOWN/BLOCKED باقی می‌مانند؛ عددسازی یا استفاده از قیمت کاتالوگ به‌عنوان مانده ممنوع است.
+
+
+## 26. اصلاحیهٔ اجرایی 2.1 — وضعیت زندهٔ CI، PRهای مالی و کشف منبع دادهٔ Production — 2026-12-18
+
+این بخش وضعیت‌های قبلی را به‌روزرسانی می‌کند؛ snapshotهای پیشین برای تاریخچه باقی می‌مانند.
+
+### 26.1 وضعیت دقیق PRها پس از اقدامات این نوبت
+
+| PR | وضعیت فعلی | نتیجه/تصمیم |
+|---:|---|---|
+| #725 | OPEN / Ready for review | head `74de2d77cd2efb326386e152b83ff3832b0597ff`; CI run `50273237187` PASS، Cloudflare build `50273237219` PASS، browser acceptance `50273237237` PASS؛ paired Preview diagnostics و archive inventory SKIPPED و هنوز blocker هستند. |
+| #730 | OPEN / Ready for review | head `33b4be5af3b3c24aaf7940bf3c5a1ae5f619dd9c`; run `50271667460` تمام jobهای اجرایی PASS؛ paired Preview diagnostics و archive inventory SKIPPED. بررسی انسانی و بازپایه‌گذاری پس از #725 لازم است. |
+| #726 | OPEN / Ready for review | head `430948b9933be6682b3bcfe81b1b68a594a668ea`; تنها capability انتقال secretهای Preview؛ blob فایل workflow دقیقاً با Main برابر است. هیچ secret خوانده یا منتقل نشده است. |
+| #727 | OPEN / Draft | دو assertion تست contract با پیاده‌سازی هماهنگ شدند؛ head `6cd68e450659155ebe25e06ee11ff390e602336e`; CI run `50273482066` در زمان ثبت این اصلاحیه هنوز در حال اجراست. |
+| #737 | OPEN / Draft | پیاده‌سازی هم‌پوشان PageBuilder؛ lint/verify قبلی شکست داشت. تا PASS شدن #727 و مقایسهٔ نهایی، باز بماند. |
+| #728 | OPEN / Draft | تنها candidate آرشیو B2؛ inventory/restore proof هنوز SKIPPED است. |
+| #738 | CLOSED / duplicate | پس از اثبات یکسانی blob هر چهار فایل تغییرکرده با #728 و نبود فایل/محتوای یکتا بسته شد؛ شاخه حذف نشد. #728 مرجع واحد باقی است. |
+| #340 | OPEN / Draft | مسیر موجود Integration→Main؛ هنوز `mergeable_state=dirty` و غیرقابل‌ادغام. |
+
+- تعداد PRهای باز مخزن پس از بستن #738: 46؛ تعداد مقصد Integration: 15، مقصد Main: 27، و 4 مورد با baseهای دیگر.
+- هیچ PR یا branch جدیدی ایجاد نشده و هیچ PR دارای Migration/پرداخت merge نشده است.
+
+### 26.2 پذیرش PR #725 و تغییر workflow برای Main cutover
+
+- روی head `74de2d77cd2efb326386e152b83ff3832b0597ff` همهٔ jobهای اجرایی CI PASS شدند: verify، phase-tests، audit-transaction، TLS، Docker build/connectivity، Workerd smoke و Cloudflare compatibility.
+- Cloudflare build و SALE browser acceptance نیز روی همان SHA موفق شدند.
+- دو gate مستقل همچنان SKIPPED هستند؛ بنابراین این PR هنوز مجوز merge ندارد.
+- workflow محافظت‌شدهٔ `.github/workflows/heavix-canonical-preview-deploy.yml` اکنون از repository variable به نام `HEAVIX_CANONICAL_BRANCH` استفاده می‌کند. مقدار پیش‌فرض `integration/preview-readiness-workerd-2026-11-15` است و فقط دو مقدار مجاز Integration یا `main` هستند.
+- در cutover نهایی، پس از همسان‌سازی و تأیید مالک، مقدار repository variable باید به `main` تغییر کند. در آن حالت workflow فقط از Main اجرا می‌شود و PR باید base=main داشته باشد؛ exact-head، environment reviewer، Preview-only و read-only migration diagnostics همچنان اجباری می‌مانند.
+- این تغییر مانع تبدیل Main به شاخهٔ توسعهٔ اصلی در حالی می‌شود که Preview gate هنوز Integration را hard-code کرده باشد.
+- workflow جدید روی PR #725 است؛ workflow موجود روی Integration تا زمان merge #725 نسخهٔ قبلی را اجرا می‌کند. اجرای manual Preview برای PR #725 باید از Integration و با شمارهٔ PR 725 انجام شود و تأیید environment محافظت‌شده لازم دارد.
+
+### 26.3 وضعیت واقعی دسترسی به داده‌های مالی Production
+
+- اتصال Prisma در workspace فعلی پروژه‌هایی با نام‌های `heavix-app-preview` و `heavix-store-preview` و یک پروژهٔ `heavix-production` را فهرست می‌کند.
+- پروژهٔ `heavix-production` در metadata یک branch با نام `main` و یک database با نام `heavix-production` نشان می‌دهد؛ اما topology آن هیچ app/service متصل ندارد و شمار جدول‌های قابل مشاهده در schemaهای `public` و `ppg` صفر است.
+- اجرای query فقط‌خواندنی روی همان resource، `current_database() = postgres` را برگرداند و هیچ جدول کاربری/مالی در `public` یافت نشد. APIهای introspection و connection-string آن resource نیز `Resource not found` برگرداندند.
+- در این workspace هیچ database با نام `heavix-store-production` وجود ندارد؛ فقط `heavix-store-preview` ثبت شده است.
+- نتیجه: این Prisma project، ledger واقعی Production HEAVIX را در اختیار نمی‌گذارد و نباید به‌عنوان منبع مالی واقعی استفاده شود. هیچ ردیف Payment واقعی از Production خوانده نشده و هیچ مبلغی قابل اعلام نیست.
+- میزبان واقعی PostgreSQL مورد استفادهٔ runtime از repository یا metadata فعلی مشخص نشد؛ مقادیر Secretها خوانده نشده‌اند. برای تعیین مبلغ واقعی باید provider واقعی App و Store Production با دسترسی read-only متصل شود. Neon و Supabase گزینه‌های قابل اتصال هستند، اما تا تأیید میزبان واقعی نباید فرض شود که یکی از آن‌ها provider پروژه است.
+- تا دریافت دو ledger واقعی، وضعیت مبلغ وصول‌شده، pending، ماندهٔ سفارش، refund و بدهی واقعی همچنان UNKNOWN/BLOCKED است.
+
+### 26.4 وضعیت مالی در کد candidate و تکمیل SQL reconciliation
+
+- در candidate Integration مربوط به #725، `SUBSCRIPTION_CHECKOUT_ENABLED=false` است؛ endpoint ایجاد subscription payment به‌صورت fail-closed پاسخ disabled می‌دهد. Refund نیز در verify/admin routes غیرفعال است تا workflow مبتنی بر evidence و reconciliation تصویب شود.
+- این وضعیت فقط کد candidate است و به‌معنی اثبات وضعیت deploy فعلی Main نیست.
+- PR #730 پس از اصلاح test double، exact-head CI را کامل PASS کرد و Ready for review شد؛ هیچ gateway call واقعی، capture، refund یا Store DB write انجام نشده است.
+- SQLهای 25.12 برای Store اکنون هر دو واحد `amountIrr` و `amountUsd` را گزارش می‌کنند. ماندهٔ هر سفارش نیز در هر دو واحد جدا محاسبه می‌شود؛ هرگز USD و IRR/IRT با هم جمع نشوند.
+- برای Main Orderها، ماندهٔ باز باید با `priceSnapshot` و `currencySnapshot` و فقط Paymentهای `type='ORDER_PAYMENT'` و `status='PAID'` محاسبه شود. Paymentهای `PENDING/AUTHORIZED` در ستون جداگانه بمانند و وصول قطعی محسوب نشوند.
+- هر query مالی فقط SELECT باشد، روی مقصد با identity تأییدشده اجرا شود، cutoff زمانی و واحد پول ثبت شود و با provider/bank statement تطبیق داده شود. هیچ status update، refund، settlement یا balance mutation مجاز نشده است.
+
+### 26.5 مسیر نهایی همسان‌سازی و انتقال توسعه به Main
+
+1. PR #725 پس از اجرای manual paired Preview migration diagnostics روی exact head و تکمیل archive inventory، با review انسانی و merge method مجاز وارد Integration شود.
+2. PR #730 پس از review، تست‌های پرداخت و reconciliation، روی Integration جدید بازپایه‌گذاری و exact-head CI مجدداً اجرا شود؛ سپس PRهای قدیمی Main مربوط به payments فقط پس از اثبات انتقال قابلیت disposition شوند.
+3. PR #726 پس از #725 روی Integration جدید بازپایه‌گذاری می‌شود. برای حفظ تاریخچهٔ Main بدون force-push، از همین شاخهٔ موجود می‌توان merge commitهای fast-forward-safe ساخت که parentهای آن‌ها Integration جدید و Main باشند و tree نهایی، Integration hardened Preview workflow به‌علاوهٔ secret-transfer workflow یکسان با Main را حفظ کند. Merge نهایی #726 باید با روش `merge` باشد، نه squash/rebase، تا ancestry Main حفظ شود. این عملیات هنوز انجام نشده است.
+4. پس از ورود Main به ancestry شاخهٔ Integration، PR #340 باید از حالت dirty خارج شود. diff نهایی باید نسخهٔ سخت‌گیرانه‌تر Integration از canonical Preview workflow و secret-transfer workflow حفظ‌شده را نشان دهد.
+5. PR #340 با merge commit (نه squash/rebase) به Main منتقل شود؛ سپس tree SHA دو شاخه باید برابر باشد. Main به شاخهٔ اصلی توسعه تبدیل و Integration برای جلوگیری از drift freeze شود.
+6. در همان cutover، repository variable `HEAVIX_CANONICAL_BRANCH=main` تنظیم و یک Preview dispatch روی Main با PR آزمایشی exact-head اجرا شود. پس از PASS، توسعهٔ روزمره فقط روی Main ادامه یابد.
+
+- این طرح از PR/branch جدید و force-push استفاده نمی‌کند؛ هیچ‌یک از mergeهای فوق هنوز انجام نشده است.
+- وضعیت نهایی این اصلاحیه: مستندسازی و CI انجام شد؛ دو gate manual Preview/archive، اتصال read-only واقعی App/Store Production و reviewهای انسانی هنوز blocker هستند.
