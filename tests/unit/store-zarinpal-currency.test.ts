@@ -86,7 +86,33 @@ describe("ZarinPal environment isolation and currency units", () => {
     expect(mocks.findUnique).not.toHaveBeenCalled();
   });
 
-  it("uses configured merchant credentials only in Production and preserves explicit IRR/IRT units", async () => {
+  it("keeps production-like but non-Production environments mock-only", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("HEAVIX_ENV", "staging");
+    vi.stubEnv("ZARINPAL_MERCHANT_ID", "live-merchant-must-not-be-used");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { requestPayment, verifyPayment } = await import("@/lib/store-zarinpal");
+    const request = await requestPayment({
+      amount: 500_000,
+      currency: "IRR",
+      description: "Staging test",
+      callbackUrl: "https://staging.example/api/store/callback",
+    });
+    const verification = await verifyPayment({
+      authority: request.authority,
+      status: "OK",
+      amount: 500_000,
+    });
+
+    expect(request.method).toBe("MOCK");
+    expect(verification.success).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mocks.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("uses configured merchant credentials only in explicitly identified Production and preserves explicit IRR/IRT units", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("HEAVIX_ENV", "production");
     vi.stubEnv("ZARINPAL_MERCHANT_ID", "production-merchant");
