@@ -5,10 +5,10 @@ import { join } from "node:path";
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 
 describe("protected Preview migration deployment gate", () => {
-  it("runs paired read-only database diagnostics only when the exact PR changes Prisma migrations", () => {
+  it("always runs paired read-only database diagnostics on protected Preview dispatch", () => {
     const workflow = read(".github/workflows/heavix-canonical-preview-deploy.yml");
     expect(workflow).toContain("id: exact_ci");
-    expect(workflow).toContain("steps.exact_ci.outputs.has_migrations == 'true'");
+    expect(workflow).toContain("Always inspect paired Preview state on an explicitly dispatched, protected run.");
     expect(workflow).toContain("MAIN_PREVIEW_DATABASE_URL");
     expect(workflow).toContain("STORE_PREVIEW_DATABASE_URL");
     expect(workflow).toContain("HEAVIX_APP_PREVIEW_DATABASE_OID");
