@@ -30,7 +30,7 @@ describe("protected Preview migration deployment gate", () => {
     expect(reconciliation).toContain("SellIn7DaysUploadGrant");
     expect(reconciliation).toContain("HomepageLayoutSettings");
     expect(reconciliation).toContain("AuctionInvite");
-    expect(reconciliation).not.toMatch(/^\\s*(ALTER|CREATE|DROP|TRUNCATE|INSERT|UPDATE|DELETE|GRANT|REVOKE)\\b/im);
+    expect(reconciliation).not.toMatch(/^\s*(ALTER|CREATE|DROP|TRUNCATE|INSERT|UPDATE|DELETE|GRANT|REVOKE)\b/im);
   });
 
   it("never applies migrations or writes to Preview databases from the deployment workflow", () => {
