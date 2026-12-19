@@ -47,58 +47,47 @@ and computing hash locally. No ZIP was modified between download and extraction.
 7. Compared file paths and content (SHA-256) between old and current
 8. Generated FILE-MATRIX.csv with status: SAME / CHANGED / ONLY_OLD
 
-## Dellk00k/z Manifest Issue
+## Dellk00k/z Manifest Issue and Corrected Source Mirror
 
-The `dellk00k/z` `MANIFEST-SHA256.txt` contains 845 entries, including one
-self-referencing entry for itself:
+The original `dellk00k/z` extraction manifest contains 845 lines. Its first line is an invalid self-reference:
 
 ```
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  extracted/MANIFEST-SHA256.txt
 ```
 
-The hash `e3b0c442...` is the SHA-256 of an **empty file** — it was computed
-before any content was written to the manifest. This self-reference is invalid
-and cannot be used for integrity verification.
+That digest is the SHA-256 of an empty file, not the populated manifest. The source fork branch is retained as historical provenance and was not modified. To make the evidence package self-contained and remove the invalid entry from the authoritative audit input, this PR includes `SOURCE-MANIFEST-SHA256.txt`: a corrected mirror containing exactly the 844 non-self-referential content-file entries. The invalid source line is not counted as a file or used for verification.
 
 ### Independent Verification Method
 
-To independently verify the dellk00k/z manifest:
+1. Download the 10 extracted ZIPs from `HEAVIXIR/z` main branch.
+2. Compare each archive SHA-256 with the 10 values recorded above.
+3. Extract each ZIP to a temporary directory.
+4. Apply the documented generated-artifact exclusions.
+5. Compute SHA-256 for each remaining file.
+6. Compare the 844 results with `SOURCE-MANIFEST-SHA256.txt`.
 
-1. Download all 10 ZIPs from `HEAVIXIR/z` main branch
-2. Compute SHA-256 of each ZIP — compare with the 10 hashes in the table above
-3. Extract each ZIP to a temporary directory
-4. Remove any files under `*/generated/*` directories
-5. Compute SHA-256 of every remaining file
-6. Compare results with the 844 non-self-referencing entries in the manifest
-7. The self-referencing entry (line containing `MANIFEST-SHA256.txt`) must be excluded
+The corrected mirror is a normalized copy of the source manifest entries, not a claim that the original fork branch was rewritten.
 
-This method does not depend on the manifest's own hash for verification.
-
-## Discrepancy Explanation: 845 vs 792
+## Discrepancy Explanation: 844 vs 792
 
 | Count | Source | Explanation |
 |-------|--------|-------------|
-| 845 | `dellk00k/z` MANIFEST-SHA256.txt | All extracted files from 10 ZIPs + 1 invalid self-reference |
-| 792 | FILE-MATRIX.csv | Only 5 categories compared (src, scripts, prisma, tests, docs) |
-| 53 | Difference | Files from other ZIPs + invalid self-reference |
+| 844 | `SOURCE-MANIFEST-SHA256.txt` | 844 extracted content files; invalid self-reference excluded |
+| 792 | `FILE-MATRIX.csv` | Five compared categories: src, scripts, prisma, tests, docs |
+| 52 | Difference | Extracted files in categories not included in FILE-MATRIX |
 
-The 53 excluded files are:
-- public.zip contents: 38 files (not compared in FILE-MATRIX)
-- .zscripts.zip contents: 10 files (not compared)
-- examples.zip contents: 2 files (not compared)
-- mini-services.zip contents: 1 file (not compared)
-- download.zip contents: 1 file (not compared)
-- MANIFEST-SHA256.txt: 1 file (invalid self-reference in dellk00k/z manifest)
+The 52 excluded files are:
+- public.zip contents: 38 files
+- .zscripts.zip contents: 10 files
+- examples.zip contents: 2 files
+- mini-services.zip contents: 1 file
+- download.zip contents: 1 file
 
-Note: Prisma generated client files were removed during extraction and are
-NOT present in the 845-entry manifest. The earlier explanation attributing
-the difference to "53 generated files" was incorrect and is superseded.
-
-Verification: 690 (src) + 39 (prisma) + 25 (scripts) + 20 (tests) + 18 (docs) = 792
+The category arithmetic is reproducible: 690 (src) + 39 (prisma) + 25 (scripts) + 20 (tests) + 18 (docs) = 792 compared files; adding 38 + 10 + 2 + 1 + 1 = 52 gives 844 extracted content files.
 
 ## Manifest Verification (legacy-files)
 
-The `legacy-files/MANIFEST-SHA256.txt` contains 28 entries:
-- 27 legacy files (23 adapt + 4 reject)
+The `legacy-files/MANIFEST-SHA256.txt` contains 30 entries:
+- 29 legacy files (23 adapt + 6 reject)
 - 1 README.md
 - 0 self-references (manifest file itself excluded)
