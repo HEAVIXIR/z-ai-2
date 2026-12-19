@@ -85,6 +85,7 @@ const mockStoreDb = {
       order: mockStoreDb.order,
       customer: mockStoreDb.customer,
       auditOutbox: mockStoreDb.auditOutbox,
+      $queryRawUnsafe: vi.fn(async () => []),
     };
     return fn(tx);
   }),
