@@ -1785,3 +1785,51 @@ Review destination: canonical Integration branch `integration/preview-readiness-
 - Exact-head CI `50475092667` and OpenNext runtime proof `50475092697` were queued/in progress when this OPS-001 update began. Recheck both against the final OPS-001 commit before claiming the combined final head passed.
 - PR #340 remains OPEN / DRAFT, base `main`, and the only Integration→Main release vehicle. Do not merge #340 until the complete PR inventory, final exact-head CI/OpenNext, Preview acceptance and all release gates are complete.
 - No Preview/Production deployment, Worker upload, DNS or secret change, database migration/seed, database write, payment, refund, settlement or B2 operation was performed by these dispositions.
+
+
+### §29.17 — PR #725 reconciliation and final disposition (2026-12-19)
+
+Canonical destination remains integration/preview-readiness-workerd-2026-11-15, the single Integration development branch carried by PR #340. PR #725 has been reconciled selectively and is to be CLOSED / NOT MERGED; no wholesale merge is permitted.
+
+#### PR #725 — CLOSED / NOT MERGED
+
+- Source PR: https://github.com/HEAVIXIR/z-ai-2/pull/725. Source head: 7c7f5a25cab74e8d787f208a3cef52de4c0f165c.
+- Against the current canonical Integration branch, the source branch is 174 commits ahead / 70 behind, diverged, and GitHub reports mergeable: false. It is not a safe fast-forward or merge candidate.
+- Exact source-head CI run 50456807285 failed only the verify → All contract + unit tests gate: 3,474 passed, 2 failed, 21 skipped. The failures were stale source/test contracts: (1) the checkout contract expected an obsolete route-expression/order; (2) the taxonomy seed test expected the old uppercase DRY RUN text. TLS proof, audit transaction, phase tests, Docker proof, Workerd smoke and Cloudflare compatibility passed; protected Preview migration diagnostics and Legacy archive inventory were skipped by design.
+- Safe, unique capabilities were selectively ported into the canonical Integration branch. The historical branch itself was not merged.
+
+#### Safe capabilities transferred into Integration
+
+- Payment currency boundary: new subscription plans and payment-ledger rows are canonical Toman (IRT); only active IRT plans are exposed by the public plan page/API and accepted by checkout. toGatewayRialAmount converts IRT to IRR exactly once at the Zarinpal adapter boundary for both request and verification. Unsafe post-conversion integer amounts fail closed.
+- Production release gate: subscription checkout is disabled in Production unless HEAVIX_SUBSCRIPTION_CHECKOUT_PRODUCTION=true is explicitly set. Preview/local/staging remain mock-only for Zarinpal. New gateway/manual subscription checkout is gated; a previously-created pending gateway payment may settle only after exact active-plan, amount and IRT snapshot checks.
+- Payment integrity: online payment intent creation and its AuditLog event are committed atomically; the provider network request remains outside the DB transaction. Manual subscription checkout supports account-level purchases without requiring a listing. Manual receipt approval revalidates the active plan, exact amount and IRT currency, then uses a conditional update bound to the receipt snapshot. Manual settlement is also blocked while the Production release gate is disabled.
+- Account flow: added /account/subscription, the dashboard navigation entry and a server-owned checkout-gate response for the account UI. Public /plans and /api/subscription-plans no longer relabel legacy IRR rows as Toman.
+- Taxonomy performance: the header-only catalog tree is now read through a shared tagged cache; the header scope avoids transaction/service/industry queries. Existing listing taxonomy, image-mutation and public brand capabilities already in Integration were retained rather than replayed.
+- Device taxonomy seed: exact active CATALOG matches now resolve at levels 2, 3 or 1; the existing all-or-nothing coverage check, explicit --apply, Preview identity gate and transactional writes remain fail-closed.
+- Added/updated unit, contract and safety coverage for gateway conversion, atomic payment audit, account-level manual checkout, Production gate, exact IRT callback/receipt validation, public plan filtering, cached header taxonomy and device-category fallback.
+
+#### Deliberately not transferred
+
+- The duplicate candidate admin payment page/review component was not copied: the existing Integration /admin/subscriptions PaymentsAdminClient and admin payment APIs already provide the required review path.
+- The candidate core-infrastructure.md was not copied because it states the historical Main branch is the source of truth, contradicting the current Integration-as-development-baseline decision. The candidate client-IP/Caddy origin note was not copied as an active architecture rule because it describes a legacy Docker/Caddy origin path, not the current Cloudflare Workers runtime; it did not establish live origin reachability.
+- No Compare Summary budget/usage metering was copied: the current comparison summary is deterministic/local and does not make a hosted model call; recording a model charge or AI usage event without a real provider call would be false accounting.
+- Existing newer Integration documentation and implementations for SEO, B2 archive, listing-image mutations, Preview seed protections and payment lifecycle were preserved. No legacy route, schema, seed, refund or settlement behavior was reintroduced.
+
+#### Billing decision and release boundary
+
+- Updated docs/operations/SUBSCRIPTION-BILLING-DECISION-REGISTER-2026-11-19.md: D1 is recorded as owner-approved on 2026-12-17 — ledger/admin/public unit is Toman (IRT), gateway unit is Rial (IRR) with ×10 conversion only at the provider boundary. Historical Payment-row interpretation remains PENDING; D2–D5 and historical-row reconciliation remain release blockers.
+- Production subscription checkout remains disabled unless the explicit release flag is set after the separate launch decision. No real provider request, payment, refund or settlement was performed. No database write, migration, seed, deployment, Worker upload, DNS or secret change was performed.
+
+#### Exact Integration validation
+
+- Code/test head before this OPS-001 entry: 2100ab8a95d4b866b4277c07b05c7fc4e49d4ba5.
+- Exact-head CI 50477668920: SUCCESS. Contract + unit suite: 311 test files, 3,436 tests passed; the real-server HTTP integration suite: 4/4 passed. Verify, audit-transaction, phase tests, Workerd runtime smoke, TLS proof, Docker/Caddy proof, PostgreSQL migration proofs, Production build and responsive Chromium browser smoke all passed.
+- OpenNext real-route smoke 50477668916: SUCCESS.
+- HEAVIX SALE listing browser acceptance 50477668924: SUCCESS.
+- Protected Preview read-only paired-migration diagnostics and Legacy archive inventory were SKIPPED by design; these results do not claim Preview migration or archive execution.
+
+#### PR #340 remains the sole release vehicle
+
+- PR #340 remains OPEN / DRAFT, base main, head integration/preview-readiness-workerd-2026-11-15. It is the only permitted Integration→Main carrier after #725 is closed.
+- The Integration branch is the single source of truth for ongoing development and consolidation. Do not merge #340 to Main until the owner issues the next instruction and all separate release/Preview gates are satisfied.
+- No Production deployment, Main merge, database migration/seed, payment-provider call, refund, settlement, DNS change or secret change is authorized by this reconciliation.
