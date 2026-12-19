@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { storeDb } from '@/lib/store-db';
 import { adjustStock, reserveStock, releaseStock, createMovement, allocateInitialStock, transferStock } from '@/lib/store-inventory-service';
+import { submitPurchaseOrder, approvePurchaseOrder, receivePurchaseOrderItem, cancelPurchaseOrder } from '@/lib/store-procurement-service';
 import { addReturnItem, inspectReturn, resolveReturn } from '@/lib/store-returns-service';
 
 const suffix = () => String(Date.now()) + '-' + Math.random().toString(36).slice(2, 10);
@@ -14,6 +15,9 @@ describe('Store inventory and return atomicity (real PostgreSQL)', () => {
   let orderId: string | undefined;
   let orderItemId: string | undefined;
   let returnId: string | undefined;
+  let procurementId: string | undefined;
+  let purchaseOrderId: string | undefined;
+  let purchaseOrderItemId: string | undefined;
   let outboxIds: string[] = [];
   let additionalReturnIds: string[] = [];
 
@@ -71,6 +75,17 @@ describe('Store inventory and return atomicity (real PostgreSQL)', () => {
       await storeDb.walletTransaction.deleteMany({ where: { customerId } });
       await storeDb.customer.deleteMany({ where: { id: customerId } });
       customerId = undefined;
+    }
+    if (purchaseOrderId) {
+      await storeDb.auditOutbox.deleteMany({ where: { payloadJson: { contains: purchaseOrderId } } });
+      await storeDb.purchaseOrderItem.deleteMany({ where: { purchaseOrderId } });
+      await storeDb.purchaseOrder.deleteMany({ where: { id: purchaseOrderId } });
+      purchaseOrderId = undefined;
+      purchaseOrderItemId = undefined;
+    }
+    if (procurementId) {
+      await storeDb.procurementRequest.deleteMany({ where: { id: procurementId } });
+      procurementId = undefined;
     }
     if (partId) {
       const balanceRows = await storeDb.inventoryBalance.findMany({
@@ -1077,5 +1092,89 @@ describe('Store inventory and return atomicity (real PostgreSQL)', () => {
     expect(saved?.status).toBe('REJECTED');
     expect(saved?.resolution).toBe('REJECT');
   }, 15000);
+
+  async function createApprovedPurchaseOrder(quantity: number) {
+    if (!partId) throw new Error('fixture setup incomplete');
+    const tag = suffix();
+    const procurement = await storeDb.procurementRequest.create({
+      data: { title: 'PO concurrency ' + tag, quantity, status: 'AWARDED' },
+    });
+    procurementId = procurement.id;
+    const po = await storeDb.purchaseOrder.create({
+      data: { procurementId: procurement.id },
+    });
+    purchaseOrderId = po.id;
+    const item = await storeDb.purchaseOrderItem.create({
+      data: { purchaseOrderId: po.id, partId, quantity, unitPrice: 1 },
+    });
+    purchaseOrderItemId = item.id;
+    await submitPurchaseOrder(po.id, 'concurrency-submitter');
+    await approvePurchaseOrder(po.id, 'concurrency-approver');
+    return { procurement, po, item };
+  }
+
+  it('serializes competing PO receives and prevents over-receiving', async () => {
+    if (!partId || !warehouseId) throw new Error('fixture setup incomplete');
+    await storeDb.inventoryBalance.create({
+      data: { partId, warehouseId, quantity: 10, reserved: 0, lowStockThreshold: 5 },
+    });
+    const { procurement, po, item } = await createApprovedPurchaseOrder(5);
+    const outcomes = await Promise.allSettled([
+      receivePurchaseOrderItem(item.id, 4, warehouseId, 'receiver-a', procurement.id, po.id),
+      receivePurchaseOrderItem(item.id, 4, warehouseId, 'receiver-b', procurement.id, po.id),
+    ]);
+    expect(outcomes.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    expect(outcomes.filter((x) => x.status === 'rejected')).toHaveLength(1);
+
+    const [savedItem, savedPo, part, balance, movements] = await Promise.all([
+      storeDb.purchaseOrderItem.findUnique({ where: { id: item.id } }),
+      storeDb.purchaseOrder.findUnique({ where: { id: po.id } }),
+      storeDb.part.findUnique({ where: { id: partId }, select: { stock: true } }),
+      storeDb.inventoryBalance.findUnique({ where: { partId_warehouseId: { partId, warehouseId } } }),
+      storeDb.stockMovement.findMany({ where: { partId, reference: po.id } }),
+    ]);
+    expect(savedItem?.received).toBe(4);
+    expect(savedPo?.status).toBe('APPROVED');
+    expect(part?.stock).toBe(14);
+    expect(balance?.quantity).toBe(14);
+    expect(movements).toHaveLength(1);
+    expect(movements[0]?.quantity).toBe(4);
+  }, 20000);
+
+  it('serializes PO receiving against cancellation with no partial inventory or ledger writes', async () => {
+    if (!partId || !warehouseId) throw new Error('fixture setup incomplete');
+    await storeDb.inventoryBalance.create({
+      data: { partId, warehouseId, quantity: 10, reserved: 0, lowStockThreshold: 5 },
+    });
+    const { procurement, po, item } = await createApprovedPurchaseOrder(5);
+    const outcomes = await Promise.allSettled([
+      receivePurchaseOrderItem(item.id, 5, warehouseId, 'receiver', procurement.id, po.id),
+      cancelPurchaseOrder(po.id, 'concurrent cancellation test', 'canceller'),
+    ]);
+    expect(outcomes.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    expect(outcomes.filter((x) => x.status === 'rejected')).toHaveLength(1);
+
+    const [savedItem, savedPo, part, balance, movements] = await Promise.all([
+      storeDb.purchaseOrderItem.findUnique({ where: { id: item.id } }),
+      storeDb.purchaseOrder.findUnique({ where: { id: po.id } }),
+      storeDb.part.findUnique({ where: { id: partId }, select: { stock: true } }),
+      storeDb.inventoryBalance.findUnique({ where: { partId_warehouseId: { partId, warehouseId } } }),
+      storeDb.stockMovement.findMany({ where: { partId, reference: po.id } }),
+    ]);
+    if (savedPo?.status === 'RECEIVED') {
+      expect(savedItem?.received).toBe(5);
+      expect(part?.stock).toBe(15);
+      expect(balance?.quantity).toBe(15);
+      expect(movements).toHaveLength(1);
+      expect(movements[0]?.quantity).toBe(5);
+    } else {
+      expect(savedPo?.status).toBe('CANCELLED');
+      expect(savedItem?.received).toBe(0);
+      expect(part?.stock).toBe(10);
+      expect(balance?.quantity).toBe(10);
+      expect(movements).toHaveLength(0);
+    }
+  }, 20000);
+
 
 });
