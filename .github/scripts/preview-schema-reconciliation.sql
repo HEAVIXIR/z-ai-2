@@ -152,11 +152,17 @@ FROM "Listing";
 SELECT to_regclass('public."SellIn7DaysApplication"') IS NOT NULL AS has_sell7_app \gset
 \if :has_sell7_app
 SELECT
+  EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SellIn7DaysApplication' AND column_name='mediaAssetIds') AS has_media_asset_ids \gset
+\if :has_media_asset_ids
+SELECT
   count(*) AS applications,
   count(*) FILTER (WHERE "mediaAssetIds" IS NOT NULL) AS applications_with_media_asset_ids,
   count(*) FILTER (WHERE "attributeValues" IS NOT NULL) AS applications_with_attribute_values,
   count(*) FILTER (WHERE "listingId" IS NOT NULL) AS applications_linked_to_listing
 FROM "SellIn7DaysApplication";
+\else
+\echo 'SellIn7DaysApplication.mediaAssetIds absent; recorded as schema difference.'
+\endif
 \else
 \echo 'SellIn7DaysApplication table absent.'
 \endif
