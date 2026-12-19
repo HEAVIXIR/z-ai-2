@@ -22,7 +22,10 @@ describe("listing B2 orphan cleanup contract", () => {
     expect(route).toContain("deleteListingMediaAssets");
     expect(route).toContain("ownerId: auth.isAdmin ? undefined : auth.userId");
     expect(route).toContain('status: 503');
-    expect(route).toContain("await db.listingImage.deleteMany");
+    const imageMutations = read("src/lib/listing-image-mutations.ts");
+    expect(route).toContain("mutateListingImages(db, id,");
+    expect(imageMutations).toContain("return db.$transaction");
+    expect(imageMutations).toContain("await tx.listingImage.deleteMany");
     expect(route).toContain("await db.listing.delete({ where: { id } })");
   });
 

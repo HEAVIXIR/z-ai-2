@@ -10,12 +10,14 @@ const mocks = vi.hoisted(() => ({
   imageCount: vi.fn(),
   imageCreateMany: vi.fn(),
   imageUpdateMany: vi.fn(),
+  transaction: vi.fn(),
   getAsset: vi.fn(),
   attachAsset: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
   db: {
+    $transaction: mocks.transaction,
     listing: {
       findUnique: mocks.findUnique,
       findFirst: mocks.findFirst,
@@ -81,6 +83,16 @@ beforeEach(() => {
   mocks.imageCount.mockResolvedValue(0);
   mocks.imageCreateMany.mockResolvedValue({ count: 1 });
   mocks.imageUpdateMany.mockResolvedValue({ count: 1 });
+  mocks.transaction.mockImplementation(async (callback: any) => callback({
+    listingImage: {
+      findMany: vi.fn().mockResolvedValue([]),
+      count: mocks.imageCount,
+      createMany: mocks.imageCreateMany,
+      updateMany: mocks.imageUpdateMany,
+      deleteMany: vi.fn(),
+      findFirst: mocks.findFirst,
+    },
+  }));
   mocks.getAsset.mockResolvedValue(stagedAsset);
   mocks.attachAsset.mockResolvedValue({ ok: false, error: "storage temporarily unavailable" });
 });

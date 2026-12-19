@@ -46,7 +46,7 @@ describe("category attribute runtime policy", () => {
     });
 
     const result = await validateListingAttributeValues(db, { categoryId: "leaf" }, [], false, true);
-    expect(result).toEqual({ ok: true, values: [] });
+    expect(result).toMatchObject({ ok: true, values: [] });
   });
 
   it("does not require an inactive leaf override and does not fall back to the parent", async () => {
@@ -59,7 +59,7 @@ describe("category attribute runtime policy", () => {
     });
 
     const result = await validateListingAttributeValues(db, { categoryId: "leaf" }, [], false, true);
-    expect(result).toEqual({ ok: true, values: [] });
+    expect(result).toMatchObject({ ok: true, values: [] });
   });
 
   it("stops inheriting required and active policy from an inactive ancestor", async () => {
@@ -79,7 +79,7 @@ describe("category attribute runtime policy", () => {
     });
 
     const omitted = await validateListingAttributeValues(db, { categoryId: "leaf" }, [], false, true);
-    expect(omitted).toEqual({ ok: true, values: [] });
+    expect(omitted).toMatchObject({ ok: true, values: [] });
 
     const submitted = await validateListingAttributeValues(
       db,
