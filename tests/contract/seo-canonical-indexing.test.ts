@@ -42,7 +42,7 @@ describe("SEO canonical routes and private-page indexing contract", () => {
 
   it("includes active companies and brand-scoped models with useful public content", () => {
     const sitemap = read("src/app/sitemap.ts");
-    expect(sitemap).toContain('status: "ACTIVE", listings: { some: { status: "PUBLISHED" } }');
+    expect(sitemap).toContain('status: "ACTIVE", listings: { some: { status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } } }');
     expect(sitemap).toContain("hasUsefulContent");
     expect(sitemap).toContain("brand: { active: true }");
     expect(sitemap).toContain("/companies/");
@@ -62,6 +62,27 @@ describe("SEO canonical routes and private-page indexing contract", () => {
     for (const file of privatePages) {
       expect(read(file)).toContain("index: false");
     }
+  });
+
+  it("keeps sitemap listing and company URLs aligned with publicly renderable supply inventory", () => {
+    const sitemap = read("src/app/sitemap.ts");
+    const listingPage = read("src/app/listings/[slug]/page.tsx");
+    const companyPage = read("src/app/companies/[slug]/page.tsx");
+    const listingQuery = sitemap.slice(sitemap.indexOf("db.listing"), sitemap.indexOf("db.article"));
+    const companyQuery = sitemap.slice(sitemap.indexOf("db.company"), sitemap.indexOf("db.productModel"));
+    expect(sitemap).toContain('import { SUPPLY_LISTING_TYPES } from "@/lib/transaction-type-routing"');
+    expect(listingQuery).toContain('listingType: { in: [...SUPPLY_LISTING_TYPES] }');
+    expect(companyQuery).toContain('listingType: { in: [...SUPPLY_LISTING_TYPES] }');
+    expect(listingPage).toContain("SUPPLY_LISTING_TYPES");
+    expect(companyPage).toContain("SUPPLY_LISTING_TYPES");
+  });
+
+  it("keeps Preview entirely non-indexable while Production exposes only API disallow rules", () => {
+    const robots = read("src/app/robots.ts");
+    expect(robots).toContain("IS_PREVIEW_DEPLOYMENT");
+    expect(robots).toContain('disallow: "/"');
+    expect(robots).toContain('disallow: ["/api/"]');
+    expect(robots).toContain("Preview intentionally omits the sitemap");
   });
 
   it("lets the SEO control plane override public article, company, and model metadata", () => {

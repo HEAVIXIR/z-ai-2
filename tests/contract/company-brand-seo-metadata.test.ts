@@ -27,7 +27,7 @@ describe("company and brand SEO metadata", () => {
     const service = read("src/lib/seo-service.ts");
     for (const source of [sitemap, service]) {
       expect(source).toContain("db.company");
-      expect(source).toContain('status: "ACTIVE", listings: { some: { status: "PUBLISHED" } }');
+      expect(source).toContain('status: "ACTIVE", listings: { some: { status: "PUBLISHED", listingType: { in: [...SUPPLY_LISTING_TYPES] } } }');
       expect(source).toContain("companies.map((c) => c.id)");
       expect(source).toContain("/companies/");
     }
