@@ -1943,3 +1943,19 @@ Canonical destination remains integration/preview-readiness-workerd-2026-11-15, 
 - The full B2 archive workflow remains fail-closed: `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false` because Prisma credentials remain full-access. Do not flip the gate, add secrets, or run the protected archive job as a workaround.
 - No Release Change, approval, merge, Main update, Production deploy, Preview migration/seed, database write, DNS change, or secret mutation is authorized or recorded by this checkpoint.
 - Next action: an authorized owner/reviewer approves the pending `heavix-preview-deploy` environment gate; then inspect the exact run's complete result and perform critical browser/user-journey acceptance on the deployed SHA. Separately, design and independently review a genuine least-privilege/full-archive path before enabling B2 archive. Request an independent review of exact head `951be3480915d3ab1634f4463ad3f97d147801c4` only after those evidences are available.
+
+
+### §29.23 — Post-documentation head reconciliation and stale Preview dispatch (2026-12-19)
+
+This entry supersedes the "current-head" wording in §29.22 where later documentation commits changed the Integration ref.
+
+- §29.22 recorded the verified operational state at source head `951be3480915d3ab1634f4463ad3f97d147801c4`.
+- The two documentation commits are:
+  - `39b5976c6099fb846e3210efde79d82f2b52c542` — OPS-001 §29.22 evidence record.
+  - `69a2595f2134649b09e0d370f774564baed86924` — Prisma logical-export decision update.
+- After those commits, PR #340's exact head was `69a2595f2134649b09e0d370f774564baed86924`. Exact-head CI [50495105995](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50495105995) and OpenNext [50495106003](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50495106003) were IN_PROGRESS when checked. B2 Archive PR/static run [50495106115](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50495106115) completed SUCCESS for static YAML/Bash/cryptographic checks only; its protected database-identity and archive jobs were SKIPPED.
+- Canonical Preview deployment run [50494124171](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50494124171), run #11, is pinned to the older `951be348...` SHA and was still WAITING for `heavix-preview-deploy`. Because the PR head advanced to `69a2595...`, this run is stale and MUST NOT be approved or treated as deployment evidence. Its exact-head guard will reject it after approval.
+- The next Preview run must be newly dispatched against the final Integration head after all documentation commits and exact-head CI have completed. The connected GitHub action set available for this execution can inspect runs and write repository files/comments, but does not expose a workflow-dispatch or protected-environment approval operation; no dispatch or approval is claimed here.
+- The current head's independent review is still pending. The prior `CHANGES_REQUESTED` review remains in history; the later `COMMENTED` review targets `6b9b81a...`, not the current documentation-updated head. Do not mark the PR approved or convert it out of Draft.
+- No Release Change, merge, Main ref update, Worker deployment, Preview/Production database migration/seed/write, B2 archive, DNS change, or secret mutation was performed.
+- **Finalization rule:** treat the commit created by this §29.23 update as a new documentation-bearing Integration head. Re-read PR #340's `head_sha`, wait for its own PR CI and OpenNext runs, then dispatch a fresh protected Preview-only run for that exact SHA. Do not reuse any earlier run ID as proof for the new head.
