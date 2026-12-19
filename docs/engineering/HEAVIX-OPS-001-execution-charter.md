@@ -1360,7 +1360,7 @@ The following source PRs were closed as superseded, with an explanatory comment 
 | #206 | Closed, not merged | Growth/monetization/role-experience architecture retained |
 | #207 | Closed, not merged | Reputation/loyalty/industry-network architecture retained |
 
-These PRs were intentionally not merged to `main`; their accepted content was consolidated into Integration through #741. PR #208 was not part of this disposition and remains open for separate review.
+These PRs were intentionally not merged to `main`; their accepted content was consolidated into Integration through #741. PR #208 was handled separately in §29.8 and is closed without merge.
 
 ### 29.3 PR #733 — listing attribute safety and B2 image mutations
 
@@ -1412,9 +1412,13 @@ All work in this log targets Integration only. `main` remains the release branch
 | #735 | Merged to Integration | Squash merge `6c92ae8ab9b15525a01bdcf38182182498a5a3ea`; guarded device-specific attribute catalog; exact-head run `50463021022` passed all required gates. |
 | #734 | Closed, not merged | Superseded by the stronger fail-closed, pre-resolved, transactional implementation in #735. |
 | #436 | Closed, not merged | Legacy PR targets old Main and contains incompatible local-filesystem media architecture; compatible capabilities were selectively adapted through #733 and #735. |
+| #727 | Merged to Integration | Squash merge `7e8964941b2f144c494b15d0f2f077ecaa34e68c`; safe public PageBuilder widgets/data sources, allowlisted brand route, fail-closed permissions and cached opt-in HOME override; exact-head CI `50321613427` passed executable gates. |
+| #195 | Closed, not merged | Historical Main-based source (23 ahead / 2,177 behind Integration); its useful widget/data-source capabilities were selectively adapted through #727. No unique capability lost; final comment posted. |
+| #729 | Merged to Integration | Squash merge `b057dc551aea6f47d4da3a8873f14a4d0fa2ae02`; added human-readable Vitest reporter while preserving JSON report and fail-closed checks; exact-head CI `50187581552` passed executable gates. |
+| #731 | Merged to Integration | Squash merge `769a4566124b3cbde1b4ef5527f5e93cff341fd9`; added read-only Chromium browser smoke suite and CI artifacts; exact-head CI `50334047687` passed executable gates. |
 | #208 | Closed, not merged | Exact document blob already exists in canonical Integration; PR was based on Main and its branch was 1 commit ahead / 2,175 behind Integration. Closed as superseded to avoid bypassing the Integration→acceptance→explicit Main release gate. |
 
-**Batch outcome:** #741, #733 and #735 were merged into canonical Integration. The listed source/legacy PRs were closed without merge. No PR in this batch was merged to `main`. These code/documentation merges do not authorize deployment, production migration, seed execution, or financial operations. No database seed/`--apply`/migration/write was performed as part of #735.
+**Batch outcome:** #741, #733, #735, #727, #729 and #731 were merged into canonical Integration. Source/legacy PRs including #195 were closed without merge after their useful content was preserved or verified superseded. No PR in this batch was merged to `main`. These code/documentation merges do not authorize deployment, production migration, seed execution, or financial operations. No database seed/`--apply`/migration/write was performed as part of #735 or the §29.9 work.
 
 ### 29.8 PR #208 — Android/iOS roadmap and Preview configuration observation
 
@@ -1426,3 +1430,45 @@ All work in this log targets Integration only. `main` remains the release branch
 - The PR targeted `main`, not canonical Integration. Its branch comparison against Integration was 1 commit ahead and 2,175 commits behind (merge base `d86e3fa715d27b95477ed09eda60b2bfba8daaa6`). Merging it to Main would bypass the documented Integration acceptance and explicit release approval gates while adding no missing file content.
 - Disposition: close as already consolidated/superseded; do not merge, retarget, or rebase. The source branch remains intact.
 - No deployment, Worker/configuration change, secret access/rotation, database connection/write, migration, seed, DNS change, or Main modification was performed.
+
+
+### 29.9 PRs #727, #195, #729 and #731 — PageBuilder and browser/CI follow-through (2026-12-19)
+
+#### PR #727 — merged
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/727
+- Target: canonical Integration; source head `4c46290935e086e8888ea1799752623b4c1d6305`.
+- Initial comparison against Integration: 22 commits ahead / 10 behind. GitHub reported the PR mergeable; no unresolved file conflict remained at merge time.
+- Result: merged by squash; merge commit `7e8964941b2f144c494b15d0f2f077ecaa34e68c`.
+- Exact-head CI run `50321613427`: Verify, Phase Tests, Transaction Audit, TLS Proof, Docker Build Proof, Cloudflare Compatibility and Workerd Runtime Smoke succeeded. Manual Preview paired-migration diagnostics and Legacy archive inventory were skipped.
+- Preserved BrandGrid/ServiceGrid, public collection-envelope normalization, public/admin data-source separation, supported featured-listing query, empty-collection behavior, fail-closed permission checks and a narrow allowlisted active-brand public endpoint.
+- `src/app/page.tsx` receives only a cached, explicit opt-in published HOME AdminPage override. The current Integration homepage and its cached composition remain the fallback; no wholesale homepage replacement was merged.
+- PR body was corrected before merge to accurately disclose the limited homepage-file change. Final comment: https://github.com/HEAVIXIR/z-ai-2/pull/727#issuecomment-7863767618.
+
+#### PR #195 — closed without merge
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/195
+- Result: closed without merge on 2026-12-19; final comment: https://github.com/HEAVIXIR/z-ai-2/pull/195#issuecomment-7863764987.
+- The branch targets old `main` and compared 23 commits ahead / 2,177 behind canonical Integration. Wholesale merge/rebase would import obsolete homepage history and was not safe.
+- Its unique useful PageBuilder capabilities were accounted for in #727. The old PR's homepage composition was not copied because Integration already has its own cached listings, brands, services, knowledge and CTA sections. The public brand path was implemented through a narrow allowlisted endpoint while keeping the admin taxonomy route protected.
+- Disposition: historical source closed as superseded; no unique capability was discarded. Branch history was not deleted or rewritten.
+
+#### PR #729 — merged
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/729
+- Target: canonical Integration; source head `dad0870ebfc8da0e3d5547cdfe2b5664d0878ed8`.
+- Initial comparison: 1 commit ahead / 17 behind. The only changed path was `.github/workflows/ci.yml`; the change was a single reporter flag and did not overlap the Playwright job insertion in #731.
+- Result: merged by squash; merge commit `b057dc551aea6f47d4da3a8873f14a4d0fa2ae02`.
+- Exact-head CI run `50187581552`: all executable required jobs succeeded; manual Preview paired-migration diagnostics and Legacy archive inventory were skipped.
+- The Store/Outbox gate keeps its JSON report and fail-closed exit/test-count behavior while also emitting readable default reporter output. Final comment: https://github.com/HEAVIXIR/z-ai-2/pull/729#issuecomment-7863767919.
+
+#### PR #731 — merged
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/731
+- Target: canonical Integration; source head `5d980af9b2d492ea2fd03da73a62930518c921ed`.
+- Initial comparison: 13 commits ahead / 17 behind. The workflow-file overlap with #729 was reviewed; the reporter line and Playwright additions were non-overlapping. GitHub reported the PR mergeable after the base update.
+- Result: merged by squash; merge commit `769a4566124b3cbde1b4ef5527f5e93cff341fd9`.
+- Exact-head CI run `50334047687`: Verify, Phase Tests, Transaction Audit, TLS Proof, Docker Build Proof, Cloudflare Compatibility and Workerd Runtime Smoke succeeded. Manual Preview paired-migration diagnostics and Legacy archive inventory were skipped.
+- Added read-only Playwright Chromium smoke coverage at 320px, 768px and 1280px for public RTL route rendering, horizontal overflow, keyboard navigation, form accessibility, Store public read APIs and anonymous admin/API rejection. CI uploads browser diagnostics.
+- This is a production-build browser smoke suite inside CI; it does not establish deployed Preview acceptance or visual screenshot review. Those remain separate acceptance gates. Final comment: https://github.com/HEAVIXIR/z-ai-2/pull/731#issuecomment-7863768325.
+
+#### Scope and safety
+- All three selected implementation PRs (#727, #729, #731) were merged only into canonical Integration. #195 was closed without merge.
+- No merge was made to `main`; no Cloudflare Preview/Production deployment, Worker/secret/DNS change, database connection/write, migration, seed, Store DB mutation or payment action was performed.
+- Manual Preview paired-migration diagnostics and Legacy archive inventory remained skipped in the cited CI runs; they are not counted as passed.
