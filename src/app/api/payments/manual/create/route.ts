@@ -7,7 +7,7 @@ import { SUBSCRIPTION_CHECKOUT_DISABLED_MESSAGE, SUBSCRIPTION_CHECKOUT_ENABLED }
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Create a server-priced card-transfer payment for the seller's own listing. */
+/** Create a server-priced card-transfer subscription payment for the account, optionally linked to the seller's own listing. */
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
