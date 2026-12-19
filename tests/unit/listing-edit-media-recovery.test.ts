@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   imageUpdateMany: vi.fn(),
   getAsset: vi.fn(),
   attachAsset: vi.fn(),
+  mutateListingImages: vi.fn(),
+  deleteListingMediaAssets: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -37,7 +39,9 @@ vi.mock("@/lib/authorization", () => ({ isAdmin: mocks.isAdmin }));
 vi.mock("@/lib/media-service", () => ({
   getAsset: mocks.getAsset,
   attachAsset: mocks.attachAsset,
+  deleteListingMediaAssets: mocks.deleteListingMediaAssets,
 }));
+vi.mock("@/lib/listing-image-mutations", () => ({ mutateListingImages: mocks.mutateListingImages }));
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }));
 
 import { PATCH } from "@/app/api/listings/[id]/route";
@@ -83,6 +87,8 @@ beforeEach(() => {
   mocks.imageUpdateMany.mockResolvedValue({ count: 1 });
   mocks.getAsset.mockResolvedValue(stagedAsset);
   mocks.attachAsset.mockResolvedValue({ ok: false, error: "storage temporarily unavailable" });
+  mocks.mutateListingImages.mockResolvedValue(undefined);
+  mocks.deleteListingMediaAssets.mockResolvedValue({ ok: true });
 });
 
 describe("PATCH listing media recovery continuity", () => {
@@ -92,8 +98,11 @@ describe("PATCH listing media recovery continuity", () => {
 
     expect(response.status).toBe(200);
     expect(body).toMatchObject({ ok: true, mediaStatus: "PENDING", mediaPendingCount: 1 });
-    expect(mocks.imageCreateMany).toHaveBeenCalledWith({
-      data: [expect.objectContaining({ listingId, url: stagedAsset.url, isPrimary: true })],
+    expect(mocks.mutateListingImages).toHaveBeenCalledWith(expect.anything(), listingId, {
+      addImages: [expect.objectContaining({ url: stagedAsset.url, isPrimary: true })],
+      removeImages: undefined,
+      setPrimaryImage: undefined,
+      reorderImages: undefined,
     });
     expect(mocks.attachAsset).toHaveBeenCalledWith(assetId, "Listing", listingId, userId);
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
@@ -107,6 +116,6 @@ describe("PATCH listing media recovery continuity", () => {
 
     expect(response.status).toBe(200);
     expect(body).toMatchObject({ ok: true, mediaStatus: "PENDING", mediaPendingCount: 1 });
-    expect(mocks.imageCreateMany).toHaveBeenCalledTimes(1);
+    expect(mocks.mutateListingImages).toHaveBeenCalledTimes(1);
   });
 });
