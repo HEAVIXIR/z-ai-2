@@ -14,8 +14,13 @@ describe("protected Preview migration deployment gate", () => {
     expect(workflow).toContain("HEAVIX_APP_PREVIEW_DATABASE_OID");
     expect(workflow).toContain("HEAVIX_STORE_PREVIEW_DATABASE_OID");
     expect(workflow).toContain("PGOPTIONS=\"-c default_transaction_read_only=on\"");
-    expect(workflow).toContain("bunx prisma migrate diff --from-url \"$DATABASE_URL\"");
-    expect(workflow).toContain("bunx prisma migrate diff --from-url \"$STORE_DATABASE_URL\"");
+    expect(workflow).toContain('bunx prisma migrate diff --from-url "$url" --to-schema-datamodel "$schema" --exit-code');
+    expect(workflow).toContain('report_migration_ledger App "$DATABASE_URL" prisma/migrations');
+    expect(workflow).toContain('report_migration_ledger Store "$STORE_DATABASE_URL" prisma/store/migrations');
+    expect(workflow).toContain('run_schema_diff App "$DATABASE_URL" prisma/schema.prisma');
+    expect(workflow).toContain('run_schema_diff Store "$STORE_DATABASE_URL" prisma/store/schema.prisma');
+    expect(workflow).toContain('DATABASE-ONLY MIGRATION:');
+    expect(workflow).toContain('PENDING IN DATABASE:');
   });
 
   it("never applies migrations or writes to Preview databases from the deployment workflow", () => {
