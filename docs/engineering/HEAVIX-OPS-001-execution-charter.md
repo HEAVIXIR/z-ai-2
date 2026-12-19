@@ -1833,3 +1833,45 @@ Canonical destination remains integration/preview-readiness-workerd-2026-11-15, 
 - PR #340 remains OPEN / DRAFT, base main, head integration/preview-readiness-workerd-2026-11-15. It is the only permitted Integration→Main carrier after #725 is closed.
 - The Integration branch is the single source of truth for ongoing development and consolidation. Do not merge #340 to Main until the owner issues the next instruction and all separate release/Preview gates are satisfied.
 - No Production deployment, Main merge, database migration/seed, payment-provider call, refund, settlement, DNS change or secret change is authorized by this reconciliation.
+
+
+### §29.18 — Main ↔ Integration reconciliation and release preparation (2026-12-19)
+
+#### Objective and branch contract
+- Owner reaffirmed that `integration/preview-readiness-workerd-2026-11-15` is the sole ongoing development/consolidation branch; `main` is the release branch.
+- The intended release outcome is exact tree equality between Main and Integration after PR #340 is merged. Future work continues on Integration; each approved Integration PR is to be promoted to Main through the release process without leaving Main behind.
+- This section supersedes earlier §29.17 wording that said not to merge #340 pending a later owner instruction; the owner has now explicitly authorized Main reconciliation and merge.
+
+#### Initial ancestry comparison
+- Before reconciliation, Main head: `c5d66b5ddfde493c556224448f63ece2028692f1`.
+- Before reconciliation, Integration head: `ff358271fafe706c839bedc7a7f71d9eb6ca7413`.
+- Common merge base: `2654296cbddd1a65c170b355119e83ee6d46dc22`.
+- GitHub compare reported Integration 2,218 commits ahead and 5 commits behind Main; histories were diverged and PR #340 reported non-mergeable.
+- The Integration-side comparison was enumerated through GitHub compare pagination: 2,218 commits, 9 pages (8 × 250 and final page 218), spanning 2026-11-10 through 2026-12-19. PR #340 exposed 1,215 changed paths: 591 under `src/`, 376 under `tests/`, 118 under `docs/`, 58 under `prisma/`, 24 under `.github/`, and the remaining project/build/configuration files. The compare API's per-response file listing is capped; the paginated PR changed-filename endpoint supplied the full 1,215-path inventory.
+
+#### All five Main-only commits reviewed
+1. `b38cd082c8474aaea167bc38952ec61c5a5a404e` — `ci: expose protected canonical Preview workflow on default branch`.
+2. `f08beb8a298308836a4ff461ffad412babb794f9` — `ci: expose protected canonical Preview workflow on default branch (#721)`.
+3. `0fb7b5db2aeec58d18d680359b7eb6e7d95707c6` — `Create heavix-transfer-preview-secrets.yml`.
+4. `0692b986fbd8f0aa05f3d5ac6b72e9fb630cf9ac` — `fix(ci): run protected secret transfer from main`.
+5. `c5d66b5ddfde493c556224448f63ece2028692f1` — merge of PR #723, `ci: add protected Preview secret transfer workflow`.
+
+#### Main-only path and semantic review
+- The five Main-only commits touched exactly two workflow paths; no application, Prisma schema/migration, seed, test, or business-domain file was unique to Main.
+- `.github/workflows/heavix-transfer-preview-secrets.yml`: current Main and Integration contents are byte-identical; both have blob SHA `3156d216c86a264fe25b726297808dd2fa01eb59`. This capability was already carried into Integration (PR #726).
+- `.github/workflows/heavix-canonical-preview-deploy.yml`: Main held the older 323-line blob `06081ca3a1295e41597c24a373cec400a4a46fe0`; Integration held the newer 348-line blob `d6aacf5f7a587f0fa390080d3ed62bfad86b2be8`. Integration's version retains the protected Preview environment gate and exact-head CI checks, removes the unreliable draft-status block for manually approved Preview validation, disables cache on the PR metadata lookup, validates the Integration delta deterministically, and refuses deployment when application changes are mixed into a workflow-only allowance. The older Main copy was intentionally not allowed to overwrite these safeguards.
+- Therefore, the five Main-only commits contained no unique functional change that needed replay into Integration: the secret-transfer file is identical, and the Preview deploy workflow on Integration is the newer authoritative implementation.
+
+#### Ancestry reconciliation commit
+- Created a two-parent Git merge commit `6dc4c0a2593cf793c293c4799cda57705e591db3` with parents in order: prior Integration `ff358271fafe706c839bedc7a7f71d9eb6ca7413`, then prior Main `c5d66b5ddfde493c556224448f63ece2028692f1`.
+- The merge commit deliberately reuses the exact prior Integration tree `f0bf156fec208ebeee4d4e29f8a2ea621e27b076`; no file content was changed by the ancestry reconciliation. Main is now an ancestor of Integration.
+- The Integration ref was advanced with a non-force, expected-SHA guarded update from `ff358271fafe706c839bedc7a7f71d9eb6ca7413` to `6dc4c0a2593cf793c293c4799cda57705e591db3`.
+- Post-reconciliation compare: Integration 2,219 commits ahead, 0 behind; merge base equals Main head `c5d66b5ddfde493c556224448f63ece2028692f1`. PR #340 is now reported mergeable=true, still open and draft at this checkpoint.
+- The two branch-protection endpoints were not readable through the connected GitHub integration (HTTP 403); repository metadata confirms admin/push permission, merge commits enabled, and default branch `main`.
+
+#### Validation and next release gate
+- Prior exact Integration tree `ff358271fafe706c839bedc7a7f71d9eb6ca7413` passed CI `50478437869` and OpenNext `50478437874`; 3,436 contract/unit tests and real-server HTTP 4/4 passed. These checks validate the same tree reused by the ancestry merge commit, but the new merge commit itself still requires its own exact-head workflow run.
+- Push after ancestry reconciliation triggered CI run `50480073986`; OpenNext run `50480073954` was cancelled during workflow supersession. Do not treat either as final release evidence until the final documentation commit's exact-head CI and OpenNext runs pass.
+- Next: append this reconciliation record, validate the resulting final Integration SHA, convert PR #340 from draft only after final gates pass, merge #340 to Main using a merge commit, then advance the Integration ref to that resulting merge commit (fast-forward, expected-SHA guarded) so both branch refs point to the exact same SHA and tree.
+- After merge, verify both refs resolve to one identical SHA, compare Main↔Integration reports `ahead_by=0` and `behind_by=0`, confirm PR #340 merged, and record the merge SHA and exact workflow run IDs here. Future approved Integration changes must be promoted to Main promptly through reviewed PRs; do not make independent application changes directly on Main.
+- No Production deployment, database migration/seed/write, provider payment/refund/settlement, DNS change or secret mutation was performed as part of this source-control reconciliation.
