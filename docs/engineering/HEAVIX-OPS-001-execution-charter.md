@@ -1685,3 +1685,52 @@ Review base: canonical Integration branch `integration/preview-readiness-workerd
 
 - Integration changes for this review are committed on the canonical branch. The current head before this OPS-001 record is `bfa2a002d99b86c4c02d0f7bb5016c1db7bf98a6`; CI run `50471572069` and OpenNext runtime proof `50471572070` were queued/pending at the time of this record. Do not mark the new PO locking tests validated until the exact-head CI run completes and the Store/Outbox PostgreSQL behavioral gate reports zero skips/failures.
 - #340 remains OPEN / DRAFT, base `main`, and the only Integration→Main release vehicle. No Main merge, deployment, migration, Preview/Production DB operation, payment, AI provider activation, secret or DNS change was performed.
+
+
+### §29.15 — Final disposition of PRs #289, #737, #739, #736 and #216 (2026-12-19)
+
+Review destination: canonical Integration branch `integration/preview-readiness-workerd-2026-11-15`. This section supersedes earlier pending-status statements for #289 and the earlier open/superseded tracking text for #737/#216.
+
+#### PR #289 — CLOSED / NOT MERGED; adapted PO concurrency work validated on Integration
+
+- Final source PR: https://github.com/HEAVIXIR/z-ai-2/pull/289 — CLOSED without merge. Final disposition comment: https://github.com/HEAVIXIR/z-ai-2/pull/289#issuecomment-7864890280.
+- The useful parent PurchaseOrder row-lock serialization and receive-vs-receive / receive-vs-cancel race coverage were ported to the warehouse-aware Integration implementation:
+  - Service lock commit: `deac26b231c6048b740f515d887a0ac9bb0e1ad4`.
+  - PostgreSQL concurrency tests: `db2ef885ef2c70319127b99f87b3c3a5cd9a530c`.
+  - Lifecycle contract tests: `88ad68174dcd5bcb9f19676ddd3371eba21a2fc0`.
+- Canonical Integration exact-head validation at `16f2d87c4bb4fe6aa855f9fc95c4628eefdc8aa2): CI `50471638197` SUCCESS and OpenNext real-route smoke `50471638152` SUCCESS. The Verify job ran the Store + Outbox PostgreSQL behavioral gate, manual PostgreSQL invariants, integration tests, contract/unit tests, browser smoke, production build and all other executable blocking checks successfully. The Store/Outbox gate and the new PostgreSQL integration tests were not skipped. Preview paired-migration diagnostics and Legacy archive inventory were skipped by design.
+- The historical source branch was not merged because its Part-only stock and legacy receive contract conflict with current warehouse-scoped balances, procurement-bound receiving and transactional AuditOutbox.
+
+#### PR #737 — already CLOSED / NOT MERGED; superseded by #727
+
+- https://github.com/HEAVIXIR/z-ai-2/pull/737 — CLOSED without merge; final disposition comment: https://github.com/HEAVIXIR/z-ai-2/pull/737#issuecomment-7837937856.
+- Its unique public/admin PageBuilder data-source and response-envelope assertions were ported into #727 using the newer dedicated public taxonomy endpoint. #727's exact-head CI `50275087324` succeeded. The #737 feature set is therefore retained on Integration with no loss; its stale branch remains unmerged.
+
+#### PR #739 — MERGED into Integration
+
+- https://github.com/HEAVIXIR/z-ai-2/pull/739 — SQUASH MERGED; merge commit `bce7bb076c1abd24b93fdf904295685e81e6f59b`. Review comment: https://github.com/HEAVIXIR/z-ai-2/pull/739#issuecomment-7864892891.
+- The narrowly scoped ZarinPal guard now permits live merchant credential reads/decryption only when both `NODE_ENV=production` and `HEAVIX_ENV=production`; Preview, CI, local and staging stay mock-only even if live credentials are configured. Explicit IRR/IRT request and verification semantics are retained.
+- Exact source-head CI `50321644043` succeeded for verify, phase-tests, audit-transaction, Workerd smoke, TLS and Docker proofs. The two protected read-only diagnostics were skipped by design. Tests use mocked provider calls; no live ZarinPal request was made.
+- Merge does not authorize a Production payment, credential change or deployment. Production must explicitly carry the `HEAVIX_ENV=production` identity or the gateway will fail closed/mock rather than use live credentials.
+
+#### PR #736 — MERGED into Integration
+
+- https://github.com/HEAVIXIR/z-ai-2/pull/736 — SQUASH MERGED; merge commit `033632761a71989040fd428e69ef90d2a480b2b6`. Review comment: posted before merge on the PR conversation.
+- Both sitemap implementations now filter published listings using canonical `SUPPLY_LISTING_TYPES`; company sitemap eligibility also requires published supply inventory. The current Integration ProductModel useful-content rule, active-brand filter, Preview empty sitemap and SEO overrides remain authoritative.
+- Added `docs/seo/SEO-CANONICAL-INDEXING-POLICY.md` documenting canonical routes, supply-only sitemap eligibility, private-page noindex, Preview crawler isolation and the non-equivalence of noindex and authorization.
+- Exact source-head CI `50261709136` succeeded for verify, phase-tests, audit-transaction, Workerd smoke, TLS and Docker proofs. Protected Preview migration diagnostics and Legacy archive inventory were skipped by design.
+- The merge was selective; no wholesale #216 routes or Preview robots changes were adopted.
+
+#### PR #216 — CLOSED / NOT MERGED; capability set reconciled
+
+- https://github.com/HEAVIXIR/z-ai-2/pull/216 — CLOSED without merge; final disposition comment: https://github.com/HEAVIXIR/z-ai-2/pull/216#issuecomment-7864904377.
+- The source branch was 145 commits ahead / 2,201 behind canonical Integration and mixed SEO changes with an old Cloudflare/OpenNext recovery stack. No wholesale merge was safe.
+- Canonical article redirects, brand-scoped model routes, ambiguity-safe legacy model handling, Company/ProductModel SEO control-plane support, JSON-LD safeguards, private-page noindex and Preview crawler isolation already exist in Integration. Current Integration's Preview-wide deny-all robots policy and useful-content/active-brand/supply-only sitemap filters are intentionally stronger than the historical branch.
+- The one useful missing policy artifact and the remaining sitemap parity issue were isolated and transferred through #736. The old `docs/deployment/CLOUDFLARE-PREVIEW-RECOVERY.md` was not copied because it records a superseded Workers Builds control-plane experiment and conflicts with later OPS-001 decisions (Workers Builds disconnected; Preview/Production deployment gates remain fail-closed).
+- No old route, homepage, robots policy, OpenNext configuration or deployment setting from #216 was replayed.
+
+#### Combined Integration validation and release boundary
+
+- After #739 and #736 merges, Integration head is `033632761a71989040fd428e69ef90d2a480b2b6`. Exact-head CI `50472700425` was queued and OpenNext runtime proof `50472700477` was in progress when this section was written. These must be rechecked before claiming the combined post-merge head passed.
+- PR #340 remains OPEN / DRAFT, base `main`, head canonical Integration. It remains the sole Integration→Main release vehicle and must not be merged until the entire PR inventory, final exact-head CI, Preview acceptance and all release gates are complete.
+- No Production deployment, Preview deployment, Worker upload, DNS change, secret read/write, database migration/seed, payment, refund, settlement, B2 operation or Production DB operation was performed by these dispositions.
