@@ -24,7 +24,7 @@ jobs:
   deploy-preview-only:
     environment: heavix-preview-deploy
     if: github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       HEAVIX_BUILD_TARGET: cloudflare
