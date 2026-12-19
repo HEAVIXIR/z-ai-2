@@ -33,6 +33,21 @@ describe("protected Preview migration deployment gate", () => {
     expect(reconciliation).not.toMatch(/^\s*(ALTER|CREATE|DROP|TRUNCATE|INSERT|UPDATE|DELETE|GRANT|REVOKE)\b/im);
   });
 
+  it("runs a protected, read-only Preview reconciliation on relevant Integration pushes", () => {
+    const workflow = read(".github/workflows/heavix-preview-readonly-reconciliation.yml");
+    expect(workflow).toContain("integration/preview-readiness-workerd-2026-11-15");
+    expect(workflow).toContain("environment: heavix-preview-deploy");
+    expect(workflow).toContain('PGOPTIONS="-c default_transaction_read_only=on"');
+    expect(workflow).toContain("preview-schema-reconciliation.sql");
+    expect(workflow).toContain('bunx prisma migrate diff --from-url "$url"');
+    expect(workflow).not.toContain("prisma migrate deploy");
+    expect(workflow).not.toContain("prisma migrate reset");
+    expect(workflow).not.toContain("prisma db push");
+    expect(workflow).not.toContain("wrangler deploy");
+    expect(workflow).not.toContain("INSERT INTO");
+    expect(workflow).not.toContain("ALTER TABLE");
+  });
+
   it("never applies migrations or writes to Preview databases from the deployment workflow", () => {
     const workflow = read(".github/workflows/heavix-canonical-preview-deploy.yml");
     expect(workflow).not.toContain("prisma migrate deploy");
