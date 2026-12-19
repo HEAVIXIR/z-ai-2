@@ -40,8 +40,9 @@ describe("Issue #534 private sealed auction contract", () => {
     expect(schema).toContain('visibility    String    @default("PUBLIC")');
     expect(schema).toContain('sealedBids    Boolean   @default(false)');
     expect(schema).toContain('@@unique([auctionId, userId])');
-    expect(migration).toContain('ADD COLUMN "visibility"');
-    expect(migration).toContain('CREATE TABLE "AuctionInvite"');
+    expect(migration).toMatch(/ADD COLUMN IF NOT EXISTS "visibility"/);
+    expect(migration).toMatch(/CREATE TABLE IF NOT EXISTS "AuctionInvite"/);
+    expect(migration).toContain("AuctionInvite_auctionId_userId_key");
   });
 
   it("keeps private auctions out of public discovery and gates detail access", () => {
