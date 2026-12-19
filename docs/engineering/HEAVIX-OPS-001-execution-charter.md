@@ -1401,3 +1401,17 @@ These PRs were intentionally not merged to `main`; their accepted content was co
 ### 29.6 Release and data-safety boundary
 
 All work in this log targets Integration only. `main` remains the release branch. No Production deployment, Production database migration/seed/write, DNS change, secret rotation, Worker configuration change or Backblaze storage mutation was performed. A code merge into Integration does not authorize Production cutover or financial operations.
+
+### 29.7 Final roll-up — Integration PR dispositions for this work batch (2026-12-19)
+
+| PR | Final state | Record / reason |
+|---|---|---|
+| #741 | Merged to Integration | Squash merge `684075d1c6d3dabc6141f6977d12e0826b205045`; 47-file legacy evidence/governance consolidation; required CI gates passed; manual Preview diagnostics and archive inventory skipped. |
+| #175, #177, #178, #202, #204, #206, #207 | Closed, not merged | Superseded/source material consolidated through #741; comments link to the Integration consolidation. |
+| #733 | Merged to Integration | Squash merge `9a9452dbea910ca2cf53298b35cf0bdcea64dcf1`; listing attribute/category-model safety and transactional private-B2 image mutations; exact-head CI and browser acceptance passed. |
+| #735 | Merged to Integration | Squash merge `6c92ae8ab9b15525a01bdcf38182182498a5a3ea`; guarded device-specific attribute catalog; exact-head run `50463021022` passed all required gates. |
+| #734 | Closed, not merged | Superseded by the stronger fail-closed, pre-resolved, transactional implementation in #735. |
+| #436 | Closed, not merged | Legacy PR targets old Main and contains incompatible local-filesystem media architecture; compatible capabilities were selectively adapted through #733 and #735. |
+| #208 | Remains open / not part of this batch | Explicitly excluded from the above dispositions; requires its own review. |
+
+**Batch outcome:** #741, #733 and #735 were merged into canonical Integration. The listed source/legacy PRs were closed without merge. No PR in this batch was merged to `main`. These code/documentation merges do not authorize deployment, production migration, seed execution, or financial operations. No database seed/`--apply`/migration/write was performed as part of #735.
