@@ -59,6 +59,19 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
+      - name: Refuse stale quota migration scope — six App migrations remain unrecorded
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "INTENTIONAL-STOP: this historical two-migration workflow is not valid for the current App Preview Ledger."
+          echo "Run #5 (50532981777, source SHA 8ca3f207) verified 16 successful App migration records, 22 repository migration directories, and six unrecorded migrations."
+          echo "Its intended targets 20261207130000_sell7_dynamic_attributes_listing_link and 20261208190000_monthly_listing_quotas_and_featured_expiry are both unrecorded."
+          echo "This workflow first uses prisma migrate resolve --applied for the first target and then prisma migrate deploy without an allowlist quarantine; relaxing its stale inventory checks could affect the other five pending migrations as well."
+          echo "Unrecorded App migrations: 20261207130000_sell7_dynamic_attributes_listing_link, 20261208190000_monthly_listing_quotas_and_featured_expiry, 20261210120000_add_listing_quota_runtime_schema, 20261210193000_sell7_b2_upload_grants, 20261212120000_add_homepage_layout_settings, 20261212130000_add_private_auction_invitations."
+          echo "No current workflow is authorized to apply these six migrations. A dedicated per-migration gate must be designed, independently reviewed, and explicitly authorized."
+          echo "Stopping after checkout, before credentials, backup, migrate resolve, or migrate deploy."
+          exit 1
+
       - name: Enforce exact branch, event and App Preview-only scope
         shell: bash
         env:

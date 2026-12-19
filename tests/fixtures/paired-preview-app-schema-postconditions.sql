@@ -1,0 +1,13 @@
+CREATE TABLE "HeroConfig" ("activeTemplate" text, "cinematicConfig" jsonb);
+CREATE TABLE "ProductModelAttribute" (id text);
+CREATE TABLE "ProductModel" (id text);
+CREATE TABLE "Category" (id text);
+CREATE TABLE "AttributeDefinition" (id text);
+CREATE TABLE "Company" (id text, "businessType" text);
+CREATE TABLE "User" (id text);
+CREATE TABLE "UserCommercialPersona" (id text);
+CREATE TABLE "CompanyMembership" (id text);
+CREATE TABLE "CompanyInvitation" (id text);
+CREATE TABLE "ServiceType" (id text);
+CREATE TABLE "RFQ" (id text, "listingId" text);
+CREATE TABLE "Listing" (id text, "serviceTypeId" text);
