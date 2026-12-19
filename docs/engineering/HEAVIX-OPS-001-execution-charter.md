@@ -1657,3 +1657,18 @@ Artifact دقیق #740 (run `50312663024`, artifact `17234490361`) به‌صور
 - برای این زنجیره و migration پرداخت `20261217220000` تست قراردادی `tests/contract/preview-migration-idempotency.test.ts` اضافه شد.
 
 **محدودیت:** این اصلاحات فقط فایل‌های migration و تست‌ها را تغییر می‌دهند. هیچ migration در App Preview، Store Preview، Listing Preview Free یا Production اجرا نشده است. پس از exact-head CI، paired read-only diagnostics باید schema، index، FK، constraint و migration ledger را دوباره بررسی کند؛ سپس طرح اجرای کنترل‌شدهٔ additive migrations جداگانه review شود. Production همچنان خارج از دامنه است.
+
+
+### 31.13 تطبیق file-level زنجیرهٔ مالی #221–#227 و #274 (2026-12-19)
+
+فایل‌های اجرایی روی candidate با patchهای PRهای قدیمی تطبیق داده شدند؛ ملاک انتقال، حفظ رفتار امن و جدیدتر است، نه یکسان‌بودن blob با PR قدیمی:
+
+- **#221 مدیریت کاربر:** PATCH/POST/DELETE کاربر، تغییر Role و AuditLog در یک transaction قرار دارند؛ before snapshot پس از row lock خوانده می‌شود. منطق قدیمی audit خارج از transaction بازگردانده نمی‌شود.
+- **#222 مدیریت پرداخت Marketplace:** عملیات مدیریتی و audit در مسیر تراکنشی باقی است؛ generic PATCH حق تغییر state مالی را ندارد و حذف hard payment ممنوع است.
+- **#223 دفتر پرداخت Store:** audit outbox و reconciliation وضعیت پرداخت حفظ شده، اما state machine قدیمی APPROVED→REFUNDED به‌عنوان status-only refund پذیرفته نشده است. مسیر جاری #730 از `lockStorePaymentLedger`، CAS و کنترل کانال متقابل استفاده می‌کند و refund را تا وجود evidence-backed refund workflow رد می‌کند. این تصمیم عمدی و امن‌تر از انتقال کور کد #223 است.
+- **#224 اشتراک‌های کاربر و #225 مدیریت طرح:** ایجاد/ویرایش/حذف و audit در transaction واحد هستند؛ parser طرح محدودیت نوع، مقدار و اندازه بدنه را اعمال می‌کند و CSRF روی mutationها کنترل می‌شود.
+- **#226 تأیید پرداخت:** transition از وضعیت PENDING با کنترل اتمیک و audit تراکنشی انجام می‌شود؛ بدون اثبات provider/evidence، entitlement فعال نمی‌شود.
+- **#227 ایجاد پرداخت:** endpoint عمومی قدیمی که amount/currency/gateway را از کاربر می‌پذیرفت، به checkout مبتنی بر قیمت سروری طرح IRT، دورهٔ صورتحساب و Idempotency-Key محدود شده است. در این تطبیق یک شکاف باقی‌مانده پیدا شد و رفع شد: ایجاد Payment intent و ثبت AuditLog اکنون در یک transaction هستند؛ تماس درگاه بیرون transaction انجام می‌شود و شکست درگاه intent را به FAILED می‌برد، بدون حذف سابقه.
+- **#274 حفاظت مالی:** manual subscription creation از endpoint دستی بسته است؛ refund عمومی status-only غیرفعال است؛ مسیر verify به کنترل admin، state transition و شواهد وابسته است؛ amount سروری و واحد پول مشخص اعمال می‌شود.
+
+تست قراردادی جدید `tests/contract/payment-create-atomic-audit.test.ts` ایجاد intent، audit اتمیک، عدم ثبت idempotency/provider secret در audit snapshot و جدایی تماس بیرونی درگاه از transaction را پوشش می‌دهد. نتیجهٔ نهایی فقط پس از CI روی exact head اعلام می‌شود.
