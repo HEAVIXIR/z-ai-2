@@ -1418,7 +1418,12 @@ All work in this log targets Integration only. `main` remains the release branch
 | #731 | Merged to Integration | Squash merge `769a4566124b3cbde1b4ef5527f5e93cff341fd9`; added read-only Chromium browser smoke suite and CI artifacts; exact-head CI `50334047687` passed executable gates. |
 | #208 | Closed, not merged | Exact document blob already exists in canonical Integration; PR was based on Main and its branch was 1 commit ahead / 2,175 behind Integration. Closed as superseded to avoid bypassing the Integration→acceptance→explicit Main release gate. |
 
-**Batch outcome:** #741, #733, #735, #727, #729 and #731 were merged into canonical Integration. Source/legacy PRs including #195 were closed without merge after their useful content was preserved or verified superseded. No PR in this batch was merged to `main`. These code/documentation merges do not authorize deployment, production migration, seed execution, or financial operations. No database seed/`--apply`/migration/write was performed as part of #735 or the §29.9 work.
+| #340 | Kept OPEN/DRAFT as Integration→Main release vehicle | Head is identical to canonical Integration at review; base is Main. Not a feature PR to merge into Integration. Release remains blocked pending full acceptance and explicit owner approval. |
+| #726 | Merged to Integration | Regular merge commit `49b4b82805433555e4a35e00024d5ddab64bcfe3`; audited Main-only/manual sealed-box Preview secret-transfer workflow; exact-head CI `50272141470` passed. Workflow was not dispatched and no secret values were accessed or transferred. |
+| #728 | Merged to Integration | Squash merge `831ad26047b55f80c1fbad99dd501e715a2cd24e`; fail-closed B2 archive workflow and Prisma export decision; exact-head CI `50262332754` passed; archive workflow static validation `50262332621` passed while DB/archive jobs were skipped. |
+| #188 | Closed, not merged | Old Main-based B2 archive source (60 ahead / 2,180 behind Integration); superseded by Integration-adapted #728. No database or B2 archive dispatch. |
+| #740 | Merged to Integration | Squash merge `b46005f0d40ec4160a1e4c8935fe6bd6effde67a`; corrected read-only legacy archive scanner and regression tests; CI `50312663024` including inventory job succeeded; artifact `17234490361`. |
+**Batch outcome:** #741, #733, #735, #727, #729, #731, #726, #728 and #740 were merged into canonical Integration. Source/legacy PRs including #195 and #188 were closed without merge after their useful content was preserved or verified superseded. #340 remains the open Draft Integration→Main release vehicle. No PR in this batch was merged to `main`. These code/documentation merges do not authorize deployment, production migration, seed execution, archive dispatch, secret transfer, or financial operations.
 
 ### 29.8 PR #208 — Android/iOS roadmap and Preview configuration observation
 
@@ -1472,3 +1477,54 @@ All work in this log targets Integration only. `main` remains the release branch
 - All three selected implementation PRs (#727, #729, #731) were merged only into canonical Integration. #195 was closed without merge.
 - No merge was made to `main`; no Cloudflare Preview/Production deployment, Worker/secret/DNS change, database connection/write, migration, seed, Store DB mutation or payment action was performed.
 - Manual Preview paired-migration diagnostics and Legacy archive inventory remained skipped in the cited CI runs; they are not counted as passed.
+
+
+### 29.10 PRs #340, #726, #728, #188 and #740 — operational workflows and legacy inventory (2026-12-19)
+
+#### PR #340 — retained as the release vehicle; not merged or closed
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/340
+- Result: **OPEN / DRAFT retained intentionally**.
+- Its head is canonical Integration at `9fbd8e8e5a297c6731ed02252cc0f4e5038aa4b4`; comparison against Integration was identical (0 ahead, 0 behind, no changed files).
+- Its base is `main`; the large PR diff is the accumulated Integration release delta. It is not a feature PR targeting Integration.
+- It remains the single Integration→Main review/validation vehicle. Do not merge until capability inventory, exact-head CI, Preview acceptance, build/runtime artifact proof, data/migration gates and explicit owner release approval all pass.
+- A final disposition comment was posted. No retarget, merge, close, deployment, migration, seed, database write, secret transfer, DNS or Worker change was performed.
+
+#### PR #726 — merged; secret transfer workflow preserved but not executed
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/726
+- Target: canonical Integration; exact source head `430948b9933be6682b3bcfe81b1b68a594a668ea`.
+- Initial comparison: 1 commit ahead / 21 behind. One new workflow file only: `.github/workflows/heavix-transfer-preview-secrets.yml`.
+- Result: merged with a regular merge commit (not squash) to preserve audited branch ancestry; merge commit `49b4b82805433555e4a35e00024d5ddab64bcfe3`.
+- Exact-head CI run `50272141470`: Verify, Phase Tests, Transaction Audit, TLS Proof, Docker Build Proof, Cloudflare Compatibility and Workerd Runtime Smoke succeeded. Manual Preview paired-migration diagnostics and Legacy archive inventory were skipped.
+- Security review: workflow is manual-only, runs only on `main`, requires the exact explicit confirmation phrase, uses protected `preview-backup` environment, encrypts four source values with the target environment's GitHub sealed-box public key and verifies only destination secret names. It never reads back or prints values.
+- **Code preservation only:** workflow was not dispatched; no secret values were accessed, transferred, changed or printed. No database, deployment, DNS or Worker operation was performed. Final comment posted.
+
+#### PR #728 — merged; B2 archive remains blocked
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/728
+- Target: canonical Integration; exact source head `75055aeb7bc85157a429434548ebefc6f1c091c6`.
+- Initial comparison: 5 commits ahead / 21 behind; four added paths: B2 archive workflow and three operational/security decision documents.
+- Result: merged by squash; merge commit `831ad26047b55f80c1fbad99dd501e715a2cd24e`.
+- Exact-head CI run `50262332754`: Verify, Phase Tests, Transaction Audit, TLS Proof, Docker Build Proof, Cloudflare Compatibility and Workerd Runtime Smoke succeeded.
+- Archive static-validation run `50262332621`: YAML/Bash and runtime dispatch-gate tests succeeded; actual database/archive jobs were skipped.
+- Workflow is manual-dispatch-only and restricted to canonical Integration. `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false` remains hard-coded; current Prisma Postgres full-access credentials are not acceptable for the direct `pg_dump` design. The architecture decision explicitly rejects that approach and does not approve an alternate export architecture.
+- Corrected the canonical B2 runbook to remove the misleading implication that ordinary Prisma connection strings can provide a read-only role. The archive is not authorized to connect, dump, restore or upload. No B2 dispatch, DB connection, secret change, migration, seed, deployment or Production operation occurred. Final comment posted.
+
+#### PR #188 — closed without merge
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/188
+- Result: closed without merge; final comment posted.
+- Its Main-based branch was 60 commits ahead / 2,180 behind canonical Integration. Its four-file B2 archive foundation was superseded by the Integration-adapted, branch-restricted and fail-closed implementation in #728.
+- No wholesale merge/rebase; no database/archive dispatch, B2 object write, secret change, deployment or Main change.
+
+#### PR #740 — merged; corrected legacy inventory evidence recorded
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/740
+- Target: canonical Integration; exact source head `ca4e75af0d26ad186ad06d6f8cf834260ad7a175`.
+- Initial comparison: 3 commits ahead / 16 behind. Changed paths: CI workflow test invocation, legacy inventory report, scanner and scanner regression tests.
+- Result: merged by squash; merge commit `b46005f0d40ec4160a1e4c8935fe6bd6effde67a`.
+- Exact-head CI run `50312663024`: required CI gates succeeded and the Legacy archive inventory job also succeeded; its scanner regression tests ran before scanning. Preview paired-migration diagnostics were skipped.
+- Inventory artifact ID `17234490361`: 13/13 valid archives; 2,751 entries; 1,715 files; 1,652 text files scanned; 17 credential-pattern matches (values redacted), 13 sensitive-path candidates, 4 nested-archive candidates; zero unsafe paths and zero symlinks.
+- Scanner now flags database files wherever located and detects nested archives. It reads bounded metadata/text only and never extracts or executes archive contents.
+- The report was updated with run `50312663024` and artifact `17234490361`. Findings remain quarantined for owner review; no import or execution is approved. No DB, credentials, Production resource or deployment was accessed. Final comment posted.
+
+#### Scope and safety
+- #726, #728 and #740 merged only to canonical Integration. #188 closed without merge. #340 remains OPEN/DRAFT as the Main release vehicle.
+- No merge to `main`; no secret transfer, B2 archive dispatch/upload, DB connection/dump/restore, migration, seed, Production action, DNS or Worker change was performed.
+- The archive architecture remains blocked until a genuine least-privilege export design, durable DB identity proof, bounded retention/key-custody controls and restore rehearsal are independently reviewed and approved.
