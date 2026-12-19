@@ -331,11 +331,12 @@ jobs:
           restore_excluded_migrations() {
             local item
             for item in "$app_quarantine"/*; do
-              [[ -e "$item" ]] && mv -- "$item" "$app_dir/"
+              if [[ -e "$item" ]]; then mv -- "$item" "$app_dir/"; fi
             done
             for item in "$store_quarantine"/*; do
-              [[ -e "$item" ]] && mv -- "$item" "$store_dir/"
+              if [[ -e "$item" ]]; then mv -- "$item" "$store_dir/"; fi
             done
+            return 0
           }
           trap restore_excluded_migrations EXIT
 
