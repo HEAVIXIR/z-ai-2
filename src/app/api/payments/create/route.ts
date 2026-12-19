@@ -58,7 +58,7 @@ export async function POST(req: Request) {
     }
 
     const [plan, settings, listing] = await Promise.all([
-      db.subscriptionPlan.findFirst({ where: { code: planCode, active: true } }),
+      db.subscriptionPlan.findFirst({ where: { code: planCode, active: true, currency: "IRT" } }),
       db.siteSettings.findUnique({ where: { id: "main" }, select: { zarinpalEnabled: true, zarinpalMerchantIdEncrypted: true } }),
       listingId ? db.listing.findFirst({ where: { id: listingId, sellerId: user.id }, select: { id: true } }) : Promise.resolve(null),
     ]);
@@ -71,10 +71,10 @@ export async function POST(req: Request) {
     if (amount === null || amount <= 0n) {
       return NextResponse.json({ error: "این طرح نیاز به پرداخت آنلاین ندارد" }, { status: 400 });
     }
-    // The approved subscription catalogue is priced in Tomans. Legacy plan
-    // rows may still carry the old IRR marker; normalize both supported values
-    // to IRT at checkout and never send a Toman amount as default Rial.
-    if (!["IRR", "IRT"].includes(plan.currency) || amount > BigInt(Number.MAX_SAFE_INTEGER)) {
+    // Only canonical IRT plan rows are eligible. Never infer that legacy IRR
+    // rows are Toman or silently relabel them; historical units require evidence.
+    // The adapter converts the Toman ledger amount to Rial exactly once.
+    if (plan.currency !== "IRT" || amount > BigInt(Math.floor(Number.MAX_SAFE_INTEGER / 10))) {
       return NextResponse.json({ error: "واحد پول یا مبلغ این طرح برای درگاه پشتیبانی نمی‌شود" }, { status: 422 });
     }
 
@@ -156,20 +156,51 @@ export async function POST(req: Request) {
       }
     }
 
-    const payment = await db.payment.create({
-      data: {
-        userId: user.id,
-        subscriptionId: expectedSubscriptionId,
-        amount,
-        currency: "IRT",
-        type: "SUBSCRIPTION",
-        status: "PENDING",
-        gateway: "ZARINPAL",
-        listingId: listingId || null,
-        planCode,
-        billingPeriod,
-        idempotencyKey,
-      },
+    // Persist the pending ledger intent and its audit evidence atomically.
+    // The provider request remains outside the DB transaction.
+    const payment = await db.$transaction(async (tx) => {
+      const created = await tx.payment.create({
+        data: {
+          userId: user.id,
+          subscriptionId: expectedSubscriptionId,
+          amount,
+          currency: "IRT",
+          type: "SUBSCRIPTION",
+          status: "PENDING",
+          gateway: "ZARINPAL",
+          listingId: listingId || null,
+          planCode,
+          billingPeriod,
+          idempotencyKey,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          actorType: "USER",
+          action: "payment.create",
+          entityType: "Payment",
+          entityId: created.id,
+          beforeJson: null,
+          afterJson: JSON.stringify({
+            paymentId: created.id,
+            userId: created.userId,
+            subscriptionId: created.subscriptionId,
+            amount: created.amount.toString(),
+            currency: created.currency,
+            type: created.type,
+            status: created.status,
+            gateway: created.gateway,
+            listingId: created.listingId,
+            planCode: created.planCode,
+            billingPeriod: created.billingPeriod,
+          }),
+          reason: "User initiated server-priced subscription checkout",
+          ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
+          userAgent: req.headers.get("user-agent"),
+        },
+      });
+      return created;
     });
 
     try {
