@@ -116,6 +116,10 @@ jobs:
           bunx tsx prisma/seed-brands-b.ts --apply
           bun run db:seed-user-roles
           bun run db:seed-test-fixtures
+      - name: Execute paired Preview App schema precondition SQL against PostgreSQL fixtures
+        env:
+          PGPASSWORD: postgres
+        run: bash scripts/test-paired-preview-schema-preconditions.sh
       - name: Create read-only PostgreSQL role (STEP 15.51)
         run: |
           # CR-15.51-04: Generate random password, never hard-coded
