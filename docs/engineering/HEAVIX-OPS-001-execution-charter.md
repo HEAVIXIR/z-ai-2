@@ -1377,16 +1377,19 @@ These PRs were intentionally not merged to `main`; their accepted content was co
 - No database seed, migration, Preview/Production database write, deployment or Main merge was performed.
 - An explanatory final disposition comment was posted to #733.
 
-### 29.4 PR #735 — guarded device-specific attribute catalog (in progress at this log entry)
+### 29.4 PR #735 — guarded device-specific attribute catalog
 
 - PR: https://github.com/HEAVIXIR/z-ai-2/pull/735
-- Intended role: selectively preserve the device-specific attribute catalog from legacy #436, without importing its obsolete local-filesystem media stack.
-- Source Head after review correction: `65ed7016632b9f67a93ec223e8687014253fd861`.
-- A code review found a mismatch between the stated policy and implementation: the category-name fallback searched taxonomy levels `[2, 3, 1]`, which could attach specialized device fields to a broad level-1 parent. The implementation was corrected to search only levels 2 and 3, and a contract assertion was added to prevent regression.
-- The first exact-head run `50462750912` was cancelled when the PR was marked ready for review. A fresh exact-head CI run `50463021022` is in progress; therefore #735 is not yet eligible for merge.
-- Safety contract: dry-run by default; exact App Preview environment/target/database identity guard; complete category resolution before writes; fail-closed on missing taxonomy coverage; additive-only creation of missing definitions/options/links; no overwrites or deletes; one transaction for explicit apply.
-- No dry-run or `--apply` was executed against any database. No seed, migration or database write has been performed.
-- Merge is permitted only after exact-head CI succeeds and the PR is confirmed mergeable against current Integration.
+- Target: canonical Integration.
+- Result: **merged by squash** after exact-head CI success.
+- Reviewed source Head: `65ed7016632b9f67a93ec223e8687014253fd861`.
+- Merge commit: `6c92ae8ab9b15525a01bdcf38182182498a5a3ea`.
+- Exact-head CI run: `50463021022`; Verify, Docker Build Proof, Phase Tests, Transaction Audit, TLS Proof, Workerd runtime smoke and Cloudflare compatibility all completed successfully.
+- The manual Preview paired-migration diagnostics and Legacy archive inventory jobs were skipped; they are not treated as PASS. The earlier exact-head run `50462750912` was cancelled and is not the acceptance run.
+- Review correction: the category-name fallback originally searched taxonomy levels `[2, 3, 1]`, risking specialized device fields being attached to broad level-1 categories. It now searches only levels 2 and 3; a regression assertion was added.
+- Safety contract retained: dry-run by default; exact App Preview environment/target/database identity guard; complete category resolution before writes; fail-closed on missing taxonomy coverage; additive-only creation of missing definitions/options/links; no overwrites or deletes; one transaction for explicit apply.
+- **Code merge only:** no database dry-run, `--apply`, seed, migration, or database write was executed. No Preview/Production deployment or Main change was performed.
+- A final disposition comment was posted to #735. Any future seed execution requires the protected App Preview identity checks, review of complete read-only inventory, and separate explicit owner approval for `--apply`.
 
 ### 29.5 PR #734 and legacy PR #436 — pending supersession after #735
 
