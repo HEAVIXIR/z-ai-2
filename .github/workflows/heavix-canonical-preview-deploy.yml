@@ -219,7 +219,8 @@ jobs:
           bunx prisma generate --schema=prisma/store/schema.prisma
 
       - name: Read-only paired Preview migration diagnostics
-        if: steps.exact_ci.outputs.has_migrations == 'true'
+        # Always inspect paired Preview state on an explicitly dispatched, protected run.
+        # Drift can predate the current PR's changed-file set.
         env:
           DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
           STORE_DATABASE_URL: ${{ secrets.STORE_PREVIEW_DATABASE_URL }}
