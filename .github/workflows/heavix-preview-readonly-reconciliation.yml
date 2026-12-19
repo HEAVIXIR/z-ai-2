@@ -75,8 +75,8 @@ jobs:
           set -euo pipefail
           export PGSSLMODE=verify-full
           export PGOPTIONS="-c default_transaction_read_only=on"
-          for entry in "App:$DATABASE_URL:prisma/migrations" "Store:$STORE_DATABASE_URL:prisma/store/migrations"; do
-            IFS=: read -r label url dir <<< "$entry"
+          for entry in "App|$DATABASE_URL|prisma/migrations" "Store|$STORE_DATABASE_URL|prisma/store/migrations"; do
+            IFS='|' read -r label url dir <<< "$entry"
             echo "### $label migration history"
             psql "$url" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT migration_name, started_at, finished_at, rolled_back_at, CASE WHEN finished_at IS NOT NULL AND rolled_back_at IS NULL THEN 'successful' WHEN rolled_back_at IS NOT NULL THEN 'rolled_back' ELSE 'unfinished' END AS state FROM public._prisma_migrations ORDER BY started_at, migration_name"
             echo "### $label repository migration ledger comparison"
@@ -96,8 +96,8 @@ jobs:
           export PGSSLMODE=verify-full
           export PGOPTIONS="-c default_transaction_read_only=on"
           failed=0
-          for entry in "App:$DATABASE_URL:prisma/schema.prisma" "Store:$STORE_DATABASE_URL:prisma/store/schema.prisma"; do
-            IFS=: read -r label url schema <<< "$entry"
+          for entry in "App|$DATABASE_URL|prisma/schema.prisma" "Store|$STORE_DATABASE_URL|prisma/store/schema.prisma"; do
+            IFS='|' read -r label url schema <<< "$entry"
             echo "### $label Prisma schema diff (read-only)"
             set +e
             bunx prisma migrate diff --from-url "$url" --to-schema-datamodel "$schema" --exit-code
