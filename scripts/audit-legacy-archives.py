@@ -21,10 +21,12 @@ TEXT_SUFFIXES = {
 }
 RISKY_PATH = re.compile(
     r"(^|/)(\.env(?:\..*)?|.*(?:secret|credential|private.?key|id_rsa|id_ed25519).*|"
-    r".*(?:dump|backup|snapshot|production|prod-db).*\.(?:sql|dump|bak|sqlite|db)|"
+    r".*\.(?:dump|bak|sqlite3?|db)|"
+    r".*(?:dump|backup|snapshot|production|prod-db).*\.sql|"
     r"node_modules|\.git)(/|$)",
     re.IGNORECASE,
 )
+NESTED_ARCHIVE = re.compile(r"\.(?:zip|tar|tgz|gz|7z|rar)$", re.IGNORECASE)
 CANDIDATE_PATH = re.compile(
     r"(^|/)(package\.json|bun\.lockb?|pnpm-lock\.yaml|yarn\.lock|"
     r"schema\.prisma|migration\.sql|next\.config\.[^/]+|"
@@ -62,6 +64,7 @@ def inspect_archive(path: Path, report_lines: list[str], findings: list[dict]) -
         "unsafe_paths": 0,
         "symlinks": 0,
         "sensitive_path_candidates": 0,
+        "nested_archive_candidates": 0,
         "code_config_candidates": 0,
         "text_files_scanned": 0,
         "secret_pattern_hits": 0,
@@ -97,6 +100,9 @@ def inspect_archive(path: Path, report_lines: list[str], findings: list[dict]) -
                 if RISKY_PATH.search(name):
                     archive_result["sensitive_path_candidates"] += 1
                     findings.append({"archive": path.name, "path": name, "kind": "sensitive-path-review"})
+                if NESTED_ARCHIVE.search(name):
+                    archive_result["nested_archive_candidates"] += 1
+                    findings.append({"archive": path.name, "path": name, "kind": "nested-archive-review"})
                 if CANDIDATE_PATH.search(name):
                     archive_result["code_config_candidates"] += 1
                     if len(archive_result["path_candidates"]) < 3000:
@@ -165,6 +171,7 @@ def main() -> int:
         "unsafe_paths": sum(x["unsafe_paths"] for x in results),
         "symlinks": sum(x["symlinks"] for x in results),
         "sensitive_path_candidates": sum(x["sensitive_path_candidates"] for x in results),
+        "nested_archive_candidates": sum(x["nested_archive_candidates"] for x in results),
         "code_config_candidates": sum(x["code_config_candidates"] for x in results),
         "text_files_scanned": sum(x["text_files_scanned"] for x in results),
         "secret_pattern_hits": sum(x["secret_pattern_hits"] for x in results),
@@ -195,6 +202,7 @@ def main() -> int:
             "entries": item["entries"],
             "files": item["files"],
             "sensitive_path_candidates": item["sensitive_path_candidates"],
+            "nested_archive_candidates": item["nested_archive_candidates"],
             "code_config_candidates": item["code_config_candidates"],
             "text_files_scanned": item["text_files_scanned"],
             "secret_pattern_hits": item["secret_pattern_hits"],
