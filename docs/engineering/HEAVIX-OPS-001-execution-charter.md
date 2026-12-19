@@ -1328,3 +1328,73 @@ HEAVIX دو bounded context عملیاتی دارد و در Production باید 
 - بنابراین شمارش صفر رکوردی که با DB IDهای `db_ew8d6duermpt125paxaqorr9` و `db_cmtgxfrfwxw5mi77020tcnc3` انجام شد، فعلاً **به‌عنوان مدرک قطعی Preview یا اثبات صفر بودن مبالغ باز Production پذیرفته نمی‌شود**. این‌ها صرفاً خروجی SELECT روی دو شناسهٔ موجودند و تا تأیید binding به محیط مشخص، در گزارش نهایی مالی استفاده نمی‌شوند.
 - هیچ دستور نوشتنی اجرا نشد و هیچ داده‌ای تغییر نکرد.
 - کاندیدهای Production ثبت‌شده در این سند عبارت‌اند از App: `heavix-production/main` و Store: `heavix-store-preview/main`؛ اما قبل از هر query مالی، مالک باید این mapping و DB ID متناظر را صریحاً تأیید کند. پروژهٔ `heavix-app-preview/main` نیز به‌دلیل role=production از دامنهٔ بررسی خارج نمی‌شود مگر آنکه mapping نهایی آن مشخص شود.
+
+
+
+## 29. Controlled Integration and PR disposition log — 2026-12-19
+
+This section records the completed 2026-12-19 consolidation work. It is an execution record, not a declaration that Main or Production has been released.
+
+### 29.1 PR #741 — legacy evidence and governance consolidation
+
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/741
+- Target: `integration/preview-readiness-workerd-2026-11-15`
+- Result: merged by squash into Integration.
+- Merge commit: `684075d1c6d3dabc6141f6977d12e0826b205045`
+- Change set: 47 files (40 legacy evidence/package files, 6 governance/architecture documents, and one narrowly scoped ESLint ignore adjustment).
+- CI run `50461048881`: Verify, Phase Tests, Transaction Audit, TLS Proof, Docker Build Proof, Cloudflare Compatibility and Workerd Runtime Smoke all succeeded.
+- The manual Preview paired-migration diagnostics and Legacy archive inventory jobs were skipped. They are not recorded as passed.
+- The PR was documentation/evidence/governance consolidation; it did not perform a database migration/seed/write, Production deployment, DNS change, Worker change, secret change or Backblaze operation.
+
+### 29.2 Source PR disposition after #741
+
+The following source PRs were closed as superseded, with an explanatory comment linking the consolidated Integration result:
+
+| PR | Disposition | Integration result |
+|---|---|---|
+| #175 | Closed, not merged | All 41 changed paths were included in #741's consolidated 47-file change set |
+| #177 | Closed, not merged | Manager audit/governance findings retained in consolidated docs |
+| #178 | Closed, not merged | Legacy adaptation decisions retained in consolidated evidence/governance docs |
+| #202 | Closed, not merged | Owner Control Plane contract retained |
+| #204 | Closed, not merged | Capability completion/Admin control plan retained |
+| #206 | Closed, not merged | Growth/monetization/role-experience architecture retained |
+| #207 | Closed, not merged | Reputation/loyalty/industry-network architecture retained |
+
+These PRs were intentionally not merged to `main`; their accepted content was consolidated into Integration through #741. PR #208 was not part of this disposition and remains open for separate review.
+
+### 29.3 PR #733 — listing attribute safety and B2 image mutations
+
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/733
+- Target: canonical Integration.
+- Result: merged by squash.
+- Merge commit: `9a9452dbea910ca2cf53298b35cf0bdcea64dcf1`
+- Source Head reviewed: `62fd0068634fa51a3aac787397fb37f52acf433a`
+- Change set: 15 files.
+- Exact-head CI run `50262679729` and browser acceptance run `50262679803`: all required jobs succeeded (Verify, Phase Tests, Transaction Audit, TLS, Docker Build, Cloudflare Compatibility, Workerd Runtime Smoke, and SALE listing browser acceptance).
+- Two manual gates (Preview paired-migration diagnostics and Legacy archive inventory) were skipped; they are not treated as PASS.
+- Preserved behavior: category/model/type-aware listing attribute validation; explicit-null clearing; category/model transition safety; retention of inherited/shared attributes; transactional ListingImage add/remove/primary/reorder operations; ownership rechecks; ten-image final-count enforcement; B2 staged upload/finalization retry behavior.
+- Explicitly excluded from the merge: legacy local-filesystem upload/media routes and legacy media-service replacement. The canonical private Backblaze B2 staging architecture remains authoritative.
+- No database seed, migration, Preview/Production database write, deployment or Main merge was performed.
+- An explanatory final disposition comment was posted to #733.
+
+### 29.4 PR #735 — guarded device-specific attribute catalog (in progress at this log entry)
+
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/735
+- Intended role: selectively preserve the device-specific attribute catalog from legacy #436, without importing its obsolete local-filesystem media stack.
+- Source Head after review correction: `65ed7016632b9f67a93ec223e8687014253fd861`.
+- A code review found a mismatch between the stated policy and implementation: the category-name fallback searched taxonomy levels `[2, 3, 1]`, which could attach specialized device fields to a broad level-1 parent. The implementation was corrected to search only levels 2 and 3, and a contract assertion was added to prevent regression.
+- Exact-head CI run `50462750912` was started after the correction. At the time this section was written, CI was still running; therefore #735 was not yet eligible for merge.
+- Safety contract: dry-run by default; exact App Preview environment/target/database identity guard; complete category resolution before writes; fail-closed on missing taxonomy coverage; additive-only creation of missing definitions/options/links; no overwrites or deletes; one transaction for explicit apply.
+- No dry-run or `--apply` was executed against any database. No seed, migration or database write has been performed.
+- Merge is permitted only after exact-head CI succeeds and the PR is confirmed mergeable against current Integration.
+
+### 29.5 PR #734 and legacy PR #436 — pending supersession after #735
+
+- PR #734 is an alternative device-attribute seed implementation. It was not selected because #735 has the stronger all-category pre-resolution/fail-closed behavior and a single transaction for apply. A disposition comment was posted; close it as superseded only after #735 is merged.
+- PR #436 targets the old `main` base and is heavily divergent from current Integration (155 commits ahead and 2,148 commits behind at the 2026-12-19 comparison). It includes legacy local-filesystem media routes that conflict with the current private B2 media contract. It must not be merged wholesale.
+- The compatible technical attribute editing/image-mutation capability was adapted through #733; the device-specific catalog is being preserved through #735. A disposition comment was posted to #436. Close it as superseded only after #735 is merged.
+- No content from #436 is authorized for direct merge to Main or for execution against any database.
+
+### 29.6 Release and data-safety boundary
+
+All work in this log targets Integration only. `main` remains the release branch. No Production deployment, Production database migration/seed/write, DNS change, secret rotation, Worker configuration change or Backblaze storage mutation was performed. A code merge into Integration does not authorize Production cutover or financial operations.
