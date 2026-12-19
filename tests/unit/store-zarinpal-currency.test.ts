@@ -38,8 +38,8 @@ describe("ZarinPal environment isolation and currency units", () => {
 
     const { requestPayment, verifyPayment } = await import("@/lib/store-zarinpal");
     const request = await requestPayment({
-      amount: 5_000_000,
-      currency: "IRR",
+      amount: 500_000,
+      currency: "IRT",
       description: "Preview order",
       callbackUrl: "https://preview.example/api/store/callback",
       sandboxCallback: true,
@@ -47,7 +47,8 @@ describe("ZarinPal environment isolation and currency units", () => {
     const verification = await verifyPayment({
       authority: request.authority,
       status: "OK",
-      amount: 5_000_000,
+      amount: 500_000,
+      currency: "IRT",
     });
 
     expect(request.method).toBe("MOCK");
@@ -78,6 +79,7 @@ describe("ZarinPal environment isolation and currency units", () => {
       authority: request.authority,
       status: "NOK",
       amount: 500_000,
+      currency: "IRT",
     });
 
     expect(request.method).toBe("MOCK");
@@ -96,7 +98,7 @@ describe("ZarinPal environment isolation and currency units", () => {
     const { requestPayment, verifyPayment } = await import("@/lib/store-zarinpal");
     const request = await requestPayment({
       amount: 500_000,
-      currency: "IRR",
+      currency: "IRT",
       description: "Staging test",
       callbackUrl: "https://staging.example/api/store/callback",
     });
@@ -104,6 +106,7 @@ describe("ZarinPal environment isolation and currency units", () => {
       authority: request.authority,
       status: "OK",
       amount: 500_000,
+      currency: "IRT",
     });
 
     expect(request.method).toBe("MOCK");
@@ -112,7 +115,7 @@ describe("ZarinPal environment isolation and currency units", () => {
     expect(mocks.findUnique).not.toHaveBeenCalled();
   });
 
-  it("uses configured merchant credentials only in explicitly identified Production and preserves explicit IRR/IRT units", async () => {
+  it("uses configured merchant credentials only in Production and converts Toman to Rial at the provider boundary", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("HEAVIX_ENV", "production");
     vi.stubEnv("ZARINPAL_MERCHANT_ID", "production-merchant");
@@ -138,16 +141,35 @@ describe("ZarinPal environment isolation and currency units", () => {
 
     const tomanRequest = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
     const rialRequest = JSON.parse(String(fetchMock.mock.calls[1][1]?.body));
-    expect(tomanRequest).toMatchObject({ amount: 500_000, currency: "IRT", merchant_id: "production-merchant" });
+    expect(tomanRequest).toMatchObject({ amount: 5_000_000, currency: "IRR", merchant_id: "production-merchant" });
     expect(rialRequest).toMatchObject({ amount: 5_000_000, currency: "IRR", merchant_id: "production-merchant" });
 
     const verification = await verifyPayment({
       authority: "A-IRT",
       status: "OK",
       amount: 500_000,
+      currency: "IRT",
     });
     expect(verification.success).toBe(true);
     const verifyRequest = JSON.parse(String(fetchMock.mock.calls[2][1]?.body));
-    expect(verifyRequest).toMatchObject({ amount: 500_000, authority: "A-IRT", merchant_id: "production-merchant" });
+    expect(verifyRequest).toMatchObject({ amount: 5_000_000, authority: "A-IRT", merchant_id: "production-merchant" });
+  });
+
+  it("fails closed in Production when no merchant configuration exists", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("HEAVIX_ENV", "production");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { requestPayment, verifyPayment } = await import("@/lib/store-zarinpal");
+    await expect(requestPayment({
+      amount: 500_000,
+      currency: "IRT",
+      description: "No credentials",
+      callbackUrl: "https://heavix.example/api/store/callback",
+    })).rejects.toThrow("زرین‌پال هنوز توسط مدیر پیکربندی نشده است.");
+    const verification = await verifyPayment({ authority: "AUTH", status: "OK", amount: 500_000, currency: "IRT" });
+    expect(verification).toEqual({ refId: null, success: false });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
