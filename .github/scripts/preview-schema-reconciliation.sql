@@ -94,8 +94,8 @@ ORDER BY e.table_name, e.constraint_name;
 \echo '=== Preview schema reconciliation: quota backfill evidence ==='
 SELECT
   code,
-  monthlyOrdinaryListings,
-  featuredCredits
+  "monthlyOrdinaryListings",
+  "featuredCredits"
 FROM "SubscriptionPlan"
 WHERE code IN ('BASIC','PRO','PREMIUM')
 ORDER BY code;
