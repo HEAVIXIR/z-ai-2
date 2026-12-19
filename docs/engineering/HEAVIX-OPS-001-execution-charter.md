@@ -1988,3 +1988,71 @@ Governance consequence: neither workflow may be dispatched against the current d
 Re-baseline attempt and connector permission blocker (recorded transparently). A same-commit re-baseline was prepared for both gate workflows plus the synchronized contract test tests/contract/paired-preview-migration-governance.test.ts (expectation strings updated to the verified Ledger, Store predicate flipped to submittedBy present, App schema preconditions switched to the recorded post-state, fail-closed refusal guards inserted before any apply step, and the sequential gate named as the only future apply path). The repository refused every write over the current GitHub connection: the multi-file tree push returned 403 "Resource not accessible by integration", and the workflow-path update returned 403 "refusing to allow a GitHub App to create or update workflow … without workflows permission". No partial change landed: both workflows and the contract test remain byte-identical to 8ca3f207. Required unblock, at the owner's choice: grant the connector Workflows: write (and confirm Contents: write) so the prepared re-baseline can be committed and validated by its own contract tests, or apply the prepared changes manually from the specification recorded in the PR #340 report comment of 2026-12-20. Separately, this charter file is too large for a byte-exact full-file rewrite through the current API connection; this section was therefore delivered as an append-ready record to avoid any transcription-risk full-file commit, keeping the document history free of byte-drift commits. The re-baseline content contains expectation strings, precondition predicates and refusal guards only — no new apply scope, no execution.
 
 Consequences for the release path. PR #340 remains OPEN / DRAFT / unmerged. Merging remains blocked by: the App Preview structural drift (six unrecorded migrations and the missing structures listed above); this pending gate re-baseline; unproven Preview deployment, browser acceptance and backup/restore on the final SHA; and the missing independent APPROVED review on the final head. This section authorizes no migration, seed, database write, deployment, secret change or Main merge; a diagnostic failure is not a repair authorization. The commit that appends this section becomes a new documentation-bearing Integration head and requires its own exact-head PR CI and OpenNext validation before any further protected action; no CI result for that new head is claimed at record time.
+
+
+§29.25 — Correction: exact Run #5 App migration Ledger membership and gate disposition (2026-12-20)
+
+Authority and scope. This section supersedes only the App migration membership, pending-migration list, and single-migration workflow interpretation recorded in §29.24. It does not change the Run #5 conclusion, the zero-write boundary, the reported App schema drift, or the Store Ledger result. The correction is based on the actual Run #5 job log and the canonical Integration migration-directory listing, not on timestamp inference.
+
+Evidence pins.
+- Read-only Reconciliation Run #5: run 50532981777, job 155923504293, checked-out source SHA 8ca3f207f4635b3ca78ded9b1c2cb89080c36d3d.
+- The job log lists 16 successful App Ledger rows and explicitly emits six "NOT RECORDED AS APPLIED" lines.
+- The canonical Integration App migration directory listing at base head 7d8887e3000aff6c5ed28a240544851b8178f788 contains 22 migration directories. The two later-dated migrations below are present in that directory and are also present in the successful App Ledger output.
+- Store Ledger: three successful entries, matching the three Store migration directories.
+
+Correct App Preview Ledger — 16 successful entries, sorted by migration name:
+1. 20261025081255_init_postgresql_baseline
+2. 20261025193000_add_auditlog_idempotency_key
+3. 20261112160000_add_selectable_hero_templates
+4. 20261114150000_product_model_attributes
+5. 20261116120000_industrial_marketplace_identity_core
+6. 20261116130000_company_invitations
+7. 20261118152000_link_listing_service_rfq
+8. 20261119160000_wanted_structural_storage
+9. 20261119190000_first_party_geospatial_foundation
+10. 20261120113000_location_source_codes
+11. 20261120130000_category_attribute_active_policy
+12. 20261120150000_buy_request_images
+13. 20261122203000_listing_model_name
+14. 20261123120000_buy_request_model_name
+15. 20261215120000_marketplace_manual_and_configurable_zarinpal
+16. 20261215150000_listing_campaign_and_terms_consent
+
+Correct App Preview pending set — exactly six repository migrations not recorded as applied:
+1. 20261207130000_sell7_dynamic_attributes_listing_link
+2. 20261208190000_monthly_listing_quotas_and_featured_expiry
+3. 20261210120000_add_listing_quota_runtime_schema
+4. 20261210193000_sell7_b2_upload_grants
+5. 20261212120000_add_homepage_layout_settings
+6. 20261212130000_add_private_auction_invitations
+
+Store Preview Ledger — all three recorded successfully:
+- 0001_init_store_baseline
+- 0002_add_audit_outbox
+- 0003_purchase_order_submitter
+
+Explicit correction to §29.24.
+- The statement that the 16 successful App records run through 20261208190000_monthly_listing_quotas_and_featured_expiry is incorrect: that migration is one of the six NOT RECORDED entries.
+- The statement that 20261215120000_marketplace_manual_and_configurable_zarinpal and 20261215150000_listing_campaign_and_terms_consent are pending is incorrect: both appear among the 16 successful Ledger records.
+- The correct pending set is the six-entry list above. The total counts (16 successful App records, 22 repository App directories, six unrecorded App migrations, and three successful Store records) remain correct.
+
+Migration-gate decision and correction.
+- app-preview-product-model-attributes-migration.yml retains its existing seven-App / three-Store allowlists; all ten entries are already recorded, and the six pending App migrations remain outside the App allowlist. Its history baseline is now pinned to the exact 16-entry App Ledger and three-entry Store Ledger. The Store submittedBy predicate now asserts presence. A separate App post-state SQL file and disposable PostgreSQL fixture test the 16 recorded-state predicates. A fail-closed refusal step is placed immediately after checkout, before backup evidence, credentials, or database access. No pending migration was added to any allowlist.
+- app-preview-single-migration.yml is not an authorized route for the six pending migrations. Its two intended targets (20261207130000 and 20261208190000) are both still unrecorded. The workflow first runs prisma migrate resolve --applied for the first target and then prisma migrate deploy without an allowlist quarantine. Simply relaxing its stale inventory checks could allow the deploy step to act on the other five pending migrations. It now refuses immediately after checkout, before credentials, backup, migrate resolve, or migrate deploy.
+- app-preview-sequential-single-migration.yml recognizes only six older targets through 20261120150000_buy_request_images; it does not recognize any of the six pending December migrations. No currently existing workflow is an authorized apply path for these six. A dedicated one-migration-at-a-time gate must be designed, independently reviewed, and explicitly authorized before any future apply.
+- The earlier proposed Migration Gate specification is rejected wherever it lists the wrong 16-entry App Ledger or routes these six pending migrations to the existing sequential workflow. Do not copy its incorrect migration list or its apply-path statement.
+
+Implementation record — commit 403820782171b203f9ccaca1b8950753a2d16c70 (parent 7d8887e3000aff6c5ed28a240544851b8178f788).
+- Six files changed atomically: the paired migration workflow, the legacy single-migration workflow, the paired governance contract test, the disposable PostgreSQL pre/post-state test script, and the new App post-state SQL plus fixture.
+- The historical pre-apply SQL and fixture remain unchanged.
+- The paired workflow's refusal is before backup verification, credentials, and database access. The single workflow's refusal is before credentials, backup, migrate resolve, and migrate deploy.
+- The push-triggered single-migration workflow run 50542116114 was SKIPPED at its job gate; no migration workflow_dispatch was issued.
+- No database connection, migration, migrate resolve, db push, seed, DDL/DML, backup, deployment, secret change, Production action, Main update, or merge was performed by this implementation.
+
+Exact-head validation on 403820782171b203f9ccaca1b8950753a2d16c70 at record time:
+- Push CI run 50542116165 and PR CI run 50542123270 were still in progress; phase-tests, audit-transaction, TLS proof, Workerd no-database smoke, and Cloudflare compatibility report-only had succeeded. Docker build and verify were still running.
+- OpenNext PR run 50542123291 was still in progress.
+- B2 Archive run 50542123309 passed workflow YAML / embedded Bash static validation only; its protected Preview identity and real archive jobs were SKIPPED. This is not backup/restore evidence.
+- The Preview read-only paired diagnostics and Legacy archive inventory jobs in both CI runs were SKIPPED and are not passes.
+
+Release status. PR #340 remains OPEN / DRAFT / unmerged. This gate reconciliation does not authorize Preview deployment, backup/restore execution, migration, independent-review substitution, Ready-for-Review conversion, Main synchronization, or merge. Those remain separate OPS-001 gates and approvals.
