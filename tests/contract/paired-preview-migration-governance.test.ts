@@ -40,7 +40,7 @@ describe("Paired Preview migration governance", () => {
     expect(migration).toContain("PASS: both Store Preview schema preconditions.");
     expect(appSchemaPreconditions).toContain("ProductModelAttribute");
     expect(appSchemaPreconditions).toContain("CompanyInvitation");
-    expect(appSchemaPreconditions).toContain("PurchaseOrder");
+    expect(appSchemaPreconditions).toContain("RFQ");
     expect(appSchemaFixture).toContain('CREATE TABLE "HeroConfig"');
     expect(appSchemaTest).toContain("PostgreSQL negative fixture");
     expect(migration).toContain("paired-preview-app-schema-preconditions.sql");
