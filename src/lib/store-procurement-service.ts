@@ -253,6 +253,7 @@ export async function submitPurchaseOrder(
   }
   try {
     const po = await storeDb.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "PurchaseOrder" WHERE id = ${id} FOR UPDATE`;
       const existing = await tx.purchaseOrder.findUnique({ where: { id } });
       if (!existing) throw new ProcurementServiceError(404, 'سفارش خرید یافت نشد');
       if (existing.status !== 'DRAFT') {
@@ -307,6 +308,7 @@ export async function approvePurchaseOrder(
   }
   try {
     const po = await storeDb.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "PurchaseOrder" WHERE id = ${id} FOR UPDATE`;
       const existing = await tx.purchaseOrder.findUnique({ where: { id } });
       if (!existing) throw new ProcurementServiceError(404, 'سفارش خرید یافت نشد');
       if (existing.status !== 'SUBMITTED') {
@@ -414,6 +416,12 @@ export async function receivePurchaseOrderItem(
 
   try {
     const result = await storeDb.$transaction(async (tx) => {
+      const itemRef = await tx.purchaseOrderItem.findUnique({
+        where: { id: poItemId },
+        select: { purchaseOrderId: true },
+      });
+      if (!itemRef) throw new ProcurementServiceError(404, 'آیتم سفارش خرید یافت نشد');
+      await tx.$queryRaw`SELECT id FROM "PurchaseOrder" WHERE id = ${itemRef.purchaseOrderId} FOR UPDATE`;
       const poItem = await tx.purchaseOrderItem.findUnique({
         where: { id: poItemId },
         include: {
@@ -647,6 +655,7 @@ export async function cancelPurchaseOrder(
 ): Promise<any> {
   try {
     const po = await storeDb.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "PurchaseOrder" WHERE id = ${id} FOR UPDATE`;
       const existing = await tx.purchaseOrder.findUnique({ where: { id } });
       if (!existing) throw new ProcurementServiceError(404, 'سفارش خرید یافت نشد');
       if (existing.status === 'CANCELLED') throw new ProcurementServiceError(409, 'سفارش خرید قبلاً لغو شده است');
