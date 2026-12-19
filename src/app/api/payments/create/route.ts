@@ -156,20 +156,51 @@ export async function POST(req: Request) {
       }
     }
 
-    const payment = await db.payment.create({
-      data: {
-        userId: user.id,
-        subscriptionId: expectedSubscriptionId,
-        amount,
-        currency: "IRT",
-        type: "SUBSCRIPTION",
-        status: "PENDING",
-        gateway: "ZARINPAL",
-        listingId: listingId || null,
-        planCode,
-        billingPeriod,
-        idempotencyKey,
-      },
+    // Persist the pending ledger intent and its audit evidence atomically.
+    // The provider request is deliberately outside the DB transaction; a
+    // failed gateway call is reconciled to FAILED below without losing the
+    // original immutable intent/audit trail.
+    const payment = await db.$transaction(async (tx) => {
+      const created = await tx.payment.create({
+        data: {
+          userId: user.id,
+          subscriptionId: expectedSubscriptionId,
+          amount,
+          currency: "IRT",
+          type: "SUBSCRIPTION",
+          status: "PENDING",
+          gateway: "ZARINPAL",
+          listingId: listingId || null,
+          planCode,
+          billingPeriod,
+          idempotencyKey,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          actorType: "USER",
+          action: "payment.create",
+          entityType: "Payment",
+          entityId: created.id,
+          beforeJson: null,
+          afterJson: JSON.stringify({
+            paymentId: created.id,
+            userId: created.userId,
+            subscriptionId: created.subscriptionId,
+            amount: created.amount.toString(),
+            currency: created.currency,
+            type: created.type,
+            status: created.status,
+            gateway: created.gateway,
+            listingId: created.listingId,
+            planCode: created.planCode,
+            billingPeriod: created.billingPeriod,
+          }),
+          reason: "User initiated server-priced subscription checkout",
+        },
+      });
+      return created;
     });
 
     try {
