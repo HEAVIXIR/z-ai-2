@@ -1734,3 +1734,54 @@ Review destination: canonical Integration branch `integration/preview-readiness-
 - After #739 and #736 merges, Integration head is `033632761a71989040fd428e69ef90d2a480b2b6`. Exact-head CI `50472700425` was queued and OpenNext runtime proof `50472700477` was in progress when this section was written. These must be rechecked before claiming the combined post-merge head passed.
 - PR #340 remains OPEN / DRAFT, base `main`, head canonical Integration. It remains the sole Integration→Main release vehicle and must not be merged until the entire PR inventory, final exact-head CI, Preview acceptance and all release gates are complete.
 - No Production deployment, Preview deployment, Worker upload, DNS change, secret read/write, database migration/seed, payment, refund, settlement, B2 operation or Production DB operation was performed by these dispositions.
+
+
+### §29.16 — Final disposition of PRs #223, #224, #225, #400 and #730 (2026-12-19)
+
+Review destination: canonical Integration branch `integration/preview-readiness-workerd-2026-11-15`. All five requested source PRs are now closed. Their safe, unique capabilities are either already present in Integration or were selectively transferred through #742/#743. No historical source branch was wholesale merged.
+
+#### PR #223 — CLOSED / NOT MERGED
+
+- https://github.com/HEAVIXIR/z-ai-2/pull/223 — closed without merge; final comment: https://github.com/HEAVIXIR/z-ai-2/pull/223#issuecomment-7865231805.
+- Current admin payment review already uses one Store transaction and transactional AuditOutbox writes, bounded request parsing, and one-way PENDING review decisions.
+- The PR's generic status-only `APPROVED → REFUNDED` transition was deliberately rejected. A payment status patch is not evidence that money was returned and must not imply a completed refund.
+- The remaining cross-channel admin-review serialization requirement was selectively ported in #742. No refund workflow or money movement was created.
+
+#### PR #224 — CLOSED / NOT MERGED; superseded by current Integration
+
+- https://github.com/HEAVIXIR/z-ai-2/pull/224 — closed without merge; final comment: https://github.com/HEAVIXIR/z-ai-2/pull/224#issuecomment-7865059082.
+- The canonical `/api/admin/subscriptions` route already validates auth/permission/CSRF and bounded allowlisted input, then performs entitlement upsert and ADMIN audit snapshot in one transaction. Audit failure rolls back the entitlement mutation.
+- No unique safe implementation delta remained to transplant. No entitlement was granted and no database was written.
+
+#### PR #225 — CLOSED / NOT MERGED; superseded by current subscription-plan implementation
+
+- https://github.com/HEAVIXIR/z-ai-2/pull/225 — closed without merge; final comment: https://github.com/HEAVIXIR/z-ai-2/pull/225#issuecomment-7865059413.
+- Integration already has the SubscriptionPlan create/update/delete API, strict shared parser, bounded body size, allowlisted fields, safe integer/BigInt money parsing, CSRF/permission gates, and transactional before/after audit snapshots.
+- DELETE checks subscriber usage and deletes + audits inside a Serializable transaction; PATCH prevents changing a plan code while subscriptions still reference it.
+- Existing contract coverage: `tests/contract/subscription-plan-atomic-audit.test.ts`. No unique safe code delta remained. No plan or entitlement was changed.
+
+#### PR #400 — CLOSED / NOT MERGED; safe capabilities transferred via #724 and #743
+
+- https://github.com/HEAVIXIR/z-ai-2/pull/400 — closed without merge; final comment: https://github.com/HEAVIXIR/z-ai-2/pull/400#issuecomment-7865168321.
+- The fail-closed Preview seed guard and removal of inferred Listing→Product, compatibility/FITS and ADMIN-role writes were selectively merged earlier through #724: `a6b83bcf1cee7b19612dd62e926fa442117eb774`.
+- The remaining read-only catalog audit and compatibility review evidence were selectively transferred by #743, squash merge `f3de526a962920b1f4e24b362c7abc2162cb35ee`.
+- #743 preserves the exact-Preview-identity-gated read-only listing/product candidate audit, compatibility evidence registry, review-only policy and tests. The audit requires `--confirm-preview-readonly`, `HEAVIX_ENV=preview` and exact Preview database identity. It only reads and reports candidates; it does not link listings/products.
+- Compatibility claims remain `UNVERIFIED_REVIEW_REQUIRED`, `executable=false`, with no OEM evidence reference, revision, applicability or reviewer. The model registry review file already exists in Integration. No seed or audit script was run.
+- Exact-head CI #743 run `50473836100` passed verify/security, phase/unit/E2E, PostgreSQL migration and backup/restore proofs, Production build, Chromium browser smoke, real-server HTTP integration, TLS, Docker/Caddy, Workerd and phase tests. Protected Preview paired-migration diagnostics and Legacy archive inventory were skipped by design.
+
+#### PR #730 — CLOSED / NOT MERGED; cross-channel safety transferred via #742
+
+- https://github.com/HEAVIXIR/z-ai-2/pull/730 — closed without merge; final comment: https://github.com/HEAVIXIR/z-ai-2/pull/730#issuecomment-7865232229.
+- The historical branch was 19 commits ahead / 37 behind Integration and was not safe for wholesale merge.
+- Its unique payment lifecycle requirements were selectively ported to #742, squash merge `b4ca60a2fbb42c7b4e8370e99d47022488481330`.
+- Integration now uses one parameterized PostgreSQL advisory transaction lock across manual receipt submission, gateway intent reservation/finalization, verified callbacks and admin review. Gateway requests charge only the remaining balance after approved payments; pending manual and gateway channels block one another; gateway-owned payment rows cannot be manually settled; provider network calls remain outside DB transactions.
+- Verified late provider captures are recorded for manual reconciliation without reopening cancelled/refunded orders. Conditional updates and Store AuditOutbox writes remain transactional.
+- The current #739 Production-only ZarinPal credential boundary remains authoritative. No real provider call, payment, refund or settlement was performed.
+- Exact-head CI #742 run `50474429532` on `9a0504c89fb7f28e5da4411a9001a969103a4913` passed verify/security, payment-concurrency integration, Store/Outbox PostgreSQL gate, manual SQL invariants, backup/restore, migration proofs, Production build, responsive Chromium browser smoke, real-server HTTP integration, TLS, Docker/Caddy, Workerd and phase tests. Protected Preview paired-migration diagnostics and Legacy archive inventory were skipped by design.
+
+#### Combined Integration head and release boundary
+
+- After #743 and #742 merges, canonical Integration head is `b4ca60a2fbb42c7b4e8370e99d47022488481330`.
+- Exact-head CI `50475092667` and OpenNext runtime proof `50475092697` were queued/in progress when this OPS-001 update began. Recheck both against the final OPS-001 commit before claiming the combined final head passed.
+- PR #340 remains OPEN / DRAFT, base `main`, and the only Integration→Main release vehicle. Do not merge #340 until the complete PR inventory, final exact-head CI/OpenNext, Preview acceptance and all release gates are complete.
+- No Preview/Production deployment, Worker upload, DNS or secret change, database migration/seed, database write, payment, refund, settlement or B2 operation was performed by these dispositions.
