@@ -100,31 +100,57 @@ FROM "SubscriptionPlan"
 WHERE code IN ('BASIC','PRO','PREMIUM')
 ORDER BY code;
 
+SELECT to_regclass('public."ListingQuotaUsage"') IS NOT NULL AS has_quota_usage \gset
+\if :has_quota_usage
 SELECT
   count(*) AS quota_usage_rows,
   count(*) FILTER (WHERE "quotaType" = 'ORDINARY') AS ordinary_rows,
   count(*) FILTER (WHERE "quotaType" = 'FEATURED') AS featured_rows,
   count(*) FILTER (WHERE "listingId" IS NULL) AS rows_without_listing_link
 FROM "ListingQuotaUsage";
+\else
+\echo 'ListingQuotaUsage table absent; quota usage data cannot exist.'
+\endif
 
+SELECT
+  EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name='featuredSource') AS has_featured_source \gset
+\if :has_featured_source
 SELECT
   count(*) FILTER (WHERE "featured" = TRUE AND "featuredSource" = 'ADMIN') AS legacy_featured_admin_rows,
   count(*) FILTER (WHERE "featured" = TRUE AND "featuredSource" = 'NONE') AS featured_rows_still_marked_none
 FROM "Listing";
+\else
+\echo 'Listing.featuredSource absent; featured-source backfill cannot be assessed.'
+\endif
 
 \echo '=== Preview schema reconciliation: Sell in 7 Days media evidence ==='
+SELECT to_regclass('public."SellIn7DaysApplication"') IS NOT NULL AS has_sell7_app \gset
+\if :has_sell7_app
 SELECT
   count(*) AS applications,
   count(*) FILTER (WHERE "mediaAssetIds" IS NOT NULL) AS applications_with_media_asset_ids,
   count(*) FILTER (WHERE "attributeValues" IS NOT NULL) AS applications_with_attribute_values,
   count(*) FILTER (WHERE "listingId" IS NOT NULL) AS applications_linked_to_listing
 FROM "SellIn7DaysApplication";
+\else
+\echo 'SellIn7DaysApplication table absent.'
+\endif
 
 \echo '=== Preview schema reconciliation: homepage singleton evidence ==='
+SELECT to_regclass('public."HomepageLayoutSettings"') IS NOT NULL AS has_homepage_settings \gset
+\if :has_homepage_settings
 SELECT count(*) AS homepage_layout_rows,
        count(*) FILTER (WHERE id = 'main') AS main_singleton_rows
 FROM "HomepageLayoutSettings";
+\else
+\echo 'HomepageLayoutSettings table absent.'
+\endif
 
 \echo '=== Preview schema reconciliation: auction invitation evidence ==='
+SELECT to_regclass('public."AuctionInvite"') IS NOT NULL AS has_auction_invite \gset
+\if :has_auction_invite
 SELECT count(*) AS auction_invite_rows
 FROM "AuctionInvite";
+\else
+\echo 'AuctionInvite table absent.'
+\endif
