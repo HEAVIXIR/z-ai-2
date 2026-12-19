@@ -1557,3 +1557,57 @@ All work in this log targets Integration only. `main` remains the release branch
 #### Post-merge validation status and scope
 - At the time of this record, Integration head is `670d97e6fa9f8373aa78a810fdd0a66c025b0636`. The push-triggered CI run [50467542559](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50467542559) and OpenNext runtime integration proof [50467542555](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50467542555) were pending when checked; do not mark post-merge validation complete until both results are inspected.
 - PR #340 remains OPEN / DRAFT. No Main merge, Preview/Production deployment, Cloudflare build, database operation, migration, seed, inventory mutation, secret or DNS change was performed.
+
+
+### 29.12 PRs #209, #210, #221 and #222 — final dispositions; #720/#725 fast-forward clarification (2026-12-19)
+
+#### Canonical Integration workflow monitoring
+- Canonical Integration before this documentation update: `91e72cbd8e7c72870d951f5b879e943e709d8ec8`.
+- Push CI run [50467585651](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50467585651): Verify, Phase Tests, Transaction Audit, TLS Proof, Docker Build Proof, Cloudflare Compatibility and Workerd runtime smoke all **SUCCESS**.
+- OpenNext real-route smoke [50467585611](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50467585611): **SUCCESS** (no DB credentials).
+- Preview read-only paired-migration diagnostics and Legacy archive inventory: **SKIPPED**, not PASS. These skipped gates remain open.
+- The above results apply to SHA `91e72cbd...`; the present OPS-001 documentation commit advances Integration and must receive its own exact-head workflows before it is treated as validated.
+
+#### PR #209 — closed without merge; stale documentation candidate
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/209
+- Exact source-head CI [42481962289](https://github.com/HEAVIXIR/z-ai-2/actions/runs/42481962289): executable required jobs succeeded; Legacy archive inventory was skipped.
+- Source branch comparison: 18 commits ahead / 2,193 behind canonical Integration; two documentation paths only.
+- The PR's November 6–10 infrastructure snapshot and Preview secret-destination runbook are historical. The current Integration OPS-001 charter already records the canonical infrastructure boundary: GitHub, Cloudflare, Prisma Postgres and Backblaze B2; Vercel is only a peripheral Preview convenience. The old runbook's resource/runtime observations are not copied as current evidence. Encrypted Cloudflare Worker secret destinations remain unproven.
+- Final comment posted; PR closed without merge. A current operator runbook, if still required, must be rewritten on canonical Integration using freshly verified facts.
+- No secret values were accessed or changed; no database, Worker, DNS, migration, seed, deployment or Production operation occurred.
+
+#### PR #210 — closed without merge; security requirement retained for redesign
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/210
+- Exact source-head CI [42204557268](https://github.com/HEAVIXIR/z-ai-2/actions/runs/42204557268): executable jobs succeeded; Preview-only Prisma Workerd proof and Legacy archive inventory were skipped. OpenNext real-route smoke [42204557102](https://github.com/HEAVIXIR/z-ai-2/actions/runs/42204557102) succeeded. These are candidate-code tests, not deployed Preview protection.
+- The nine-file patch changes Worker entrypoint/configuration and introduces two Preview-only secrets. The design uses a shared password and stateless HMAC session; a copied session remains valid until its eight-hour expiry; no durable/distributed rate limiter is implemented. Stable Preview cutover, atomic secret provisioning and historical version URL treatment were not proven.
+- The source branch is substantially divergent from canonical Integration (261 commits ahead / 2,193 behind); no wholesale merge or config/entrypoint replacement is acceptable.
+- Final comment posted; PR closed without merge. This does not waive the security requirement: any future Preview gate must be a new Integration-based implementation with brute-force controls, revocable sessions, host/origin validation, RSC/API/assets acceptance, atomic Preview secret provisioning, and verified stable-alias/historical-version cutover.
+- No Worker upload/deploy, Preview setting change, secret operation, DNS change, database access or Production action occurred.
+
+#### PR #221 — closed without merge; user-lifecycle atomicity already present
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/221
+- Exact source-head CI [42287786250](https://github.com/HEAVIXIR/z-ai-2/actions/runs/42287786250): executable required jobs succeeded; Legacy archive inventory was skipped.
+- Source branch comparison: 10 commits ahead / 2,193 behind canonical Integration.
+- Canonical Integration already performs admin user creation (User + canonical UserRole + AuditLog), update (row lock + fresh before-state + update + audit), and deletion + audit in transactions. The current R45 contract test includes user PATCH/DELETE atomic-audit assertions. The source branch's older snapshot is not copied.
+- Final comment posted; PR closed as superseded, without merge/cherry-pick. No user, role, session, database or Production state changed.
+
+#### PR #222 — closed without merge; superseded by immutable payment-ledger boundary
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/222
+- Exact source-head CI [42288478480](https://github.com/HEAVIXIR/z-ai-2/actions/runs/42288478480): executable required jobs succeeded; Legacy archive inventory was skipped.
+- Source branch comparison: 10 commits ahead / 2,193 behind canonical Integration. Its R45 contract-test file overlaps PR #221's test path; neither historical file snapshot is copied.
+- Canonical Integration has a stricter payment contract: bounded/validated manual payment creation and AuditLog share one transaction; trackingCode-only metadata update and audit share one transaction; generic PATCH cannot mutate financial status/type/gateway/paidAt; DELETE is rejected because ledger rows are immutable; subscription payment activation is not performed through the manual admin endpoint. Current payment resource and request-boundary contract tests enforce the ledger boundary.
+- PR #222 would reintroduce mutable financial fields and hard deletion; its source implementation is not transferred. Final comment posted; PR closed as superseded, without merge. No payment, refund, settlement, database or Production mutation occurred.
+
+#### Shared-file conflict resolution
+- PRs #221 and #222 both modify `tests/contract/r45-canonical-auth-contract.test.ts`. The current Integration version is authoritative; no branch snapshot was copied over it. User lifecycle assertions are already present, while payment behavior is governed by the current immutable-ledger and request-boundary contracts.
+- No cherry-pick or wholesale merge was required for #209, #210, #221 or #222.
+
+#### PR #720, PR #725 and PR #340 — fast-forward roles
+- PR #720: https://github.com/HEAVIXIR/z-ai-2/pull/720 — **CLOSED / NOT MERGED** on 2026-12-18. It was an eight-PR Integration consolidation candidate for combined CI/SALE browser acceptance and Preview gates; it was not itself the final Integration→Main fast-forward.
+- PR #725: https://github.com/HEAVIXIR/z-ai-2/pull/725 — remains **OPEN / UNMERGED** as the Integration-targeted reconciliation candidate for #720 capabilities. It is not the Main fast-forward vehicle. Against canonical Integration SHA `91e72cbd...`, candidate head `7c7f5a25cab74e8d787f208a3cef52de4c0f165c` is 174 commits ahead / 27 behind and diverged; GitHub reports it non-mergeable.
+- PR #725 latest candidate CI [50456807285](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50456807285): **FAILURE** at Verify; Phase Tests, Transaction Audit, TLS Proof, Docker Build Proof, Cloudflare Compatibility and Workerd smoke succeeded. SALE browser E2E [50456737929](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50456737929) and Cloudflare build proof [50456737927](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50456737927) succeeded. B2 Archive run [50456737938](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50456737938) passed YAML/Bash validation only; Preview identity/readiness and actual archive jobs were skipped. Preview migration diagnostics and legacy archive inventory in the candidate CI were also skipped.
+- PR #725 must remain open and unmerged pending exact-head repair/revalidation, reconciliation of the 27-commit behind delta, Preview data/migration gates, B2 readiness and final capability inventory. It must not be described as a fast-forward or release approval.
+- PR #340 remains **OPEN / DRAFT**, base `main`, head canonical Integration. It remains the sole Integration→Main release/validation vehicle and must stay open until all other PRs have documented dispositions and every release gate passes. It is not to be merged, closed, retargeted or used to sync Main prematurely.
+
+#### Safety boundary
+- No Production deployment, Preview deployment, Worker upload, DNS change, secret transfer/rotation, database query/write, migration, seed, B2 archive/restore, payment, refund or settlement was performed as part of these dispositions.
