@@ -67,6 +67,14 @@ const mockStoreDb = {
     create: vi.fn(async (args: any) => ({ id: "pay-1", ...args.data })),
     findFirst: vi.fn(async () => null),
     findMany: vi.fn(async () => []),
+    findUnique: vi.fn(async () => ({
+      id: "pay-1",
+      status: "PENDING",
+      gateway: "ZARINPAL",
+      authority: "auth-123",
+      gatewayUrl: "https://gateway.example.com/start/auth-123",
+    })),
+    updateMany: vi.fn(async () => ({ count: 1 })),
     update: vi.fn(async () => ({})),
   },
   auditOutbox: {
@@ -85,6 +93,7 @@ const mockStoreDb = {
       order: mockStoreDb.order,
       customer: mockStoreDb.customer,
       auditOutbox: mockStoreDb.auditOutbox,
+      $queryRawUnsafe: vi.fn(async () => []),
     };
     return fn(tx);
   }),
