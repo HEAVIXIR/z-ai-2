@@ -112,3 +112,24 @@ The Integration implementation is being added as a disposable CI-only proof, not
 - No Preview or Production database is referenced by the proof. The full-access Prisma credential limitation remains; application-layer restrictions do not create database-enforced least privilege.
 
 The exact implementation and its PostgreSQL 17 CI proof are pending. Do not remove the B2 hard gate or claim archive readiness until the new exact-head CI run passes, the design is independently reviewed, and a separate recovery decision is approved.
+
+
+## Integration fixture evidence update — 2026-12-19 (supersedes the earlier "Next engineering step" status)
+
+The canonical Integration head `951be3480915d3ab1634f4463ad3f97d147801c4` now contains a disposable-fixture proof at `scripts/backup/prisma-logical-export-proof.ts`, executed by exact-head PR CI run [50493901714](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50493901714).
+
+What this proof demonstrates:
+- It runs only when explicitly opted in and rejects non-local database URLs. The four targets are disposable local PostgreSQL databases: App source `heavix_test`, Store source `heavix_store_test`, App restore target `heavix_export_restore_test`, and Store restore target `heavix_export_store_restore_test`.
+- It is pinned to Prisma Client 6.19.3, matching the repository's `package.json`.
+- The only exported model/field sets are App `Brand` and Store `CarModel`; it does not claim whole-schema coverage.
+- It uses fixed field selections, ID-ordered keyset pagination (page size 100), a maximum of 5,000 rows per model and 25 MiB plaintext, and RepeatableRead independently within each database. App and Store snapshots are not globally atomic.
+- It encrypts the serialized fixture with AES-256-GCM using an ephemeral in-memory key, validates SHA-256 and authenticated decryption, rejects a tampered ciphertext, restores into empty disposable targets, and compares restored rows with the exported rows.
+- The CI run completed the step "Prisma logical export safety + encrypted restore proof (disposable PostgreSQL 17 only)" successfully.
+
+What this proof does NOT demonstrate:
+- It is not a full PostgreSQL backup and does not include arbitrary tables, DDL, extensions, roles, grants, triggers, all sequences, or complete App/Store referential graphs.
+- The read-only facade is an application-code boundary for this fixed proof, not a database-enforced read-only role. The underlying Prisma credentials remain full-access.
+- No Preview or Production database was accessed; no B2 object was uploaded; no full archive, remote read-back, offline-key recovery, or full restore was performed.
+- It does not satisfy or remove the hard gate in `.github/workflows/b2-archive.yml`. Keep `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false` and the archive workflow fail-closed until a separately reviewed architecture establishes enforceable least privilege and completes the full recovery rehearsal.
+
+Therefore the earlier proposed next step "build a disposable-fixture proof against Prisma 6.19.3" is complete for this deliberately narrow two-model proof. The separate next step is to expand/review the export inventory and architecture without representing this fixture as a full backup or enabling the B2 archive gate.
