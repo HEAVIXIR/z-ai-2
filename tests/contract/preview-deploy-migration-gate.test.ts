@@ -21,6 +21,16 @@ describe("protected Preview migration deployment gate", () => {
     expect(workflow).toContain('run_schema_diff Store "$STORE_DATABASE_URL" prisma/store/schema.prisma');
     expect(workflow).toContain('DATABASE-ONLY MIGRATION:');
     expect(workflow).toContain('PENDING IN DATABASE:');
+    expect(workflow).toContain('preview-schema-reconciliation.sql');
+    const reconciliation = read(".github/scripts/preview-schema-reconciliation.sql");
+    expect(reconciliation).toContain("information_schema.columns");
+    expect(reconciliation).toContain("pg_indexes");
+    expect(reconciliation).toContain("information_schema.table_constraints");
+    expect(reconciliation).toContain("ListingQuotaUsage");
+    expect(reconciliation).toContain("SellIn7DaysUploadGrant");
+    expect(reconciliation).toContain("HomepageLayoutSettings");
+    expect(reconciliation).toContain("AuctionInvite");
+    expect(reconciliation).not.toMatch(/^\\s*(ALTER|CREATE|DROP|TRUNCATE|INSERT|UPDATE|DELETE|GRANT|REVOKE)\\b/im);
   });
 
   it("never applies migrations or writes to Preview databases from the deployment workflow", () => {
