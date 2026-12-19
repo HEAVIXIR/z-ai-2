@@ -266,6 +266,9 @@ jobs:
           inspect_history App "$DATABASE_URL"
           inspect_history Store "$STORE_DATABASE_URL"
 
+          echo "### App Preview physical schema reconciliation (read-only)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -f .github/scripts/preview-schema-reconciliation.sql
+
           report_migration_ledger() {
             local label="$1" url="$2" migrations_dir="$3" db_names migration
             echo "### $label migration ledger vs repository"
