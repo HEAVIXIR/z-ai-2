@@ -38,13 +38,29 @@ describe("public homepage renderer contracts", () => {
 
   it("keeps PageBuilder data sources registered for custom pages and preview flows", () => {
     const featured = getDataSource("listing.featured");
-    expect(featured?.apiPath).toBe("/api/listings?featured=true&limit=8");
+    expect(featured?.apiPath).toBe("/api/listings?sort=featured&limit=8");
     expect(featured?.permissions).toEqual([]);
 
     const categories = getDataSource("taxonomy.categories");
     expect(categories?.apiPath).toBe("/api/taxonomy/categories?root=true&layer=CATALOG&compact=1");
     expect(categories?.permissions).toEqual([]);
     expect(getWidget("category-grid")?.defaultDataSource).toBe("taxonomy.categories");
+  });
+
+
+  it("provides safe public sources while retaining permission-gated admin sources", () => {
+    const expected = ["listing.latest.public", "taxonomy.categories", "brand.popular.public", "article.latest.public", "service.all.public"];
+    for (const key of expected) expect(getDataSource(key)?.permissions).toEqual([]);
+    expect(getDataSource("brand.popular.public")?.apiPath).toBe("/api/taxonomy/brands/public?sort=featured&limit=12");
+    expect(getDataSource("article.latest.public")?.apiPath).toBe("/api/articles?limit=6");
+    expect(getDataSource("service.all.public")?.apiPath).toBe("/api/services?limit=12");
+    expect(getDataSource("brand.popular")?.permissions).toContain("brand.read");
+    expect(getDataSource("article.latest")?.permissions).toContain("content.read");
+    expect(getDataSource("service.all")?.permissions).toContain("content.read");
+    expect(getWidget("listing-grid")?.defaultDataSource).toBe("listing.latest.public");
+    expect(getWidget("article-list")?.defaultDataSource).toBe("article.latest.public");
+    expect(getWidget("brand-grid")?.defaultDataSource).toBe("brand.popular.public");
+    expect(getWidget("service-grid")?.defaultDataSource).toBe("service.all.public");
   });
 
   it("does not call admin-only APIs or mutate homepage configuration during public rendering", () => {

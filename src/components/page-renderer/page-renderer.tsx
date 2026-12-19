@@ -22,7 +22,11 @@ import RichTextWidget from './widgets/rich-text-widget';
 import ImageWidget from './widgets/image-widget';
 import StatsWidget from './widgets/stats-widget';
 import ArticleListWidget from './widgets/article-list-widget';
+import BrandGridWidget from './widgets/brand-grid-widget';
+import ServiceGridWidget from './widgets/service-grid-widget';
 import TrustBadgesWidget from './widgets/trust-badges-widget';
+import { normalizePublicWidgetCollection } from '@/lib/page-renderer-data';
+import { SITE_BASE_URL } from '@/lib/site-config';
 
 // Widget key → React component mapper
 const WIDGET_RENDERERS: Record<string, React.ComponentType<{ props: Record<string, any>; data?: any }>> = {
@@ -35,6 +39,8 @@ const WIDGET_RENDERERS: Record<string, React.ComponentType<{ props: Record<strin
   image: ImageWidget,
   stats: StatsWidget,
   'article-list': ArticleListWidget,
+  'brand-grid': BrandGridWidget,
+  'service-grid': ServiceGridWidget,
   'trust-badges': TrustBadgesWidget,
 };
 
@@ -57,12 +63,11 @@ async function fetchWidgetData(widget: PageWidgetInstance): Promise<unknown> {
 
   // Fetch data (server-side fetch)
   try {
-    const deploymentHost = process.env.VERCEL_URL;
-    const base = process.env.NEXT_PUBLIC_BASE_URL || (deploymentHost ? `https://${deploymentHost}` : 'http://localhost:3000');
-    const res = await fetch(`${base}${apiPath}`, { next: { revalidate: ds.cacheTtl || 60 } });
+    // Use the canonical deployment-aware origin for Cloudflare Preview and Production.
+    const res = await fetch(SITE_BASE_URL + apiPath, { next: { revalidate: ds.cacheTtl || 60 } });
     if (!res.ok) return null;
-    const json = await res.json();
-    return json?.data?.items ?? json?.items ?? json?.categories ?? json?.data ?? null;
+    const json: unknown = await res.json();
+    return normalizePublicWidgetCollection(json);
   } catch {
     return null;
   }
@@ -124,7 +129,8 @@ async function WidgetRenderer({ widget, userId }: { widget: PageWidgetInstance; 
   if (!widgetDef) return null; // unknown widget — silently skip (already validated)
 
   // 1. Check widget permissions (if user is provided, i.e., preview mode)
-  if (widgetDef.permissions && userId !== undefined) {
+  if (widgetDef.permissions?.length) {
+    if (!userId) return <div className="flex items-center justify-center rounded-lg border border-amber-500/30 p-4 text-xs text-amber-500">Authentication is required for this widget.</div>;
     for (const perm of widgetDef.permissions) {
       const hasPerm = await can(userId, perm);
       if (!hasPerm) {
@@ -144,7 +150,8 @@ async function WidgetRenderer({ widget, userId }: { widget: PageWidgetInstance; 
     const dsKey = widget.dataSource || widgetDef.defaultDataSource;
     if (dsKey) {
       const ds = getDataSource(dsKey);
-      if (ds?.permissions && userId !== undefined) {
+      if (ds?.permissions?.length) {
+        if (!userId) return <div className="flex items-center justify-center rounded-lg border border-amber-500/30 p-4 text-xs text-amber-500">Authentication is required for this data source.</div>;
         for (const perm of ds.permissions) {
           const hasPerm = await can(userId, perm);
           if (!hasPerm) {
