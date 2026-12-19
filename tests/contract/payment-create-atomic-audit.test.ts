@@ -23,8 +23,8 @@ describe("server-priced subscription payment intent audit contract", () => {
   });
 
   it("keeps the external gateway call outside the DB transaction and marks failures retryably", () => {
-    const transactionEnd = source.indexOf("});", source.indexOf("const payment = await db.$transaction"));
-    const gatewayStart = source.indexOf("const gateway = await requestPayment", transactionEnd);
+    const transactionEnd = source.indexOf("return created;\\n    });", source.indexOf("const payment = await db.$transaction"));
+    const gatewayStart = source.indexOf("const gateway = await startGateway(payment.id);", transactionEnd);
     expect(transactionEnd).toBeGreaterThan(-1);
     expect(gatewayStart).toBeGreaterThan(transactionEnd);
     expect(source).toContain('where: { id: payment.id, status: "PENDING" }');
