@@ -1,6 +1,6 @@
 # HEAVIX — Backblaze B2 Archive Foundation
 
-**Current status (2026-11-06):** Two separate private B2 buckets exist. B2 single-object upload/download/SHA-256/delete smoke testing was previously completed from the operator's local PowerShell/AWS CLI profile. Paired PostgreSQL 17 backup/restore is separately proven in disposable CI. The combined encrypted database-to-B2 archive and cloud restore have not yet run: PR #188's archive/dispatch jobs remain fail-closed/skipped.  
+**Current status (2026-11-06):** Two separate private B2 buckets exist. B2 single-object upload/download/SHA-256/delete smoke testing was previously completed from the operator's local PowerShell/AWS CLI profile. Paired PostgreSQL 17 backup/restore is separately proven in disposable CI. The combined encrypted database-to-B2 archive and cloud restore have not run. The hardened, fail-closed Integration implementation is preserved through PR #728; its dispatch gate still blocks all database/archive access.  
 **Database archive bucket:** `heavix-db-backups` (created; private; bucket-scoped application key configured).  
 **Development/media bucket:** `heavix-dev-assets` (older; private; reserved for development assets/media, not database dumps).  
 **S3 endpoint:** `https://s3.us-east-005.backblazeb2.com`  
@@ -39,37 +39,25 @@ Before any Git bundle is created or uploaded, the workflow downloads the pinned 
 
 Any detected finding fails the workflow before database dump/upload steps proceed. Do not add broad allowlists or silently suppress findings. Each result must be reviewed; confirmed exposed credentials must be rotated/revoked through their owning provider before the archive proceeds. A clean Gitleaks result reduces risk but is not proof that no secret exists.
 
-## Database identity hard gate
+## Database identity and credential hard gate — authoritative current state
 
-**Do not dispatch the archive job yet.**
+**Do not dispatch the archive job.** The current Prisma Postgres access model does not provide custom database roles or database-enforced read-only credentials. A second connection string is not a read-only role; generated credentials have the same database-user privileges.
 
-The workflow currently requires the explicitly Preview-named Actions secrets above and rejects any connection URL whose host is not the direct Prisma endpoint `db.prisma.io`. It also runs a read-only preflight before `pg_dump` that compares the server address and PostgreSQL postmaster start timestamp with the last independently reviewed Preview fingerprints:
+The current workflow deliberately contains the hard-coded setting `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false`. Its dispatch gate exits before the archive job can connect to either database. This is a source-level safety control, not a configurable readiness variable. Do not change it to `true`, add a repository-variable override, or otherwise bypass it.
 
-| Target | Expected `inet_server_addr()` | Expected UTC postmaster start |
-|---|---|---|
-| App Preview | `172.16.163.89` | `2026-11-03 10:11:45.178128` |
-| Store Preview | `172.16.163.49` | `2026-11-03 10:11:37.778073` |
+The older sections of this runbook that describe `HEAVIX_APP_PREVIEW_BACKUP_ROLE`, `HEAVIX_STORE_PREVIEW_BACKUP_ROLE`, SELECT-only role checks, or a "dedicated read-only backup role" are historical design assumptions and are **not currently achievable with the inspected Prisma Postgres access model**. They are superseded by this hard gate and the decision in [PRISMA-POSTGRES-EXPORT-DECISION.md](./PRISMA-POSTGRES-EXPORT-DECISION.md).
 
-These are point-in-time infrastructure fingerprints, not permanent database IDs. Any restart, failover, address change, or Prisma topology change must stop the workflow. Re-verify the database resource identity through Prisma's non-secret metadata and a separately reviewed read-only connection before changing the expected values. Do not merely update a timestamp to make the check pass.
+### Current mandatory controls
 
-The preflight also requires the connected role to match the separately configured repository variables `HEAVIX_APP_PREVIEW_BACKUP_ROLE` and `HEAVIX_STORE_PREVIEW_BACKUP_ROLE`, rejects superuser/CREATEDB/CREATEROLE/REPLICATION/BYPASSRLS roles, and checks SELECT-only table/sequence access plus USAGE-without-CREATE on user schemas. A passing role-name check alone is not sufficient; the effective privilege checks must also pass. It also fails closed if any user table/view/materialized view/foreign table has row-level security enabled, because a non-bypass role could otherwise produce an incomplete dump. RLS must be explicitly reviewed and the backup policy designed before relaxing this check.
+1. Do not create or populate `HEAVIX_APP_PREVIEW_DATABASE_URL` or `HEAVIX_STORE_PREVIEW_DATABASE_URL` for this workflow.
+2. Do not create ordinary Prisma connection strings and label them "backup-readonly"; that does not reduce their privileges.
+3. Do not dispatch `Backblaze B2 Archive`, run `pg_dump`, or upload a database archive.
+4. Do not set `HEAVIX_B2_DB_IDENTITY_GATE` or `HEAVIX_B2_ARCHIVE_READINESS_GATE` to bypass the architecture blocker.
+5. The old server-address and postmaster-start fingerprints are only point-in-time network fingerprints; they do not prove durable database identity or environment binding. They must not be used as a substitute for provider-verified App Preview / Store Preview identity.
+6. The current workflow may be statically validated in CI. Its archive job remains unavailable until a separately reviewed architecture supplies genuine least-privilege read access, durable database identity proof, bounded retention, key custody and a tested restore path.
+7. Keep Production excluded. No Production database URL, credential, dump, restore or archive is in scope.
 
-Before any archive dispatch:
-1. Independently establish both destination identities using the approved non-secret metadata/OID verification process.
-2. Confirm App Preview matches the expected App Preview database identity and Store Preview matches the expected Store Preview identity.
-3. Confirm the credentials are read-only and cannot reach Production or any unapproved database.
-4. Provision a separate private `heavix-db-backups` bucket; do not reuse `heavix-dev-assets`.
-5. Verify a least-privilege B2 Application Key scoped only to the dedicated backup bucket.
-6. Generate the age identity offline, store only its public recipient in `HEAVIX_B2_AGE_RECIPIENT`, and independently confirm private-key custody plus a successful disposable decryption test.
-7. Provision a disposable PostgreSQL 17 restore target and document the full restore rehearsal.
-8. Approve bounded retention, data caps, expected growth, and a zero-cost limit.
-9. Review the evidence and update this runbook/workflow gate before dispatch.
-
-The workflow enforces two fail-closed dispatch latches: `HEAVIX_B2_DB_IDENTITY_GATE=VERIFIED_PREVIEW_ONLY` and `HEAVIX_B2_ARCHIVE_READINESS_GATE=APPROVED_PREVIEW_ARCHIVE_V1`. Leave both unset until every prerequisite above is independently verified and approved. These variables are operational attestation latches, not independent proof of database identity, key scope, encryption, retention, or restore readiness; setting them without the underlying evidence would defeat the safety model.
-
-Client-side encryption is now implemented in the workflow source using pinned `age v1.3.2` with post-quantum hybrid recipients (`age1pq1...`, ML-KEM-768 + X25519): all six DB/source payloads are encrypted before upload, plaintext staging files are removed, and the upload allowlist contains only `.age` payloads plus non-sensitive `manifest.json` and `SHA256SUMS`. The public recipient is read from `HEAVIX_B2_AGE_RECIPIENT`; no private identity is passed to the runner. The PR-only CI job tests age encrypt/decrypt round-trip and tamper rejection. The archive remains blocked until the owner configures and verifies the public recipient, confirms offline private-key custody and restore access, provisions the dedicated bucket/key, closes DB identity/read-only gates, and approves retention/cost limits.
-
-Until all four conditions are satisfied, do not create/populate the two database URL secrets for this workflow, do not run `pg_dump`, and do not use a real database URL as a connectivity test. Git-only archival can be designed as a separate workflow if needed; this combined workflow remains blocked.
+The approved next engineering task is a disposable-fixture proof of an application-mediated logical export against the repository's actual Prisma 6.11.1 client. It must prove strict model/field allowlists, read-only behavior, fail-closed write/raw/unsafe paths, bounded pagination, consistent-snapshot behavior, encrypted output and a tested importer. This is not a full PostgreSQL backup and is not approved for Preview or Production access yet.
 
 ## Run
 
