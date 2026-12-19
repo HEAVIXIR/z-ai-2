@@ -1,0 +1,112 @@
+name: HEAVIX Preview Read-only Reconciliation
+
+on:
+  push:
+    branches:
+      - integration/preview-readiness-workerd-2026-11-15
+    paths:
+      - ".github/scripts/preview-schema-reconciliation.sql"
+      - ".github/workflows/heavix-preview-readonly-reconciliation.yml"
+      - "prisma/migrations/**"
+      - "prisma/schema.prisma"
+      - "prisma/store/migrations/**"
+      - "prisma/store/schema.prisma"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heavix-preview-readonly-reconciliation
+  cancel-in-progress: false
+
+jobs:
+  reconcile-preview:
+    name: Read-only App + Store Preview reconciliation
+    runs-on: ubuntu-24.04
+    environment: heavix-preview-deploy
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
+      STORE_DATABASE_URL: ${{ secrets.STORE_PREVIEW_DATABASE_URL }}
+      APP_PREVIEW_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
+      STORE_PREVIEW_OID: ${{ secrets.HEAVIX_STORE_PREVIEW_DATABASE_OID }}
+      EXPECTED_APP_SYSTEM_IDENTIFIER: "7701427422680793119"
+      EXPECTED_STORE_SYSTEM_IDENTIFIER: "7701425043360235551"
+    steps:
+      - name: Checkout exact Integration commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Verify exact Preview identities and enforce read-only sessions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$DATABASE_URL" || { echo "::error::MAIN_PREVIEW_DATABASE_URL missing."; exit 1; }
+          test -n "$STORE_DATABASE_URL" || { echo "::error::STORE_PREVIEW_DATABASE_URL missing."; exit 1; }
+          test "$DATABASE_URL" != "$STORE_DATABASE_URL" || { echo "::error::App and Store URLs must be distinct."; exit 1; }
+          [[ "$APP_PREVIEW_OID" =~ ^[1-9][0-9]{0,9}$ ]] && (( APP_PREVIEW_OID <= 4294967295 )) || { echo "::error::App Preview OID invalid."; exit 1; }
+          [[ "$STORE_PREVIEW_OID" =~ ^[1-9][0-9]{0,9}$ ]] && (( STORE_PREVIEW_OID <= 4294967295 )) || { echo "::error::Store Preview OID invalid."; exit 1; }
+          export PGSSLMODE=verify-full
+          export PGOPTIONS="-c default_transaction_read_only=on"
+          verify_identity() {
+            local label="$1" url="$2" oid="$3" system="$4" observed
+            observed="$(psql "$url" -XAtq -v ON_ERROR_STOP=1 -c "SELECT current_database() || '|' || (SELECT oid::text FROM pg_database WHERE datname=current_database()) || '|' || (SELECT system_identifier::text FROM pg_control_system())")"
+            [[ "$observed" == "postgres|$oid|$system" ]] || { echo "::error::$label Preview identity mismatch; observed identity withheld."; return 1; }
+            echo "PASS: $label exact Preview database identity and TLS."
+          }
+          verify_identity App "$DATABASE_URL" "$APP_PREVIEW_OID" "$EXPECTED_APP_SYSTEM_IDENTIFIER"
+          verify_identity Store "$STORE_DATABASE_URL" "$STORE_PREVIEW_OID" "$EXPECTED_STORE_SYSTEM_IDENTIFIER"
+
+      - name: Inspect migration ledgers and physical App schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PGSSLMODE=verify-full
+          export PGOPTIONS="-c default_transaction_read_only=on"
+          for entry in "App:$DATABASE_URL:prisma/migrations" "Store:$STORE_DATABASE_URL:prisma/store/migrations"; do
+            IFS=: read -r label url dir <<< "$entry"
+            echo "### $label migration history"
+            psql "$url" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT migration_name, started_at, finished_at, rolled_back_at, CASE WHEN finished_at IS NOT NULL AND rolled_back_at IS NULL THEN 'successful' WHEN rolled_back_at IS NOT NULL THEN 'rolled_back' ELSE 'unfinished' END AS state FROM public._prisma_migrations ORDER BY started_at, migration_name"
+            echo "### $label repository migration ledger comparison"
+            db_names="$(psql "$url" -XAtq -v ON_ERROR_STOP=1 -c "SELECT migration_name FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name")"
+            while IFS= read -r migration; do
+              [[ -n "$migration" ]] || continue
+              if ! grep -Fxq "$migration" <<< "$db_names"; then echo "NOT RECORDED AS APPLIED: $label $migration"; fi
+            done < <(find "$dir" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
+          done
+          echo "### App Preview physical schema + data evidence"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -f .github/scripts/preview-schema-reconciliation.sql
+
+      - name: Compare both Preview schemas with Prisma models
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PGSSLMODE=verify-full
+          export PGOPTIONS="-c default_transaction_read_only=on"
+          failed=0
+          for entry in "App:$DATABASE_URL:prisma/schema.prisma" "Store:$STORE_DATABASE_URL:prisma/store/schema.prisma"; do
+            IFS=: read -r label url schema <<< "$entry"
+            echo "### $label Prisma schema diff (read-only)"
+            set +e
+            bunx prisma migrate diff --from-url "$url" --to-schema-datamodel "$schema" --exit-code
+            status=$?
+            set -e
+            if (( status != 0 )); then echo "::error::$label Preview schema drift or diff error (exit $status)."; failed=1; fi
+          done
+          if (( failed != 0 )); then
+            echo "::error::Read-only Preview reconciliation found drift. No database changes were made."
+            exit 1
+          fi
+          echo "PASS: both Preview schemas match Prisma models."
