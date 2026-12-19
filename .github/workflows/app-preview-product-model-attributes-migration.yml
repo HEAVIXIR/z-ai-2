@@ -289,8 +289,8 @@ jobs:
           fi
           echo "PASS: both Store Preview schema preconditions."
 
-          mapfile -t app_allowlist < <(printf '%s\\n' "$APP_MIGRATION_ALLOWLIST" | sed '/^[[:space:]]*$/d')
-          mapfile -t store_allowlist < <(printf '%s\\n' "$STORE_MIGRATION_ALLOWLIST" | sed '/^[[:space:]]*$/d')
+          mapfile -t app_allowlist < <(printf '%s\n' "$APP_MIGRATION_ALLOWLIST" | sed '/^[[:space:]]*$/d')
+          mapfile -t store_allowlist < <(printf '%s\n' "$STORE_MIGRATION_ALLOWLIST" | sed '/^[[:space:]]*$/d')
           test "${#app_allowlist[@]}" -eq 7
           test "${#store_allowlist[@]}" -eq 3
 
@@ -317,8 +317,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t app_allowlist < <(printf '%s\\n' "$APP_MIGRATION_ALLOWLIST" | sed '/^[[:space:]]*$/d')
-          mapfile -t store_allowlist < <(printf '%s\\n' "$STORE_MIGRATION_ALLOWLIST" | sed '/^[[:space:]]*$/d')
+          mapfile -t app_allowlist < <(printf '%s\n' "$APP_MIGRATION_ALLOWLIST" | sed '/^[[:space:]]*$/d')
+          mapfile -t store_allowlist < <(printf '%s\n' "$STORE_MIGRATION_ALLOWLIST" | sed '/^[[:space:]]*$/d')
           test "${#app_allowlist[@]}" -eq 7
           test "${#store_allowlist[@]}" -eq 3
 
