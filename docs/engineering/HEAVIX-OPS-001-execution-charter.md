@@ -1484,7 +1484,7 @@ All work in this log targets Integration only. `main` remains the release branch
 #### PR #340 — retained as the release vehicle; not merged or closed
 - PR: https://github.com/HEAVIXIR/z-ai-2/pull/340
 - Result: **OPEN / DRAFT retained intentionally**.
-- Its head is canonical Integration at the current reviewed head `c5a7d558da5b05cb46e51e2f3311a08c19dc6990`; comparison against Integration is identical (0 ahead, 0 behind, no changed files). GitHub currently reports the PR as not mergeable against `main` and it remains Draft.
+- Its head is the canonical Integration branch ref itself and advances with that branch; comparison against Integration is therefore identical (0 ahead, 0 behind, no changed files). GitHub currently reports the PR as not mergeable against `main` and it remains Draft.
 - Its base is `main`; the large PR diff is the accumulated Integration release delta. It is not a feature PR targeting Integration.
 - It remains the single Integration→Main review/validation vehicle. The Main-base PR is currently reported non-mergeable; no conflict auto-resolution or forced sync was attempted. Do not merge until the Main comparison is reconciled, capability inventory, exact-head CI, Preview acceptance, build/runtime artifact proof, data/migration gates and explicit owner release approval all pass.
 - A final disposition comment was posted. No retarget, merge, close, deployment, migration, seed, database write, secret transfer, DNS or Worker change was performed.
