@@ -1099,6 +1099,33 @@ describe('Phase Store-2C — Store Control Plane Contract Tests', () => {
       expect(receiveContent).toContain('from "@/lib/store-procurement-service"');
     });
 
+    it('serializes purchase-order submit, approve, receive and cancel on the parent row', () => {
+      const source = readService('src/lib/store-procurement-service.ts');
+      const ranges = [
+        ['submitPurchaseOrder', 'approvePurchaseOrder'],
+        ['approvePurchaseOrder', 'receivePurchaseOrderItem'],
+        ['receivePurchaseOrderItem', 'cancelPurchaseOrder'],
+        ['cancelPurchaseOrder', 'listPurchaseOrders'],
+      ] as const;
+      for (const [name, next] of ranges) {
+        const start = source.indexOf(`export async function ${name}(`);
+        const end = source.indexOf(`export async function ${next}(`, start);
+        expect(start).toBeGreaterThanOrEqual(0);
+        expect(end).toBeGreaterThan(start);
+        const implementation = source.slice(start, end);
+        expect(implementation).toContain('FOR UPDATE');
+        expect(implementation).toContain('"PurchaseOrder"');
+        expect(implementation).toContain('storeDb.$transaction(async (tx) =>');
+      }
+      const receiveStart = source.indexOf('export async function receivePurchaseOrderItem(');
+      const receiveEnd = source.indexOf('export async function cancelPurchaseOrder(', receiveStart);
+      const receive = source.slice(receiveStart, receiveEnd);
+      expect(receive).toContain('select: { purchaseOrderId: true }');
+      expect(receive).toContain('itemRef.purchaseOrderId');
+      expect(receive).toContain('tx.purchaseOrderItem.updateMany(');
+      expect(receive).toContain('enqueueAuditOutbox(tx');
+    });
+
     it('every service file imports storeDb and an explicit audit writer', () => {
       // Main-DB services may use logAudit; Store-DB services may use the
       // transactional outbox when the mutation and AuditOutbox share a DB.
