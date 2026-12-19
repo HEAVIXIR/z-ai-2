@@ -1383,7 +1383,7 @@ These PRs were intentionally not merged to `main`; their accepted content was co
 - Intended role: selectively preserve the device-specific attribute catalog from legacy #436, without importing its obsolete local-filesystem media stack.
 - Source Head after review correction: `65ed7016632b9f67a93ec223e8687014253fd861`.
 - A code review found a mismatch between the stated policy and implementation: the category-name fallback searched taxonomy levels `[2, 3, 1]`, which could attach specialized device fields to a broad level-1 parent. The implementation was corrected to search only levels 2 and 3, and a contract assertion was added to prevent regression.
-- Exact-head CI run `50462750912` was started after the correction. At the time this section was written, CI was still running; therefore #735 was not yet eligible for merge.
+- The first exact-head run `50462750912` was cancelled when the PR was marked ready for review. A fresh exact-head CI run `50463021022` is in progress; therefore #735 is not yet eligible for merge.
 - Safety contract: dry-run by default; exact App Preview environment/target/database identity guard; complete category resolution before writes; fail-closed on missing taxonomy coverage; additive-only creation of missing definitions/options/links; no overwrites or deletes; one transaction for explicit apply.
 - No dry-run or `--apply` was executed against any database. No seed, migration or database write has been performed.
 - Merge is permitted only after exact-head CI succeeds and the PR is confirmed mergeable against current Integration.
