@@ -8,6 +8,11 @@ if (!installDir) throw new Error("PLAYWRIGHT_INSTALL_DIR is required.");
 const { chromium } = require(path.join(installDir, "playwright"));
 const baseUrl = process.env.HEAVIX_PREVIEW_URL;
 if (!baseUrl) throw new Error("HEAVIX_PREVIEW_URL is required.");
+const testIdentifier = process.env.HEAVIX_E2E_IDENTIFIER?.trim();
+const testPassword = process.env.HEAVIX_E2E_PASSWORD;
+if (!testIdentifier || !testPassword) {
+  throw new Error("Authenticated Preview acceptance requires HEAVIX_E2E_IDENTIFIER and HEAVIX_E2E_PASSWORD GitHub Environment secrets.");
+}
 
 const preview = new URL(baseUrl);
 const stableHost = "heavix-preview.heavixir.workers.dev";
@@ -23,6 +28,26 @@ try {
   // Keep a 20s hard timeout for diagnostics, but enforce a 5s readiness budget.
   const step1Context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const step1Page = await step1Context.newPage();
+  const loginUrl = new URL("/login", baseUrl);
+  loginUrl.searchParams.set("redirect", "/listings/new?step=1");
+  const loginResponse = await step1Page.goto(loginUrl.toString(), { waitUntil: "domcontentloaded", timeout: 30000 });
+  if (!loginResponse || loginResponse.status() !== 200) {
+    throw new Error(`Preview login page did not render: HTTP ${loginResponse?.status() ?? "no response"}`);
+  }
+  await step1Page.locator('input[name="identifier"]').fill(testIdentifier);
+  await step1Page.locator('input[name="password"]').fill(testPassword);
+  await step1Page.getByRole("button", { name: "ورود" }).click();
+  await step1Page.waitForURL((url) =>
+    url.hostname === preview.hostname
+      && url.pathname === "/listings/new"
+      && url.searchParams.get("step") === "1",
+    { timeout: 30000 },
+  );
+  const authenticatedCookies = await step1Context.cookies(baseUrl);
+  if (!authenticatedCookies.some((cookie) => cookie.name === "heavix-user" && cookie.value.length > 0)) {
+    throw new Error("Preview login returned to the listing route without the canonical heavix-user session cookie.");
+  }
+
   const step1Errors = [];
   let transactionTypesApiStatus = null;
   step1Page.on("pageerror", (error) => step1Errors.push(error.message));
@@ -103,6 +128,7 @@ try {
     readyWithin5Seconds: true,
     browserErrors: step1Errors,
   };
+  // Preserve the authenticated session for the no-JavaScript Step 2 check.
   await step1Context.close();
 
   // Step 2 must retain native category links without JavaScript.
@@ -110,6 +136,7 @@ try {
     viewport: { width: 1440, height: 1000 },
     javaScriptEnabled: false,
   });
+  await context.addCookies(authenticatedCookies);
   const page = await context.newPage();
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {

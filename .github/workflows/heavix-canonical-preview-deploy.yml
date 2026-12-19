@@ -176,8 +176,24 @@ jobs:
             test "$job_conclusion" = "success" || { echo "::error::Required CI job '$required_job' concluded '${job_conclusion:-missing}'."; exit 1; }
           done
 
-          changed_files="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100")"
-          has_migrations="$(printf '%s' "$changed_files" | jq -r 'any(.[]; .filename | startswith("prisma/migrations/"))')"
+          changed_files_file="$RUNNER_TEMP/pr-changed-files.json"
+          printf '[]' > "$changed_files_file"
+          pagination_complete=false
+          for page in $(seq 1 30); do
+            page_json="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100&page=${page}")"
+            page_count="$(printf '%s' "$page_json" | jq 'length')"
+            jq -s '.[0] + .[1]' "$changed_files_file" <(printf '%s' "$page_json") > "$changed_files_file.tmp"
+            mv "$changed_files_file.tmp" "$changed_files_file"
+            if [ "$page_count" -lt 100 ]; then
+              pagination_complete=true
+              break
+            fi
+          done
+          test "$pagination_complete" = true || {
+            echo "::error::PR changed-file pagination exceeded 3,000 files or did not terminate; refusing incomplete migration detection."
+            exit 1
+          }
+          has_migrations="$(jq -r 'any(.[]; .filename | startswith("prisma/migrations/"))' "$changed_files_file")"
           echo "has_migrations=$has_migrations" >> "$GITHUB_OUTPUT"
           echo "Exact PR head and all required CI jobs passed. No migration is executed by this workflow."
 
@@ -305,10 +321,12 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/heavix-playwright" --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1
           "$RUNNER_TEMP/heavix-playwright/node_modules/.bin/playwright" install --with-deps chromium
 
-      - name: Run exact-commit listing wizard Preview acceptance
+      - name: Run authenticated exact-commit listing wizard Preview acceptance
         env:
           PLAYWRIGHT_INSTALL_DIR: ${{ runner.temp }}/heavix-playwright/node_modules
           HEAVIX_PREVIEW_URL: https://heavix-preview.heavixir.workers.dev
+          HEAVIX_E2E_IDENTIFIER: ${{ secrets.HEAVIX_E2E_IDENTIFIER }}
+          HEAVIX_E2E_PASSWORD: ${{ secrets.HEAVIX_E2E_PASSWORD }}
         run: node .github/scripts/listing-wizard-native-fallback.mjs
 
       - name: Upload listing wizard Preview acceptance report
