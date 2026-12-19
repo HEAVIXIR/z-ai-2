@@ -11,6 +11,7 @@ on:
       - "prisma/schema.prisma"
       - "prisma/store/migrations/**"
       - "prisma/store/schema.prisma"
+      - "tests/contract/preview-deploy-migration-gate.test.ts"
 
 permissions:
   contents: read
