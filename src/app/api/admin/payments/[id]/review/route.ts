@@ -64,8 +64,14 @@ export async function POST(req: Request, { params }: Args) {
 
     const now = new Date();
     await db.$transaction(async (tx) => {
+      const currentPlan = await tx.subscriptionPlan.findUnique({ where: { id: planId } });
+      const currentExpectedAmount = period === "YEARLY" ? currentPlan?.priceYearly : currentPlan?.priceMonthly;
+      if (!currentPlan?.active || currentPlan.currency !== "IRT" || currentPlan.code !== payment.planCode ||
+        payment.billingPeriod !== period || payment.currency !== "IRT" || currentExpectedAmount !== payment.amount) {
+        throw new Error("PAYMENT_REVIEW_PLAN_CONFLICT");
+      }
       const transitioned = await tx.payment.updateMany({
-        where: { id: payment.id, status: "PENDING", gateway: "MANUAL", receiptUrl: payment.receiptUrl, receiptSubmittedAt: payment.receiptSubmittedAt },
+        where: { id: payment.id, status: "PENDING", gateway: "MANUAL", type: "SUBSCRIPTION", amount: payment.amount, currency: "IRT", planCode: payment.planCode, billingPeriod: payment.billingPeriod, receiptUrl: payment.receiptUrl, receiptSubmittedAt: payment.receiptSubmittedAt },
         data: {
           status: decision === "APPROVE" ? "PAID" : "FAILED",
           paidAt: decision === "APPROVE" ? now : null,
@@ -78,7 +84,7 @@ export async function POST(req: Request, { params }: Args) {
 
       if (decision === "APPROVE") {
         const current = await tx.premiumSubscription.findUnique({ where: { userId: payment.userId } });
-        const canExtend = current?.status === "ACTIVE" && current.plan === plan.code &&
+        const canExtend = current?.status === "ACTIVE" && current.plan === currentPlan.code &&
           current.expiresAt !== null && current.expiresAt.getTime() > now.getTime();
         const startsAt = canExtend ? current!.expiresAt! : now;
         const anchorDay = canExtend ? current!.startedAt.getUTCDate() : now.getUTCDate();
@@ -86,16 +92,16 @@ export async function POST(req: Request, { params }: Args) {
         await tx.premiumSubscription.upsert({
           where: { userId: payment.userId },
           create: {
-            userId: payment.userId, plan: plan.code, status: "ACTIVE", startedAt: now, expiresAt,
-            featuredCredits: plan.featuredCredits, analyticsAccess: plan.analyticsAccess,
-            aiAssistantAccess: plan.aiAssistantAccess, priorityLeads: plan.priorityLeads,
-            companyPage: plan.companyPage, amount: payment.amount, paymentRef: payment.id,
+            userId: payment.userId, plan: currentPlan.code, status: "ACTIVE", startedAt: now, expiresAt,
+            featuredCredits: currentPlan.featuredCredits, analyticsAccess: currentPlan.analyticsAccess,
+            aiAssistantAccess: currentPlan.aiAssistantAccess, priorityLeads: currentPlan.priorityLeads,
+            companyPage: currentPlan.companyPage, amount: payment.amount, paymentRef: payment.id,
           },
           update: {
-            plan: plan.code, status: "ACTIVE", startedAt: canExtend ? current!.startedAt : now, expiresAt,
-            featuredCredits: plan.featuredCredits, analyticsAccess: plan.analyticsAccess,
-            aiAssistantAccess: plan.aiAssistantAccess, priorityLeads: plan.priorityLeads,
-            companyPage: plan.companyPage, amount: payment.amount, paymentRef: payment.id,
+            plan: currentPlan.code, status: "ACTIVE", startedAt: canExtend ? current!.startedAt : now, expiresAt,
+            featuredCredits: currentPlan.featuredCredits, analyticsAccess: currentPlan.analyticsAccess,
+            aiAssistantAccess: currentPlan.aiAssistantAccess, priorityLeads: currentPlan.priorityLeads,
+            companyPage: currentPlan.companyPage, amount: payment.amount, paymentRef: payment.id,
           },
         });
       }
@@ -112,7 +118,7 @@ export async function POST(req: Request, { params }: Args) {
     });
     return NextResponse.json({ ok: true, status: decision === "APPROVE" ? "PAID" : "FAILED" });
   } catch (error) {
-    if (error instanceof Error && error.message === "PAYMENT_REVIEW_CONFLICT") return NextResponse.json({ error: "این پرداخت هم‌زمان توسط کاربر دیگری بررسی شده است." }, { status: 409 });
+    if (error instanceof Error && ["PAYMENT_REVIEW_CONFLICT", "PAYMENT_REVIEW_PLAN_CONFLICT"].includes(error.message)) return NextResponse.json({ error: "اطلاعات پرداخت یا طرح در زمان بررسی تغییر کرده است؛ فهرست را تازه‌سازی کنید." }, { status: 409 });
     console.error("[admin-payment-review] failed", { message: error instanceof Error ? error.message : "unknown" });
     return NextResponse.json({ error: "بررسی پرداخت ناموفق بود." }, { status: 500 });
   }
