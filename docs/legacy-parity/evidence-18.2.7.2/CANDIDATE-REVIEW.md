@@ -71,6 +71,9 @@ The canonical decisions are in `DECISION-MATRIX.csv`. This document must match i
 | 26 | src/lib/ai-gateway-service.ts | 5874 | AI Gateway — bypasses policy/audit/auth | ADAPT |
 | 27 | src/lib/price-intelligence.ts | 10638 | Price intelligence — uses obsolete PriceRecord | ADAPT |
 
+| 28 | public/robots.txt | 160 | Static permissive crawler policy; not the canonical route-aware SEO/robots implementation | REJECT |
+| 29 | .zscripts/dev.pid | 5 | Generated process-ID artifact; environment-specific runtime state | REJECT |
+
 ## Summary
 
 - ADAPT: 23
