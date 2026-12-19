@@ -1672,3 +1672,20 @@ Artifact دقیق #740 (run `50312663024`, artifact `17234490361`) به‌صور
 - **#274 حفاظت مالی:** manual subscription creation از endpoint دستی بسته است؛ refund عمومی status-only غیرفعال است؛ مسیر verify به کنترل admin، state transition و شواهد وابسته است؛ amount سروری و واحد پول مشخص اعمال می‌شود.
 
 تست قراردادی جدید `tests/contract/payment-create-atomic-audit.test.ts` ایجاد intent، audit اتمیک، عدم ثبت idempotency/provider secret در audit snapshot و جدایی تماس بیرونی درگاه از transaction را پوشش می‌دهد. نتیجهٔ نهایی فقط پس از CI روی exact head اعلام می‌شود.
+
+
+### 31.14 تطبیق Store، موجودی، AI، Seed و SEO (2026-12-19)
+
+**Store payments (#230, #231, #730):** فایل‌های manual payment و gateway request/callback در candidate با نسخهٔ #730 تطبیق کامل دارند؛ هر سه blob اجرایی با head #730 یکسان‌اند. نسخه‌های قدیمی‌تر #230/#231 جایگزین شده‌اند، نه اینکه دوباره روی کد جدید اعمال شوند. مسیرهای manual و gateway از lock مشترک دفتر پرداخت، کنترل pending بین کانال‌ها، جلوگیری از overpayment و callback reconciliation استفاده می‌کنند. refund با PATCH ساده مجاز نیست.
+
+**Inventory (#232, #289, #732):** مسیرهای reserve/release در candidate با head #732 یکسان‌اند. سرویس inventory از الگوی قدیمی Part-only movement عبور کرده و حرکت بدون warehouse را با 409 می‌بندد؛ adjust/reserve/release بر قفل Part و Warehouse، کنترل compare-and-set، ledger movement و audit outbox متکی‌اند. آزمون‌های integration بازگشت موجودی و browser smoke از #289 در candidate موجودند؛ بخش‌های procurement قدیمی تنها در صورت نبود پوشش transactional فعلی باید port شوند.
+
+**AI safety (#265, #267):** route عامل فروش و route خلاصه‌سازی مقایسه در candidate نسخه‌های بعدی و متفاوت از blob اولیه دارند؛ تست PII redaction حفظ شده و سیاست AI شامل preflight بودجه، reservation، مالکیت session، cache محدود و audit/cost logging است. تست cache با TTL واقعی 15 دقیقه هم‌راستا شد؛ هیچ endpoint عمومی مجاز به دورزدن preflight نیست.
+
+**Seed safety (#400, #724, #436, #733, #734, #735):** محافظ Preview catalog seed و تست‌های آن در candidate حضور دارند؛ seedهای taxonomy و catalog از مسیرهای guard‌شده استفاده می‌کنند و اجرای seed در این مرحله انجام نشده است. #735 نسخهٔ ترجیحی device-specific seed است؛ #734 و #436 فقط پس از اثبات اینکه داده/گارد مفیدی جا نمانده، superseded علامت می‌خورند. تست taxonomy به‌جای فرض یک فلگ واحد، هر دو قرارداد مجاز «explicit --apply + Preview» و «approved target guard» را بررسی می‌کند.
+
+**Listing/attributes/media (#733):** shared attribute validator در candidate با منبع #733 یکسان است؛ helper تغییر تصاویر نسخهٔ تکامل‌یافته دارد و تست‌ها اکنون helper مرکزی را mock می‌کنند، نه اینکه به پیاده‌سازی قدیمی مستقیم Prisma وابسته باشند. B2 cleanup پیش از حذف رکورد انجام می‌شود و در خطا manifest حفظ می‌شود.
+
+**SEO (#216, #736) و PageBuilder (#195, #727):** sitemap، canonical metadata و public widgets در candidate حضور دارند؛ #727 و #739 پیش‌تر در candidate reconciled شده‌اند. نسخه‌های قدیمی هم‌پوشان تا تأیید exact-head CI باز می‌مانند.
+
+این بخش فقط disposition تطبیقی و شواهد کد را ثبت می‌کند. هنوز هیچ PR قدیمی بسته نشده و هیچ قابلیت مبهمی با عنوان «superseded» بدون بررسی نهایی حذف نمی‌شود.
