@@ -17,8 +17,11 @@ type Plan = {
   popular: boolean;
 };
 
-const money = (value: string | null) =>
-  value === null ? "—" : `${Number(value).toLocaleString("fa-IR")} تومان`;
+const money = (value: string | null) => {
+  if (value === null) return "—";
+  try { return `${BigInt(value).toLocaleString("fa-IR")} تومان`; }
+  catch { return "—"; }
+}
 
 export default function AccountSubscriptionPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
