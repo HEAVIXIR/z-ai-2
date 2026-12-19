@@ -1528,3 +1528,32 @@ All work in this log targets Integration only. `main` remains the release branch
 - #726, #728 and #740 merged only to canonical Integration. #188 closed without merge. #340 remains OPEN/DRAFT as the Main release vehicle.
 - No merge to `main`; no secret transfer, B2 archive dispatch/upload, DB connection/dump/restore, migration, seed, Production action, DNS or Worker change was performed.
 - The archive architecture remains blocked until a genuine least-privilege export design, durable DB identity proof, bounded retention/key-custody controls and restore rehearsal are independently reviewed and approved.
+
+
+### 29.11 PRs #724 and #732 — seed safety and warehouse reservation APIs (2026-12-19)
+
+#### Canonical Integration / PR #340 reaffirmation
+- Reaffirmed in PR #340 conversation that `integration/preview-readiness-workerd-2026-11-15` is the sole canonical Integration baseline and capability-consolidation destination.
+- PR #340 remains **OPEN / DRAFT**, based on `main` and headed by the canonical Integration branch. It is the sole Integration→Main release/validation vehicle and must remain open until all other PRs are resolved. It must not be merged, closed, retargeted, or used to sync Main ahead of the remaining PR inventory closure and release gates.
+- No Main merge, deployment, database operation, migration, seed, DNS, secret, or Cloudflare Worker change was authorized by this reaffirmation.
+
+#### PR #724 — merged by squash into Integration
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/724
+- Source head: `bcefb46ac299b89fbb49d04e86de6a196e260b1f`; merge commit: `a6b83bcf1cee7b19612dd62e926fa442117eb774`.
+- Pre-merge compare against Integration: 8 commits ahead / 31 behind; six changed paths, all limited to catalog seed safety and tests. The divergent branch was not merged wholesale.
+- Exact source-head CI run [50179366274](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50179366274): Verify, Phase Tests, Transaction Audit, TLS Proof, Docker Build Proof, Cloudflare Compatibility and Workerd Runtime Smoke succeeded. Preview paired-migration diagnostics and Legacy archive inventory were skipped.
+- Consolidated a fail-closed Preview seed guard requiring `--apply`, exact `HEAVIX_ENV=preview`, per-script explicit approval and exact App Preview database identity. Removed inferred Listing→Product assignment, unsupported verification assertions, inferred compatibility/FITS writes and first-user ADMIN assignment.
+- No seed, migration, database query/write, Preview/Production deployment, secret change or Main change was performed. The guard is code-only; it does not authorize executing seeds.
+- Final disposition comment posted in PR conversation.
+
+#### PR #732 — merged by squash into Integration
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/732
+- Source head: `51914bdb3b577169a1840a65673472f43688fa09`; merge commit / resulting Integration head at merge: `670d97e6fa9f8373aa78a810fdd0a66c025b0636`.
+- Pre-merge compare against Integration: 3 commits ahead / 31 behind; three changed paths, limited to reserve/release route handlers and route security tests. GitHub confirmed mergeability before merge.
+- Exact source-head CI run [50189659082](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50189659082): Verify, Phase Tests, Transaction Audit, TLS Proof, Docker Build Proof, Cloudflare Compatibility and Workerd Runtime Smoke succeeded. Preview paired-migration diagnostics and Legacy archive inventory were skipped.
+- Added authenticated, `inventory.manage`-protected, CSRF-checked, bounded/allowlisted warehouse reservation and release endpoints delegating to Integration's existing warehouse-aware inventory service and transaction/locking model. No legacy service replacement or schema change.
+- No inventory mutation, database query/write, migration, seed, Preview/Production deployment, secret change or Main change was performed. Final disposition comment posted in PR conversation.
+
+#### Post-merge validation status and scope
+- At the time of this record, Integration head is `670d97e6fa9f8373aa78a810fdd0a66c025b0636`. The push-triggered CI run [50467542559](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50467542559) and OpenNext runtime integration proof [50467542555](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50467542555) were pending when checked; do not mark post-merge validation complete until both results are inspected.
+- PR #340 remains OPEN / DRAFT. No Main merge, Preview/Production deployment, Cloudflare build, database operation, migration, seed, inventory mutation, secret or DNS change was performed.
