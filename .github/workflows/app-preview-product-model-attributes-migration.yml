@@ -46,6 +46,20 @@ jobs:
       BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
       DISPATCH_TARGET: ${{ inputs.target }}
       DISPATCH_CONFIRM: ${{ inputs.confirm }}
+      # Only these reviewed migrations may be presented to Prisma migrate deploy.
+      # Other repository migrations are deliberately quarantined during deployment.
+      APP_MIGRATION_ALLOWLIST: |
+        20261025081255_init_postgresql_baseline
+        20261025193000_add_auditlog_idempotency_key
+        20261112160000_add_selectable_hero_templates
+        20261114150000_product_model_attributes
+        20261116120000_industrial_marketplace_identity_core
+        20261116130000_company_invitations
+        20261118152000_link_listing_service_rfq
+      STORE_MIGRATION_ALLOWLIST: |
+        0001_init_store_baseline
+        0002_add_audit_outbox
+        0003_purchase_order_submitter
 
     steps:
       - name: Checkout exact selected commit
@@ -258,12 +272,15 @@ jobs:
           fi
           echo "PASS: Store Preview has no unfinished migrations."
 
-          run_query "App schema preconditions" "$DATABASE_URL" "SELECT (to_regclass('public.\"HeroConfig\"') IS NOT NULL)::text || '|' || ((EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='HeroConfig' AND column_name='activeTemplate') AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='HeroConfig' AND column_name='cinematicConfig')))::text || '|' || (to_regclass('public.\"ProductModelAttribute\"') IS NOT NULL)::text || '|' || (to_regclass('public.\"ProductModel\"') IS NOT NULL)::text || '|' || (to_regclass('public.\"Category\"') IS NOT NULL)::text || '|' || (to_regclass('public.\"AttributeDefinition\"') IS NOT NULL)::text || '|' || (to_regclass('public.\"Company\"') IS NOT NULL)::text || '|' || (NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Company' AND column_name='businessType'))::text || '|' || (to_regclass('public.\"User\"') IS NOT NULL)::text || '|' || (to_regclass('public.\"UserCommercialPersona\"') IS NULL)::text || '|' || (to_regclass('public.\"CompanyMembership\"') IS NULL)::text || '|' || (to_regclass('public.\"CompanyInvitation\"') IS NULL)::text || (to_regclass('public.\"ServiceType\"') IS NOT NULL)::text || (to_regclass('public.\"RFQ\"') IS NOT NULL)::text || (NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name='serviceTypeId'))::text || (NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='RFQ' AND column_name='listingId'))::text"
+          # concat_ws emits exactly one delimiter between each of the 16 non-NULL booleans.
+          # Keeping each predicate as a separate argument prevents accidental token concatenation.
+          run_query "App schema preconditions" "$DATABASE_URL" "SELECT concat_ws('|', (to_regclass('public.\\\"HeroConfig\\\"') IS NOT NULL)::text, ((EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='HeroConfig' AND column_name='activeTemplate') AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='HeroConfig' AND column_name='cinematicConfig')))::text, (to_regclass('public.\\\"ProductModelAttribute\\\"') IS NOT NULL)::text, (to_regclass('public.\\\"ProductModel\\\"') IS NOT NULL)::text, (to_regclass('public.\\\"Category\\\"') IS NOT NULL)::text, (to_regclass('public.\\\"AttributeDefinition\\\"') IS NOT NULL)::text, (to_regclass('public.\\\"Company\\\"') IS NOT NULL)::text, (NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Company' AND column_name='businessType'))::text, (to_regclass('public.\\\"User\\\"') IS NOT NULL)::text, (to_regclass('public.\\\"UserCommercialPersona\\\"') IS NULL)::text, (to_regclass('public.\\\"CompanyMembership\\\"') IS NULL)::text, (to_regclass('public.\\\"CompanyInvitation\\\"') IS NULL)::text, (to_regclass('public.\\\"ServiceType\\\"') IS NOT NULL)::text, (to_regclass('public.\\\"RFQ\\\"') IS NOT NULL)::text, (NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name='serviceTypeId'))::text, (NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='RFQ' AND column_name='listingId'))::text)"
           if [[ "$QUERY_RESULT" != "true|true|true|true|true|true|true|true|true|true|true|true|true|true|true|true" ]]; then
             echo "FAIL: App Preview schema preconditions do not match the reviewed migration starting state; schema details redacted."
             exit 1
           fi
-          echo "PASS: all 16 App Preview schema preconditions."
+          test "$(awk -F'|' '{print NF}' <<<"$QUERY_RESULT")" -eq 16
+          echo "PASS: all 16 independently delimited App Preview schema preconditions."
 
           run_query "Store schema preconditions" "$STORE_DATABASE_URL" "SELECT (to_regclass('public.\"PurchaseOrder\"') IS NOT NULL)::text || '|' || (NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='PurchaseOrder' AND column_name='submittedBy'))::text"
           if [[ "$QUERY_RESULT" != "true|true" ]]; then
@@ -272,25 +289,91 @@ jobs:
           fi
           echo "PASS: both Store Preview schema preconditions."
 
-          app_inventory="$(find prisma/migrations -mindepth 2 -maxdepth 2 -name migration.sql -type f | wc -l | tr -d ' ')"
-          store_inventory="$(find prisma/store/migrations -mindepth 2 -maxdepth 2 -name migration.sql -type f | wc -l | tr -d ' ')"
-          if [[ "$app_inventory" != "7" ]]; then
-            echo "FAIL: App repository migration inventory does not contain the seven reviewed migrations."
-            exit 1
-          fi
-          echo "PASS: App repository migration inventory contains seven migrations."
-          if [[ "$store_inventory" != "3" ]]; then
-            echo "FAIL: Store repository migration inventory does not contain the three reviewed migrations."
-            exit 1
-          fi
-          echo "PASS: Store repository migration inventory contains three migrations."
+          mapfile -t app_allowlist < <(printf '%s\\n' "$APP_MIGRATION_ALLOWLIST" | sed '/^[[:space:]]*$/d')
+          mapfile -t store_allowlist < <(printf '%s\\n' "$STORE_MIGRATION_ALLOWLIST" | sed '/^[[:space:]]*$/d')
+          test "${#app_allowlist[@]}" -eq 7
+          test "${#store_allowlist[@]}" -eq 3
+
+          validate_allowlist() {
+            local label="$1" directory="$2"
+            shift 2
+            local name
+            for name in "$@"; do
+              [[ "$name" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "FAIL: $label allowlist contains an invalid migration identifier."; return 1; }
+              test -s "$directory/$name/migration.sql" || { echo "FAIL: approved $label migration is missing its migration.sql: $name"; return 1; }
+            done
+          }
+          validate_allowlist App prisma/migrations "${app_allowlist[@]}"
+          validate_allowlist Store prisma/store/migrations "${store_allowlist[@]}"
+
+          app_inventory="$(find prisma/migrations -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
+          store_inventory="$(find prisma/store/migrations -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
+          (( app_inventory >= ${#app_allowlist[@]} ))
+          (( store_inventory >= ${#store_allowlist[@]} ))
+          echo "PASS: explicit App allowlist (${#app_allowlist[@]} of $app_inventory repository migrations) and Store allowlist (${#store_allowlist[@]} of $store_inventory repository migrations) validated."
           echo "PASS: every Preview identity, migration-history, unfinished-migration, schema-precondition and repository-inventory gate."
           
-      - name: Apply reviewed additive Main migrations
-        run: bunx prisma migrate deploy --schema=prisma/schema.prisma
+      - name: Apply only the explicit reviewed App and Store migration allowlists
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t app_allowlist < <(printf '%s\\n' "$APP_MIGRATION_ALLOWLIST" | sed '/^[[:space:]]*$/d')
+          mapfile -t store_allowlist < <(printf '%s\\n' "$STORE_MIGRATION_ALLOWLIST" | sed '/^[[:space:]]*$/d')
+          test "${#app_allowlist[@]}" -eq 7
+          test "${#store_allowlist[@]}" -eq 3
 
-      - name: Apply reviewed additive Store migrations
-        run: bunx prisma migrate deploy --schema=prisma/store/schema.prisma
+          app_dir="prisma/migrations"
+          store_dir="prisma/store/migrations"
+          app_quarantine="$RUNNER_TEMP/heavix-app-migrations-excluded"
+          store_quarantine="$RUNNER_TEMP/heavix-store-migrations-excluded"
+          mkdir -p "$app_quarantine" "$store_quarantine"
+
+          restore_excluded_migrations() {
+            local item
+            for item in "$app_quarantine"/*; do
+              [[ -e "$item" ]] && mv -- "$item" "$app_dir/"
+            done
+            for item in "$store_quarantine"/*; do
+              [[ -e "$item" ]] && mv -- "$item" "$store_dir/"
+            done
+          }
+          trap restore_excluded_migrations EXIT
+
+          stage_allowlist_only() {
+            local source_dir="$1" quarantine_dir="$2"
+            shift 2
+            declare -A approved=()
+            local name item staged
+            for name in "$@"; do
+              approved["$name"]=1
+              test -s "$source_dir/$name/migration.sql"
+            done
+            for item in "$source_dir"/*; do
+              [[ -d "$item" ]] || continue
+              name="${item##*/}"
+              if [[ -z "${approved[$name]:-}" ]]; then
+                mv -- "$item" "$quarantine_dir/$name"
+              fi
+            done
+            staged="$(find "$source_dir" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')"
+            if [[ "$staged" -ne "$#" ]]; then
+              echo "FAIL: staged migration directory count does not equal the explicit allowlist size."
+              return 1
+            fi
+            echo "PASS: staged exactly $staged allowlisted migrations from $source_dir; all other migration directories are excluded."
+          }
+
+          stage_allowlist_only "$app_dir" "$app_quarantine" "${app_allowlist[@]}"
+          stage_allowlist_only "$store_dir" "$store_quarantine" "${store_allowlist[@]}"
+
+          # Prisma can only discover the approved migration directories while deploy runs.
+          # The EXIT trap restores every excluded directory even if either deploy fails.
+          bunx prisma migrate deploy --schema=prisma/schema.prisma
+          bunx prisma migrate deploy --schema=prisma/store/schema.prisma
+
+          restore_excluded_migrations
+          trap - EXIT
+          echo "PASS: App and Store deploy commands ran with only their exact reviewed migration allowlists visible."
 
       - name: Verify exact final migration histories and resulting schema
         shell: bash
