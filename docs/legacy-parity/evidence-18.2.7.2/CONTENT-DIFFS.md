@@ -2555,3 +2555,25 @@ Old lines: 227, Current lines: 227, Diff lines: 83
 
 ```
 
+
+
+## Interpretation and disposition of the 10 sampled changed files
+
+A textual diff is not proof that the legacy version is functionally superior or that a capability was lost. The following dispositions distinguish intentional architectural replacement from behavior that still requires a focused contract test.
+
+| File | Interpretation of the change | Disposition |
+|---|---|---|
+| `prisma/schema.prisma` | Current datasource provider is PostgreSQL. `PriceRecord` was replaced by the current `PriceObservation` / `PriceEstimate` model family; newer marketplace, audit and page-builder models are additive. The current schema comment saying “SQLite development schema” conflicts with the actual datasource provider and is stale documentation, not evidence of a SQLite runtime. | Intentional schema evolution; fix the stale comment separately. Do not restore `PriceRecord`. |
+| `src/lib/db.ts` | The compared files are identical (84 lines). | No behavior change evidenced; no migration required. |
+| `src/lib/store-db.ts` | The Store Prisma schema path moved to `prisma/store/schema.prisma`, consistent with a separate Store PostgreSQL client. | Intentional Main/Store separation; preserve the current path. |
+| `src/lib/audit.ts` | The former implementation is now a backward-compatible re-export of the canonical Admin audit implementation. | Intentional centralization; validate call-site compatibility, do not restore a parallel audit writer. |
+| `src/lib/admin-guard.ts` | The legacy AdminSession-cookie bypass was removed; authorization now resolves through user session and RBAC/permissions. | Intentional security hardening. The removed legacy-cookie behavior is not a capability to reintroduce. |
+| `src/lib/auth.ts` | Authentication/session logic was consolidated around the current user-session contract. | Treat as intentional architectural replacement; any alleged lost flow must be demonstrated by a route-level regression test, not inferred from line count. |
+| `src/lib/price-engine.ts` | The current engine uses the canonical observation/estimate domain rather than the obsolete `PriceRecord` path. | Intentional domain replacement. Extract only a demonstrably missing algorithm after comparison with the current engine; do not port the legacy service. |
+| `src/lib/rbac.ts` | Permission resolution moved to the canonical authorization package; compatibility shims remain, and the legacy `User.role` fallback was removed. | Intentional RBAC hardening. Do not restore the legacy role fallback. |
+| `scripts/backup.sh` | SQLite file-copy backup was replaced by paired Main + Store PostgreSQL dumps, temporary staging, non-empty checks and checksums before publication. | Intentional database-platform replacement. This script diff does not prove remote B2 encryption, retention, key recovery or restore; those remain separate operational gates. |
+| `prisma/seed-rbac.ts` | The seed now imports canonical permission and role-permission definitions rather than maintaining an independent legacy matrix. | Intentional source-of-truth consolidation. Do not execute the seed as part of this audit; review its write effects separately before any environment use. |
+
+### Schema chronology note
+
+The schema diff contains a stale comment in the current file that refers to SQLite development, while the actual current `datasource db` declaration says `provider = "postgresql"`. The provider declaration and pinned schema contents are authoritative for this comparison. The comment should be corrected in a separate narrowly scoped code change; it must not be used to claim that the current application is running SQLite.
