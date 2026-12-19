@@ -11,7 +11,7 @@ describe("customer-facing subscription purchase path", () => {
   const callback = read("src/app/api/payments/gateway/callback/route.ts");
 
   it("publishes active plan data and the exact monthly quota fields", () => {
-    expect(page).toContain('where: { active: true }');
+    expect(page).toContain('where: { active: true, currency: "IRT" }');
     expect(page).toContain("monthlyOrdinaryListings: true");
     expect(page).toContain("featuredCredits: true");
     expect(page).toContain("priceMonthly: plan.priceMonthly.toString()");
@@ -32,14 +32,16 @@ describe("customer-facing subscription purchase path", () => {
     expect(client).toContain('fetch("/api/payments/create"');
     expect(client).toContain('"Idempotency-Key": crypto.randomUUID()');
     expect(client).toContain("planCode: plan.code, billingPeriod: period");
-    expect(checkout).toContain("db.subscriptionPlan.findFirst({ where: { code: planCode, active: true } })");
+    expect(checkout).toContain('db.subscriptionPlan.findFirst({ where: { code: planCode, active: true, currency: "IRT" } })');
     expect(checkout).toContain('type: "SUBSCRIPTION"');
     expect(checkout).toContain("amount,");
     expect(checkout).toContain("idempotencyKey,");
   });
 
   it("grants the purchased plan's configured featured credits only after verified payment", () => {
-    expect(callback).toContain("const verified = await verifyPayment({ authority, status, amount });");
+    expect(callback).toContain('verifyPayment({ authority, status, amount, currency: "IRT" })');
+    expect(callback).toContain("payment.amount !== expectedAmount");
+    expect(callback).toContain('payment.currency !== "IRT"');
     expect(callback).toContain("featuredCredits: plan.featuredCredits");
     expect(callback).toContain("analyticsAccess: plan.analyticsAccess");
     expect(callback).toContain("priorityLeads: plan.priorityLeads");
