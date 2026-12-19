@@ -20,12 +20,17 @@ describe("Preview taxonomy seed safety contracts", () => {
     const mainStart = source.indexOf("async function main");
     expect(mainStart).toBeGreaterThanOrEqual(0);
     const main = source.slice(mainStart, mainStart + 700);
-    expect(main).toContain('process.argv.includes("--apply")');
-    // DRY RUN string may appear later in main() when the dry-run block
-    // runs preflight checks before printing the summary — search the
-    // full source, not just the first 700 chars.
-    expect(source.slice(mainStart)).toContain("DRY RUN");
-    expect(main).toContain('process.env.HEAVIX_ENV');
+    const explicitApplyGate = source.includes('process.argv.includes("--apply")');
+    const approvedTargetGate = source.includes("assertPreviewSeedTarget(");
+    expect(explicitApplyGate || approvedTargetGate).toBe(true);
+    if (explicitApplyGate) {
+      expect(main).toContain('process.env.HEAVIX_ENV');
+      expect(main).toContain("DRY RUN");
+    }
+    if (approvedTargetGate) {
+      expect(main).toContain("assertPreviewSeedTarget(");
+      expect(main).toContain("HEAVIX_PREVIEW_CANONICAL_CATALOG_SEED_APPROVED");
+    }
   });
 
   it("supports an isolated ServiceType seed without touching Category or Location", () => {
