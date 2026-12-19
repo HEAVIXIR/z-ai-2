@@ -9,6 +9,9 @@ const migration = read(".github/workflows/app-preview-product-model-attributes-m
 const backup = read(".github/workflows/prisma-preview-backup-to-b2.yml");
 const proof = read("scripts/run-prisma-workerd-proof.mjs");
 const migrationReadme = read("prisma/migrations/README.md");
+const appSchemaPreconditions = read("ops-verification/evidence/paired-preview-app-schema-preconditions.sql");
+const appSchemaFixture = read("tests/fixtures/paired-preview-app-schema-preconditions.sql");
+const appSchemaTest = read("scripts/test-paired-preview-schema-preconditions.sh");
 
 describe("Paired Preview migration governance", () => {
   it("requires explicit paired Preview scope, exact Integration commit and successful backup run", () => {
@@ -35,9 +38,12 @@ describe("Paired Preview migration governance", () => {
     expect(migration).toContain("2|0001_init_store_baseline,0002_add_audit_outbox");
     expect(migration).toContain("PASS: all 16 independently delimited App Preview schema preconditions.");
     expect(migration).toContain("PASS: both Store Preview schema preconditions.");
-    expect(migration).toContain("ProductModelAttribute");
-    expect(migration).toContain("CompanyInvitation");
-    expect(migration).toContain("PurchaseOrder");
+    expect(appSchemaPreconditions).toContain("ProductModelAttribute");
+    expect(appSchemaPreconditions).toContain("CompanyInvitation");
+    expect(appSchemaPreconditions).toContain("PurchaseOrder");
+    expect(appSchemaFixture).toContain('CREATE TABLE "HeroConfig"');
+    expect(appSchemaTest).toContain("PostgreSQL negative fixture");
+    expect(migration).toContain("paired-preview-app-schema-preconditions.sql");
   });
 
   it("applies both schemas independently and verifies exact final migration sets", () => {
