@@ -31,13 +31,15 @@ Choose one representation for plan prices, payment ledger amounts, UI labels, ga
 | Toman canonical | Persist/display Toman | Convert only at gateway adapter boundary; preserve provider-submitted unit/value for reconciliation where required |
 
 Decision record:
-- Canonical unit: **PENDING**
-- Admin input unit and label: **PENDING**
-- Public display unit and label: **PENDING**
-- Gateway conversion contract: **PENDING**
-- Historical Payment-row interpretation/reconciliation: **PENDING**
+- Canonical plan and payment-ledger unit: **TOMAN (IRT)** — approved by product owner on 2026-12-17.
+- Admin input unit and label: **TOMAN (تومان)**.
+- Public display unit and label: **TOMAN (تومان)**; numeric formatting uses locale grouping consistently.
+- Gateway request/verification unit: **RIAL (IRR)**. Convert the Toman ledger amount to Rial exactly once at the provider adapter boundary using ×10.
+- Historical Payment-row interpretation/reconciliation: **PENDING**. Do not rewrite old rows or infer their unit from the legacy currency column; reconcile from payment/provider evidence before granting entitlements.
 
-No automatic 10× conversion is permitted until historical-row semantics and the canonical choice are approved. Reject ambiguous or mixed-unit writes.
+Implementation note (2026-12-17): the Zarinpal adapter treats `IRT` inputs as Toman and converts them to `IRR` ×10 for provider request and verification. Payment rows continue to store the Toman amount and `IRT`. The Production subscription-checkout gate remains disabled unless the explicit `HEAVIX_SUBSCRIPTION_CHECKOUT_PRODUCTION=true` release flag is set; Preview/local/staging use the mock-only adapter. D2–D5 and historical-row reconciliation remain release blockers.
+
+No automatic 10× conversion is permitted for historical rows with ambiguous semantics. New rows explicitly marked IRT are Toman ledger values and are converted only at the gateway boundary. Reject ambiguous or mixed-unit writes.
 
 ## 3. D2 — Immutable purchase snapshot
 
