@@ -8,6 +8,7 @@ import { SUBSCRIPTION_CHECKOUT_DISABLED_MESSAGE, SUBSCRIPTION_CHECKOUT_ENABLED }
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+const MAX_REVIEW_BODY_BYTES = 8 * 1024;
 type Args = { params: Promise<{ id: string }> };
 
 /** Review a seller-submitted card-transfer receipt; listing moderation remains separate. */
@@ -17,8 +18,18 @@ export async function POST(req: Request, { params }: Args) {
   if (!(await hasPermission(admin.id, "payment.manage"))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!checkCsrf(req)) return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
   try {
+    if (!req.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
+      return NextResponse.json({ error: "Content-Type must be application/json" }, { status: 415 });
+    }
+    const rawBody = await req.text();
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_REVIEW_BODY_BYTES) {
+      return NextResponse.json({ error: "Request body too large" }, { status: 413 });
+    }
+    let body: unknown;
+    try { body = JSON.parse(rawBody); } catch {
+      return NextResponse.json({ error: "Invalid JSON request" }, { status: 400 });
+    }
     const { id } = await params;
-    const body: unknown = await req.json();
     if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
     const input = body as Record<string, unknown>;
     if (Object.keys(input).some((k) => !["decision", "reason"].includes(k))) return NextResponse.json({ error: "Unknown field" }, { status: 400 });
@@ -33,8 +44,8 @@ export async function POST(req: Request, { params }: Args) {
     }
 
     const payment = await db.payment.findUnique({ where: { id } });
-    if (!payment || payment.type !== "SUBSCRIPTION" || payment.gateway !== "MANUAL" || !payment.listingId) {
-      return NextResponse.json({ error: "پرداخت کارت‌به‌کارت آگهی یافت نشد." }, { status: 404 });
+    if (!payment || payment.type !== "SUBSCRIPTION" || payment.gateway !== "MANUAL") {
+      return NextResponse.json({ error: "پرداخت کارت‌به‌کارت یافت نشد." }, { status: 404 });
     }
     if (payment.status !== "PENDING" || !payment.receiptUrl || !payment.receiptSubmittedAt) {
       return NextResponse.json({ error: "پرداخت هنوز رسید قابل بررسی ندارد یا قبلاً بررسی شده است." }, { status: 409 });
@@ -44,14 +55,17 @@ export async function POST(req: Request, { params }: Args) {
       return NextResponse.json({ error: "اطلاعات طرح پرداخت معتبر نیست." }, { status: 422 });
     }
     const plan = await db.subscriptionPlan.findUnique({ where: { id: planId } });
-    if (!plan || payment.planCode !== plan.code || payment.billingPeriod !== period) {
-      return NextResponse.json({ error: "طرح یا دوره پرداخت با درخواست ثبت‌شده مطابقت ندارد." }, { status: 409 });
+    const expectedAmount = period === "YEARLY" ? plan?.priceYearly : plan?.priceMonthly;
+    if (!plan?.active || plan.currency !== "IRT" || payment.planCode !== plan.code ||
+      payment.billingPeriod !== period || payment.currency !== "IRT" || expectedAmount === null ||
+      expectedAmount === undefined || expectedAmount <= 0n || payment.amount !== expectedAmount) {
+      return NextResponse.json({ error: "طرح، مبلغ یا ارز پرداخت با درخواست ثبت‌شده مطابقت ندارد." }, { status: 409 });
     }
 
     const now = new Date();
     await db.$transaction(async (tx) => {
       const transitioned = await tx.payment.updateMany({
-        where: { id: payment.id, status: "PENDING", gateway: "MANUAL", receiptUrl: payment.receiptUrl },
+        where: { id: payment.id, status: "PENDING", gateway: "MANUAL", receiptUrl: payment.receiptUrl, receiptSubmittedAt: payment.receiptSubmittedAt },
         data: {
           status: decision === "APPROVE" ? "PAID" : "FAILED",
           paidAt: decision === "APPROVE" ? now : null,
