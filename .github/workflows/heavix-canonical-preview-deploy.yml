@@ -266,10 +266,48 @@ jobs:
           inspect_history App "$DATABASE_URL"
           inspect_history Store "$STORE_DATABASE_URL"
 
-          echo "### App Preview schema parity (read-only)"
-          bunx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
-          echo "### Store Preview schema parity (read-only)"
-          bunx prisma migrate diff --from-url "$STORE_DATABASE_URL" --to-schema-datamodel prisma/store/schema.prisma --exit-code
+          report_migration_ledger() {
+            local label="$1" url="$2" migrations_dir="$3" db_names migration
+            echo "### $label migration ledger vs repository"
+            db_names="$(psql "$url" -XAtq -v ON_ERROR_STOP=1 -c "SELECT migration_name FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name")"
+            while IFS= read -r migration; do
+              [[ -n "$migration" ]] || continue
+              if ! grep -Fxq "$migration" <<< "$db_names"; then
+                echo "PENDING IN DATABASE: $migration"
+              fi
+            done < <(find "$migrations_dir" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
+            while IFS= read -r migration; do
+              [[ -n "$migration" ]] || continue
+              if [[ ! -d "$migrations_dir/$migration" ]]; then
+                echo "DATABASE-ONLY MIGRATION: $migration"
+              fi
+            done <<< "$db_names"
+          }
+
+          diagnostic_failed=0
+          run_schema_diff() {
+            local label="$1" url="$2" schema="$3" output status
+            echo "### $label schema parity (read-only)"
+            set +e
+            output="$(bunx prisma migrate diff --from-url "$url" --to-schema-datamodel "$schema" --exit-code 2>&1)"
+            status=$?
+            set -e
+            printf '%s\n' "$output"
+            if (( status != 0 )); then
+              echo "::error::$label schema parity failed (Prisma exit $status)."
+              diagnostic_failed=1
+            fi
+          }
+
+          report_migration_ledger App "$DATABASE_URL" prisma/migrations
+          report_migration_ledger Store "$STORE_DATABASE_URL" prisma/store/migrations
+          run_schema_diff App "$DATABASE_URL" prisma/schema.prisma
+          run_schema_diff Store "$STORE_DATABASE_URL" prisma/store/schema.prisma
+
+          if (( diagnostic_failed != 0 )); then
+            echo "::error::Paired Preview diagnostics found schema drift or a command error. No database changes were made."
+            exit 1
+          fi
           echo "PASS: paired Preview DB diagnostics completed. No DDL, DML, Prisma migration, seed, or Production connection was invoked."
 
       - name: Build OpenNext Worker
