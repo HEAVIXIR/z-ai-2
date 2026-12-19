@@ -108,6 +108,31 @@ SELECT
   count(*) FILTER (WHERE "quotaType" = 'FEATURED') AS featured_rows,
   count(*) FILTER (WHERE "listingId" IS NULL) AS rows_without_listing_link
 FROM "ListingQuotaUsage";
+
+SELECT
+  count(*) AS current_month_ordinary_listings_missing_usage
+FROM "Listing" listing
+WHERE listing."sellerId" IS NOT NULL
+  AND listing."featured" = FALSE
+  AND listing."createdAt" >= date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+  AND listing."createdAt" < (
+    date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+    + INTERVAL '1 month'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM "ListingQuotaUsage" usage
+    WHERE usage."listingId" = listing."id"
+  );
+
+SELECT
+  "listingId",
+  count(*) AS usage_rows_for_listing
+FROM "ListingQuotaUsage"
+WHERE "listingId" IS NOT NULL
+GROUP BY "listingId"
+HAVING count(*) > 1
+ORDER BY usage_rows_for_listing DESC
+LIMIT 25;
 \else
 \echo 'ListingQuotaUsage table absent; quota usage data cannot exist.'
 \endif
