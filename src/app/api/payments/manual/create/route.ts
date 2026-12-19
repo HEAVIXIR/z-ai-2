@@ -27,18 +27,19 @@ export async function POST(req: Request) {
     const planCode = typeof input.planCode === "string" ? input.planCode.trim().toUpperCase() : "";
     const period = typeof input.billingPeriod === "string" ? input.billingPeriod.toUpperCase() : "";
     const idempotencyKey = req.headers.get("Idempotency-Key")?.trim() ?? "";
-    if (!listingId || listingId.length > 128 || !/^[A-Z0-9_-]{2,40}$/.test(planCode) ||
+    if ((input.listingId !== undefined && (typeof input.listingId !== "string" || !listingId || listingId.length > 128)) ||
+      !/^[A-Z0-9_-]{2,40}$/.test(planCode) ||
       !["MONTHLY", "YEARLY"].includes(period) || idempotencyKey.length < 16 || idempotencyKey.length > 128) {
       return NextResponse.json({ error: "اطلاعات پرداخت معتبر نیست." }, { status: 400 });
     }
 
     const [listing, plan, settings, prior] = await Promise.all([
-      db.listing.findFirst({ where: { id: listingId, sellerId: user.id }, select: { id: true, status: true } }),
-      db.subscriptionPlan.findFirst({ where: { code: planCode, active: true } }),
+      listingId ? db.listing.findFirst({ where: { id: listingId, sellerId: user.id }, select: { id: true, status: true } }) : Promise.resolve(null),
+      db.subscriptionPlan.findFirst({ where: { code: planCode, active: true, currency: "IRT" } }),
       db.siteSettings.findUnique({ where: { id: "main" }, select: { manualPaymentEnabled: true, manualPaymentCardNumber: true, manualPaymentCardholder: true } }),
       db.payment.findUnique({ where: { idempotencyKey } }),
     ]);
-    if (!listing) return NextResponse.json({ error: "آگهی متعلق به حساب شما نیست یا یافت نشد." }, { status: 404 });
+    if (listingId && !listing) return NextResponse.json({ error: "آگهی متعلق به حساب شما نیست یا یافت نشد." }, { status: 404 });
     if (!settings?.manualPaymentEnabled || !settings.manualPaymentCardNumber || !settings.manualPaymentCardholder) {
       return NextResponse.json({ error: "پرداخت کارت‌به‌کارت هنوز توسط مدیر پیکربندی نشده است." }, { status: 503 });
     }
@@ -53,7 +54,7 @@ export async function POST(req: Request) {
         prior.planCode !== planCode || prior.billingPeriod !== period) {
         return NextResponse.json({ error: "Idempotency key is already bound to another payment method or plan" }, { status: 409 });
       }
-      if (prior.userId !== user.id || prior.listingId !== listing.id || prior.amount !== amount || prior.subscriptionId !== subscriptionId) {
+      if (prior.userId !== user.id || prior.listingId !== (listingId || null) || prior.amount !== amount || prior.subscriptionId !== subscriptionId) {
         return NextResponse.json({ error: "Idempotency key conflict" }, { status: 409 });
       }
       return NextResponse.json({ ok: true, paymentId: prior.id, amount: prior.amount.toString(), currency: "IRT",
@@ -62,7 +63,7 @@ export async function POST(req: Request) {
 
     const payment = await db.$transaction(async (tx) => {
       const created = await tx.payment.create({ data: {
-        userId: user.id, listingId: listing.id, subscriptionId, planCode, billingPeriod: period,
+        userId: user.id, listingId: listingId || null, subscriptionId, planCode, billingPeriod: period,
         amount, currency: "IRT", type: "SUBSCRIPTION", status: "PENDING", gateway: "MANUAL", idempotencyKey,
         manualCardNumberSnapshot: settings.manualPaymentCardNumber,
         manualCardholderSnapshot: settings.manualPaymentCardholder,
@@ -70,7 +71,7 @@ export async function POST(req: Request) {
       await tx.auditLog.create({ data: {
         actorId: user.id, actorType: "USER", action: "payment.manual.subscription.created",
         entityType: "Payment", entityId: created.id,
-        afterJson: JSON.stringify({ listingId, planCode, billingPeriod: period, amount: amount.toString(), gateway: "MANUAL" }),
+        afterJson: JSON.stringify({ listingId: listingId || null, planCode, billingPeriod: period, amount: amount.toString(), gateway: "MANUAL" }),
         reason: "Seller initiated card-transfer subscription checkout",
         ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
         userAgent: req.headers.get("user-agent"),
