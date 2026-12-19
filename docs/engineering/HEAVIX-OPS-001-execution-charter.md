@@ -1390,9 +1390,9 @@ These PRs were intentionally not merged to `main`; their accepted content was co
 
 ### 29.5 PR #734 and legacy PR #436 — pending supersession after #735
 
-- PR #734 is an alternative device-attribute seed implementation. It was not selected because #735 has the stronger all-category pre-resolution/fail-closed behavior and a single transaction for apply. A disposition comment was posted; close it as superseded only after #735 is merged.
-- PR #436 targets the old `main` base and is heavily divergent from current Integration (155 commits ahead and 2,148 commits behind at the 2026-12-19 comparison). It includes legacy local-filesystem media routes that conflict with the current private B2 media contract. It must not be merged wholesale.
-- The compatible technical attribute editing/image-mutation capability was adapted through #733; the device-specific catalog is being preserved through #735. A disposition comment was posted to #436. Close it as superseded only after #735 is merged.
+- PR #734 was closed as superseded (not merged) on 2026-12-19. It was not selected because #735 has the stronger all-category pre-resolution/fail-closed behavior and a single transaction for apply. A disposition comment was posted.
+- PR #436 was closed without merge on 2026-12-19. It targeted the old `main` base and was heavily divergent from current Integration (155 commits ahead and 2,148 commits behind at the 2026-12-19 comparison). It includes legacy local-filesystem media routes that conflict with the current private B2 media contract; the full PR was therefore not safe to merge.
+- The compatible technical attribute editing/image-mutation capability was adapted through #733; the device-specific catalog is being preserved through #735. A disposition comment was posted to #436.
 - No content from #436 is authorized for direct merge to Main or for execution against any database.
 
 ### 29.6 Release and data-safety boundary
