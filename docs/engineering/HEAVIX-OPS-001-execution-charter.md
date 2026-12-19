@@ -1899,3 +1899,18 @@ Canonical destination remains integration/preview-readiness-workerd-2026-11-15, 
 - Code commits on Integration: `608c766c86047803fd9dc8df21464ea8a8b9f3c7`, `c3dbc94f060d0ad5bfadaf6a3fa75c608bb20906`, `662674e04305690237b11551a8575408101067a0`, and `a7c21e51c278936bbfd8fb8f375ea34e37b363a2`.
 - The final Integration head after this OPS-001 update requires fresh exact-head CI and OpenNext checks. No CI success is claimed here. PR #340 remains open and unmerged; the independent reviewer's REQUEST_CHANGES disposition remains in force until the reviewer rechecks the final head.
 - No migration, seed, backup, restore, database write, Production deployment, Main update, DNS change, or secret mutation was performed.
+
+
+### §29.21 — PR #340 migration-review remediation and exact-head workflow verification (2026-12-19)
+
+- Re-read the independent review by `dellk00k` (review ID `6423291431`, submitted as `REQUEST_CHANGES`) and both blocking inline comments (`4987641278`, `4987641287`). The review targeted the earlier head `c8ae0477a613ca4a8030b9511f9c5f3869ef420e`.
+- Both reported code defects were corrected on the canonical Integration branch: the App schema query now emits 16 independent pipe-delimited predicates and validates the field count; the migration runner enforces explicit App(7)/Store(3) allowlists by quarantining every non-allowlisted directory during Prisma deploy and restoring the directories with an EXIT trap. The allowlist is not a blanket 22-migration expansion.
+- The first CI attempt after the workflow changes exposed one stale contract-test expectation, not a workflow/runtime failure: `tests/contract/paired-preview-migration-governance.test.ts` still expected the old success string. Updated that single assertion to match the explicit new message, preserving the underlying schema and migration safeguards. Test-only commit: `27ad10ae6d0f44b8ae7c9b366d3aeaaaf9747889`.
+- Exact-head verification on `27ad10ae6d0f44b8ae7c9b366d3aeaaaf9747889` completed:
+  - Push CI `50485446435`: SUCCESS. Verify, phase tests, transaction audit, TLS proof, Docker build proof, Cloudflare compatibility report and Workerd runtime smoke all succeeded.
+  - PR-event CI `50485453090`: SUCCESS; the same seven substantive jobs succeeded.
+  - OpenNext real-route smoke `50485453061`: SUCCESS.
+  - B2 Archive workflow `50485453068`: YAML and embedded Bash validation succeeded; protected Preview identity/archive jobs were SKIPPED. This is not evidence of an actual database backup/archive.
+- Both CI runs skipped `Preview read-only paired migration diagnostics` and `Legacy archive inventory (read-only)`. These are explicitly SKIPPED, not PASS. The paired Preview migration workflow was not dispatched; no Preview/Production database, migration, seed, backup, or restore was executed.
+- PR #340 remains OPEN, unmerged, and GitHub reports mergeable=true at the verified head. The independent review's REQUEST_CHANGES disposition remains active until the independent reviewer re-reviews the corrected head and submits a new approval. No self-approval, review-state manipulation, branch-protection bypass, or Main merge was attempted.
+- No Preview/Production deployment, database write, migration, seed, actual archive/restore, payment, DNS, secret, or Worker change was performed.
