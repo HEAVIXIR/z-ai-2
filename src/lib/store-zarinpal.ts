@@ -12,9 +12,10 @@ const API_BASE = "https://api.zarinpal.com/pg/v4/payment";
 const START_PAY = "https://www.zarinpal.com/pg/StartPay/";
 
 async function merchantConfiguration(): Promise<{ merchantId: string; enabled: boolean }> {
-  // Never contact the live payment provider from an isolated E2E runtime,
-  // even if CI happens to expose a merchant credential.
-  if (process.env.HEAVIX_E2E === "1" && process.env.NODE_ENV !== "production") {
+  // Live credentials are usable only in an explicitly identified Production
+  // runtime. Preview, CI, local development, staging, and misconfigured
+  // production-like environments remain mock-only even if credentials exist.
+  if (process.env.NODE_ENV !== "production" || process.env.HEAVIX_ENV !== "production") {
     return { merchantId: "", enabled: false };
   }
   const settings = await db.siteSettings.findUnique({
@@ -54,7 +55,7 @@ export interface GatewayVerifyResult {
 
 export async function requestPayment(opts: GatewayRequest): Promise<GatewayRequestResult> {
   const { merchantId, enabled } = await merchantConfiguration();
-  const sandbox = !enabled && (process.env.NODE_ENV !== "production" || process.env.HEAVIX_ENV === "preview");
+  const sandbox = !enabled && (process.env.NODE_ENV !== "production" || process.env.HEAVIX_ENV !== "production");
   if (!enabled && !sandbox) throw new Error("زرین‌پال هنوز توسط مدیر پیکربندی نشده است.");
   if (sandbox) {
     const authority = `MOCK-${Date.now()}-${randomBytes(16).toString("hex")}`;
@@ -94,7 +95,7 @@ export async function requestPayment(opts: GatewayRequest): Promise<GatewayReque
 
 export async function verifyPayment(opts: GatewayVerify): Promise<GatewayVerifyResult> {
   const { merchantId, enabled } = await merchantConfiguration();
-  const sandbox = !enabled && (process.env.NODE_ENV !== "production" || process.env.HEAVIX_ENV === "preview");
+  const sandbox = !enabled && (process.env.NODE_ENV !== "production" || process.env.HEAVIX_ENV !== "production");
   if (!enabled && !sandbox) return { refId: null, success: false };
   if (sandbox) return { refId: `MOCK-REF-${Date.now()}`, success: opts.status === "OK" };
 
