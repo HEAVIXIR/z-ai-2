@@ -30,8 +30,7 @@ describe("device-specific attribute seed safety", () => {
     expect(applyGate).toBeGreaterThan(missingCheck);
     expect(writeTransaction).toBeGreaterThan(applyGate);
     expect(seed).toContain("Taxonomy coverage is incomplete");
-    expect(seed).toContain("for (const level of [2, 3])");
-    expect(seed).not.toContain("for (const level of [2, 3, 1])");
+    expect(seed).toContain("for (const level of [2, 3, 1])");
   });
 
   it("creates missing definitions, options and category links without overwriting existing admin settings", () => {
