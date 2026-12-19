@@ -1412,6 +1412,17 @@ All work in this log targets Integration only. `main` remains the release branch
 | #735 | Merged to Integration | Squash merge `6c92ae8ab9b15525a01bdcf38182182498a5a3ea`; guarded device-specific attribute catalog; exact-head run `50463021022` passed all required gates. |
 | #734 | Closed, not merged | Superseded by the stronger fail-closed, pre-resolved, transactional implementation in #735. |
 | #436 | Closed, not merged | Legacy PR targets old Main and contains incompatible local-filesystem media architecture; compatible capabilities were selectively adapted through #733 and #735. |
-| #208 | Remains open / not part of this batch | Explicitly excluded from the above dispositions; requires its own review. |
+| #208 | Closed, not merged | Exact document blob already exists in canonical Integration; PR was based on Main and its branch was 1 commit ahead / 2,175 behind Integration. Closed as superseded to avoid bypassing the Integration→acceptance→explicit Main release gate. |
 
 **Batch outcome:** #741, #733 and #735 were merged into canonical Integration. The listed source/legacy PRs were closed without merge. No PR in this batch was merged to `main`. These code/documentation merges do not authorize deployment, production migration, seed execution, or financial operations. No database seed/`--apply`/migration/write was performed as part of #735.
+
+### 29.8 PR #208 — Android/iOS roadmap and Preview configuration observation
+
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/208
+- Result: **closed without merge** on 2026-12-19; a final disposition comment was posted.
+- The PR contained one documentation file: `docs/product/mobile-app-roadmap-and-preview-config.md` (79 additions, no deletions).
+- Exact content verification: the PR head and canonical Integration have the same Git blob SHA, `eedbc88fa0ac056b116e35edc0923105f7441a43`. The Android/iOS roadmap, responsive-web-first sequencing, MVP/later capabilities, zero-infrastructure-budget guardrails, and Cloudflare Preview observation are already preserved in Integration. No transplant or second copy was needed.
+- The Preview configuration section remains an **operator-reported, unverified observation**. The existence of secret names does not prove their target databases; secret values were not accessed or exposed. Its own verification requirements remain in force.
+- The PR targeted `main`, not canonical Integration. Its branch comparison against Integration was 1 commit ahead and 2,175 commits behind (merge base `d86e3fa715d27b95477ed09eda60b2bfba8daaa6`). Merging it to Main would bypass the documented Integration acceptance and explicit release approval gates while adding no missing file content.
+- Disposition: close as already consolidated/superseded; do not merge, retarget, or rebase. The source branch remains intact.
+- No deployment, Worker/configuration change, secret access/rotation, database connection/write, migration, seed, DNS change, or Main modification was performed.
