@@ -1,6 +1,6 @@
 # Legacy Files for Review — STEP 18.2.7.3
 
-These 27 files exist ONLY in the legacy repository (HEAVIXIR/z) and are NOT
+These 29 files exist ONLY in the legacy repository (HEAVIXIR/z) and are NOT
 present in the current main branch of HEAVIXIR/z-ai-2.
 
 ## Organization
@@ -8,7 +8,7 @@ present in the current main branch of HEAVIXIR/z-ai-2.
 ```
 legacy-files/
 ├── adapt/      (23 files — confirmed adaptation candidates)
-├── reject/     (4 files — for reference only, will NOT be transferred)
+├── reject/     (6 files — for reference only, will NOT be transferred)
 ├── MANIFEST-SHA256.txt
 └── README.md   (this file)
 ```
@@ -49,8 +49,16 @@ main source tree without individual adaptation review and approval.
 ## Canonical Source
 
 `DECISION-MATRIX.csv` (parent directory) is the single source of truth
-for all 27 decisions. This file structure matches it exactly:
+for all 29 decisions. This file structure matches it exactly:
 
 - ADAPT: 23 files in adapt/
-- REJECT: 4 files in reject/
+- REJECT: 6 files in reject/
 - REVIEW: 0 (all promoted to ADAPT)
+
+
+### Additional rejected artifacts
+
+- `reject/robots.txt` is a static permissive crawler file; it must not override the current route-aware SEO/robots policy.
+- `reject/dev.pid` is a generated process artifact and has no place in application source.
+
+The 29-row canonical decision matrix is 23 ADAPT + 6 REJECT. ADAPT means reference-driven engineering evaluation/rewrite only; it does not authorize direct copying, execution, seeding, deployment, or production use.
