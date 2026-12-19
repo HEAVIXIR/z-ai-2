@@ -13,7 +13,6 @@ describe("Preview taxonomy seed safety contracts", () => {
     "seed-category-specific-attributes.ts",
     "seed-brands-a.ts",
     "seed-brands-b.ts",
-    "seed-catalog.ts",
     "seed-services.ts",
   ])("%s requires explicit --apply and Preview environment before writes", (name) => {
     const source = readSeed(name);
@@ -26,6 +25,23 @@ describe("Preview taxonomy seed safety contracts", () => {
     // full source, not just the first 700 chars.
     expect(source.slice(mainStart)).toContain("DRY RUN");
     expect(main).toContain('process.env.HEAVIX_ENV');
+  });
+
+  it("uses the shared fail-closed exact Preview identity guard for the canonical catalog seed", () => {
+    const source = readSeed("seed-catalog.ts");
+    const guard = readSeed("seed-preview-guard.ts");
+    const mainStart = source.indexOf("async function main");
+    const guardCall = source.indexOf('assertPreviewSeedTarget(db, "HEAVIX_PREVIEW_CANONICAL_CATALOG_SEED_APPROVED")', mainStart);
+    const firstRead = source.indexOf("db.brand.findMany", mainStart);
+    expect(source).toContain('import { assertPreviewSeedTarget } from "./seed-preview-guard"');
+    expect(mainStart).toBeGreaterThanOrEqual(0);
+    expect(guardCall).toBeGreaterThan(mainStart);
+    expect(firstRead).toBeGreaterThan(guardCall);
+    expect(guard).toContain('process.argv.includes("--apply")');
+    expect(guard).toContain('process.env.HEAVIX_ENV !== "preview"');
+    expect(guard).toContain("HEAVIX_EXPECTED_PREVIEW_DATABASE_OID");
+    expect(guard).toContain("HEAVIX_EXPECTED_PREVIEW_SYSTEM_IDENTIFIER");
+    expect(guard).toContain("pg_control_system()");
   });
 
   it("supports an isolated ServiceType seed without touching Category or Location", () => {
