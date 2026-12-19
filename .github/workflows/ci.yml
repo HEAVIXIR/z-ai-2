@@ -37,6 +37,8 @@ jobs:
     env:
       DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/heavix_test?schema=public"
       STORE_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/heavix_store_test?schema=public"
+      LOGICAL_EXPORT_RESTORE_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/heavix_export_restore_test?schema=public"
+      LOGICAL_EXPORT_RESTORE_STORE_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/heavix_export_store_restore_test?schema=public"
       ADMIN_USERNAME: "ci-admin"
       ADMIN_PASSWORD: "ci-password-not-real"
       PLAYWRIGHT_BASE_URL: "http://127.0.0.1:3000"
@@ -96,10 +98,18 @@ jobs:
           echo "Using psql from the PostgreSQL service container"
           PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE heavix_store_test;"
           PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE heavix_anchor_test;"
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE heavix_export_restore_test;"
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE heavix_export_store_restore_test;"
       - name: Push schemas
         run: |
           bunx prisma db push --accept-data-loss --schema=prisma/schema.prisma
           bunx prisma db push --accept-data-loss --schema=prisma/store/schema.prisma
+          DATABASE_URL="$LOGICAL_EXPORT_RESTORE_DATABASE_URL" bunx prisma db push --schema=prisma/schema.prisma
+          STORE_DATABASE_URL="$LOGICAL_EXPORT_RESTORE_STORE_DATABASE_URL" bunx prisma db push --schema=prisma/store/schema.prisma
+      - name: Prisma logical export safety + encrypted restore proof (disposable PostgreSQL 17 only)
+        env:
+          HEAVIX_RUN_LOGICAL_EXPORT_PROOF: '1'
+        run: bunx tsx scripts/backup/prisma-logical-export-proof.ts
       - name: Typecheck
         run: bun run typecheck
       - name: Lint

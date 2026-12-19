@@ -52,40 +52,33 @@ jobs:
           pr="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}?per_page=1")"
           base_ref="$(printf '%s' "$pr" | jq -r '.base.ref // empty')"
           base_sha="$(printf '%s' "$pr" | jq -r '.base.sha // empty')"
+          head_ref="$(printf '%s' "$pr" | jq -r '.head.ref // empty')"
           head_sha="$(printf '%s' "$pr" | jq -r '.head.sha // empty')"
           head_repo="$(printf '%s' "$pr" | jq -r '.head.repo.full_name // empty')"
           state="$(printf '%s' "$pr" | jq -r '.state // empty')"
-          echo "PR #$PR_NUMBER validation: state=$state base=$base_ref head=$head_sha"
+          echo "PR #$PR_NUMBER validation: state=$state base=$base_ref head_ref=$head_ref head=$head_sha"
           integration_refs="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/git/matching-refs/heads/integration/preview-readiness-workerd-2026-11-15")"
           integration_sha="$(printf '%s' "$integration_refs" | jq -r '.[0].object.sha // empty')"
+          main_refs="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/git/matching-refs/heads/main")"
+          main_sha="$(printf '%s' "$main_refs" | jq -r '.[0].object.sha // empty')"
           test "$state" = "open" || { echo "::error::PR #$PR_NUMBER is not open (state=$state)."; exit 1; }
-          test "$base_ref" = "integration/preview-readiness-workerd-2026-11-15" || { echo "::error::PR base is not canonical Integration."; exit 1; }
+          test "$base_ref" = "main" || { echo "::error::PR base must be main for the canonical Integration release vehicle."; exit 1; }
+          test "$head_ref" = "integration/preview-readiness-workerd-2026-11-15" || { echo "::error::PR head is not the canonical Integration branch."; exit 1; }
           test "$head_repo" = "$GITHUB_REPOSITORY" || { echo "::error::Cross-repository PR heads are not allowed."; exit 1; }
           test -n "$head_sha" && test "$head_sha" != "null" || { echo "::error::PR head SHA is unavailable."; exit 1; }
-          if [ "$base_sha" != "$integration_sha" ]; then
-            comparison="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/compare/${base_sha}...${integration_sha}")"
-            compare_status="$(printf '%s' "$comparison" | jq -r '.status // empty')"
-            ahead_by="$(printf '%s' "$comparison" | jq -r '.ahead_by // 0')"
-            behind_by="$(printf '%s' "$comparison" | jq -r '.behind_by // -1')"
-            test "$compare_status" = "ahead" && test "$ahead_by" -gt 0 && test "$behind_by" -eq 0 || {
-              echo "::error::PR base is stale or diverged from Integration; refusing Preview deployment."
-              echo "Comparison: base=$base_sha integration=$integration_sha status=$compare_status ahead=$ahead_by behind=$behind_by"
-              exit 1
-            }
-            # Compare the structured filename array directly. Do not compare a
-            # shell-rendered JSON string: diagnostics must expose the exact delta
-            # if GitHub's compare response differs from the expected workflow-only update.
-            changed_files="$(printf '%s' "$comparison" | jq -c '[.files[]?.filename] | unique')"
-            echo "Integration delta: base=$base_sha integration=$integration_sha files=$changed_files"
-            printf '%s' "$comparison" | jq -e '
-              ([.files[]?.filename] | unique) == [".github/workflows/heavix-canonical-preview-deploy.yml"]
-            ' >/dev/null || {
-              echo "::error::Integration advanced with application changes beyond the Preview workflow; refusing Preview deployment."
-              printf '%s' "$comparison" | jq -c '{status, ahead_by, behind_by, files: [.files[]?.filename]}'
-              exit 1
-            }
-            echo "PR base is behind only by the protected Preview workflow correction; exact PR application code remains unchanged."
-          fi
+          test "$head_sha" = "$integration_sha" || { echo "::error::PR head does not equal the current Integration branch head."; exit 1; }
+          test "$head_sha" = "$GITHUB_SHA" || { echo "::error::Dispatch commit is stale or differs from the current Integration head."; exit 1; }
+          test "$base_sha" = "$main_sha" || { echo "::error::PR base does not equal the current Main head; update/reconcile the release vehicle before Preview validation."; exit 1; }
+          comparison="$(curl -fsS "${headers[@]}" "https://api.github.com/repos/${GITHUB_REPOSITORY}/compare/${base_sha}...${head_sha}")"
+          compare_status="$(printf '%s' "$comparison" | jq -r '.status // empty')"
+          ahead_by="$(printf '%s' "$comparison" | jq -r '.ahead_by // 0')"
+          behind_by="$(printf '%s' "$comparison" | jq -r '.behind_by // -1')"
+          test "$compare_status" = "ahead" && test "$ahead_by" -gt 0 && test "$behind_by" -eq 0 || {
+            echo "::error::Integration must be strictly ahead of Main with no Main-only commits; refusing Preview deployment."
+            echo "Comparison: main=$base_sha integration=$head_sha status=$compare_status ahead=$ahead_by behind=$behind_by"
+            exit 1
+          }
+          echo "Exact PR #$PR_NUMBER, Main base, Integration head, and ancestry verified."
           echo "sha=$head_sha" >> "$GITHUB_OUTPUT"
           echo "pr_number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
           echo "Target PR #$PR_NUMBER exact head: $head_sha"

@@ -15,7 +15,7 @@ No replacement export mechanism is approved by this document. It records the opt
 
 ## Verified repository and provider facts
 
-1. `package.json` on `main` pins `prisma` and `@prisma/client` to `^6.11.1`. Prisma documentation currently describes application-layer read filtering middleware for Prisma ORM 8; that documentation is not proof that the same control exists or behaves identically in this repository's Prisma 6 runtime.
+1. `package.json` on `main` pins `prisma` and `@prisma/client` to `6.19.3`. Prisma documentation currently describes application-layer read filtering middleware for Prisma ORM 8; that documentation is not proof that the same control exists or behaves identically in this repository's Prisma 6 runtime.
 2. The existing `src/app/api/admin/backup/route.ts` imports `node:child_process`, `node:fs/promises`, and `node:path`, invokes `bash scripts/backup.sh`, and expects files under `./backups`.
 3. `scripts/backup.sh` runs paired `pg_dump` processes and writes plaintext `main.sql` and `store.sql` before producing checksums. Checksums detect accidental corruption; they do not provide confidentiality or prove a restore works.
 4. PR #200 adds a default-off `HEAVIX_BACKUP_EXECUTION_ENABLED` guard and documents that this implementation requires a real Node process, Bash, `pg_dump`, and writable filesystem. Do not enable it in Cloudflare Workers.
@@ -89,7 +89,7 @@ Any proposal must first establish both Preview destinations without exposing cre
 
 ## Next engineering step
 
-Build a disposable-fixture proof of the application-mediated logical export's safety boundaries against the repository's actual Prisma 6.11.1 client, without any Preview or Production connection. In parallel, document the complete App and Store model inventories and classify exportable versus excluded data. Keep the archive workflow hard-blocked throughout.
+Build a disposable-fixture proof of the application-mediated logical export's safety boundaries against the repository's pinned Prisma Client 6.19.3, without any Preview or Production connection. In parallel, document the complete App and Store model inventories and classify exportable versus excluded data. Keep the archive workflow hard-blocked throughout.
 
 
 ## Integration carry-forward — 2026-12-18
@@ -97,3 +97,18 @@ Build a disposable-fixture proof of the application-mediated logical export's sa
 This archive foundation is preserved as source material in canonical Integration. Its workflow is intentionally static-validation-only for pull requests and manual-dispatch-only for the archive path. The dispatch gate and archive job are restricted to the canonical Integration branch. The code-level Prisma full-access credential blocker remains hard-coded false; no archive job can proceed until a separately reviewed least-privilege export architecture replaces the current direct pg_dump path. The workflow does not authorize or perform Production backups, migrations, seeds, or deployments.
 
 The B2 archive is not certified complete: the full remote-object read-back, offline decrypt, and isolated PostgreSQL 17 restore from those exact B2 objects remain unproven. Retention and storage caps, recovery-key custody verification, and Preview identity re-attestation remain required. Do not dispatch the archive workflow during this carry-forward.
+
+## Integration engineering proof — 2026-12-19 (pending exact-head CI)
+
+The Integration implementation is being added as a disposable CI-only proof, not as a production backup feature:
+
+- Actual dependency pins are prisma=6.19.3 and @prisma/client=6.19.3; the Store client is generated from the same pinned Prisma toolchain. Any older 6.11.1 statement is superseded by this observed manifest.
+- The proof uses fixed allowlists only: App Brand fields and Store CarModel fields. It does not accept model names, field names, filters, SQL, or identifiers from callers.
+- The read facade exposes only findMany on the one fixed delegate per database. Delegate writes and raw/unsafe methods are rejected by the facade; no unrestricted Prisma client or transaction object is returned.
+- Each database is read in its own PostgreSQL RepeatableRead transaction, with ID-ordered keyset pagination (100 rows/page), a 5,000-row per-model ceiling, and a 25 MiB plaintext ceiling. App and Store snapshots are explicitly not globally atomic.
+- The fixture payload is canonicalized, encrypted in memory with AES-256-GCM, and checked with SHA-256 plus GCM authentication. The key is ephemeral and is not persisted or emitted.
+- Restore is tested only into two empty, local PostgreSQL 17 CI databases with exact database-name/host guards. Import is fixed to Brand.createMany and CarModel.createMany; there is no generic importer. Cross-database restore is not atomic.
+- This is a narrow application-data proof, not a complete App/Store backup. It does not include credentials, user accounts, payments, orders, audit logs, arbitrary schema objects, sequences, extensions, roles, or grants. It does not replace the blocked B2 pg_dump workflow.
+- No Preview or Production database is referenced by the proof. The full-access Prisma credential limitation remains; application-layer restrictions do not create database-enforced least privilege.
+
+The exact implementation and its PostgreSQL 17 CI proof are pending. Do not remove the B2 hard gate or claim archive readiness until the new exact-head CI run passes, the design is independently reviewed, and a separate recovery decision is approved.

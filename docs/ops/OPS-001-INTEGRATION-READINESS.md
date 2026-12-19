@@ -70,3 +70,12 @@ After P0 evidence is attached, update this record with exact run IDs and artifac
 | 2026-12-19 | Inspected legacy inventory evidence | Existing 13/13 result is historical; fresh current-source scan remains required |
 
 **Status:** OPEN — P0/P1 actions above remain unverified. This record is a work order and evidence ledger, not a release approval.
+
+## Engineering execution update — 2026-12-19
+
+- Reconciled the archive proof's Prisma version against the live manifest: prisma and @prisma/client are pinned to 6.19.3, not 6.11.1.
+- Added scripts/backup/prisma-logical-export-proof.ts as a disposable-only proof. It fixes the App/Store model and field allowlists, exposes only findMany through read facades, rejects write/raw/unsafe delegate access, bounds keyset pagination and output size, uses one RepeatableRead snapshot per database, canonicalizes the payload, encrypts it with ephemeral AES-256-GCM, verifies SHA-256/GCM integrity, and restores into separate empty local PostgreSQL 17 targets.
+- Extended the verify CI job to create and schema-initialize two dedicated restore databases and run the proof. The source and restore database URLs are hard-checked to local hosts and exact disposable database names by the proof script.
+- Corrected the canonical Preview dispatch workflow's target contract: PR #340 is base main and head canonical Integration. The workflow now requires the PR base to equal current Main, PR head to equal current Integration and dispatch SHA, and Integration to be strictly ahead of Main with no Main-only commits. It still deploys only the heavix-preview Worker and remains gated by heavix-preview-deploy.
+- The commit does not dispatch Preview, approve the protected environment, connect to Preview databases, alter secrets, run migrations/seeds, deploy a Worker, or modify Main.
+- Status at documentation time: implementation committed; exact-head CI and runtime/type verification pending. No export or Preview gate is marked complete.
