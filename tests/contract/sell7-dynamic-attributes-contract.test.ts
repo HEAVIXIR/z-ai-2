@@ -36,8 +36,8 @@ describe("Sell in 7 Days dynamic attributes contract", () => {
     expect(schema).toMatch(/model SellIn7DaysApplication\s*\{[\s\S]*?listing\s+Listing\?/);
     expect(schema).toMatch(/model SellIn7DaysApplication\s*\{[\s\S]*?@@index\(\[listingId\]\)/);
     expect(schema).toMatch(/model Listing\s*\{[\s\S]*?sellIn7DaysApplications\s+SellIn7DaysApplication\[\]/);
-    expect(migration).toContain('ADD COLUMN "attributeValues" JSONB');
-    expect(migration).toContain('ADD COLUMN "listingId" TEXT');
+    expect(migration).toMatch(/ADD COLUMN IF NOT EXISTS "attributeValues" JSONB/);
+    expect(migration).toMatch(/ADD COLUMN IF NOT EXISTS "listingId" TEXT/);
     expect(migration).toContain('ON DELETE SET NULL');
   });
 });
