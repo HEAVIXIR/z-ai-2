@@ -346,7 +346,7 @@ async function main() {
         if (category) break;
       }
       if (!category) {
-        for (const level of [2, 3, 1]) {
+        for (const level of [2, 3]) {
           category = await db.category.findFirst({
             where: { domain, layer: "CATALOG", active: true, level, nameEn: deviceNameEn },
             select: { id: true, name: true, nameEn: true },
