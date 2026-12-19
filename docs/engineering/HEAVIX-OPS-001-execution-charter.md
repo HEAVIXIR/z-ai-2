@@ -1914,3 +1914,32 @@ Canonical destination remains integration/preview-readiness-workerd-2026-11-15, 
 - Both CI runs skipped `Preview read-only paired migration diagnostics` and `Legacy archive inventory (read-only)`. These are explicitly SKIPPED, not PASS. The paired Preview migration workflow was not dispatched; no Preview/Production database, migration, seed, backup, or restore was executed.
 - PR #340 remains OPEN, unmerged, and GitHub reports mergeable=true at the verified head. The independent review's REQUEST_CHANGES disposition remains active until the independent reviewer re-reviews the corrected head and submits a new approval. No self-approval, review-state manipulation, branch-protection bypass, or Main merge was attempted.
 - No Preview/Production deployment, database write, migration, seed, actual archive/restore, payment, DNS, secret, or Worker change was performed.
+
+
+### §29.22 — Integration head 951be348: bounded logical-export fixture proof and canonical Preview dispatch (2026-12-19)
+
+**Exact source state**
+- Canonical Integration branch: `integration/preview-readiness-workerd-2026-11-15`.
+- Exact head: `951be3480915d3ab1634f4463ad3f97d147801c4` (commit: `feat(ops): prove bounded Prisma logical export and gate Preview dispatch`).
+- PR #340 remains OPEN, DRAFT, unmerged; GitHub reports `mergeable=true`. Current PR head equals this SHA. Main remains `c5d66b5ddfde493c556224448f63ece2028692f1`; no Main ref update was made.
+- PR #340 currently reports 1,219 changed files. This is still a risk-focused validation record, not an exhaustive line-by-line approval of every application/payment/Store/auth/data path.
+
+**Exact-head CI and runtime evidence**
+- PR-event CI run [50493901714](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50493901714): SUCCESS. The seven substantive jobs succeeded: `verify`, `phase-tests`, `audit-transaction`, `tls-proof`, `docker-build-proof`, `Workerd runtime smoke (no database)`, and `Cloudflare compatibility (report-only)`.
+- The same CI run explicitly SKIPPED `Preview read-only paired migration diagnostics` and `Legacy archive inventory (read-only)`. SKIPPED is not PASS.
+- OpenNext run [50493901698](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50493901698): SUCCESS; this is a no-DB-credentials runtime proof and does not establish Preview database or live deployment acceptance.
+- B2 Archive run [50493901711](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50493901711): static YAML/Bash and synthetic age/checksum validation succeeded. The protected `Require Preview identity, archive readiness, and encryption implementation` and `Verify and archive databases and Git history` jobs were SKIPPED. This is not a real archive run, B2 read-back, or restore.
+- The CI verify job executed `scripts/backup/prisma-logical-export-proof.ts` against four disposable local PostgreSQL 17 databases. Its bounded fixture scope is App `Brand` and Store `CarModel` only, with Prisma Client 6.19.3, explicit field allowlists, bounded keyset pagination, RepeatableRead per database, AES-256-GCM, SHA-256/tamper rejection, and row-for-row restore comparison into empty disposable targets. It is not a full database backup, not a B2 archive, and not a database-enforced least-privilege credential proof. The source Prisma credentials remain full-access; no Preview or Production database was contacted by this fixture proof.
+
+**Canonical Preview deployment gate**
+- Manual canonical Preview deployment run [50494124171](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50494124171), run #11, is bound to this exact SHA and PR #340.
+- Live run state at this checkpoint: `waiting`; its only job `deploy-preview-only` is waiting for the protected GitHub Environment `heavix-preview-deploy`.
+- The dispatch actor is `dellk00k`. The protected environment approval must be supplied by an authorized required reviewer; the connected GitHub actions available to this workflow cannot approve its own pending environment gate. No Worker deployment has started or been claimed at this checkpoint.
+- After environment approval, the workflow must still finish successfully and the deployed Preview must pass the recorded critical user journeys. A queued/waiting deployment is not deployment acceptance.
+
+**Review and release governance**
+- The earlier `CHANGES_REQUESTED` review remains in review history. The latest independent review currently recorded is `COMMENTED` against the older SHA `6b9b81a39abd737f6862453dad117bc8ed51a370`; no `APPROVED` review for `951be3480915d3ab1634f4463ad3f97d147801c4` is recorded.
+- The two original inline migration-workflow threads are resolved/outdated. Their resolution does not approve the current head.
+- The full B2 archive workflow remains fail-closed: `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false` because Prisma credentials remain full-access. Do not flip the gate, add secrets, or run the protected archive job as a workaround.
+- No Release Change, approval, merge, Main update, Production deploy, Preview migration/seed, database write, DNS change, or secret mutation is authorized or recorded by this checkpoint.
+- Next action: an authorized owner/reviewer approves the pending `heavix-preview-deploy` environment gate; then inspect the exact run's complete result and perform critical browser/user-journey acceptance on the deployed SHA. Separately, design and independently review a genuine least-privilege/full-archive path before enabling B2 archive. Request an independent review of exact head `951be3480915d3ab1634f4463ad3f97d147801c4` only after those evidences are available.
