@@ -1650,3 +1650,38 @@ No historical branch snapshot was merged wholesale. Current Integration remains 
 #### Safety boundary
 
 No Production DB operation, live payment/gateway request, refund, settlement, migration, seed, Preview/Production deployment, Worker upload, DNS change, secret read/write, Backblaze operation or inventory mutation occurred during this review.
+
+### §29.14 — Final capability disposition for PRs #263, #267 and #289 (2026-12-19)
+
+Review base: canonical Integration branch `integration/preview-readiness-workerd-2026-11-15`. All three source branches were diverged from current Integration; their historical CI success is not a merge-safety signal. Exact-source CI: #263 `42362874892` SUCCESS; #267 `42371184387` SUCCESS; #289 `42484172988` SUCCESS (32 Chromium browser tests passed, 10 intentional skips). The historical #289 workflow did not prove that the branch's Store PostgreSQL tests ran on current Integration.
+
+#### PR #263 — proposal preserved on Integration; source PR closed without merge
+
+- Source PR: https://github.com/HEAVIXIR/z-ai-2/pull/263 — CLOSED / NOT MERGED.
+- Unique deliverable: 229-line one-off paid listing promotion product/engineering proposal. Preserved at `docs/product/PAID-LISTING-PROMOTION-MVP.md` on Integration, commit `bfa2a002d99b86c4c02d0f7bb5016c1db7bf98a6`.
+- The document is explicitly marked as a historical draft. Current payment routes, currency unit, featured-credit redemption, schemas, gateways and ranking surfaces must be revalidated before implementation. Package prices remain illustrative only. No package, schema, payment flow, price or ranking behavior was activated.
+- Final PR comment posted; source branch closed without merge because the only unique asset is now preserved on canonical Integration.
+
+#### PR #267 — closed without merge; AI policy patch not applicable to current deterministic summary
+
+- Source PR: https://github.com/HEAVIXIR/z-ai-2/pull/267 — CLOSED / NOT MERGED.
+- Current `src/lib/compare-engine.ts` deliberately uses deterministic local fallback summaries; hosted/paid model calls are disabled pending an explicitly approved, verified-free provider. Current endpoint already enforces authentication, owner/admin authorization, archived-session rejection, a dedicated request rate limit and private no-store response. Current `preflightAIRequest` validates input length before quota/budget side effects.
+- Applying the PR's `COMPARE_SUMMARY` model cost reservation and AIGatewayLog accounting would report model spend for a model invocation that does not happen. The PR's generic input-before-budget ordering is already implemented in the current policy engine. Revisit provider-specific policy/cost instrumentation only if a real provider is explicitly enabled, with accurate metering and failure/refund semantics.
+- Final PR comment posted; closed without merge and no code/tests copied. No AI provider or budget was enabled or charged.
+
+#### PR #289 — unique PO concurrency safeguards ported to current warehouse-aware implementation
+
+- Source PR: https://github.com/HEAVIXIR/z-ai-2/pull/289 — remains OPEN pending exact-head validation; no wholesale merge.
+- The useful capability is not its old Part-only inventory implementation or repeated browser smoke. It is serializing PurchaseOrder lifecycle transitions and testing receive-vs-receive / receive-vs-cancel races.
+- Ported to Integration using the existing warehouse-aware service and transactional AuditOutbox:
+  - `src/lib/store-procurement-service.ts`: submit, approve, receive and cancel now lock the parent PurchaseOrder row with `SELECT ... FOR UPDATE` inside the existing Serializable transaction. Receiving first resolves the immutable PO parent ID, locks the PO, then reloads the item before state validation and mutations. Existing Part-first then InventoryBalance lock order, CAS, warehouse identity, and in-transaction AuditOutbox writes are retained.
+  - `tests/integration/store-inventory-return-atomicity.test.ts`: added PostgreSQL behavioral tests for competing partial receives (no over-receive) and receive-versus-cancel (exactly one terminal outcome; no partial inventory, balance or ledger writes).
+  - `tests/phase-store-2c-contracts.test.ts`: added static contract assertions that all four lifecycle methods take the parent-row lock within their transaction.
+- Commits: service lock `deac26b231c6048b740f515d887a0ac9bb0e1ad4`; PostgreSQL race tests `db2ef885ef2c70319127b99f87b3c3a5cd9a530c`; static contract tests `88ad68174dcd5bcb9f19676ddd3371eba21a2fc0`.
+- The old PR implementation is not transferred: it used legacy Part-only inventory movements, a two-argument receive API, and audit writes after commit. These conflict with current warehouse-scoped balances, procurement/PO-bound receive parameters and transactional AuditOutbox. The PR's browser smoke coverage is already substantially represented by current Playwright smoke coverage.
+- Final disposition will be CLOSED / NOT MERGED only after exact-head Integration CI proves the new Store PostgreSQL behavioral tests and static contract tests. Until then keep #289 open/Draft as a tracking record; do not merge its stale source branch.
+
+#### Exact-head validation and release gate
+
+- Integration changes for this review are committed on the canonical branch. The current head before this OPS-001 record is `bfa2a002d99b86c4c02d0f7bb5016c1db7bf98a6`; CI run `50471572069` and OpenNext runtime proof `50471572070` were queued/pending at the time of this record. Do not mark the new PO locking tests validated until the exact-head CI run completes and the Store/Outbox PostgreSQL behavioral gate reports zero skips/failures.
+- #340 remains OPEN / DRAFT, base `main`, and the only Integration→Main release vehicle. No Main merge, deployment, migration, Preview/Production DB operation, payment, AI provider activation, secret or DNS change was performed.
