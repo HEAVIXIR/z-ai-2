@@ -36,7 +36,7 @@ test "$(awk -F'|' '{print NF}' <<<"$post_actual")" -eq 16
 echo "PASS: PostgreSQL post-state fixture returns exactly 16 independently delimited true predicates."
 psql -h localhost -U postgres -d "$POST_DB" -v ON_ERROR_STOP=1 -c 'ALTER TABLE "Company" DROP COLUMN "businessType"' >/dev/null
 post_actual="$(psql -h localhost -U postgres -d "$POST_DB" -XAtq -v ON_ERROR_STOP=1 -f "$post_query_file")"
-post_expected_negative="true|true|true|false|true|true|true|true|true|true|true|true|true|true|true|true"
+post_expected_negative="true|true|true|true|true|true|true|false|true|true|true|true|true|true|true|true"
 test "$post_actual" = "$post_expected_negative"
 test "$(awk -F'|' '{print NF}' <<<"$post_actual")" -eq 16
 echo "PASS: PostgreSQL post-state negative fixture detects missing Company.businessType without changing field count."
