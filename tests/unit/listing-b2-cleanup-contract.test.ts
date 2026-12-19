@@ -26,7 +26,7 @@ describe("listing B2 orphan cleanup contract", () => {
     expect(route).toContain("deleteListingMediaAssets");
     const deleteHandler = route.slice(route.indexOf("export async function DELETE"));
     expect(deleteHandler.indexOf("await deleteListingMediaAssets")).toBeLessThan(deleteHandler.indexOf("await db.listing.delete({ where: { id } })"));
-    expect(deleteHandler).not.toContain("db.listing.delete(") || expect(deleteHandler).toContain("await db.listing.delete({ where: { id } })");
+    expect(deleteHandler).toContain("await db.listing.delete({ where: { id } })");
   });
 
   it("scopes admin image removal to the target listing and cleans single/bulk deletes", () => {
