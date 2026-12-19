@@ -21,8 +21,8 @@ describe("Sell7 private upload grant contract", () => {
 
   it("adds the grant table without destructive changes", () => {
     const migration = read("prisma/migrations/20261210193000_sell7_b2_upload_grants/migration.sql");
-    expect(migration).toContain('ADD COLUMN "mediaAssetIds" JSONB');
-    expect(migration).toContain('CREATE TABLE "SellIn7DaysUploadGrant"');
+    expect(migration).toMatch(/ADD COLUMN IF NOT EXISTS "mediaAssetIds" JSONB/);
+    expect(migration).toMatch(/CREATE TABLE IF NOT EXISTS "SellIn7DaysUploadGrant"/);
     expect(migration).toContain('"SellIn7DaysUploadGrant_tokenHash_key"');
     expect(migration).toContain('"SellIn7DaysUploadGrant_applicationId_key"');
     expect(migration).toContain("ON DELETE SET NULL ON UPDATE CASCADE");
