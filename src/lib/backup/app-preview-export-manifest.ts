@@ -66,107 +66,128 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "name": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "shortName": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "slug": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "logoUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "website": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "country": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "featured": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "type": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verification": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "parentBrandId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "brandFamilyId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "manufacturer": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "foundedYear": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -189,42 +210,50 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "brandId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "value": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "normalizedValue": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "language": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "type": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "confidence": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -250,57 +279,68 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "name": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "slug": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "logoUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "website": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "country": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -318,17 +358,20 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "brandId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "industry": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -350,37 +393,44 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "key": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameFa": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -398,17 +448,20 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "brandId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "categoryId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -426,17 +479,20 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "brandId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "domain": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -457,32 +513,38 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "brandId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "type": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "url": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "title": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -503,32 +565,38 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "brandId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "metaTitle": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "metaDescription": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "keywords": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "ogImage": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       }
     }
   },
@@ -549,32 +617,38 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "brandId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "showOnHomepage": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "showInFooter": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "accentColor": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "displayOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -607,92 +681,110 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "parentId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "name": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "slug": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "icon": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "imageUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "domain": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "layer": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "taxPath": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "featured": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "showOnHome": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "level": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -716,47 +808,56 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "key": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameFa": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "icon": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -780,47 +881,56 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "key": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameFa": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "icon": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -847,62 +957,74 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "key": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameFa": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "icon": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "imageUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "featured": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -921,22 +1043,26 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "homeCategoryGeneration": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "homeCategoryParentId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -959,42 +1085,50 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "key": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameFa": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "icon": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -1012,17 +1146,20 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "categoryId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "applicationIndustryId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -1044,37 +1181,44 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "name": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "code": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "phoneCode": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -1097,42 +1241,50 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "countryId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "name": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "code": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sourceCode": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -1156,47 +1308,56 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "provinceId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "name": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sourceCode": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "latitude": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "longitude": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -1223,62 +1384,74 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "name": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "slug": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "level": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "boundaryGeoJson": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "centerLatitude": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "centerLongitude": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "countryId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "provinceId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "isActive": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -1312,97 +1485,116 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "key": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "name": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "labelFa": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "labelEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "type": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "unit": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "required": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "filterable": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "searchable": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sortable": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "visibleOnCard": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "visibleOnDetail": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "seoRelevant": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "aiRelevant": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -1422,27 +1614,32 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "attributeId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "value": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "label": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -1466,47 +1663,56 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "categoryId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "attributeId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "required": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "filterable": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "searchable": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sortable": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "displayOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -1537,82 +1743,98 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "attributeId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "textValue": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "numberValue": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "booleanValue": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "dateValue": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "optionId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "unit": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sourceType": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "confidence": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sourceReference": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verifiedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verifiedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -1638,57 +1860,68 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "brandId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "name": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "slug": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "categoryId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -1706,17 +1939,20 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "modelId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "categoryId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -1742,57 +1978,68 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "modelId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "categoryId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "attributeId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "required": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "filterable": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "searchable": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sortable": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "displayOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -1819,62 +2066,74 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "modelId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "name": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "slug": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "yearFrom": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "yearTo": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -1947,292 +2206,350 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "slug": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "title": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "shortDesc": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "price": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "priceType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "condition": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "province": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "city": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "locationLatitude": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "locationLongitude": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "locationAccuracyMeters": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "locationUpdatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "year": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "workingHours": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "featured": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "featuredUntil": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "featuredSource": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "verified": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "showInLatest": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "viewCount": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "favoriteCount": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "publishedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "expiresAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "soldAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sellerPhone": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sellerName": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sourceUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sourceSite": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "adminNotes": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sellIn7DaysOptIn": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "termsAcceptedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "termsVersion": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "rentalPeriod": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "deposit": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "minimumRentalPeriod": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "operatorIncluded": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "fuelIncluded": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "transportIncluded": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "availabilityStart": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "availabilityEnd": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       },
       "brandId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "categoryId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "modelId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "modelName": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sellerId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "companyId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "productId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "transactionTypeId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "serviceTypeId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "countryId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "provinceId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cityId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       }
     }
   },
@@ -2253,32 +2570,38 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "url": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "alt": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "isPrimary": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -2332,197 +2655,236 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "title": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "category": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "brandPref": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "transaction": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "budgetMin": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "budgetMax": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "city": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "province": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "countryId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "provinceId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cityId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "locationLatitude": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "locationLongitude": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "locationAccuracyMeters": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "locationUpdatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "deadline": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "verified": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "viewCount": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "requesterName": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "requesterPhone": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "termsAcceptedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "termsVersion": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "adminNotes": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "publishedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "expiresAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       },
       "userId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "quantity": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "categoryId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "brandId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "modelId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "modelName": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "serviceTypeId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "intent": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "idempotencyKey": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       }
     }
   },
@@ -2545,42 +2907,50 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "buyRequestId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "assetId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "url": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "alt": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "isPrimary": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -2611,82 +2981,98 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "buyRequestId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "attributeId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "optionId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "textValue": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "numberValue": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "booleanValue": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "dateValue": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "unit": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sourceType": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "confidence": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sourceReference": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verifiedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verifiedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -2705,22 +3091,26 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "attributeValueId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "optionId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -2752,87 +3142,104 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "name": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "query": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "categorySlug": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "brandSlug": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "minPrice": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "maxPrice": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "condition": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "city": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "notifyEmail": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "notifyPush": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "lastNotifiedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "matchCount": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       },
       "userId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       }
     }
   },
@@ -2851,22 +3258,26 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "userId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -2898,87 +3309,104 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "leadType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "viewerPhone": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "viewerName": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "note": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "assignedToId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "score": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "scoreVersion": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "scoreBreakdown": {
         "type": "Json",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "scoredAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "scoreOverrideById": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "scoreOverrideReason": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "scoreOverrideNote": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "scoreOverrideAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       }
     }
   },
@@ -3007,72 +3435,86 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "slug": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "title": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "excerpt": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "content": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "category": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "tags": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "coverImage": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "viewCount": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "publishedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       },
       "authorId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       }
     }
   },
@@ -3092,27 +3534,32 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "userId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "followType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "targetId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -3134,37 +3581,44 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "term": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "link": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "count": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -3185,32 +3639,38 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "key": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "title": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "content": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -3241,82 +3701,98 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "entityType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "entityId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "title": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "key": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "value": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "unit": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "source": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sourceUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sourceRef": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verified": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "verifiedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verifiedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "aiSuggested": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -3341,52 +3817,62 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "dailyLimitUsd": {
         "type": "Float",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "monthlyLimitUsd": {
         "type": "Float",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "dailySpendUsd": {
         "type": "Float",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "monthlySpendUsd": {
         "type": "Float",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "dailyResetAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "monthlyResetAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -3414,67 +3900,80 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "taskType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "allowedRoles": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "hourlyLimit": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "dailyLimit": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "maxInputChars": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "maxOutputTokens": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "model": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "timeoutMs": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "costCeilingUsd": {
         "type": "Float",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -3500,57 +3999,68 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "phase": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "title": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "targetValue": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "currentValue": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "startDate": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "endDate": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -3574,47 +4084,56 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "query": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "category": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "brand": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "city": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "resultCount": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "intent": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "convertedToRequest": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -3650,107 +4169,128 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "title": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "machineType": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "brandPref": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "quantity": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "specJson": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "budgetMin": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "budgetMax": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "location": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "deadline": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "terms": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "buyerName": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "buyerPhone": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "buyerEmail": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "buyerId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "adminNotes": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -3777,62 +4317,74 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "rfqId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sellerName": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sellerPhone": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sellerEmail": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sellerId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "unitPrice": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "totalPrice": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "deliveryTime": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "notes": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -3869,112 +4421,134 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "title": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "startPrice": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "reservePrice": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "minIncrement": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "startDate": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "endDate": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "visibility": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sealedBids": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sellerDecision": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sellerDecisionAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sellerDecisionById": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "winnerId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "winnerName": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "winningBid": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "inspectionReport": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "adminNotes": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -3998,47 +4572,56 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "auctionId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "userId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "companyId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "invitedById": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "expiresAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "respondedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -4061,42 +4644,50 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "auctionId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "bidderName": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "bidderPhone": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "bidderId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "amount": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "isWinning": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -4118,37 +4709,44 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "canonical": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "entityType": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "entityId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -4167,22 +4765,26 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "termId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "alias": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "aliasType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -4205,42 +4807,50 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "key": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "label": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "enabled": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "rolloutPct": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -4267,62 +4877,74 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "companyId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "userId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "claimantName": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "claimantPhone": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "claimantEmail": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "claimantRole": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "evidence": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "adminNotes": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "reviewedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       }
     }
   },
@@ -4351,72 +4973,86 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "offerAmount": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "message": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "counterAmount": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "buyerName": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "buyerPhone": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "buyerEmail": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "buyerId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sellerNote": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "respondedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -4439,42 +5075,50 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "reason": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "reasonLabel": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "adminNote": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -4495,32 +5139,38 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "rejectionId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "senderRole": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "senderName": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "message": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -4544,47 +5194,56 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "userId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "type": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "title": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "body": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "link": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "read": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "data": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -4609,52 +5268,62 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "referrerId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "referralCode": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "referredEmail": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "referredMobile": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "referredUserId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "reward": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "completedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       }
     }
   },
@@ -4675,32 +5344,38 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "userId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "badgeType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "benefits": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -4721,32 +5396,38 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sellerId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "quotaType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "periodStart": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -4785,122 +5466,146 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "code": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameFa": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "priceMonthly": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "priceYearly": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "currency": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "featuredCredits": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "monthlyOrdinaryListings": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "analyticsAccess": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "aiAssistantAccess": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "priorityLeads": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "companyPage": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "maxListings": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "maxImages": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "verifiedBadge": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "supportLevel": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "popular": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "featuresJson": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -4930,77 +5635,92 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "userId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "plan": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "startedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "expiresAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "featuredCredits": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "analyticsAccess": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "aiAssistantAccess": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "priorityLeads": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "companyPage": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "amount": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "paymentRef": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -5022,37 +5742,44 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "serialNumber": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "inspectionDate": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "inspectionResult": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -5075,42 +5802,50 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "passportId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "eventType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "title": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "date": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "performedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -5148,117 +5883,140 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "name": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "slug": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "businessType": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "logoUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "coverImage": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "website": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "phone": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "email": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "address": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "city": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "province": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verified": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "premium": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "metaTitle": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "metaDescription": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "viewCount": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       },
       "avgRating": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "reviewCount": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -5280,37 +6038,44 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "companyId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "partnerId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "requestedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "acceptedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "notes": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       }
     }
   },
@@ -5333,42 +6098,50 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "companyId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "type": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "url": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "verifiedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verifiedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -5392,47 +6165,56 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "companyId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "name": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "address": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cityId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "phone": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "isHeadquarters": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -5460,67 +6242,80 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "companyId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "verificationType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "submittedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "reviewedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "reviewedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "notes": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "evidence": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "expiresAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "revokedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "revokedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "revokeReason": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       }
     }
   },
@@ -5548,67 +6343,80 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "buyerId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sellerId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "buyerPhone": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sellerPhone": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "buyerConfirmed": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sellerConfirmed": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "agreedPrice": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "lastMessageAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -5630,37 +6438,44 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "dealRoomId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "senderRole": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "senderName": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "message": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "attachmentUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -5682,37 +6497,44 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "dealRoomId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "type": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "url": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "uploadedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -5743,82 +6565,98 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "dealRoomId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "requestedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "inspectorId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "scheduledDate": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "completedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "checklist": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "score": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "reportUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "photos": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "notes": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "price": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -5855,112 +6693,134 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "dealRoomId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "origin": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "destination": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "cargoType": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cargoWeight": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cargoLength": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cargoWidth": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cargoHeight": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "vehicleType": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "loadingDate": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "deliveryDate": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "quotedPrice": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "carrierName": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "carrierPhone": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "trackingCode": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "notes": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "requestedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -5984,47 +6844,56 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "homepageSectionPaddingTopDesktop": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "homepageSectionPaddingBottomDesktop": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "homepageSectionPaddingTopTablet": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "homepageSectionPaddingBottomTablet": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "homepageSectionPaddingTopMobile": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "homepageSectionPaddingBottomMobile": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       },
       "updatedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       }
     }
   },
@@ -6049,52 +6918,62 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "key": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "title": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "subtitle": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "order": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "config": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -6157,242 +7036,290 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "activeTemplate": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cinematicConfig": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "badge": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "title1": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "highlight": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "subtitle": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "buttonText": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "buttonLink": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "secondBtnText": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "secondBtnLink": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "slide1": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "slide2": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "slide3": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cardServicesImg": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cardFeaturedImg": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cardExclusiveImg": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cardServicesListingId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cardFeaturedListingId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cardExclusiveListingId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "animationType": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "statsWidth": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cardHeight": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cardWidth": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "titleFontSize": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "badgeAlign": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "titleAlign": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "highlightAlign": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "subtitleAlign": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "buttonAlign": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "statsWidthCustom": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "statsPaddingCustom": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "statsGapCustom": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cardWidthCustom": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cardHeightCustom": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cardGapCustom": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cardRadiusCustom": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "titleFontSizeCustom": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "subtitleFontSizeCustom": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "badgeFontSizeCustom": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "buttonPaddingYCustom": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "buttonPaddingXCustom": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "heroMinHeightCustom": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "contentMaxWidthCustom": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "contentGapCustom": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "slideOpacityCustom": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "slideIntervalCustom": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "overlayColorCustom": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       }
     }
   },
@@ -6443,182 +7370,218 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "about": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "phone": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "email": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "address": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "workingHours": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "copyright": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "newsletterEnabled": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "logoUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "footerLogoUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "logoText": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "logoHeight": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "footerLogoHeight": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "showPersianName": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "logoPosition": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "footerLogoPosition": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "footerHeavixLogoUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "footerMekanixLogoUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "footerAriaLogoUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sellIn7DaysPrepaymentAmount": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sellIn7DaysCommissionRate": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verifiedSectionTitle": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verifiedSectionSubtitle": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verifiedSectionLimit": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verifiedSectionAnimation": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verifiedSectionVerifiedOnly": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "trustedBrandsTitle": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "trustedBrandsSubtitle": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "trustedBrandsDescription": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "trustedBrandsLimit": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "trustedBrandsTickerSpeed": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "logoAnimationDurationMs": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "compareVisibleAttributeIds": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "manualPaymentEnabled": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "zarinpalEnabled": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "zarinpalConfiguredAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       }
     }
   },
@@ -6643,52 +7606,62 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "title": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "href": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "icon": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "order": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "parentId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "openInNew": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -6722,97 +7695,116 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "firstName": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "lastName": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "email": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "mobile": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "passwordHash": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "userType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "role": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "emailVerified": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "mobileVerified": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "companyName": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "lastLoginAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verificationDeadline": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       },
       "companyId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "avgRating": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "reviewCount": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -6840,67 +7832,80 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "platform": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "videoUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "thumbnailUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "duration": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "prompt": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "taskId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "caption": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "hashtags": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -6929,72 +7934,86 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "idempotencyKey": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "actorId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "actorType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "action": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "entityType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "entityId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "beforeJson": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "afterJson": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "ip": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "userAgent": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "requestId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "reason": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -7015,32 +8034,38 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "key": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameFa": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -7062,37 +8087,44 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "key": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameFa": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "resource": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -7110,17 +8142,20 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "roleId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "permissionId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -7138,17 +8173,20 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "userId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "roleId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -7178,77 +8216,92 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "categoryId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "brandId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "modelId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "canonicalName": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "slug": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "source": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "confidence": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verifiedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verifiedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -7274,57 +8327,68 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "productId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "serialNumber": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "manufactureYear": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "hours": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "condition": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "ownershipHistory": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -7347,42 +8411,50 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "productId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "partNumber": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "oemNumber": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "condition": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -7405,42 +8477,50 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "productId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "attachmentType": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "capacity": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "condition": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -7467,62 +8547,74 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sourceEntityType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sourceEntityId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "targetEntityType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "targetEntityId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "relationType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "confidence": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "source": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verified": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "verifiedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "verifiedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -7547,52 +8639,62 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "query": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "normalizedQuery": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "resultCount": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "userId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "ip": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "categorySlug": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "brandSlug": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "hasResults": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -7619,62 +8721,74 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "key": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameFa": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "nameEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "taskType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "config": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "lastRunAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "lastStatus": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -7699,52 +8813,62 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "type": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "entityType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "entityId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "title": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "score": {
         "type": "Float",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "metadata": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -7776,87 +8900,104 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "entityType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "entityId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "metaTitle": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "metaDescription": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "keywords": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "canonicalUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "ogImage": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "ogTitle": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "ogDescription": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "structuredData": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "robotsIndex": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "robotsFollow": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sitemapPriority": {
         "type": "Float",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sitemapChangeFreq": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -7879,42 +9020,50 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "userId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "reason": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "score": {
         "type": "Float",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "dismissed": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "clickedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -7940,57 +9089,68 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "key": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "labelFa": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "labelEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "metric": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "customValue": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "icon": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -8035,152 +9195,182 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "trackingCode": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "attributeValues": {
         "type": "Json",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "mediaAssetIds": {
         "type": "Json",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sellerName": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sellerMobile": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sellerEmail": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "deviceName": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "categoryId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "brandId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "modelName": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "year": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "workingHours": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "condition": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "province": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "city": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "expectedPrice": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "prepaymentPaid": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "prepaymentAmount": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "currentStep": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "inspectionDate": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "valuationPrice": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "salePrice": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "commissionAmount": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "soldAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -8217,112 +9407,134 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "productId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "brandId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "categoryId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "modelId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "askingPrice": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "estimatedPrice": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "priceLower": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "priceUpper": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "currency": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "normalizedPrice": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "source": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sourceType": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "observedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "market": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "quality": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "confidence": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "comparableCount": {
         "type": "Int",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "notes": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -8349,62 +9561,74 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "estimatedPrice": {
         "type": "Float",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "priceLower": {
         "type": "Float",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "priceUpper": {
         "type": "Float",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "confidence": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "comparableCount": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "dataFreshness": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "mainDrivers": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "warnings": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "modelVersion": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -8426,37 +9650,44 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "originalEstimate": {
         "type": "Float",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "overridePrice": {
         "type": "Float",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "reason": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "overriddenBy": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "overriddenAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -8480,47 +9711,56 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "participant1Id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "participant2Id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "lastMessageAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "lastMessagePreview": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -8543,42 +9783,50 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "conversationId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "senderId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "body": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "attachmentUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "read": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "readAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -8606,67 +9854,80 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "eventType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "userId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "categoryId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "brandId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "query": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "page": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "referrer": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "ip": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "userAgent": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "metadata": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -8689,42 +9950,50 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "action": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "reason": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "riskScore": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "flaggedIssues": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "moderatorId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -8762,117 +10031,140 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "userId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "subscriptionId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "orderId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "amount": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "currency": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "type": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "gateway": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "providerReference": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "trackingCode": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "idempotencyKey": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "paidAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "planCode": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "billingPeriod": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "receiptUrl": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "receiptSubmittedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "reviewedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "reviewedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "rejectionReason": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -8906,97 +10198,116 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "authorId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "companyId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sellerId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "dealRoomId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "dealId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "orderId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "rating": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "title": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "body": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "verifiedDeal": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sellerResponse": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sellerRespondedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "adminNotes": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "moderatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -9030,97 +10341,116 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "dealNumber": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sourceType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sourceId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "buyerId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sellerId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "listingId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "agreedAmount": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "currency": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "transactionType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "agreedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "confirmedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "completedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cancelledAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cancelReason": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "notes": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -9155,102 +10485,122 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "orderNumber": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "dealId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "titleSnapshot": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "priceSnapshot": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "currencySnapshot": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sellerSnapshot": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "buyerSnapshot": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "quantity": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "commissionRate": {
         "type": "Float",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "commissionAmount": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sellerAmount": {
         "type": "BigInt",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "confirmedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "fulfilledAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "completedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "cancelledAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "notes": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -9279,72 +10629,86 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "dealId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "orderId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "reason": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "evidence": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "openedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "openedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "resolution": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "resolvedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "resolvedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -9366,37 +10730,44 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "disputeId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "type": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "url": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "uploadedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       }
     }
   },
@@ -9420,47 +10791,56 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "key": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "titleFa": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "titleEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "icon": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -9489,72 +10869,86 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "groupId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "key": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "titleFa": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "titleEn": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "href": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "icon": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "permissionKey": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "featureFlag": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "openInNewTab": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -9582,67 +10976,80 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "userId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "theme": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "density": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "locale": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "timezone": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sidebarCollapsed": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "pinnedItems": {
         "type": "Json",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "hiddenItems": {
         "type": "Json",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "dashboardLayout": {
         "type": "Json",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "defaultPageSize": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -9667,52 +11074,62 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "userId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "resourceKey": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "name": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "scope": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "config": {
         "type": "Json",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "isDefault": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "active": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -9746,97 +11163,116 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "key": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "title": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "slug": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "pageType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "publishedVersionId": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "scheduledPublishAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "scheduledUnpublishAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "seoTitle": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "seoDescription": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "seoCanonical": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "seoOgImage": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "seoRobotsIndex": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "seoRobotsFollow": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdBy": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "updatedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -9861,52 +11297,62 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "pageId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "version": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "layout": {
         "type": "Json",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "changeLog": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdBy": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "publishedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "publishedBy": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       }
     }
   },
@@ -9931,52 +11377,62 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "key": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "name": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "description": {
         "type": "String",
         "isList": false,
-        "isRequired": false
+        "isRequired": false,
+        "isUpdatedAt": false
       },
       "pageType": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "layout": {
         "type": "Json",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "isSystem": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "sortOrder": {
         "type": "Int",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -9998,37 +11454,44 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "userId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "personaKey": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "isPrimary": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   },
@@ -10051,42 +11514,50 @@ export const APP_PREVIEW_EXPORT_MANIFEST = {
       "id": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "companyId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "userId": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "roleKey": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "status": {
         "type": "String",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "isPrimary": {
         "type": "Boolean",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "createdAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": false
       },
       "updatedAt": {
         "type": "DateTime",
         "isList": false,
-        "isRequired": true
+        "isRequired": true,
+        "isUpdatedAt": true
       }
     }
   }
