@@ -2418,3 +2418,9 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 - در نتیجه، در وضعیت فعلی هیچ backend اتمیک و اختصاصیِ اثبات‌شده‌ای برای replay guard در پیکربندی موجود شناسایی نشد. راه‌حل باید یا با resource موجودی که ماهیت و تضمین اتمیک آن مستقلاً اثبات شود انجام گیرد، یا پس از بررسی سهمیه/هزینه و تأیید مالک resource اختصاصی فراهم شود. تا آن زمان endpoint باید disabled بماند؛ KV cache به‌تنهایی راه‌حل قابل‌قبول نیست.
 - در همان فایل canonical `wrangler.jsonc` هنوز `AI_PROVIDER: "zai"` و `ZAI_MODEL` در vars و previews.vars وجود دارد. این با تصمیم بخش 7 سند مبنی بر حذف وابستگی عملیاتی ZAI تعارض اجرایی دارد. این یافته فعلاً **GAP ثبت‌شده** است، نه مجوز حذف کورکورانه؛ باید تمام مصرف‌کننده‌های runtime، package، env، workflow و تست‌ها inventory شوند و سپس Provider Router به Workers AI طبق معماری مصوب منتقل شود.
 - این دو یافته باید در مسیر اجرایی بعدی به‌ترتیب امنیت replay guard برای PR #755 و پاکسازی ZAI/Workers AI در Integration پیگیری شوند. هیچ Cloudflare resource جدید، Secret یا binding تغییر نکرده است.
+
+
+### 16.7 پیگیری اجرایی یافتهٔ ZAI و ثبت کامنت‌های مرتبط
+- برای GAP تأییدشدهٔ `AI_PROVIDER=zai` در پیکربندی canonical، Issue اجرایی #757 ساخته شد: https://github.com/HEAVIXIR/z-ai-2/issues/757. این Issue مسیر inventory، انتقال به Workers AI، تست فارسی و حذف امن SDK/env را با معیار پذیرش مشخص می‌کند.
+- برای PR #755، یافتهٔ عدم وجود Durable Object Namespace و ممنوعیت استفاده از D1 cache به‌عنوان ledger امنیتی در Conversation ثبت شد: [comment 7892795112](https://github.com/HEAVIXIR/z-ai-2/pull/755#issuecomment-7892795112). کامنت بازبینی اولیه نیز در [comment 7892655608](https://github.com/HEAVIXIR/z-ai-2/pull/755#issuecomment-7892655608) باقی است.
+- این ثبت‌ها مکمل کامنت و سند هستند؛ هیچ‌کدام به‌تنهایی به معنی رفع blocker یا تأیید merge نیستند.
