@@ -80,16 +80,18 @@ Any proposal must first establish both Preview destinations without exposing cre
 
 ## Current state
 
-- No database connection, SQL, introspection, migration, seed, write, dump, or restore was performed for this decision.
-- No B2 object was uploaded.
-- No Worker upload/deployment, DNS change, Production operation, or merge was performed.
+- A separate owner-dispatched paired Preview workflow run #50629818034 did connect to App Preview and Store Preview, run pg_dump, upload/read-back paired B2 ciphertext, decrypt with the AGE_IDENTITY GitHub Actions secret, and restore into disposable PostgreSQL 17 containers. This is not the approved least-privilege/offline-key architecture and does not change this decision.
+- Run #50629818034 uploaded paired objects under `preview/paired/...`; it did not create the App-only `heavix-migration-backups/app-preview/runs/...` objects or an offline restore attestation.
+- No Worker deployment, DNS change, Production operation, or Production database access was performed by run #50629818034. The run did read Preview databases and write paired B2 objects.
 - PR #188 remains Draft/Open/Unmerged; this document does not authorize archive dispatch.
 - The B2 bucket's current `Keep all versions` lifecycle is unbounded. A bounded retention and storage cap remain required.
 - The offline age private identity and its recovery copies have not yet completed an independently verified recovery rehearsal.
 
 ## Next engineering step
 
-Build a disposable-fixture proof of the application-mediated logical export's safety boundaries against the repository's pinned Prisma Client 6.19.3, without any Preview or Production connection. In parallel, document the complete App and Store model inventories and classify exportable versus excluded data. Keep the archive workflow hard-blocked throughout.
+The disposable-fixture proof and schema inventory work is now complete on Integration: PR #752 added the App/Store model and field inventory contract; PR #753 added the typed 123-model App Preview manifest and full local PostgreSQL 17 export/restore proof. The full proof is CI-only and does not create database-enforced least privilege.
+
+The next step is a dedicated App Preview-only, application-mediated export endpoint. It must use the static manifest, fixed model/field scope, a findMany-only facade, bounded RepeatableRead/keyset pagination, strict GitHub OIDC claims, and the existing Worker database identity guard. The GitHub Actions runner must not receive a database URL or the Age private identity. After that, build a separate App-only B2 workflow using only the public Age PQ recipient, and complete an independent offline restore plus signed attestation. Keep `.github/workflows/b2-archive.yml` hard-blocked and do not treat paired workflow run #50629818034 as satisfying the App-only recovery gate.
 
 
 ## Integration carry-forward — 2026-12-18
@@ -111,7 +113,7 @@ The Integration implementation is being added as a disposable CI-only proof, not
 - This is a narrow application-data proof, not a complete App/Store backup. It does not include credentials, user accounts, payments, orders, audit logs, arbitrary schema objects, sequences, extensions, roles, or grants. It does not replace the blocked B2 pg_dump workflow.
 - No Preview or Production database is referenced by the proof. The full-access Prisma credential limitation remains; application-layer restrictions do not create database-enforced least privilege.
 
-The exact implementation and its PostgreSQL 17 CI proof are pending. Do not remove the B2 hard gate or claim archive readiness until the new exact-head CI run passes, the design is independently reviewed, and a separate recovery decision is approved.
+The narrow implementation described in this historical section was subsequently expanded by the full App manifest proof recorded below. This historical two-model proof does not remove the B2 hard gate or authorize archive dispatch.
 
 
 ## Integration fixture evidence update — 2026-12-19 (supersedes the earlier "Next engineering step" status)
@@ -129,7 +131,22 @@ What this proof demonstrates:
 What this proof does NOT demonstrate:
 - It is not a full PostgreSQL backup and does not include arbitrary tables, DDL, extensions, roles, grants, triggers, all sequences, or complete App/Store referential graphs.
 - The read-only facade is an application-code boundary for this fixed proof, not a database-enforced read-only role. The underlying Prisma credentials remain full-access.
-- No Preview or Production database was accessed; no B2 object was uploaded; no full archive, remote read-back, offline-key recovery, or full restore was performed.
+- This specific disposable-fixture proof did not access Preview or Production databases and did not upload B2 objects. A separate paired workflow run #50629818034 did upload/read-back paired B2 objects and restore in GitHub Actions, but did not prove offline-key recovery or the App-only archive contract.
 - It does not satisfy or remove the hard gate in `.github/workflows/b2-archive.yml`. Keep `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false` and the archive workflow fail-closed until a separately reviewed architecture establishes enforceable least privilege and completes the full recovery rehearsal.
 
 Therefore the earlier proposed next step "build a disposable-fixture proof against Prisma 6.19.3" is complete for this deliberately narrow two-model proof. The separate next step is to expand/review the export inventory and architecture without representing this fixture as a full backup or enabling the B2 archive gate.
+
+## Integration full App manifest proof and paired-run reconciliation — 2026-12-20
+
+The full App Preview logical-export proof completed successfully in CI run [#50639474823](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50639474823). It traversed 123 allowed App models, exported 8 synthetic fixture rows across 6 populated models, used a findMany-only source facade with RepeatableRead and ID keyset pagination, performed in-memory AES-256-GCM authentication/tamper checks, restored into a local disposable PostgreSQL 17 target, and compared the restored rows. The proof includes self-reference and exact `@updatedAt` second-pass restoration. All executed jobs passed; the read-only paired Preview diagnostics and legacy archive inventory remained Skipped. This does not use Age PQ, B2, Preview rows, Production rows, or an offline private identity.
+
+The App/Store schema inventory and its contract test were merged through PR #752; the App typed manifest, contract test, and full disposable proof were merged through PR #753. Their exact-head CI runs passed all executed jobs. The App manifest remains an application-layer allowlist, not a database-enforced read-only role.
+
+Separate paired workflow run [#50629818034](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50629818034) (run 49) did complete a real paired App Preview + Store Preview B2 upload/read-back and an in-run disposable restore. It used the `AGE_IDENTITY` secret inside GitHub Actions and full-access Prisma credentials with session-level read-only mode; the log explicitly says the credentials remain full-access. The immutable run commit used unpinned `apt-get install age` and did not attest the binary version. This is not offline-key custody, not database-enforced least privilege, and not an App-only archive. It does not satisfy the design's recovery acceptance criteria.
+
+The workflow contracts are distinct:
+- `.github/workflows/b2-archive.yml`: canonical archive foundation, still fail-closed by `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false`; private identity remains offline.
+- `.github/workflows/prisma-preview-backup-to-b2.yml`: separate paired workflow that produced run #49; it uses a private identity secret in Actions and a different `preview/paired/...` object layout.
+- PR #744's App-only gate expects a dedicated workflow named `HEAVIX App Preview encrypted backup` and B2 objects under `heavix-migration-backups/app-preview/runs/<backup_run_id>/`, including `manifest.json`, `restore-attestation.json`, and a minisign signature. That dedicated workflow does not yet exist on Integration.
+
+Do not dispatch the paired workflow as a substitute for the App-only offline recovery path. The next implementation step is the authenticated App Preview-only export endpoint and dedicated public-recipient-only Age PQ/B2 workflow; the private identity must remain outside GitHub Actions.
