@@ -79,3 +79,28 @@ After P0 evidence is attached, update this record with exact run IDs and artifac
 - Corrected the canonical Preview dispatch workflow's target contract: PR #340 is base main and head canonical Integration. The workflow now requires the PR base to equal current Main, PR head to equal current Integration and dispatch SHA, and Integration to be strictly ahead of Main with no Main-only commits. It still deploys only the heavix-preview Worker and remains gated by heavix-preview-deploy.
 - The commit does not dispatch Preview, approve the protected environment, connect to Preview databases, alter secrets, run migrations/seeds, deploy a Worker, or modify Main.
 - Status at documentation time: implementation committed; exact-head CI and runtime/type verification pending. No export or Preview gate is marked complete.
+
+
+## Backup workstream execution ledger — 2026-12-20
+
+### Completed and verified
+- PR #752: App (132 models) and Store (34 models) schema inventory, field classification, and contract coverage.
+- PR #753: typed App Preview export manifest: 123 included models, 9 whole-model exclusions, 5 sensitive-field exclusions, deterministic import order, self-reference and `@updatedAt` metadata.
+- CI #50639474823: full manifest synthetic export/restore proof passed against disposable PostgreSQL 17 (8 synthetic rows across 6 populated models); no live Preview rows or B2 objects were involved.
+- Paired Preview B2 run #50629818034: completed successfully for its paired App/Store scope with ciphertext read-back and in-run disposable restore. This is not the required dedicated App-only/offline-attested backup. Its historical workflow commit used an unpinned apt Age package and exposed the Age identity to Actions; do not treat it as satisfying the new security design.
+- PR #754: documentation reconciled with the actual paired run and merged to Integration (merge time 2026-12-20 15:23 UTC).
+- PR #744 CI runs #50634364614 and #50634368062: both had one contract-test failure caused by stale expected job-label text; all other listed jobs, including Docker build, passed. PR #756 carries the corrected expectation and records this finding.
+- App-only export endpoint work is in PR #755. First CI #50643275871 failed in verify and Docker build because the route imported a nonexistent `Prisma` export from `@/lib/db`. The import was removed, and the OIDC verification was moved before the database identity query to prevent unauthenticated DB probes. New CI #50648340387 is running against the corrected head.
+
+### Exact security boundaries
+- `.github/workflows/b2-archive.yml` remains fail-closed; do not relax its guard for full-access Prisma credentials.
+- `prisma-preview-backup-to-b2.yml` is the legacy paired App/Store workflow, not the new App-only design.
+- Migration Gate v2 verifies backup evidence but is not a backup producer. It must not be dispatched until the dedicated App-only backup, offline restore attestation, fresh B2 read-back, protected credentials, and independent approval all exist.
+- No migration, seed, Production/Store DB operation, secret mutation, Worker deployment, or public endpoint enablement was performed by this workstream.
+
+### Remaining gates
+1. Green CI for PR #755 and PR #756, with exact head SHAs recorded.
+2. Independent security review of JWT/JWKS handling, Worker runtime compatibility, DB identity pin permissions, and bounded export behavior.
+3. Implement and review the dedicated App-only GitHub Actions workflow, Age v1.4.0 PQ encryption, write-only B2 upload, independent read-only B2 verification, and signed offline restore evidence.
+4. Provision and verify protected environment variables/secrets without exposing their values; ensure backup job never receives DB URL or private key.
+5. Perform a separately authorized Preview-only backup and independent offline restore. Only after all evidence is green may a separately approved one-migration gate be considered.
