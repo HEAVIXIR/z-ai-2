@@ -41,26 +41,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      pre_history: ${ steps.validate.outputs.pre_history }}
-      post_history: ${ steps.validate.outputs.post_history }}
-      visible_directories: ${ steps.validate.outputs.visible_directories }}
-      migration_sha256: ${ steps.validate.outputs.migration_sha256 }}
+      pre_history: ${{ steps.validate.outputs.pre_history }}
+      post_history: ${{ steps.validate.outputs.post_history }}
+      visible_directories: ${{ steps.validate.outputs.visible_directories }}
+      migration_sha256: ${{ steps.validate.outputs.migration_sha256 }}
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${ github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Validate exact source, operation, inventory and checksum
         id: validate
         env:
-          OPERATION: ${ inputs.operation }}
-          MIGRATION_NAME: ${ inputs.migration_name }}
-          SOURCE_SHA: ${ inputs.source_sha }}
-          CONFIRMATION: ${ inputs.confirmation }}
+          OPERATION: ${{ inputs.operation }}
+          MIGRATION_NAME: ${{ inputs.migration_name }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          CONFIRMATION: ${{ inputs.confirmation }}
         run: node scripts/ops/validate-app-preview-migration-gate.mjs
       - name: Require explicit owner authorization
         env:
-          OWNER_AUTHORIZATION: ${ inputs.owner_authorization }}
+          OWNER_AUTHORIZATION: ${{ inputs.owner_authorization }}
         run: |
           set -euo pipefail
           test "$OWNER_AUTHORIZATION" = "AUTHORIZE APP PREVIEW ONLY"
@@ -73,24 +73,25 @@ jobs:
     timeout-minutes: 10
     environment: preview-backup
     env:
-      GH_TOKEN: ${ github.token }}
-      BACKUP_RUN_ID: ${ inputs.backup_run_id }}
-      MIGRATION_NAME: ${ inputs.migration_name }}
-      OPERATION: ${ inputs.operation }}
-      SOURCE_SHA: ${ inputs.source_sha }}
-      EXPECTED_DATABASE_OID: ${ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
+      GH_TOKEN: ${{ github.token }}
+      BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
+      MIGRATION_NAME: ${{ inputs.migration_name }}
+      OPERATION: ${{ inputs.operation }}
+      SOURCE_SHA: ${{ inputs.source_sha }}
+      EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
       EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
+      EXPECTED_DATABASE_NAME: heavix-app-preview
       B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
       B2_BUCKET: heavix-db-backups
       AWS_DEFAULT_REGION: us-east-005
       AWS_EC2_METADATA_DISABLED: "true"
-      AWS_ACCESS_KEY_ID: ${ secrets.HEAVIX_DB_BACKUPS_B2_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${ secrets.HEAVIX_DB_BACKUPS_B2_KEY }}
-      ATTESTATION_PUBLIC_KEY: ${ vars.HEAVIX_BACKUP_ATTESTATION_PUBLIC_KEY }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.HEAVIX_DB_BACKUPS_B2_READ_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.HEAVIX_DB_BACKUPS_B2_READ_KEY }}
+      ATTESTATION_PUBLIC_KEY: ${{ vars.HEAVIX_BACKUP_ATTESTATION_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${ github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Require exact-SHA successful backup workflow
         run: |
@@ -123,6 +124,16 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y minisign
           evidence="$RUNNER_TEMP/heavix-app-preview-backup-evidence"
           minisign -Vm "$evidence/restore-attestation.json" -P "$ATTESTATION_PUBLIC_KEY" -x "$evidence/restore-attestation.json.minisig"
+          manifest_created_at="$(jq -r '.created_at' "$evidence/manifest.json")"
+          python3 - "$manifest_created_at" <<'PY'
+          import datetime
+          import sys
+          created = datetime.datetime.fromisoformat(sys.argv[1].replace("Z", "+00:00"))
+          now = datetime.datetime.now(datetime.timezone.utc)
+          age = (now - created).total_seconds()
+          if age < 0 or age > 6 * 60 * 60:
+              raise SystemExit("B2 backup must be no more than six hours old.")
+          PY
           manifest_sha="$(sha256sum "$evidence/manifest.json" | awk '{print $1}')"
           jq -e --arg sha "$SOURCE_SHA" --arg migration "$MIGRATION_NAME" --arg operation "$OPERATION" \
             --arg oid "$EXPECTED_DATABASE_OID" --arg system "$EXPECTED_SYSTEM_IDENTIFIER" \
@@ -155,22 +166,23 @@ jobs:
     timeout-minutes: 20
     environment: heavix-preview-deploy
     env:
-      OPERATION: ${ inputs.operation }}
-      MIGRATION_NAME: ${ inputs.migration_name }}
-      SOURCE_SHA: ${ inputs.source_sha }}
-      CONFIRMATION: ${ inputs.confirmation }}
-      EXPECTED_PRE_HISTORY: ${ needs.validate-request.outputs.pre_history }}
-      EXPECTED_POST_HISTORY: ${ needs.validate-request.outputs.post_history }}
-      EXPECTED_VISIBLE_DIRECTORIES: ${ needs.validate-request.outputs.visible_directories }}
-      EXPECTED_MIGRATION_SHA256: ${ needs.validate-request.outputs.migration_sha256 }}
-      DATABASE_URL: ${ secrets.HEAVIX_APP_PREVIEW_DATABASE_URL }}
-      EXPECTED_DATABASE_OID: ${ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
+      OPERATION: ${{ inputs.operation }}
+      MIGRATION_NAME: ${{ inputs.migration_name }}
+      SOURCE_SHA: ${{ inputs.source_sha }}
+      CONFIRMATION: ${{ inputs.confirmation }}
+      EXPECTED_PRE_HISTORY: ${{ needs.validate-request.outputs.pre_history }}
+      EXPECTED_POST_HISTORY: ${{ needs.validate-request.outputs.post_history }}
+      EXPECTED_VISIBLE_DIRECTORIES: ${{ needs.validate-request.outputs.visible_directories }}
+      EXPECTED_MIGRATION_SHA256: ${{ needs.validate-request.outputs.migration_sha256 }}
+      DATABASE_URL: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_URL }}
+      EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
       EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
+      EXPECTED_DATABASE_NAME: heavix-app-preview
       PGSSLMODE: verify-full
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${ github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
