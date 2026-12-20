@@ -30,6 +30,7 @@ export interface GitHubOidcClaims {
   environment: string;
   run_id: string;
   run_attempt: string;
+  jti: string;
 }
 
 function decodeBase64Url(value: string): ArrayBuffer {
@@ -113,6 +114,7 @@ export async function verifyGitHubActionsOidcToken(
   requireClaim(/^[a-f0-9]{40}$/i.test(claims.sha), "invalid source SHA");
   requireClaim(/^\d+$/.test(claims.run_id) && /^\d+$/.test(claims.run_attempt), "invalid workflow run identity");
   requireClaim(claims.run_attempt === "1", "workflow reruns are not allowed");
+  requireClaim(typeof claims.jti === "string" && /^[A-Za-z0-9._:-]{16,256}$/.test(claims.jti), "invalid token ID");
 
   return claims;
 }

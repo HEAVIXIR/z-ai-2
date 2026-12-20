@@ -7,6 +7,8 @@ import {
 const PAGE_SIZE = 100;
 const DEFAULT_MAX_ROWS = 50_000;
 const DEFAULT_MAX_BYTES = 50 * 1024 * 1024;
+const DEFAULT_MAX_DURATION_MS = 45_000;
+const MAX_TRANSACTION_DURATION_MS = 60_000;
 
 type SerializedRow = Record<string, unknown>;
 type ExportDelegate = {
@@ -128,10 +130,35 @@ function createFindManyOnlyFacade(transaction: ExportTransaction): Record<string
   return facade;
 }
 
+function waitForAbort<T>(operation: Promise<T>, signal: AbortSignal, deadlineAt: number): Promise<T> {
+  if (signal.aborted) return Promise.reject(new Error("App export was cancelled."));
+  const remaining = deadlineAt - Date.now();
+  if (remaining <= 0) return Promise.reject(new Error("App export deadline exceeded."));
+  return new Promise<T>((resolve, reject) => {
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", onAbort);
+    };
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error("App export deadline exceeded."));
+    }, remaining);
+    const onAbort = () => {
+      cleanup();
+      reject(new Error("App export was cancelled."));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    operation.then(
+      (value) => { cleanup(); resolve(value); },
+      (error) => { cleanup(); reject(error); },
+    );
+  });
+}
+
 export function createAppPreviewExportStream(
   database: ExportDatabase,
   run: AppPreviewExportRun,
-  limits: { maxRows?: number; maxBytes?: number } = {},
+  limits: { maxRows?: number; maxBytes?: number; signal?: AbortSignal; maxDurationMs?: number } = {},
 ): ReadableStream<Uint8Array> {
   const maxRows = limits.maxRows ?? DEFAULT_MAX_ROWS;
   const maxBytes = limits.maxBytes ?? DEFAULT_MAX_BYTES;
@@ -142,8 +169,22 @@ export function createAppPreviewExportStream(
     throw new Error("Invalid App export byte ceiling.");
   }
 
+  const maxDurationMs = limits.maxDurationMs ?? DEFAULT_MAX_DURATION_MS;
+  if (!Number.isSafeInteger(maxDurationMs) || maxDurationMs < 1 || maxDurationMs > MAX_TRANSACTION_DURATION_MS) {
+    throw new Error("Invalid App export duration ceiling.");
+  }
+  const deadlineAt = Date.now() + maxDurationMs;
+  const abortController = new AbortController();
+  const onExternalAbort = () => abortController.abort(limits.signal?.reason);
+  if (limits.signal?.aborted) abortController.abort(limits.signal.reason);
+  else limits.signal?.addEventListener("abort", onExternalAbort, { once: true });
+  const signal = abortController.signal;
   const encoder = new TextEncoder();
   let cancelled = false;
+  const assertActive = () => {
+    if (cancelled || signal.aborted) throw new Error("App export stream cancelled.");
+    if (Date.now() >= deadlineAt) throw new Error("App export deadline exceeded.");
+  };
   return new ReadableStream<Uint8Array>({
     start(controller) {
       void (async () => {
@@ -151,7 +192,7 @@ export function createAppPreviewExportStream(
         let totalBytes = 0;
         const modelCounts: Record<string, number> = {};
         const enqueueRecord = (record: unknown) => {
-          if (cancelled) throw new Error("App export stream cancelled.");
+          assertActive();
           const bytes = encoder.encode(JSON.stringify(record) + "\n");
           totalBytes += bytes.byteLength;
           if (totalBytes > maxBytes) throw new Error("App export exceeded the configured plaintext byte ceiling.");
@@ -178,10 +219,11 @@ export function createAppPreviewExportStream(
             models: APP_PREVIEW_EXPORT_IMPORT_ORDER,
           });
 
-          await database.$transaction(async (transaction) => {
-            // Enforce PostgreSQL read-only mode at the transaction level in
-            // addition to the findMany-only Prisma facade.
-            await transaction.$executeRaw`SET TRANSACTION READ ONLY`;
+          const transaction = database.$transaction(async (transaction) => {
+            // PostgreSQL bounds in-flight queries even if a client disconnects.
+            await waitForAbort(transaction.$executeRaw`SET TRANSACTION READ ONLY`, signal, deadlineAt);
+            await waitForAbort(transaction.$executeRaw`SET LOCAL statement_timeout = '10000ms'`, signal, deadlineAt);
+            await waitForAbort(transaction.$executeRaw`SET LOCAL idle_in_transaction_session_timeout = '10000ms'`, signal, deadlineAt);
             const readOnly = createFindManyOnlyFacade(transaction);
             for (const model of APP_PREVIEW_EXPORT_IMPORT_ORDER) {
               const spec = APP_PREVIEW_EXPORT_MANIFEST[model];
@@ -191,12 +233,14 @@ export function createAppPreviewExportStream(
               let modelCount = 0;
 
               while (true) {
-                const rows = await delegate.findMany({
+                assertActive();
+                const rows = await waitForAbort(delegate.findMany({
                   select,
                   orderBy: { id: "asc" },
                   take: PAGE_SIZE,
                   ...(cursor ? { where: { id: { gt: cursor } } } : {}),
-                });
+                }), signal, deadlineAt);
+                assertActive();
                 if (rows.length === 0) break;
 
                 for (const row of rows) {
@@ -216,9 +260,10 @@ export function createAppPreviewExportStream(
             }
           }, {
             isolationLevel: "RepeatableRead",
-            timeout: 120_000,
-            maxWait: 10_000,
+            timeout: Math.min(MAX_TRANSACTION_DURATION_MS, maxDurationMs),
+            maxWait: 5_000,
           });
+          await waitForAbort(transaction, signal, deadlineAt);
 
           enqueueRecord({
             type: "complete",
@@ -226,14 +271,19 @@ export function createAppPreviewExportStream(
             model_counts: modelCounts,
             plaintext_bytes_before_footer: totalBytes,
           });
+          assertActive();
           controller.close();
         } catch (error) {
-          controller.error(error);
+          if (!cancelled) controller.error(error);
+        } finally {
+          limits.signal?.removeEventListener("abort", onExternalAbort);
         }
       })();
     },
     cancel() {
       cancelled = true;
+      abortController.abort("client disconnected");
+      limits.signal?.removeEventListener("abort", onExternalAbort);
     },
   });
 }

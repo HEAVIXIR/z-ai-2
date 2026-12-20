@@ -3038,3 +3038,19 @@ model CompanyInvitation {
   @@index([invitedById])
   @@index([acceptedById])
 }
+
+/// Durable one-time claims for App Preview backup OIDC tokens.
+/// The primary key is a SHA-256 digest; raw JWTs and jti values are never stored.
+model AppPreviewBackupReplayClaim {
+  tokenIdHash        String   @id
+  repositoryId       String
+  workflowRef        String
+  workflowRunId      String
+  workflowRunAttempt String
+  sourceSha          String
+  expiresAt          DateTime
+  createdAt          DateTime @default(now())
+
+  @@index([expiresAt])
+  @@index([workflowRunId, workflowRunAttempt])
+}

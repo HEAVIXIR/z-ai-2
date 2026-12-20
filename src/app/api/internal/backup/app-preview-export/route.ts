@@ -2,6 +2,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { db } from "@/lib/db";
 import { createAppPreviewExportStream } from "@/lib/backup/app-preview-export-stream";
 import { verifyGitHubActionsOidcToken, type GitHubOidcPolicy } from "@/lib/backup/github-oidc";
+import { claimGitHubOidcTokenOnce } from "@/lib/backup/app-preview-backup-replay-guard";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -91,6 +92,14 @@ export async function POST(request: Request): Promise<Response> {
     return jsonError(503, "App Preview database identity could not be verified.");
   }
 
+  let replayAccepted = false;
+  try {
+    replayAccepted = await claimGitHubOidcTokenOnce(db, claims);
+  } catch {
+    return jsonError(503, "Backup replay protection is unavailable.");
+  }
+  if (!replayAccepted) return jsonError(409, "This backup authorization token has already been used.");
+
   try {
     const stream = createAppPreviewExportStream(
       db as unknown as Parameters<typeof createAppPreviewExportStream>[0],
@@ -105,6 +114,7 @@ export async function POST(request: Request): Promise<Response> {
           systemIdentifier: actualIdentity.system_identifier,
         },
       },
+      { signal: request.signal, maxDurationMs: 45_000 },
     );
 
     return new Response(stream, {

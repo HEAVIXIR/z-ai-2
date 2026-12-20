@@ -47,6 +47,7 @@ async function signedToken(overrides: Record<string, unknown> = {}) {
     environment: policy.environment,
     run_id: "50640000000",
     run_attempt: "1",
+    jti: "test-jti-1234567890abcdef",
     ...overrides,
   };
   const payload = base64Url(new TextEncoder().encode(JSON.stringify(claims)));
@@ -73,6 +74,11 @@ describe("GitHub Actions OIDC export identity", () => {
   it("rejects rerun attempts after the first workflow attempt", async () => {
     const { token, fetcher } = await signedToken({ run_attempt: "2" });
     await expect(verifyGitHubActionsOidcToken(token, policy, fetcher, NOW)).rejects.toThrow("workflow reruns are not allowed");
+  });
+
+  it("rejects a token without a valid unique token ID", async () => {
+    const { token, fetcher } = await signedToken({ jti: "short" });
+    await expect(verifyGitHubActionsOidcToken(token, policy, fetcher, NOW)).rejects.toThrow("invalid token ID");
   });
 
   it("rejects expired tokens", async () => {

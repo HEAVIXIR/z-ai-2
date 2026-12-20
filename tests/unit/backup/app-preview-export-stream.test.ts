@@ -11,7 +11,11 @@ describe("App Preview export stream", () => {
     const calls: string[] = [];
     const transaction: Record<string, unknown> = {
       $executeRaw: async (query: TemplateStringsArray) => {
-        expect(query.join("")).toBe("SET TRANSACTION READ ONLY");
+        expect([
+          "SET TRANSACTION READ ONLY",
+          "SET LOCAL statement_timeout = '10000ms'",
+          "SET LOCAL idle_in_transaction_session_timeout = '10000ms'",
+        ]).toContain(query.join(""));
         return 0;
       },
     };
@@ -58,5 +62,49 @@ describe("App Preview export stream", () => {
     expect((records.at(-1)?.total_rows)).toBe(1);
     expect(calls).toContain("Brand");
     expect(calls.length).toBeGreaterThanOrEqual(APP_PREVIEW_EXPORT_IMPORT_ORDER.length);
+  });
+});
+
+
+describe("App Preview export cancellation and deadline", () => {
+  function pendingDatabase() {
+    const transaction: Record<string, unknown> = {
+      $executeRaw: async () => 0,
+    };
+    for (const model of APP_PREVIEW_EXPORT_IMPORT_ORDER) {
+      const delegateName = APP_PREVIEW_EXPORT_MANIFEST[model].delegate;
+      transaction[delegateName] = { findMany: () => new Promise<never>(() => {}) };
+    }
+    return {
+      $transaction: async (callback: (tx: Record<string, unknown>) => Promise<unknown>) => callback(transaction),
+    };
+  }
+
+  const run = {
+    sourceSha: "a".repeat(40),
+    repository: "HEAVIXIR/z-ai-2",
+    workflowRunId: "50640000000",
+    workflowRunAttempt: "1",
+    identity: { databaseName: "postgres", databaseOid: "12345", systemIdentifier: "67890" },
+  };
+
+  it("aborts an in-flight page query when the client disconnects", async () => {
+    const abort = new AbortController();
+    const reader = new Response(createAppPreviewExportStream(pendingDatabase() as never, run, {
+      signal: abort.signal,
+      maxDurationMs: 30_000,
+    })).body!.getReader();
+    await reader.read();
+    const pending = reader.read();
+    abort.abort();
+    await expect(pending).rejects.toThrow(/cancelled/i);
+  });
+
+  it("enforces the export deadline while a page query is pending", async () => {
+    const reader = new Response(createAppPreviewExportStream(pendingDatabase() as never, run, {
+      maxDurationMs: 5,
+    })).body!.getReader();
+    await reader.read();
+    await expect(reader.read()).rejects.toThrow(/deadline/i);
   });
 });
