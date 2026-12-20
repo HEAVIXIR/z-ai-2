@@ -129,7 +129,7 @@ No Store or Production credentials are provided to either job.
 2. `src/app/api/internal/backup/app-preview-export/route.ts` now implements the App-only producer route, but both Worker enablement flags remain disabled and no live export has been run.
 3. The export route and backup workflow are bound to one exact Migration Gate v2 operation and use a stage-specific model/field plan; missing future-migration tables/columns are excluded from that snapshot.
 4. The runtime route uses live database name/OID plus a protected out-of-band system-identifier pin. It does not call `pg_control_system()` and must not receive `pg_monitor` or superuser privileges for this check.
-5. Dedicated B2 write-only/read-only keys, Age public recipient, minisign public verification key, Worker export URL/audience, and matching protected system-identifier pins still require owner-side verification/provisioning.
+5. Dedicated B2 write-only/read-only keys, Age public recipient, minisign public verification key, GitHub Actions export URL/audience and Worker audience binding, and matching protected system-identifier pins still require owner-side verification/provisioning.
 6. No real B2 upload/read-back, offline decrypt/restore, signed restore attestation, or Migration Gate v2 dispatch has been performed. The route remains disabled until exact-head CI, identity-pin verification, independent restore evidence, security review, and explicit owner approval are complete.
 ## Evidence completed — 2026-12-20
 
@@ -353,9 +353,9 @@ This confirms the live Worker is fail-closed and not provisioned for App Preview
 
 Cloudflare R2 is **not** part of the HEAVIX backup architecture and is not a prerequisite. Account payment/activation constraints make R2 unavailable; do not ask the owner to enable it and do not introduce an R2 dependency. All archive writes, independent read-back and restore evidence must use Backblaze B2.
 
-A fresh read-only Cloudflare audit confirmed that Worker `heavix-preview` exposes the existing legacy names `B2_KEY_ID` and `B2_APPLICATION_KEY`, plus `B2_BUCKET_NAME`, `B2_REGION`, `B2_S3_ENDPOINT` and `B2_MEDIA_PREFIX`. The dedicated App Preview B2 write/read binding names are absent. Existing legacy credentials are not to be repurposed for this isolated App Preview workflow. Secret values were not read.
+A fresh read-only Cloudflare audit confirmed that Worker `heavix-preview` exposes the legacy media B2 names `B2_KEY_ID` and `B2_APPLICATION_KEY`, plus `B2_BUCKET_NAME`, `B2_REGION`, `B2_S3_ENDPOINT` and `B2_MEDIA_PREFIX`. The dedicated App Preview B2 write/read credentials are GitHub Actions Environment secrets, not Worker bindings; they must not be stored in or inferred from the Worker. Secret values were not read.
 
-The same audit confirmed `HEAVIX_BACKUP_EXECUTION_ENABLED=false`, `HEAVIX_APP_PREVIEW_DATABASE_OID` exists, and the export-enabled flag, protected system-identifier pin, export audience and export URL are absent. No write operation or secret mutation was performed. The current connector proves read access to Worker settings and secret names; it does not yet prove write access.
+The same audit confirmed `HEAVIX_BACKUP_EXECUTION_ENABLED=false` and `HEAVIX_APP_PREVIEW_DATABASE_OID` exists. The Worker export-enabled flag, protected system-identifier pin and export audience are absent. The export URL is a GitHub Actions Environment variable, not a Worker binding. No write operation or secret mutation was performed. The current connector proves read access to Worker settings and secret names; it does not yet prove write access.
 
 Exact-head PR CI for `333755a59cac2ad3ae9fbcddf44aa4548700fc0f` completed in run `50678383611`: all substantive jobs succeeded; Preview paired migration diagnostics and legacy archive inventory were SKIPPED. B2 Archive run `50678336035` passed static YAML/Bash, Age crypto/tamper and synthetic manifest/checksum checks only; its Preview identity/readiness and actual archive jobs were SKIPPED. No real backup, B2 read-back or independent restore has occurred.
 
