@@ -36,6 +36,12 @@ describe("App Preview offline restore safety contract", () => {
     expect(restore).toContain('manifest.workflow_run_attempt, "1"');
     expect(restore).toContain('manifest.backup_run_id + "/app-preview.ndjson.age"');
     expect(restore).toContain("manifest.export.format, APP_PREVIEW_EXPORT_FORMAT");
+    expect(restore).toContain("getAppPreviewExportPlan");
+    expect(restore).toContain("manifest.export.plan_id, plan.planId");
+    expect(restore).toContain("applied_migration_names: parsed.restoreHistory");
+    expect(shell).toContain("node scripts/ops/validate-app-preview-migration-gate.mjs --json");
+    expect(shell).toContain('cp -a "prisma/migrations/$migration_name"');
+    expect(shell).toContain('--schema="$WORK_DIR/prisma/schema.prisma"');
     expect(restore).toContain("migration_name: migrationName");
     expect(restore).toContain("operation,");
     expect(restore).toContain('target: "disposable-postgresql-17"');

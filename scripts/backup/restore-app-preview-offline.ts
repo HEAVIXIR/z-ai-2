@@ -135,8 +135,8 @@ function parseExport(manifestPath: string, plaintextPath: string, ciphertextPath
   let total = 0, lastModelIndex = -1;
   for (const record of records.slice(1, -1)) {
     assert.equal(record.type, "row");
-    assert.ok(Object.prototype.hasOwnProperty.call(MANIFEST, record.model));
-    const model = String(record.model), index = ORDER.indexOf(model), data = record.data as Row;
+    assert.ok(Object.prototype.hasOwnProperty.call(plan.manifest, record.model));
+    const model = String(record.model), index = plan.importOrder.indexOf(model), data = record.data as Row;
     assert.ok(index >= lastModelIndex, "Rows must follow deterministic import order.");
     lastModelIndex = index;
     assert.ok(typeof data.id === "string" && data.id.length > 0);
@@ -237,7 +237,7 @@ async function main(): Promise<void> {
   try {
     const version = await client.$queryRawUnsafe<Array<{ version: string }>>("SHOW server_version");
     assert.match(version[0]?.version ?? "", /^17\./, "Restore target must be PostgreSQL 17.");
-    for (const model of ORDER) assert.equal(await (client as any)[MANIFEST[model].delegate].count(), 0, model + " target table must be empty.");
+    for (const model of parsed.plan.importOrder) assert.equal(await (client as any)[parsed.plan.manifest[model].delegate].count(), 0, model + " target table must be empty.");
     const ledger = await client.$queryRawUnsafe<Array<{ count: number }>>('SELECT COUNT(*)::int AS count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL');
     assert.ok(ledger[0]?.count > 0, "Pinned migration history must be applied.");
     await importRows(client, parsed.rows, parsed.plan);
