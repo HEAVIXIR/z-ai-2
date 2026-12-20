@@ -41,7 +41,18 @@ export default async function AuctionsPage({
       where: { status: { not: "CANCELLED" } },
       orderBy: [{ startDate: "asc" }],
       take: 100,
-      include: {
+      // Select only the Auction columns that exist in every deployed Preview
+      // baseline. The new private-auction columns are introduced by a later,
+      // separately gated migration; implicit scalar selection would query them
+      // before that migration is approved and turn this public page into HTTP 500.
+      select: {
+        id: true,
+        title: true,
+        startPrice: true,
+        minIncrement: true,
+        startDate: true,
+        endDate: true,
+        status: true,
         listing: {
           select: {
             id: true,
