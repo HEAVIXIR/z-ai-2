@@ -19,6 +19,10 @@ describe("App Preview offline restore safety contract", () => {
     expect(shell).toContain("AGE-SECRET-KEY-PQ-1");
     expect(shell).toContain("Private key files must remain outside the repository.");
     expect(shell).toContain("minisign -S -s");
+    expect(shell).toContain("gh attestation verify");
+    expect(shell).toContain("--custom-trusted-root");
+    expect(shell).toContain("sourceRepositoryIdentifier");
+    expect(shell).toContain("PROVENANCE_BUNDLE");
     expect(shell).toContain("HEAVIX_UPLOAD_RESTORE_ATTESTATION");
   });
   it("uses only the protected out-of-band cluster identity pin", () => {
