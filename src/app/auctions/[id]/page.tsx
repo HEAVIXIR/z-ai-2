@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import Header from "@/components/layout/Header";
@@ -21,6 +22,19 @@ interface Args {
 
 export const metadata = { title: "مزایده ماشین‌آلات — هویکس" };
 
+function isMissingPrivateAuctionSchema(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
+  if (error.code === "P2022") {
+    const column = String(error.meta?.column ?? error.message);
+    return /visibility|sealedBids|sellerDecision|sellerDecisionAt|sellerDecisionById/i.test(column);
+  }
+  if (error.code === "P2021") {
+    const table = String(error.meta?.table ?? error.message);
+    return /AuctionInvite/i.test(table);
+  }
+  return false;
+}
+
 function maskName(name: string): string {
   if (!name) return "ناشناس";
   const parts = name.trim().split(/\s+/);
@@ -30,54 +44,59 @@ function maskName(name: string): string {
 
 export default async function AuctionDetailPage({ params }: Args) {
   const { id } = await params;
-  const [base, headerCats] = await Promise.all([
-    db.auction.findFirst({
-      where: { id, listing: { status: "PUBLISHED" } },
-      select: {
-        id: true,
-        status: true,
-        visibility: true,
-        sealedBids: true,
-        sellerDecision: true,
-        winnerId: true,
-        startDate: true,
-        endDate: true,
-        listing: {
-          select: {
-            sellerId: true,
-            price: true,
-            year: true,
-            workingHours: true,
-            condition: true,
-            modelName: true,
-            brand: { select: { name: true } },
-            model: { select: { name: true } },
-            category: { select: { name: true } },
-            attributeValues: {
-              select: {
-                textValue: true,
-                numberValue: true,
-                booleanValue: true,
-                dateValue: true,
-                unit: true,
-                optionId: true,
-                attribute: {
-                  select: {
-                    key: true,
-                    type: true,
-                    name: true,
-                    labelFa: true,
-                    visibleOnDetail: true,
-                    unit: true,
-                    options: { select: { id: true, value: true, label: true } },
-                  },
+  const basePromise = db.auction.findFirst({
+    where: { id, listing: { status: "PUBLISHED" } },
+    select: {
+      id: true,
+      status: true,
+      visibility: true,
+      sealedBids: true,
+      sellerDecision: true,
+      winnerId: true,
+      startDate: true,
+      endDate: true,
+      listing: {
+        select: {
+          sellerId: true,
+          price: true,
+          year: true,
+          workingHours: true,
+          condition: true,
+          modelName: true,
+          brand: { select: { name: true } },
+          model: { select: { name: true } },
+          category: { select: { name: true } },
+          attributeValues: {
+            select: {
+              textValue: true,
+              numberValue: true,
+              booleanValue: true,
+              dateValue: true,
+              unit: true,
+              optionId: true,
+              attribute: {
+                select: {
+                  key: true,
+                  type: true,
+                  name: true,
+                  labelFa: true,
+                  visibleOnDetail: true,
+                  unit: true,
+                  options: { select: { id: true, value: true, label: true } },
                 },
               },
             },
           },
         },
       },
-    }),
+    },
+  }).catch((error) => {
+    if (isMissingPrivateAuctionSchema(error)) return null;
+    throw error;
+  });
+
+  const [base, headerCats] = await Promise.all([
+    basePromise,
     db.category.findMany({
       where: { active: true },
       orderBy: { sortOrder: "asc" },
