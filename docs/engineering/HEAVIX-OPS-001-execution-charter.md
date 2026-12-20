@@ -2399,3 +2399,19 @@ The sensitivity triage was refined from substring matching to explicit field-nam
 ### Relational restore feasibility — 2026-12-20
 
 A schema-only dependency pass recorded in the inventory found 156 explicit App foreign-key relations and 34 Store relations, with no cross-model dependency cycles. All models have a single `id` primary key except the proposed-excluded App `Setting` model, which uses `key`. Three self-references need a two-pass restore: App `Brand.parentBrandId`, App `Category.parentId`, and Store `Category.parentId`. This makes a deterministic topological importer plausible, but it is not restore evidence; disposable PostgreSQL 17 tests must prove import ordering, second-pass parent restoration, and complete constraint/orphan checks.
+
+
+
+## §14.18 — Root cause of failed gate runs #50634364614 and #50634368062
+
+Both failed runs were on PR #744 branch `fix/app-preview-migration-gate-v2-2026-12-20`, exact head `19a109f94634b0e75b24376aef71f7d5b656135b`:
+- [#50634364614](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50634364614) — push, failed.
+- [#50634368062](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50634368062) — pull_request, failed.
+
+Both failures were the same **contract-test label mismatch**, not a failed backup, database query, migration, B2 transfer, or restore. The test expected the obsolete job label `Verify fresh encrypted App-only B2 backup and independent restore`; the workflow actually declared `Verify fresh encrypted App-only B2 backup and offline restore attestation`. The stale assertion was corrected in PR #744 head commit `1f264698751453f09548f967ac0f874cd985c24a`.
+
+The exact-head reruns then passed:
+- [#50636276192](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50636276192) — push, SUCCESS; 313 test files / 3,450 tests passed.
+- [#50636284356](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50636284356) — pull_request, SUCCESS; 314 test files / 3,453 tests passed.
+
+PR #744 remains Draft/open and unmerged because the broader offline restore and backup hard gates are not yet complete. The test-only mismatch is resolved on its PR head; no live Preview/Production database, B2 object, migration, seed, secret, or deployment was changed by these runs.
