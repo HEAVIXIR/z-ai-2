@@ -136,7 +136,7 @@ This is a concrete blocker for live backup: keep the endpoint fail-closed until 
 
 **Storage architecture correction:** Backblaze B2 remains the sole archive target. Cloudflare R2 is not available under the account's payment constraints and is not required by HEAVIX. Do not request R2 activation or add an R2 dependency.
 
-**Fresh Cloudflare read-only inventory:** Worker `heavix-preview` settings and secret binding names were readable. Existing names include `HEAVIX_BACKUP_EXECUTION_ENABLED=false`, `HEAVIX_APP_PREVIEW_DATABASE_OID`, and legacy B2 bindings `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET_NAME`, `B2_REGION`, `B2_S3_ENDPOINT`, `B2_MEDIA_PREFIX`. Dedicated App Preview B2 write/read binding names are absent. The export flag, protected system-identifier pin, export audience and export URL are absent. No secret values were read and no mutation was attempted. This proves read access only, not write/admin access. Legacy B2 credentials must not be repurposed.
+**Fresh Cloudflare read-only inventory:** Worker `heavix-preview` settings and secret binding names were readable. Existing names include `HEAVIX_BACKUP_EXECUTION_ENABLED=false`, `HEAVIX_APP_PREVIEW_DATABASE_OID`, and legacy B2 bindings `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET_NAME`, `B2_REGION`, `B2_S3_ENDPOINT`, `B2_MEDIA_PREFIX`. The Worker export flag, protected system-identifier pin and export audience are absent. The export URL and dedicated B2 write/read credentials are GitHub Actions Environment variables/secrets, not Worker bindings. No secret values were read and no mutation was attempted. This proves read access only, not write/admin access. Legacy B2 credentials must not be repurposed.
 
 **Workflow evidence on exact PR head `333755a59cac2ad3ae9fbcddf44aa4548700fc0f`:**
 - PR CI run `50678383611`: verify, Docker build proof, phase tests, transaction audit, TLS proof, Workerd smoke and Cloudflare compatibility all SUCCESS. Preview paired migration diagnostics and Legacy archive inventory SKIPPED.
@@ -156,3 +156,12 @@ PR #755 exact-head CI run `50680379762` on head `8309a6f68edfbf33d106fff81d67369
 B2 Archive run `50680386976` passed YAML/Bash validation; actual archive and Preview identity/readiness jobs were SKIPPED. It is not a live backup, B2 read-back, offline restore, or signed attestation.
 
 The current Integration comparison is 94 ahead / 0 behind (merge base `5e86956a8629fc2794f5fdb65ad17282d40352db`). PR #755 remains open/unmerged and has no independent submitted review or inline review thread. The live Worker remains disabled (`HEAVIX_BACKUP_EXECUTION_ENABLED=false`). No backup dispatch, B2 transfer, secret mutation, Worker deploy, migration, seed, Store DB, or Production operation occurred. Backup/Restore is not complete.
+
+
+## Correction — Backup credential placement — 2026-12-21
+
+Review of the actual export route and backup workflow corrected a previous inventory error. The Worker does **not** need B2 write/read credentials: those are GitHub Environment secrets, with write credentials in `app-preview-backup` and read credentials in `app-preview-backup-readback`. `HEAVIX_APP_PREVIEW_EXPORT_URL` is also a GitHub Environment variable, not a Worker binding.
+
+The Worker endpoint itself expects `HEAVIX_BACKUP_EXECUTION_ENABLED`, `HEAVIX_APP_PREVIEW_EXPORT_ENABLED`, `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE`, `HEAVIX_APP_PREVIEW_DATABASE_OID`, and `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER`. The current read-only Worker audit observed the execution flag false and database OID binding present; the export flag, audience and system-identifier pin were absent. The workflow source also expects GitHub Environment secret `HEAVIX_APP_PREVIEW_DATABASE_OID` and variables `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER`, `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE`, `HEAVIX_APP_PREVIEW_EXPORT_URL`, and `HEAVIX_APP_PREVIEW_AGE_RECIPIENT`.
+
+Workflow source confirms required names, not that GitHub environment secrets/variables have actually been provisioned. Those must be verified before dispatch. No B2 credential should be added to the Worker; legacy Worker B2 bindings are not substitutes.
