@@ -55,6 +55,22 @@ export async function POST(request: Request): Promise<Response> {
     return jsonError(503, "App Preview database identity pins are not configured.");
   }
 
+  const authorization = request.headers.get("authorization") ?? "";
+  const match = authorization.match(/^Bearer\s+([A-Za-z0-9._-]+)$/);
+  if (!match) return jsonError(401, "A GitHub Actions OIDC token is required.");
+
+  const policy: GitHubOidcPolicy = {
+    ...POLICY_BASE,
+    audience: environment.HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE || "heavix-app-preview-export",
+  };
+
+  let claims;
+  try {
+    claims = await verifyGitHubActionsOidcToken(match[1], policy);
+  } catch {
+    return jsonError(401, "GitHub Actions identity verification failed.");
+  }
+
   let actualIdentity: { database_name: string; database_oid: string; system_identifier: string };
   try {
     const rows = await db.$queryRaw<Array<{ database_name: string; database_oid: string; system_identifier: string }>>`
@@ -73,22 +89,6 @@ export async function POST(request: Request): Promise<Response> {
     }
   } catch {
     return jsonError(503, "App Preview database identity could not be verified.");
-  }
-
-  const authorization = request.headers.get("authorization") ?? "";
-  const match = authorization.match(/^Bearer\s+([A-Za-z0-9._-]+)$/);
-  if (!match) return jsonError(401, "A GitHub Actions OIDC token is required.");
-
-  const policy: GitHubOidcPolicy = {
-    ...POLICY_BASE,
-    audience: environment.HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE || "heavix-app-preview-export",
-  };
-
-  let claims;
-  try {
-    claims = await verifyGitHubActionsOidcToken(match[1], policy);
-  } catch {
-    return jsonError(401, "GitHub Actions identity verification failed.");
   }
 
   try {
