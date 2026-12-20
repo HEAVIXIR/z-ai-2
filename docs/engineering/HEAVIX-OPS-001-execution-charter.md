@@ -2343,3 +2343,23 @@ This is a disposable CI logical-export proof only. It does not use Age PQ, uploa
 3. Restore independently, outside GitHub Actions, into disposable PostgreSQL 17 using the offline PQ identity; verify schema, row counts, constraints, indexes and migration ledger; produce and sign the offline attestation.
 4. Complete the two currently skipped read-only diagnostic jobs and reconcile the legacy archive inventory.
 5. Keep all migration, seed, secret, Worker deployment, Main and Production actions blocked until the above evidence is independently reviewed and separately authorized.
+
+## §14.16 — Paired Preview B2 run evidence and compatibility boundary — 2026-12-20
+
+The separate paired workflow `.github/workflows/prisma-preview-backup-to-b2.yml` completed [run #50629818034 (run 49)](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50629818034) successfully on commit `c1c32353f7c944ed2e291db54bcdc8134e1b5a28`. It is important to record what this success proves and what it does not:
+
+- It connected to App Preview and Store Preview, created paired `pg_dump` archives, encrypted and uploaded `main.dump.age`, `store.dump.age`, `manifest.txt.age`, and `ENCRYPTED_SHA256SUMS` to the `preview/paired/...` B2 prefix, then read the ciphertext back and checked hashes.
+- It decrypted on the GitHub Actions runner using the `AGE_IDENTITY` secret and restored into disposable PostgreSQL 17 containers. The reported restore smoke counts were Main: 130 tables; Store: 36 tables.
+- Optional RBAC seed, additive Preview migrations, and global brand-catalog seed steps were skipped. No Production operation or Worker deployment occurred.
+- At that immutable run commit, Age was installed using unpinned `apt-get install age awscli`; the run did not log or attest the exact Age version. Therefore it is not evidence that the PQ identity format was processed by a pinned PQ-capable binary.
+- The run log explicitly states that Prisma database credentials remain full-access; read-only behavior was set at the session level, not enforced by a dedicated database role. The runner also received the private `AGE_IDENTITY` secret, so decryption was not offline.
+
+This run proves a paired encrypted B2 upload/read-back and an in-run disposable restore. It does **not** prove offline-key custody, a database-enforced read-only credential, an App-only export, or an independent offline restore. It must not be used to approve the App-only recovery gate.
+
+Two separate workflow contracts must not be conflated:
+1. `.github/workflows/b2-archive.yml` is the archive foundation described by the encryption and Prisma access-model decisions. Its `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false` code-level gate remains fail-closed; it uses a public Age recipient and keeps the private identity offline.
+2. `.github/workflows/prisma-preview-backup-to-b2.yml` is the paired Preview workflow described above. Its current source pins Age v1.4.0, but it still passes `AGE_IDENTITY` to Actions and uses full-access database URLs. The successful run #49 used an earlier unpinned install.
+
+PR #744's App-only migration gate expects a different workflow contract: workflow name `HEAVIX App Preview encrypted backup`, B2 prefix `heavix-migration-backups/app-preview/runs/<backup_run_id>/`, and `manifest.json`, `restore-attestation.json`, plus a minisign signature. No dedicated App-only backup workflow with that contract exists on Integration yet. The paired `preview/paired/...` objects and in-run restore from run #49 do not satisfy it.
+
+Until the dedicated App-only endpoint/workflow and offline restore attestation exist, do not treat the paired workflow as canonical recovery evidence. Keep the `b2-archive.yml` hard gate closed and do not dispatch the paired workflow for migration approval.
