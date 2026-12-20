@@ -112,6 +112,7 @@ export async function verifyGitHubActionsOidcToken(
   requireClaim(claims.event_name === "workflow_dispatch", "event is not workflow_dispatch");
   requireClaim(/^[a-f0-9]{40}$/i.test(claims.sha), "invalid source SHA");
   requireClaim(/^\d+$/.test(claims.run_id) && /^\d+$/.test(claims.run_attempt), "invalid workflow run identity");
+  requireClaim(claims.run_attempt === "1", "workflow reruns are not allowed");
 
   return claims;
 }
