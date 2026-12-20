@@ -60,6 +60,7 @@ const PAGE_SIZE = 100;
 const MAX_ROWS_PER_MODEL = 5_000;
 const MAX_TOTAL_ROWS = 50_000;
 const MAX_PLAINTEXT_BYTES = 50 * 1024 * 1024;
+let currentStage = "preflight";
 
 function assertLocalDatabaseUrl(
   raw: string | undefined,
@@ -502,15 +503,15 @@ async function main(): Promise<void> {
   const app = new AppPrismaClient({ datasources: { db: { url: sourceUrl } } });
   const restore = new AppPrismaClient({ datasources: { db: { url: restoreUrl } } });
   let fixtures: Record<string, any> = {};
-  let stage = "create local fixtures";
 
   try {
+    currentStage = "create local fixtures";
     fixtures = await createFixtures(app);
-    stage = "export App snapshot";
+    currentStage = "export App snapshot";
     const payload = await exportSnapshot(app);
     validatePayload(payload);
 
-    stage = "validate restricted-field policy";
+    currentStage = "validate restricted-field policy";
     const payment = payload.models.Payment.find((row) => row.id === fixtures.paymentId);
     assert.ok(payment, "Payment fixture must be exported");
     assert.equal(typeof payment.amount, "string", "BigInt must serialize as a decimal string");
@@ -532,7 +533,7 @@ async function main(): Promise<void> {
     const childCategory = payload.models.Category.find((row) => row.id === fixtures.childCategoryId);
     assert.equal(childCategory?.parentId, fixtures.parentCategoryId, "Category self-reference must survive export and restore");
 
-    stage = "encrypt, decrypt and tamper test";
+    currentStage = "encrypt, decrypt and tamper test";
     const key = randomBytes(32);
     const encrypted = encryptPayload(payload, key);
     const decoded = decryptPayload(encrypted, key);
@@ -541,11 +542,11 @@ async function main(): Promise<void> {
     const tampered = { ...encrypted, ciphertext: encrypted.ciphertext.slice(0, -4) + "AAAA" };
     assert.throws(() => decryptPayload(tampered, key));
 
-    stage = "clear disposable restore target";
+    currentStage = "clear disposable restore target";
     await clearDisposableTarget(restore);
-    stage = "restore manifest models";
+    currentStage = "restore manifest models";
     await restorePayload(restore, decoded);
-    stage = "verify row-for-row restore";
+    currentStage = "verify row-for-row restore";
     const restored = await exportSnapshot(restore);
     assert.deepEqual(canonicalize(restored.models), canonicalize(payload.models), "Restored App rows must match the source snapshot");
 
@@ -570,13 +571,13 @@ async function main(): Promise<void> {
       keyHandling: "No key, plaintext row, credential, or database URL emitted",
     }, null, 2));
   } finally {
-    stage = "cleanup local fixtures";
+    currentStage = "cleanup local fixtures";
     await cleanupFixtures(app, fixtures);
     await Promise.allSettled([app.$disconnect(), restore.$disconnect()]);
   }
 }
 
 main().catch((error) => {
-  console.error("FAIL: App Preview export manifest disposable-fixture proof at " + (error && typeof error === "object" && "name" in error ? String((error as Error).name) : "unknown error"));
+  console.error("FAIL: App Preview export manifest disposable-fixture proof at " + currentStage + " (" + (error && typeof error === "object" && "name" in error ? String((error as Error).name) : "unknown error") + ")");
   process.exitCode = 1;
 });
