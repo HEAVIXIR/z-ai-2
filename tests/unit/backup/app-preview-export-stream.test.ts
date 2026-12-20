@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  APP_PREVIEW_EXPORT_IMPORT_ORDER,
-  APP_PREVIEW_EXPORT_MANIFEST,
-} from "@/lib/backup/app-preview-export-manifest";
+import { getAppPreviewExportPlan } from "@/lib/backup/app-preview-export-manifest";
 import { createAppPreviewExportStream } from "@/lib/backup/app-preview-export-stream";
+
+const migrationName = "20261207130000_sell7_dynamic_attributes_listing_link";
+const operation = "RECONCILE_ALREADY_PRESENT" as const;
+const plan = getAppPreviewExportPlan(migrationName, operation);
 
 describe("App Preview export stream", () => {
   it("uses a RepeatableRead transaction and exposes only manifest-backed findMany pages", async () => {
@@ -20,8 +21,8 @@ describe("App Preview export stream", () => {
       },
     };
 
-    for (const model of APP_PREVIEW_EXPORT_IMPORT_ORDER) {
-      const delegateName = APP_PREVIEW_EXPORT_MANIFEST[model].delegate;
+    for (const model of plan.importOrder) {
+      const delegateName = plan.manifest[model].delegate;
       let page = 0;
       transaction[delegateName] = {
         findMany: async () => {
@@ -50,6 +51,9 @@ describe("App Preview export stream", () => {
         workflowRunId: "50640000000",
         workflowRunAttempt: "1",
         identity: { databaseName: "postgres", databaseOid: "12345", systemIdentifier: "67890" },
+        migrationName,
+        operation,
+        exportPlanId: plan.planId,
       },
     );
     const body = await new Response(stream).text();
@@ -61,7 +65,7 @@ describe("App Preview export stream", () => {
     expect(records.at(-1)?.type).toBe("complete");
     expect((records.at(-1)?.total_rows)).toBe(1);
     expect(calls).toContain("Brand");
-    expect(calls.length).toBeGreaterThanOrEqual(APP_PREVIEW_EXPORT_IMPORT_ORDER.length);
+    expect(calls.length).toBeGreaterThanOrEqual(plan.importOrder.length);
   });
 });
 
@@ -71,8 +75,8 @@ describe("App Preview export cancellation and deadline", () => {
     const transaction: Record<string, unknown> = {
       $executeRaw: async () => 0,
     };
-    for (const model of APP_PREVIEW_EXPORT_IMPORT_ORDER) {
-      const delegateName = APP_PREVIEW_EXPORT_MANIFEST[model].delegate;
+    for (const model of plan.importOrder) {
+      const delegateName = plan.manifest[model].delegate;
       transaction[delegateName] = { findMany: () => new Promise<never>(() => {}) };
     }
     return {
@@ -86,6 +90,9 @@ describe("App Preview export cancellation and deadline", () => {
     workflowRunId: "50640000000",
     workflowRunAttempt: "1",
     identity: { databaseName: "postgres", databaseOid: "12345", systemIdentifier: "67890" },
+        migrationName,
+        operation,
+        exportPlanId: plan.planId,
   };
 
   it("aborts an in-flight page query when the client disconnects", async () => {

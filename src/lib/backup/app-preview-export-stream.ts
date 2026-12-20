@@ -1,7 +1,8 @@
 import {
   APP_PREVIEW_EXPORT_FORMAT,
-  APP_PREVIEW_EXPORT_IMPORT_ORDER,
-  APP_PREVIEW_EXPORT_MANIFEST,
+  getAppPreviewExportPlan,
+  type AppPreviewBackupOperation,
+  type AppPreviewExportPlan,
 } from "./app-preview-export-manifest";
 
 const PAGE_SIZE = 100;
@@ -41,6 +42,9 @@ export interface AppPreviewExportRun {
   workflowRunId: string;
   workflowRunAttempt: string;
   identity: AppPreviewExportIdentity;
+  migrationName: string;
+  operation: AppPreviewBackupOperation;
+  exportPlanId: string;
 }
 
 function canonicalize(value: unknown): unknown {
@@ -86,8 +90,8 @@ function serializeScalar(value: unknown, type: string): unknown {
   }
 }
 
-function serializeRow(model: string, row: Record<string, unknown>): SerializedRow {
-  const spec = APP_PREVIEW_EXPORT_MANIFEST[model as keyof typeof APP_PREVIEW_EXPORT_MANIFEST];
+function serializeRow(model: string, row: Record<string, unknown>, plan: AppPreviewExportPlan): SerializedRow {
+  const spec = plan.manifest[model];
   const output: SerializedRow = {};
   for (const field of spec.fields) {
     const metadata = spec.fieldTypes[field];
@@ -106,10 +110,10 @@ function serializeRow(model: string, row: Record<string, unknown>): SerializedRo
   return output;
 }
 
-function createFindManyOnlyFacade(transaction: ExportTransaction): Record<string, ExportDelegate> {
+function createFindManyOnlyFacade(transaction: ExportTransaction, plan: AppPreviewExportPlan): Record<string, ExportDelegate> {
   const facade: Record<string, ExportDelegate> = Object.create(null) as Record<string, ExportDelegate>;
-  for (const model of APP_PREVIEW_EXPORT_IMPORT_ORDER) {
-    const spec = APP_PREVIEW_EXPORT_MANIFEST[model];
+  for (const model of plan.importOrder) {
+    const spec = plan.manifest[model];
     if (spec.primaryKey.length !== 1 || spec.primaryKey[0] !== "id") {
       throw new Error("App export manifest contains a non-id primary key: " + model);
     }
@@ -160,6 +164,8 @@ export function createAppPreviewExportStream(
   run: AppPreviewExportRun,
   limits: { maxRows?: number; maxBytes?: number; signal?: AbortSignal; maxDurationMs?: number } = {},
 ): ReadableStream<Uint8Array> {
+  const plan = getAppPreviewExportPlan(run.migrationName, run.operation);
+  if (run.exportPlanId !== plan.planId) throw new Error("App export plan does not match the selected migration stage.");
   const maxRows = limits.maxRows ?? DEFAULT_MAX_ROWS;
   const maxBytes = limits.maxBytes ?? DEFAULT_MAX_BYTES;
   if (!Number.isSafeInteger(maxRows) || maxRows < 1 || maxRows > DEFAULT_MAX_ROWS) {
@@ -208,6 +214,9 @@ export function createAppPreviewExportStream(
             repository: run.repository,
             workflow_run_id: run.workflowRunId,
             workflow_run_attempt: run.workflowRunAttempt,
+            migration_name: run.migrationName,
+            operation: run.operation,
+            export_plan_id: plan.planId,
             created_at: new Date().toISOString(),
             database: {
               role: "app-preview",
@@ -216,7 +225,7 @@ export function createAppPreviewExportStream(
               database_oid: run.identity.databaseOid,
               system_identifier: run.identity.systemIdentifier,
             },
-            models: APP_PREVIEW_EXPORT_IMPORT_ORDER,
+            models: plan.importOrder,
           });
 
           const transaction = database.$transaction(async (transaction) => {
@@ -224,9 +233,9 @@ export function createAppPreviewExportStream(
             await waitForAbort(transaction.$executeRaw`SET TRANSACTION READ ONLY`, signal, deadlineAt);
             await waitForAbort(transaction.$executeRaw`SET LOCAL statement_timeout = '10000ms'`, signal, deadlineAt);
             await waitForAbort(transaction.$executeRaw`SET LOCAL idle_in_transaction_session_timeout = '10000ms'`, signal, deadlineAt);
-            const readOnly = createFindManyOnlyFacade(transaction);
-            for (const model of APP_PREVIEW_EXPORT_IMPORT_ORDER) {
-              const spec = APP_PREVIEW_EXPORT_MANIFEST[model];
+            const readOnly = createFindManyOnlyFacade(transaction, plan);
+            for (const model of plan.importOrder) {
+              const spec = plan.manifest[model];
               const delegate = readOnly[model];
               const select = Object.fromEntries(spec.fields.map((field) => [field, true])) as Record<string, true>;
               let cursor: string | undefined;
@@ -248,7 +257,7 @@ export function createAppPreviewExportStream(
                   if (typeof id !== "string" || id.length === 0) {
                     throw new Error("App export encountered a missing/non-string id in " + model);
                   }
-                  enqueueRecord({ type: "row", model, data: serializeRow(model, row) });
+                  enqueueRecord({ type: "row", model, data: serializeRow(model, row, plan) });
                   totalRows += 1;
                   modelCount += 1;
                   if (totalRows > maxRows) throw new Error("App export exceeded the configured total row ceiling.");
