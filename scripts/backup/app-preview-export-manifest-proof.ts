@@ -212,6 +212,15 @@ function assertSerializerTypeCoverage(): void {
     "Bytes round-trip",
   );
 
+  assert.equal(
+    deserializeScalar(
+      serializeScalar("ACTIVE", { type: "BrandStatus", isList: false, isRequired: true }),
+      { type: "BrandStatus", isList: false, isRequired: true },
+    ),
+    "ACTIVE",
+    "Enum scalar round-trip",
+  );
+
   const json = { nested: { active: true, count: 3 }, labels: ["a", "b"] };
   assert.deepEqual(
     deserializeScalar(serializeScalar(json, { type: "Json", isList: false, isRequired: true }), { type: "Json", isList: false, isRequired: true }),
