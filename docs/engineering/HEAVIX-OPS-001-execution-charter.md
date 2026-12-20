@@ -1,7 +1,7 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.6
+- نسخه: 3.7
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
 - آخرین بازنگری اجرایی: 2026-12-20 (ثبت sync بدون عقب‌ماندگی PR #755، export plan مرحله‌ای، Restore مستقل با provenance دقیق، قفل run/object، PostgreSQL 17 و replay guard یک‌بار برای هر run_attempt)
 - مخزن: HEAVIXIR/z-ai-2
@@ -2608,3 +2608,13 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 - هیچ Worker deployment، secret mutation، workflow backup dispatch، B2 upload/read-back، migration، seed، Store DB یا Production operation انجام نشد. `HEAVIX_BACKUP_EXECUTION_ENABLED=false` حفظ می‌شود.
 - گام بعدی عملیاتی: تکمیل protected App Preview bindings/URL و GitHub environment secrets از مقادیر معتبر؛ تأیید مستقل system identifier؛ تأیید B2 bucket versioning/retention؛ سپس با مجوز جداگانه اجرای workflow migration-bound و Restore آفلاین از همان ciphertext. R2 هیچ نقشی در این گام ندارد.
 
+
+
+### 16.18 اتصال مجدد Cloudflare و CI دقیق آخرین head — 2026-12-21
+
+- مالک تأیید کرد اتصال Cloudflare در ChatGPT مجدداً authorize شده و سطح دسترسی بالایی برای آن انتخاب شده است. ممیزی تازه، هویت اتصال را `heavixir@gmail.com` با شناسهٔ پایدار نشست `user:0797ed23a130cacee48d2597bab8260` نشان داد؛ GET حساب، Worker `heavix-preview`، تنظیمات و فهرست نام secretها موفق بود.
+- این ممیزی فقط خواندنی بود؛ هیچ secret value خوانده نشد و هیچ mutation یا تست نوشتن انجام نشد. بنابراین احراز هویت و read access تأیید شده‌اند، اما write permission از این درخواست‌ها به‌تنهایی اثبات نمی‌شود. توکن تازه‌ای ساخته نشد؛ اتصال فعلی برای خواندن کافی بود و ایجاد credential اضافی بدون نیاز مشخص، خلاف اصل حداقل دسترسی است.
+- CI دقیق PR #755 روی head مستنداتی `8309a6f68edfbf33d106fff81d67369dae88487d`، Run `50680379762`: jobهای `audit-transaction`، `phase-tests`، `verify`، `Workerd runtime smoke`، `Cloudflare compatibility`، `tls-proof` و `docker-build-proof` همگی SUCCESS شدند. `Preview read-only paired migration diagnostics` و `Legacy archive inventory` هر دو SKIPPED ماندند و PASS نیستند.
+- B2 Archive Run `50680386976`: اعتبارسنجی YAML و Bash موفق شد؛ job اجرای آرشیو و job بررسی هویت/آمادگی Preview هر دو SKIPPED بودند. این Run backup واقعی، B2 upload/read-back یا Restore نیست.
+- مقایسهٔ مجدد PR head با شاخهٔ canonical Integration نتیجهٔ 94 ahead / 0 behind و merge base برابر `5e86956a8629fc2794f5fdb65ad17282d40352db` داد. PR همچنان باز و merge نشده است؛ review مستقل و تأیید مالک همچنان وجود ندارد.
+- وضعیت عملیاتی تغییر نکرده است: `HEAVIX_BACKUP_EXECUTION_ENABLED=false`؛ هیچ Worker deploy، secret mutation، backup dispatch، B2 transfer، migration، seed، Store DB یا Production action انجام نشده است. Backup/Restore زنده هنوز اثبات نشده و R2 همچنان خارج از معماری است.
