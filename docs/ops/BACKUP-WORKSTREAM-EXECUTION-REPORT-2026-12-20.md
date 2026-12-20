@@ -145,3 +145,14 @@ This is a concrete blocker for live backup: keep the endpoint fail-closed until 
 - These results are not a live B2 backup, remote read-back, offline decrypt/restore or restore attestation.
 
 No workflow dispatch, live Preview export, B2 object write/read-back, secret mutation, Worker deployment/enablement, database migration/seed, Store DB or Production operation occurred. The execution flag remains false. The remaining operational gates are protected App Preview configuration, authoritative identity-pin verification, B2 retention/versioning evidence, explicit authorization, real B2 read-back and independent offline PostgreSQL 17 restore.
+
+
+## Addendum — refreshed Cloudflare authorization and final exact-head CI — 2026-12-21
+
+The owner reauthorized the Cloudflare ChatGPT connection with the highest available access. The current connection authenticates as `heavixir@gmail.com` (stable profile ID `user:0797ed23a130cacee48d2597bab8260`). Fresh GET requests for account, Worker list, `heavix-preview` settings, and secret-name inventory succeeded. This confirms authentication/read access only; no write call was attempted, no secret values were read, and no settings were changed. No additional API token was created because no specific operation currently requires a separate credential.
+
+PR #755 exact-head CI run `50680379762` on head `8309a6f68edfbf33d106fff81d67369dae88487d` completed with SUCCESS for `audit-transaction`, `phase-tests`, `verify`, `Workerd runtime smoke`, `Cloudflare compatibility`, `tls-proof`, and `docker-build-proof`. Preview paired migration diagnostics and legacy archive inventory remain SKIPPED.
+
+B2 Archive run `50680386976` passed YAML/Bash validation; actual archive and Preview identity/readiness jobs were SKIPPED. It is not a live backup, B2 read-back, offline restore, or signed attestation.
+
+The current Integration comparison is 94 ahead / 0 behind (merge base `5e86956a8629fc2794f5fdb65ad17282d40352db`). PR #755 remains open/unmerged and has no independent submitted review or inline review thread. The live Worker remains disabled (`HEAVIX_BACKUP_EXECUTION_ENABLED=false`). No backup dispatch, B2 transfer, secret mutation, Worker deploy, migration, seed, Store DB, or Production operation occurred. Backup/Restore is not complete.
