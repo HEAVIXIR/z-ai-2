@@ -34,6 +34,9 @@ if url.scheme != "postgresql" or url.hostname not in {"localhost", "127.0.0.1", 
 if not re.fullmatch(r"heavix_restore_[a-z0-9_]+", unquote(url.path.lstrip("/"))):
     raise SystemExit("Restore database name must begin with heavix_restore_.")
 PY
+command -v psql >/dev/null
+server_version_num="$(psql "$DATABASE_URL" -XAtqc 'SHOW server_version_num')"
+[[ "$server_version_num" =~ ^17[0-9]{4}$ ]] || { echo "Restore target must be PostgreSQL 17." >&2; exit 2; }
 test "$(age --version)" = "v1.4.0"
 grep -q '^AGE-SECRET-KEY-PQ-1' "$AGE_IDENTITY_FILE"
 command -v minisign >/dev/null
@@ -64,6 +67,7 @@ SOURCE_SHA="$(jq -er '.source_sha' "$MANIFEST")"
 BACKUP_RUN_ID="$(jq -er '.backup_run_id' "$MANIFEST")"
 [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]]
 [[ "$BACKUP_RUN_ID" =~ ^[0-9]+$ ]]
+test "$BACKUP_RUN_ID" = "$(jq -er '.workflow_run_id' "$MANIFEST")"
 test "$SOURCE_SHA" = "$(git rev-parse HEAD)"
 verify_provenance "$MANIFEST"
 verify_provenance "$CIPHERTEXT"
