@@ -392,9 +392,8 @@ async function restorePayload(
   }, { isolationLevel: "Serializable", timeout: 120_000 });
 }
 
-async function createFixtures(client: AppPrismaClient) {
+async function createFixtures(client: AppPrismaClient, fixtures: Record<string, any>): Promise<void> {
   const suffix = randomUUID().replace(/-/g, "");
-  const fixtures: Record<string, any> = {};
 
   const existingSettings = await client.siteSettings.findUnique({ where: { id: "main" }, select: { id: true } });
   assert.equal(existingSettings, null, "Disposable App source SiteSettings fixture must not already exist");
@@ -506,7 +505,7 @@ async function main(): Promise<void> {
 
   try {
     currentStage = "create local fixtures";
-    fixtures = await createFixtures(app);
+    await createFixtures(app, fixtures);
     currentStage = "export App snapshot";
     const payload = await exportSnapshot(app);
     validatePayload(payload);
