@@ -10,7 +10,7 @@ import {
   APP_PREVIEW_EXPORT_SELF_REFERENCES,
 } from "@/lib/backup/app-preview-export-manifest";
 
-type FieldMetadata = { type: string; isList: boolean; isRequired: boolean };
+type FieldMetadata = { type: string; isList: boolean; isRequired: boolean; isUpdatedAt: boolean };
 type SchemaModel = {
   scalarFields: string[];
   primaryKey: string[];
@@ -50,6 +50,7 @@ function parseAppSchema(source: string): Map<string, SchemaModel> {
           type: fieldType,
           isList: Boolean(listMarker),
           isRequired: !optionalMarker,
+          isUpdatedAt: /@updatedAt\\b/.test(attrs),
         };
         if (/@id\b/.test(attrs)) primaryKey.push(fieldName);
       }
