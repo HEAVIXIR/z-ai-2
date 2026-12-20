@@ -41,6 +41,8 @@ SOURCE_SHA="$(jq -er '.source_sha' "$MANIFEST")"
 test "$SOURCE_SHA" = "$(git rev-parse HEAD)"
 OBJECT_KEY="$(jq -er '.backup.object_key' "$MANIFEST")"
 EXPECTED_SHA="$(jq -er '.backup.sha256' "$MANIFEST")"
+test "$(jq -er '.migration_name' "$MANIFEST")" = "$MIGRATION_NAME"
+test "$(jq -er '.operation' "$MANIFEST")" = "$OPERATION"
 EXPECTED_BYTES="$(jq -er '.backup.bytes' "$MANIFEST")"
 [[ "$OBJECT_KEY" =~ ^heavix-migration-backups/app-preview/runs/[0-9]+/app-preview\.ndjson\.age$ ]]
 [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{64}$ ]]
@@ -58,7 +60,25 @@ cleanup() {
 }
 trap cleanup EXIT
 age -d -i "$AGE_IDENTITY_FILE" -o "$WORK_DIR/export.ndjson" "$CIPHERTEXT"
-bunx prisma migrate deploy --schema=prisma/schema.prisma
+validation_json="$(OPERATION="$OPERATION" MIGRATION_NAME="$MIGRATION_NAME" SOURCE_SHA="$SOURCE_SHA" GITHUB_SHA="$(git rev-parse HEAD)" GITHUB_REF="refs/heads/integration/preview-readiness-workerd-2026-11-15" CONFIRMATION="HEAVIX APP PREVIEW $OPERATION $MIGRATION_NAME" node scripts/ops/validate-app-preview-migration-gate.mjs --json)"
+PRE_HISTORY="$(jq -er '.preHistory | join(",")' <<< "$validation_json")"
+RESTORE_HISTORY="$(jq -er '.restoreHistory | join(",")' <<< "$validation_json")"
+EXPORT_PLAN_ID="$(jq -er '.exportPlanId' <<< "$validation_json")"
+test "$PRE_HISTORY" = "$(jq -er '.restore.source_pre_migration_history | join(",")' "$MANIFEST")"
+test "$RESTORE_HISTORY" = "$(jq -er '.restore.schema_migration_history | join(",")' "$MANIFEST")"
+test "$EXPORT_PLAN_ID" = "$(jq -er '.export.plan_id' "$MANIFEST")"
+export HEAVIX_SOURCE_PRE_HISTORY_CSV="$PRE_HISTORY"
+export HEAVIX_RESTORE_HISTORY_CSV="$RESTORE_HISTORY"
+export HEAVIX_EXPORT_PLAN_ID="$EXPORT_PLAN_ID"
+mkdir -p "$WORK_DIR/prisma/migrations"
+cp prisma/schema.prisma "$WORK_DIR/prisma/schema.prisma"
+cp prisma/migrations/migration_lock.toml "$WORK_DIR/prisma/migrations/migration_lock.toml"
+IFS=',' read -r -a migration_names <<< "$RESTORE_HISTORY"
+for migration_name in "${migration_names[@]}"; do
+  test -f "prisma/migrations/$migration_name/migration.sql"
+  cp -a "prisma/migrations/$migration_name" "$WORK_DIR/prisma/migrations/"
+done
+bunx prisma migrate deploy --schema="$WORK_DIR/prisma/schema.prisma"
 bunx tsx scripts/backup/restore-app-preview-offline.ts "$MANIFEST" "$CIPHERTEXT" "$WORK_DIR/export.ndjson" "$OUTPUT_DIR/restore-attestation.json"
 minisign -S -s "$MINISIGN_SECRET_KEY_FILE" -m "$OUTPUT_DIR/restore-attestation.json" -x "$OUTPUT_DIR/restore-attestation.json.minisig"
 if [[ "${HEAVIX_UPLOAD_RESTORE_ATTESTATION:-0}" == "1" ]]; then

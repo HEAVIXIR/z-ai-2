@@ -5,16 +5,13 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { Prisma, PrismaClient } from "@prisma/client";
-import { APP_PREVIEW_EXPORT_FORMAT, APP_PREVIEW_EXPORT_IMPORT_ORDER, APP_PREVIEW_EXPORT_MANIFEST, APP_PREVIEW_EXPORT_SELF_REFERENCES } from "../../src/lib/backup/app-preview-export-manifest";
+import { APP_PREVIEW_EXPORT_FORMAT, getAppPreviewExportPlan, type AppPreviewExportPlan } from "../../src/lib/backup/app-preview-export-manifest";
 
 type ModelSpec = { delegate: string; fields: readonly string[]; fieldTypes: Record<string, { type: string; isList: boolean; isUpdatedAt?: boolean }> };
 type Row = Record<string, any>;
-const MANIFEST = APP_PREVIEW_EXPORT_MANIFEST as Record<string, ModelSpec>;
-const ORDER = APP_PREVIEW_EXPORT_IMPORT_ORDER as readonly string[];
-const SELF = APP_PREVIEW_EXPORT_SELF_REFERENCES as readonly { model: string; fields: readonly string[] }[];
 const MAX_BYTES = 50 * 1024 * 1024, PAGE_SIZE = 100;
 const MIGRATIONS = new Set([
   "20261207130000_sell7_dynamic_attributes_listing_link",
@@ -60,15 +57,15 @@ function deserialize(value: any, meta: { type: string; isList: boolean }): any {
   };
   return meta.isList ? value.map(one) : one(value);
 }
-function serializeRow(model: string, row: Row): Row {
+function serializeRow(model: string, row: Row, plan: AppPreviewExportPlan): Row {
   const result: Row = {};
-  for (const field of MANIFEST[model].fields) result[field] = serialize(row[field], MANIFEST[model].fieldTypes[field]);
+  for (const field of plan.manifest[model].fields) result[field] = serialize(row[field], plan.manifest[model].fieldTypes[field]);
   return result;
 }
-function deserializeRow(model: string, row: Row): Row {
-  assert.deepEqual(Object.keys(row).sort(), [...MANIFEST[model].fields].sort(), model + " field allowlist mismatch");
+function deserializeRow(model: string, row: Row, plan: AppPreviewExportPlan): Row {
+  assert.deepEqual(Object.keys(row).sort(), [...plan.manifest[model].fields].sort(), model + " field allowlist mismatch");
   const result: Row = {};
-  for (const field of MANIFEST[model].fields) result[field] = deserialize(row[field], MANIFEST[model].fieldTypes[field]);
+  for (const field of plan.manifest[model].fields) result[field] = deserialize(row[field], plan.manifest[model].fieldTypes[field]);
   return result;
 }
 function localDatabaseUrl(raw: string | undefined): string {
@@ -81,7 +78,18 @@ function localDatabaseUrl(raw: string | undefined): string {
 }
 function parseExport(manifestPath: string, plaintextPath: string, ciphertextPath: string) {
   const manifestBytes = readFileSync(manifestPath), manifest = JSON.parse(manifestBytes.toString("utf8"));
+  const migrationName = String(manifest.migration_name ?? "");
+  const operation = String(manifest.operation ?? "");
+  const plan = getAppPreviewExportPlan(migrationName, operation as "RECONCILE_ALREADY_PRESENT" | "APPLY_ONE_PENDING");
+  const sourcePreHistory = String(process.env.HEAVIX_SOURCE_PRE_HISTORY_CSV ?? "").split(",");
+  const restoreHistory = String(process.env.HEAVIX_RESTORE_HISTORY_CSV ?? "").split(",");
+  assert.ok(sourcePreHistory.length > 0 && sourcePreHistory[0].length > 0);
+  assert.ok(restoreHistory.length > 0 && restoreHistory[0].length > 0);
   assert.equal(manifest.schema_version, 1);
+  assert.equal(manifest.export.plan_id, plan.planId);
+  assert.deepEqual(manifest.export.models, plan.importOrder);
+  assert.deepEqual(manifest.restore.source_pre_migration_history, sourcePreHistory);
+  assert.deepEqual(manifest.restore.schema_migration_history, restoreHistory);
   assert.equal(manifest.source_sha, execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim());
   assert.equal(manifest.workflow_run_attempt, "1");
   assert.equal(manifest.database.role, "app-preview");
@@ -112,14 +120,18 @@ function parseExport(manifestPath: string, plaintextPath: string, ciphertextPath
   assert.equal(header.repository, "HEAVIXIR/z-ai-2");
   assert.equal(header.workflow_run_id, manifest.backup_run_id);
   assert.equal(header.workflow_run_attempt, manifest.workflow_run_attempt);
+  assert.equal(header.migration_name, migrationName);
+  assert.equal(header.operation, operation);
+  assert.equal(header.export_plan_id, plan.planId);
+  assert.deepEqual(header.models, plan.importOrder);
   assert.equal(header.created_at, manifest.export.created_at);
   assert.equal(header.database.database_name, manifest.database.name);
   assert.equal(header.database.database_oid, String(manifest.database.database_oid));
   assert.equal(header.database.system_identifier, String(manifest.database.system_identifier));
   assert.equal(footer.type, "complete");
-  const rows: Record<string, Row[]> = Object.fromEntries(ORDER.map((model) => [model, []]));
-  const counts: Record<string, number> = Object.fromEntries(ORDER.map((model) => [model, 0]));
-  const hashers = Object.fromEntries(ORDER.map((model) => [model, createHash("sha256")]));
+  const rows: Record<string, Row[]> = Object.fromEntries(plan.importOrder.map((model) => [model, []]));
+  const counts: Record<string, number> = Object.fromEntries(plan.importOrder.map((model) => [model, 0]));
+  const hashers = Object.fromEntries(plan.importOrder.map((model) => [model, createHash("sha256")]));
   let total = 0, lastModelIndex = -1;
   for (const record of records.slice(1, -1)) {
     assert.equal(record.type, "row");
@@ -128,34 +140,34 @@ function parseExport(manifestPath: string, plaintextPath: string, ciphertextPath
     assert.ok(index >= lastModelIndex, "Rows must follow deterministic import order.");
     lastModelIndex = index;
     assert.ok(typeof data.id === "string" && data.id.length > 0);
-    deserializeRow(model, data);
+    deserializeRow(model, data, plan);
     rows[model].push(data);
     hashers[model].update(JSON.stringify(canonical(data)) + "\n");
     counts[model] += 1;
     total += 1;
   }
   const hashes: Record<string, string> = {};
-  for (const model of ORDER) hashes[model] = hashers[model].digest("hex");
+  for (const model of plan.importOrder) hashes[model] = hashers[model].digest("hex");
   assert.equal(total, footer.total_rows);
   assert.deepEqual(counts, footer.model_counts);
   assert.equal(total, manifest.export.total_rows);
   assert.deepEqual(counts, manifest.export.model_counts);
   assert.equal(footer.plaintext_bytes_before_footer, Buffer.byteLength(lines.slice(0, -1).join("\n") + "\n"));
-  return { manifest, manifestSha256: digest(manifestBytes), rows, counts, hashes, total };
+  return { manifest, manifestSha256: digest(manifestBytes), rows, counts, hashes, total, plan, sourcePreHistory, restoreHistory };
 }
 async function resetSequences(client: PrismaClient): Promise<number> {
   const rows = await client.$queryRawUnsafe<Array<{ count: number }>>("SELECT COUNT(*)::int AS count FROM pg_class s JOIN pg_depend d ON d.objid=s.oid AND d.classid='pg_class'::regclass AND d.refclassid='pg_class'::regclass AND d.deptype IN ('a','i') JOIN pg_class t ON t.oid=d.refobjid JOIN pg_namespace n ON n.oid=t.relnamespace WHERE s.relkind='S' AND n.nspname=current_schema()");
   await client.$executeRawUnsafe("DO $$ DECLARE r RECORD; max_value BIGINT; BEGIN FOR r IN SELECT s.oid::regclass AS sequence_oid, tn.nspname AS table_schema, t.relname AS table_name, a.attname AS column_name FROM pg_class s JOIN pg_depend d ON d.objid=s.oid AND d.classid='pg_class'::regclass AND d.refclassid='pg_class'::regclass AND d.deptype IN ('a','i') JOIN pg_class t ON t.oid=d.refobjid JOIN pg_namespace tn ON tn.oid=t.relnamespace JOIN pg_attribute a ON a.attrelid=t.oid AND a.attnum=d.refobjsubid WHERE s.relkind='S' AND tn.nspname=current_schema() LOOP EXECUTE format('SELECT MAX(%I)::bigint FROM %I.%I',r.column_name,r.table_schema,r.table_name) INTO max_value; IF max_value IS NULL THEN PERFORM setval(r.sequence_oid,1,false); ELSE PERFORM setval(r.sequence_oid,max_value,true); END IF; END LOOP; END $$");
   return rows[0]?.count ?? 0;
 }
-async function importRows(client: PrismaClient, rows: Record<string, Row[]>): Promise<void> {
-  const self = new Map(SELF.map((entry) => [entry.model, entry.fields]));
+async function importRows(client: PrismaClient, rows: Record<string, Row[]>, plan: AppPreviewExportPlan): Promise<void> {
+  const self = new Map(plan.selfReferences.map((entry) => [entry.model, entry.fields]));
   await client.$transaction(async (tx) => {
     const delegates = tx as unknown as Record<string, Record<string, any>>;
-    for (const model of ORDER) {
-      const spec = MANIFEST[model], selfFields = self.get(model) ?? [];
+    for (const model of plan.importOrder) {
+      const spec = plan.manifest[model], selfFields = self.get(model) ?? [];
       const data = rows[model].map((row) => {
-        const value = deserializeRow(model, row);
+        const value = deserializeRow(model, row, plan);
         for (const field of selfFields) value[field] = null;
         return value;
       });
@@ -164,12 +176,12 @@ async function importRows(client: PrismaClient, rows: Record<string, Row[]>): Pr
         if (batch.length) await delegates[spec.delegate].createMany({ data: batch });
       }
     }
-    for (const model of ORDER) {
-      const spec = MANIFEST[model], delegate = delegates[spec.delegate];
+    for (const model of plan.importOrder) {
+      const spec = plan.manifest[model], delegate = delegates[spec.delegate];
       const fields = [...(self.get(model) ?? []), ...spec.fields.filter((field) => spec.fieldTypes[field].isUpdatedAt)];
       if (!fields.length) continue;
       for (const encoded of rows[model]) {
-        const row = deserializeRow(model, encoded), data: Row = {};
+        const row = deserializeRow(model, encoded, plan), data: Row = {};
         for (const field of fields) if (row[field] !== null && row[field] !== undefined) data[field] = row[field];
         if (Object.keys(data).length) {
           const result = await delegate.updateMany({ where: { id: row.id }, data });
@@ -181,15 +193,15 @@ async function importRows(client: PrismaClient, rows: Record<string, Row[]>): Pr
 }
 async function verify(client: PrismaClient, parsed: ReturnType<typeof parseExport>) {
   const counts: Record<string, number> = {}, hashes: Record<string, string> = {};
-  for (const model of ORDER) {
-    const spec = MANIFEST[model], delegate = (client as any)[spec.delegate];
+  for (const model of parsed.plan.importOrder) {
+    const spec = parsed.plan.manifest[model], delegate = (client as any)[spec.delegate];
     counts[model] = await delegate.count();
     const hasher = createHash("sha256"), select = Object.fromEntries(spec.fields.map((field) => [field, true]));
     let cursor: string | undefined;
     while (true) {
       const page = await delegate.findMany({ select, orderBy: { id: "asc" }, take: PAGE_SIZE, ...(cursor ? { where: { id: { gt: cursor } } } : {}) });
       if (!page.length) break;
-      for (const row of page) hasher.update(JSON.stringify(canonical(serializeRow(model, row))) + "\n");
+      for (const row of page) hasher.update(JSON.stringify(canonical(serializeRow(model, row, parsed.plan))) + "\n");
       cursor = String(page[page.length - 1].id);
       if (page.length < PAGE_SIZE) break;
     }
@@ -203,8 +215,9 @@ async function verify(client: PrismaClient, parsed: ReturnType<typeof parseExpor
   const indexes = await client.$queryRawUnsafe<Array<{ invalid: number }>>("SELECT COUNT(*)::int AS invalid FROM pg_index i JOIN pg_class t ON t.oid=i.indrelid JOIN pg_namespace n ON n.oid=t.relnamespace WHERE n.nspname=current_schema() AND (NOT i.indisvalid OR NOT i.indisready)");
   assert.equal(indexes[0]?.invalid, 0);
   const migration = await client.$queryRawUnsafe<Array<{ applied: number; pending: number; rolledBack: number }>>('SELECT COUNT(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL)::int AS applied, COUNT(*) FILTER (WHERE finished_at IS NULL AND rolled_back_at IS NULL)::int AS pending, COUNT(*) FILTER (WHERE rolled_back_at IS NOT NULL)::int AS "rolledBack" FROM "_prisma_migrations"');
-  const dirs = readdirSync(path.join(process.cwd(), "prisma/migrations"), { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(path.join(process.cwd(), "prisma/migrations", d.name, "migration.sql"))).length;
-  assert.equal(migration[0]?.applied, dirs);
+  const migrationNames = await client.$queryRawUnsafe<Array<{ migration_name: string }>>('SELECT migration_name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name');
+  assert.deepEqual(migrationNames.map((row) => row.migration_name), parsed.restoreHistory);
+  assert.equal(migration[0]?.applied, parsed.restoreHistory.length);
   assert.equal(migration[0]?.pending, 0);
   assert.equal(migration[0]?.rolledBack, 0);
   return { counts, hashes, total: Object.values(counts).reduce((sum, n) => sum + n, 0), fkCount: fk[0].total, invalidIndexes: indexes[0].invalid, migrations: migration[0].applied };
@@ -216,9 +229,10 @@ async function main(): Promise<void> {
   const manifestPath = process.argv[2], ciphertextPath = process.argv[3], plaintextPath = process.argv[4], attestationPath = process.argv[5];
   assert.ok(manifestPath && ciphertextPath && plaintextPath && attestationPath);
   const migrationName = process.env.MIGRATION_NAME ?? "", operation = process.env.OPERATION ?? "";
-  assert.ok(MIGRATIONS.has(migrationName), "Migration name is outside reviewed gate allowlist.");
-  assert.ok(["RECONCILE_ALREADY_PRESENT", "APPLY_ONE_PENDING"].includes(operation));
   const parsed = parseExport(manifestPath, plaintextPath, ciphertextPath);
+  assert.equal(parsed.manifest.migration_name, migrationName);
+  assert.equal(parsed.manifest.operation, operation);
+  assert.equal(process.env.HEAVIX_EXPORT_PLAN_ID, parsed.plan.planId);
   const client = new PrismaClient({ datasources: { db: { url: targetUrl } } });
   try {
     const version = await client.$queryRawUnsafe<Array<{ version: string }>>("SHOW server_version");
@@ -226,7 +240,7 @@ async function main(): Promise<void> {
     for (const model of ORDER) assert.equal(await (client as any)[MANIFEST[model].delegate].count(), 0, model + " target table must be empty.");
     const ledger = await client.$queryRawUnsafe<Array<{ count: number }>>('SELECT COUNT(*)::int AS count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL');
     assert.ok(ledger[0]?.count > 0, "Pinned migration history must be applied.");
-    await importRows(client, parsed.rows);
+    await importRows(client, parsed.rows, parsed.plan);
     const sequenceCount = await resetSequences(client);
     const result = await verify(client, parsed);
     assert.equal(result.total, parsed.total);
@@ -235,12 +249,14 @@ async function main(): Promise<void> {
       backup_run_id: parsed.manifest.backup_run_id, database: parsed.manifest.database,
       backup: { object_key: parsed.manifest.backup.object_key, sha256: parsed.manifest.backup.sha256, bytes: parsed.manifest.backup.bytes },
       manifest_sha256: parsed.manifestSha256, migration_name: migrationName, operation,
+      source_pre_migration_history: parsed.sourcePreHistory,
       restore: {
         target: "disposable-postgresql-17", target_is_disposable: true,
         database_name: new URL(targetUrl).pathname.replace(/^\/+/, ""), server_version: version[0].version,
         total_rows: result.total, model_counts: result.counts, model_sha256: result.hashes,
         foreign_key_constraints: result.fkCount, invalid_indexes: result.invalidIndexes,
         sequence_count: sequenceCount, applied_migrations: result.migrations,
+        applied_migration_names: parsed.restoreHistory,
       },
       created_at: new Date().toISOString(),
     };
