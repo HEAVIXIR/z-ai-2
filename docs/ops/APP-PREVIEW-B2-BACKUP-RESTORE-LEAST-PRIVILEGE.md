@@ -343,8 +343,8 @@ The deployed Worker script heavix-preview was inspected through the Cloudflare A
 - HEAVIX_BACKUP_EXECUTION_ENABLED is present and explicitly false (keep disabled).
 - HEAVIX_APP_PREVIEW_EXPORT_ENABLED is absent.
 - HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER is absent.
-- HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE and HEAVIX_APP_PREVIEW_EXPORT_URL are absent from the relevant plain-text bindings.
-- Secret binding names include HEAVIX_APP_PREVIEW_DATABASE_OID, but do not include the dedicated HEAVIX_APP_PREVIEW_B2_WRITE_KEY_ID, HEAVIX_APP_PREVIEW_B2_WRITE_KEY, HEAVIX_APP_PREVIEW_B2_READ_KEY_ID, or HEAVIX_APP_PREVIEW_B2_READ_KEY.
+- HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE is absent from the Worker bindings. HEAVIX_APP_PREVIEW_EXPORT_URL is a GitHub Actions Environment variable, not a Worker binding.
+- Secret binding names include HEAVIX_APP_PREVIEW_DATABASE_OID. B2 write/read credentials are expected in protected GitHub Environments, not in Worker secret bindings.
 - Generic legacy B2_KEY_ID and B2_APPLICATION_KEY bindings exist. They are not substitutes and must not be used by the App-only backup workflow.
 
 This confirms the live Worker is fail-closed and not provisioned for App Preview export. Do not enable either flag, repurpose generic B2 credentials, or infer the system identifier. Owner-side provisioning must use the dedicated protected values and independently verify the system identifier against authoritative App Preview provider metadata. No secret values were read or exposed, and no Cloudflare mutation was made.
@@ -375,3 +375,16 @@ B2 Archive run `50680386976` passed YAML/embedded Bash validation only. Its actu
 The latest compare reports 94 commits ahead / 0 behind Integration, with merge base `5e86956a8629fc2794f5fdb65ad17282d40352db`. PR #755 remains open and unmerged; no independent review record or inline review thread exists.
 
 The live Worker remains fail-closed with `HEAVIX_BACKUP_EXECUTION_ENABLED=false`. No secret/configuration mutation, Worker deployment, backup dispatch, B2 transfer/read-back, migration, seed, Store DB, or Production operation occurred. No live backup/restore is claimed. Backblaze B2 remains the only archive target; Cloudflare R2 is not required.
+
+
+## Correction — credential and variable placement (2026-12-21)
+
+A direct review of `src/app/api/internal/backup/app-preview-export/route.ts` and `.github/workflows/app-preview-backup.yml` corrected the earlier Worker inventory interpretation:
+
+- Worker bindings required by the export route are `HEAVIX_BACKUP_EXECUTION_ENABLED`, `HEAVIX_APP_PREVIEW_EXPORT_ENABLED`, `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE`, `HEAVIX_APP_PREVIEW_DATABASE_OID`, and `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER`. The current Worker has the backup flag set to false and the database OID secret; the export flag, audience and system-identifier pin were not present in the inspected settings.
+- `HEAVIX_APP_PREVIEW_EXPORT_URL` is a GitHub Actions Environment variable, not a Worker binding.
+- B2 credentials are **GitHub Environment secrets**, not Worker secrets: write key ID/key belong only in `app-preview-backup`; read key ID/key belong only in `app-preview-backup-readback`. Do not add these B2 credentials to the Worker.
+- The workflow also expects `HEAVIX_APP_PREVIEW_DATABASE_OID` as a GitHub Environment secret, and `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER`, `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE`, `HEAVIX_APP_PREVIEW_EXPORT_URL`, and `HEAVIX_APP_PREVIEW_AGE_RECIPIENT` as GitHub Environment variables.
+- Workflow source proves the required names and scopes, but does not prove that the GitHub environments are provisioned. Verify environment variables and protected secret presence separately; do not dispatch until values are independently validated.
+- Earlier statements that the B2 write/read bindings and export URL were missing from the Worker were incorrect and are superseded by this correction. Legacy Worker B2 bindings are not to be repurposed.
+
