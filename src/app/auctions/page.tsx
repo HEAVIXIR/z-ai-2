@@ -24,6 +24,30 @@ const FILTERS = [
 
 type FilterKey = (typeof FILTERS)[number]["key"];
 
+type AuctionListRow = {
+  id: string;
+  title: string;
+  startPrice: bigint;
+  minIncrement: bigint;
+  startDate: Date;
+  endDate: Date;
+  status: string;
+  listing: {
+    id: string;
+    slug: string;
+    title: string;
+    shortDesc: string | null;
+    year: number | null;
+    city: string | null;
+    province: string | null;
+    images: Array<{ url: string }>;
+    brand: { name: string } | null;
+    category: { name: string; icon: string | null } | null;
+  };
+  bids: Array<{ amount: bigint }>;
+  _count: { bids: number };
+};
+
 function isMissingAuctionVisibilityColumn(error: unknown): boolean {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -51,7 +75,7 @@ export default async function AuctionsPage({
   // visibility predicate raises P2022 and the page degrades to a safe
   // "under preparation" state rather than issuing an unfiltered query.
   let privateAuctionSchemaReady = true;
-  let auctions: Awaited<ReturnType<typeof db.auction.findMany>> = [];
+  let auctions: AuctionListRow[] = [];
   try {
     auctions = await db.auction.findMany({
       where: {
@@ -78,7 +102,7 @@ export default async function AuctionsPage({
             year: true,
             city: true,
             province: true,
-            images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
+            images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1, select: { url: true } },
             brand: { select: { name: true } },
             category: { select: { name: true, icon: true } },
           },
