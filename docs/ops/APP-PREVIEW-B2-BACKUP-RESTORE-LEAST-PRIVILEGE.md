@@ -197,3 +197,18 @@ Accordingly, the Migration Gate must bind both identities separately:
 - PostgreSQL identity: `current_database() = postgres`, OID `5`, plus the independently verified system identifier pin.
 
 The workflow manifest contract uses `database.provider_name = heavix-app-preview` and `database.name = postgres`. Never treat the provider display name as PostgreSQL's internal database name. Before any migration, independently compare the live OID and system identifier with protected environment values and verify the actual connection URL resolves to the same provider resource. The direct SQL connector is not assumed to be read-only merely because the query itself is SELECT-only.
+
+
+## 11. Offline restore attestation transport contract
+
+The restore must remain genuinely offline. Do not put the Age identity or minisign private signing key in GitHub Actions, GitHub Secrets, workflow artifacts, or logs. The encrypted backup workflow performs export, Age encryption with the public recipient, immutable B2 upload, and ciphertext read-back only. A separate offline operator downloads the exact ciphertext, verifies its SHA-256, decrypts it on an offline-controlled host, restores into a fresh disposable PostgreSQL 17 instance, checks rows/constraints/indexes/sequences/ledger, and signs the attestation locally.
+
+To make that offline signature consumable by Migration Gate v2 without moving the private key online, use this immutable B2 evidence layout (bucket `heavix-db-backups`):
+
+- `heavix-migration-backups/app-preview/runs/<backup_run_id>/manifest.json`
+- `heavix-migration-backups/app-preview/runs/<backup_run_id>/restore-attestation.json`
+- `heavix-migration-backups/app-preview/runs/<backup_run_id>/restore-attestation.json.minisig`
+
+The backup workflow uploads only the manifest and encrypted object. After offline restore, the operator uploads the signed attestation pair using a separate prefix-scoped write-only B2 credential. Migration Gate v2 retrieves all three evidence files using its existing B2 read-only credential, verifies the minisign signature and manifest SHA binding, and independently reads back the ciphertext. The attestation must bind the backup run ID, source SHA, App Preview provider/database identity, B2 object key/hash/length, migration name, operation, disposable target identity, and PASS result. The backup workflow's Actions run must be exact-SHA and successful and include a successful `Verify B2 ciphertext read-back` job; it must not claim an in-workflow restore job exists.
+
+The current PR #744 workflow still uses a GitHub Actions artifact and expects a restore job in the backup run. That implementation has not yet been changed to this offline-B2 transport contract; keep the migration gate closed until workflow and contract tests are updated together and exact-head CI is green.
