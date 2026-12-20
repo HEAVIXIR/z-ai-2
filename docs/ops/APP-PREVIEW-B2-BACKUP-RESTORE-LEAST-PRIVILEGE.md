@@ -348,3 +348,15 @@ The deployed Worker script heavix-preview was inspected through the Cloudflare A
 - Generic legacy B2_KEY_ID and B2_APPLICATION_KEY bindings exist. They are not substitutes and must not be used by the App-only backup workflow.
 
 This confirms the live Worker is fail-closed and not provisioned for App Preview export. Do not enable either flag, repurpose generic B2 credentials, or infer the system identifier. Owner-side provisioning must use the dedicated protected values and independently verify the system identifier against authoritative App Preview provider metadata. No secret values were read or exposed, and no Cloudflare mutation was made.
+
+## Correction — Backblaze B2 is the only archive target (2026-12-21)
+
+Cloudflare R2 is **not** part of the HEAVIX backup architecture and is not a prerequisite. Account payment/activation constraints make R2 unavailable; do not ask the owner to enable it and do not introduce an R2 dependency. All archive writes, independent read-back and restore evidence must use Backblaze B2.
+
+A fresh read-only Cloudflare audit confirmed that Worker `heavix-preview` exposes the existing legacy names `B2_KEY_ID` and `B2_APPLICATION_KEY`, plus `B2_BUCKET_NAME`, `B2_REGION`, `B2_S3_ENDPOINT` and `B2_MEDIA_PREFIX`. The dedicated App Preview B2 write/read binding names are absent. Existing legacy credentials are not to be repurposed for this isolated App Preview workflow. Secret values were not read.
+
+The same audit confirmed `HEAVIX_BACKUP_EXECUTION_ENABLED=false`, `HEAVIX_APP_PREVIEW_DATABASE_OID` exists, and the export-enabled flag, protected system-identifier pin, export audience and export URL are absent. No write operation or secret mutation was performed. The current connector proves read access to Worker settings and secret names; it does not yet prove write access.
+
+Exact-head PR CI for `333755a59cac2ad3ae9fbcddf44aa4548700fc0f` completed in run `50678383611`: all substantive jobs succeeded; Preview paired migration diagnostics and legacy archive inventory were SKIPPED. B2 Archive run `50678336035` passed static YAML/Bash, Age crypto/tamper and synthetic manifest/checksum checks only; its Preview identity/readiness and actual archive jobs were SKIPPED. No real backup, B2 read-back or independent restore has occurred.
+
+Next steps remain: provision the exact protected App Preview bindings and GitHub environment values from their authoritative sources, independently verify the system-identifier pin, verify B2 versioning/retention, then—only with separate authorization—dispatch the migration-bound B2 backup and perform a fresh read-back plus offline PostgreSQL 17 restore. R2 is not involved.
