@@ -324,3 +324,14 @@ The signed outer manifest records both `backup_run_id` and `workflow_run_id`; th
 - مقصد Restore باید loopback و نام دیتابیس با الگوی `heavix_restore_*` باشد. اسکریپت با `psql` مقدار `server_version_num` را بررسی می‌کند و فقط PostgreSQL 17 را می‌پذیرد.
 - پیش از قطع شبکه، checkout دقیق `SOURCE_SHA` و `bun install --frozen-lockfile` انجام شود. Restore پس از آن فقط از `node_modules/.bin/prisma` و `node_modules/.bin/tsx` استفاده می‌کند و package download/network fetch ندارد. `psql`, `jq`, `gh`, Age v1.4.0 و minisign باید از قبل نصب و در دسترس باشند.
 - B2 object naming run-scoped است؛ تا وقتی Object Lock، retention lock و bucket versioning از حساب B2 به‌صورت مستقل بررسی نشده‌اند، آن را immutable/WORM توصیف نکنید.
+
+
+## 2026-12-21 validation snapshot — PR #755
+
+- Current implementation is on PR #755, branch `feature/app-preview-export-endpoint-final-2026-12-20`, head `6ace18ee8eee90747c5175c22292bc33354e74ec`. It compares 83 commits ahead / 0 behind Integration (`5e86956a8629fc2794f5fdb65ad17282d40352db`); GitHub reports `mergeable=true`.
+- Exact-head PR CI run `50676204216` completed successfully. `verify`, `docker-build-proof`, `phase-tests`, `audit-transaction`, `tls-proof`, `Workerd runtime smoke (no database)`, and `Cloudflare compatibility (report-only)` passed. `Preview read-only paired migration diagnostics` and `Legacy archive inventory` were skipped; they are not reported as passes.
+- B2 Archive validation run `50676075253` passed only workflow YAML/embedded Bash parsing, pinned Age crypto/tamper checks, and synthetic manifest/checksum checks. Its Preview identity/archive readiness and real archive jobs were skipped. This is not a live B2 backup or read-back.
+- PR review-thread inventory currently returns no inline threads and no submitted review records. `mergeable=true` is a GitHub mergeability result, not an independent security approval or owner authorization.
+- No `workflow_dispatch`, live Preview export, B2 write/read-back, offline decrypt/restore, or signed restore attestation has been performed. The protected Worker identity pin, GitHub environments/secrets, and B2 retention/versioning controls remain owner-verification gates. No migration, seed, Store DB, Worker enablement/deployment, or Production operation is authorized by this snapshot.
+
+**Completion rule:** do not mark Backup/Restore complete until the same real run-scoped ciphertext and manifest are fetched from B2 using the separate read credential, verified with a fresh Sigstore trusted root, restored offline into disposable PostgreSQL 17, fully reconciled, and signed with the offline minisign key. Record the exact workflow run, object key, SHA-256 values, restore target proof, and attestation verification.
