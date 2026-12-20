@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 2.5
+- نسخه: 2.6
 - تاریخ ثبت: 2026-12-16
-- آخرین بازنگری اجرایی: 2026-12-18 (تثبیت شاخهٔ توسعه/انتشار و تفکیک پایگاه‌داده‌های App و Store)
+- آخرین بازنگری اجرایی: 2026-12-20 (تثبیت شواهد backup، رمزنگاری PQ، و اصلاح قرارداد Restore آفلاین)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -2243,6 +2243,51 @@ A security review of the now-green PR #744 gate found an implementation/design m
 
 The corrected transport contract is recorded in PR #744's `docs/ops/APP-PREVIEW-B2-BACKUP-RESTORE-LEAST-PRIVILEGE.md` (commit `11ec9cf865e4b2884e68372e03f172de8bf07632`): keep manifest, signed offline restore attestation, and minisign signature under immutable B2 prefix `heavix-migration-backups/app-preview/runs/<backup_run_id>/`; upload the attestation pair from the offline operator using a separate prefix-scoped write-only B2 key; let Migration Gate retrieve them using its existing B2 read-only key. The backup Actions run should prove exact-SHA export/upload and B2 ciphertext read-back, not claim an offline restore job ran inside GitHub.
 
-Attempting to update `.github/workflows/app-preview-migration-gate-v2.yml` through the connected GitHub integration was rejected with `link_id must identify an eligible linked account`, while repository documentation updates using the same linked account succeeded. The likely missing repository permission is GitHub App **Workflows: write** (GitHub requires this permission to create/update files under `.github/workflows/`). No workflow file was changed by the failed attempt. Owner action required: grant the connected HEAVIXIR GitHub App/token Workflows: write on `HEAVIXIR/z-ai-2`, then the workflow and its contract test can be updated together. Do not work around this by moving signing keys into Actions or weakening the gate.
+An initial workflow-file write attempt was rejected by the connector. A subsequent write to `.github/workflows/app-preview-migration-gate-v2.yml` on the PR #744 branch succeeded, as did the paired contract-test and operations-document updates. The connected primary HEAVIXIR account reports repository `admin` permission. Therefore the earlier suspected `Workflows: write` blocker is no longer current; no owner-side permission change is required based on the successful write. The workflow now reads the manifest and offline-signed restore attestation from the run-scoped B2 prefix and no longer expects a GitHub Actions restore artifact/job. This change remains under exact-head CI and does not authorize dispatch or migration.
 
 PR #744 remains Draft/open. Its seven substantive CI jobs passed in Run #50632051946, but the B2 offline-attestation transport mismatch and absent App-only backup workflow remain blockers. No database migration or write was performed.
+
+## 14.10 — Workflow evidence reconciliation and offline-gate correction — 2026-12-20
+
+### Paired Preview backup Run #50629818034 — exact conclusion
+
+The paired App + Store Preview backup job completed successfully:
+- Both database dumps were created and encrypted.
+- Encrypted objects were uploaded to B2 and read back.
+- Decryption/checksum validation succeeded.
+- Both archives restored into disposable PostgreSQL 17 databases.
+- Restore smoke check reported 130 Main/App tables and 36 Store tables.
+- Artifact: `heavix-preview-paired-backup-evidence`.
+
+However, its own log shows Ubuntu package `age 1.2.1-1build1` was installed. That release predates native Age PQ support. The run is therefore **PASS for legacy paired encrypted backup + disposable restore only**, not PQ protection and not the App-only signed-offline-restore contract. Optional RBAC seed, App Preview migrations and global brand seed steps were all `skipped`; no live migration or seed is inferred.
+
+### PQ implementation and latest B2 workflow check
+
+- PR [#747](https://github.com/HEAVIXIR/z-ai-2/pull/747) was merged to canonical Integration at `0f828d3396976f00460063883563c9e4cb1f56aa`.
+- The paired backup workflow now pins Age v1.4.0, verifies its release checksum, runs a disposable native-PQ encrypt/decrypt self-test, and rejects non-PQ configured recipient/identity prefixes.
+- Exact-head CI for PR #747 passed: [#50630956128](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50630956128) and [#50630952547](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50630952547).
+- No fresh paired backup after owner-controlled secret rotation has been confirmed. Secret values remain unread and unchanged by the assistant. Preserve the old identity offline before any owner-side rotation.
+- B2 Archive workflow run [#50633384665](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50633384665) passed YAML/Bash validation, Age v1.3.2 static encryption/decryption/tamper tests and synthetic manifest/checksum checks. The Preview identity/archive-readiness and actual database/Git-history archive jobs were `skipped`; this is not a real archive or backup.
+
+### PR #744 — corrected offline attestation transport
+
+PR [#744](https://github.com/HEAVIXIR/z-ai-2/pull/744) remains Draft/open. Its gate workflow and contract test were updated on the PR branch:
+- Workflow update commit: `f45c48473fbefbe8eeab7f05c5e607dc4a18b497`.
+- Contract-test update commit: `116ab1dd4622acf27dfe807b2167750b48ddb7ee`.
+- Offline transport/documentation update commit and current PR head: `19a109f94634b0e75b24376aef71f7d5b656135b`.
+- The gate now retrieves `manifest.json`, `restore-attestation.json`, and the minisign signature from `heavix-migration-backups/app-preview/runs/<backup_run_id>/` using the protected B2 read-only key. It checks exact source SHA, App Preview identity, signature, manifest hash, migration/operation binding, backup object hash/length, freshness and B2 ciphertext read-back.
+- The gate no longer downloads a GitHub Actions restore artifact and no longer requires a restore job to run inside GitHub Actions. Age and minisign private keys remain offline.
+- Exact-head CI [#50634368062](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50634368062) was `pending` at this document update. Do not call it PASS until completed.
+
+### Remaining App-only backup implementation gap
+
+Canonical Integration still has no dedicated `HEAVIX App Preview encrypted backup` workflow. The existing `src/app/api/admin/backup/route.ts` is a disabled Node.js process-based **paired** backup using both `DATABASE_URL` and `STORE_DATABASE_URL`; it is not a Cloudflare Worker export endpoint. `scripts/backup/prisma-logical-export-proof.ts` is only a disposable CI proof for App Brand and Store CarModel rows, not a full App Preview backup. The internal App Preview export endpoint and complete allowlisted App model/field registry are not present.
+
+Required next order:
+1. Complete PR #744 exact-head CI and independent review of the revised offline B2 evidence contract.
+2. Implement the internal App Preview-only export endpoint with a complete schema allowlist, bounded repeatable-read paging, strict authorization, source-SHA/database identity binding, and a least-privilege read-only access path. Do not pass an unrestricted Prisma credential into the backup job.
+3. Implement the dedicated App-only encrypted B2 workflow using only the Age public recipient and B2 write-only key; verify exact-SHA B2 read-back.
+4. Perform the restore outside GitHub Actions into a disposable PostgreSQL 17 instance; verify row counts, digests, constraints, indexes, sequences and migration ledger; sign the attestation offline and upload it with a separate prefix-scoped write-only key.
+5. Only after the App-only backup and signed attestation are independently verified may PR #744's gate be considered for approval. Any migration remains one-at-a-time, Preview-only, and requires separate protected environment approval and explicit authorization.
+
+No App Preview migration, seed, database write, secret rotation, Worker deployment, Production action, or Main update was performed in these workflow checks.
