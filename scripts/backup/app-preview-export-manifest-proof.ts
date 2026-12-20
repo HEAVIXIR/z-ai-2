@@ -475,18 +475,24 @@ async function restorePayload(
       await target[spec.delegate].createMany({ data: firstPass });
     }
 
-    for (const item of SELF_REFERENCES) {
-      const spec = MANIFEST[item.model];
+    // Prisma may initialize @updatedAt fields during createMany. Restore the
+    // exact snapshot timestamps in the same second pass as optional self-FKs.
+    for (const model of IMPORT_ORDER) {
+      const spec = MANIFEST[model];
       const delegate = target[spec.delegate];
-      for (const serialized of payload.models[item.model]) {
-        const row = deserializeRow(item.model, serialized);
+      const selfFields = selfByModel.get(model) ?? [];
+      const updatedAtFields = spec.fields.filter((field) => spec.fieldTypes[field].isUpdatedAt);
+      if (selfFields.length === 0 && updatedAtFields.length === 0) continue;
+
+      for (const serialized of payload.models[model]) {
+        const row = deserializeRow(model, serialized);
         const data: Record<string, unknown> = {};
-        for (const field of item.fields) {
+        for (const field of [...selfFields, ...updatedAtFields]) {
           if (row[field] !== null && row[field] !== undefined) data[field] = row[field];
         }
         if (Object.keys(data).length > 0) {
           const result = await delegate.updateMany({ where: { id: row.id }, data });
-          assert.equal(result.count, 1, item.model + " self-reference second-pass update must affect one row");
+          assert.equal(result.count, 1, model + " self-reference/timestamp second-pass update must affect one row");
         }
       }
     }
