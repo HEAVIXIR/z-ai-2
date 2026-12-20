@@ -63,12 +63,12 @@ The future export transport must authenticate the exact canonical Integration wo
 
 ## Disposable CI proof status
 
-The CI-only proof script `scripts/backup/app-preview-export-manifest-proof.ts` completed successfully in [run #50639474823](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50639474823), head `a0d71c529180a818ab61144de7e3e3e615447c7a`. It traversed all 123 manifest models, exported through a findMany-only source facade under RepeatableRead/keyset pagination, encrypted/decrypted in memory with AES-256-GCM, restored into a local disposable PostgreSQL 17 target, and compared the serialized rows. The populated fixtures exercised DateTime, BigInt, password-hash retention, payment-field exclusions, Brand/Category self-references, and exact `@updatedAt` restoration. Contract/unit, E2E, migration-proof, build, and browser-smoke steps also passed in that CI run.
+The CI-only proof script `scripts/backup/app-preview-export-manifest-proof.ts` completed successfully in [run #50639474823](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50639474823), head `a0d71c529180a818ab61144de7e3e3e615447c7a`. It traversed all 123 manifest models, exported through a findMany-only source facade under RepeatableRead/keyset pagination, encrypted/decrypted in memory with AES-256-GCM, restored into a local disposable PostgreSQL 17 target, and compared the serialized rows: 8 synthetic rows across 6 populated models, with all 123 models traversed. The fixtures exercised DateTime, BigInt, password-hash retention, payment-field exclusions, Brand/Category self-references, and exact `@updatedAt` restoration. Contract/unit, E2E, migration-proof, build, and browser-smoke steps also passed in that CI run.
 
 This is a disposable CI proof only. It does not use Age PQ, upload to B2, access Preview/Production data, or prove an independent offline restore using the owner's private identity.
 
 ## Explicit non-claims
 
-This is not a full PostgreSQL backup. It does not include DDL, extensions, roles, grants, triggers, all sequence state, or media object bytes. It is not yet a tested importer, a production feature, or an authorization to run against Preview or Production. The existing B2 archive workflow remains hard-blocked.
+This is not a full PostgreSQL backup. It does not include DDL, extensions, roles, grants, triggers, all sequence state, or media object bytes. It is not yet a production importer or feature; the only importer exercised is the disposable CI proof script. It is not an authorization to run against Preview or Production. The existing B2 archive workflow remains hard-blocked.
 
 Only disposable local CI fixture rows were created, cleaned, exported, encrypted in memory, and restored into a disposable PostgreSQL 17 target. No live Preview/Production rows or databases, B2 objects, secrets, migrations, seeds, Worker deployments, or Production resources were accessed or changed.
