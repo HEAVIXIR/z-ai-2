@@ -31,8 +31,6 @@ export const APP_PREVIEW_EXPORT_EXCLUDED_FIELDS = {
     "zarinpalMerchantIdEncrypted": "Encrypted payment-gateway merchant credential is restored through controlled configuration, not database export."
   },
   "Payment": {
-    "payerCard": "Card data is excluded from recovery export.",
-    "gatewayUrl": "Gateway URL may contain sensitive callback or authority material.",
     "manualCardNumberSnapshot": "Historical card-number snapshot is excluded.",
     "manualCardholderSnapshot": "Historical cardholder snapshot is excluded."
   }
