@@ -2516,3 +2516,10 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 5. هیچ workflow backup dispatch، export زنده، B2 upload، تغییر Secret/Variable، Worker enablement/deploy، migration، seed، Store DB یا Production operation در این اصلاحات انجام نشده است.
 
 **قاعدهٔ پذیرش:** فقط CI سبز روی head دقیق، provenance قابل‌تأیید برای هر دو artifact، B2 read-back واقعی، Restore مستقل واقعی با attestation امضاشده، و تأیید امنیتی/مالک می‌تواند این دو اولویت را کامل اعلام کند.
+
+### 16.11 بستن مسیر دریافت dependency از شبکه در Restore آفلاین — 2026-12-20
+
+- بازبینی ابزار Restore نشان داد `bunx` در صورت نبود dependency محلی می‌تواند برای دریافت package به registry شبکه متکی شود؛ این رفتار با شرط اجرای مستقل/آفلاین سازگار نیست.
+- اسکریپت `scripts/backup/restore-app-preview-offline.sh` اکنون وجود `node_modules/.bin/prisma` و `node_modules/.bin/tsx` را پیش‌شرط می‌کند و مستقیماً همین binaryهای محلی را اجرا می‌کند. مسیر `bunx` حذف شد؛ در محیط آفلاین هیچ package download انجام نمی‌شود.
+- Runbook آماده‌سازی checkout دقیق SHA و اجرای `bun install --frozen-lockfile` پیش از قطع شبکه را ثبت می‌کند. تست قراردادی نیز وجود binaryهای محلی و نبود `bunx` را الزام می‌کند.
+- این اصلاح صرفاً کد و تست است؛ هیچ restore واقعی، B2 upload، secret change، Worker enablement، migration یا Production operation انجام نشده است. CI باید روی head جدید کامل شود.
