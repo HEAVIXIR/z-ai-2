@@ -24,7 +24,7 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(workflow).toContain('name: Verify fresh encrypted App-only B2 backup and independent restore');
     expect(workflow).toContain('name: Execute exactly one approved App Preview migration operation');
     expect(workflow).toContain('name: Verify B2 ciphertext read-back');
-    expect(workflow).toContain('name: Restore encrypted App Preview archive into disposable PostgreSQL 17');
+    // The restore label belongs to the separate backup workflow job; this gate verifies it through the Actions API predicate below.
     expect(workflow).toContain("minisign -Vm");
     expect(workflow).toContain('.name == "Restore encrypted App Preview archive into disposable PostgreSQL 17"');
     expect(workflow).toContain("s3api head-object");
