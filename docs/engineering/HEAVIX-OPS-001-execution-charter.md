@@ -2359,3 +2359,23 @@ At the time of this record:
 - Exact-head push/PR reruns for commit `1f264698751453f09548f967ac0f874cd985c24a` must be checked to completion before claiming CI PASS.
 
 PR #744 remains Draft/open. The dedicated App-only export/backup path and offline restore evidence remain independent blockers. No migration, live database write, seed, secret change, Worker deployment, or Production operation occurred.
+
+
+## §14.17 — Exact-head reruns green — 2026-12-20
+
+The two exact-head reruns for PR #744 commit `1f264698751453f09548f967ac0f874cd985c24a` have now completed:
+
+| Run | Event | Result | Contract/unit summary |
+|---|---|---|---|
+| [#50636276192](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50636276192) | push | SUCCESS — all executed jobs | 313 files, 3,450 tests passed |
+| [#50636284356](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50636284356) | pull_request, PR #744 | SUCCESS — all executed jobs | 314 files, 3,453 tests passed |
+
+Both runs completed `verify`, `docker-build-proof`, `phase-tests`, `tls-proof`, `audit-transaction`, Workerd runtime smoke, and Cloudflare compatibility successfully. The Docker proof completed against disposable CI PostgreSQL containers; it is not evidence of a live Preview B2 backup or restore.
+
+The two diagnostic jobs remained `skipped` in both runs:
+- `Preview read-only paired migration diagnostics`
+- `Legacy archive inventory (read-only)`
+
+These skipped jobs are still unverified. The GitHub connector available for this execution can inspect and rerun jobs but does not expose a workflow-dispatch action; no claim is made that either skipped diagnostic was run.
+
+PR #744 remains Draft/open and unmerged. Green CI resolves the two stale contract assertions only; it does not remove the App-only export/backup, independent offline restore, inventory approval, or diagnostic gates. No live Preview/Production database operation, migration, seed, secret change, deployment, or Main update occurred.
