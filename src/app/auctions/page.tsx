@@ -48,11 +48,11 @@ type AuctionListRow = {
   _count: { bids: number };
 };
 
-function isMissingAuctionVisibilityColumn(error: unknown): boolean {
+function isMissingPrivateAuctionSchema(error: unknown): boolean {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === "P2022" &&
-    /visibility/i.test(String(error.meta?.column ?? error.message))
+    /visibility|sealedBids|sellerDecision|sellerDecisionAt|sellerDecisionById/i.test(String(error.meta?.column ?? error.message))
   );
 }
 
@@ -93,6 +93,13 @@ export default async function AuctionsPage({
         startDate: true,
         endDate: true,
         status: true,
+        // Read private-auction schema markers server-side so the directory
+        // remains hidden until the entire atomic migration is present.
+        visibility: true,
+        sealedBids: true,
+        sellerDecision: true,
+        sellerDecisionAt: true,
+        sellerDecisionById: true,
         listing: {
           select: {
             id: true,
