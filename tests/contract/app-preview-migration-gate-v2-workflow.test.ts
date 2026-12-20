@@ -20,6 +20,11 @@ describe("App Preview Migration Gate v2 security contract", () => {
   it("requires a fresh exact-SHA B2 object, signed restore attestation and remote read-back", () => {
     expect(workflow).toContain("HEAVIX App Preview encrypted backup");
     expect(workflow).toContain("heavix-app-preview-b2-restore-attestation");
+    expect(workflow).toContain('name: HEAVIX App Preview single-migration gate v2');
+    expect(workflow).toContain('name: Verify fresh encrypted App-only B2 backup and independent restore');
+    expect(workflow).toContain('name: Execute exactly one approved App Preview migration operation');
+    expect(workflow).toContain('name: Verify B2 ciphertext read-back');
+    expect(workflow).toContain('name: Restore encrypted App Preview archive into disposable PostgreSQL 17');
     expect(workflow).toContain("minisign -Vm");
     expect(workflow).toContain("Restore encrypted App Preview archive into disposable PostgreSQL 17");
     expect(workflow).toContain("s3api head-object");
@@ -43,6 +48,9 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(workflow).toContain("HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER");
     expect(workflow).not.toContain("7701427422680793119");
     expect(runner).toContain("EXPECTED_DATABASE_NAME");
+    expect(runner).toContain("Migration name is not in the exact reviewed allowlist.");
+    expect(runner).toContain("This migration is reconciliation-only.");
+    expect(runner).toContain("This migration is apply-only.");
     expect(runner).toContain("current_database()");
     expect(runner).toContain('sslmode") !== "verify-full"');
     expect(migrationJob).not.toContain("HEAVIX_STORE_PREVIEW_DATABASE_URL");
