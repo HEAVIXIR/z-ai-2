@@ -2222,3 +2222,16 @@ The canonical Integration paired Preview backup workflow now pins official Age v
 Preserve the legacy Age identity used for historical Run #50629818034 encrypted B2 objects in secure offline custody. Only after that recovery copy is safely retained should the protected `preview-backup` environment's `AGE_IDENTITY` and `AGE_RECIPIENT` be replaced with a matching PQ keypair. Never paste key material into ChatGPT or commit it. The next paired backup is expected to fail closed until the protected secrets are a valid matching PQ pair. After owner-side rotation, run a fresh paired Preview backup and inspect the job log/artifact evidence for Age v1.4.0 and PQ recipient enforcement.
 
 PR #744 remains Draft. Its latest patch commit `0c685feb0a421a35ea3102a0bf347fabc8c67ed8` is under exact-head CI Run [#50632051946](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50632051946), still in progress at the time of this update. The dedicated App-only B2 backup workflow and signed restore attestation remain unimplemented; no migration is authorized or dispatched.
+
+
+## 14.8 — PR #744 exact-head CI completed — 2026-12-20
+
+The corrected PR #744 head `0c685feb0a421a35ea3102a0bf347fabc8c67ed8` completed Actions Run [#50632051946](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50632051946). All seven substantive jobs passed: audit-transaction, docker-build-proof, tls-proof, verify, Cloudflare compatibility (report-only), phase-tests, and Workerd runtime smoke. The two Preview/legacy archive diagnostic jobs were intentionally `skipped`; they are not PASS evidence and no live migration/backup was performed.
+
+The stale remote-job local-YAML assertion fix is validated by this exact-head CI. PR #744 remains Draft/open and must not be dispatched or merged until the dedicated App-only B2 backup workflow, real signed offline restore attestation, and independent review are complete. The successful CI run is a code/contract validation only.
+
+### Review checkpoint before implementing App-only backup
+
+The current Migration Gate v2 verifies a backup run by exact workflow name, source SHA, branch, event, successful read-back/restore job names, signed manifest/attestation, six-hour freshness and B2 ciphertext SHA. The backup implementation is still absent. The protected migration job is separate from the backup-verification job and is scoped to `MAIN_PREVIEW_DATABASE_URL` only. No Store or Production credentials are supplied. Do not treat the typed `owner_authorization` input as authorization; protected environment reviewers remain authoritative.
+
+No Preview migration, database write, seed, secret rotation, deploy, or Production action occurred in Run #50632051946.
