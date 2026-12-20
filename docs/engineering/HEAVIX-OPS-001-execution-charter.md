@@ -2180,3 +2180,8 @@ A second review found that a PQ-capable Age binary and a disposable PQ self-test
 - A new contract test `tests/contract/prisma-preview-backup-pq-workflow.test.ts` asserts the official v1.4.0 checksum/version, disposable PQ self-test, and configured recipient/identity prefixes.
 
 Latest PR #747 head after these additions: `105d53205a9ccc5d2eae0ddf1c32ecf1d9611be3`. CI runs [#50630956128](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50630956128) (pull_request) and [#50630952547](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50630952547) (push) were pending at the time of this update. No backup was rerun and no database operation was dispatched.
+
+
+### Key rotation and historical backup recovery constraint
+
+Because Run #50629818034 used Age v1.2.1, its encrypted B2 objects must be treated as encrypted to the legacy keypair configured for that run. Before replacing `AGE_IDENTITY` / `AGE_RECIPIENT` with the PQ pair in the protected `preview-backup` environment, retain the old identity in secure offline custody for recovery of historical paired backups. Never paste either identity into chat or commit it. The PQ-enforcing workflow is expected to reject the old keypair; after secret rotation, rerun a fresh paired backup and independently verify that the artifact was created with the PQ recipient. No secret rotation has been performed by this assistant.
