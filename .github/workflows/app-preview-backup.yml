@@ -2,6 +2,31 @@ name: HEAVIX App Preview encrypted backup
 
 on:
   workflow_dispatch:
+    inputs:
+      operation:
+        description: "Exact Migration Gate v2 operation"
+        required: true
+        type: choice
+        options: [RECONCILE_ALREADY_PRESENT, APPLY_ONE_PENDING]
+      migration_name:
+        description: "Exact pending App Preview migration"
+        required: true
+        type: choice
+        options:
+          - 20261207130000_sell7_dynamic_attributes_listing_link
+          - 20261208190000_monthly_listing_quotas_and_featured_expiry
+          - 20261210120000_add_listing_quota_runtime_schema
+          - 20261210193000_sell7_b2_upload_grants
+          - 20261212120000_add_homepage_layout_settings
+          - 20261212130000_add_private_auction_invitations
+      source_sha:
+        description: "Exact canonical Integration SHA"
+        required: true
+        type: string
+      confirmation:
+        description: "HEAVIX APP PREVIEW <operation> <migration_name>"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -11,8 +36,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate-request:
+    name: Validate exact migration-bound backup request (no credentials)
+    if: github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      export_plan_id: ${{ steps.validate.outputs.export_plan_id }}
+      restore_history: ${{ steps.validate.outputs.restore_history }}
+      pre_history: ${{ steps.validate.outputs.pre_names }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Validate source SHA, migration pairing, exact inventory and checksum
+        id: validate
+        env:
+          OPERATION: ${{ inputs.operation }}
+          MIGRATION_NAME: ${{ inputs.migration_name }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: node scripts/ops/validate-app-preview-migration-gate.mjs
+
   upload:
     name: Export and upload encrypted App Preview backup
+    needs: validate-request
     if: github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -31,6 +80,13 @@ jobs:
       AGE_RECIPIENT: ${{ vars.HEAVIX_APP_PREVIEW_AGE_RECIPIENT }}
       EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
       EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
+      MIGRATION_NAME: ${{ inputs.migration_name }}
+      OPERATION: ${{ inputs.operation }}
+      SOURCE_SHA: ${{ inputs.source_sha }}
+      CONFIRMATION: ${{ inputs.confirmation }}
+      EXPORT_PLAN_ID: ${{ needs.validate-request.outputs.export_plan_id }}
+      RESTORE_HISTORY: ${{ needs.validate-request.outputs.restore_history }}
+      PRE_HISTORY: ${{ needs.validate-request.outputs.pre_history }}
       AWS_ACCESS_KEY_ID: ${{ secrets.HEAVIX_APP_PREVIEW_B2_WRITE_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.HEAVIX_APP_PREVIEW_B2_WRITE_KEY }}
       AWS_DEFAULT_REGION: us-east-005
@@ -45,6 +101,10 @@ jobs:
           test "$GITHUB_EVENT_NAME" = "workflow_dispatch"
           test "$GITHUB_REF" = "refs/heads/integration/preview-readiness-workerd-2026-11-15"
           test "$GITHUB_RUN_ATTEMPT" = "1"
+          test "$SOURCE_SHA" = "$GITHUB_SHA"
+          test "$CONFIRMATION" = "HEAVIX APP PREVIEW $OPERATION $MIGRATION_NAME"
+          [[ "$EXPORT_PLAN_ID" =~ ^(pre-sell7-b2-grants-v1|post-sell7-b2-grants-v1|post-homepage-layout-v1)$ ]]
+          test -n "$RESTORE_HISTORY" && test -n "$PRE_HISTORY"
           [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
           [[ "$EXPECTED_DATABASE_OID" =~ ^[0-9]+$ ]]
           [[ "$EXPECTED_SYSTEM_IDENTIFIER" =~ ^[0-9]+$ ]]
@@ -101,13 +161,16 @@ jobs:
             "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${audience_encoded}")"
           oidc_token="$(jq -er '.value | strings | select(length > 100)' <<< "$oidc_response")"
           unset oidc_response
+          jq -n --arg migration "$MIGRATION_NAME" --arg operation "$OPERATION" --arg source "$SOURCE_SHA" '{migration_name:$migration,operation:$operation,source_sha:$source}' > "$work/request.json"
           curl --fail --silent --show-error --proto '=https' --tlsv1.2 \
             --connect-timeout 15 --max-time 240 --max-redirs 0 \
             --request POST \
             --dump-header "$work/response.headers" \
             --output "$work/export.ndjson" \
             -H "Authorization: Bearer $oidc_token" \
+            -H "Content-Type: application/json" \
             -H "Accept: application/x-ndjson" \
+            --data-binary @"$work/request.json" \
             "$EXPORT_URL"
           unset oidc_token
           test -s "$work/export.ndjson"
@@ -116,16 +179,23 @@ jobs:
           run_id="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-backup-run-id:" {print $2}' | tail -n1)"
           database_oid="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-database-oid:" {print $2}' | tail -n1)"
           system_identifier="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-system-identifier:" {print $2}' | tail -n1)"
+          export_plan_id="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-export-plan:" {print $2}' | tail -n1)"
+          migration_name="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-migration-name:" {print $2}' | tail -n1)"
+          operation="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-operation:" {print $2}' | tail -n1)"
           test "$format" = "heavix-app-preview-logical/v1"
           test "$source_sha" = "$GITHUB_SHA"
           test "$run_id" = "$GITHUB_RUN_ID"
           test "$database_oid" = "$EXPECTED_DATABASE_OID"
           test "$system_identifier" = "$EXPECTED_SYSTEM_IDENTIFIER"
+          test "$export_plan_id" = "$EXPORT_PLAN_ID"
+          test "$migration_name" = "$MIGRATION_NAME"
+          test "$operation" = "$OPERATION"
           export_manifest="$(head -n1 "$work/export.ndjson")"
           export_footer="$(tail -n1 "$work/export.ndjson")"
           jq -e --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg oid "$EXPECTED_DATABASE_OID" --arg system "$EXPECTED_SYSTEM_IDENTIFIER" \
             '.type == "manifest" and .format == "heavix-app-preview-logical/v1" and .source_sha == $sha and .workflow_run_id == $run and .workflow_run_attempt == $attempt and .database.role == "app-preview" and .database.database_name == "postgres" and .database.database_oid == $oid and .database.system_identifier == $system' \
             <<< "$export_manifest" >/dev/null
+          jq -e --arg migration "$MIGRATION_NAME" --arg operation "$OPERATION" --arg plan "$EXPORT_PLAN_ID" '.migration_name == $migration and .operation == $operation and .export_plan_id == $plan' <<< "$export_manifest" >/dev/null
           jq -e '.type == "complete" and (.total_rows | type == "number") and (.model_counts | type == "object")' \
             <<< "$export_footer" >/dev/null
 
@@ -140,6 +210,8 @@ jobs:
           export_created_at="$(jq -er '.created_at' <<< "$export_manifest")"
           export_total_rows="$(jq -er '.total_rows' <<< "$export_footer")"
           export_model_counts="$(jq -c '.model_counts' <<< "$export_footer")"
+          export_models="$(jq -c '.models' <<< "$export_manifest")"
+          export_plan_id="$(jq -er '.export_plan_id' <<< "$export_manifest")"
           age -r "$AGE_RECIPIENT" -o "$work/app-preview.ndjson.age" "$work/export.ndjson"
           shred -u "$work/export.ndjson"
           object_key="heavix-migration-backups/app-preview/runs/$GITHUB_RUN_ID/app-preview.ndjson.age"
@@ -150,6 +222,12 @@ jobs:
             --arg source_sha "$GITHUB_SHA" \
             --arg backup_run_id "$GITHUB_RUN_ID" \
             --arg workflow_run_attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg migration_name "$MIGRATION_NAME" \
+            --arg operation "$OPERATION" \
+            --arg export_plan_id "$export_plan_id" \
+            --arg pre_history_csv "$PRE_HISTORY" \
+            --arg restore_history_csv "$RESTORE_HISTORY" \
+            --argjson export_models "$export_models" \
             --arg export_created_at "$export_created_at" \
             --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --arg database_oid "$EXPECTED_DATABASE_OID" \
@@ -164,13 +242,21 @@ jobs:
               source_sha: $source_sha,
               backup_run_id: $backup_run_id,
               workflow_run_attempt: $workflow_run_attempt,
+              migration_name: $migration_name,
+              operation: $operation,
               export: {
                 format: "heavix-app-preview-logical/v1",
+                plan_id: $export_plan_id,
+                models: $export_models,
                 created_at: $export_created_at,
                 total_rows: $export_total_rows,
                 model_counts: $export_model_counts
               },
               created_at: $created_at,
+              restore: {
+                source_pre_migration_history: ($pre_history_csv | split(",")),
+                schema_migration_history: ($restore_history_csv | split(","))
+              },
               database: {
                 role: "app-preview",
                 provider_name: "heavix-app-preview",
@@ -213,7 +299,7 @@ jobs:
 
   verify:
     name: Verify B2 ciphertext read-back
-    needs: upload
+    needs: [validate-request, upload]
     if: github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -233,6 +319,11 @@ jobs:
       EXPECTED_MANIFEST_SHA256: ${{ needs.upload.outputs.manifest_sha256 }}
       EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
       EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
+      MIGRATION_NAME: ${{ inputs.migration_name }}
+      OPERATION: ${{ inputs.operation }}
+      EXPORT_PLAN_ID: ${{ needs.validate-request.outputs.export_plan_id }}
+      PRE_HISTORY: ${{ needs.validate-request.outputs.pre_history }}
+      RESTORE_HISTORY: ${{ needs.validate-request.outputs.restore_history }}
     steps:
       - name: Install AWS CLI
         run: |
@@ -253,6 +344,7 @@ jobs:
           prefix="heavix-migration-backups/app-preview/runs/$GITHUB_RUN_ID"
           aws --endpoint-url "$B2_ENDPOINT" s3api get-object \
             --bucket "$B2_BUCKET" --key "$prefix/manifest.json" "$work/manifest.json" >/dev/null
+          jq -e --arg migration "$MIGRATION_NAME" --arg operation "$OPERATION" --arg plan "$EXPORT_PLAN_ID" --arg pre "$PRE_HISTORY" --arg restore "$RESTORE_HISTORY" '.migration_name == $migration and .operation == $operation and .export.plan_id == $plan and .restore.source_pre_migration_history == ($pre | split(",")) and .restore.schema_migration_history == ($restore | split(","))' "$work/manifest.json" >/dev/null
           aws --endpoint-url "$B2_ENDPOINT" s3api head-object \
             --bucket "$B2_BUCKET" --key "$OBJECT_KEY" > "$work/head.json"
           remote_bytes="$(jq -r '.ContentLength' "$work/head.json")"
