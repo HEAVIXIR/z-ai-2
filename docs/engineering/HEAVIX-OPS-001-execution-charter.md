@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.2
+- نسخه: 3.3
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-20)
-- آخرین بازنگری اجرایی: 2026-12-20 (ثبت sync بدون عقب‌ماندگی PR #755، export plan مرحله‌ای، restore با تاریخچهٔ دقیق migration، B2 read-key محدود به App Preview، replay guard یک‌بار برای هر run_attempt و هویت دیتابیس با pin خارج از باند)
+- آخرین بازنگری اجرایی: 2026-12-20 (ثبت sync بدون عقب‌ماندگی PR #755، export plan مرحله‌ای، Restore مستقل با provenance دقیق، قفل run/object، PostgreSQL 17 و replay guard یک‌بار برای هر run_attempt)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -284,6 +284,7 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 | 1.0 | 2026-12-16 | تثبیت Integration، قواعد PR و Preview، دروازهٔ Main، تفکیک شکست CI، حذف عملیاتی ZAI و نقشهٔ انتقال AI از Banke Rasane |
 | 3.1 | 2026-12-20 | تکمیل اصلاحات PR #755، export plan مرحله‌ای مطابق migration، replay guard اتمیک، pin هویت خارج از باند، B2 prefix-scoped read-back و Restore آفلاین با migration history دقیق؛ CI و اجرای واقعی backup/restore همچنان دروازهٔ باز دارند |
 | 3.2 | 2026-12-20 | تقویت replay guard: یکتایی بر مبنای issuer/repository/workflow/run_id/run_attempt/source SHA، جلوگیری از درخواست مجدد با jti جدید در همان run attempt و نگهداری صرفاً digest مربوط به jti برای audit |
+| 3.3 | 2026-12-20 | تکمیل provenance با source-ref/source-digest و repository ID، اتصال exact B2 object به backup/workflow run، الزام PostgreSQL 17 در Restore آفلاین و ثبت وضعیت CI و محدودیت‌های واقعی B2 |
 
 **قاعدهٔ نهایی:** هر بار ادامهٔ HEAVIX، ابتدا HEAVIX-OPS-001 و آخرین commit Integration خوانده شود. تصمیم جدید باید در همین سند ثبت شود؛ بازگشت به شاخهٔ قدیمی بدون دلیل مستند ممنوع است.
 
@@ -2464,6 +2465,8 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 6. فقط پس از تکمیل موارد بالا، تصمیم مستقل مالک برای Merge و سپس Enablement/Backup dispatch؛ این موارد خودبه‌خود مجوز migration، seed یا deploy نیستند.
 ### 16.9 وضعیت مرحلهٔ جاری — همگام‌سازی PR #755 و Backup/Restore مستقل — 2026-12-20
 
+> این بند snapshot مراحل اولیه است؛ وضعیت و شواهد جدیدتر در §16.13 مرجع جاری است.
+
 **دامنهٔ مصوب مالک فقط همین دو مورد است.** سایر کارهای پروژه تا اعلام نظر بعدی متوقف می‌مانند.
 
 #### 1) همگام‌سازی و رفع مشکلات PR #755
@@ -2531,3 +2534,22 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 - این کنترل مانع جایگزینی مسیر B2 با object متعلق به run دیگر می‌شود. تست قراردادی همین برابری دقیق را الزام می‌کند.
 - Manifest اکنون هر دو فیلد top-level `backup_run_id` و `workflow_run_id` را با مقدار یکسان `GITHUB_RUN_ID` ثبت می‌کند؛ workflow و Restore برابری هر دو را کنترل می‌کنند. شناسهٔ run از export response نیز پیش از رمزنگاری با `GITHUB_RUN_ID` تطبیق داده می‌شود.
 - این تغییر کد/تست است و Restore واقعی یا B2 transfer را اثبات نمی‌کند؛ Gateهای §16.10 و §16.11 همچنان برقرارند.
+### 16.13 تثبیت provenance، run binding و نسخهٔ هدف Restore — 2026-12-20
+
+#### کنترل‌های امنیتی تکمیل‌شده در کد PR #755
+- `gh attestation verify` برای هر دو manifest و ciphertext اکنون علاوه بر repository `HEAVIXIR/z-ai-2`، repository ID `1384356443` و signer workflow دقیق، `--source-ref` و `--source-digest` را نیز الزام می‌کند. در Migration Gate، source ref از `GITHUB_REF` canonical و source digest از `SOURCE_SHA` معتبر گرفته می‌شود؛ در Restore آفلاین هر دو به Integration ref و SHA ثبت‌شده در manifest مقیدند.
+- Restore آفلاین پیش از decrypt، provenance هر دو artifact را با Sigstore bundle و trusted root بررسی می‌کند. `backup_run_id` باید با `workflow_run_id` یکسان باشد و `object_key` باید دقیقاً `heavix-migration-backups/app-preview/runs/$BACKUP_RUN_ID/app-preview.ndjson.age` باشد.
+- Restore آفلاین با `psql` مقدار `server_version_num` را می‌خواند و فقط PostgreSQL 17 را می‌پذیرد. مقصد باید loopback و نام دیتابیس با پیشوند `heavix_restore_` باشد.
+- برای جلوگیری از network fetch، Restore فقط `node_modules/.bin/prisma` و `node_modules/.bin/tsx` محلی را اجرا می‌کند؛ `bun install --frozen-lockfile` باید پیش از قطع شبکه انجام شود. Age v1.4.0، minisign، jq، gh و psql پیش‌نیازهای صریح هستند.
+
+#### وضعیت همگام‌سازی و CI
+- Integration SHA: `5e86956a8629fc2794f5fdb65ad17282d40352db`; PR head در زمان ثبت: `8f23dd2fe10c3b8cde4e5af5baa061d8638cb168`; مقایسه: 82 ahead / 0 behind. PR mergeable=true؛ Merge انجام نشده است.
+- CI روی همان head در Run `50675846361`: `phase-tests`، `audit-transaction`، `Workerd runtime smoke`، `tls-proof` و `Cloudflare compatibility` موفق بودند؛ `verify` و `docker-build-proof` هنوز در حال اجرا بودند. `Preview read-only paired migration diagnostics` و `Legacy archive inventory` به‌صورت SKIPPED باقی ماندند و PASS نیستند.
+- Run `50675878039` مربوط به PR event در صف بود. Backblaze B2 Archive Run `50675852693` فقط مرحلهٔ `Validate workflow YAML and embedded Bash` را PASS کرد؛ jobهای Preview identity/archive readiness و actual archive عمداً SKIPPED بودند. این Run اثبات Backup واقعی نیست.
+
+#### محدودیت‌های باقی‌مانده
+1. CI کامل روی head نهایی PR باید سبز شود.
+2. Backup واقعی، B2 read-back واقعی و Restore مستقل از ciphertext واقعی هنوز اجرا نشده‌اند؛ اجرای آن‌ها نیازمند تأیید جداگانهٔ مالک و protected environment/secretهای معتبر است.
+3. تطبیق system-identifier pin با metadata مرجع App Preview و بررسی protected variables/secrets هنوز باید توسط مالک انجام شود.
+4. B2 Object Lock، retention lock و bucket versioning هنوز بررسی/اثبات نشده‌اند؛ بنابراین فقط از run-scoped object naming صحبت می‌شود و ادعای WORM یا storage-immutability مجاز نیست.
+5. هیچ backup dispatch، B2 upload، secret/variable mutation، Worker enablement/deploy، migration، seed، Store DB یا Production operation انجام نشده است.

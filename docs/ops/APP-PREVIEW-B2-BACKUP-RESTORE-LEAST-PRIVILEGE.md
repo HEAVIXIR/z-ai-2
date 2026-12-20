@@ -316,3 +316,11 @@ Do not enable the two Worker flags until exact-head CI is green, the out-of-band
 
 
 The signed outer manifest records both `backup_run_id` and `workflow_run_id`; the backup workflow requires both to equal the GitHub run ID, and the offline restore requires the two fields to match before accepting the exact B2 object path.
+## تکمیل کنترل‌های provenance و مقصد Restore — 2026-12-20
+
+- هر دو artifact یعنی manifest و ciphertext باید با Sigstore bundle و trusted root بررسی شوند. `gh attestation verify` باید به repository `HEAVIXIR/z-ai-2`، repository ID `1384356443`، signer workflow دقیق `.github/workflows/app-preview-backup.yml`، source ref برابر `refs/heads/integration/preview-readiness-workerd-2026-11-15` و source digest برابر SHA ثبت‌شده در manifest مقید باشد.
+- در Migration Gate، `--source-ref` باید از `GITHUB_REF` canonical و `--source-digest` از `SOURCE_SHA` تأییدشده گرفته شود. بررسی repository ID از certificate نیز الزامی است.
+- Restore آفلاین `backup_run_id` را با `workflow_run_id` مقایسه می‌کند و `object_key` را با مسیر دقیق `heavix-migration-backups/app-preview/runs/$BACKUP_RUN_ID/app-preview.ndjson.age` تطبیق می‌دهد.
+- مقصد Restore باید loopback و نام دیتابیس با الگوی `heavix_restore_*` باشد. اسکریپت با `psql` مقدار `server_version_num` را بررسی می‌کند و فقط PostgreSQL 17 را می‌پذیرد.
+- پیش از قطع شبکه، checkout دقیق `SOURCE_SHA` و `bun install --frozen-lockfile` انجام شود. Restore پس از آن فقط از `node_modules/.bin/prisma` و `node_modules/.bin/tsx` استفاده می‌کند و package download/network fetch ندارد. `psql`, `jq`, `gh`, Age v1.4.0 و minisign باید از قبل نصب و در دسترس باشند.
+- B2 object naming run-scoped است؛ تا وقتی Object Lock، retention lock و bucket versioning از حساب B2 به‌صورت مستقل بررسی نشده‌اند، آن را immutable/WORM توصیف نکنید.
