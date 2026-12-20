@@ -20,7 +20,7 @@ describe("App Preview OIDC replay guard", () => {
       async $queryRaw(strings: TemplateStringsArray, ...values: unknown[]) {
         expect(strings.join(" ")).toContain("ON CONFLICT");
         expect(strings.join(" ")).toContain("RETURNING");
-        const hash = String(values[0]);
+        const hash = String(values[1]);
         if (claimed.has(hash)) return [];
         claimed.add(hash);
         return [{ tokenIdHash: hash }];
@@ -37,7 +37,7 @@ describe("App Preview OIDC replay guard", () => {
     let stored = "";
     const database = {
       async $queryRaw(_strings: TemplateStringsArray, ...values: unknown[]) {
-        stored = String(values[0]);
+        stored = String(values[1]);
         return [{ tokenIdHash: stored }];
       },
     };

@@ -9,7 +9,7 @@ describe("App Preview offline restore safety contract", () => {
   it("fails closed to a local disposable PostgreSQL 17 database", () => {
     expect(shell).toContain('test "${HEAVIX_RESTORE_TARGET:-}" = "disposable-postgresql-17"');
     expect(shell).not.toContain("\\${");
-    expect(shell).toContain('HEAVIX_ALLOW_DISPOSABLE_RESTORE:-} = "1"');
+    expect(shell).toContain('test "${HEAVIX_ALLOW_DISPOSABLE_RESTORE:-}" = "1"');
     expect(shell).toContain("Refusing non-local restore target.");
     expect(shell).toContain("heavix_restore_[a-z0-9_]+");
     expect(restore).toContain("Restore target must be PostgreSQL 17.");
