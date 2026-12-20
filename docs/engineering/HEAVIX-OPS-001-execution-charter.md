@@ -1,7 +1,7 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.4
+- نسخه: 3.6
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
 - آخرین بازنگری اجرایی: 2026-12-20 (ثبت sync بدون عقب‌ماندگی PR #755، export plan مرحله‌ای، Restore مستقل با provenance دقیق، قفل run/object، PostgreSQL 17 و replay guard یک‌بار برای هر run_attempt)
 - مخزن: HEAVIXIR/z-ai-2
@@ -287,6 +287,7 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 | 3.3 | 2026-12-20 | تکمیل provenance با source-ref/source-digest و repository ID، اتصال exact B2 object به backup/workflow run، الزام PostgreSQL 17 در Restore آفلاین و ثبت وضعیت CI و محدودیت‌های واقعی B2 |
 | 3.4 | 2026-12-21 | ثبت CI کامل موفق روی head جاری PR #755، وضعیت واقعی review/B2 validation، و تفکیک روشن کد/تست از Backup و Restore عملیاتی؛ ثبت دروازه‌های مالک برای protected config، B2 read-back و Restore مستقل |
 | 3.5 | 2026-12-21 | ممیزی read-only Worker heavix-preview؛ ثبت غیبت system identifier و کلیدهای اختصاصی B2 و حفظ حالت fail-closed؛ توقف Backup زنده تا provision و تأیید مالک |
+| 3.6 | 2026-12-21 | اصلاح مرز معماری: Backblaze B2 مقصد قطعی است و R2 پیش‌نیاز نیست؛ ثبت دسترسی read-only واقعی Worker، inventory bindingها و نتایج نهایی CI/B2 workflow روی head دقیق PR #755 |
 
 **قاعدهٔ نهایی:** هر بار ادامهٔ HEAVIX، ابتدا HEAVIX-OPS-001 و آخرین commit Integration خوانده شود. تصمیم جدید باید در همین سند ثبت شود؛ بازگشت به شاخهٔ قدیمی بدون دلیل مستند ممنوع است.
 
@@ -2587,14 +2588,23 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 - نتیجه: Worker فعلی برای Export اختصاصی provision نشده و اجرای Backup زنده در وضعیت فعلی باید متوقف بماند. مالک باید system identifier را از metadata مرجع provider تأیید و bindingها/کلیدهای اختصاصی را در محیط محافظت‌شده provision کند. هیچ مقدار محرمانه‌ای نباید در سند یا چت ثبت شود.
 - این یافته با Runbook ممیزی Cloudflare ثبت شد. هیچ flag فعال نشد، هیچ secret تغییر نکرد، و هیچ Backup/Restore عملیاتی انجام نشد.
 
-### 16.16 ممیزی سطح دسترسی اتصال Cloudflare و وضعیت R2 — 2026-12-21
+### 16.16 اصلاح معماری ذخیره‌سازی: Backblaze B2 مرجع قطعی است — 2026-12-21
 
-- هویت اتصال Cloudflare از ابزار اتصال خوانده شد و فهرست حساب‌ها با موفقیت برگشت؛ این اتصال به یک حساب HEAVIX دسترسی دارد.
-- درخواست read-only فهرست Workerها موفق بود و Worker با نام `heavix-preview` قابل مشاهده است.
-- درخواست read-only فهرست Durable Object namespaceها موفق بود و فهرست خالی برگشت؛ در این حساب namespace اختصاصی موجود مشاهده نشد.
-- درخواست read-only فهرست R2 با HTTP 403 و کد Cloudflare `10042` برگشت: «Please enable R2 through the Cloudflare Dashboard». این پاسخ نشان می‌دهد R2 هنوز برای حساب فعال/راه‌اندازی نشده است؛ به‌تنهایی اثبات کمبود permission توکن نیست.
-- endpoint عمومی `/user/tokens/verify` پاسخ 401 «Invalid API Token» داد، در حالی که درخواست‌های account و Workers در همان اتصال موفق بودند. چون اتصال MCP می‌تواند session/OAuth باشد و این endpoint مشخصاً API Token را اعتبارسنجی می‌کند، این پاسخ به‌تنهایی برای نتیجه‌گیری دربارهٔ اعتبار کل اتصال یا سطح دسترسی آن کافی نیست.
-- هیچ عملیات write، Worker deployment، secret mutation، R2 bucket creation، خرید/فعال‌سازی محصول یا تغییر حساب انجام نشد. بنابراین **اختیار نوشتن/مدیریت کامل هنوز اثبات نشده است**؛ موفقیت درخواست‌های GET فقط دسترسی خواندن همان منابع را ثابت می‌کند.
-- اقدام مالک: در Cloudflare Dashboard حساب HEAVIX، بخش R2 Object Storage را فعال/راه‌اندازی کند و وضعیت billing/plan را بررسی کند. برای دسترسی اتوماسیون، از My Profile → API Tokens یک Custom Token محدود به همین Account بسازد؛ دسترسی‌های لازم برای این دامنه عبارت‌اند از Workers Scripts Edit (برای تنظیمات/secretهای Worker و namespaceهای وابسته) و Workers R2 Storage Read + Edit/Write (برای bucket و object read-back). Account Settings Read فقط در صورت نیاز به خواندن تنظیمات حساب اضافه شود. دسترسی Zone/DNS، Billing، Global API Key یا تمام‌حسابی Administrator اعطا نشود مگر نیاز مستند جداگانه وجود داشته باشد.
-- توکن یا Secret نباید در چت، GitHub، فایل سند یا log قرار گیرد. اتصال Cloudflare در ChatGPT باید از مسیر Apps/Plugins دوباره مجازسازی/اتصال شود؛ اگر رابط اتصال فیلد API Token ارائه می‌کند، مقدار فقط در همان فرم امن وارد شود. پس از اتصال، read/write scope باید با درخواست‌های کم‌خطر و بدون mutation تولیدی مجدداً ارزیابی شود.
-- این ممیزی هیچ تغییری در وضعیت fail-closed بکاپ ایجاد نمی‌کند؛ `HEAVIX_BACKUP_EXECUTION_ENABLED=false` باید حفظ شود و Backup/Restore زنده تا تکمیل پیش‌نیازهای مالک متوقف بماند.
+- R2 جزو معماری پشتیبان‌گیری HEAVIX نیست و فعال‌سازی آن پیش‌نیاز این پروژه محسوب نمی‌شود. به دلیل محدودیت پرداخت/فعال‌سازی حساب، استفاده از Cloudflare R2 منتفی است و نباید در برنامهٔ اجرایی دوباره پیشنهاد شود.
+- مقصد رسمی backup، read-back و restore همچنان Backblaze B2 است. هیچ وابستگی جدیدی به Cloudflare R2، bucket R2 یا مجوز Workers R2 Storage ایجاد نشود.
+- خطای Cloudflare API با کد 10042 صرفاً نشان می‌دهد R2 در حساب فعال نیست؛ برای معماری فعلی B2 این خطا blocker نیست و نباید به‌عنوان نقص دسترسی Cloudflare گزارش شود.
+- Durable Object namespace در ممیزی فهرست خالی داشت؛ بااین‌حال replay guard پیاده‌سازی PR #755 از unique constraint اتمیک PostgreSQL AuditLog استفاده می‌کند و برای این طرح به Durable Object یا D1 cache متکی نیست.
+
+### 16.17 ممیزی مجدد Cloudflare و وضعیت دقیق Workflowها — 2026-12-21
+
+- اتصال Cloudflare با هویت حساب HEAVIX پاسخ داد؛ درخواست GET حساب، فهرست Workerها، تنظیمات Worker و نام secretهای Worker موفق بود. این شواهد، دسترسی خواندن تنظیمات/نام bindingها را ثابت می‌کند؛ هیچ عملیات نوشتن آزمایشی یا تغییر Secret انجام نشد، پس سطح write/admin این نشست همچنان از روی شواهد فعلی اثبات نشده است.
+- Worker `heavix-preview` قابل مشاهده است. Bindingهای فعلی شامل `HEAVIX_BACKUP_EXECUTION_ENABLED=false`، `HEAVIX_APP_PREVIEW_DATABASE_OID`، و legacy `B2_KEY_ID` و `B2_APPLICATION_KEY` هستند. نام چهار binding اختصاصی App Preview B2 (`HEAVIX_APP_PREVIEW_B2_WRITE_KEY_ID`، `HEAVIX_APP_PREVIEW_B2_WRITE_KEY`، `HEAVIX_APP_PREVIEW_B2_READ_KEY_ID`، `HEAVIX_APP_PREVIEW_B2_READ_KEY`) در Worker موجود نیست.
+- `HEAVIX_APP_PREVIEW_EXPORT_ENABLED`، `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER`، `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE` و `HEAVIX_APP_PREVIEW_EXPORT_URL` نیز در bindingهای Worker موجود نیستند. هیچ secret value خوانده یا افشا نشد.
+- وجود کلیدهای عمومی legacy B2 به معنی مجاز بودن استفادهٔ مجدد آن‌ها برای عملیات App Preview نیست. کلیدهای اختصاصی workflow باید از حساب Backblaze B2 و با محدودیت prefix/عملیات لازم صادر و در محیط محافظت‌شدهٔ مربوط قرار گیرند؛ مقدار کلید موجود از Cloudflare قابل بازیابی نیست و نباید کپی/استخراج شود.
+- CI دقیق PR #755 روی head برابر `333755a59cac2ad3ae9fbcddf44aa4548700fc0f)، Run `50678383611`: تمام jobهای اصلی `verify`، `docker-build-proof`، `phase-tests`، `audit-transaction`، `tls-proof`، `Workerd runtime smoke` و `Cloudflare compatibility` موفق شدند. دو job `Preview read-only paired migration diagnostics` و `Legacy archive inventory` به‌صورت SKIPPED باقی ماندند و PASS نیستند.
+- Push CI روی همان head، Run `50678331831`، نیز jobهای اصلی را موفق کرد و همان دو diagnostic job را SKIPPED داشت.
+- Backblaze B2 Archive Run `50678336035` فقط YAML/Bash، Age crypto/tamper و synthetic manifest/checksum را موفق کرد؛ دو job مربوط به Preview identity/archive readiness و actual archive هر دو SKIPPED شدند. این Run نه backup واقعی B2 است و نه read-back یا Restore.
+- مقایسهٔ شاخهٔ PR با Integration: 91 commit ahead / 0 behind؛ GitHub mergeable=true. mergeability جایگزین review مستقل یا تأیید مالک نیست.
+- هیچ Worker deployment، secret mutation، workflow backup dispatch، B2 upload/read-back، migration، seed، Store DB یا Production operation انجام نشد. `HEAVIX_BACKUP_EXECUTION_ENABLED=false` حفظ می‌شود.
+- گام بعدی عملیاتی: تکمیل protected App Preview bindings/URL و GitHub environment secrets از مقادیر معتبر؛ تأیید مستقل system identifier؛ تأیید B2 bucket versioning/retention؛ سپس با مجوز جداگانه اجرای workflow migration-bound و Restore آفلاین از همان ciphertext. R2 هیچ نقشی در این گام ندارد.
+
