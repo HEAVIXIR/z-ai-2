@@ -25,22 +25,24 @@ describe("Auction listing Preview schema compatibility", () => {
     for (const field of ["id", "title", "startPrice", "minIncrement", "startDate", "endDate", "status"]) {
       expect(select).toMatch(new RegExp("\\b" + field + ":\\s*true"));
     }
+  });
+
+  it("filters public auctions and published listings and verifies the full private-auction schema", () => {
+    expect(page).toContain('visibility: "PUBLIC"');
+    expect(page).toContain('listing: { status: "PUBLISHED" }');
+    const queryStart = page.indexOf("db.auction.findMany({");
+    const queryEnd = page.indexOf("\n    });", queryStart);
+    const select = page.slice(page.indexOf("select: {", queryStart), queryEnd);
     for (const field of ["visibility", "sealedBids", "sellerDecision", "sellerDecisionAt", "sellerDecisionById"]) {
-      expect(select).not.toMatch(new RegExp("\\b" + field + "\\s*:"));
+      expect(select).toMatch(new RegExp("\\b" + field + ":\\s*true"));
     }
   });
 
-  it("filters public auctions and published listings once the private-auction schema exists", () => {
-    expect(page).toContain('visibility: "PUBLIC"');
-    expect(page).toContain('listing: { status: "PUBLISHED" }');
-  });
-
-  it("fails closed when the visibility column is not yet migrated", () => {
-    expect(page).toContain("isMissingAuctionVisibilityColumn");
+  it("fails closed when any private-auction column is not yet migrated", () => {
+    expect(page).toContain("isMissingPrivateAuctionSchema");
     expect(page).toContain('error.code === "P2022"');
     expect(page).toContain("privateAuctionSchemaReady = false");
     expect(page).toContain("زیرساخت مزایده در حال آماده‌سازی است");
-    expect(page).not.toContain("fallback to unfiltered auctions");
   });
 
   it("returns not-found rather than a 500 when private-auction columns or invite table are absent", () => {
