@@ -23,6 +23,8 @@ describe("App Preview offline restore safety contract", () => {
     expect(shell).toContain("--custom-trusted-root");
     expect(shell).toContain("--source-ref");
     expect(shell).toContain("--source-digest");
+    expect(shell).toContain("sourceRepositoryIdentifier");
+    expect(shell).toContain("--source-ref");
     expect(shell).toContain("BACKUP_RUN_ID");
     expect(shell).toContain('test "$OBJECT_KEY" = "heavix-migration-backups/app-preview/runs/$BACKUP_RUN_ID/app-preview.ndjson.age"');
     expect(shell).toContain("sourceRepositoryIdentifier");
