@@ -22,6 +22,9 @@ describe("App Preview offline restore safety contract", () => {
   it("binds the restore attestation to exact source, manifest, migration and operation", () => {
     expect(shell).toContain('test "$SOURCE_SHA" = "$(git rev-parse HEAD)"');
     expect(restore).toContain("manifestSha256");
+    expect(restore).toContain('manifest.workflow_run_attempt, "1"');
+    expect(restore).toContain('manifest.backup_run_id + "/app-preview.ndjson.age"');
+    expect(restore).toContain("manifest.export.format, APP_PREVIEW_EXPORT_FORMAT");
     expect(restore).toContain("migration_name: migrationName");
     expect(restore).toContain("operation,");
     expect(restore).toContain('target: "disposable-postgresql-17"');
