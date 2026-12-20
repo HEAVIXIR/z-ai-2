@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 2.9
+- نسخه: 3.0
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-20)
-- آخرین بازنگری اجرایی: 2026-12-20 (ثبت Gateهای #756، blockers #755، ممیزی Cloudflare replay guard و شواهد مستقیم ZAI در کد/پیکربندی)
+- آخرین بازنگری اجرایی: 2026-12-20 (ثبت همگام‌سازی PR #755، replay guard اتمیک مبتنی بر AuditLog، deadline/cancellation و ابزار Restore آفلاین)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -2412,6 +2412,7 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 | 2.7 | 2026-12-20 | افزودن قاعدهٔ ثبت دوگانهٔ کامنت+سند، ثبت نتایج واقعی CI پس از #756، تفکیک PASS از SKIPPED، ثبت blockers و مسیر اقدام PR #755، و برنامهٔ موازی‌سازی کنترل‌شده. |
 | 2.8 | 2026-12-20 | ثبت موجودی Cloudflare و محدودیت replay guard، ایجاد Issue #757 برای حذف عملیاتی ZAI، و ثبت mergeable=false برای PR #755. |
 | 2.9 | 2026-12-20 | ثبت شواهد مستقیم مصرف ZAI در ai-provider-router.ts، package.json و Wrangler؛ جلوگیری از حذف زودهنگام SDK/env پیش از مهاجرت تمام مصرف‌کننده‌ها. |
+| 3.0 | 2026-12-20 | ثبت همگام‌سازی PR #755 با Integration، replay guard اتمیک بر پایهٔ AuditLog.idempotencyKey، cancellation/deadline، ابزار مستقل Restore آفلاین و تفکیک شواهد CI از اجرای واقعی B2/Restore. |
 
 
 ### 16.6 بررسی تکمیلی منابع replay guard و انطباق AI — 2026-12-20
@@ -2428,3 +2429,32 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 - برای PR #755، یافتهٔ عدم وجود Durable Object Namespace و ممنوعیت استفاده از D1 cache به‌عنوان ledger امنیتی در Conversation ثبت شد: [comment 7892795112](https://github.com/HEAVIXIR/z-ai-2/pull/755#issuecomment-7892795112). کامنت بازبینی اولیه نیز در [comment 7892655608](https://github.com/HEAVIXIR/z-ai-2/pull/755#issuecomment-7892655608) باقی است.
 - این ثبت‌ها مکمل کامنت و سند هستند؛ هیچ‌کدام به‌تنهایی به معنی رفع blocker یا تأیید merge نیستند.
 - تازه‌ترین وضعیت `mergeable=false` و Base SHA قدیمی PR #755 نیز در [کامنت 7892800258](https://github.com/HEAVIXIR/z-ai-2/pull/755#issuecomment-7892800258) ثبت شد؛ تا rebase/sync و CI روی head جدید، Merge ممنوع است.
+
+
+### 16.8 اجرای محدود دو اولویت مصوب — PR #755 و Backup/Restore — 2026-12-20
+
+**محدودهٔ مجاز این مرحله فقط دو مورد است:** همگام‌سازی/رفع اشکالات PR #755 و تکمیل امنیت Backup و Restore مستقل. سایر کارهای پروژه تا نظر بعدی مالک متوقف می‌مانند.
+
+#### PR #755 — وضعیت همگام‌سازی و اصلاحات
+- شاخهٔ PR با Merge Commit واقعی `3cd79da7bb176841919e67a3db0f49f00bab053b` به Integration با SHA `77b546483dc9e948ba2d9785e1a6afacf0166b27` متصل شد.
+- GitHub comparison در آخرین بررسی `behind_by=0` گزارش کرد؛ head فعلی PR `6644fa8ada54ad3fab03a22f62b008d4c73cd510` است و وضعیت mergeability برابر clean/true گزارش شد.
+- Replay guard با قید یکتای موجود `AuditLog.idempotencyKey` پیاده‌سازی شد؛ کلید SHA-256 از issuer، jti، repository_id، workflow_ref، run_id و run_attempt مشتق می‌شود. هیچ JWT یا jti خامی ذخیره نمی‌شود. این قید از Migration موجود `20261025193000_add_auditlog_idempotency_key` استفاده می‌کند؛ برای جلوگیری از دور باطل Backup-before-Migration، Migration جدیدی برای Replay Guard باقی نماند.
+- قطع اتصال درخواست به stream منتقل شده و deadline حداکثر 45 ثانیه، `statement_timeout=10s` و `idle_in_transaction_session_timeout=10s` اعمال شده‌اند؛ تست‌های لغو و پایان مهلت اضافه شدند.
+- CI جدید روی head فعلی با Run `50670501275` در زمان ثبت این بند هنوز queued/pending بود؛ تا دریافت نتیجه، هیچ تستی PASS اعلام نمی‌شود.
+- مانع باز امنیتی: مجوز واقعی App Preview runtime credential برای اجرای `pg_control_system()` هنوز با شواهد role-level اثبات نشده است. اعطای superuser یا pg_monitor گسترده بدون بررسی ممنوع است.
+
+#### Backup/Restore مستقل — پیاده‌سازی و حدود شواهد
+- Workflow اختصاصی App-only از Age v1.4.0 با checksum pin استفاده می‌کند و Manifest اکنون باید `age_version=v1.4.0` و `post_quantum=true` را ثبت کند؛ Migration Gate v2 نیز هر دو را بررسی می‌کند.
+- Replay guard در AuditLog ثبت می‌شود و به علت استفاده از جدول/قید موجود، چرخهٔ نیاز به Migration پیش از اولین Backup ایجاد نمی‌کند.
+- ابزارهای `scripts/backup/restore-app-preview-offline.sh` و `scripts/backup/restore-app-preview-offline.ts` به PR افزوده شدند. این ابزار فقط PostgreSQL 17 محلی با نام دیتابیس `heavix_restore_*` را می‌پذیرد، Source SHA را با Git HEAD تطبیق می‌دهد، Age PQ private identity و minisign private key را خارج از repo نگه می‌دارد، export را در ترتیب وابستگی import می‌کند و row count، digest هر مدل، FK، index، sequence و migration ledger را کنترل می‌کند. خروجی، attestation متصل به manifest و امضای minisign است.
+- CI قبلی `50639474823` فقط synthetic manifest export/restore در PostgreSQL disposable را ثابت می‌کند. Run زوجی `50629818034` از Age 1.2.1 و identity در GitHub Actions استفاده کرده و اثبات PQ/offline custody نیست.
+- اجرای واقعی Restore مستقل از ciphertext واقعی B2، امضای attestation آفلاین و بارگذاری آن با credential جداگانه هنوز انجام نشده است. ابزار اجرایی اضافه شده، اما نتیجهٔ واقعی Restore را نباید ادعا کرد.
+- هیچ Backup Workflow dispatch، export زنده، B2 upload، secret mutation، Worker deployment، migration، seed، Store DB یا Production operation انجام نشده است. هر دو Worker flag باید خاموش بمانند.
+
+#### دروازه‌های بسته تا تکمیل
+1. سبز شدن کامل CI روی head نهایی PR #755 و رفع تمام failureها.
+2. اثبات role-level مجوز `pg_control_system()` یا جایگزینی مورد تأیید با identity probe محدود.
+3. بررسی مستقل تمام review threads و تأیید امنیتی PR.
+4. بررسی protected bindings/environments بدون افشای secret values.
+5. اجرای offline restore واقعی از ciphertext B2 تازه، کنترل تمام digestها و constraints، امضای minisign و بارگذاری attestation pair با کلید جداگانهٔ offline.
+6. فقط پس از تکمیل موارد بالا، تصمیم مستقل مالک برای Merge و سپس Enablement/Backup dispatch؛ این موارد خودبه‌خود مجوز migration، seed یا deploy نیستند.
