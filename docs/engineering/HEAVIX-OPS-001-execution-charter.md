@@ -2345,3 +2345,17 @@ The existing blockers recorded in §14.10 remain:
 4. Obtain independent review and green exact-head CI before any further gate approval.
 
 No production resource, live database, secret, or deployment was changed while diagnosing these runs.
+
+
+## §14.13 — Second exact-head contract mismatch and correction — 2026-12-20
+
+The first test-only correction in commit `7a1534c8ae9c52f05c7321571c291c9243211800` aligned the expected verify-backup job name, but the next PR CI [#50635752590](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50635752590) exposed one additional stale assertion in the same contract test. The run reported 3,452 passed and 1 failed. The remaining assertion expected the obsolete flat token `restore_target_is_disposable == true`; the actual workflow validates the signed attestation at nested path `.restore.target_is_disposable == true`.
+
+The exact workflow/test comparison found no other mismatched `workflow.toContain` or `workflow.not.toContain` assertions. The second correction is committed on PR #744 branch as `1f264698751453f09548f967ac0f874cd985c24a`, changing only that expected test string to the actual nested attestation field. No workflow behavior or security boundary changed.
+
+At the time of this record:
+- Push run [#50635746540](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50635746540) had `verify` and `docker-build-proof` still in progress.
+- PR run #50635752590 had `verify` failed on the single assertion above; the remaining Docker proof was still in progress at the last job snapshot.
+- Exact-head push/PR reruns for commit `1f264698751453f09548f967ac0f874cd985c24a` must be checked to completion before claiming CI PASS.
+
+PR #744 remains Draft/open. The dedicated App-only export/backup path and offline restore evidence remain independent blockers. No migration, live database write, seed, secret change, Worker deployment, or Production operation occurred.
