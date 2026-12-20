@@ -2363,3 +2363,50 @@ Two separate workflow contracts must not be conflated:
 PR #744's App-only migration gate expects a different workflow contract: workflow name `HEAVIX App Preview encrypted backup`, B2 prefix `heavix-migration-backups/app-preview/runs/<backup_run_id>/`, and `manifest.json`, `restore-attestation.json`, plus a minisign signature. No dedicated App-only backup workflow with that contract exists on Integration yet. The paired `preview/paired/...` objects and in-run restore from run #49 do not satisfy it.
 
 Until the dedicated App-only endpoint/workflow and offline restore attestation exist, do not treat the paired workflow as canonical recovery evidence. Keep the `b2-archive.yml` hard gate closed and do not dispatch the paired workflow for migration approval.
+
+
+## 16. دفتر اجرای جاری — 2026-12-20 (نسخهٔ 2.7)
+
+این بخش ادامهٔ مستقیم دفتر اجرایی است و بر snapshotهای تاریخی قبلی اولویت دارد. تمام وضعیت‌ها باید پیش از اقدام بعدی با GitHub زنده تطبیق داده شوند.
+
+### 16.1 اصل حاکم بر ادامهٔ کار
+- تمام کارهای توسعه، اصلاح، مستندسازی و هماهنگی در راستای هدف محصولی HEAVIX و سیاست‌های همین سند انجام می‌شوند؛ هیچ شاخهٔ موازی یا مسیر عملیاتی خارج از Integration ایجاد نمی‌شود مگر ضرورت فنی مستند.
+- **هر تصمیم مهم باید هم‌زمان در دو محل ثبت شود:** (الف) کامنت Conversation در PR/Issue مرتبط GitHub، (ب) همین سند OPS-001 در بخش تاریخچه/دفتر اجرا. اگر هنوز PR مرتبطی وجود ندارد، ابتدا Issue قابل‌ردیابی ساخته شود.
+- هیچ گام صرفاً با گزارش چت بسته نمی‌شود؛ SHA، فایل/کامنت، Run ID، وضعیت job و شواهد لازم ثبت شوند.
+- کارهای مستقل را می‌توان موازی اجرا کرد، اما هر write روی یک فایل/شاخه باید ترتیبی باشد؛ هیچ دو عملیات نوشتنی هم‌زمان روی یک فایل انجام نشود.
+- اجرای عملیات حساس دیتابیس، Secret، B2، Preview deploy و Production همچنان تابع Gateها و مجوزهای جداگانهٔ همین سند است.
+
+### 16.2 وضعیت واقعی CI پس از ادغام PR #756
+- PR #756 با موضوع Migration Gate v2 ادغام شده است؛ commit ادغام‌شده/Integration head گزارش‌شده در ممیزی: `63a42350b56cd497fc71217263424f3c5a3a289e`.
+- Run اصلی: [50666643402](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50666643402).
+- Jobهای موفق: `verify`، `docker-build-proof`، `Workerd runtime smoke (no database)`، `phase-tests`، `audit-transaction`، `tls-proof` و `Cloudflare compatibility (report-only)`.
+- در `verify` مراحل disposable PostgreSQL، Prisma generation/typecheck، encrypted export/restore rehearsal، lint، تست‌های قراردادی/واحد، E2E smoke، migration proof روی دیتابیس‌های disposable و Production build موفق گزارش شدند.
+- دو Job باقیمانده **SKIPPED** بودند: `Preview read-only paired migration diagnostics` و `Legacy archive inventory (read-only)`. این دو PASS نیستند و این Run پذیرش کامل Preview یا بستن همهٔ Gateهای Integration را ثابت نمی‌کند.
+- Run مستقل OpenNext: [50666643471](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50666643471)، Job `OpenNext real-route smoke (no DB credentials)` موفق شد.
+- این شواهد صرفاً CI و تست‌های ایزوله را اثبات می‌کنند؛ به‌معنی اجرای Migration/Seed روی Preview واقعی، Preview deploy، یا Production readiness نیستند.
+
+### 16.3 PR #755 — App Preview OIDC export / backup
+- وضعیت snapshot در 2026-12-20: باز، غیر Draft، mergeable؛ base branch همان Integration canonical؛ head branch `feature/app-preview-export-endpoint-final-2026-12-20`.
+- Base SHA ثبت‌شده در PR: `f784374db48bd189d4e95a6ca17cd9f8dc772c35`; Head SHA: `85f6eb26e9dc872c3550e032e504c8623dcc4514`. Base از Integration پس از ادغام #756 قدیمی‌تر است؛ PR باید با Integration جاری همگام و سپس CI کامل روی head جدید اجرا شود.
+- کامنت بازبینی امنیتی در Conversation ثبت شد: [comment 7892655608](https://github.com/HEAVIXIR/z-ai-2/pull/755#issuecomment-7892655608).
+- موانع ثبت‌شده و حل‌نشده:
+  1. Replay prevention پایدار و اتمیک برای OIDC؛ جلوگیری صرف از run_attempt مجدد کافی نیست. Cloudflare KV به‌تنهایی تضمین atomic compare-and-set لازم را نمی‌دهد.
+  2. اثبات مجوز واقعی App Preview role برای `pg_control_system()` بدون اعطای دسترسی گسترده؛ راهکار جایگزین محدود و قابل اثبات ترجیح دارد.
+  3. deadline و cancellation واقعی برای قطع اتصال کلاینت و خاتمهٔ تراکنش RepeatableRead/stream؛ تست cancellation و timeout لازم است.
+  4. بازبینی دوبارهٔ diff، conversation، inline threads، reviews و CI روی base/head جدید؛ ادغام صرفاً با CI سبز مجاز نیست.
+- موانع enablement جدا از merge نیز پابرجاست: Worker bindings/flags و GitHub environments محافظت‌شده، offline restore مستقل و signed minisign attestation باید طبق چک‌لیست PR اثبات شوند.
+- **تا بسته‌شدن این Gateها endpoint غیرفعال می‌ماند.** هیچ dispatch، live export، B2 upload، secret transfer/change، Worker deploy، migration، seed، Store DB یا Production operation مجاز/انجام‌شده نیست.
+
+### 16.4 اقدام‌های بعدی با ترتیب و امکان موازی‌سازی
+1. همگام‌سازی PR #755 با Integration جاری؛ بازبینی همهٔ کامنت‌ها و Reviewها پیش از هر merge، سپس اجرای تست‌های هدفمند و CI روی SHA دقیق جدید.
+2. طراحی و اثبات replay guard اتمیک با backend واقعاً موجود در معماری مصوب؛ پیش از انتخاب Durable Object یا هر resource جدید، وجود resource، سهمیه و هزینه بررسی شود. resource یا هزینهٔ جدید بدون مجوز ساخته نشود.
+3. بررسی دقیق privilege مربوط به `pg_control_system()` با روش read-only و مستند؛ در صورت عدم امکان، طراحی identity pin جایگزین بدون افزایش privilege.
+4. تکمیل cancellation/deadline و تست‌های قطع کلاینت، timeout، concurrency و cleanup.
+5. تکمیل و اجرای Gateهای Preview read-only و Legacy archive inventory از GitHub Actions، بدون اجرای migration/seed واقعی و بدون مصرف Build غیرضروری Cloudflare.
+6. هم‌زمان با کارهای مستقل بالا، ادامهٔ ممیزی کاربرمحور HEAVIX طبق مسیر بخش 14: ثبت آگهی، transaction types، media upload، search/listing و performance؛ هر نقص باید با route/component/test و زمان اندازه‌گیری‌شده ثبت و در Integration اصلاح شود.
+7. پس از هر تغییر پذیرفته‌شده، این دفتر و کامنت PR/Issue به‌روزرسانی شوند. Main و Production دست‌نخورده می‌مانند تا Gate نهایی و مجوز مستقل مالک.
+
+### 16.5 ثبت تغییر نسخه
+| نسخه | تاریخ | تغییر |
+|---|---|---|
+| 2.7 | 2026-12-20 | افزودن قاعدهٔ ثبت دوگانهٔ کامنت+سند، ثبت نتایج واقعی CI پس از #756، تفکیک PASS از SKIPPED، ثبت blockers و مسیر اقدام PR #755، و برنامهٔ موازی‌سازی کنترل‌شده. |
