@@ -24,6 +24,10 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(workflow).toContain("Restore encrypted App Preview archive into disposable PostgreSQL 17");
     expect(workflow).toContain("s3api head-object");
     expect(workflow).toContain("s3api get-object");
+    expect(workflow).toContain("manifest_created_at");
+    expect(workflow).toContain("6 * 60 * 60");
+    expect(workflow).toContain("HEAVIX_DB_BACKUPS_B2_READ_KEY_ID");
+    expect(workflow).not.toContain("HEAVIX_DB_BACKUPS_B2_KEY_ID");
     expect(workflow).toContain("database_id ==");
     expect(workflow).toContain("restore_target_is_disposable == true");
   });
@@ -37,6 +41,9 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(migrationJob).toContain("PGSSLMODE: verify-full");
     expect(workflow).toContain("HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER");
     expect(workflow).not.toContain("7701427422680793119");
+    expect(runner).toContain("EXPECTED_DATABASE_NAME");
+    expect(runner).toContain("current_database()");
+    expect(runner).toContain('sslmode") !== "verify-full"');
     expect(migrationJob).not.toContain("HEAVIX_STORE_PREVIEW_DATABASE_URL");
     expect(migrationJob).not.toContain("PRODUCTION_DATABASE_URL");
   });
