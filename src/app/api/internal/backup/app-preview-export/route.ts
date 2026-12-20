@@ -76,6 +76,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     // Cluster identity is a protected out-of-band Worker pin. The runtime role
     // needs only ordinary database/catalog access, never elevated monitoring rights.
+    // The backup workflow independently compares this pin with its protected GitHub variable.
     const rows = await db.$queryRaw<Array<{ database_name: string; database_oid: string }>>`
       SELECT current_database() AS database_name,
         (SELECT oid::text FROM pg_database WHERE datname = current_database()) AS database_oid
