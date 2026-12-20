@@ -179,3 +179,40 @@ The exact current 16-record ledger and all six pending names are already recorde
 The documentation checkpoint was successfully committed using the GitHub connection's repository Contents permission. The previously observed GitHub App response for workflow-path writes was HTTP 403: the integration lacks the GitHub `workflows: write` permission. This execution did not retry or bypass that restriction.
 
 Consequently, the replacement workflow cannot be safely committed through the current connection until `Workflows: write` is granted to the GitHub App. The existing workflows remain unchanged and fail-closed. No workaround through a differently named workflow, direct database SQL, or manual migration command is permitted.
+
+
+## 12. Execution-plan reaffirmation and exact-head status — 2026-12-20
+
+The owner reaffirmed the following ordered execution plan. This section makes the order operational; it does not waive any approval gate or authorize a database write:
+
+1. Complete and stabilize the replacement one-migration Migration Gate.
+2. Execute security and migration contract tests, including negative/fail-closed cases.
+3. Run CI and OpenNext against the resulting exact final SHA.
+4. Produce a fresh encrypted Backblaze B2 backup, read it back, verify cryptographic checksums, decrypt, and perform a real restore into disposable PostgreSQL.
+5. Only after independent review and separate explicit owner authorization, reconcile/apply Preview migrations one at a time; stop and report after each operation.
+6. Deploy the same accepted SHA to Cloudflare Preview under the existing protected approval path and validate critical user journeys and runtime performance.
+7. Complete independent PR review on the final exact SHA; only then prepare a separate release decision.
+
+### Exact-head evidence rechecked
+
+- Integration checkpoint head used for this recheck: `a2e2985bd743394407ccd3991768cf9800dbef59`.
+- PR CI run `50599085263`: completed SUCCESS. Active jobs included Verify, phase tests, transaction audit, Docker build proof, TLS proof, and Workerd no-database smoke. Preview migration diagnostics and legacy archive inventory were SKIPPED; they are not passes.
+- OpenNext run `50599085265`: completed SUCCESS. This is a no-DB runtime proof, not a Cloudflare Preview deployment or browser acceptance.
+- B2 Archive run `50599085245`: completed SUCCESS only for static YAML/embedded Bash validation. Protected identity/archive/backup/restore jobs were SKIPPED. This is not a real B2 backup or restore proof.
+- PR review history was re-read. The earlier CHANGES_REQUESTED review targets an older SHA and was later dismissed; later reviews are COMMENTED, not APPROVED. No independent APPROVED review on the exact head above is evidenced.
+- Inline review threads currently returned by GitHub are resolved/outdated. Their resolution does not approve the current head.
+
+### Workflow safety correction
+
+- `app-preview-product-model-attributes-migration.yml` and `app-preview-single-migration.yml` contain explicit refusal steps immediately after checkout. Preserve those stops.
+- `app-preview-sequential-single-migration.yml` is a historical workflow for six older migration targets and is not valid for the current 16-App / 3-Store ledger or the six pending December migrations. It must not be dispatched or repurposed. Its historical apply logic must not be treated as the replacement gate.
+- No existing workflow is approved as an apply/reconcile path for the six pending migrations. The new gate must use explicit operation modes (`RECONCILE_ALREADY_PRESENT` or `APPLY_ONE_PENDING`), a single named migration per protected run, exact current Integration source and checksums, full pre/post ledger membership assertions, App Preview-only identity, quarantine of every other unrecorded migration, B2 restore proof, independent review, and a distinct protected approval.
+- A successful CI/OpenNext result does not authorize or substitute for Preview DB operations, Preview deployment, B2 restore proof, or independent approval.
+
+### Non-negotiable boundary
+
+No change to Main, Production, live Preview databases, database credentials/secrets, DNS, or public deployment is part of this phase. No migration, `migrate resolve`, `migrate deploy`, `db push`, seed, DDL, or DML has been performed by this recheck. The owner’s ordered plan is an instruction to complete the engineering gates, not permission to bypass the per-operation authorization required by OPS-001 §29.25.
+
+### Next active work item
+
+Implement and validate the replacement Migration Gate and its executable contract tests on the canonical Integration branch only. Keep all existing migration workflows fail-closed; do not trigger them. After the gate and tests are committed, rerun exact-head CI and OpenNext, then proceed to the separately protected B2 backup/restore proof.
