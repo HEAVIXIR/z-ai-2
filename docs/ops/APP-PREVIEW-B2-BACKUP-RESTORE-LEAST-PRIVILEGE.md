@@ -416,3 +416,17 @@ A direct review of `src/app/api/internal/backup/app-preview-export/route.ts` and
 - No Worker binding/secret mutation, GitHub Environment secret/variable mutation, workflow dispatch, live Preview export, B2 upload/read-back, offline restore, migration, seed, Store DB or Production operation occurred. Execution flag remains false. Backblaze B2 is the only archive target; R2 remains out of scope.
 - Remaining gates: verify protected Worker export bindings and OID/system-identifier pins from authoritative sources; verify GitHub Environment variable/secret presence and approval restrictions without exposing values; verify B2 versioning/retention/Object Lock; dispatch only the dedicated App Preview backup from canonical Integration after those gates; verify B2 read-back/provenance; restore the same ciphertext offline into disposable PostgreSQL 17 and verify signed minisign attestation.
 - Estimate after protected configuration and identity gates are verified: 1–2 hours for export/upload/read-back and 2–4 hours for offline restore/reconciliation/attestation. No honest calendar finish is available before those prerequisites are met.
+
+
+## Structural verification addendum — reconciliation-stage snapshot — 2026-12-21
+
+A second read-only SQL inspection of the live App Preview database verified the schema effects of the first three workflow-scoped migrations:
+- `20261207130000_sell7_dynamic_attributes_listing_link`: `SellIn7DaysApplication.attributeValues` (jsonb), `listingId` (nullable text), and `SellIn7DaysApplication_listingId_fkey` are present.
+- `20261208190000_monthly_listing_quotas_and_featured_expiry`: `Listing.featuredUntil`, `Listing.featuredSource`, and `SubscriptionPlan.monthlyOrdinaryListings` are present.
+- `20261210120000_add_listing_quota_runtime_schema`: `ListingQuotaUsage` exists with its primary key and both expected indexes (`ListingQuotaUsage_listingId_idx`, `ListingQuotaUsage_sellerId_periodStart_quotaType_idx`).
+
+Combined with the live migration ledger (the six workflow-scoped pending migration names are absent) and the checked-in validator policy, this confirms the first three migrations are structurally present but not recorded in `_prisma_migrations`; they are reconciliation-only and historical SQL must not be re-executed. The final three remain apply-only and were not selected.
+
+**Backup-only candidate identified (not dispatched):** `operation=RECONCILE_ALREADY_PRESENT`, `migration_name=20261207130000_sell7_dynamic_attributes_listing_link`, exact canonical Integration source SHA `5e86956a8629fc2794f5fdb65ad17282d40352db`. This is a snapshot-stage label only; no migration execution is part of the backup workflow. The dedicated workflow still performs its own exact source SHA, 22-directory inventory and migration SQL checksum validation.
+
+No live database writes, DDL, migration, seed, backup dispatch, B2 transfer or restore occurred during this inspection. The live OID remains 5; protected OID and provider system-identifier pins still require a non-secret comparison against authoritative protected configuration. GitHub Environment secret/variable provisioning and B2 retention/versioning remain unverified.
