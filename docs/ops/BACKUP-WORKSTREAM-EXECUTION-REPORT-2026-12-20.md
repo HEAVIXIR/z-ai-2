@@ -155,7 +155,7 @@ PR #755 exact-head CI run `50680379762` on head `8309a6f68edfbf33d106fff81d67369
 
 B2 Archive run `50680386976` passed YAML/Bash validation; actual archive and Preview identity/readiness jobs were SKIPPED. It is not a live backup, B2 read-back, offline restore, or signed attestation.
 
-The current Integration comparison is 94 ahead / 0 behind (merge base `5e86956a8629fc2794f5fdb65ad17282d40352db`). PR #755 remains open/unmerged and has no independent submitted review or inline review thread. The live Worker remains disabled (`HEAVIX_BACKUP_EXECUTION_ENABLED=false`). No backup dispatch, B2 transfer, secret mutation, Worker deploy, migration, seed, Store DB, or Production operation occurred. Backup/Restore is not complete.
+The current Integration comparison is 103 ahead / 0 behind (merge base `5e86956a8629fc2794f5fdb65ad17282d40352db`). PR #755 remains open/unmerged and has no independent submitted review or inline review thread. The live Worker remains disabled (`HEAVIX_BACKUP_EXECUTION_ENABLED=false`). No backup dispatch, B2 transfer, secret mutation, Worker deploy, migration, seed, Store DB, or Production operation occurred. Backup/Restore is not complete.
 
 
 ## Correction — Backup credential placement — 2026-12-21
