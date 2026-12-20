@@ -224,6 +224,7 @@ jobs:
           jq -n \
             --arg source_sha "$GITHUB_SHA" \
             --arg backup_run_id "$GITHUB_RUN_ID" \
+            --arg workflow_run_id "$GITHUB_RUN_ID" \
             --arg workflow_run_attempt "$GITHUB_RUN_ATTEMPT" \
             --arg migration_name "$MIGRATION_NAME" \
             --arg operation "$OPERATION" \
@@ -244,6 +245,7 @@ jobs:
               schema_version: 1,
               source_sha: $source_sha,
               backup_run_id: $backup_run_id,
+              workflow_run_id: $workflow_run_id,
               workflow_run_attempt: $workflow_run_attempt,
               migration_name: $migration_name,
               operation: $operation,
@@ -379,7 +381,7 @@ jobs:
           provenance_sha="$(sha256sum "$work/backup-provenance.sigstore.json" | awk '{print $1}')"
           test "$provenance_sha" = "$EXPECTED_PROVENANCE_SHA256"
           jq -e --arg key "$OBJECT_KEY" --arg sha "$EXPECTED_SHA256" --arg source_sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg oid "$EXPECTED_DATABASE_OID" --arg system "$EXPECTED_SYSTEM_IDENTIFIER" --argjson bytes "$EXPECTED_BYTES" \
-            '.source_sha == $source_sha and .backup_run_id == $run and .workflow_run_attempt == "1" and .export.format == "heavix-app-preview-logical/v1" and (.export.total_rows | type == "number") and (.export.model_counts | type == "object") and .database.role == "app-preview" and .database.provider_name == "heavix-app-preview" and .database.database_id == "db_ew8d6duermpt125paxaqorr9" and .database.name == "postgres" and (.database.database_oid | tostring) == $oid and (.database.system_identifier | tostring) == $system and .database.system_identifier_source == "protected-out-of-band-pin" and .backup.object_key == $key and .backup.sha256 == $sha and .backup.bytes == $bytes and .backup.encrypted == true and .backup.encryption == "age" and .backup.age_version == "v1.4.0" and .backup.post_quantum == true' \
+            '.source_sha == $source_sha and .backup_run_id == $run and .workflow_run_id == $run and .workflow_run_attempt == "1" and .export.format == "heavix-app-preview-logical/v1" and (.export.total_rows | type == "number") and (.export.model_counts | type == "object") and .database.role == "app-preview" and .database.provider_name == "heavix-app-preview" and .database.database_id == "db_ew8d6duermpt125paxaqorr9" and .database.name == "postgres" and (.database.database_oid | tostring) == $oid and (.database.system_identifier | tostring) == $system and .database.system_identifier_source == "protected-out-of-band-pin" and .backup.object_key == $key and .backup.sha256 == $sha and .backup.bytes == $bytes and .backup.encrypted == true and .backup.encryption == "age" and .backup.age_version == "v1.4.0" and .backup.post_quantum == true' \
             "$work/manifest.json" >/dev/null
           rm -rf "$work"
           echo "PASS: exact App Preview ciphertext, manifest and Sigstore provenance bundle were read back from B2 and SHA-256 verified."
