@@ -29,7 +29,7 @@ This pass applies **explicit field-name lists**, not substring matching. It is s
 |---|---|---|
 | Credential/auth | Password hashes, session tokens, API keys, secrets, OTPs, private keys | Exclude ephemeral tokens and keys. Password hashes require a separate explicit decision; if retained, only inside the Age-encrypted payload and offline custody boundary. |
 | Payment-sensitive | Card data, gateway authority/reference, merchant settings, receipts | Exclude payment credentials and card data. Retain only non-secret transaction metadata after field-level review. |
-| Direct identifier | Email, phone, national code, address, precise location, IP/user-agent, person names | Restricted personal data. Include only if required for recovery, encrypted before leaving the Worker boundary, and never emit to logs. |
+| Direct identifier | Email, phone, national code, address, precise location, IP/user-agent, person names, shipment/referral identifiers | Restricted personal/operational data. Include only if required for recovery, encrypted before leaving the Worker boundary, and never emit to logs. |
 | Free-text/content | Messages, notes, descriptions, content, evidence, before/after JSON, inputs/outputs | Restricted content; inspect for embedded secrets and personal data. Exclude operational logs/queues unless recovery requirements justify them. |
 | Unflagged business data | No explicit field-name flag | Still requires semantic and relation review; not an automatic allow decision. |
 
@@ -358,7 +358,7 @@ This pass applies **explicit field-name lists**, not substring matching. It is s
 ### Referral
 - Scalar fields (10): id:String, referrerId:String, referralCode:String, referredEmail:String?, referredMobile:String?, referredUserId:String?, status:String, reward:String?, createdAt:DateTime, completedAt:DateTime?
 - Relation fields (1): referrer:User
-- Review flags: referredEmail [direct identifier]; referredMobile [direct identifier]
+- Review flags: referralCode [direct identifier]; referredEmail [direct identifier]; referredMobile [direct identifier]
 
 ### FoundingSeller
 - Scalar fields (6): id:String, userId:String, badgeType:String, benefits:String?, active:Boolean, createdAt:DateTime
@@ -438,7 +438,7 @@ This pass applies **explicit field-name lists**, not substring matching. It is s
 ### TransportRequest
 - Scalar fields (22): id:String, listingId:String?, dealRoomId:String?, origin:String, destination:String, cargoType:String?, cargoWeight:Float?, cargoLength:Float?, cargoWidth:Float?, cargoHeight:Float?, vehicleType:String?, loadingDate:DateTime?, deliveryDate:DateTime?, status:String, quotedPrice:BigInt?, carrierName:String?, carrierPhone:String?, trackingCode:String?, notes:String?, requestedBy:String, createdAt:DateTime, updatedAt:DateTime
 - Relation fields (1): listing:Listing?
-- Review flags: carrierPhone [direct identifier]; notes [free-text/content]
+- Review flags: carrierPhone [direct identifier]; trackingCode [direct identifier]; notes [free-text/content]
 
 ### HomepageLayoutSettings
 - Scalar fields (9): id:String, homepageSectionPaddingTopDesktop:Float?, homepageSectionPaddingBottomDesktop:Float?, homepageSectionPaddingTopTablet:Float?, homepageSectionPaddingBottomTablet:Float?, homepageSectionPaddingTopMobile:Float?, homepageSectionPaddingBottomMobile:Float?, updatedAt:DateTime, updatedBy:String?
@@ -578,7 +578,7 @@ This pass applies **explicit field-name lists**, not substring matching. It is s
 ### SellIn7DaysApplication
 - Scalar fields (30): id:String, trackingCode:String, attributeValues:Json?, listingId:String?, mediaAssetIds:Json?, sellerName:String, sellerMobile:String, sellerEmail:String?, deviceName:String, categoryId:String?, brandId:String?, modelName:String?, year:Int?, workingHours:Int?, condition:String?, province:String?, city:String?, expectedPrice:BigInt?, description:String?, prepaymentPaid:Boolean, prepaymentAmount:BigInt?, status:String, currentStep:Int, inspectionDate:DateTime?, valuationPrice:BigInt?, salePrice:BigInt?, commissionAmount:BigInt?, soldAt:DateTime?, createdAt:DateTime, updatedAt:DateTime
 - Relation fields (2): listing:Listing?, uploadGrant:SellIn7DaysUploadGrant?
-- Review flags: sellerName [direct identifier]; sellerEmail [direct identifier]; description [free-text/content]
+- Review flags: trackingCode [direct identifier]; sellerName [direct identifier]; sellerEmail [direct identifier]; description [free-text/content]
 
 ### SellIn7DaysUploadGrant
 - Scalar fields (9): id:String, tokenHash:String, expiresAt:DateTime, maxUploads:Int, uploadCount:Int, applicationId:String?, consumedAt:DateTime?, createdAt:DateTime, updatedAt:DateTime
@@ -608,7 +608,7 @@ This pass applies **explicit field-name lists**, not substring matching. It is s
 ### ComparisonItem
 - Scalar fields (7): id:String, sessionId:String, listingId:String?, productId:String?, brandId:String?, modelId:String?, sortOrder:Int
 - Relation fields (2): session:ComparisonSession, listing:Listing?
-- Review flags: sessionId [credential/auth]
+- Review flags: No field-name flag; semantic review still required.
 
 ### Conversation
 - Scalar fields (9): id:String, listingId:String?, participant1Id:String, participant2Id:String, lastMessageAt:DateTime?, lastMessagePreview:String?, status:String, createdAt:DateTime, updatedAt:DateTime
@@ -633,7 +633,7 @@ This pass applies **explicit field-name lists**, not substring matching. It is s
 ### Payment
 - Scalar fields (25): id:String, userId:String, subscriptionId:String?, orderId:String?, amount:BigInt, currency:String, type:String, status:String, gateway:String?, providerReference:String?, trackingCode:String?, idempotencyKey:String?, paidAt:DateTime?, listingId:String?, planCode:String?, billingPeriod:String?, receiptUrl:String?, receiptSubmittedAt:DateTime?, reviewedAt:DateTime?, reviewedBy:String?, rejectionReason:String?, manualCardNumberSnapshot:String?, manualCardholderSnapshot:String?, createdAt:DateTime, updatedAt:DateTime
 - Relation fields (3): user:User, order:Order?, listing:Listing?
-- Review flags: gateway [payment-sensitive]; receiptUrl [payment-sensitive]; rejectionReason [free-text/content]; manualCardNumberSnapshot [payment-sensitive]; manualCardholderSnapshot [payment-sensitive]
+- Review flags: gateway [payment-sensitive]; trackingCode [direct identifier]; receiptUrl [payment-sensitive]; rejectionReason [free-text/content]; manualCardNumberSnapshot [payment-sensitive]; manualCardholderSnapshot [payment-sensitive]
 
 ### Review
 - Scalar fields (19): id:String, authorId:String, companyId:String?, sellerId:String?, dealRoomId:String?, dealId:String?, orderId:String?, listingId:String?, rating:Int, title:String?, body:String, verifiedDeal:Boolean, sellerResponse:String?, sellerRespondedAt:DateTime?, status:String, adminNotes:String?, moderatedAt:DateTime?, createdAt:DateTime, updatedAt:DateTime
@@ -763,12 +763,12 @@ This pass applies **explicit field-name lists**, not substring matching. It is s
 ### Payment
 - Scalar fields (20): id:String, orderId:String, customerId:String, amountIrr:Float, amountUsd:Float, method:String, status:String, receiptImageUrl:String?, referenceCode:String?, payerName:String?, payerCard:String?, note:String?, gateway:String?, authority:String?, refId:String?, gatewayUrl:String?, reviewedById:String?, reviewedAt:DateTime?, createdAt:DateTime, updatedAt:DateTime
 - Relation fields (3): order:Order, customer:Customer, reviewedBy:AdminUser?
-- Review flags: receiptImageUrl [payment-sensitive]; payerName [direct identifier]; payerCard [payment-sensitive]; note [free-text/content]; gateway [payment-sensitive]; authority [payment-sensitive]; refId [payment-sensitive]; gatewayUrl [payment-sensitive]
+- Review flags: receiptImageUrl [payment-sensitive]; referenceCode [payment-sensitive]; payerName [direct identifier]; payerCard [payment-sensitive]; note [free-text/content]; gateway [payment-sensitive]; authority [payment-sensitive]; refId [payment-sensitive]; gatewayUrl [payment-sensitive]
 
 ### Shipment
 - Scalar fields (12): id:String, orderId:String, carrier:String, trackingCode:String?, status:String, shippedAt:DateTime?, deliveredAt:DateTime?, note:String?, pickupDate:DateTime?, proofUrl:String?, createdAt:DateTime, updatedAt:DateTime
 - Relation fields (2): order:Order, tracking:ShipmentTracking[]
-- Review flags: note [free-text/content]
+- Review flags: trackingCode [direct identifier]; note [free-text/content]
 
 ### CurrencyRate
 - Scalar fields (8): id:String, date:String, rate:Float, marginPercent:Float, source:String, note:String?, setById:String?, createdAt:DateTime
