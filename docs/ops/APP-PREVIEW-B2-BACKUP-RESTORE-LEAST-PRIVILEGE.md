@@ -221,3 +221,69 @@ To make that offline signature consumable by Migration Gate v2 without moving th
 The backup workflow uploads only the manifest and encrypted object. After offline restore, the operator uploads the signed attestation pair using a separate prefix-scoped write-only B2 credential. Migration Gate v2 retrieves all three evidence files using its existing B2 read-only credential, verifies the minisign signature and manifest SHA binding, and independently reads back the ciphertext. The attestation must bind the backup run ID, source SHA, App Preview provider/database identity, B2 object key/hash/length, migration name, operation, disposable target identity, and PASS result. The backup workflow's Actions run must be exact-SHA and successful and include a successful `Verify B2 ciphertext read-back` job; it must not claim an in-workflow restore job exists.
 
 PR #744 now implements this offline-B2 transport contract: it retrieves the manifest and offline-signed restore attestation pair from the run-scoped B2 prefix using the protected read-only B2 key; verifies the minisign signature, manifest hash, exact source SHA, App Preview provider/database identity, migration/operation binding, backup object key/hash/length, six-hour freshness, and ciphertext read-back. It no longer downloads a GitHub Actions restore artifact or requires an in-Actions restore job. The paired legacy backup workflow is not an acceptable substitute, and the dedicated App-only encrypted export/backup workflow plus offline operator attestation are still not implemented. Keep the migration gate closed until that workflow exists, the contract tests pass on the exact PR head, and an independently reviewed App-only backup plus signed offline restore attestation is available.
+
+
+## Execution update — 2026-12-20
+
+- The gate workflow is present as `.github/workflows/app-preview-migration-gate-v2.yml` on this implementation branch. It separates request validation, backup evidence verification, and the one-migration operation.
+- CI runs #50634364614 and #50634368062 both failed only in the contract assertion that expected the old job label `Verify fresh encrypted App-only B2 backup and independent restore`; the workflow's actual job label is `Verify fresh encrypted App-only B2 backup and offline restore attestation`. The test expectation has been corrected to the actual, more precise label. Docker build and other CI jobs passed in both runs.
+- These runs did not execute a migration: the workflow's Preview backup verification and migration jobs were not dispatched. No database credentials were used, no migration/seed/deploy ran, and no B2 object was created by these CI runs.
+- Run #50629818034 is a separate successful paired App/Store backup. It is not evidence of the dedicated App-only/offline-attested backup required by this gate.
+- The full App manifest disposable restore proof passed in CI run #50639474823; it is synthetic CI evidence only, not a live Preview backup or B2 upload.
+
+**Remaining hard gates:** exact App-only backup workflow and endpoint, least-privilege protected credentials/bindings, offline restore and signed attestation, fresh B2 read-back, independent review, and explicit owner approval before any Preview migration. The gate remains fail-closed until these are proven.
+
+
+## Addendum — App-only producer implementation status (2026-12-20)
+
+PR #755 now carries the first implementation of the dedicated App-only producer path:
+- OIDC signature/JWKS and exact repository/ref/workflow/environment claim verification.
+- Bounded NDJSON export over the typed 123-model App manifest, RepeatableRead/keyset pagination, a findMany-only Prisma facade, and PostgreSQL `SET TRANSACTION READ ONLY`.
+- A disabled-by-default internal route; both `HEAVIX_BACKUP_EXECUTION_ENABLED` and `HEAVIX_APP_PREVIEW_EXPORT_ENABLED` must be explicitly enabled, and live database OID/system-identifier pins must match.
+- A dedicated `.github/workflows/app-preview-backup.yml`: Age v1.4.0 checksum-pinned PQ encryption; separate B2 write-only upload and read-only read-back jobs; exact manifest and ciphertext SHA-256 verification. It requires protected environment variables/secrets and only runs on the exact Integration ref.
+
+**Not enabled or executed:** no Worker flags/bindings were changed, no protected environment secret/variable was created or read, no workflow dispatch occurred, no live App Preview export or B2 upload occurred, and no deployment/migration/seed occurred.
+
+**Outstanding fail-closed checks before enablement:**
+1. CI for current PR #755 head `a89a5ff575219ee4c9c9237a5cf0a6966b2d12ae` (run #50648811057) and PR #756 current head (run #50648678202) must finish green.
+2. Independently validate whether the App Preview runtime DB role may execute `pg_control_system()`; if not, do not grant broad privileges casually—design a least-privilege identity attestation path and prove it.
+3. Add a durable single-use/replay guard for OIDC run identities, or formally review and bound the residual replay/load risk before enabling the endpoint.
+4. Provision the documented App-only protected vars/secrets and Cloudflare Worker bindings through approved account controls; values remain private and must not enter chat/logs.
+5. Perform an independent offline restore using the private Age identity offline, verify row/FK/index/sequence/ledger invariants, sign the exact manifest-bound minisign attestation offline, and upload the attestation pair using a separate prefix-scoped credential.
+6. Obtain independent security review and explicit owner approval before any Preview backup dispatch; migration gate dispatch remains a separate approval.
+
+
+## Correction from paired backup run #50629818034 logs — 2026-12-20
+
+The successful paired App/Store run did **not** use the new Post-Quantum Age format. Its immutable workflow commit installed Ubuntu package `age 1.2.1-1build1` (`sudo apt-get install age awscli`), and the logs show that the workflow passed `AGE_IDENTITY` into Actions, derived its recipient with `age-keygen -y`, encrypted, downloaded, and decrypted both dumps. Age 1.2.1 predates native PQ support (introduced in Age 1.3.0), so the identity used by that run was a legacy/non-PQ Age identity. The locally generated PQ identity is not evidence that the GitHub environment secret was updated; the run proves the opposite for the identity it consumed.
+
+Therefore run #50629818034 is a successful paired backup/read-back/restore proof for its legacy encryption mode only. It must not be represented as PQ-encrypted, App-only, or as proof of offline key custody. This finding supersedes any earlier note that only said the Age package was unpinned without recording its observed version.
+
+
+## Exact protected configuration contract — not yet provisioned
+
+The new workflow requires these exact names. This is a setup checklist, not evidence that any value exists or was changed.
+
+**Cloudflare Preview Worker bindings**
+- Flags: `HEAVIX_BACKUP_EXECUTION_ENABLED`, `HEAVIX_APP_PREVIEW_EXPORT_ENABLED` (both must remain unset/false until review).
+- Audience: `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE` = `heavix-app-preview-export`.
+- Identity pins: `HEAVIX_APP_PREVIEW_DATABASE_OID` (secret) and `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER` (protected variable/secret).
+
+**GitHub environment `app-preview-backup`**
+- Variables: `HEAVIX_APP_PREVIEW_EXPORT_URL`, `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE`, `HEAVIX_APP_PREVIEW_AGE_RECIPIENT`, `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER`.
+- Secrets: `HEAVIX_APP_PREVIEW_DATABASE_OID`, `HEAVIX_APP_PREVIEW_B2_WRITE_KEY_ID`, `HEAVIX_APP_PREVIEW_B2_WRITE_KEY`.
+- B2 write key must be restricted to object creation in `heavix-db-backups/heavix-migration-backups/app-preview/*`; no list/read/delete permissions.
+
+**GitHub environment `app-preview-backup-readback`**
+- Secrets: `HEAVIX_APP_PREVIEW_B2_READ_KEY_ID`, `HEAVIX_APP_PREVIEW_B2_READ_KEY`.
+- B2 read key must be restricted to list/read only for the same App Preview prefix; no write/delete permissions.
+
+**Existing Migration Gate environments**
+- `preview-backup`: existing read-only B2 access and `HEAVIX_BACKUP_ATTESTATION_PUBLIC_KEY` verification material; the public key only.
+- `heavix-preview-deploy`: the App Preview migration URL and identity pins only. No Store or Production URL.
+
+**Offline custody only**
+- Age private identity and minisign private signing key remain offline; neither appears in GitHub secrets, Actions jobs, artifacts, logs, Worker bindings, or chat.
+- After offline restore, upload `restore-attestation.json` and `.minisig` using a separate offline-held prefix-scoped B2 write credential. Do not reuse the workflow's upload key for attestation custody.
+
+Do not enable the two Worker flags until the database role's `pg_control_system()` access and the OIDC replay guard are resolved, CI is green, protected variables/secrets are independently checked, and the offline restore path has passed.

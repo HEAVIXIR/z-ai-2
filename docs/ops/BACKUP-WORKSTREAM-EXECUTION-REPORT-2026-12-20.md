@@ -1,0 +1,100 @@
+# HEAVIX Backup Workstream — Execution Report
+
+**Date:** 2026-12-20  
+**Repository:** `HEAVIXIR/z-ai-2`  
+**Scope:** App Preview encrypted backup, B2 verification, offline restore evidence, and Preview Migration Gate v2.  
+**Status:** Implementation and CI validation in progress. Backup producer is not enabled; no live Preview backup or migration was dispatched.
+
+## Executive status
+
+The App schema inventory and typed export manifest are complete, and the full manifest has passed a synthetic export/restore proof against disposable PostgreSQL 17. The first App-only export endpoint and dedicated Age PQ/B2 workflow have been implemented on PR #755. The fail-closed one-migration Preview gate has been carried forward onto the current Integration head on PR #756.
+
+The successful paired backup run is not equivalent to the target App-only design: its logs prove it installed Age 1.2.1 and used an Actions-held legacy Age identity. It is not PQ-encryption or offline-key-custody evidence.
+
+**No Production or Store database write, migration, seed, secret mutation, Worker deployment, or public endpoint enablement was performed.**
+
+## Timeline and verified evidence
+
+### 1. Schema inventory and manifest
+- **PR #752:** App schema inventory (132 models), Store schema inventory (34 models), field classification and contract coverage.
+- **PR #753:** typed App Preview allowlist: 123 included models, 9 whole-model exclusions, 5 sensitive-field exclusions, deterministic import order, self-reference and `@updatedAt` metadata.
+- **CI #50639474823:** passed. Synthetic export/restore traversed all 123 included models and restored 8 synthetic rows across 6 populated models into disposable PostgreSQL 17. This was not a live Preview export and did not upload to B2.
+
+### 2. Paired Preview backup
+- **Run #50629818034:** completed successfully.
+- Steps confirmed: branch/SHA/Preview confirmation; protected-value validation; Preview identity/TLS/session checks; paired App and Store dumps; encryption; B2 upload and ciphertext read-back; decryption and restore of both dumps into disposable databases; evidence upload.
+- Optional RBAC seed, App migration, and global brand seed steps were skipped.
+- The run's immutable commit installed `age 1.2.1-1build1` from apt and passed `AGE_IDENTITY` into Actions. Age 1.2.1 predates native PQ support (introduced in 1.3.0). The identity successfully parsed and decrypted in that run, so it was a legacy/non-PQ identity. The locally generated PQ identity is not proven to be configured in GitHub.
+- Conclusion: this run proves paired legacy encryption/read-back/restore only. It is not App-only, PQ-compliant, or proof of offline key custody.
+
+### 3. Migration Gate v2 contract failure
+- **Runs #50634364614 and #50634368062:** both failed one contract test in `tests/contract/app-preview-migration-gate-v2-workflow.test.ts`. The test expected the obsolete job label `Verify fresh encrypted App-only B2 backup and independent restore`; the workflow actually uses `Verify fresh encrypted App-only B2 backup and offline restore attestation`. Docker build and the other listed jobs passed.
+- **PR #744:** superseded and closed after creating **PR #756** from the current Integration head. PR #756 carries the fail-closed workflow, corrected contract expectation, and documentation updates. The original failure and replacement are commented on both PRs.
+
+### 4. First App-only endpoint CI failure and correction
+- **CI #50643275871:** `verify` and `docker-build-proof` failed because the new route imported `Prisma` from `@/lib/db`, but that module exports only `db`.
+- Correction: removed the invalid import and retained Prisma's tagged `$queryRaw` API. Moved the database identity probe to after successful OIDC token verification so unauthenticated requests cannot trigger the DB probe.
+- Additional hardening: the export transaction now executes `SET TRANSACTION READ ONLY` before model reads; a findMany-only facade and RepeatableRead/keyset pagination remain in place. OIDC verification rejects workflow rerun attempts after attempt 1; the unit test uses a deterministic invalid-signature mutation.
+
+### 5. App-only producer implementation
+**PR #755** contains:
+- GitHub Actions OIDC JWT signature verification via GitHub JWKS, with exact repository ID, owner ID, Integration ref, workflow ref/name, environment, audience, SHA, and run identity checks.
+- A bounded NDJSON export stream over the 123-model manifest; 50,000-row/50 MiB defaults; RepeatableRead; PostgreSQL transaction-level read-only mode; findMany-only delegate facade; stable string-ID keyset pagination.
+- Internal route `/api/internal/backup/app-preview-export`, disabled unless both Worker flags are explicitly true and live database name/OID/system-identifier match protected pins.
+- Dedicated `.github/workflows/app-preview-backup.yml`: Age v1.4.0 checksum pin, PQ recipient validation, disposable PQ encrypt/decrypt self-test, OIDC request, encrypted App-only export, B2 upload with write-only key, and separate read-only B2 read-back job with manifest/ciphertext SHA-256 verification.
+- Unit and contract tests for OIDC, export transaction, workflow environment/secret separation, PQ encryption and B2 read-back.
+
+No Worker flags or bindings were changed, no GitHub environment values were created/read, and this workflow was not dispatched. The endpoint remains disabled.
+
+### 6. Documentation and branch comments
+PR #756 updates:
+- `docs/ops/OPS-001-INTEGRATION-READINESS.md`
+- `docs/ops/BACKUP-ENCRYPTION-DESIGN.md`
+- `docs/ops/BACKBLAZE-B2-ARCHIVE.md`
+- `docs/ops/PRISMA-POSTGRES-EXPORT-DECISION.md`
+- `docs/ops/APP-PREVIEW-EXPORT-MANIFEST.md`
+- `docs/ops/APP-STORE-LOGICAL-EXPORT-INVENTORY.md`
+- `docs/ops/APP-PREVIEW-B2-BACKUP-RESTORE-LEAST-PRIVILEGE.md`
+
+The PR discussion records the CI failures, fixes, Age 1.2.1 finding, exact protected configuration names, and remaining hard gates. PR #744 is closed as superseded by #756.
+
+## Current CI runs to verify before merge
+
+- PR #755 latest implementation head: `85f6eb26e9dc872c3550e032e504c8623dcc4514`; latest push CI run #50650040953 was pending when this report was prepared. Earlier run #50649196449 passed phase tests, integration tests, contract/unit tests, E2E smoke, PostgreSQL migration proofs, TLS, Workerd smoke, Cloudflare compatibility, and audit; Docker image build passed but its final Caddy→app connectivity proof was still running when the next commit superseded the run.
+- PR #756 latest documentation/gate head: `0baf339f35c24be138c1f120986cedd9e3af8bb5`; latest push CI run #50650135076 was pending when this report was updated. The immediately preceding run #50649715343 was in progress on the prior head. The verify job had passed Preview SQLite schema validation, Worker Prisma typecheck, schema push to disposable fixtures, Prisma logical-export proof, App full-manifest encrypted restore proof, security tests, and initial integration tests; remaining integration/build steps were still running.
+
+Run statuses must be refreshed from GitHub before merge decisions; a superseded/cancelled attempt is not a green check.
+
+## Exact protected configuration still required
+
+The exact variable/secret names are documented in the App-only runbook. In summary:
+
+- Cloudflare Preview Worker flags: `HEAVIX_BACKUP_EXECUTION_ENABLED`, `HEAVIX_APP_PREVIEW_EXPORT_ENABLED` (keep disabled until all gates pass).
+- Worker identity/audience pins: `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE`, `HEAVIX_APP_PREVIEW_DATABASE_OID`, `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER`.
+- GitHub `app-preview-backup`: export URL/audience, PQ Age public recipient, DB identity pins, B2 write-only key.
+- GitHub `app-preview-backup-readback`: separate B2 read-only key.
+- GitHub `preview-backup`: only public minisign verification material and read-only B2 access for Migration Gate v2.
+- Offline: Age private identity, minisign signing private key, and separate prefix-scoped attestation upload credential.
+
+No secret value belongs in chat, source code, artifacts, or workflow logs.
+
+## Remaining work — required order
+
+1. Refresh CI for PR #755 and #756 at their latest heads; fix any failures and require green current-head checks.
+2. Complete independent security review of JWT/JWKS validation, Worker runtime behavior, export bounds, and DB identity attestation.
+3. Prove whether the App Preview DB role can execute `pg_control_system()`. If it cannot, design a least-privilege identity attestation method; do not casually grant broad monitoring/superuser privileges.
+4. Add a durable single-use OIDC replay guard. Rejecting rerun attempts is implemented, but does not stop replay of the same valid token during its short validity window.
+5. Provision and independently verify the protected Worker/GitHub variables and secrets listed above. Keep both Worker enablement flags disabled until review is complete.
+6. Merge the reviewed PRs to Integration only after their current-head CI checks pass. No Production merge/deploy is implied.
+7. Only after explicit owner authorization, dispatch the App-only backup workflow. Confirm successful Age v1.4.0 PQ encryption, B2 write, separate read-only remote read-back, exact manifest, and immutable run prefix.
+8. An offline operator downloads the ciphertext, verifies SHA-256, decrypts with the offline Age identity, restores to disposable PostgreSQL 17, verifies row/FK/index/sequence/ledger invariants, signs the manifest-bound restore attestation with the offline minisign key, and uploads the attestation pair with a separate prefix-scoped key.
+9. Only after the independent restore evidence is verified may the separately protected Migration Gate v2 be considered for one explicitly approved App Preview migration. No Store or Production scope.
+
+## Explicit non-actions
+
+- No Preview migration or Preview/Store/Production seed was dispatched. CI does run `Seed RBAC` and `Seed catalog data` steps, but `.github/workflows/ci.yml` pins `DATABASE_URL`/`STORE_DATABASE_URL` to the disposable PostgreSQL 17 service on `localhost` (`heavix_test` and `heavix_store_test`) and sets `NODE_ENV=test` plus `HEAVIX_ALLOW_TEST_FIXTURE_SEED=1`; those are CI fixtures, not the live Preview databases.
+- No live App Preview export or B2 upload was performed by the new App-only workflow.
+- No B2 object was deleted or overwritten by this work.
+- No GitHub or Cloudflare secret/variable was changed.
+- No Worker deployment or public endpoint enablement occurred.
+- No Store or Production database operation occurred.
