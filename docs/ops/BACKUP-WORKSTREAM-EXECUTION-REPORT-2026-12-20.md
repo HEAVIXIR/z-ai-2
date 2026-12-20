@@ -180,3 +180,31 @@ Workflow source confirms required names, not that GitHub environment secrets/var
 **Actions taken in this update:** refreshed this report and OPS-001 with exact-head evidence and posted a PR #755 status comment. No merge, workflow dispatch, Worker mutation/deployment, secret change, migration, seed, Store DB, or Production operation was performed.
 
 **Completion / ETA:** Operation 1's automated code-validation portion is complete as of 2026-12-21; PR synchronization is not complete until the 105-commit scope is reviewed and the PR is approved/merged under repository policy. Operation 2 is not complete and has no honest calendar completion time until protected config/identity prerequisites are verified. Once those prerequisites are available and separately authorized, estimate 1–2 hours for a successful real backup + B2 read-back, then 2–4 hours for offline restore, reconciliation, and signed attestation, excluding any failures or remediation. These are execution estimates, not a promise or scheduled finish.
+
+
+## Addendum — live App Preview migration inventory and latest CI — 2026-12-21
+
+### Exact repository and CI state
+- PR #755 is OPEN and unmerged. Exact head at audit: `cc83e77168c52e902311c8335402d35d0a0775dc`; canonical Integration base: `5e86956a8629fc2794f5fdb65ad17282d40352db`. Compare: 107 commits ahead / 0 behind; GitHub reports mergeable=true. This does not constitute review approval or merge authorization.
+- Exact-head push CI run `50683329210` and PR CI run `50683331180` both completed SUCCESS. The seven substantive jobs passed: verify, docker-build-proof, Cloudflare compatibility, audit-transaction, phase-tests, Workerd runtime smoke, and tls-proof. `Preview read-only paired migration diagnostics` and `Legacy archive inventory` were SKIPPED on both runs and are not passes.
+- B2 Archive run `50683331168` completed SUCCESS only for static YAML/Bash, Age crypto/tamper rejection and synthetic manifest/checksum checks. Preview identity/readiness and archive/upload jobs were SKIPPED.
+- No run of dedicated `.github/workflows/app-preview-backup.yml` exists for this head. That workflow is manual-dispatch-only and has not been dispatched.
+
+### Read-only live App Preview database verification
+- Prisma inventory identifies `heavix-app-preview` as database `db_ew8d6duermpt125paxaqorr9`, project `proj_ixevv7dtzykr8qbj3xdxpcbq`, Europe (Frankfurt), status ready.
+- Read-only SQL returned database name `postgres` and database OID `5`.
+- Read-only `_prisma_migrations` inspection returned the 16 entries in `APP_BASE_HISTORY` as applied. None of the six workflow-scoped `PENDING_MIGRATIONS` appear in the ledger.
+- The checked-in validator classifies the first three pending names as reconciliation-only (`RECONCILE_ALREADY_PRESENT`) because they are structurally present, and the final three as apply-only (`APPLY_ONE_PENDING`) because they are structurally absent. This is the repository's static migration-gate classification, not an attempted migration. No migration was executed.
+- For a backup-only snapshot, a reconciliation-stage selection is the only non-migrating path. Exact operation/migration still requires the workflow's inventory and SQL checksum validation. No workflow was dispatched.
+
+### Workflow and restore-path clarification
+- `.github/workflows/b2-archive.yml` is not the correct live App Preview path. Its dispatch gate intentionally fails closed while `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false`; do not dispatch or bypass it.
+- The correct path is `.github/workflows/app-preview-backup.yml`. It validates exact Integration SHA, operation/migration pairing, 22-directory migration inventory and SQL checksum before protected environments. It uses `app-preview-backup` for export URL/audience, Age PQ recipient, DB OID/system-identifier pin and dedicated B2 write credentials, then `app-preview-backup-readback` for dedicated read credentials and exact ciphertext/manifest/provenance SHA read-back.
+- That workflow performs encrypted export/upload and remote B2 read-back. It does **not** execute offline restore. Restore is separate and offline via `scripts/backup/restore-app-preview-offline.sh`, using the exact downloaded ciphertext, manifest, Sigstore provenance, fresh trusted-root snapshot, offline Age private identity and minisign signing key, targeting only a fresh local disposable PostgreSQL 17 database.
+- The live Worker read-only audit shows `HEAVIX_BACKUP_EXECUTION_ENABLED=false`, `HEAVIX_APP_PREVIEW_DATABASE_OID` present, and the export-enabled flag, export audience and system-identifier pin absent. No secret values were read. Live DB OID is 5, but the protected Worker/GitHub OID secret was not read or compared. Authoritative provider system identifier is not available from current evidence and must not be guessed or fetched through privileged SQL; it remains an out-of-band pin gate.
+- GitHub Environment secret/variable metadata could not be inspected with the current GitHub connector. Signed-in browser inspection did not start because the browser-automation wallet balance was $0.00. No UI change or workflow dispatch occurred. Protected environment provisioning is unverified, not asserted missing.
+
+### Safety and remaining gates
+- No Worker binding/secret mutation, GitHub Environment secret/variable mutation, workflow dispatch, live Preview export, B2 upload/read-back, offline restore, migration, seed, Store DB or Production operation occurred. Execution flag remains false. Backblaze B2 is the only archive target; R2 remains out of scope.
+- Remaining gates: verify protected Worker export bindings and OID/system-identifier pins from authoritative sources; verify GitHub Environment variable/secret presence and approval restrictions without exposing values; verify B2 versioning/retention/Object Lock; dispatch only the dedicated App Preview backup from canonical Integration after those gates; verify B2 read-back/provenance; restore the same ciphertext offline into disposable PostgreSQL 17 and verify signed minisign attestation.
+- Estimate after protected configuration and identity gates are verified: 1–2 hours for export/upload/read-back and 2–4 hours for offline restore/reconciliation/attestation. No honest calendar finish is available before those prerequisites are met.
