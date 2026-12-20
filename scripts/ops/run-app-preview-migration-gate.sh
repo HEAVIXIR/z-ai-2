@@ -11,7 +11,7 @@ EXPECTED_REF="refs/heads/integration/preview-readiness-workerd-2026-11-15"
 [[ -n "${EXPECTED_DATABASE_OID:-}" ]] || fail "App Preview database OID is missing."
 [[ "$EXPECTED_DATABASE_OID" =~ ^[0-9]+$ ]] || fail "App Preview database OID pin is invalid."
 [[ "$EXPECTED_SYSTEM_IDENTIFIER" =~ ^[0-9]+$ ]] || fail "A verified PostgreSQL system-identifier pin is required."
-[[ "$EXPECTED_DATABASE_NAME" == "heavix-app-preview" ]] || fail "Only the named App Preview database is in scope."
+[[ "$EXPECTED_DATABASE_NAME" == "postgres" ]] || fail "Only the pinned App Preview database name is in scope."
 
 # Keep this runner safe even if invoked outside the Node request validator.
 case "$MIGRATION_NAME" in
