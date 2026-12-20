@@ -72,7 +72,7 @@ The job must:
 1. Download the migration-stage-specific logical export over authenticated HTTPS with the signed request body.
 2. Validate the export manifest, row counts, size bounds, source SHA, and App Preview identity.
 3. Encrypt the stream with age before any B2 upload.
-4. Upload to a unique immutable object key under `heavix-migration-backups/app-preview/`.
+4. Upload to a unique run-scoped object key under `heavix-migration-backups/app-preview/`; do not assume storage-level Object Lock or retention immutability.
 5. Record ciphertext byte length and SHA-256 in a manifest.
 6. Never delete or overwrite prior backup objects.
 
@@ -82,7 +82,7 @@ A separate verification job uses a **different bucket-scoped read-only B2 key**.
 
 - Read object metadata and confirm exact byte length.
 - Download the ciphertext again from B2.
-- Recompute SHA-256 and compare with the signed manifest.
+- Recompute SHA-256 and compare with the manifest; verify both manifest and ciphertext against the GitHub Sigstore provenance bundle.
 - Reject an object outside the App Preview prefix.
 - Reject a backup older than six hours for migration authorization.
 
@@ -94,14 +94,16 @@ The age private key and minisign signing key remain outside GitHub Actions.
 
 An offline restore operator must:
 
-1. Download the exact B2 ciphertext and manifest using the separate read-only credential; verify the ciphertext SHA-256.
-2. Decrypt it only in a mode-700 temporary directory outside GitHub Actions.
-3. Create a fresh disposable PostgreSQL 17 target whose host is loopback and whose database name begins `heavix_restore_`.
-4. Re-run the exact Integration migration inventory/checksum validator against the manifest source SHA and selected migration/operation.
-5. Verify the manifest's export plan and source/restore migration histories. Recreate only the directories listed in `restore.schema_migration_history`; do not run a blanket deploy of every repository migration.
-6. Import every model in the stage-specific allowlist in dependency order, restore self-references and exact `@updatedAt` values, reset sequences, and verify model counts/digests, primary/unique constraints, foreign keys, indexes and exact migration ledger.
-7. Confirm the restore target is disposable and is not Preview, Store, or Production.
-8. Sign the restore attestation with the offline minisign private key.
+1. Download the exact B2 ciphertext, manifest and `backup-provenance.sigstore.json` using the separate read-only credential; verify the ciphertext and provenance-bundle SHA-256 read-back.
+2. Obtain a fresh `trusted_root.jsonl` using `gh attestation trusted-root` on a trusted online machine, then transfer that public trust-root snapshot into the offline environment.
+3. Before decryption, verify both ciphertext and manifest with `gh attestation verify`, the downloaded bundle and `--custom-trusted-root`; enforce repository `HEAVIXIR/z-ai-2`, repository ID `1384356443`, and signer workflow `HEAVIXIR/z-ai-2/.github/workflows/app-preview-backup.yml`.
+4. Decrypt it only in a mode-700 temporary directory outside GitHub Actions.
+5. Create a fresh disposable PostgreSQL 17 target whose host is loopback and whose database name begins `heavix_restore_`.
+6. Re-run the exact Integration migration inventory/checksum validator against the manifest source SHA and selected migration/operation.
+7. Verify the manifest's export plan and source/restore migration histories. Recreate only the directories listed in `restore.schema_migration_history`; do not run a blanket deploy of every repository migration.
+8. Import every model in the stage-specific allowlist in dependency order, restore self-references and exact `@updatedAt` values, reset sequences, and verify model counts/digests, primary/unique constraints, foreign keys, indexes and exact migration ledger.
+9. Confirm the restore target is disposable and is not Preview, Store, or Production.
+10. Sign the restore attestation with the offline minisign private key.
 
 The signed attestation binds the exact manifest SHA-256, source SHA, provider/database identity, protected out-of-band system-identifier pin and provenance, backup object key, migration name, operation, source pre-migration history, exact restored migration history, restore target, and PASS result. Only the public verification key is stored in GitHub variables.
 ## 5. Migration Gate v2 integration
@@ -211,15 +213,16 @@ The workflow manifest contract uses `database.provider_name = heavix-app-preview
 
 ## 11. Offline restore attestation transport contract
 
-The restore must remain genuinely offline. Do not put the Age identity or minisign private signing key in GitHub Actions, GitHub Secrets, workflow artifacts, or logs. The encrypted backup workflow performs export, Age encryption with the public recipient, immutable B2 upload, and ciphertext read-back only. A separate offline operator downloads the exact ciphertext, verifies its SHA-256, decrypts it on an offline-controlled host, restores into a fresh disposable PostgreSQL 17 instance, checks rows/constraints/indexes/sequences/ledger, and signs the attestation locally.
+The restore must remain genuinely offline. Do not put the Age identity or minisign private signing key in GitHub Actions, GitHub Secrets, workflow artifacts, or logs. The encrypted backup workflow performs export, Age encryption with the public recipient, run-scoped B2 upload, Sigstore provenance generation, and ciphertext/provenance read-back only. A separate offline operator downloads the exact ciphertext, verifies its SHA-256, decrypts it on an offline-controlled host, restores into a fresh disposable PostgreSQL 17 instance, checks rows/constraints/indexes/sequences/ledger, and signs the attestation locally.
 
-To make that offline signature consumable by Migration Gate v2 without moving the private key online, use this immutable B2 evidence layout (bucket `heavix-db-backups`):
+To make that offline signature consumable by Migration Gate v2 without moving the private key online, use this run-scoped B2 evidence layout (bucket `heavix-db-backups`):
 
 - `heavix-migration-backups/app-preview/runs/<backup_run_id>/manifest.json`
+- `heavix-migration-backups/app-preview/runs/<backup_run_id>/backup-provenance.sigstore.json`
 - `heavix-migration-backups/app-preview/runs/<backup_run_id>/restore-attestation.json`
 - `heavix-migration-backups/app-preview/runs/<backup_run_id>/restore-attestation.json.minisig`
 
-The backup workflow uploads only the manifest and encrypted object. After offline restore, the operator uploads the signed attestation pair using a separate prefix-scoped write-only B2 credential. Migration Gate v2 retrieves all three evidence files using its existing B2 read-only credential, verifies the minisign signature and manifest SHA binding, and independently reads back the ciphertext. The attestation must bind the backup run ID, source SHA, App Preview provider/database identity, B2 object key/hash/length, migration name, operation, disposable target identity, and PASS result. The backup workflow's Actions run must be exact-SHA and successful and include a successful `Verify B2 ciphertext read-back` job; it must not claim an in-workflow restore job exists.
+The backup workflow uploads the manifest, encrypted object and GitHub Sigstore provenance bundle. After offline provenance verification and restore, the operator uploads the signed attestation pair using a separate prefix-scoped write-only B2 credential. Migration Gate v2 retrieves the manifest, provenance bundle and offline restore attestation pair using its existing B2 read-only credential; it verifies the GitHub signer workflow/repository provenance for both manifest and ciphertext, verifies the minisign signature and manifest SHA binding, and independently reads back the ciphertext. The attestation must bind the backup run ID, source SHA, App Preview provider/database identity, B2 object key/hash/length, migration name, operation, disposable target identity, and PASS result. The backup workflow's Actions run must be exact-SHA and successful and include a successful `Verify B2 ciphertext read-back` job; it must not claim an in-workflow restore job exists.
 
 PR #744 now implements this offline-B2 transport contract: it retrieves the manifest and offline-signed restore attestation pair from the run-scoped B2 prefix using the protected read-only B2 key; verifies the minisign signature, manifest hash, exact source SHA, App Preview provider/database identity, migration/operation binding, backup object key/hash/length, six-hour freshness, and ciphertext read-back. It no longer downloads a GitHub Actions restore artifact or requires an in-Actions restore job. The paired legacy backup workflow is not an acceptable substitute. PR #755 now contains the dedicated App-only encrypted export/backup workflow and offline restore runner, but no real B2 backup or offline-signed restore attestation has yet been produced. Keep the migration gate closed until exact-head CI passes and an independently reviewed App-only backup plus signed offline restore attestation is available.
 
@@ -243,7 +246,7 @@ PR #755 now contains:
 - Bounded NDJSON export over a typed, migration-stage-specific App manifest, RepeatableRead/keyset pagination, a findMany-only Prisma facade, and PostgreSQL read-only transaction settings.
 - Three exact export plans: pre-B2-grants, post-B2-grants, and post-homepage-layout. The plan excludes columns/tables that do not yet exist at the selected Migration Gate v2 stage.
 - A dedicated `.github/workflows/app-preview-backup.yml` with exact migration/operation/source-SHA inputs, credential-free validation, Age v1.4.0 PQ encryption, separate B2 write-only upload and read-only read-back, and a manifest carrying export plan plus source/restore migration histories.
-- An offline restore runner that validates the exact source SHA and SQL checksums, reconstructs only the migration directories declared by the manifest, verifies row/FK/index/sequence/ledger invariants, and signs a manifest-bound attestation offline.
+- An offline restore runner that first verifies GitHub Sigstore provenance for the ciphertext and manifest against a separately acquired trusted-root file, then validates the exact source SHA and SQL checksums, reconstructs only the migration directories declared by the manifest, verifies row/FK/index/sequence/ledger invariants, and signs a manifest-bound attestation offline.
 - The export route and Migration Gate runner no longer call `pg_control_system()`. They use a protected out-of-band system-identifier pin plus live database name/OID checks; no `pg_monitor` or superuser grant is requested for these identity checks.
 
 **Not enabled or executed:** no Worker flags/bindings were changed, no protected environment secret/variable was created or read, no workflow dispatch occurred, no live App Preview export or B2 upload occurred, and no deployment/migration/seed occurred.
@@ -295,10 +298,14 @@ Do not enable the two Worker flags until exact-head CI is green, the out-of-band
 
 - Runner: `scripts/backup/restore-app-preview-offline.sh`
 - Import/verification implementation: `scripts/backup/restore-app-preview-offline.ts`
+- Required inputs, in order: ciphertext, manifest, `backup-provenance.sigstore.json`, fresh `trusted_root.jsonl`, offline Age PQ identity file, offline minisign private key file, output directory.
 - The runner accepts only a loopback PostgreSQL 17 database whose name begins `heavix_restore_`; explicit opt-in flags are required. It checks out and verifies the exact source SHA from the manifest.
 - It requires Age v1.4.0 and a PQ identity file; Age and minisign private key files must remain outside the repository. Plaintext is decrypted only into a mode-700 temporary directory and removed after use.
+- Before decrypting, it runs `gh attestation verify` on both ciphertext and manifest with the supplied Sigstore bundle and trusted-root snapshot, enforcing repository `HEAVIXIR/z-ai-2`, repository ID `1384356443`, and the exact backup workflow signer. This is separate from the offline minisign signature created for the restore attestation.
 - It validates the selected migration/operation and checksum against the exact Integration SHA, applies only the migration directories listed in `restore.schema_migration_history`, and uses the same stage-specific model/field plan as the export. It does not apply the full repository migration set.
 - It writes `restore-attestation.json` bound to source SHA, manifest SHA, database identity, B2 object key, migration and operation, then signs it with minisign. Optional upload is disabled by default and requires the separate offline-held prefix-scoped B2 key.
 - Replay prevention uses the existing unique `AuditLog.idempotencyKey` constraint, avoiding a new schema migration before the first backup.
 
-**Evidence boundary:** CI contract/source implementation is not a real restore. A fresh ciphertext must still be read from B2, restored offline, attested and independently verified before the migration gate may proceed.
+**Evidence boundary:** CI contract/source implementation is not a real restore. A fresh ciphertext must still be read from B2, its Sigstore provenance verified offline, restored offline, attested and independently verified before the migration gate may proceed.
+
+**Storage immutability boundary:** the current workflow uses a unique run-scoped object key and never intentionally overwrites/deletes earlier run objects. The workflow does not configure or prove B2 Object Lock, retention lock, or bucket versioning. Do not describe the objects as storage-immutable until those bucket-level controls are independently verified.
