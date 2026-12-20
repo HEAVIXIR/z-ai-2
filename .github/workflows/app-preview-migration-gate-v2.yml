@@ -174,7 +174,7 @@ jobs:
       EXPECTED_POST_HISTORY: ${{ needs.validate-request.outputs.post_history }}
       EXPECTED_VISIBLE_DIRECTORIES: ${{ needs.validate-request.outputs.visible_directories }}
       EXPECTED_MIGRATION_SHA256: ${{ needs.validate-request.outputs.migration_sha256 }}
-      DATABASE_URL: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_URL }}
+      DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
       EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
       EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
       EXPECTED_DATABASE_NAME: postgres
