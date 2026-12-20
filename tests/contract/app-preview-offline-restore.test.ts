@@ -1,0 +1,32 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+const root = process.cwd();
+const shell = readFileSync(path.join(root, "scripts/backup/restore-app-preview-offline.sh"), "utf8");
+const restore = readFileSync(path.join(root, "scripts/backup/restore-app-preview-offline.ts"), "utf8");
+describe("App Preview offline restore safety contract", () => {
+  it("fails closed to a local disposable PostgreSQL 17 database", () => {
+    expect(shell).toContain('HEAVIX_RESTORE_TARGET:-} = "disposable-postgresql-17"');
+    expect(shell).toContain('HEAVIX_ALLOW_DISPOSABLE_RESTORE:-} = "1"');
+    expect(shell).toContain("Refusing non-local restore target.");
+    expect(shell).toContain("heavix_restore_[a-z0-9_]+");
+    expect(restore).toContain("Restore target must be PostgreSQL 17.");
+  });
+  it("keeps Age and minisign private keys outside the repository and pins PQ Age", () => {
+    expect(shell).toContain('test "$(age --version)" = "v1.4.0"');
+    expect(shell).toContain("AGE-SECRET-KEY-PQ-1");
+    expect(shell).toContain("Private key files must remain outside the repository.");
+    expect(shell).toContain("minisign -S -s");
+    expect(shell).toContain("HEAVIX_UPLOAD_RESTORE_ATTESTATION");
+  });
+  it("binds the restore attestation to exact source, manifest, migration and operation", () => {
+    expect(shell).toContain('test "$SOURCE_SHA" = "$(git rev-parse HEAD)"');
+    expect(restore).toContain("manifestSha256");
+    expect(restore).toContain("migration_name: migrationName");
+    expect(restore).toContain("operation,");
+    expect(restore).toContain('target: "disposable-postgresql-17"');
+    expect(restore).toContain("model_sha256");
+    expect(restore).toContain("fkCount");
+    expect(restore).toContain("migrations");
+  });
+});

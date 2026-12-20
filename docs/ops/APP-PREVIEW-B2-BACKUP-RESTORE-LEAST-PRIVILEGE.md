@@ -1,6 +1,6 @@
 # HEAVIX App Preview — Least-Privilege Encrypted B2 Backup and Restore
 
-**Status: design and gate contract prepared; complete App schema inventory, typed 123-model allowlist, and disposable full-manifest restore proof are complete. The authenticated App Preview export endpoint and dedicated App-only B2 workflow are not yet implemented.**  
+**Status: App-only export endpoint, Age PQ/B2 workflow, atomic OIDC replay guard and offline restore runner are implemented in PR #755. CI and independent live-B2 restore evidence remain required before enablement.**  
 This document is a prerequisite map, not evidence that a Preview backup or restore has occurred.
 
 ## Security objective
@@ -287,3 +287,16 @@ The new workflow requires these exact names. This is a setup checklist, not evid
 - After offline restore, upload `restore-attestation.json` and `.minisig` using a separate offline-held prefix-scoped B2 write credential. Do not reuse the workflow's upload key for attestation custody.
 
 Do not enable the two Worker flags until the database role's `pg_control_system()` access and the OIDC replay guard are resolved, CI is green, protected variables/secrets are independently checked, and the offline restore path has passed.
+
+
+## 4.1 Executable offline restore kit — PR #755
+
+- Runner: `scripts/backup/restore-app-preview-offline.sh`
+- Import/verification implementation: `scripts/backup/restore-app-preview-offline.ts`
+- The runner accepts only a loopback PostgreSQL 17 database whose name begins `heavix_restore_`; explicit opt-in flags are required. It checks out and verifies the exact source SHA from the manifest.
+- It requires Age v1.4.0 and a PQ identity file; Age and minisign private key files must remain outside the repository. Plaintext is decrypted only into a mode-700 temporary directory and removed after use.
+- It applies only the pinned repository migration history to the local disposable target, imports the 123-model manifest in dependency order, restores self-references and exact `@updatedAt` fields, resets sequences, and verifies per-model counts and SHA-256 digests, foreign keys, indexes and migration ledger.
+- It writes `restore-attestation.json` bound to source SHA, manifest SHA, database identity, B2 object key, migration and operation, then signs it with minisign. Optional upload is disabled by default and requires the separate offline-held prefix-scoped B2 key.
+- Replay prevention uses the existing unique `AuditLog.idempotencyKey` constraint, avoiding a new schema migration before the first backup.
+
+**Evidence boundary:** CI contract/source implementation is not a real restore. A fresh ciphertext must still be read from B2, restored offline, attested and independently verified before the migration gate may proceed.
