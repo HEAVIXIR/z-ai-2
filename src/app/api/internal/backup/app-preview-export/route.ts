@@ -1,5 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { db } from "@/lib/db";
+import { db, Prisma } from "@/lib/db";
 import { createAppPreviewExportStream } from "@/lib/backup/app-preview-export-stream";
 import { verifyGitHubActionsOidcToken, type GitHubOidcPolicy } from "@/lib/backup/github-oidc";
 
@@ -55,6 +55,26 @@ export async function POST(request: Request): Promise<Response> {
     return jsonError(503, "App Preview database identity pins are not configured.");
   }
 
+  let actualIdentity: { database_name: string; database_oid: string; system_identifier: string };
+  try {
+    const rows = await db.$queryRaw<Array<{ database_name: string; database_oid: string; system_identifier: string }>>(
+      Prisma.sql`SELECT current_database() AS database_name,
+        (SELECT oid::text FROM pg_database WHERE datname = current_database()) AS database_oid,
+        (SELECT system_identifier::text FROM pg_control_system()) AS system_identifier`,
+    );
+    actualIdentity = rows[0];
+    if (
+      !actualIdentity ||
+      actualIdentity.database_name !== "postgres" ||
+      actualIdentity.database_oid !== databaseOid ||
+      actualIdentity.system_identifier !== systemIdentifier
+    ) {
+      return jsonError(503, "App Preview database identity did not match the protected pins.");
+    }
+  } catch {
+    return jsonError(503, "App Preview database identity could not be verified.");
+  }
+
   const authorization = request.headers.get("authorization") ?? "";
   const match = authorization.match(/^Bearer\s+([A-Za-z0-9._-]+)$/);
   if (!match) return jsonError(401, "A GitHub Actions OIDC token is required.");
@@ -80,9 +100,9 @@ export async function POST(request: Request): Promise<Response> {
         workflowRunId: claims.run_id,
         workflowRunAttempt: claims.run_attempt,
         identity: {
-          databaseName: "postgres",
-          databaseOid,
-          systemIdentifier,
+          databaseName: actualIdentity.database_name,
+          databaseOid: actualIdentity.database_oid,
+          systemIdentifier: actualIdentity.system_identifier,
         },
       },
     );
