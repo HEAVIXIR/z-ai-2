@@ -1,5 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { db, Prisma } from "@/lib/db";
+import { db } from "@/lib/db";
 import { createAppPreviewExportStream } from "@/lib/backup/app-preview-export-stream";
 import { verifyGitHubActionsOidcToken, type GitHubOidcPolicy } from "@/lib/backup/github-oidc";
 
@@ -57,11 +57,11 @@ export async function POST(request: Request): Promise<Response> {
 
   let actualIdentity: { database_name: string; database_oid: string; system_identifier: string };
   try {
-    const rows = await db.$queryRaw<Array<{ database_name: string; database_oid: string; system_identifier: string }>>(
-      Prisma.sql`SELECT current_database() AS database_name,
+    const rows = await db.$queryRaw<Array<{ database_name: string; database_oid: string; system_identifier: string }>>`
+      SELECT current_database() AS database_name,
         (SELECT oid::text FROM pg_database WHERE datname = current_database()) AS database_oid,
-        (SELECT system_identifier::text FROM pg_control_system()) AS system_identifier`,
-    );
+        (SELECT system_identifier::text FROM pg_control_system()) AS system_identifier
+    `;
     actualIdentity = rows[0];
     if (
       !actualIdentity ||
