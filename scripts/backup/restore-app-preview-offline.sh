@@ -72,7 +72,8 @@ EXPECTED_SHA="$(jq -er '.backup.sha256' "$MANIFEST")"
 test "$(jq -er '.migration_name' "$MANIFEST")" = "$MIGRATION_NAME"
 test "$(jq -er '.operation' "$MANIFEST")" = "$OPERATION"
 EXPECTED_BYTES="$(jq -er '.backup.bytes' "$MANIFEST")"
-[[ "$OBJECT_KEY" =~ ^heavix-migration-backups/app-preview/runs/[0-9]+/app-preview\.ndjson\.age$ ]]
+test "$BACKUP_RUN_ID" = "$(jq -er '.workflow_run_id' "$MANIFEST")"
+test "$OBJECT_KEY" = "heavix-migration-backups/app-preview/runs/$BACKUP_RUN_ID/app-preview.ndjson.age"
 [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{64}$ ]]
 [[ "$EXPECTED_BYTES" =~ ^[0-9]+$ ]] && test "$(stat -c '%s' "$CIPHERTEXT")" = "$EXPECTED_BYTES"
 test "$(sha256sum "$CIPHERTEXT" | awk '{print $1}')" = "$EXPECTED_SHA"
