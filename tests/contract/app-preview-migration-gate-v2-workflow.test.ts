@@ -1,0 +1,61 @@
+import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const workflowPath = path.join(process.cwd(), ".github/workflows/app-preview-migration-gate-v2.yml");
+const runnerPath = path.join(process.cwd(), "scripts/ops/run-app-preview-migration-gate.sh");
+const workflow = readFileSync(workflowPath, "utf8");
+const runner = readFileSync(runnerPath, "utf8");
+
+describe("App Preview Migration Gate v2 security contract", () => {
+  it("parses as a GitHub Actions workflow and has two separate protected approvals", () => {
+    const result = spawnSync("ruby", ["-e", "require 'yaml'; YAML.load_file(ARGV.fetch(0)); puts 'ok'", workflowPath], { encoding: "utf8" });
+    expect(result.status, result.stderr).toBe(0);
+    expect(workflow).toContain("environment: preview-backup");
+    expect(workflow).toContain("environment: heavix-preview-deploy");
+    expect(workflow).toContain("AUTHORIZE APP PREVIEW ONLY");
+  });
+
+  it("requires a fresh exact-SHA B2 object, signed restore attestation and remote read-back", () => {
+    expect(workflow).toContain("HEAVIX App Preview encrypted backup");
+    expect(workflow).toContain("heavix-app-preview-b2-restore-attestation");
+    expect(workflow).toContain("minisign -Vm");
+    expect(workflow).toContain("Restore encrypted App Preview archive into disposable PostgreSQL 17");
+    expect(workflow).toContain("s3api head-object");
+    expect(workflow).toContain("s3api get-object");
+    expect(workflow).toContain("database_id ==");
+    expect(workflow).toContain("restore_target_is_disposable == true");
+  });
+
+  it("keeps backup verification separate from database credentials and limits migration access to App Preview", () => {
+    const backupJob = workflow.split("  verify-backup:")[1].split("  migrate-one:")[0];
+    const migrationJob = workflow.split("  migrate-one:")[1];
+    expect(backupJob).not.toContain("HEAVIX_APP_PREVIEW_DATABASE_URL");
+    expect(backupJob).not.toContain("STORE_DATABASE_URL");
+    expect(migrationJob).toContain("HEAVIX_APP_PREVIEW_DATABASE_URL");
+    expect(migrationJob).toContain("PGSSLMODE: verify-full");
+    expect(migrationJob).not.toContain("HEAVIX_STORE_PREVIEW_DATABASE_URL");
+    expect(migrationJob).not.toContain("PRODUCTION_DATABASE_URL");
+  });
+
+  it("runs one migration only, pins exact ledger and SQL checksum, and quarantines all other pending folders", () => {
+    expect(runner).toContain("EXPECTED_PRE_HISTORY");
+    expect(runner).toContain("EXPECTED_POST_HISTORY");
+    expect(runner).toContain("EXPECTED_MIGRATION_SHA256");
+    expect(runner).toContain("default_transaction_read_only=on");
+    expect(runner).toContain("prisma migrate resolve --applied");
+    expect(runner).toContain("prisma migrate deploy");
+    expect(runner).toContain("heavix-app-preview-migration-quarantine");
+    expect(runner).toContain("EXPECTED_VISIBLE_DIRECTORIES");
+    expect(runner).toContain("recorded Prisma migration checksum");
+    expect(runner).not.toMatch(/prisma\s+db\s+push|migrate\s+reset|prisma\s+db\s+seed|wrangler\s+deploy/i);
+  });
+
+  it("has valid Bash syntax and does not contain Store or Production database credentials", () => {
+    const result = spawnSync("bash", ["-n", runnerPath], { encoding: "utf8" });
+    expect(result.status, result.stderr).toBe(0);
+    expect(runner).not.toContain("STORE_DATABASE_URL");
+    expect(runner).not.toContain("PRODUCTION_DATABASE_URL");
+  });
+});
