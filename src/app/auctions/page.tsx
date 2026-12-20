@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { Prisma } from "@prisma/client";
 import type { Metadata } from "next";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -23,6 +24,14 @@ const FILTERS = [
 
 type FilterKey = (typeof FILTERS)[number]["key"];
 
+function isMissingAuctionVisibilityColumn(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2022" &&
+    /visibility/i.test(String(error.meta?.column ?? error.message))
+  );
+}
+
 export default async function AuctionsPage({
   searchParams,
 }: {
@@ -31,20 +40,27 @@ export default async function AuctionsPage({
   const sp = await searchParams;
   const filter: FilterKey = (sp.status?.toUpperCase() as FilterKey) || "LIVE";
 
-  const [headerCats, auctions] = await Promise.all([
-    db.category.findMany({
-      where: { active: true },
-      orderBy: { sortOrder: "asc" },
-      select: { id: true, name: true, slug: true, parentId: true, icon: true },
-    }),
-    db.auction.findMany({
-      where: { status: { not: "CANCELLED" } },
+  const headerCats = await db.category.findMany({
+    where: { active: true },
+    orderBy: { sortOrder: "asc" },
+    select: { id: true, name: true, slug: true, parentId: true, icon: true },
+  });
+
+  // Private auctions must never appear in the public directory. The Preview
+  // database may still be on the pre-private-auction schema; in that case the
+  // visibility predicate raises P2022 and the page degrades to a safe
+  // "under preparation" state rather than issuing an unfiltered query.
+  let privateAuctionSchemaReady = true;
+  let auctions: Awaited<ReturnType<typeof db.auction.findMany>> = [];
+  try {
+    auctions = await db.auction.findMany({
+      where: {
+        status: { not: "CANCELLED" },
+        visibility: "PUBLIC",
+        listing: { status: "PUBLISHED" },
+      },
       orderBy: [{ startDate: "asc" }],
       take: 100,
-      // Select only the Auction columns that exist in every deployed Preview
-      // baseline. The new private-auction columns are introduced by a later,
-      // separately gated migration; implicit scalar selection would query them
-      // before that migration is approved and turn this public page into HTTP 500.
       select: {
         id: true,
         title: true,
@@ -70,8 +86,11 @@ export default async function AuctionsPage({
         bids: { orderBy: { amount: "desc" }, take: 1, select: { amount: true } },
         _count: { select: { bids: true } },
       },
-    }),
-  ]);
+    });
+  } catch (error) {
+    if (!isMissingAuctionVisibilityColumn(error)) throw error;
+    privateAuctionSchemaReady = false;
+  }
 
   const now = new Date();
   const enriched = auctions
@@ -154,7 +173,12 @@ export default async function AuctionsPage({
           </div>
 
           {/* Auctions grid */}
-          {enriched.length === 0 ? (
+          {!privateAuctionSchemaReady ? (
+            <div className="rounded-3xl border border-white/10 bg-[#111] p-16 text-center">
+              <Gavel className="mx-auto mb-4 h-12 w-12 text-white/20" />
+              <p className="text-sm text-white/50">زیرساخت مزایده در حال آماده‌سازی است.</p>
+            </div>
+          ) : enriched.length === 0 ? (
             <div className="rounded-3xl border border-white/10 bg-[#111] p-16 text-center">
               <Gavel className="mx-auto mb-4 h-12 w-12 text-white/20" />
               <p className="text-sm text-white/50">
