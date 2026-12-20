@@ -125,3 +125,9 @@ No backup workflow dispatch, live Preview export, B2 upload, secret/variable mut
 - PR review inventory currently contains no inline review threads or submitted review records. No merge, Worker enablement, secret mutation, migration, seed, Store DB or Production action has been performed.
 
 **Status:** implementation and exact-head CI successful; operational backup and independent restore remain unproven and are not marked complete.
+
+### Cloudflare protected binding audit — 2026-12-21 (read-only)
+
+Worker script heavix-preview currently has HEAVIX_BACKUP_EXECUTION_ENABLED=false. HEAVIX_APP_PREVIEW_EXPORT_ENABLED, HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER, HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE and HEAVIX_APP_PREVIEW_EXPORT_URL are absent. The secret-name inventory includes HEAVIX_APP_PREVIEW_DATABASE_OID but not the dedicated App Preview B2 write/read key pairs. Only generic legacy B2_KEY_ID and B2_APPLICATION_KEY names are present; they are not acceptable substitutes. No secret values were read, and no Cloudflare settings were changed.
+
+This is a concrete blocker for live backup: keep the endpoint fail-closed until the owner independently verifies the system identifier against authoritative provider metadata and provisions the dedicated protected Worker bindings and B2 credentials. Do not dispatch using legacy credentials.
