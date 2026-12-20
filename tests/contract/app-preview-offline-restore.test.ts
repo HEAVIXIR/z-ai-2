@@ -26,6 +26,10 @@ describe("App Preview offline restore safety contract", () => {
     expect(shell).toContain("BACKUP_RUN_ID");
     expect(shell).toContain("sourceRepositoryIdentifier");
     expect(shell).toContain("PROVENANCE_BUNDLE");
+    expect(shell).toContain('test -x "$REPO_ROOT/node_modules/.bin/prisma"');
+    expect(shell).toContain('test -x "$REPO_ROOT/node_modules/.bin/tsx"');
+    expect(shell).toContain('"$REPO_ROOT/node_modules/.bin/prisma" migrate deploy');
+    expect(shell).not.toContain("bunx");
     expect(shell).toContain("HEAVIX_UPLOAD_RESTORE_ATTESTATION");
   });
   it("uses only the protected out-of-band cluster identity pin", () => {
