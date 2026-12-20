@@ -14,7 +14,7 @@ const claims = {
 } as GitHubOidcClaims;
 
 describe("App Preview OIDC replay guard", () => {
-  it("allows exactly one concurrent claim for a token identity", async () => {
+  it("allows exactly one concurrent claim per workflow run attempt", async () => {
     const claimed = new Set<string>();
     const database = {
       async $queryRaw(strings: TemplateStringsArray, ...values: unknown[]) {
@@ -33,16 +33,40 @@ describe("App Preview OIDC replay guard", () => {
     expect(claimed.size).toBe(1);
   });
 
-  it("stores only a SHA-256 token identity digest", async () => {
+  it("rejects a second OIDC token minted within the same run attempt", async () => {
+    const claimed = new Set<string>();
+    const database = {
+      async $queryRaw(_strings: TemplateStringsArray, ...values: unknown[]) {
+        const replayKey = String(values[1]);
+        if (claimed.has(replayKey)) return [];
+        claimed.add(replayKey);
+        return [{ id: "claimed" }];
+      },
+    };
+    const results = await Promise.all([
+      claimGitHubOidcTokenOnce(database, claims),
+      claimGitHubOidcTokenOnce(database, { ...claims, jti: "different-jti-for-same-run-attempt" }),
+    ]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(claimed.size).toBe(1);
+  });
+
+  it("stores only SHA-256 digests for the run key and token jti", async () => {
     let stored = "";
+    let metadata = "";
     const database = {
       async $queryRaw(_strings: TemplateStringsArray, ...values: unknown[]) {
         stored = String(values[1]);
-        return [{ tokenIdHash: stored }];
+        metadata = String(values[4]);
+        return [{ id: "claimed" }];
       },
     };
     await claimGitHubOidcTokenOnce(database, claims);
     expect(stored).toMatch(/^[a-f0-9]{64}$/);
     expect(stored).not.toContain(claims.jti);
+    const parsed = JSON.parse(metadata);
+    expect(parsed.replay_key_sha256).toBe(stored);
+    expect(parsed.token_jti_sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(metadata).not.toContain(claims.jti);
   });
 });

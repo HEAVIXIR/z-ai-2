@@ -9,23 +9,25 @@ function toHex(bytes: ArrayBuffer): string {
 }
 
 /**
- * Claims a GitHub Actions OIDC token exactly once using AuditLog.idempotencyKey,
- * an existing PostgreSQL UNIQUE constraint already present in the base schema.
- * The key is a digest of immutable token/run identity; no JWT or raw jti is stored.
+ * Claims one export authorization per GitHub Actions workflow run attempt using
+ * AuditLog.idempotencyKey, an existing PostgreSQL UNIQUE constraint. The key is
+ * run-attempt scoped, so minting a second OIDC token in the same attempt cannot
+ * obtain a second export. Only a digest of jti is retained for audit; no raw JWT/jti is stored.
  */
 export async function claimGitHubOidcTokenOnce(
   database: ReplayDatabase,
   claims: GitHubOidcClaims,
 ): Promise<boolean> {
-  const identity = [
+  const runIdentity = [
     claims.iss,
-    claims.jti,
     claims.repository_id,
     claims.workflow_ref,
     claims.run_id,
     claims.run_attempt,
+    claims.sha,
   ].join("\n");
-  const tokenIdHash = toHex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identity)));
+  const replayKeyHash = toHex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(runIdentity)));
+  const tokenJtiHash = toHex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(claims.jti)));
   const auditId = crypto.randomUUID();
   const auditMetadata = JSON.stringify({
     repository_id: claims.repository_id,
@@ -33,14 +35,15 @@ export async function claimGitHubOidcTokenOnce(
     workflow_run_id: claims.run_id,
     workflow_run_attempt: claims.run_attempt,
     source_sha: claims.sha,
-    token_jti_sha256: tokenIdHash,
+    replay_key_sha256: replayKeyHash,
+    token_jti_sha256: tokenJtiHash,
     expires_at: new Date(claims.exp * 1000).toISOString(),
   });
   const rows = await database.$queryRaw<Array<{ id: string }>>`
     INSERT INTO "AuditLog"
       ("id", "idempotencyKey", "actorType", "action", "entityType", "entityId", "requestId", "reason", "afterJson")
     VALUES
-      (${auditId}, ${tokenIdHash}, 'SYSTEM', 'backup.oidc.claim', 'AppPreviewBackup', ${claims.run_id}, ${claims.run_id}, 'Single-use App Preview export authorization', ${auditMetadata})
+      (${auditId}, ${replayKeyHash}, 'SYSTEM', 'backup.oidc.claim', 'AppPreviewBackup', ${claims.run_id}, ${claims.run_id}, 'Single-use App Preview export authorization', ${auditMetadata})
     ON CONFLICT ("idempotencyKey") DO NOTHING
     RETURNING "id"
   `;
