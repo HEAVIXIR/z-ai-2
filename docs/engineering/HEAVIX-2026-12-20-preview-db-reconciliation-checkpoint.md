@@ -115,3 +115,67 @@ Next execution sequence:
 
 ---
 This checkpoint is supplemental execution evidence under OPS-001 §29.25. In any conflict, the governing charter and its safety gates take precedence.
+
+
+## 8. Migration gate audit — current workflow inventory
+
+The three existing Preview migration workflows were inspected at the documentation checkpoint head.
+
+### 8.1 Paired App + Store workflow
+
+`.github/workflows/app-preview-product-model-attributes-migration.yml` contains an intentional stop immediately after checkout. Its old seven-App / three-Store allowlist is not the current 16-App / 3-Store baseline. It correctly refuses to reach backup, credentials, or database access. It must remain fail-closed until separately reviewed and re-baselined.
+
+### 8.2 Historical two-migration workflow
+
+`.github/workflows/app-preview-single-migration.yml` also stops immediately after checkout. Its original 2026-12-07/08 scope is stale, and its historical implementation includes `migrate resolve --applied` followed by an unquarantined `prisma migrate deploy`. It must not be re-enabled or pointed at the six pending migrations.
+
+### 8.3 Existing sequential single-migration workflow is NOT valid for the current Preview ledger
+
+`.github/workflows/app-preview-sequential-single-migration.yml` was inspected in full. It is not a usable apply path for the present database:
+- It recognizes only six older targets through `20261120150000_buy_request_images`; none of the six unrecorded December migrations is supported.
+- It pins historical source SHAs and expects migration histories of 6–12 records, while the verified live App Preview ledger has 16 records.
+- It checks historical migration-folder counts of 7–12, while the current repository contains 22 App migration directories.
+- It has no reconciliation mode for migrations whose SQL effects already exist but whose ledger rows are absent.
+- Its backup is an encrypted GitHub Actions artifact with one-day retention, not the required encrypted App-only Backblaze B2 backup/read-back/restore evidence.
+
+Therefore it must NOT be dispatched for the current Preview database, even if a request JSON is crafted. The only safe status for all three existing workflows is fail-closed.
+
+## 9. Per-migration disposition and pinned SQL identities
+
+The six unrecorded migrations were fetched from the canonical Integration source. The following Git blob SHAs identify the exact SQL files inspected; they are source identities, not proof of execution:
+
+| Migration | Git blob SHA | Current disposition |
+|---|---|---|
+| `20261207130000_sell7_dynamic_attributes_listing_link` | `2ddfe95e3d67a488e1ae827250ec02e814b97f33` | Expected columns, index and FK are already present in Preview; SQL is additive but not idempotent. Do not rerun. Candidate for a separately reviewed ledger-reconciliation operation only after exact postcondition and data checks. |
+| `20261208190000_monthly_listing_quotas_and_featured_expiry` | `4446c060e69a868b27e421217397eda8fe883f8b` | Expected columns, table, indexes and quota values are already present. SQL includes non-idempotent DDL and UPDATEs to SubscriptionPlan. Do not rerun. Candidate for a separately reviewed ledger-reconciliation operation only after exact schema and all plan-value checks. |
+| `20261210120000_add_listing_quota_runtime_schema` | `14134d1aaca9446b676b1016e56caf592123700d` | SQL is explicitly idempotent and includes data reconciliation for featuredSource and ListingQuotaUsage. It passed the disposable schema-clone execution. Its live data postconditions must still be checked in the dedicated gate before a one-migration apply/reconcile decision. |
+| `20261210193000_sell7_b2_upload_grants` | `c5f1202c15f14be90bad0b5b2308797dc847c125` | Additive schema; passed disposable schema-clone execution. Live target table/column are absent. One-migration apply candidate after backup, restore rehearsal, review and authorization. |
+| `20261212120000_add_homepage_layout_settings` | `5a86f3cc45faf5b6a5906e1e93fd48a405cfaed9` | Creates singleton settings table and inserts its `main` row. Passed disposable schema-clone execution. Live table is absent. One-migration apply candidate after backup, restore rehearsal, review and authorization. |
+| `20261212130000_add_private_auction_invitations` | `46af319e52ff89bcda9b13cd1922adff9e02a0e2` | Adds Auction fields/indexes and AuctionInvite with FKs. Passed disposable schema-clone execution. Live table/fields are absent. One-migration apply candidate after backup, restore rehearsal, review and authorization. |
+
+The first two SQL files were not executed against the source or the task clone because their expected effects were already present in the source Preview. The third and final three SQL files were tested only on the disposable schema clone. No SQL file was edited.
+
+## 10. Required replacement gate design
+
+A replacement gate must be designed as two explicit operation types, with one migration/ledger action per protected run:
+
+1. **RECONCILE_ALREADY_PRESENT** — for the 2026-12-07 and 2026-12-08 migrations (and potentially 2026-12-10 only if its complete data postconditions are independently proven). It must verify the exact SQL blob/checksum, every column/type/default, index, FK, constraint, and migration-specific data postcondition before recording only that migration as applied. It must not execute the non-idempotent historical SQL.
+2. **APPLY_ONE_PENDING** — for each genuinely absent migration. It must verify the exact current source SHA, exact 16-record pre-history, zero unfinished/rolled-back records, one target SQL checksum, and quarantine every other unrecorded migration from Prisma's visible migration directory. It must create and independently restore-test a fresh encrypted App-only B2 backup before a separate protected approval, then apply exactly one migration and assert the exact 17-record post-history and all target schema/data postconditions.
+
+Mandatory controls for both operation types:
+- exact App Preview database OID and PostgreSQL system identifier; TLS `verify-full`;
+- App Preview only; no Store or Production credentials in the job;
+- current Integration source SHA, never a historical source checkout with a stale migration history;
+- exact migration SQL checksum pin and exact before/after `_prisma_migrations` membership;
+- independent encrypted B2 object read-back/checksum and restore into disposable PostgreSQL before live mutation;
+- a separate `preview-backup` environment approval and explicit owner authorization for the single named migration action;
+- fail closed on any schema/data mismatch; no automatic `db push`, no blanket `migrate deploy`, no multi-migration apply;
+- after each operation, re-introspect the source, verify application behavior, then stop and report before requesting the next operation.
+
+The exact current 16-record ledger and all six pending names are already recorded in §29.25 of OPS-001. This design does not grant authorization to run `migrate resolve`, `migrate deploy`, DDL/DML, or any database write.
+
+## 11. Implementation permission blocker
+
+The documentation checkpoint was successfully committed using the GitHub connection's repository Contents permission. The previously observed GitHub App response for workflow-path writes was HTTP 403: the integration lacks the GitHub `workflows: write` permission. This execution did not retry or bypass that restriction.
+
+Consequently, the replacement workflow cannot be safely committed through the current connection until `Workflows: write` is granted to the GitHub App. The existing workflows remain unchanged and fail-closed. No workaround through a differently named workflow, direct database SQL, or manual migration command is permitted.
