@@ -15,6 +15,10 @@ describe("App-only encrypted Preview backup workflow", () => {
     expect(workflow).toContain("environment: app-preview-backup");
     expect(workflow).toContain("environment: app-preview-backup-readback");
     expect(workflow).toContain("id-token: write");
+    expect(workflow).toContain("attestations: write");
+    expect(workflow).toContain("artifact-metadata: write");
+    expect(workflow).toContain("actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6");
+    expect(workflow).toContain("subject-path:");
     expect(workflow).toContain("HEAVIX_APP_PREVIEW_EXPORT_URL");
     expect(workflow).toContain("HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE");
     expect(workflow).toContain("migration_name:");
@@ -50,6 +54,9 @@ describe("App-only encrypted Preview backup workflow", () => {
     expect(verify).toContain("head-object");
     expect(verify).toContain("get-object");
     expect(verify).toContain("sha256sum");
+    expect(upload).toContain("backup-provenance.sigstore.json");
+    expect(verify).toContain("backup-provenance.sigstore.json");
+    expect(verify).toContain("EXPECTED_PROVENANCE_SHA256");
     expect(verify).toContain('name: Verify B2 ciphertext read-back');
   });
 
