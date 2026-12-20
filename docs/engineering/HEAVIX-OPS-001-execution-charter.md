@@ -1,8 +1,8 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.3
-- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-20)
+- نسخه: 3.4
+- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
 - آخرین بازنگری اجرایی: 2026-12-20 (ثبت sync بدون عقب‌ماندگی PR #755، export plan مرحله‌ای، Restore مستقل با provenance دقیق، قفل run/object، PostgreSQL 17 و replay guard یک‌بار برای هر run_attempt)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
@@ -2586,3 +2586,15 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 - نام secret HEAVIX_APP_PREVIEW_DATABASE_OID موجود است؛ چهار secret اختصاصی B2 (HEAVIX_APP_PREVIEW_B2_WRITE_KEY_ID، HEAVIX_APP_PREVIEW_B2_WRITE_KEY، HEAVIX_APP_PREVIEW_B2_READ_KEY_ID، HEAVIX_APP_PREVIEW_B2_READ_KEY) وجود ندارند. فقط bindingهای legacy عمومی B2_KEY_ID و B2_APPLICATION_KEY دیده شدند؛ استفاده از آن‌ها برای workflow اختصاصی App Preview ممنوع است.
 - نتیجه: Worker فعلی برای Export اختصاصی provision نشده و اجرای Backup زنده در وضعیت فعلی باید متوقف بماند. مالک باید system identifier را از metadata مرجع provider تأیید و bindingها/کلیدهای اختصاصی را در محیط محافظت‌شده provision کند. هیچ مقدار محرمانه‌ای نباید در سند یا چت ثبت شود.
 - این یافته با Runbook ممیزی Cloudflare ثبت شد. هیچ flag فعال نشد، هیچ secret تغییر نکرد، و هیچ Backup/Restore عملیاتی انجام نشد.
+
+### 16.16 ممیزی سطح دسترسی اتصال Cloudflare و وضعیت R2 — 2026-12-21
+
+- هویت اتصال Cloudflare از ابزار اتصال خوانده شد و فهرست حساب‌ها با موفقیت برگشت؛ این اتصال به یک حساب HEAVIX دسترسی دارد.
+- درخواست read-only فهرست Workerها موفق بود و Worker با نام `heavix-preview` قابل مشاهده است.
+- درخواست read-only فهرست Durable Object namespaceها موفق بود و فهرست خالی برگشت؛ در این حساب namespace اختصاصی موجود مشاهده نشد.
+- درخواست read-only فهرست R2 با HTTP 403 و کد Cloudflare `10042` برگشت: «Please enable R2 through the Cloudflare Dashboard». این پاسخ نشان می‌دهد R2 هنوز برای حساب فعال/راه‌اندازی نشده است؛ به‌تنهایی اثبات کمبود permission توکن نیست.
+- endpoint عمومی `/user/tokens/verify` پاسخ 401 «Invalid API Token» داد، در حالی که درخواست‌های account و Workers در همان اتصال موفق بودند. چون اتصال MCP می‌تواند session/OAuth باشد و این endpoint مشخصاً API Token را اعتبارسنجی می‌کند، این پاسخ به‌تنهایی برای نتیجه‌گیری دربارهٔ اعتبار کل اتصال یا سطح دسترسی آن کافی نیست.
+- هیچ عملیات write، Worker deployment، secret mutation، R2 bucket creation، خرید/فعال‌سازی محصول یا تغییر حساب انجام نشد. بنابراین **اختیار نوشتن/مدیریت کامل هنوز اثبات نشده است**؛ موفقیت درخواست‌های GET فقط دسترسی خواندن همان منابع را ثابت می‌کند.
+- اقدام مالک: در Cloudflare Dashboard حساب HEAVIX، بخش R2 Object Storage را فعال/راه‌اندازی کند و وضعیت billing/plan را بررسی کند. برای دسترسی اتوماسیون، از My Profile → API Tokens یک Custom Token محدود به همین Account بسازد؛ دسترسی‌های لازم برای این دامنه عبارت‌اند از Workers Scripts Edit (برای تنظیمات/secretهای Worker و namespaceهای وابسته) و Workers R2 Storage Read + Edit/Write (برای bucket و object read-back). Account Settings Read فقط در صورت نیاز به خواندن تنظیمات حساب اضافه شود. دسترسی Zone/DNS، Billing، Global API Key یا تمام‌حسابی Administrator اعطا نشود مگر نیاز مستند جداگانه وجود داشته باشد.
+- توکن یا Secret نباید در چت، GitHub، فایل سند یا log قرار گیرد. اتصال Cloudflare در ChatGPT باید از مسیر Apps/Plugins دوباره مجازسازی/اتصال شود؛ اگر رابط اتصال فیلد API Token ارائه می‌کند، مقدار فقط در همان فرم امن وارد شود. پس از اتصال، read/write scope باید با درخواست‌های کم‌خطر و بدون mutation تولیدی مجدداً ارزیابی شود.
+- این ممیزی هیچ تغییری در وضعیت fail-closed بکاپ ایجاد نمی‌کند؛ `HEAVIX_BACKUP_EXECUTION_ENABLED=false` باید حفظ شود و Backup/Restore زنده تا تکمیل پیش‌نیازهای مالک متوقف بماند.
