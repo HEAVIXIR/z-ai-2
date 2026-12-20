@@ -2291,3 +2291,12 @@ Required next order:
 5. Only after the App-only backup and signed attestation are independently verified may PR #744's gate be considered for approval. Any migration remains one-at-a-time, Preview-only, and requires separate protected environment approval and explicit authorization.
 
 No App Preview migration, seed, database write, secret rotation, Worker deployment, Production action, or Main update was performed in these workflow checks.
+
+
+## §14.16 — Proposed App Preview logical-export allowlist — 2026-12-20
+
+PR branch `feat/app-preview-export-manifest-2026-12-20` adds a static App-only field manifest at `src/lib/backup/app-preview-export-manifest.ts` and the policy at `docs/ops/APP-PREVIEW-EXPORT-MANIFEST.md`. The current proposal accounts for all 132 App models: 123 included, 9 whole-model exclusions, and 5 field exclusions. It retains `User.passwordHash` as restricted credential-derived data for account continuity; it excludes ephemeral sessions/codes, unclassified arbitrary settings, AI prompt/output logs, temporary grants/invitations/comparison sessions, and payment-card/merchant credential fields.
+
+A contract test, `tests/contract/app-preview-export-manifest.test.ts`, checks that every App model and scalar field is either explicitly included or excluded, every included model uses its schema primary key, and required sensitive exclusions remain excluded. Connector-side structural validation found 132 models, 123 included, 9 excluded, 5 field exclusions, and zero schema/manifest mismatches. The exact-head CI result remains pending.
+
+This is a proposed static allowlist only. It is not wired to a route or workflow and does not authorize a live export. The future endpoint must use short-lived GitHub OIDC authentication, the existing App Preview identity guard, a single RepeatableRead snapshot, bounded ID-keyset streaming, and direct Age PQ encryption before B2 upload. The archive hard gate remains closed pending CI, independent review, and a complete offline PostgreSQL 17 restore rehearsal.
