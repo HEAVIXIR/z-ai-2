@@ -39,6 +39,7 @@ command -v jq >/dev/null
 command -v bunx >/dev/null
 SOURCE_SHA="$(jq -er '.source_sha' "$MANIFEST")"
 test "$SOURCE_SHA" = "$(git rev-parse HEAD)"
+test "$SOURCE_SHA" = "$(git rev-parse HEAD)"
 OBJECT_KEY="$(jq -er '.backup.object_key' "$MANIFEST")"
 EXPECTED_SHA="$(jq -er '.backup.sha256' "$MANIFEST")"
 test "$(jq -er '.migration_name' "$MANIFEST")" = "$MIGRATION_NAME"

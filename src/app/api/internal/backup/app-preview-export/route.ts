@@ -112,12 +112,11 @@ export async function POST(request: Request): Promise<Response> {
   if (requestPayload.source_sha !== claims.sha) {
     return jsonError(403, "Requested source SHA does not match the signed GitHub Actions identity.");
   }
-  let exportPlan;
+  const migrationName = requestPayload.migration_name as string;
+  const operation = requestPayload.operation as "RECONCILE_ALREADY_PRESENT" | "APPLY_ONE_PENDING";
+  let exportPlan: ReturnType<typeof getAppPreviewExportPlan>;
   try {
-    exportPlan = getAppPreviewExportPlan(
-      requestPayload.migration_name,
-      requestPayload.operation as "RECONCILE_ALREADY_PRESENT" | "APPLY_ONE_PENDING",
-    );
+    exportPlan = getAppPreviewExportPlan(migrationName, operation);
   } catch {
     return jsonError(400, "Migration and operation are not an approved App Preview backup stage.");
   }
@@ -138,8 +137,8 @@ export async function POST(request: Request): Promise<Response> {
         repository: claims.repository,
         workflowRunId: claims.run_id,
         workflowRunAttempt: claims.run_attempt,
-        migrationName: requestPayload.migration_name,
-        operation: requestPayload.operation as "RECONCILE_ALREADY_PRESENT" | "APPLY_ONE_PENDING",
+        migrationName,
+        operation,
         exportPlanId: exportPlan.planId,
         identity: {
           databaseName: actualIdentity.database_name,
@@ -161,8 +160,8 @@ export async function POST(request: Request): Promise<Response> {
         "X-Accel-Buffering": "no",
         "X-HEAVIX-Export-Format": "heavix-app-preview-logical/v1",
         "X-HEAVIX-Export-Plan": exportPlan.planId,
-        "X-HEAVIX-Migration-Name": requestPayload.migration_name,
-        "X-HEAVIX-Operation": requestPayload.operation,
+        "X-HEAVIX-Migration-Name": migrationName,
+        "X-HEAVIX-Operation": operation,
         "X-HEAVIX-Source-SHA": claims.sha,
         "X-HEAVIX-Backup-Run-Id": claims.run_id,
         "X-HEAVIX-Database-OID": databaseOid,
