@@ -9,7 +9,12 @@ describe("App Preview export stream", () => {
   it("uses a RepeatableRead transaction and exposes only manifest-backed findMany pages", async () => {
     let isolationLevel = "";
     const calls: string[] = [];
-    const transaction: Record<string, unknown> = {};
+    const transaction: Record<string, unknown> = {
+      $executeRaw: async (query: TemplateStringsArray) => {
+        expect(query.join("")).toBe("SET TRANSACTION READ ONLY");
+        return 0;
+      },
+    };
 
     for (const model of APP_PREVIEW_EXPORT_IMPORT_ORDER) {
       const delegateName = APP_PREVIEW_EXPORT_MANIFEST[model].delegate;
