@@ -79,7 +79,7 @@ jobs:
       OPERATION: ${ inputs.operation }}
       SOURCE_SHA: ${ inputs.source_sha }}
       EXPECTED_DATABASE_OID: ${ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
-      EXPECTED_SYSTEM_IDENTIFIER: "7701427422680793119"
+      EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
       B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
       B2_BUCKET: heavix-db-backups
       AWS_DEFAULT_REGION: us-east-005
@@ -97,6 +97,7 @@ jobs:
           set -euo pipefail
           [[ "$BACKUP_RUN_ID" =~ ^[0-9]+$ ]]
           test -n "$EXPECTED_DATABASE_OID"
+          [[ "$EXPECTED_SYSTEM_IDENTIFIER" =~ ^[0-9]+$ ]]
           test -n "$ATTESTATION_PUBLIC_KEY"
           test -n "$AWS_ACCESS_KEY_ID" && test -n "$AWS_SECRET_ACCESS_KEY"
           run_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BACKUP_RUN_ID")"
@@ -164,7 +165,7 @@ jobs:
       EXPECTED_MIGRATION_SHA256: ${ needs.validate-request.outputs.migration_sha256 }}
       DATABASE_URL: ${ secrets.HEAVIX_APP_PREVIEW_DATABASE_URL }}
       EXPECTED_DATABASE_OID: ${ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
-      EXPECTED_SYSTEM_IDENTIFIER: "7701427422680793119"
+      EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
       PGSSLMODE: verify-full
     steps:
       - uses: actions/checkout@v6
