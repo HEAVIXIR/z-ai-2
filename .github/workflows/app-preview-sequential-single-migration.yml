@@ -27,6 +27,12 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: FAIL CLOSED — legacy migration runner retired pending replacement gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::error::Legacy sequential migration runner is retired. No database credentials are accessed and no migration may run. Use the reviewed Migration Gate only after its contract tests and independent backup/restore proof pass."
+          exit 1
       - name: Validate one-time migration request and resolve pinned source
         id: resolve
         shell: bash
