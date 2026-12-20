@@ -2307,3 +2307,8 @@ No Preview or Production rows were read. No DB connection, B2 upload, export, mi
 PR #749 adds `tests/contract/app-store-logical-export-inventory.test.ts`. It parses both Prisma schema files and asserts exact model and field-set equality with the inventory: 132/132 App models and 34/34 Store models, with no missing, extra, or duplicate field names. A connector-side structural comparison of the same source files and inventory also returned zero model or field mismatches. The test is committed for CI execution; it is not claimed green until an exact-head Actions run executes it.
 
 The sensitivity triage was refined from substring matching to explicit field-name lists to avoid false positives such as UI `visibleOnCard`, responsive `...Mobile`, metrics `tokensUsed`/ `maxOutputTokens`, and foreign-key `sessionId`. Payment references and shipment/referral identifiers are now separately flagged for review. The inventory remains provisional and is not an export allowlist.
+
+
+### Relational restore feasibility — 2026-12-20
+
+A schema-only dependency pass recorded in the inventory found 156 explicit App foreign-key relations and 34 Store relations, with no cross-model dependency cycles. All models have a single `id` primary key except the proposed-excluded App `Setting` model, which uses `key`. Three self-references need a two-pass restore: App `Brand.parentBrandId`, App `Category.parentId`, and Store `Category.parentId`. This makes a deterministic topological importer plausible, but it is not restore evidence; disposable PostgreSQL 17 tests must prove import ordering, second-pass parent restoration, and complete constraint/orphan checks.
