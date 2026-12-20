@@ -107,7 +107,7 @@ Prisma Postgres documents that all credentials for a database share the same dat
 - Do not interpret separate connection strings as separate database roles.
 - Do not create or store a new full-access Preview database credential in GitHub Actions for the purpose of this archive.
 - Do not rely on SQL privilege checks as proof that a Prisma credential is read-only; Prisma's documented credential model contradicts that assumption.
-- The archive workflow now contains a hard-coded `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false` dispatch blocker. It must remain false until a replacement export architecture is implemented, independently reviewed, and restore-tested.
+- The canonical `.github/workflows/b2-archive.yml` contains a hard-coded `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false` dispatch blocker. It must remain false until a replacement export architecture is implemented, independently reviewed, and restore-tested. The separate paired `.github/workflows/prisma-preview-backup-to-b2.yml` is not protected by this gate and is not approved by this design.
 
 Official provider references:
 - https://www.prisma.io/docs/postgres/database/connecting-to-your-database
@@ -119,6 +119,20 @@ Prisma's own automated snapshots are not currently available in the inspected Pr
 
 This section supersedes any earlier implication that the current direct-Postgres workflow is ready for dispatch merely because age encryption, B2 configuration, or static CI checks pass.
 
+
+## Implementation divergence — 2026-12-20
+
+The design above remains the required security model for the canonical `.github/workflows/b2-archive.yml` path: the runner receives only the public Age recipient; the private identity remains offline. That workflow currently uses Age v1.3.2 and remains fail-closed by `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false` because Prisma Postgres does not provide database-enforced read-only roles for its credentials.
+
+A separate workflow, `.github/workflows/prisma-preview-backup-to-b2.yml`, must not be confused with that design:
+- Its current source pins Age v1.4.0, but it still maps `secrets.AGE_IDENTITY` into GitHub Actions and uses that private identity to decrypt and restore on the runner.
+- It passes Preview database URLs to GitHub Actions and relies on session-level read-only mode; the underlying Prisma credentials remain full-access.
+- Historical run [#50629818034](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50629818034) succeeded in paired Main/Store B2 upload/read-back and in-run restore, but its exact commit used unpinned `apt-get install age` and did not attest the Age binary version. It is not evidence of PQ compatibility or offline private-key custody.
+- Its `preview/paired/...` objects and in-run restore do not satisfy the App-only workflow contract or independent offline restore acceptance.
+
+Therefore run #50629818034 is recorded as a successful paired backup proof only, not as certification of this design. Do not dispatch the paired workflow as a substitute for the canonical archive or App-only offline recovery path. Pinning Age v1.4.0 does not fix the private-key custody or full-access database credential divergence.
+
+PR #744's App-only gate expects a separate workflow named `HEAVIX App Preview encrypted backup`, the `heavix-migration-backups/app-preview/runs/<backup_run_id>/` prefix, a manifest, and an offline-signed restore attestation. That dedicated workflow is not yet present on Integration.
 
 ## Integration carry-forward — 2026-12-18
 
