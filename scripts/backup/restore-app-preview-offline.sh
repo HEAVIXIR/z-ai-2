@@ -38,8 +38,9 @@ test "$(age --version)" = "v1.4.0"
 grep -q '^AGE-SECRET-KEY-PQ-1' "$AGE_IDENTITY_FILE"
 command -v minisign >/dev/null
 command -v jq >/dev/null
-command -v bunx >/dev/null
 command -v gh >/dev/null
+test -x "$REPO_ROOT/node_modules/.bin/prisma"
+test -x "$REPO_ROOT/node_modules/.bin/tsx"
 test -s "$PROVENANCE_BUNDLE"
 test -s "$TRUSTED_ROOT"
 
@@ -105,8 +106,8 @@ for migration_name in "${migration_names[@]}"; do
   test -f "prisma/migrations/$migration_name/migration.sql"
   cp -a "prisma/migrations/$migration_name" "$WORK_DIR/prisma/migrations/"
 done
-bunx prisma migrate deploy --schema="$WORK_DIR/prisma/schema.prisma"
-bunx tsx scripts/backup/restore-app-preview-offline.ts "$MANIFEST" "$CIPHERTEXT" "$WORK_DIR/export.ndjson" "$OUTPUT_DIR/restore-attestation.json"
+"$REPO_ROOT/node_modules/.bin/prisma" migrate deploy --schema="$WORK_DIR/prisma/schema.prisma"
+"$REPO_ROOT/node_modules/.bin/tsx" scripts/backup/restore-app-preview-offline.ts "$MANIFEST" "$CIPHERTEXT" "$WORK_DIR/export.ndjson" "$OUTPUT_DIR/restore-attestation.json"
 minisign -S -s "$MINISIGN_SECRET_KEY_FILE" -m "$OUTPUT_DIR/restore-attestation.json" -x "$OUTPUT_DIR/restore-attestation.json.minisig"
 if [[ "${HEAVIX_UPLOAD_RESTORE_ATTESTATION:-0}" == "1" ]]; then
   : "${AWS_ACCESS_KEY_ID:?Use the separate offline-held B2 attestation upload key.}"
