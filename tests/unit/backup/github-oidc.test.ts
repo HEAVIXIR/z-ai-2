@@ -77,7 +77,9 @@ describe("GitHub Actions OIDC export identity", () => {
 
   it("rejects an invalid signature", async () => {
     const { token, fetcher } = await signedToken();
-    const tampered = token.replace(/.$/, token.endsWith("A") ? "B" : "A");
+    const [header, , signature] = token.split(".");
+    const changedPayload = base64Url(new TextEncoder().encode(JSON.stringify({ iss: "https://attacker.invalid" })));
+    const tampered = header + "." + changedPayload + "." + signature;
     await expect(verifyGitHubActionsOidcToken(tampered, policy, fetcher, NOW)).rejects.toThrow("invalid JWT signature");
   });
 });
