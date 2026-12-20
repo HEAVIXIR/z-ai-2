@@ -10,17 +10,8 @@ import path from "node:path";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { APP_PREVIEW_EXPORT_FORMAT, getAppPreviewExportPlan, type AppPreviewExportPlan } from "../../src/lib/backup/app-preview-export-manifest";
 
-type ModelSpec = { delegate: string; fields: readonly string[]; fieldTypes: Record<string, { type: string; isList: boolean; isUpdatedAt?: boolean }> };
 type Row = Record<string, any>;
 const MAX_BYTES = 50 * 1024 * 1024, PAGE_SIZE = 100;
-const MIGRATIONS = new Set([
-  "20261207130000_sell7_dynamic_attributes_listing_link",
-  "20261208190000_monthly_listing_quotas_and_featured_expiry",
-  "20261210120000_add_listing_quota_runtime_schema",
-  "20261210193000_sell7_b2_upload_grants",
-  "20261212120000_add_homepage_layout_settings",
-  "20261212130000_add_private_auction_invitations",
-]);
 const digest = (data: Buffer | string) => createHash("sha256").update(data).digest("hex");
 function canonical(value: any): any {
   if (Array.isArray(value)) return value.map(canonical);
