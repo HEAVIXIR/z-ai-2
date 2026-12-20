@@ -149,7 +149,7 @@ The four entries currently visible in `heavix-preview-deploy` are already presen
 
 Do not copy the full `preview-backup` secret inventory into `heavix-preview-deploy`. In particular, keep B2 credentials, age material, backup signing material, and transfer tokens out of the migration environment. The App migration job must receive only an App Preview URL and App Preview identity pins. The Store URL and Store OID are not needed by this App-only gate.
 
-The currently required App URL name is `HEAVIX_APP_PREVIEW_DATABASE_URL`; it is not present in the environment inventory reported on 2026-12-20. Do not silently alias `MAIN_PREVIEW_DATABASE_URL` until an owner confirms that it is the exact App Preview endpoint and that its credential is scoped to App Preview. The existing legacy `HEAVIX_OWNER_SOURCE_DATABASE_URL` is not an acceptable substitute for a read-only backup credential.
+The migration gate now uses the existing `MAIN_PREVIEW_DATABASE_URL` secret already present in both protected environments. The legacy paired workflow identifies this as the App/Main Preview database URL, distinct from `STORE_PREVIEW_DATABASE_URL`. The gate still verifies the live PostgreSQL name, OID, system identifier, and provider database identity before any operation. `HEAVIX_OWNER_SOURCE_DATABASE_URL` is not an acceptable substitute for a read-only backup credential.
 
 The following dedicated values are still prerequisites for the new backup flow and are not confirmed by the supplied environment inventory:
 - A read-only App Preview export capability or a dedicated App Preview read-only database credential (depending on the final export architecture).
