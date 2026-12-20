@@ -207,6 +207,8 @@ jobs:
       EXPECTED_SHA256: ${{ needs.upload.outputs.sha256 }}
       EXPECTED_BYTES: ${{ needs.upload.outputs.bytes }}
       EXPECTED_MANIFEST_SHA256: ${{ needs.upload.outputs.manifest_sha256 }}
+      EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
+      EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
     steps:
       - name: Install AWS CLI
         run: |
@@ -237,8 +239,8 @@ jobs:
           test "$actual_sha" = "$EXPECTED_SHA256"
           manifest_sha="$(sha256sum "$work/manifest.json" | awk '{print $1}')"
           test "$manifest_sha" = "$EXPECTED_MANIFEST_SHA256"
-          jq -e --arg key "$OBJECT_KEY" --arg sha "$EXPECTED_SHA256" --argjson bytes "$EXPECTED_BYTES" \
-            '.backup.object_key == $key and .backup.sha256 == $sha and .backup.bytes == $bytes and .backup.encrypted == true and .backup.encryption == "age" and .database.role == "app-preview"' \
+          jq -e --arg key "$OBJECT_KEY" --arg sha "$EXPECTED_SHA256" --arg source_sha "$GITHUB_SHA" --arg oid "$EXPECTED_DATABASE_OID" --arg system "$EXPECTED_SYSTEM_IDENTIFIER" --argjson bytes "$EXPECTED_BYTES" \
+            '.source_sha == $source_sha and .database.role == "app-preview" and .database.provider_name == "heavix-app-preview" and .database.database_id == "db_ew8d6duermpt125paxaqorr9" and .database.name == "postgres" and (.database.database_oid | tostring) == $oid and (.database.system_identifier | tostring) == $system and .backup.object_key == $key and .backup.sha256 == $sha and .backup.bytes == $bytes and .backup.encrypted == true and .backup.encryption == "age"' \
             "$work/manifest.json" >/dev/null
           rm -rf "$work"
           echo "PASS: exact App Preview ciphertext and manifest were read back from B2 and SHA-256 verified."
