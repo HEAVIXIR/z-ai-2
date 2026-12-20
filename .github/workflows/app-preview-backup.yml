@@ -135,13 +135,13 @@ jobs:
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/heavix-app-preview-backup"
-          age -r "$AGE_RECIPIENT" -o "$work/app-preview.ndjson.age" "$work/export.ndjson"
-          shred -u "$work/export.ndjson"
           export_manifest="$(head -n1 "$work/export.ndjson")"
           export_footer="$(tail -n1 "$work/export.ndjson")"
           export_created_at="$(jq -er '.created_at' <<< "$export_manifest")"
           export_total_rows="$(jq -er '.total_rows' <<< "$export_footer")"
           export_model_counts="$(jq -c '.model_counts' <<< "$export_footer")"
+          age -r "$AGE_RECIPIENT" -o "$work/app-preview.ndjson.age" "$work/export.ndjson"
+          shred -u "$work/export.ndjson"
           object_key="heavix-migration-backups/app-preview/runs/$GITHUB_RUN_ID/app-preview.ndjson.age"
           bytes="$(stat -c '%s' "$work/app-preview.ndjson.age")"
           sha256="$(sha256sum "$work/app-preview.ndjson.age" | awk '{print $1}')"
