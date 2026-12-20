@@ -29,6 +29,7 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(workflow).toContain("HEAVIX_DB_BACKUPS_B2_READ_KEY_ID");
     expect(workflow).not.toContain("HEAVIX_DB_BACKUPS_B2_KEY_ID");
     expect(workflow).toContain("database_id ==");
+    expect(workflow).toContain(".database.name == $database_name");
     expect(workflow).toContain("restore_target_is_disposable == true");
   });
 
