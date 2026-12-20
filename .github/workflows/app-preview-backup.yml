@@ -121,10 +121,13 @@ jobs:
           test "$run_id" = "$GITHUB_RUN_ID"
           test "$database_oid" = "$EXPECTED_DATABASE_OID"
           test "$system_identifier" = "$EXPECTED_SYSTEM_IDENTIFIER"
-          jq -e --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
-            'select(.type == "manifest" and .source_sha == $sha and .workflow_run_id == $run and .database.role == "app-preview")' \
-            "$work/export.ndjson" >/dev/null
-          jq -e 'select(.type == "complete")' "$work/export.ndjson" >/dev/null
+          export_manifest="$(head -n1 "$work/export.ndjson")"
+          export_footer="$(tail -n1 "$work/export.ndjson")"
+          jq -e --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg oid "$EXPECTED_DATABASE_OID" --arg system "$EXPECTED_SYSTEM_IDENTIFIER" \
+            '.type == "manifest" and .format == "heavix-app-preview-logical/v1" and .source_sha == $sha and .workflow_run_id == $run and .workflow_run_attempt == $attempt and .database.role == "app-preview" and .database.database_name == "postgres" and .database.database_oid == $oid and .database.system_identifier == $system' \
+            <<< "$export_manifest" >/dev/null
+          jq -e '.type == "complete" and (.total_rows | type == "number") and (.model_counts | type == "object")' \
+            <<< "$export_footer" >/dev/null
 
       - name: Encrypt export and create immutable B2 manifest
         id: manifest
@@ -134,21 +137,39 @@ jobs:
           work="$RUNNER_TEMP/heavix-app-preview-backup"
           age -r "$AGE_RECIPIENT" -o "$work/app-preview.ndjson.age" "$work/export.ndjson"
           shred -u "$work/export.ndjson"
+          export_manifest="$(head -n1 "$work/export.ndjson")"
+          export_footer="$(tail -n1 "$work/export.ndjson")"
+          export_created_at="$(jq -er '.created_at' <<< "$export_manifest")"
+          export_total_rows="$(jq -er '.total_rows' <<< "$export_footer")"
+          export_model_counts="$(jq -c '.model_counts' <<< "$export_footer")"
           object_key="heavix-migration-backups/app-preview/runs/$GITHUB_RUN_ID/app-preview.ndjson.age"
           bytes="$(stat -c '%s' "$work/app-preview.ndjson.age")"
           sha256="$(sha256sum "$work/app-preview.ndjson.age" | awk '{print $1}')"
           manifest="$work/manifest.json"
           jq -n \
             --arg source_sha "$GITHUB_SHA" \
+            --arg backup_run_id "$GITHUB_RUN_ID" \
+            --arg workflow_run_attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg export_created_at "$export_created_at" \
             --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --arg database_oid "$EXPECTED_DATABASE_OID" \
             --arg system_identifier "$EXPECTED_SYSTEM_IDENTIFIER" \
             --arg object_key "$object_key" \
             --arg sha256 "$sha256" \
+            --argjson export_total_rows "$export_total_rows" \
+            --argjson export_model_counts "$export_model_counts" \
             --argjson bytes "$bytes" \
             '{
               schema_version: 1,
               source_sha: $source_sha,
+              backup_run_id: $backup_run_id,
+              workflow_run_attempt: $workflow_run_attempt,
+              export: {
+                format: "heavix-app-preview-logical/v1",
+                created_at: $export_created_at,
+                total_rows: $export_total_rows,
+                model_counts: $export_model_counts
+              },
               created_at: $created_at,
               database: {
                 role: "app-preview",
