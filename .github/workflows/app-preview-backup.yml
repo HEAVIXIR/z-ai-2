@@ -1,0 +1,267 @@
+name: HEAVIX App Preview encrypted backup
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heavix-app-preview-encrypted-backup
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Export and upload encrypted App Preview backup
+    if: github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: app-preview-backup
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      object_key: ${{ steps.manifest.outputs.object_key }}
+      sha256: ${{ steps.manifest.outputs.sha256 }}
+      bytes: ${{ steps.manifest.outputs.bytes }}
+      manifest_sha256: ${{ steps.manifest.outputs.manifest_sha256 }}
+    env:
+      EXPORT_URL: ${{ vars.HEAVIX_APP_PREVIEW_EXPORT_URL }}
+      EXPORT_AUDIENCE: ${{ vars.HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE }}
+      AGE_RECIPIENT: ${{ vars.HEAVIX_APP_PREVIEW_AGE_RECIPIENT }}
+      EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
+      EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.HEAVIX_APP_PREVIEW_B2_WRITE_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.HEAVIX_APP_PREVIEW_B2_WRITE_KEY }}
+      AWS_DEFAULT_REGION: us-east-005
+      AWS_EC2_METADATA_DISABLED: "true"
+      B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
+      B2_BUCKET: heavix-db-backups
+    steps:
+      - name: Validate protected configuration and exact run identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = "workflow_dispatch"
+          test "$GITHUB_REF" = "refs/heads/integration/preview-readiness-workerd-2026-11-15"
+          test "$GITHUB_RUN_ATTEMPT" = "1"
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$EXPECTED_DATABASE_OID" =~ ^[0-9]+$ ]]
+          [[ "$EXPECTED_SYSTEM_IDENTIFIER" =~ ^[0-9]+$ ]]
+          [[ "$EXPORT_AUDIENCE" =~ ^[A-Za-z0-9._:-]{1,200}$ ]]
+          [[ "$AGE_RECIPIENT" == age1pq1* ]]
+          [[ "$AWS_ACCESS_KEY_ID" =~ ^[A-Za-z0-9]+$ ]]
+          test -n "$AWS_SECRET_ACCESS_KEY"
+          case "$EXPORT_URL" in
+            https://*/api/internal/backup/app-preview-export) ;;
+            *) echo "Invalid HTTPS App Preview export URL." >&2; exit 1 ;;
+          esac
+
+      - name: Install pinned Age v1.4.0 and AWS CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y awscli curl jq
+          curl --fail --silent --show-error --location \
+            https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz \
+            --output "$RUNNER_TEMP/age-v1.4.0-linux-amd64.tar.gz"
+          echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  $RUNNER_TEMP/age-v1.4.0-linux-amd64.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/age-v1.4.0-linux-amd64.tar.gz" -C "$RUNNER_TEMP"
+          sudo install -m 0755 "$RUNNER_TEMP/age/age" /usr/local/bin/age
+          sudo install -m 0755 "$RUNNER_TEMP/age/age-keygen" /usr/local/bin/age-keygen
+          test "$(age --version)" = "v1.4.0"
+          test "$(aws --version 2>&1 | cut -d' ' -f1)" = "aws-cli/2"
+
+      - name: PQ Age disposable encryption self-test
+        shell: bash
+        run: |
+          set -euo pipefail
+          testdir="$RUNNER_TEMP/heavix-age-self-test"
+          mkdir -m 700 "$testdir"
+          trap 'rm -rf "$testdir"' EXIT
+          age-keygen -o "$testdir/test.agekey" 2>/dev/null
+          test_recipient="$(age-keygen -y "$testdir/test.agekey")"
+          [[ "$test_recipient" == age1pq1* ]]
+          printf 'HEAVIX Age PQ self-test\n' > "$testdir/plain"
+          age -r "$test_recipient" -o "$testdir/cipher" "$testdir/plain"
+          age -d -i "$testdir/test.agekey" -o "$testdir/restored" "$testdir/cipher"
+          cmp "$testdir/plain" "$testdir/restored"
+
+      - name: Request short-lived GitHub OIDC token and export App Preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/heavix-app-preview-backup"
+          mkdir -m 700 "$work"
+          audience_encoded="$(python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["EXPORT_AUDIENCE"], safe=""))')"
+          oidc_response="$(curl --fail --silent --show-error \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${audience_encoded}")"
+          oidc_token="$(jq -er '.value | strings | select(length > 100)' <<< "$oidc_response")"
+          unset oidc_response
+          curl --fail --silent --show-error --proto '=https' --tlsv1.2 \
+            --connect-timeout 15 --max-time 240 --max-redirs 0 \
+            --request POST \
+            --dump-header "$work/response.headers" \
+            --output "$work/export.ndjson" \
+            -H "Authorization: Bearer $oidc_token" \
+            -H "Accept: application/x-ndjson" \
+            "$EXPORT_URL"
+          unset oidc_token
+          test -s "$work/export.ndjson"
+          format="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-export-format:" {print $2}' | tail -n1)"
+          source_sha="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-source-sha:" {print $2}' | tail -n1)"
+          run_id="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-backup-run-id:" {print $2}' | tail -n1)"
+          database_oid="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-database-oid:" {print $2}' | tail -n1)"
+          system_identifier="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-system-identifier:" {print $2}' | tail -n1)"
+          test "$format" = "heavix-app-preview-logical/v1"
+          test "$source_sha" = "$GITHUB_SHA"
+          test "$run_id" = "$GITHUB_RUN_ID"
+          test "$database_oid" = "$EXPECTED_DATABASE_OID"
+          test "$system_identifier" = "$EXPECTED_SYSTEM_IDENTIFIER"
+          export_manifest="$(head -n1 "$work/export.ndjson")"
+          export_footer="$(tail -n1 "$work/export.ndjson")"
+          jq -e --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg oid "$EXPECTED_DATABASE_OID" --arg system "$EXPECTED_SYSTEM_IDENTIFIER" \
+            '.type == "manifest" and .format == "heavix-app-preview-logical/v1" and .source_sha == $sha and .workflow_run_id == $run and .workflow_run_attempt == $attempt and .database.role == "app-preview" and .database.database_name == "postgres" and .database.database_oid == $oid and .database.system_identifier == $system' \
+            <<< "$export_manifest" >/dev/null
+          jq -e '.type == "complete" and (.total_rows | type == "number") and (.model_counts | type == "object")' \
+            <<< "$export_footer" >/dev/null
+
+      - name: Encrypt export and create immutable B2 manifest
+        id: manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/heavix-app-preview-backup"
+          export_manifest="$(head -n1 "$work/export.ndjson")"
+          export_footer="$(tail -n1 "$work/export.ndjson")"
+          export_created_at="$(jq -er '.created_at' <<< "$export_manifest")"
+          export_total_rows="$(jq -er '.total_rows' <<< "$export_footer")"
+          export_model_counts="$(jq -c '.model_counts' <<< "$export_footer")"
+          age -r "$AGE_RECIPIENT" -o "$work/app-preview.ndjson.age" "$work/export.ndjson"
+          shred -u "$work/export.ndjson"
+          object_key="heavix-migration-backups/app-preview/runs/$GITHUB_RUN_ID/app-preview.ndjson.age"
+          bytes="$(stat -c '%s' "$work/app-preview.ndjson.age")"
+          sha256="$(sha256sum "$work/app-preview.ndjson.age" | awk '{print $1}')"
+          manifest="$work/manifest.json"
+          jq -n \
+            --arg source_sha "$GITHUB_SHA" \
+            --arg backup_run_id "$GITHUB_RUN_ID" \
+            --arg workflow_run_attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg export_created_at "$export_created_at" \
+            --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg database_oid "$EXPECTED_DATABASE_OID" \
+            --arg system_identifier "$EXPECTED_SYSTEM_IDENTIFIER" \
+            --arg object_key "$object_key" \
+            --arg sha256 "$sha256" \
+            --argjson export_total_rows "$export_total_rows" \
+            --argjson export_model_counts "$export_model_counts" \
+            --argjson bytes "$bytes" \
+            '{
+              schema_version: 1,
+              source_sha: $source_sha,
+              backup_run_id: $backup_run_id,
+              workflow_run_attempt: $workflow_run_attempt,
+              export: {
+                format: "heavix-app-preview-logical/v1",
+                created_at: $export_created_at,
+                total_rows: $export_total_rows,
+                model_counts: $export_model_counts
+              },
+              created_at: $created_at,
+              database: {
+                role: "app-preview",
+                provider_name: "heavix-app-preview",
+                database_id: "db_ew8d6duermpt125paxaqorr9",
+                name: "postgres",
+                database_oid: $database_oid,
+                system_identifier: $system_identifier
+              },
+              backup: {
+                provider: "backblaze-b2",
+                encrypted: true,
+                encryption: "age",
+                object_key: $object_key,
+                sha256: $sha256,
+                bytes: $bytes
+              }
+            }' > "$manifest"
+          manifest_sha256="$(sha256sum "$manifest" | awk '{print $1}')"
+          echo "object_key=$object_key" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+          echo "bytes=$bytes" >> "$GITHUB_OUTPUT"
+          echo "manifest_sha256=$manifest_sha256" >> "$GITHUB_OUTPUT"
+
+      - name: Upload immutable ciphertext and manifest to B2
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/heavix-app-preview-backup"
+          prefix="heavix-migration-backups/app-preview/runs/$GITHUB_RUN_ID"
+          aws --endpoint-url "$B2_ENDPOINT" s3api put-object \
+            --bucket "$B2_BUCKET" --key "$prefix/app-preview.ndjson.age" \
+            --body "$work/app-preview.ndjson.age" >/dev/null
+          aws --endpoint-url "$B2_ENDPOINT" s3api put-object \
+            --bucket "$B2_BUCKET" --key "$prefix/manifest.json" \
+            --body "$work/manifest.json" --content-type application/json >/dev/null
+          rm -rf "$work"
+
+  verify:
+    name: Verify B2 ciphertext read-back
+    needs: upload
+    if: github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: app-preview-backup-readback
+    permissions:
+      contents: read
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.HEAVIX_APP_PREVIEW_B2_READ_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.HEAVIX_APP_PREVIEW_B2_READ_KEY }}
+      AWS_DEFAULT_REGION: us-east-005
+      AWS_EC2_METADATA_DISABLED: "true"
+      B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
+      B2_BUCKET: heavix-db-backups
+      OBJECT_KEY: ${{ needs.upload.outputs.object_key }}
+      EXPECTED_SHA256: ${{ needs.upload.outputs.sha256 }}
+      EXPECTED_BYTES: ${{ needs.upload.outputs.bytes }}
+      EXPECTED_MANIFEST_SHA256: ${{ needs.upload.outputs.manifest_sha256 }}
+      EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
+      EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
+    steps:
+      - name: Install AWS CLI
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y awscli
+
+      - name: Verify exact B2 manifest and ciphertext read-back
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$OBJECT_KEY" == "heavix-migration-backups/app-preview/runs/$GITHUB_RUN_ID/"* ]]
+          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$EXPECTED_MANIFEST_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$EXPECTED_BYTES" =~ ^[0-9]+$ ]] && test "$EXPECTED_BYTES" -gt 0
+          work="$RUNNER_TEMP/heavix-app-preview-readback"
+          mkdir -m 700 "$work"
+          prefix="heavix-migration-backups/app-preview/runs/$GITHUB_RUN_ID"
+          aws --endpoint-url "$B2_ENDPOINT" s3api get-object \
+            --bucket "$B2_BUCKET" --key "$prefix/manifest.json" "$work/manifest.json" >/dev/null
+          aws --endpoint-url "$B2_ENDPOINT" s3api head-object \
+            --bucket "$B2_BUCKET" --key "$OBJECT_KEY" > "$work/head.json"
+          remote_bytes="$(jq -r '.ContentLength' "$work/head.json")"
+          test "$remote_bytes" = "$EXPECTED_BYTES"
+          aws --endpoint-url "$B2_ENDPOINT" s3api get-object \
+            --bucket "$B2_BUCKET" --key "$OBJECT_KEY" "$work/ciphertext.age" >/dev/null
+          actual_sha="$(sha256sum "$work/ciphertext.age" | awk '{print $1}')"
+          test "$actual_sha" = "$EXPECTED_SHA256"
+          manifest_sha="$(sha256sum "$work/manifest.json" | awk '{print $1}')"
+          test "$manifest_sha" = "$EXPECTED_MANIFEST_SHA256"
+          jq -e --arg key "$OBJECT_KEY" --arg sha "$EXPECTED_SHA256" --arg source_sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg oid "$EXPECTED_DATABASE_OID" --arg system "$EXPECTED_SYSTEM_IDENTIFIER" --argjson bytes "$EXPECTED_BYTES" \
+            '.source_sha == $source_sha and .backup_run_id == $run and .workflow_run_attempt == "1" and .export.format == "heavix-app-preview-logical/v1" and (.export.total_rows | type == "number") and (.export.model_counts | type == "object") and .database.role == "app-preview" and .database.provider_name == "heavix-app-preview" and .database.database_id == "db_ew8d6duermpt125paxaqorr9" and .database.name == "postgres" and (.database.database_oid | tostring) == $oid and (.database.system_identifier | tostring) == $system and .backup.object_key == $key and .backup.sha256 == $sha and .backup.bytes == $bytes and .backup.encrypted == true and .backup.encryption == "age"' \
+            "$work/manifest.json" >/dev/null
+          rm -rf "$work"
+          echo "PASS: exact App Preview ciphertext and manifest were read back from B2 and SHA-256 verified."
