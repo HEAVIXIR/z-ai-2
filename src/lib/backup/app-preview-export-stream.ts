@@ -17,7 +17,9 @@ type ExportDelegate = {
     where?: { id: { gt: string } };
   }): Promise<Array<Record<string, unknown>>>;
 };
-type ExportTransaction = Record<string, unknown>;
+type ExportTransaction = Record<string, unknown> & {
+  $executeRaw(query: TemplateStringsArray, ...values: unknown[]): Promise<number>;
+};
 type ExportDatabase = {
   $transaction<T>(
     callback: (transaction: ExportTransaction) => Promise<T>,
@@ -177,6 +179,9 @@ export function createAppPreviewExportStream(
           });
 
           await database.$transaction(async (transaction) => {
+            // Enforce PostgreSQL read-only mode at the transaction level in
+            // addition to the findMany-only Prisma facade.
+            await transaction.$executeRaw`SET TRANSACTION READ ONLY`;
             const readOnly = createFindManyOnlyFacade(transaction);
             for (const model of APP_PREVIEW_EXPORT_IMPORT_ORDER) {
               const spec = APP_PREVIEW_EXPORT_MANIFEST[model];
