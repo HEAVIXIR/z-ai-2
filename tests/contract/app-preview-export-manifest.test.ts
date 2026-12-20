@@ -50,7 +50,7 @@ function parseAppSchema(source: string): Map<string, SchemaModel> {
           type: fieldType,
           isList: Boolean(listMarker),
           isRequired: !optionalMarker,
-          isUpdatedAt: /@updatedAt\\b/.test(attrs),
+          isUpdatedAt: /@updatedAt\b/.test(attrs),
         };
         if (/@id\b/.test(attrs)) primaryKey.push(fieldName);
       }
