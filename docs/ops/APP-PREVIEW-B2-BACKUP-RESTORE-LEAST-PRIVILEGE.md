@@ -335,3 +335,16 @@ The signed outer manifest records both `backup_run_id` and `workflow_run_id`; th
 - No `workflow_dispatch`, live Preview export, B2 write/read-back, offline decrypt/restore, or signed restore attestation has been performed. The protected Worker identity pin, GitHub environments/secrets, and B2 retention/versioning controls remain owner-verification gates. No migration, seed, Store DB, Worker enablement/deployment, or Production operation is authorized by this snapshot.
 
 **Completion rule:** do not mark Backup/Restore complete until the same real run-scoped ciphertext and manifest are fetched from B2 using the separate read credential, verified with a fresh Sigstore trusted root, restored offline into disposable PostgreSQL 17, fully reconciled, and signed with the offline minisign key. Record the exact workflow run, object key, SHA-256 values, restore target proof, and attestation verification.
+
+## Cloudflare Worker binding audit — 2026-12-21 (read-only)
+
+The deployed Worker script heavix-preview was inspected through the Cloudflare API without changing settings or reading secret values. The observed binding inventory is:
+
+- HEAVIX_BACKUP_EXECUTION_ENABLED is present and explicitly false (keep disabled).
+- HEAVIX_APP_PREVIEW_EXPORT_ENABLED is absent.
+- HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER is absent.
+- HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE and HEAVIX_APP_PREVIEW_EXPORT_URL are absent from the relevant plain-text bindings.
+- Secret binding names include HEAVIX_APP_PREVIEW_DATABASE_OID, but do not include the dedicated HEAVIX_APP_PREVIEW_B2_WRITE_KEY_ID, HEAVIX_APP_PREVIEW_B2_WRITE_KEY, HEAVIX_APP_PREVIEW_B2_READ_KEY_ID, or HEAVIX_APP_PREVIEW_B2_READ_KEY.
+- Generic legacy B2_KEY_ID and B2_APPLICATION_KEY bindings exist. They are not substitutes and must not be used by the App-only backup workflow.
+
+This confirms the live Worker is fail-closed and not provisioned for App Preview export. Do not enable either flag, repurpose generic B2 credentials, or infer the system identifier. Owner-side provisioning must use the dedicated protected values and independently verify the system identifier against authoritative App Preview provider metadata. No secret values were read or exposed, and no Cloudflare mutation was made.
