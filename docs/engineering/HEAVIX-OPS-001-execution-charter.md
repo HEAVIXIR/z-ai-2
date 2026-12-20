@@ -2631,3 +2631,13 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 - کد workflow وجود این نام‌ها را ثابت می‌کند، نه provision شدن آن‌ها در GitHub. فهرست environment variables و وضعیت secretها باید جداگانه با API/تنظیمات GitHub بررسی شود. تا آن زمان هیچ dispatch انجام نشود.
 - bindingهای عمومی legacy B2 در Worker مربوط به رسانه/کارکرد موجودند و جایگزین کلیدهای اختصاصی GitHub Environment نیستند. هیچ‌یک از آن‌ها برای backup اختصاصی دوباره استفاده نمی‌شود.
 - این اصلاحیه، ادعای قبلی دربارهٔ «نبودن B2 write/read binding در Worker» و «نبودن EXPORT_URL در Worker» را پس می‌گیرد. R2 همچنان خارج از معماری است.
+
+
+### 16.20 ممیزی پایان Workflowها و وضعیت دقیق دو عملیات — 2026-12-21
+
+- PR #755 اکنون head برابر `ef58760c5d59149100ac112f0d19cedfaa54e8be` و base برابر `integration/preview-readiness-workerd-2026-11-15` است؛ مقایسه 105 commit ahead / 0 behind را نشان می‌دهد. PR باز، merge نشده و از دید GitHub mergeable=true است؛ این وضعیت جایگزین review/approval یا تصمیم ادغام نیست.
+- Operation 1: push CI شماره `50681935309` و PR CI شماره `50681981072` روی head دقیق هر دو SUCCESS شدند. verify، phase-tests، audit-transaction، tls-proof، docker-build-proof، Workerd runtime smoke و Cloudflare compatibility موفق‌اند. دو job مربوط به Preview read-only paired migration diagnostics و Legacy archive inventory هر دو SKIPPED هستند و PASS محسوب نمی‌شوند.
+- Operation 2: B2 Archive validation run `50681939713` فقط job اعتبارسنجی YAML/Bash، تست رمزنگاری Age، tamper rejection و manifest/checksum مصنوعی را PASS کرد. دو job Preview identity/archive readiness و Verify/archive databases هر دو SKIPPED شدند. Workflow اختصاصی `.github/workflows/app-preview-backup.yml` از نوع workflow_dispatch است و برای head فعلی هیچ اجرای آن مشاهده نشد؛ بنابراین backup واقعی، B2 read-back، offline PostgreSQL 17 restore و restore attestation انجام/اثبات نشده‌اند.
+- موانع باقیمانده: provisioning و بررسی مستقل GitHub Environments `app-preview-backup` و `app-preview-backup-readback`؛ مقادیر export URL/audience و Age PQ recipient؛ secretهای اختصاصی B2 write/read؛ تطبیق OID و system identifier با metadata مرجع App Preview؛ بررسی retention/versioning در B2. Worker همچنان fail-closed است و `HEAVIX_BACKUP_EXECUTION_ENABLED=false` باقی می‌ماند. هیچ secret value خوانده یا تغییر داده نشد.
+- برآورد زمان مشروط: پس از آماده و تأیید شدن تمام پیش‌نیازها و صدور مجوز dispatch، 1–2 ساعت برای export، upload و read-back واقعی؛ سپس 2–4 ساعت برای Restore آفلاین، reconciliation و attestation. این تخمین زمان اجراست و تا رفع پیش‌نیازها تاریخ پایان قطعی وجود ندارد.
+- هیچ merge، dispatch، Worker mutation/deploy، secret mutation، migration، seed، Store DB یا Production operation انجام نشد. Backblaze B2 تنها archive target است؛ R2 خارج از دامنه است.
