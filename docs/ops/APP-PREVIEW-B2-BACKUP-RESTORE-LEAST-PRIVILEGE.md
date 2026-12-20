@@ -186,3 +186,14 @@ A successful SQL command is not sufficient evidence of success; exact ledger, ch
 ## 9. Review and authorization semantics
 
 The typed `owner_authorization` and `confirmation` workflow inputs are request-shape checks, not authorization. The authoritative controls are the protected environment reviewers and their recorded approvals. A technical review by the PR author is not an independent review; the requested human review must be submitted by a different authorized account before any migration dispatch.
+
+
+## 10. Database identity naming — verified 2026-12-20
+
+Do not conflate the Prisma resource/project name with PostgreSQL's `current_database()` value. The Prisma workspace lists provider resource `heavix-app-preview` with database ID `db_ew8d6duermpt125paxaqorr9`, but a fresh SELECT-only identity query through the database connector returned PostgreSQL database name `postgres`, database OID `5`, and system identifier `7701427422680793119`. The connected role was `prisma_application`; the connector session reported both `transaction_read_only` and `default_transaction_read_only` as `off`. No write statement was issued.
+
+Accordingly, the Migration Gate must bind both identities separately:
+- Provider resource: `heavix-app-preview` and exact provider database ID `db_ew8d6duermpt125paxaqorr9`.
+- PostgreSQL identity: `current_database() = postgres`, OID `5`, plus the independently verified system identifier pin.
+
+The workflow manifest contract uses `database.provider_name = heavix-app-preview` and `database.name = postgres`. Never treat the provider display name as PostgreSQL's internal database name. Before any migration, independently compare the live OID and system identifier with protected environment values and verify the actual connection URL resolves to the same provider resource. The direct SQL connector is not assumed to be read-only merely because the query itself is SELECT-only.
