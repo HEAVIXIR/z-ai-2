@@ -285,6 +285,7 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 | 3.1 | 2026-12-20 | تکمیل اصلاحات PR #755، export plan مرحله‌ای مطابق migration، replay guard اتمیک، pin هویت خارج از باند، B2 prefix-scoped read-back و Restore آفلاین با migration history دقیق؛ CI و اجرای واقعی backup/restore همچنان دروازهٔ باز دارند |
 | 3.2 | 2026-12-20 | تقویت replay guard: یکتایی بر مبنای issuer/repository/workflow/run_id/run_attempt/source SHA، جلوگیری از درخواست مجدد با jti جدید در همان run attempt و نگهداری صرفاً digest مربوط به jti برای audit |
 | 3.3 | 2026-12-20 | تکمیل provenance با source-ref/source-digest و repository ID، اتصال exact B2 object به backup/workflow run، الزام PostgreSQL 17 در Restore آفلاین و ثبت وضعیت CI و محدودیت‌های واقعی B2 |
+| 3.4 | 2026-12-21 | ثبت CI کامل موفق روی head جاری PR #755، وضعیت واقعی review/B2 validation، و تفکیک روشن کد/تست از Backup و Restore عملیاتی؛ ثبت دروازه‌های مالک برای protected config، B2 read-back و Restore مستقل |
 
 **قاعدهٔ نهایی:** هر بار ادامهٔ HEAVIX، ابتدا HEAVIX-OPS-001 و آخرین commit Integration خوانده شود. تصمیم جدید باید در همین سند ثبت شود؛ بازگشت به شاخهٔ قدیمی بدون دلیل مستند ممنوع است.
 
@@ -2553,3 +2554,25 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 3. تطبیق system-identifier pin با metadata مرجع App Preview و بررسی protected variables/secrets هنوز باید توسط مالک انجام شود.
 4. B2 Object Lock، retention lock و bucket versioning هنوز بررسی/اثبات نشده‌اند؛ بنابراین فقط از run-scoped object naming صحبت می‌شود و ادعای WORM یا storage-immutability مجاز نیست.
 5. هیچ backup dispatch، B2 upload، secret/variable mutation، Worker enablement/deploy، migration، seed، Store DB یا Production operation انجام نشده است.
+
+
+### 16.14 وضعیت قطعی PR #755 و شواهد عملیاتی Backup/Restore — 2026-12-21
+
+#### PR #755
+- شاخهٔ PR: `feature/app-preview-export-endpoint-final-2026-12-20`؛ head در زمان این ثبت: `6ace18ee8eee90747c5175c22292bc33354e74ec`.
+- Integration: `5e86956a8629fc2794f5fdb65ad17282d40352db`؛ مقایسه: 83 commit ahead / 0 behind؛ GitHub `mergeable=true`.
+- CI دقیق head در Run `50676204216` با نتیجهٔ overall `success`: `verify`، `docker-build-proof`، `phase-tests`، `audit-transaction`، `tls-proof`، `Workerd runtime smoke (no database)` و `Cloudflare compatibility (report-only)` موفق‌اند. `Preview read-only paired migration diagnostics` و `Legacy archive inventory` همچنان `SKIPPED` هستند و PASS محسوب نمی‌شوند.
+- ممیزی GitHub PR در این snapshot هیچ inline review thread و هیچ review submission ثبت‌شده‌ای برنگرداند. mergeable بودن معادل approval امنیتی یا مجوز Merge نیست. PR باز و ادغام‌نشده باقی می‌ماند.
+
+#### Backup/Restore
+- B2 Archive Run `50676075253` فقط YAML/Bash، تست رمزنگاری/رد tamper با Age و تست synthetic manifest/checksum را PASS کرد. jobهای Preview identity/archive readiness و actual archive به‌صورت `SKIPPED` بودند؛ این Run Backup زنده یا B2 read-back واقعی را اثبات نمی‌کند.
+- کد App-only workflow، Age v1.4.0 PQ، Sigstore provenance برای ciphertext و manifest، B2 write/read جدا، run binding، Restore آفلاین بدون network fetch، PostgreSQL 17 disposable و minisign attestation در PR پیاده‌سازی و با CI پوشش داده شده‌اند.
+- با این حال هیچ `workflow_dispatch`، live Preview export، B2 upload/read-back، decrypt/restore مستقل یا restore attestation واقعی انجام نشده است. بنابراین وضعیت این بخش «پیاده‌سازی و CI موفق؛ عملیات مستقل اثبات‌نشده» است، نه تکمیل نهایی.
+- Gateهای مالک: (۱) تطبیق protected system-identifier pin با metadata معتبر App Preview؛ (۲) بررسی/provision کردن environment approvals و secrets بدون افشای مقادیر؛ (۳) بررسی B2 bucket versioning/Object Lock/retention؛ (۴) مجوز و اجرای یک backup migration-bound بدون اجرای Migration Gate؛ (۵) دانلود مستقل همان object، provenance verification با trusted root تازه، Restore آفلاین PostgreSQL 17 و امضای minisign.
+- برای اجرای backup باید migration و operation دقیق از وضعیت معتبر App Preview تعیین شوند؛ از روی حدس انتخاب نمی‌شوند. `APPLY_ONE_PENDING` در این workflow فقط label مرحلهٔ snapshot است و نباید با اجرای migration اشتباه شود؛ اجرای واقعی Migration Gate یک عملیات جدا و خارج از این درخواست است.
+
+#### محدودیت و ممنوعیت
+- اجرای workflow دستی باید در GitHub Actions و از شاخهٔ canonical Integration با تأیید environmentهای محافظت‌شده انجام شود. تا فراهم شدن مسیر مجاز اجرا و تأییدهای لازم، هیچ مسیر جایگزین برای دور زدن approval استفاده نمی‌شود.
+- هیچ Merge، Worker enablement/deploy، secret/binding mutation، migration، seed، Store DB یا Production operation انجام نشده است.
+
+**قاعدهٔ خاتمه:** این دو اولویت فقط با CI موفق روی head نهایی، review امنیتی مستقل، backup واقعی و B2 read-back واقعی، Restore آفلاین از همان ciphertext با تمام کنترل‌ها، و attestation قابل‌تأیید کامل می‌شوند. CI سبز و `mergeable=true` به‌تنهایی کافی نیستند.
