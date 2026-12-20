@@ -2379,3 +2379,39 @@ The two diagnostic jobs remained `skipped` in both runs:
 These skipped jobs are still unverified. The GitHub connector available for this execution can inspect and rerun jobs but does not expose a workflow-dispatch action; no claim is made that either skipped diagnostic was run.
 
 PR #744 remains Draft/open and unmerged. Green CI resolves the two stale contract assertions only; it does not remove the App-only export/backup, independent offline restore, inventory approval, or diagnostic gates. No live Preview/Production database operation, migration, seed, secret change, deployment, or Main update occurred.
+
+## §14.12 — App + Store logical-export schema inventory — 2026-12-20
+
+The next ordered engineering step is now documented in `docs/ops/APP-STORE-LOGICAL-EXPORT-INVENTORY.md`. It inventories the canonical Integration Prisma schemas at the recorded blob SHAs: App `prisma/schema.prisma` (132 models) and Store `prisma/store/schema.prisma` (34 models), using the observed Prisma Client/toolchain version 6.19.3.
+
+This is a schema-only inventory and name-based sensitivity triage, not an approved export manifest. It records scalar/enum fields, relation fields and candidate credential/payment/PII/free-text fields. The initial proposed whole-model exclusions are App `Session`, `AdminSession`, `VerificationCode`, and arbitrary key/value `Setting`; these remain review proposals, not runtime behavior. The existing disposable CI proof still covers only App `Brand` and Store `CarModel`.
+
+No Preview or Production rows were read. No DB connection, B2 upload, export, migration, seed, secret change, Worker deployment, or Production action occurred. The App-only archive workflow remains blocked. The next step is semantic review of every model/field, then a static allowlist and schema-drift contract before expanding the disposable-fixture proof.
+
+
+### Inventory contract validation — 2026-12-20
+
+PR #749 adds `tests/contract/app-store-logical-export-inventory.test.ts`. It parses both Prisma schema files and asserts exact model and field-set equality with the inventory: 132/132 App models and 34/34 Store models, with no missing, extra, or duplicate field names. A connector-side structural comparison of the same source files and inventory also returned zero model or field mismatches. The test is committed for CI execution; it is not claimed green until an exact-head Actions run executes it.
+
+The sensitivity triage was refined from substring matching to explicit field-name lists to avoid false positives such as UI `visibleOnCard`, responsive `...Mobile`, metrics `tokensUsed`/ `maxOutputTokens`, and foreign-key `sessionId`. Payment references and shipment/referral identifiers are now separately flagged for review. The inventory remains provisional and is not an export allowlist.
+
+
+### Relational restore feasibility — 2026-12-20
+
+A schema-only dependency pass recorded in the inventory found 156 explicit App foreign-key relations and 34 Store relations, with no cross-model dependency cycles. All models have a single `id` primary key except the proposed-excluded App `Setting` model, which uses `key`. Three self-references need a two-pass restore: App `Brand.parentBrandId`, App `Category.parentId`, and Store `Category.parentId`. This makes a deterministic topological importer plausible, but it is not restore evidence; disposable PostgreSQL 17 tests must prove import ordering, second-pass parent restoration, and complete constraint/orphan checks.
+
+
+
+## §14.18 — Root cause of failed gate runs #50634364614 and #50634368062
+
+Both failed runs were on PR #744 branch `fix/app-preview-migration-gate-v2-2026-12-20`, exact head `19a109f94634b0e75b24376aef71f7d5b656135b`:
+- [#50634364614](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50634364614) — push, failed.
+- [#50634368062](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50634368062) — pull_request, failed.
+
+Both failures were the same **contract-test label mismatch**, not a failed backup, database query, migration, B2 transfer, or restore. The test expected the obsolete job label `Verify fresh encrypted App-only B2 backup and independent restore`; the workflow actually declared `Verify fresh encrypted App-only B2 backup and offline restore attestation`. The stale assertion was corrected in PR #744 head commit `1f264698751453f09548f967ac0f874cd985c24a`.
+
+The exact-head reruns then passed:
+- [#50636276192](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50636276192) — push, SUCCESS; 313 test files / 3,450 tests passed.
+- [#50636284356](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50636284356) — pull_request, SUCCESS; 314 test files / 3,453 tests passed.
+
+PR #744 remains Draft/open and unmerged because the broader offline restore and backup hard gates are not yet complete. The test-only mismatch is resolved on its PR head; no live Preview/Production database, B2 object, migration, seed, secret, or deployment was changed by these runs.
