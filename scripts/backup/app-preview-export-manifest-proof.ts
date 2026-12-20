@@ -632,7 +632,7 @@ async function main(): Promise<void> {
 
 main().catch((error) => {
   const errorName = error && typeof error === "object" && "name" in error ? String((error as Error).name) : "unknown error";
-  const firstLine = error instanceof Error ? error.message.split("\\n")[0].slice(0, 240) : "no safe error detail";
+  const firstLine = error instanceof Error ? error.message.split("\n")[0].slice(0, 240) : "no safe error detail";
   console.error("FAIL: App Preview export manifest disposable-fixture proof at " + currentStage + " (" + errorName + "): " + firstLine);
   process.exitCode = 1;
 });
