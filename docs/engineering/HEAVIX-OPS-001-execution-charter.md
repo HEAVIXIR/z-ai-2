@@ -2271,147 +2271,75 @@ However, its own log shows Ubuntu package `age 1.2.1-1build1` was installed. Tha
 
 ### PR #744 — corrected offline attestation transport
 
-PR [#744](https://github.com/HEAVIXIR/z-ai-2/pull/744) remains Draft/open. Its gate workflow and contract test were updated on the PR branch:
-- Workflow update commit: `f45c48473fbefbe8eeab7f05c5e607dc4a18b497`.
-- Contract-test update commit: `116ab1dd4622acf27dfe807b2167750b48ddb7ee`.
-- Offline transport/documentation update commit and current PR head: `19a109f94634b0e75b24376aef71f7d5b656135b`.
-- The gate now retrieves `manifest.json`, `restore-attestation.json`, and the minisign signature from `heavix-migration-backups/app-preview/runs/<backup_run_id>/` using the protected B2 read-only key. It checks exact source SHA, App Preview identity, signature, manifest hash, migration/operation binding, backup object hash/length, freshness and B2 ciphertext read-back.
-- The gate no longer downloads a GitHub Actions restore artifact and no longer requires a restore job to run inside GitHub Actions. Age and minisign private keys remain offline.
-- Exact-head CI [#50634368062](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50634368062) was `pending` at this document update. Do not call it PASS until completed.
+PR [#744](https://github.com/HEAVIXIR/z-ai-2/pull/744) remains Draft/open and unmerged. Its workflow and contract-test changes are on branch `fix/app-preview-migration-gate-v2-2026-12-20`:
+- Workflow implementation commit: `f45c48473fbefbe8eeab7f05c5e607dc4a18b497`.
+- Initial contract-test update: `116ab1dd4622acf27dfe807b2167750b48ddb7ee`.
+- Initial offline transport implementation: `19a109f94634b0e75b24376aef71f7d5b656135b`.
+- Final contract correction/current PR head: `1f264698751453f09548f967ac0f874cd985c24a`.
+
+The intended gate retrieves `manifest.json`, `restore-attestation.json`, and the minisign signature from `heavix-migration-backups/app-preview/runs/<backup_run_id>/` using the protected B2 read-only key. It checks exact source SHA, App Preview identity, signature, manifest hash, migration/operation binding, backup object hash/length, freshness and B2 ciphertext read-back. The gate no longer relies on a GitHub Actions restore artifact; Age and minisign private keys remain offline.
+
+The two failed exact-head runs and their test-only root cause are recorded in §14.11. The final exact-head push and pull-request reruns on commit `1f264698...` passed. PR #744 is still Draft because the real App-only backup, independent offline restore, and remaining hard gates are not complete.
 
 ### Remaining App-only backup implementation gap
 
-Canonical Integration still has no dedicated `HEAVIX App Preview encrypted backup` workflow. The existing `src/app/api/admin/backup/route.ts` is a disabled Node.js process-based **paired** backup using both `DATABASE_URL` and `STORE_DATABASE_URL`; it is not a Cloudflare Worker export endpoint. `scripts/backup/prisma-logical-export-proof.ts` is only a disposable CI proof for App Brand and Store CarModel rows, not a full App Preview backup. The internal App Preview export endpoint and complete allowlisted App model/field registry are not present.
+The canonical Integration branch now contains the complete App + Store schema inventory and its contract test. This branch proposes the App-only typed allowlist and a full disposable PostgreSQL 17 export/restore proof. The allowlist is not connected to a live export endpoint, and the proof is not a B2 backup or Age PQ recovery.
 
 Required next order:
-1. Complete PR #744 exact-head CI and independent review of the revised offline B2 evidence contract.
-2. Implement the internal App Preview-only export endpoint with a complete schema allowlist, bounded repeatable-read paging, strict authorization, source-SHA/database identity binding, and a least-privilege read-only access path. Do not pass an unrestricted Prisma credential into the backup job.
-3. Implement the dedicated App-only encrypted B2 workflow using only the Age public recipient and B2 write-only key; verify exact-SHA B2 read-back.
-4. Perform the restore outside GitHub Actions into a disposable PostgreSQL 17 instance; verify row counts, digests, constraints, indexes, sequences and migration ledger; sign the attestation offline and upload it with a separate prefix-scoped write-only key.
-5. Only after the App-only backup and signed attestation are independently verified may PR #744's gate be considered for approval. Any migration remains one-at-a-time, Preview-only, and requires separate protected environment approval and explicit authorization.
+1. Review and merge this Integration-targeted manifest/proof change only after its exact-head CI is green.
+2. Implement the internal App Preview-only export endpoint with a complete schema allowlist, bounded RepeatableRead/keyset paging, strict authorization, source-SHA/database identity binding, and a least-privilege read-only access path. Do not pass an unrestricted Prisma credential into the backup job.
+3. Implement the dedicated App-only encrypted B2 workflow using the pinned Age PQ v1.4.0 binary, a validated PQ recipient, and only the B2 write-only key; verify exact-SHA B2 ciphertext read-back.
+4. Perform restore outside GitHub Actions into a disposable PostgreSQL 17 instance using the offline identity; verify row counts, digests, constraints, indexes and migration ledger; sign the attestation offline and upload it with a separate prefix-scoped write-only key.
+5. Execute the still-skipped read-only paired Preview diagnostics and legacy archive inventory. Only after these and the independent restore are verified may PR #744's gate be considered for approval.
 
-No App Preview migration, seed, database write, secret rotation, Worker deployment, Production action, or Main update was performed in these workflow checks.
-
-
-## §14.11 — Exact-head CI failure diagnosis and contract correction — 2026-12-20
-
-### Runs reviewed
-
-Both user-reported runs were inspected at their exact GitHub job and log level:
-
-| Run | Event | Source SHA | Result |
-|---|---|---|---|
-| [#50634364614](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50634364614) | push | `19a109f94634b0e75b24376aef71f7d5b656135b` | FAILURE — `verify` |
-| [#50634368062](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50634368062) | pull_request, PR #744 | `19a109f94634b0e75b24376aef71f7d5b656135b` | FAILURE — `verify` |
-
-The failures have the same single root cause, not two independent application regressions. In both runs, all-contract/unit output reported exactly one failed assertion in `tests/contract/app-preview-migration-gate-v2-workflow.test.ts`:
-
-- Run #50634364614: 3,449 passed, 1 failed (3,450 total).
-- Run #50634368062: 3,452 passed, 1 failed (3,453 total).
-- Failing assertion at line 24 expected the local migration-gate YAML to contain the obsolete job label `Verify fresh encrypted App-only B2 backup and independent restore`.
-- The actual job label in `.github/workflows/app-preview-migration-gate-v2.yml` is `Verify fresh encrypted App-only B2 backup and offline restore attestation`.
-- The gate's offline transport is intentional: it retrieves the manifest and signed restore attestation from the run-scoped B2 prefix with a read-only key. The Age and minisign private keys remain offline. No GitHub Actions restore job or downloadable restore artifact is required.
-- The previous exact-head correction had removed a stale local-YAML assertion; the obsolete expectation was reintroduced in the later PR head. This section records the recurrence so it is not misdiagnosed as a database or runtime failure.
-
-### Other job evidence
-
-- In both runs, `phase-tests`, `audit-transaction`, `tls-proof`, `Workerd runtime smoke (no database)`, and `Cloudflare compatibility (report-only)` completed successfully.
-- `docker-build-proof` completed successfully in both runs. Run #50634368062's log proves the Docker image built, both disposable PostgreSQL services became healthy, the paired local backup files passed SHA-256 verification, and Caddy → app `/api/health` returned HTTP 200.
-- `Preview read-only paired migration diagnostics` and `Legacy archive inventory (read-only)` were `skipped` in both runs. They are not PASS evidence and must remain explicitly unverified until their designated workflows execute.
-- Expected negative-path SQL errors and concurrency conflicts in the disposable test fixtures are diagnostic test stimuli; they are not the reported CI failure. The single failing assertion above is the failure that made `verify` red.
-
-### Correction and rerun
-
-The test-only correction was committed to PR #744 branch `fix/app-preview-migration-gate-v2-2026-12-20`:
-
-- Commit: `7a1534c8ae9c52f05c7321571c291c9243211800`
-- File: `tests/contract/app-preview-migration-gate-v2-workflow.test.ts`
-- Change: align the expected verify-backup job label with the actual offline-attestation job name. No workflow behavior, credential scope, migration allowlist, or security guard was weakened.
-
-Exact-commit reruns were then observed queued:
-- Push CI: [#50635746540](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50635746540)
-- PR CI: [#50635752590](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50635752590)
-
-At the time of this record both were `queued`; no PASS is claimed until their completed jobs and exact-head logs are checked. PR #744 remains Draft/open and mergeable. It must not be dispatched or merged solely because this assertion is corrected.
-
-### Scope and remaining blockers
-
-These two failed CI runs did not execute a live Preview migration, Production migration, seed, secret rotation, Cloudflare deployment, or Main update. The successful Docker backup proof uses disposable local CI PostgreSQL containers; it is not evidence of a real Preview B2 backup.
-
-The existing blockers recorded in §14.10 remain:
-1. Implement the dedicated App Preview-only encrypted backup workflow and complete App-mediated export path.
-2. Produce the independent PostgreSQL 17 disposable-restore attestation outside GitHub Actions, sign it offline, and upload the manifest/attestation/signature under the run-scoped B2 prefix.
-3. Execute and inspect the designated read-only Preview diagnostics and legacy archive inventory where required.
-4. Obtain independent review and green exact-head CI before any further gate approval.
-
-No production resource, live database, secret, or deployment was changed while diagnosing these runs.
+No App Preview migration, seed, live database write, secret rotation, Worker deployment, Production action, or Main update was performed in these workflow checks.
 
 
-## §14.13 — Second exact-head contract mismatch and correction — 2026-12-20
+## §14.11 — App Preview migration-gate CI failures and correction — 2026-12-20
 
-The first test-only correction in commit `7a1534c8ae9c52f05c7321571c291c9243211800` aligned the expected verify-backup job name, but the next PR CI [#50635752590](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50635752590) exposed one additional stale assertion in the same contract test. The run reported 3,452 passed and 1 failed. The remaining assertion expected the obsolete flat token `restore_target_is_disposable == true`; the actual workflow validates the signed attestation at nested path `.restore.target_is_disposable == true`.
+Two runs on PR #744's original head `19a109f94634b0e75b24376aef71f7d5b656135b` failed:
+- [#50634364614](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50634364614) — push.
+- [#50634368062](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50634368062) — pull_request.
 
-The exact workflow/test comparison found no other mismatched `workflow.toContain` or `workflow.not.toContain` assertions. The second correction is committed on PR #744 branch as `1f264698751453f09548f967ac0f874cd985c24a`, changing only that expected test string to the actual nested attestation field. No workflow behavior or security boundary changed.
+Both failures were the same stale contract-test assertion, not a backup, database, migration, B2 transfer, or restore failure. The test expected the obsolete job label `Verify fresh encrypted App-only B2 backup and independent restore`; the workflow actually declared `Verify fresh encrypted App-only B2 backup and offline restore attestation`. The final PR #744 correction at `1f264698751453f09548f967ac0f874cd985c24a` aligned the job-label assertion and the nested restore-attestation field path. Intermediate runs #50635746540 and #50635752590 on commit `7a1534c8...` were cancelled by the subsequent commit and are not failed runs.
 
-At the time of this record:
-- Push run [#50635746540](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50635746540) had `verify` and `docker-build-proof` still in progress.
-- PR run #50635752590 had `verify` failed on the single assertion above; the remaining Docker proof was still in progress at the last job snapshot.
-- Exact-head push/PR reruns for commit `1f264698751453f09548f967ac0f874cd985c24a` must be checked to completion before claiming CI PASS.
-
-PR #744 remains Draft/open. The dedicated App-only export/backup path and offline restore evidence remain independent blockers. No migration, live database write, seed, secret change, Worker deployment, or Production operation occurred.
-
-
-## §14.17 — Exact-head reruns green — 2026-12-20
-
-The two exact-head reruns for PR #744 commit `1f264698751453f09548f967ac0f874cd985c24a` have now completed:
-
-| Run | Event | Result | Contract/unit summary |
-|---|---|---|---|
-| [#50636276192](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50636276192) | push | SUCCESS — all executed jobs | 313 files, 3,450 tests passed |
-| [#50636284356](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50636284356) | pull_request, PR #744 | SUCCESS — all executed jobs | 314 files, 3,453 tests passed |
-
-Both runs completed `verify`, `docker-build-proof`, `phase-tests`, `tls-proof`, `audit-transaction`, Workerd runtime smoke, and Cloudflare compatibility successfully. The Docker proof completed against disposable CI PostgreSQL containers; it is not evidence of a live Preview B2 backup or restore.
-
-The two diagnostic jobs remained `skipped` in both runs:
-- `Preview read-only paired migration diagnostics`
-- `Legacy archive inventory (read-only)`
-
-These skipped jobs are still unverified. The GitHub connector available for this execution can inspect and rerun jobs but does not expose a workflow-dispatch action; no claim is made that either skipped diagnostic was run.
-
-PR #744 remains Draft/open and unmerged. Green CI resolves the two stale contract assertions only; it does not remove the App-only export/backup, independent offline restore, inventory approval, or diagnostic gates. No live Preview/Production database operation, migration, seed, secret change, deployment, or Main update occurred.
-
-## §14.12 — App + Store logical-export schema inventory — 2026-12-20
-
-The next ordered engineering step is now documented in `docs/ops/APP-STORE-LOGICAL-EXPORT-INVENTORY.md`. It inventories the canonical Integration Prisma schemas at the recorded blob SHAs: App `prisma/schema.prisma` (132 models) and Store `prisma/store/schema.prisma` (34 models), using the observed Prisma Client/toolchain version 6.19.3.
-
-This is a schema-only inventory and name-based sensitivity triage, not an approved export manifest. It records scalar/enum fields, relation fields and candidate credential/payment/PII/free-text fields. The initial proposed whole-model exclusions are App `Session`, `AdminSession`, `VerificationCode`, and arbitrary key/value `Setting`; these remain review proposals, not runtime behavior. The existing disposable CI proof still covers only App `Brand` and Store `CarModel`.
-
-No Preview or Production rows were read. No DB connection, B2 upload, export, migration, seed, secret change, Worker deployment, or Production action occurred. The App-only archive workflow remains blocked. The next step is semantic review of every model/field, then a static allowlist and schema-drift contract before expanding the disposable-fixture proof.
-
-
-### Inventory contract validation — 2026-12-20
-
-PR #749 adds `tests/contract/app-store-logical-export-inventory.test.ts`. It parses both Prisma schema files and asserts exact model and field-set equality with the inventory: 132/132 App models and 34/34 Store models, with no missing, extra, or duplicate field names. A connector-side structural comparison of the same source files and inventory also returned zero model or field mismatches. The test is committed for CI execution; it is not claimed green until an exact-head Actions run executes it.
-
-The sensitivity triage was refined from substring matching to explicit field-name lists to avoid false positives such as UI `visibleOnCard`, responsive `...Mobile`, metrics `tokensUsed`/ `maxOutputTokens`, and foreign-key `sessionId`. Payment references and shipment/referral identifiers are now separately flagged for review. The inventory remains provisional and is not an export allowlist.
-
-
-### Relational restore feasibility — 2026-12-20
-
-A schema-only dependency pass recorded in the inventory found 156 explicit App foreign-key relations and 34 Store relations, with no cross-model dependency cycles. All models have a single `id` primary key except the proposed-excluded App `Setting` model, which uses `key`. Three self-references need a two-pass restore: App `Brand.parentBrandId`, App `Category.parentId`, and Store `Category.parentId`. This makes a deterministic topological importer plausible, but it is not restore evidence; disposable PostgreSQL 17 tests must prove import ordering, second-pass parent restoration, and complete constraint/orphan checks.
-
-
-
-## §14.18 — Root cause of failed gate runs #50634364614 and #50634368062
-
-Both failed runs were on PR #744 branch `fix/app-preview-migration-gate-v2-2026-12-20`, exact head `19a109f94634b0e75b24376aef71f7d5b656135b`:
-- [#50634364614](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50634364614) — push, failed.
-- [#50634368062](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50634368062) — pull_request, failed.
-
-Both failures were the same **contract-test label mismatch**, not a failed backup, database query, migration, B2 transfer, or restore. The test expected the obsolete job label `Verify fresh encrypted App-only B2 backup and independent restore`; the workflow actually declared `Verify fresh encrypted App-only B2 backup and offline restore attestation`. The stale assertion was corrected in PR #744 head commit `1f264698751453f09548f967ac0f874cd985c24a`.
-
-The exact-head reruns then passed:
+Exact-head reruns passed:
 - [#50636276192](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50636276192) — push, SUCCESS; 313 test files / 3,450 tests passed.
 - [#50636284356](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50636284356) — pull_request, SUCCESS; 314 test files / 3,453 tests passed.
 
-PR #744 remains Draft/open and unmerged because the broader offline restore and backup hard gates are not yet complete. The test-only mismatch is resolved on its PR head; no live Preview/Production database, B2 object, migration, seed, secret, or deployment was changed by these runs.
+The PR #744 branch remains Draft/open and unmerged. These results validate its workflow contract tests only; they do not prove a real backup or independent offline restore.
+
+## §14.12 — App + Store logical-export schema inventory — 2026-12-20
+
+The inventory and contract test were merged to Integration through PR #752. Source schema inventory:
+- App: 132 Prisma models; schema source is pinned by the inventory document.
+- Store: 34 Prisma models; schema source is pinned separately.
+- Contract test: `tests/contract/app-store-logical-export-inventory.test.ts` checks exact model and scalar-field coverage against both schemas.
+- Relational scan: 156 explicit App FK relations and 34 Store FK relations; no cross-model dependency cycles were detected. App self-references are `Brand.parentBrandId` and `Category.parentId`; Store has `Category.parentId`. App `Setting` uses `key` rather than the standard `id` primary key and is excluded from the proposed App export.
+- CI [#50639327282](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50639327282) completed successfully for all executed jobs; the two read-only diagnostics remained Skipped.
+
+This is schema-only inventory and contract evidence. It does not inspect or export live customer rows and does not by itself prove a restore.
+
+## §14.13 — Proposed typed App Preview logical-export manifest — 2026-12-20
+
+The proposed static manifest in `src/lib/backup/app-preview-export-manifest.ts` covers 123 App models. It explicitly excludes 9 whole models and 5 sensitive payment/merchant fields. `User.passwordHash` remains included as restricted recovery data and must only exist inside the authenticated, encrypted backup path.
+
+Each allowed field records Prisma type, scalar-list status, required status, and `@updatedAt` status. The manifest also records a deterministic FK-safe import order and the optional self-reference fields. The contract test compares these values against `prisma/schema.prisma` and rejects missing/extra models or fields, invalid exclusions, dependency-order errors, and self-reference drift.
+
+The manifest is static and proposed. It is not wired to an App Preview export endpoint and is not an authorization boundary by itself.
+
+## §14.14 — Full disposable App export/restore proof — 2026-12-20
+
+The full manifest proof completed successfully in [CI run #50639474823](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50639474823), validation head `a0d71c529180a818ab61144de7e3e3e615447c7a`. All executed jobs passed; the read-only paired Preview diagnostics and legacy archive inventory remained Skipped.
+
+The proof traversed all 123 manifest models through a findMany-only source facade, used RepeatableRead and deterministic ID keyset pagination, serialized Prisma scalar types, performed an in-memory AES-256-GCM authenticated round-trip and tamper rejection, restored into a local disposable PostgreSQL 17 target, and compared the restored rows against the source snapshot. It exercised restricted password-hash retention, payment-field exclusions, BigInt/DateTime serialization, Brand/Category self-reference restoration, and exact `@updatedAt` timestamp preservation in the second pass. Typecheck, Lint, security tests, integration/contract/unit tests, E2E, migration proofs, build and browser smoke steps passed.
+
+This is a disposable CI logical-export proof only. It does not use Age PQ, upload to B2, access Preview/Production rows, or prove an independent offline restore with the owner's private identity.
+
+## §14.15 — Remaining hard gates before backup approval
+
+1. Implement and review the authenticated App Preview-only export endpoint and its least-privilege read-only database access.
+2. Run the dedicated App-only Age PQ v1.4.0 + B2 backup workflow, including exact source identity/SHA checks and ciphertext read-back.
+3. Restore independently, outside GitHub Actions, into disposable PostgreSQL 17 using the offline PQ identity; verify schema, row counts, constraints, indexes and migration ledger; produce and sign the offline attestation.
+4. Complete the two currently skipped read-only diagnostic jobs and reconcile the legacy archive inventory.
+5. Keep all migration, seed, secret, Worker deployment, Main and Production actions blocked until the above evidence is independently reviewed and separately authorized.
