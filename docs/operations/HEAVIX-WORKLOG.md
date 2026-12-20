@@ -1389,3 +1389,14 @@ Implement the Store Part B2 media lifecycle (private staged upload, Part attachm
 - Consequently, the connected account cannot currently attach `heavix.ir` to a Worker. A correct Cloudflare account/zone containing `heavix.ir` and authoritative Production App/Store data sources are still required before official-domain cutover.
 - Owner-reported new listing + image upload remains a positive live observation; it does not complete WANTED/BuyRequest persistence, transaction-variant coverage, moderation, or full seven-step browser acceptance.
 - No Main merge, Production deploy, DNS mutation, database migration/seed/data mutation, secret value read, paid provider use, or stable Integration Worker deployment was performed in this batch. The #493 PR branch Preview build is isolated and does not replace the stable Worker.
+
+
+## 2026-12-21 — OPS-001 Media Bank architecture addendum
+
+- Read the current Integration copy of `docs/ops/OPS-001-INTEGRATION-READINESS.md` before editing; preserved its historical execution record.
+- Added a clearly scoped Media Bank reference-architecture addendum covering model/task routing, Qwen plus optional DeepSeek complementary review, fallback/error/quota policy, industrial source registry and brand/model-directed search, evidence provenance/conflict review, Persian translation pipeline, usage accounting/privacy, implementation tests and deferred delivery sequence.
+- Recorded the external Media Bank repository/branch/commit/PR as reference provenance only; explicitly did not treat its development branch as Production or HEAVIX implementation evidence.
+- Corrected the API-cost expectation: a DeepSeek API key does not imply free API usage. Official pricing is usage-based; HEAVIX must not top up or use paid credits. DeepSeek remains disabled unless an actual no-cost granted entitlement is verified.
+- Explicitly retained the execution priority: finish App Preview encrypted B2 backup/read-back, then independent offline restore/attestation; AI/research/translation implementation is deferred until both are complete.
+- OPS-001 update commit: `e60f7109b1768a57975e44b3def86309fa3d613c`.
+- No application code, Worker configuration, secrets, database, backup workflow, deployment, or Production resource was changed. No backup was dispatched and no AI provider was connected.
