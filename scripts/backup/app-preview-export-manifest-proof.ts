@@ -368,6 +368,45 @@ function validatePayload(payload: any): asserts payload is LogicalPayload {
   assert.ok(Buffer.byteLength(canonicalJson(payload), "utf8") <= MAX_PLAINTEXT_BYTES, "Payload byte limit exceeded");
 }
 
+function collectRestoreMismatches(
+  expected: Record<string, SerializedRow[]>,
+  actual: Record<string, SerializedRow[]>,
+): Array<{ model: string; expectedRows: number; actualRows: number; missingRows: number; extraRows: number; differingFields: string[] }> {
+  const mismatches = [];
+  for (const model of Object.keys(MANIFEST).sort()) {
+    const expectedRows = expected[model] ?? [];
+    const actualRows = actual[model] ?? [];
+    const actualById = new Map(actualRows.map((row) => [String(row.id), row]));
+    const expectedIds = new Set(expectedRows.map((row) => String(row.id)));
+    const differingFields = new Set<string>();
+    let missingRows = 0;
+    for (const expectedRow of expectedRows) {
+      const actualRow = actualById.get(String(expectedRow.id));
+      if (!actualRow) {
+        missingRows++;
+        continue;
+      }
+      for (const field of MANIFEST[model].fields) {
+        if (canonicalJson(expectedRow[field]) !== canonicalJson(actualRow[field])) {
+          differingFields.add(field);
+        }
+      }
+    }
+    const extraRows = actualRows.filter((row) => !expectedIds.has(String(row.id))).length;
+    if (missingRows || extraRows || differingFields.size || expectedRows.length !== actualRows.length) {
+      mismatches.push({
+        model,
+        expectedRows: expectedRows.length,
+        actualRows: actualRows.length,
+        missingRows,
+        extraRows,
+        differingFields: [...differingFields].sort(),
+      });
+    }
+  }
+  return mismatches;
+}
+
 function encryptPayload(payload: LogicalPayload, key: Buffer): EncryptedBundle {
   assert.equal(key.length, 32, "AES-256 key must be exactly 32 bytes");
   const plaintext = Buffer.from(canonicalJson(payload), "utf8");
@@ -610,7 +649,12 @@ async function main(): Promise<void> {
     await restorePayload(restore, decoded);
     currentStage = "verify row-for-row restore";
     const restored = await exportSnapshot(restore);
-    assert.deepEqual(canonicalize(restored.models), canonicalize(payload.models), "Restored App rows must match the source snapshot");
+    const mismatches = collectRestoreMismatches(payload.models, restored.models);
+    assert.equal(
+      mismatches.length,
+      0,
+      "Restored App row mismatch summary (model/field names and counts only): " + JSON.stringify(mismatches),
+    );
 
     const totalRows = Object.values(payload.models).reduce((sum, rows) => sum + rows.length, 0);
     const populatedModels = Object.values(payload.models).filter((rows) => rows.length > 0).length;
