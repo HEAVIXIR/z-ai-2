@@ -61,7 +61,7 @@ The PR discussion records the CI failures, fixes, Age 1.2.1 finding, exact prote
 ## Current CI runs to verify before merge
 
 - PR #755 latest implementation head: `85f6eb26e9dc872c3550e032e504c8623dcc4514`; latest push CI run #50650040953 was pending when this report was prepared. Earlier run #50649196449 passed phase tests, integration tests, contract/unit tests, E2E smoke, PostgreSQL migration proofs, TLS, Workerd smoke, Cloudflare compatibility, and audit; Docker image build passed but its final Caddy→app connectivity proof was still running when the next commit superseded the run.
-- PR #756 latest documentation/gate head: `1caa22362a271b301185fd1250b7505fbaf14b23`; CI run #50649715343 was in progress. The verify job had passed Preview SQLite schema validation, Worker Prisma typecheck, schema push to disposable fixtures, Prisma logical-export proof, App full-manifest encrypted restore proof, security tests, and initial integration tests; remaining integration/build steps were still running.
+- PR #756 latest documentation/gate head: `0baf339f35c24be138c1f120986cedd9e3af8bb5`; latest push CI run #50650135076 was pending when this report was updated. The immediately preceding run #50649715343 was in progress on the prior head. The verify job had passed Preview SQLite schema validation, Worker Prisma typecheck, schema push to disposable fixtures, Prisma logical-export proof, App full-manifest encrypted restore proof, security tests, and initial integration tests; remaining integration/build steps were still running.
 
 Run statuses must be refreshed from GitHub before merge decisions; a superseded/cancelled attempt is not a green check.
 
