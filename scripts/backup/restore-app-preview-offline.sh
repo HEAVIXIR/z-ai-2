@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Offline-only App Preview restore. No GitHub Actions or default B2 access.
+set -euo pipefail
+umask 077
+set +x
+if [[ $# -ne 5 ]]; then
+  echo "Usage: bash scripts/backup/restore-app-preview-offline.sh <ciphertext.age> <manifest.json> <age-identity-file> <minisign-secret-key-file> <output-directory>" >&2
+  exit 2
+fi
+CIPHERTEXT="$(realpath "$1")"
+MANIFEST="$(realpath "$2")"
+AGE_IDENTITY_FILE="$(realpath "$3")"
+MINISIGN_SECRET_KEY_FILE="$(realpath "$4")"
+OUTPUT_DIR="$(realpath -m "$5")"
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+test "\${HEAVIX_RESTORE_TARGET:-}" = "disposable-postgresql-17"
+test "\${HEAVIX_ALLOW_DISPOSABLE_RESTORE:-}" = "1"
+: "\${DATABASE_URL:?Set DATABASE_URL to a fresh local disposable PostgreSQL 17 database.}"
+: "\${MIGRATION_NAME:?Set the exact approved Migration Gate v2 migration name.}"
+: "\${OPERATION:?Set RECONCILE_ALREADY_PRESENT or APPLY_ONE_PENDING.}"
+for secret_file in "$AGE_IDENTITY_FILE" "$MINISIGN_SECRET_KEY_FILE"; do
+  test -s "$secret_file"
+  case "$secret_file" in "$REPO_ROOT"/*) echo "Private key files must remain outside the repository." >&2; exit 2 ;; esac
+done
+case "$OUTPUT_DIR" in "$REPO_ROOT"/*) echo "Restore attestation output must remain outside the repository." >&2; exit 2 ;; esac
+python3 - "$DATABASE_URL" <<'PY'
+import re, sys
+from urllib.parse import urlparse, unquote
+url = urlparse(sys.argv[1])
+if url.scheme != "postgresql" or url.hostname not in {"localhost", "127.0.0.1", "::1"}:
+    raise SystemExit("Refusing non-local restore target.")
+if not re.fullmatch(r"heavix_restore_[a-z0-9_]+", unquote(url.path.lstrip("/"))):
+    raise SystemExit("Restore database name must begin with heavix_restore_.")
+PY
+test "$(age --version)" = "v1.4.0"
+grep -q '^AGE-SECRET-KEY-PQ-1' "$AGE_IDENTITY_FILE"
+command -v minisign >/dev/null
+command -v jq >/dev/null
+command -v bunx >/dev/null
+SOURCE_SHA="$(jq -er '.source_sha' "$MANIFEST")"
+test "$SOURCE_SHA" = "$(git rev-parse HEAD)"
+OBJECT_KEY="$(jq -er '.backup.object_key' "$MANIFEST")"
+EXPECTED_SHA="$(jq -er '.backup.sha256' "$MANIFEST")"
+EXPECTED_BYTES="$(jq -er '.backup.bytes' "$MANIFEST")"
+[[ "$OBJECT_KEY" =~ ^heavix-migration-backups/app-preview/runs/[0-9]+/app-preview\.ndjson\.age$ ]]
+[[ "$EXPECTED_SHA" =~ ^[a-f0-9]{64}$ ]]
+[[ "$EXPECTED_BYTES" =~ ^[0-9]+$ ]] && test "$(stat -c '%s' "$CIPHERTEXT")" = "$EXPECTED_BYTES"
+test "$(sha256sum "$CIPHERTEXT" | awk '{print $1}')" = "$EXPECTED_SHA"
+test "$(jq -r '.backup.age_version' "$MANIFEST")" = "v1.4.0"
+test "$(jq -r '.backup.post_quantum' "$MANIFEST")" = "true"
+mkdir -p "$OUTPUT_DIR"
+chmod 700 "$OUTPUT_DIR"
+WORK_DIR="$(mktemp -d "\${TMPDIR:-/tmp}/heavix-offline-restore.XXXXXXXX")"
+chmod 700 "$WORK_DIR"
+cleanup() {
+  if command -v shred >/dev/null 2>&1; then shred -u "$WORK_DIR/export.ndjson" 2>/dev/null || true; fi
+  rm -rf "$WORK_DIR"
+}
+trap cleanup EXIT
+age -d -i "$AGE_IDENTITY_FILE" -o "$WORK_DIR/export.ndjson" "$CIPHERTEXT"
+bunx prisma migrate deploy --schema=prisma/schema.prisma
+bunx tsx scripts/backup/restore-app-preview-offline.ts "$MANIFEST" "$CIPHERTEXT" "$WORK_DIR/export.ndjson" "$OUTPUT_DIR/restore-attestation.json"
+minisign -S -s "$MINISIGN_SECRET_KEY_FILE" -m "$OUTPUT_DIR/restore-attestation.json" -x "$OUTPUT_DIR/restore-attestation.json.minisig"
+if [[ "\${HEAVIX_UPLOAD_RESTORE_ATTESTATION:-0}" == "1" ]]; then
+  : "\${AWS_ACCESS_KEY_ID:?Use the separate offline-held B2 attestation upload key.}"
+  : "\${AWS_SECRET_ACCESS_KEY:?Use the separate offline-held B2 attestation upload key.}"
+  command -v aws >/dev/null
+  export AWS_DEFAULT_REGION=us-east-005 AWS_EC2_METADATA_DISABLED=true
+  prefix="heavix-migration-backups/app-preview/runs/$(jq -r '.backup_run_id' "$MANIFEST")"
+  aws --endpoint-url https://s3.us-east-005.backblazeb2.com s3api put-object --bucket heavix-db-backups --key "$prefix/restore-attestation.json" --body "$OUTPUT_DIR/restore-attestation.json" >/dev/null
+  aws --endpoint-url https://s3.us-east-005.backblazeb2.com s3api put-object --bucket heavix-db-backups --key "$prefix/restore-attestation.json.minisig" --body "$OUTPUT_DIR/restore-attestation.json.minisig" >/dev/null
+fi
+test -s "$OUTPUT_DIR/restore-attestation.json"
+test -s "$OUTPUT_DIR/restore-attestation.json.minisig"
+echo "PASS: offline restore and signed attestation complete."

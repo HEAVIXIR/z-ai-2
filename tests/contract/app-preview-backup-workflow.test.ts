@@ -21,6 +21,8 @@ describe("App-only encrypted Preview backup workflow", () => {
 
   it("pins Age v1.4.0 with checksum and verifies PQ encryption without exposing the production identity", () => {
     expect(workflow).toContain("age-v1.4.0-linux-amd64.tar.gz");
+    expect(workflow).toContain('age_version: "v1.4.0"');
+    expect(workflow).toContain("post_quantum: true");
     expect(workflow).toContain("63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd");
     expect(workflow).toContain('test "$(age --version)" = "v1.4.0"');
     expect(workflow).toContain('[[ "$AGE_RECIPIENT" == age1pq1* ]]');
