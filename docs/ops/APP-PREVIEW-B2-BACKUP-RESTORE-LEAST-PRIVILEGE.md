@@ -360,3 +360,18 @@ The same audit confirmed `HEAVIX_BACKUP_EXECUTION_ENABLED=false`, `HEAVIX_APP_PR
 Exact-head PR CI for `333755a59cac2ad3ae9fbcddf44aa4548700fc0f` completed in run `50678383611`: all substantive jobs succeeded; Preview paired migration diagnostics and legacy archive inventory were SKIPPED. B2 Archive run `50678336035` passed static YAML/Bash, Age crypto/tamper and synthetic manifest/checksum checks only; its Preview identity/readiness and actual archive jobs were SKIPPED. No real backup, B2 read-back or independent restore has occurred.
 
 Next steps remain: provision the exact protected App Preview bindings and GitHub environment values from their authoritative sources, independently verify the system-identifier pin, verify B2 versioning/retention, then—only with separate authorization—dispatch the migration-bound B2 backup and perform a fresh read-back plus offline PostgreSQL 17 restore. R2 is not involved.
+
+
+## Addendum — اتصال مجدد Cloudflare و CI دقیق head — 2026-12-21
+
+The owner reauthorized the Cloudflare app in ChatGPT and selected the highest available access level. A fresh API audit authenticated as `heavixir@gmail.com` (stable connection profile ID `user:0797ed23a130cacee48d2597bab8260`). Account, Worker list, `heavix-preview` settings, and secret-name inventory GET requests succeeded. This proves current authentication and read access. No write operation was attempted, no secret values were read, and no configuration was changed; write permission is therefore not independently proven by this audit. No extra API token was created because the current connection was sufficient for the read-only verification and an additional credential was not yet needed.
+
+Exact-head PR CI run `50680379762` on `8309a6f68edfbf33d106fff81d67369dae88487d` completed:
+- SUCCESS: `audit-transaction`, `phase-tests`, `verify`, `Workerd runtime smoke (no database)`, `Cloudflare compatibility (report-only)`, `tls-proof`, `docker-build-proof`.
+- SKIPPED: `Preview read-only paired migration diagnostics`, `Legacy archive inventory (read-only)`. These are not passes.
+
+B2 Archive run `50680386976` passed YAML/embedded Bash validation only. Its actual archive job and Preview identity/readiness job were skipped. This is not a real B2 backup or read-back.
+
+The latest compare reports 94 commits ahead / 0 behind Integration, with merge base `5e86956a8629fc2794f5fdb65ad17282d40352db`. PR #755 remains open and unmerged; no independent review record or inline review thread exists.
+
+The live Worker remains fail-closed with `HEAVIX_BACKUP_EXECUTION_ENABLED=false`. No secret/configuration mutation, Worker deployment, backup dispatch, B2 transfer/read-back, migration, seed, Store DB, or Production operation occurred. No live backup/restore is claimed. Backblaze B2 remains the only archive target; Cloudflare R2 is not required.
