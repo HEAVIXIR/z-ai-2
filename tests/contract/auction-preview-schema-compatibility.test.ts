@@ -6,6 +6,10 @@ const page = readFileSync(
   path.join(process.cwd(), "src/app/auctions/page.tsx"),
   "utf8",
 );
+const detailPage = readFileSync(
+  path.join(process.cwd(), "src/app/auctions/[id]/page.tsx"),
+  "utf8",
+);
 
 describe("Auction listing Preview schema compatibility", () => {
   it("uses an explicit scalar allowlist rather than selecting every Auction column", () => {
@@ -37,6 +41,14 @@ describe("Auction listing Preview schema compatibility", () => {
     expect(page).toContain("privateAuctionSchemaReady = false");
     expect(page).toContain("زیرساخت مزایده در حال آماده‌سازی است");
     expect(page).not.toContain("fallback to unfiltered auctions");
+  });
+
+  it("returns not-found rather than a 500 when private-auction columns or invite table are absent", () => {
+    expect(detailPage).toContain("isMissingPrivateAuctionSchema");
+    expect(detailPage).toContain('error.code === "P2022"');
+    expect(detailPage).toContain('error.code === "P2021"');
+    expect(detailPage).toContain("if (isMissingPrivateAuctionSchema(error)) return null");
+    expect(detailPage).toContain('if (!base || base.status === "CANCELLED") notFound()');
   });
 
   it("keeps the listing, bid and count projections required by the UI", () => {
