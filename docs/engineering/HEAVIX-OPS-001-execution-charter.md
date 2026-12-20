@@ -2291,3 +2291,12 @@ Required next order:
 5. Only after the App-only backup and signed attestation are independently verified may PR #744's gate be considered for approval. Any migration remains one-at-a-time, Preview-only, and requires separate protected environment approval and explicit authorization.
 
 No App Preview migration, seed, database write, secret rotation, Worker deployment, Production action, or Main update was performed in these workflow checks.
+
+
+## §14.12 — App + Store logical-export schema inventory — 2026-12-20
+
+The next ordered engineering step is now documented in `docs/ops/APP-STORE-LOGICAL-EXPORT-INVENTORY.md`. It inventories the canonical Integration Prisma schemas at the recorded blob SHAs: App `prisma/schema.prisma` (132 models) and Store `prisma/store/schema.prisma` (34 models), using the observed Prisma Client/toolchain version 6.19.3.
+
+This is a schema-only inventory and name-based sensitivity triage, not an approved export manifest. It records scalar/enum fields, relation fields and candidate credential/payment/PII/free-text fields. The initial proposed whole-model exclusions are App `Session`, `AdminSession`, `VerificationCode`, and arbitrary key/value `Setting`; these remain review proposals, not runtime behavior. The existing disposable CI proof still covers only App `Brand` and Store `CarModel`.
+
+No Preview or Production rows were read. No DB connection, B2 upload, export, migration, seed, secret change, Worker deployment, or Production action occurred. The App-only archive workflow remains blocked. The next step is semantic review of every model/field, then a static allowlist and schema-drift contract before expanding the disposable-fixture proof.
