@@ -15,7 +15,7 @@ import {
   randomBytes,
   randomUUID,
 } from "node:crypto";
-import { PrismaClient as AppPrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient as AppPrismaClient } from "@prisma/client";
 import {
   APP_PREVIEW_EXPORT_EXCLUDED_FIELDS,
   APP_PREVIEW_EXPORT_EXCLUDED_MODELS,
@@ -169,6 +169,63 @@ function deserializeScalar(value: any, meta: FieldMetadata): any {
     }
   };
   return meta.isList ? value.map(one) : one(value);
+}
+
+function assertSerializerTypeCoverage(): void {
+  const date = new Date("2026-12-20T12:34:56.000Z");
+  assert.equal(
+    serializeScalar(date, { type: "DateTime", isList: false, isRequired: true }),
+    date.toISOString(),
+    "DateTime serialization",
+  );
+  assert.equal(
+    deserializeScalar(date.toISOString(), { type: "DateTime", isList: false, isRequired: true }).toISOString(),
+    date.toISOString(),
+    "DateTime deserialization",
+  );
+
+  assert.equal(
+    serializeScalar(1234567890123456789n, { type: "BigInt", isList: false, isRequired: true }),
+    "1234567890123456789",
+    "BigInt serialization",
+  );
+  assert.equal(
+    deserializeScalar("1234567890123456789", { type: "BigInt", isList: false, isRequired: true }),
+    1234567890123456789n,
+    "BigInt deserialization",
+  );
+
+  const decimal = new Prisma.Decimal("1234567890.123400");
+  const decimalText = serializeScalar(decimal, { type: "Decimal", isList: false, isRequired: true });
+  assert.equal(decimalText, "1234567890.1234", "Decimal serialization preserves exact decimal value");
+  assert.equal(
+    new Prisma.Decimal(deserializeScalar(decimalText, { type: "Decimal", isList: false, isRequired: true })).toString(),
+    decimal.toString(),
+    "Decimal deserialization",
+  );
+
+  const bytes = Buffer.from("heavix-binary-fixture", "utf8");
+  const bytesText = serializeScalar(bytes, { type: "Bytes", isList: false, isRequired: true });
+  assert.equal(
+    Buffer.from(deserializeScalar(bytesText, { type: "Bytes", isList: false, isRequired: true })).toString("utf8"),
+    bytes.toString("utf8"),
+    "Bytes round-trip",
+  );
+
+  const json = { nested: { active: true, count: 3 }, labels: ["a", "b"] };
+  assert.deepEqual(
+    deserializeScalar(serializeScalar(json, { type: "Json", isList: false, isRequired: true }), { type: "Json", isList: false, isRequired: true }),
+    json,
+    "JSON round-trip",
+  );
+  assert.deepEqual(
+    deserializeScalar(
+      serializeScalar(["ACTIVE", "PENDING"], { type: "String", isList: true, isRequired: true }),
+      { type: "String", isList: true, isRequired: true },
+    ),
+    ["ACTIVE", "PENDING"],
+    "Scalar-list round-trip",
+  );
 }
 
 function serializeRow(model: string, row: Record<string, any>): SerializedRow {
@@ -499,6 +556,8 @@ async function main(): Promise<void> {
   let fixtures: Record<string, any> = {};
 
   try {
+    currentStage = "schema scalar type serializer checks";
+    assertSerializerTypeCoverage();
     currentStage = "create local fixtures";
     await createFixtures(app, fixtures);
     currentStage = "export App snapshot";
@@ -559,7 +618,7 @@ async function main(): Promise<void> {
       selfReferenceModels: SELF_REFERENCES.map((item) => item.model),
       readOnlyFacade: "PASS — every source delegate exposes findMany only; raw/write/transaction access is blocked",
       pagination: "PASS — deterministic ID keyset pagination under RepeatableRead",
-      serialization: "PASS — DateTime and BigInt exercised; Decimal/Bytes/JSON/list conversion is schema-typed and remains subject to dedicated populated-field fixtures",
+      serialization: "PASS — DateTime, BigInt, Decimal, Bytes, JSON, enum/string and scalar-list round-trips; DB fixtures exercise DateTime and BigInt",
       restrictedData: "PASS — passwordHash preserved in encrypted payload; card/merchant fields excluded",
       restore: "PASS — all 123 manifest models traversed; populated rows restored into an empty disposable PostgreSQL 17 target and compared row-for-row",
       encryption: "PASS — AES-256-GCM authenticated round-trip and tamper rejection; ephemeral in-memory key",
