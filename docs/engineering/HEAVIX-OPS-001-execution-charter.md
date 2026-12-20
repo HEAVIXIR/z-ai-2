@@ -2103,3 +2103,36 @@ Artifact ثبت‌شده در GitHub Actions:
 5. PR #340 همچنان مسیر انتقال Integration به Main است و این Run به‌تنهایی آن را آمادهٔ ادغام نمی‌کند.
 
 منبع شواهد: [GitHub Actions Run #50629818034](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50629818034) و [Artifact metadata](https://api.github.com/repos/HEAVIXIR/z-ai-2/actions/artifacts/17367706352).
+
+
+## 14.4 — Migration Gate v2 follow-up review — 2026-12-20
+
+### Clarification: paired backup does not satisfy the stricter App-only gate contract
+
+Run #50629818034 is valid evidence for the paired App Preview + Store Preview backup/restore path. It is **not** accepted as the backup prerequisite for Migration Gate v2 in PR #744. The latter requires a separate workflow named `HEAVIX App Preview encrypted backup`, App-only scope, an exact-source-SHA B2 ciphertext object, read-back, and an offline-signed disposable PostgreSQL 17 restore attestation. The paired run's artifact is named `heavix-preview-paired-backup-evidence`, not `heavix-app-preview-b2-restore-attestation`; the two contracts must not be conflated.
+
+### PR #744 CI failure — exact root cause and patch
+
+- PR: [#744](https://github.com/HEAVIXIR/z-ai-2/pull/744), base canonical Integration.
+- Failing CI run: [#50613361357](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50613361357), exact head before correction `d4a58b92a3d3bce086d6e96706678ce113a6da9b`.
+- Job `verify`: 3,449 tests passed, one failed in `tests/contract/app-preview-migration-gate-v2-workflow.test.ts`.
+- Exact failure: assertion expected a local YAML `name: Restore encrypted App Preview archive into disposable PostgreSQL 17` step, but the gate is designed to verify that this is a named job in the separate backup workflow via the GitHub Actions API. The assertion was corrected to check the exact remote job-name predicate.
+- Additional deterministic configuration defect found by source review: the workflow pins the actual PostgreSQL database name as `postgres`, but the shell runner required `heavix-app-preview`. The runner now checks `postgres`; provider/project name, database OID and PostgreSQL system identifier remain independently pinned, preserving target identity.
+
+Corrective commits on PR #744:
+- `2ac847a38f84b1b5d3b49fc341231e654e5c42e4` — fix the remote restore-job contract assertion and add a DB-name consistency assertion.
+- `7ea7a1fedd68d92dfd64537f9d25096301f70e18` — align the runner database-name check with the workflow's `postgres` setting.
+
+Exact-head CI triggered for `7ea7a1fedd68d92dfd64537f9d25096301f70e18`:
+- Run [#50630691715](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50630691715) — in progress at the time of this update; no PASS claim until completion.
+- Run [#50630689778](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50630689778) — in progress at the time of this update.
+- Preview diagnostics and legacy archive inventory in those runs are `skipped`, not PASS.
+
+### Current active blockers
+
+1. The dedicated App-only encrypted B2 backup workflow and signed restore attestation are still not implemented. Paired Run #50629818034 cannot be substituted.
+2. The exact-head CI for PR #744 must finish green; the previous failure was a single test assertion, but the corrected head is not yet validated.
+3. The shell runner now aligns the database-name pin, but the workflow/runner contract still requires a full exact-head review before any dispatch.
+4. No migration or database write is authorized or performed by these code changes. PR #744 remains draft/open until backup implementation, tests, permissions, independent review and Preview gate are complete.
+
+Next order: finish the PR #744 contract corrections and exact-head CI; implement the separate App-only B2 backup/restore evidence workflow using least-privilege export and keys; then validate the migration gate's fail-closed negative cases. Only after independent review and a separate explicit authorization may one Preview migration operation be dispatched at a time.
