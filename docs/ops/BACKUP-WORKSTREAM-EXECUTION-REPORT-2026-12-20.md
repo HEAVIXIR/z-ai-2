@@ -115,3 +115,13 @@ This addendum supersedes any older forward-looking blocker text in this document
 Exact-head CI run `50674738885` is the current validation run for head `15e0aba65dbf6aed37213848911efe4cd1f87fae`; its final result must be checked before claiming CI PASS. `Preview read-only paired migration diagnostics` and `Legacy archive inventory` remain SKIPPED, not PASS.
 
 No backup workflow dispatch, live Preview export, B2 upload, secret/variable mutation, Worker enablement/deployment, database migration/seed, Store DB, or Production operation has been performed. Real B2 read-back and independent offline restore using the exact same real ciphertext, plus owner verification of protected identity/configuration, remain required before this workstream can be marked complete.
+
+## Addendum — 2026-12-21 exact-head status
+
+- PR #755 head `6ace18ee8eee90747c5175c22292bc33354e74ec` is 83 commits ahead / 0 behind Integration `5e86956a8629fc2794f5fdb65ad17282d40352db`; GitHub reports mergeable.
+- Exact-head CI run `50676204216` completed successfully. Verify, Docker Build Proof, Phase Tests, Audit Transaction, TLS Proof, Workerd runtime smoke and Cloudflare compatibility passed. Preview paired migration diagnostics and legacy archive inventory remain skipped, not passed.
+- B2 Archive run `50676075253` validates workflow syntax and synthetic Age encryption/tamper/manifest/checksum behavior only. Preview identity/archive readiness and actual archive jobs were skipped.
+- No real App Preview backup, B2 read-back, offline restore or signed restore attestation has occurred. The owner must verify the protected system-identifier pin, protected environment/secrets and B2 retention/versioning, then authorize the migration-bound backup workflow. Do not infer migration/operation inputs from repository state.
+- PR review inventory currently contains no inline review threads or submitted review records. No merge, Worker enablement, secret mutation, migration, seed, Store DB or Production action has been performed.
+
+**Status:** implementation and exact-head CI successful; operational backup and independent restore remain unproven and are not marked complete.
