@@ -2145,3 +2145,27 @@ A read-only GitHub contents check on canonical Integration found 27 workflow fil
 The PR #744 source branch migration inventory contains exactly 22 migration **directories** (the API listing contains 24 entries including the non-directory `README.md` and `migration_lock.toml`); this matches the validator's expected 22-folder inventory. This is a source-tree inventory check only, not a live database ledger check.
 
 At this checkpoint, corrected PR #744 head `7ea7a1fedd68d92dfd64537f9d25096301f70e18` CI Run #50630691715 remained `in_progress`; no green result is asserted.
+
+
+## 14.5 — Age cryptographic mode correction and Integration fix — 2026-12-20
+
+### Forensic finding from Run #50629818034 logs
+
+The paired Preview backup job did complete successfully, including keypair match, encryption, B2 read-back, decrypt and disposable restore. However, the job log proves it installed Ubuntu 26.04's unpinned package `age 1.2.1-1build1` from the `resolute` repository. The log shows `AGE_KEYPAIR_MATCH` passed, but the workflow never checked the recipient prefix or asserted a PQ self-test.
+
+Official Age release notes state native PQ recipient support starts at v1.3.0; v1.4.0 defaults to post-quantum keys. Therefore Run #50629818034 is a successful encrypted backup/restore proof, **but it is not evidence of post-quantum encryption**. Since the installed v1.2.1 client lacks native PQ support, the run's configured keypair must be treated as legacy/non-PQ for this execution unless a separately installed compatible plugin is proven (none is installed by this workflow). Do not label this backup PQ-protected. The exact secret prefix was not read or exposed.
+
+### Corrective PR #747
+
+A one-file corrective PR was created against canonical Integration:
+- PR: [#747 — pin Age v1.4.0 and enforce PQ encryption](https://github.com/HEAVIXIR/z-ai-2/pull/747)
+- Base: `integration/preview-readiness-workerd-2026-11-15`
+- Head SHA: `021fad5bdcc7fa037970aa18cb0c16d34e00a17d`
+- Changed file: `.github/workflows/prisma-preview-backup-to-b2.yml` only.
+- It downloads the official Age v1.4.0 Linux amd64 release, verifies the published SHA-256, asserts both binary versions, generates a disposable PQ key, asserts the `age1pq1` recipient prefix, encrypts/decrypts a self-test payload and compares exact bytes.
+- All existing backup, B2, restore and optional-operation logic remains unchanged.
+- No workflow was dispatched; no database, secret, migration, seed, deploy or Production action was performed by this PR.
+
+The earlier PR #746 change was merged only into the legacy security branch, not canonical Integration. PR #747 is the required port to the active development branch. It must pass exact-head CI and review before merge. After merge, a fresh paired Preview backup must be rerun to establish PQ encryption evidence; the older Run #50629818034 remains a valid legacy encrypted restore proof, not a PQ proof.
+
+Official release evidence: [Age v1.4.0 / v1.3.0 release notes](https://github.com/FiloSottile/age/releases).
