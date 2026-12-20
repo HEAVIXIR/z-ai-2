@@ -61,6 +61,10 @@ describe("App Preview export stream", () => {
 
     expect(isolationLevel).toBe("RepeatableRead");
     expect(records[0].type).toBe("manifest");
+    expect(records[0].export_plan_id).toBe(plan.planId);
+    expect(records[0].migration_name).toBe(migrationName);
+    expect(records[0].operation).toBe(operation);
+    expect(records[0].models).toEqual(plan.importOrder);
     expect(records.some((record) => record.type === "row" && record.model === "Brand")).toBe(true);
     expect(records.at(-1)?.type).toBe("complete");
     expect((records.at(-1)?.total_rows)).toBe(1);

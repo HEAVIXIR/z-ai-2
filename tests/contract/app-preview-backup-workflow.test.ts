@@ -17,6 +17,13 @@ describe("App-only encrypted Preview backup workflow", () => {
     expect(workflow).toContain("id-token: write");
     expect(workflow).toContain("HEAVIX_APP_PREVIEW_EXPORT_URL");
     expect(workflow).toContain("HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE");
+    expect(workflow).toContain("migration_name:");
+    expect(workflow).toContain("source_sha:");
+    expect(workflow).toContain("confirmation:");
+    expect(workflow).toContain("validate-request:");
+    expect(workflow).toContain("--data-binary @\"$work/request.json\"");
+    expect(workflow).toContain("schema_migration_history");
+    expect(workflow).toContain("export_plan_id");
   });
 
   it("pins Age v1.4.0 with checksum and verifies PQ encryption without exposing the production identity", () => {
