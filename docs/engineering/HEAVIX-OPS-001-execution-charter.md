@@ -2300,3 +2300,10 @@ The next ordered engineering step is now documented in `docs/ops/APP-STORE-LOGIC
 This is a schema-only inventory and name-based sensitivity triage, not an approved export manifest. It records scalar/enum fields, relation fields and candidate credential/payment/PII/free-text fields. The initial proposed whole-model exclusions are App `Session`, `AdminSession`, `VerificationCode`, and arbitrary key/value `Setting`; these remain review proposals, not runtime behavior. The existing disposable CI proof still covers only App `Brand` and Store `CarModel`.
 
 No Preview or Production rows were read. No DB connection, B2 upload, export, migration, seed, secret change, Worker deployment, or Production action occurred. The App-only archive workflow remains blocked. The next step is semantic review of every model/field, then a static allowlist and schema-drift contract before expanding the disposable-fixture proof.
+
+
+### Inventory contract validation — 2026-12-20
+
+PR #749 adds `tests/contract/app-store-logical-export-inventory.test.ts`. It parses both Prisma schema files and asserts exact model and field-set equality with the inventory: 132/132 App models and 34/34 Store models, with no missing, extra, or duplicate field names. A connector-side structural comparison of the same source files and inventory also returned zero model or field mismatches. The test is committed for CI execution; it is not claimed green until an exact-head Actions run executes it.
+
+The sensitivity triage was refined from substring matching to explicit field-name lists to avoid false positives such as UI `visibleOnCard`, responsive `...Mobile`, metrics `tokensUsed`/ `maxOutputTokens`, and foreign-key `sessionId`. Payment references and shipment/referral identifiers are now separately flagged for review. The inventory remains provisional and is not an export allowlist.
