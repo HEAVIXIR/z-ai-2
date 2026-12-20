@@ -41,6 +41,7 @@ describe("Auction listing Preview schema compatibility", () => {
   it("fails closed when any private-auction column is not yet migrated", () => {
     expect(page).toContain("isMissingPrivateAuctionSchema");
     expect(page).toContain('error.code === "P2022"');
+    expect(page).toContain("if (!isMissingPrivateAuctionSchema(error)) throw error");
     expect(page).toContain("privateAuctionSchemaReady = false");
     expect(page).toContain("زیرساخت مزایده در حال آماده‌سازی است");
   });
