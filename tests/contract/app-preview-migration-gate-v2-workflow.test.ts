@@ -42,7 +42,7 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(workflow).toContain(".database.name == $database_name");
     expect(workflow).toContain('EXPECTED_DATABASE_NAME: postgres');
     expect(workflow).toContain('.database.provider_name == "heavix-app-preview"');
-    expect(workflow).toContain("restore_target_is_disposable == true");
+    expect(workflow).toContain(".restore.target_is_disposable == true");
   });
 
   it("keeps backup verification separate from database credentials and limits migration access to App Preview", () => {
