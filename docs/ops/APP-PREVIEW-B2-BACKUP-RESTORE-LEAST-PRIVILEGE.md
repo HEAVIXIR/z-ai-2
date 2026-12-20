@@ -244,7 +244,7 @@ PR #755 now contains:
 - Three exact export plans: pre-B2-grants, post-B2-grants, and post-homepage-layout. The plan excludes columns/tables that do not yet exist at the selected Migration Gate v2 stage.
 - A dedicated `.github/workflows/app-preview-backup.yml` with exact migration/operation/source-SHA inputs, credential-free validation, Age v1.4.0 PQ encryption, separate B2 write-only upload and read-only read-back, and a manifest carrying export plan plus source/restore migration histories.
 - An offline restore runner that validates the exact source SHA and SQL checksums, reconstructs only the migration directories declared by the manifest, verifies row/FK/index/sequence/ledger invariants, and signs a manifest-bound attestation offline.
-- The route no longer calls `pg_control_system()`. It uses a protected out-of-band Worker system-identifier pin and a live database name/OID check; no `pg_monitor` or superuser grant is requested for the runtime role.
+- The export route and Migration Gate runner no longer call `pg_control_system()`. They use a protected out-of-band system-identifier pin plus live database name/OID checks; no `pg_monitor` or superuser grant is requested for these identity checks.
 
 **Not enabled or executed:** no Worker flags/bindings were changed, no protected environment secret/variable was created or read, no workflow dispatch occurred, no live App Preview export or B2 upload occurred, and no deployment/migration/seed occurred.
 

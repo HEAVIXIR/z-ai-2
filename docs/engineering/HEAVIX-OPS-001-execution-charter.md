@@ -2470,7 +2470,7 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 - Replay guard از قید یکتای موجود `AuditLog.idempotencyKey` استفاده می‌کند. کلید یک‌بارمصرف از issuer، `jti`، repository_id، workflow_ref، run_id و run_attempt مشتق می‌شود؛ claim هم‌زمان/تکراری فقط یک بار پذیرفته می‌شود و JWT یا jti خام ذخیره نمی‌شود.
 - مسیر export به درخواست OIDC با repository/ref/workflow/environment، run/attempt، source SHA، migration name و operation دقیق مقید است. endpoint همچنان fail-closed و disabled-by-default باقی می‌ماند.
 - قطع اتصال به stream منتقل شده و deadline حداکثر 45 ثانیه، `statement_timeout=10s` و `idle_in_transaction_session_timeout=10s` اعمال شده‌اند.
-- فراخوانی `pg_control_system()` از مسیر runtime حذف شده است. شناسهٔ system از protected out-of-band pin در Worker و GitHub environment خوانده می‌شود و database name/OID به‌صورت عادی بررسی می‌شوند؛ هیچ `pg_monitor` یا superuser grant برای runtime درخواست نشده است.
+- فراخوانی `pg_control_system()` از export route و Migration Gate runner حذف شده است. شناسهٔ system از protected out-of-band pin در Worker/GitHub environment خوانده می‌شود و database name/OID به‌صورت عادی بررسی می‌شوند؛ هیچ `pg_monitor` یا superuser grant برای این بررسی هویت درخواست نشده است.
 - CI دقیق head در Runهای `50673000459` و `50672992114` در زمان ثبت این بند هنوز در حال اجرا بود. `Workerd runtime smoke` و `Cloudflare compatibility` موفق بودند؛ `Preview read-only paired migration diagnostics` و `Legacy archive inventory` به‌صورت SKIPPED باقی ماندند و PASS محسوب نمی‌شوند. تا تکمیل تمام jobها هیچ PASS کلی برای PR اعلام نمی‌شود.
 
 #### 2) تکمیل امنیت Backup و Restore مستقل
