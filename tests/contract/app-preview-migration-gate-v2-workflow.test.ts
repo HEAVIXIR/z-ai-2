@@ -58,7 +58,7 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(runner).toContain("prisma migrate deploy");
     expect(runner).toContain("heavix-app-preview-migration-quarantine");
     expect(runner).toContain("EXPECTED_VISIBLE_DIRECTORIES");
-    expect(runner).toContain("recorded Prisma migration checksum");
+    expect(runner).toContain("Recorded Prisma migration checksum does not match the reviewed SQL checksum.");
     expect(runner).not.toMatch(/prisma\s+db\s+push|migrate\s+reset|prisma\s+db\s+seed|wrangler\s+deploy/i);
   });
 
