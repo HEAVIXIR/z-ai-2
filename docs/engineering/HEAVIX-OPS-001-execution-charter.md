@@ -2410,3 +2410,11 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 | نسخه | تاریخ | تغییر |
 |---|---|---|
 | 2.7 | 2026-12-20 | افزودن قاعدهٔ ثبت دوگانهٔ کامنت+سند، ثبت نتایج واقعی CI پس از #756، تفکیک PASS از SKIPPED، ثبت blockers و مسیر اقدام PR #755، و برنامهٔ موازی‌سازی کنترل‌شده. |
+
+
+### 16.6 بررسی تکمیلی منابع replay guard و انطباق AI — 2026-12-20
+- موجودی Cloudflare از طریق API حساب متصل بررسی شد: تعداد Durable Object Namespaceهای قابل مشاهده **صفر** است. بنابراین ادعای وجود Durable Object آماده برای replay guard مجاز نیست.
+- پیکربندی canonical `wrangler.jsonc` شامل `NEXT_TAG_CACHE_D1` با نام `heavix-preview-next-tags` و شناسهٔ `182f2792-e75e-499e-80dc-194eb9dd9b54` است. این binding طبق کامنت و نام‌گذاری پیکربندی، cache مربوط به Next.js tag revalidation است؛ **نباید به‌عنوان دیتابیس امنیتی/دفتر idempotency برای OIDC استفاده شود** یا دادهٔ cache و امنیتی در آن مخلوط شوند.
+- در نتیجه، در وضعیت فعلی هیچ backend اتمیک و اختصاصیِ اثبات‌شده‌ای برای replay guard در پیکربندی موجود شناسایی نشد. راه‌حل باید یا با resource موجودی که ماهیت و تضمین اتمیک آن مستقلاً اثبات شود انجام گیرد، یا پس از بررسی سهمیه/هزینه و تأیید مالک resource اختصاصی فراهم شود. تا آن زمان endpoint باید disabled بماند؛ KV cache به‌تنهایی راه‌حل قابل‌قبول نیست.
+- در همان فایل canonical `wrangler.jsonc` هنوز `AI_PROVIDER: "zai"` و `ZAI_MODEL` در vars و previews.vars وجود دارد. این با تصمیم بخش 7 سند مبنی بر حذف وابستگی عملیاتی ZAI تعارض اجرایی دارد. این یافته فعلاً **GAP ثبت‌شده** است، نه مجوز حذف کورکورانه؛ باید تمام مصرف‌کننده‌های runtime، package، env، workflow و تست‌ها inventory شوند و سپس Provider Router به Workers AI طبق معماری مصوب منتقل شود.
+- این دو یافته باید در مسیر اجرایی بعدی به‌ترتیب امنیت replay guard برای PR #755 و پاکسازی ZAI/Workers AI در Integration پیگیری شوند. هیچ Cloudflare resource جدید، Secret یا binding تغییر نکرده است.
