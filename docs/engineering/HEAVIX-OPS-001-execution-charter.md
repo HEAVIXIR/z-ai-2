@@ -2136,3 +2136,12 @@ Exact-head CI triggered for `7ea7a1fedd68d92dfd64537f9d25096301f70e18`:
 4. No migration or database write is authorized or performed by these code changes. PR #744 remains draft/open until backup implementation, tests, permissions, independent review and Preview gate are complete.
 
 Next order: finish the PR #744 contract corrections and exact-head CI; implement the separate App-only B2 backup/restore evidence workflow using least-privilege export and keys; then validate the migration gate's fail-closed negative cases. Only after independent review and a separate explicit authorization may one Preview migration operation be dispatched at a time.
+
+
+### Inventory cross-check — 2026-12-20
+
+A read-only GitHub contents check on canonical Integration found 27 workflow files. The relevant existing files include `prisma-preview-backup-to-b2.yml` (paired App + Store workflow) and migration diagnostics/legacy migration workflows; there is no dedicated `HEAVIX App Preview encrypted backup` workflow in the Integration workflow directory. This independently confirms the App-only backup prerequisite in PR #744 is still missing.
+
+The PR #744 source branch migration inventory contains exactly 22 migration **directories** (the API listing contains 24 entries including the non-directory `README.md` and `migration_lock.toml`); this matches the validator's expected 22-folder inventory. This is a source-tree inventory check only, not a live database ledger check.
+
+At this checkpoint, corrected PR #744 head `7ea7a1fedd68d92dfd64537f9d25096301f70e18` CI Run #50630691715 remained `in_progress`; no green result is asserted.
