@@ -1,6 +1,6 @@
 # HEAVIX App Preview — Least-Privilege Encrypted B2 Backup and Restore
 
-**Status: App-only export endpoint, Age PQ/B2 workflow, atomic OIDC replay guard and offline restore runner are implemented in PR #755. CI and independent live-B2 restore evidence remain required before enablement.**  
+**Status: PR #755 contains a migration-stage-aware App-only export endpoint, atomic OIDC replay protection, Age PQ/B2 producer workflow, and an offline restore runner that reconstructs only the exact schema stage. Exact-head CI, protected identity-pin verification, a real B2 read-back, and an independently signed offline restore are still required before enablement.**  
 This document is a prerequisite map, not evidence that a Preview backup or restore has occurred.
 
 ## Security objective
@@ -44,13 +44,14 @@ Protected Migration Gate v2
 
 Implement an internal-only route on the HEAVIX Preview Worker. The route must:
 
-- Accept a signed, short-lived, single-use request bound to the exact Integration SHA, App Preview database identity, backup operation ID, and expiry.
+- Accept a signed, short-lived, single-use request bound to the exact Integration SHA, repository/ref/workflow/environment, run ID/attempt, migration name, operation, App Preview database identity, and expiry.
 - Accept no SQL, table name, column name, or arbitrary query from the caller.
 - Use a checked-in, reviewed allowlist of every App model/table and every exported scalar field. The initial two-model CI proof is not sufficient.
 - Expose only fixed `findMany`-style reads through an immutable facade. Block create/update/delete, raw SQL, unsafe SQL, and arbitrary Prisma delegates.
 - Read a consistent snapshot with repeatable-read semantics and stable primary-key pagination.
 - Enforce per-table row limits, total byte limits, request timeouts, and a maximum export duration.
-- Stream a versioned JSONL or equivalent logical archive with exact table/model counts, schema version, snapshot timestamp, database name/OID/system identifier, and SHA-256 manifest.
+- Stream a versioned JSONL archive with exact model/field plan, model counts, schema version, snapshot timestamp, database name/OID, protected out-of-band system-identifier provenance, and SHA-256 manifest.
+- Select one of three reviewed schema-stage plans (`pre-sell7-b2-grants-v1`, `post-sell7-b2-grants-v1`, `post-homepage-layout-v1`) from the requested migration/operation. Never query a table or column introduced by a migration that has not yet been applied.
 - Audit the export operation without logging row contents, tokens, credentials, or personal data.
 - Return no database connection string or credential to the caller.
 
@@ -64,9 +65,11 @@ The GitHub backup job receives only:
 - An age **public recipient** (never the private identity).
 - A bucket-scoped B2 write-only application key, limited to the dedicated backup bucket and required object prefix.
 
+The job is dispatched with the exact `operation`, `migration_name`, `source_sha`, and confirmation string. A credential-free validation job checks the canonical Integration ref, source SHA, migration/operation pairing, full migration inventory, and reviewed SQL checksum before the protected upload job starts.
+
 The job must:
 
-1. Download the logical export over authenticated HTTPS.
+1. Download the migration-stage-specific logical export over authenticated HTTPS with the signed request body.
 2. Validate the export manifest, row counts, size bounds, source SHA, and App Preview identity.
 3. Encrypt the stream with age before any B2 upload.
 4. Upload to a unique immutable object key under `heavix-migration-backups/app-preview/`.
@@ -91,17 +94,16 @@ The age private key and minisign signing key remain outside GitHub Actions.
 
 An offline restore operator must:
 
-1. Download the exact B2 ciphertext and verify its SHA-256.
-2. Decrypt it outside GitHub Actions.
-3. Create a fresh disposable PostgreSQL 17 target.
-4. Recreate schema from the exact pinned Integration migration history.
-5. Import every allowlisted App table in dependency order.
-6. Verify table row counts, deterministic table digests, primary/unique constraints, foreign keys, sequences, and migration ledger.
+1. Download the exact B2 ciphertext and manifest using the separate read-only credential; verify the ciphertext SHA-256.
+2. Decrypt it only in a mode-700 temporary directory outside GitHub Actions.
+3. Create a fresh disposable PostgreSQL 17 target whose host is loopback and whose database name begins `heavix_restore_`.
+4. Re-run the exact Integration migration inventory/checksum validator against the manifest source SHA and selected migration/operation.
+5. Verify the manifest's export plan and source/restore migration histories. Recreate only the directories listed in `restore.schema_migration_history`; do not run a blanket deploy of every repository migration.
+6. Import every model in the stage-specific allowlist in dependency order, restore self-references and exact `@updatedAt` values, reset sequences, and verify model counts/digests, primary/unique constraints, foreign keys, indexes and exact migration ledger.
 7. Confirm the restore target is disposable and is not Preview, Store, or Production.
-8. Sign a restore attestation with the offline minisign private key.
+8. Sign the restore attestation with the offline minisign private key.
 
-The signed attestation binds the exact manifest SHA-256, source SHA, database identity, backup object key, migration name, operation, restore target, and PASS result. Only the public verification key is stored in GitHub variables.
-
+The signed attestation binds the exact manifest SHA-256, source SHA, provider/database identity, protected out-of-band system-identifier pin and provenance, backup object key, migration name, operation, source pre-migration history, exact restored migration history, restore target, and PASS result. Only the public verification key is stored in GitHub variables.
 ## 5. Migration Gate v2 integration
 
 The gate requires all of the following before a write operation:
@@ -236,23 +238,24 @@ PR #744 now implements this offline-B2 transport contract: it retrieves the mani
 
 ## Addendum — App-only producer implementation status (2026-12-20)
 
-PR #755 now carries the first implementation of the dedicated App-only producer path:
-- OIDC signature/JWKS and exact repository/ref/workflow/environment claim verification.
-- Bounded NDJSON export over the typed 123-model App manifest, RepeatableRead/keyset pagination, a findMany-only Prisma facade, and PostgreSQL `SET TRANSACTION READ ONLY`.
-- A disabled-by-default internal route; both `HEAVIX_BACKUP_EXECUTION_ENABLED` and `HEAVIX_APP_PREVIEW_EXPORT_ENABLED` must be explicitly enabled, and live database OID/system-identifier pins must match.
-- A dedicated `.github/workflows/app-preview-backup.yml`: Age v1.4.0 checksum-pinned PQ encryption; separate B2 write-only upload and read-only read-back jobs; exact manifest and ciphertext SHA-256 verification. It requires protected environment variables/secrets and only runs on the exact Integration ref.
+PR #755 now contains:
+- OIDC signature/JWKS and exact repository/ref/workflow/environment claim verification, run-attempt pinning, and an atomic one-time replay claim through the existing unique `AuditLog.idempotencyKey` constraint.
+- A disabled-by-default internal route; both `HEAVIX_BACKUP_EXECUTION_ENABLED` and `HEAVIX_APP_PREVIEW_EXPORT_ENABLED` must remain false until separate review/approval.
+- Bounded NDJSON export over a typed, migration-stage-specific App manifest, RepeatableRead/keyset pagination, a findMany-only Prisma facade, and PostgreSQL read-only transaction settings.
+- Three exact export plans: pre-B2-grants, post-B2-grants, and post-homepage-layout. The plan excludes columns/tables that do not yet exist at the selected Migration Gate v2 stage.
+- A dedicated `.github/workflows/app-preview-backup.yml` with exact migration/operation/source-SHA inputs, credential-free validation, Age v1.4.0 PQ encryption, separate B2 write-only upload and read-only read-back, and a manifest carrying export plan plus source/restore migration histories.
+- An offline restore runner that validates the exact source SHA and SQL checksums, reconstructs only the migration directories declared by the manifest, verifies row/FK/index/sequence/ledger invariants, and signs a manifest-bound attestation offline.
+- The route no longer calls `pg_control_system()`. It uses a protected out-of-band Worker system-identifier pin and a live database name/OID check; no `pg_monitor` or superuser grant is requested for the runtime role.
 
 **Not enabled or executed:** no Worker flags/bindings were changed, no protected environment secret/variable was created or read, no workflow dispatch occurred, no live App Preview export or B2 upload occurred, and no deployment/migration/seed occurred.
 
 **Outstanding fail-closed checks before enablement:**
-1. CI for current PR #755 head `a89a5ff575219ee4c9c9237a5cf0a6966b2d12ae` (run #50648811057) and PR #756 current head (run #50648678202) must finish green.
-2. Independently validate whether the App Preview runtime DB role may execute `pg_control_system()`; if not, do not grant broad privileges casually—design a least-privilege identity attestation path and prove it.
-3. Add a durable single-use/replay guard for OIDC run identities, or formally review and bound the residual replay/load risk before enabling the endpoint.
-4. Provision the documented App-only protected vars/secrets and Cloudflare Worker bindings through approved account controls; values remain private and must not enter chat/logs.
-5. Perform an independent offline restore using the private Age identity offline, verify row/FK/index/sequence/ledger invariants, sign the exact manifest-bound minisign attestation offline, and upload the attestation pair using a separate prefix-scoped credential.
-6. Obtain independent security review and explicit owner approval before any Preview backup dispatch; migration gate dispatch remains a separate approval.
-
-
+1. CI must finish green on the exact latest PR #755 head; earlier failed runs are not final evidence.
+2. The owner must independently verify that the Worker system-identifier pin and matching GitHub protected variable equal the authoritative App Preview provider metadata. The pin is explicitly out-of-band, not a live SQL read.
+3. Provision and review the exact App-only protected variables/secrets and Cloudflare Worker bindings through approved account controls; values remain private and must not enter chat/logs.
+4. Dispatch the backup workflow with exact migration/operation/source SHA, verify B2 read-back, and perform the offline restore using the matching stage-specific manifest and exact migration history.
+5. Sign the manifest-bound restore attestation offline and upload it with the separate prefix-scoped credential.
+6. Obtain independent security review and explicit owner approval before enabling the Worker flags or dispatching the separate Migration Gate v2 operation.
 ## Correction from paired backup run #50629818034 logs — 2026-12-20
 
 The successful paired App/Store run did **not** use the new Post-Quantum Age format. Its immutable workflow commit installed Ubuntu package `age 1.2.1-1build1` (`sudo apt-get install age awscli`), and the logs show that the workflow passed `AGE_IDENTITY` into Actions, derived its recipient with `age-keygen -y`, encrypted, downloaded, and decrypted both dumps. Age 1.2.1 predates native PQ support (introduced in Age 1.3.0), so the identity used by that run was a legacy/non-PQ Age identity. The locally generated PQ identity is not evidence that the GitHub environment secret was updated; the run proves the opposite for the identity it consumed.
@@ -286,7 +289,7 @@ The new workflow requires these exact names. This is a setup checklist, not evid
 - Age private identity and minisign private signing key remain offline; neither appears in GitHub secrets, Actions jobs, artifacts, logs, Worker bindings, or chat.
 - After offline restore, upload `restore-attestation.json` and `.minisig` using a separate offline-held prefix-scoped B2 write credential. Do not reuse the workflow's upload key for attestation custody.
 
-Do not enable the two Worker flags until the database role's `pg_control_system()` access and the OIDC replay guard are resolved, CI is green, protected variables/secrets are independently checked, and the offline restore path has passed.
+Do not enable the two Worker flags until exact-head CI is green, the out-of-band system-identifier pin is independently verified, protected variables/secrets are reviewed, and a real B2 read-back plus offline restore has passed. No `pg_monitor` or superuser grant is required or authorized for the runtime role.
 
 
 ## 4.1 Executable offline restore kit — PR #755
@@ -295,7 +298,7 @@ Do not enable the two Worker flags until the database role's `pg_control_system(
 - Import/verification implementation: `scripts/backup/restore-app-preview-offline.ts`
 - The runner accepts only a loopback PostgreSQL 17 database whose name begins `heavix_restore_`; explicit opt-in flags are required. It checks out and verifies the exact source SHA from the manifest.
 - It requires Age v1.4.0 and a PQ identity file; Age and minisign private key files must remain outside the repository. Plaintext is decrypted only into a mode-700 temporary directory and removed after use.
-- It applies only the pinned repository migration history to the local disposable target, imports the 123-model manifest in dependency order, restores self-references and exact `@updatedAt` fields, resets sequences, and verifies per-model counts and SHA-256 digests, foreign keys, indexes and migration ledger.
+- It validates the selected migration/operation and checksum against the exact Integration SHA, applies only the migration directories listed in `restore.schema_migration_history`, and uses the same stage-specific model/field plan as the export. It does not apply the full repository migration set.
 - It writes `restore-attestation.json` bound to source SHA, manifest SHA, database identity, B2 object key, migration and operation, then signs it with minisign. Optional upload is disabled by default and requires the separate offline-held prefix-scoped B2 key.
 - Replay prevention uses the existing unique `AuditLog.idempotencyKey` constraint, avoiding a new schema migration before the first backup.
 
