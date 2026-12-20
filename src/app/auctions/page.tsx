@@ -119,7 +119,7 @@ export default async function AuctionsPage({
       },
     });
   } catch (error) {
-    if (!isMissingAuctionVisibilityColumn(error)) throw error;
+    if (!isMissingPrivateAuctionSchema(error)) throw error;
     privateAuctionSchemaReady = false;
   }
 
