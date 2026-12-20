@@ -286,6 +286,7 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 | 3.2 | 2026-12-20 | تقویت replay guard: یکتایی بر مبنای issuer/repository/workflow/run_id/run_attempt/source SHA، جلوگیری از درخواست مجدد با jti جدید در همان run attempt و نگهداری صرفاً digest مربوط به jti برای audit |
 | 3.3 | 2026-12-20 | تکمیل provenance با source-ref/source-digest و repository ID، اتصال exact B2 object به backup/workflow run، الزام PostgreSQL 17 در Restore آفلاین و ثبت وضعیت CI و محدودیت‌های واقعی B2 |
 | 3.4 | 2026-12-21 | ثبت CI کامل موفق روی head جاری PR #755، وضعیت واقعی review/B2 validation، و تفکیک روشن کد/تست از Backup و Restore عملیاتی؛ ثبت دروازه‌های مالک برای protected config، B2 read-back و Restore مستقل |
+| 3.5 | 2026-12-21 | ممیزی read-only Worker heavix-preview؛ ثبت غیبت system identifier و کلیدهای اختصاصی B2 و حفظ حالت fail-closed؛ توقف Backup زنده تا provision و تأیید مالک |
 
 **قاعدهٔ نهایی:** هر بار ادامهٔ HEAVIX، ابتدا HEAVIX-OPS-001 و آخرین commit Integration خوانده شود. تصمیم جدید باید در همین سند ثبت شود؛ بازگشت به شاخهٔ قدیمی بدون دلیل مستند ممنوع است.
 
