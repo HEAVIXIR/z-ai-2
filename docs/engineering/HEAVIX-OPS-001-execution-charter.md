@@ -2491,3 +2491,28 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 6. هیچ Merge، Worker enablement، secret/binding mutation، B2 upload، deployment، migration، seed، Store DB یا Production operation در این مرحله انجام نشده است. PR باز می‌ماند تا CI و دروازه‌های مستقل تکمیل و مالک تصمیم بگیرد.
 
 **قاعدهٔ خاتمه:** این دو مورد فقط وقتی کامل محسوب می‌شوند که CI دقیق head سبز، B2 read-back واقعی موفق، Restore مستقل با attestation امضاشده PASS، و تأیید امنیتی/مالک ثبت شده باشد. وجود کد یا موفقیت تست‌های synthetic به‌تنهایی تکمیل Backup/Restore را ثابت نمی‌کند.
+
+
+### 16.10 اصلاح امنیت اصالت Backup و اصلاح ادعای immutability — 2026-12-20
+
+**دامنه همچنان فقط دو اولویت مصوب مالک است:** PR #755 و امنیت Backup/Restore مستقل؛ سایر کارهای پروژه متوقف می‌مانند.
+
+#### یافتهٔ ممیزی تکمیلی
+- بازبینی workflow و runbook نشان داد که پیش از این، صحت ciphertext با SHA-256 و manifest کنترل می‌شد، اما خود manifest و ciphertext دارای provenance امضاشدهٔ قابل‌تأیید آفلاین نبودند. امضای minisign مربوط به restore attestation پس از بازیابی ایجاد می‌شود و به‌تنهایی اصالت artifact اولیه را ثابت نمی‌کند.
+- واژهٔ «immutable» برای B2 نیز بیش از شواهد موجود بود: workflow از کلید یکتای run-scoped استفاده می‌کند و عمداً objectهای قبلی را overwrite/delete نمی‌کند، اما B2 Object Lock، retention lock یا bucket versioning در این مرحله بررسی/اثبات نشده است. بنابراین در اسناد جاری «run-scoped» جایگزین ادعای storage-immutable شد؛ اثبات کنترل سطح bucket همچنان Gate باز است.
+
+#### اصلاحات پیاده‌سازی در PR #755
+- Workflow `.github/workflows/app-preview-backup.yml` اکنون با `actions/attest@v4.2.2` و commit pin ثابت، برای هر دو فایل ciphertext و manifest، GitHub Sigstore provenance تولید می‌کند. مجوزهای `attestations: write` و `artifact-metadata: write` فقط به job آپلود اضافه شدند.
+- فایل `backup-provenance.sigstore.json` کنار ciphertext و manifest در prefix همان run بارگذاری می‌شود؛ job read-back آن را با SHA-256 کنترل می‌کند. کلیدهای B2 write و read همچنان جدا هستند.
+- اسکریپت آفلاین `scripts/backup/restore-app-preview-offline.sh` اکنون bundle و `trusted_root.jsonl` تازه را به‌عنوان ورودی الزامی می‌گیرد و پیش از decrypt، provenance هر دو فایل manifest و ciphertext را با `gh attestation verify`، repository `HEAVIXIR/z-ai-2`، repository ID `1384356443` و signer workflow دقیق بررسی می‌کند. Age private identity و minisign private key همچنان خارج از GitHub و repository باقی می‌مانند.
+- Migration Gate v2 نیز provenance bundle را از B2 دریافت و provenance هر دو artifact را پیش از پذیرش backup بررسی می‌کند؛ بررسی minisign attestation، SHA و read-back قبلی حفظ شده است.
+- تست‌های قراردادی workflow، Migration Gate و offline restore برای الزام provenance به‌روزرسانی شدند. Runbook نیز مراحل تازه و مرز ادعای immutability را ثبت می‌کند.
+
+#### شواهد و دروازه‌های باز
+1. این تغییرات هنوز نیازمند CI کامل روی آخرین head نهایی PR هستند؛ هیچ PASS پیش از نتیجهٔ jobها اعلام نمی‌شود.
+2. Restore مستقل واقعی از ciphertext واقعی B2، با trusted root تازه، تأیید Sigstore، decrypt آفلاین، restore روی PostgreSQL 17 disposable، بررسی تمام digest/constraint/ledger و minisign attestation هنوز اجرا نشده است.
+3. تأیید مالک برای تطبیق system-identifier pin با metadata مرجع App Preview و بررسی protected environments/secrets هنوز لازم است.
+4. وضعیت B2 Object Lock/versioning/retention هنوز اثبات نشده؛ کلید یکتای run-scoped به‌تنهایی تضمین immutability یا WORM نیست.
+5. هیچ workflow backup dispatch، export زنده، B2 upload، تغییر Secret/Variable، Worker enablement/deploy، migration، seed، Store DB یا Production operation در این اصلاحات انجام نشده است.
+
+**قاعدهٔ پذیرش:** فقط CI سبز روی head دقیق، provenance قابل‌تأیید برای هر دو artifact، B2 read-back واقعی، Restore مستقل واقعی با attestation امضاشده، و تأیید امنیتی/مالک می‌تواند این دو اولویت را کامل اعلام کند.
