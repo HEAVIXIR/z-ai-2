@@ -44,6 +44,8 @@ jobs:
       pre_history: ${{ steps.validate.outputs.pre_history }}
       post_history: ${{ steps.validate.outputs.post_history }}
       visible_directories: ${{ steps.validate.outputs.visible_directories }}
+      restore_history: ${{ steps.validate.outputs.restore_history }}
+      export_plan_id: ${{ steps.validate.outputs.export_plan_id }}
       migration_sha256: ${{ steps.validate.outputs.migration_sha256 }}
     steps:
       - uses: actions/checkout@v6
@@ -80,14 +82,17 @@ jobs:
       SOURCE_SHA: ${{ inputs.source_sha }}
       EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
       EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
+      EXPECTED_EXPORT_PLAN_ID: ${{ needs.validate-request.outputs.export_plan_id }}
+      EXPECTED_RESTORE_HISTORY: ${{ needs.validate-request.outputs.restore_history }}
+      EXPECTED_PRE_HISTORY: ${{ needs.validate-request.outputs.pre_history }}
       EXPECTED_DATABASE_NAME: postgres
       B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
       B2_BUCKET: heavix-db-backups
       B2_EVIDENCE_PREFIX: heavix-migration-backups/app-preview/runs/${{ inputs.backup_run_id }}
       AWS_DEFAULT_REGION: us-east-005
       AWS_EC2_METADATA_DISABLED: "true"
-      AWS_ACCESS_KEY_ID: ${{ secrets.HEAVIX_DB_BACKUPS_B2_READ_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.HEAVIX_DB_BACKUPS_B2_READ_KEY }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.HEAVIX_APP_PREVIEW_B2_READ_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.HEAVIX_APP_PREVIEW_B2_READ_KEY }}
       ATTESTATION_PUBLIC_KEY: ${{ vars.HEAVIX_BACKUP_ATTESTATION_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@v6
@@ -107,7 +112,7 @@ jobs:
             '.name == "HEAVIX App Preview encrypted backup" and .status == "completed" and .conclusion == "success" and .head_sha == $sha and .head_branch == $branch and .event == "workflow_dispatch"' \
             <<< "$run_json" >/dev/null
           jobs_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BACKUP_RUN_ID/jobs?per_page=100")"
-          jq -e '(.jobs | length) > 0 and all(.jobs[] | select(.conclusion != "skipped"); .conclusion == "success") and any(.jobs[]; .name == "Verify B2 ciphertext read-back" and .conclusion == "success")' \
+          jq -e '(.jobs | length) > 0 and all(.jobs[] | select(.conclusion != "skipped"); .conclusion == "success") and any(.jobs[]; .name == "Validate exact migration-bound backup request (no credentials)" and .conclusion == "success") and any(.jobs[]; .name == "Verify B2 ciphertext read-back" and .conclusion == "success")' \
             <<< "$jobs_json" >/dev/null
       - name: Download manifest and offline-signed restore attestation from B2
         run: |
@@ -116,9 +121,11 @@ jobs:
           evidence="$RUNNER_TEMP/heavix-app-preview-backup-evidence"
           mkdir -p "$evidence"
           aws --endpoint-url "$B2_ENDPOINT" s3api get-object --bucket "$B2_BUCKET" --key "$B2_EVIDENCE_PREFIX/manifest.json" "$evidence/manifest.json" >/dev/null
+          aws --endpoint-url "$B2_ENDPOINT" s3api get-object --bucket "$B2_BUCKET" --key "$B2_EVIDENCE_PREFIX/backup-provenance.sigstore.json" "$evidence/backup-provenance.sigstore.json" >/dev/null
           aws --endpoint-url "$B2_ENDPOINT" s3api get-object --bucket "$B2_BUCKET" --key "$B2_EVIDENCE_PREFIX/restore-attestation.json" "$evidence/restore-attestation.json" >/dev/null
           aws --endpoint-url "$B2_ENDPOINT" s3api get-object --bucket "$B2_BUCKET" --key "$B2_EVIDENCE_PREFIX/restore-attestation.json.minisig" "$evidence/restore-attestation.json.minisig" >/dev/null
           test -s "$evidence/manifest.json"
+          test -s "$evidence/backup-provenance.sigstore.json"
           test -s "$evidence/restore-attestation.json"
           test -s "$evidence/restore-attestation.json.minisig"
       - name: Verify offline signature, App Preview identity and migration binding
@@ -126,6 +133,9 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq && sudo apt-get install -y minisign
           evidence="$RUNNER_TEMP/heavix-app-preview-backup-evidence"
+          gh attestation trusted-root > "$evidence/trusted-root.jsonl"
+          manifest_provenance="$(gh attestation verify "$evidence/manifest.json" --repo HEAVIXIR/z-ai-2 --bundle "$evidence/backup-provenance.sigstore.json" --custom-trusted-root "$evidence/trusted-root.jsonl" --signer-workflow "HEAVIXIR/z-ai-2/.github/workflows/app-preview-backup.yml" --source-ref "$GITHUB_REF" --source-digest "$SOURCE_SHA" --format json)"
+          jq -e 'length > 0 and all(.[]; (.verificationResult.signature.certificate.sourceRepositoryIdentifier | tostring) == "1384356443")' <<< "$manifest_provenance" >/dev/null
           minisign -Vm "$evidence/restore-attestation.json" -P "$ATTESTATION_PUBLIC_KEY" -x "$evidence/restore-attestation.json.minisig"
           manifest_created_at="$(jq -r '.created_at' "$evidence/manifest.json")"
           python3 - "$manifest_created_at" <<'PY'
@@ -143,11 +153,11 @@ jobs:
           expected_bytes="$(jq -r '.backup.bytes' "$evidence/manifest.json")"
           [[ "$object_key" == "$B2_EVIDENCE_PREFIX/"* ]]
           [[ "$expected_bytes" =~ ^[0-9]+$ ]] && [[ "$expected_bytes" -gt 0 ]]
-          jq -e --arg sha "$SOURCE_SHA" --arg prefix "$B2_EVIDENCE_PREFIX" --arg oid "$EXPECTED_DATABASE_OID" --arg system "$EXPECTED_SYSTEM_IDENTIFIER" --arg database_name "$EXPECTED_DATABASE_NAME" \
-            '.schema_version == 1 and .source_sha == $sha and .database.role == "app-preview" and .database.database_id == "db_ew8d6duermpt125paxaqorr9" and .database.name == $database_name and .database.provider_name == "heavix-app-preview" and (.database.database_oid | tostring) == $oid and (.database.system_identifier | tostring) == $system and .backup.provider == "backblaze-b2" and .backup.encrypted == true and .backup.encryption == "age" and (.backup.object_key | startswith($prefix + "/")) and (.backup.sha256 | test("^[a-f0-9]{64}$")) and (.backup.bytes | numbers) and .backup.bytes > 0' \
+          jq -e --arg sha "$SOURCE_SHA" --arg prefix "$B2_EVIDENCE_PREFIX" --arg oid "$EXPECTED_DATABASE_OID" --arg system "$EXPECTED_SYSTEM_IDENTIFIER" --arg database_name "$EXPECTED_DATABASE_NAME" --arg migration "$MIGRATION_NAME" --arg operation "$OPERATION" --arg plan "$EXPECTED_EXPORT_PLAN_ID" --arg pre "$EXPECTED_PRE_HISTORY" --arg restore "$EXPECTED_RESTORE_HISTORY" \
+            '.schema_version == 1 and .source_sha == $sha and .database.role == "app-preview" and .database.database_id == "db_ew8d6duermpt125paxaqorr9" and .database.name == $database_name and .database.provider_name == "heavix-app-preview" and (.database.database_oid | tostring) == $oid and (.database.system_identifier | tostring) == $system and .database.system_identifier_source == "protected-out-of-band-pin" and .migration_name == $migration and .operation == $operation and .export.plan_id == $plan and .restore.source_pre_migration_history == ($pre | split(",")) and .restore.schema_migration_history == ($restore | split(",")) and .backup.provider == "backblaze-b2" and .backup.encrypted == true and .backup.encryption == "age" and .backup.age_version == "v1.4.0" and .backup.post_quantum == true and (.backup.object_key | startswith($prefix + "/")) and (.backup.sha256 | test("^[a-f0-9]{64}$")) and (.backup.bytes | numbers) and .backup.bytes > 0' \
             "$evidence/manifest.json" >/dev/null
-          jq -e --arg sha "$SOURCE_SHA" --arg backup_run_id "$BACKUP_RUN_ID" --arg migration "$MIGRATION_NAME" --arg operation "$OPERATION" --arg manifest_sha "$manifest_sha" --arg oid "$EXPECTED_DATABASE_OID" --arg system "$EXPECTED_SYSTEM_IDENTIFIER" --arg object_key "$object_key" --arg backup_sha "$expected_sha" --argjson backup_bytes "$expected_bytes" \
-            '.status == "PASS" and .backup_run_id == $backup_run_id and .source_sha == $sha and .database.role == "app-preview" and .database.provider_name == "heavix-app-preview" and .database.database_id == "db_ew8d6duermpt125paxaqorr9" and (.database.database_oid | tostring) == $oid and (.database.system_identifier | tostring) == $system and .backup.object_key == $object_key and .backup.sha256 == $backup_sha and .backup.bytes == $backup_bytes and .manifest_sha256 == $manifest_sha and .migration_name == $migration and .operation == $operation and .restore.target == "disposable-postgresql-17" and .restore.target_is_disposable == true' \
+          jq -e --arg sha "$SOURCE_SHA" --arg backup_run_id "$BACKUP_RUN_ID" --arg migration "$MIGRATION_NAME" --arg operation "$OPERATION" --arg manifest_sha "$manifest_sha" --arg plan "$EXPECTED_EXPORT_PLAN_ID" --arg pre "$EXPECTED_PRE_HISTORY" --arg restore "$EXPECTED_RESTORE_HISTORY" --arg oid "$EXPECTED_DATABASE_OID" --arg system "$EXPECTED_SYSTEM_IDENTIFIER" --arg object_key "$object_key" --arg backup_sha "$expected_sha" --argjson backup_bytes "$expected_bytes" \
+            '.status == "PASS" and .backup_run_id == $backup_run_id and .source_sha == $sha and .database.role == "app-preview" and .database.provider_name == "heavix-app-preview" and .database.database_id == "db_ew8d6duermpt125paxaqorr9" and (.database.database_oid | tostring) == $oid and (.database.system_identifier | tostring) == $system and .database.system_identifier_source == "protected-out-of-band-pin" and .backup.object_key == $object_key and .backup.sha256 == $backup_sha and .backup.bytes == $backup_bytes and .manifest_sha256 == $manifest_sha and .migration_name == $migration and .operation == $operation and .source_pre_migration_history == ($pre | split(",")) and .restore.applied_migration_names == ($restore | split(",")) and .restore.target == "disposable-postgresql-17" and .restore.target_is_disposable == true' \
             "$evidence/restore-attestation.json" >/dev/null
       - name: Verify B2 ciphertext read-back
         run: |
@@ -163,7 +173,9 @@ jobs:
           aws --endpoint-url "$B2_ENDPOINT" s3api get-object --bucket "$B2_BUCKET" --key "$object_key" "$RUNNER_TEMP/heavix-app-preview.dump.age" >/dev/null
           actual_sha="$(sha256sum "$RUNNER_TEMP/heavix-app-preview.dump.age" | awk '{print $1}')"
           test "$actual_sha" = "$expected_sha"
-          echo "PASS: exact-SHA App Preview ciphertext and offline-signed restore evidence verified. No DB URL or private key was provided."
+          ciphertext_provenance="$(gh attestation verify "$RUNNER_TEMP/heavix-app-preview.dump.age" --repo HEAVIXIR/z-ai-2 --bundle "$evidence/backup-provenance.sigstore.json" --custom-trusted-root "$evidence/trusted-root.jsonl" --signer-workflow "HEAVIXIR/z-ai-2/.github/workflows/app-preview-backup.yml" --source-ref "$GITHUB_REF" --source-digest "$SOURCE_SHA" --format json)"
+          jq -e 'length > 0 and all(.[]; (.verificationResult.signature.certificate.sourceRepositoryIdentifier | tostring) == "1384356443")' <<< "$ciphertext_provenance" >/dev/null
+          echo "PASS: exact-SHA App Preview ciphertext, GitHub-signed provenance and offline-signed restore evidence verified. No DB URL or private key was provided."
 
   migrate-one:
     name: Execute exactly one approved App Preview migration operation

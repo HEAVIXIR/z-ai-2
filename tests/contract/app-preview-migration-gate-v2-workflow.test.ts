@@ -26,7 +26,19 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(workflow).toContain('name: Verify B2 ciphertext read-back');
     // The restore label belongs to the separate backup workflow job; this gate verifies it through the Actions API predicate below.
     expect(workflow).toContain("minisign -Vm");
+    expect(workflow).toContain("backup-provenance.sigstore.json");
+    expect(workflow).toContain("gh attestation trusted-root");
+    expect(workflow).toContain("gh attestation verify");
+    expect(workflow).toContain("--custom-trusted-root");
+    expect(workflow).toContain("--signer-workflow");
+    expect(workflow).toContain("--source-ref \"$GITHUB_REF\"");
+    expect(workflow).toContain("--source-digest \"$SOURCE_SHA\"");
+    expect(workflow).toContain("--format json");
+    expect(workflow).toContain("sourceRepositoryIdentifier");
+    expect(workflow).toContain('.backup.age_version == "v1.4.0"');
+    expect(workflow).toContain(".backup.post_quantum == true");
     expect(workflow).toContain('.name == "Verify B2 ciphertext read-back"');
+    expect(workflow).toContain('"Validate exact migration-bound backup request (no credentials)"');
     expect(workflow).toContain("s3api head-object");
     expect(workflow).toContain("s3api get-object");
     expect(workflow).toContain("restore-attestation.json.minisig");
@@ -36,13 +48,17 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(workflow).toContain("s3api get-object");
     expect(workflow).toContain("manifest_created_at");
     expect(workflow).toContain("6 * 60 * 60");
-    expect(workflow).toContain("HEAVIX_DB_BACKUPS_B2_READ_KEY_ID");
+    expect(workflow).toContain("HEAVIX_APP_PREVIEW_B2_READ_KEY_ID");
     expect(workflow).not.toContain("HEAVIX_DB_BACKUPS_B2_KEY_ID");
     expect(workflow).toContain("database_id ==");
     expect(workflow).toContain(".database.name == $database_name");
     expect(workflow).toContain('EXPECTED_DATABASE_NAME: postgres');
     expect(workflow).toContain('.database.provider_name == "heavix-app-preview"');
     expect(workflow).toContain(".restore.target_is_disposable == true");
+    expect(workflow).toContain("EXPECTED_EXPORT_PLAN_ID");
+    expect(workflow).toContain(".export.plan_id == $plan");
+    expect(workflow).toContain(".restore.schema_migration_history");
+    expect(workflow).toContain(".restore.applied_migration_names");
   });
 
   it("keeps backup verification separate from database credentials and limits migration access to App Preview", () => {

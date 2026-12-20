@@ -11705,3 +11705,107 @@ export const APP_PREVIEW_EXPORT_SELF_REFERENCES = [
 ] as const;
 
 export type AppPreviewExportModel = keyof typeof APP_PREVIEW_EXPORT_MANIFEST;
+
+export const APP_PREVIEW_BACKUP_MIGRATION_ORDER = [
+  "20261207130000_sell7_dynamic_attributes_listing_link",
+  "20261208190000_monthly_listing_quotas_and_featured_expiry",
+  "20261210120000_add_listing_quota_runtime_schema",
+  "20261210193000_sell7_b2_upload_grants",
+  "20261212120000_add_homepage_layout_settings",
+  "20261212130000_add_private_auction_invitations",
+] as const;
+
+export type AppPreviewBackupOperation = "RECONCILE_ALREADY_PRESENT" | "APPLY_ONE_PENDING";
+export interface AppPreviewExportPlan {
+  planId: "pre-sell7-b2-grants-v1" | "post-sell7-b2-grants-v1" | "post-homepage-layout-v1";
+  stage: 0 | 1 | 2;
+  manifest: Record<string, {
+    delegate: string;
+    primaryKey: readonly string[];
+    fields: readonly string[];
+    fieldTypes: Record<string, { type: string; isList: boolean; isRequired: boolean; isUpdatedAt?: boolean }>;
+  }>;
+  importOrder: readonly string[];
+  selfReferences: readonly { model: string; fields: readonly string[] }[];
+}
+
+const PRE_AUCTION_MIGRATION_FIELDS = [
+  "visibility",
+  "sealedBids",
+  "sellerDecision",
+  "sellerDecisionAt",
+  "sellerDecisionById",
+] as const;
+
+/**
+ * Build the export allowlist for the exact App Preview schema state immediately
+ * before the selected Migration Gate v2 operation. The first three migrations
+ * are reconciliation-only and already exist structurally. The final three are
+ * applied one at a time; later tables/columns must not be queried prematurely.
+ */
+export function getAppPreviewExportPlan(
+  migrationName: string,
+  operation: AppPreviewBackupOperation,
+): AppPreviewExportPlan {
+  const migrationIndex = APP_PREVIEW_BACKUP_MIGRATION_ORDER.indexOf(
+    migrationName as (typeof APP_PREVIEW_BACKUP_MIGRATION_ORDER)[number],
+  );
+  if (migrationIndex < 0) throw new Error("Unknown App Preview backup migration.");
+  if (migrationIndex < 3 && operation !== "RECONCILE_ALREADY_PRESENT") {
+    throw new Error("The selected migration is reconciliation-only.");
+  }
+  if (migrationIndex >= 3 && operation !== "APPLY_ONE_PENDING") {
+    throw new Error("The selected migration must be applied individually.");
+  }
+
+  const stage: 0 | 1 | 2 =
+    operation === "RECONCILE_ALREADY_PRESENT" || migrationIndex === 3
+      ? 0
+      : migrationIndex === 4
+        ? 1
+        : 2;
+  const excludedModels = new Set<string>(["AuctionInvite"]);
+  if (stage < 2) excludedModels.add("HomepageLayoutSettings");
+  const excludedFields: Record<string, Set<string>> = {
+    Auction: new Set(PRE_AUCTION_MIGRATION_FIELDS),
+  };
+  if (stage === 0) {
+    excludedFields.SellIn7DaysApplication = new Set(["mediaAssetIds"]);
+  }
+
+  const fullManifest = APP_PREVIEW_EXPORT_MANIFEST as unknown as Record<
+    string,
+    {
+      delegate: string;
+      primaryKey: readonly string[];
+      fields: readonly string[];
+      fieldTypes: Record<string, { type: string; isList: boolean; isRequired: boolean; isUpdatedAt?: boolean }>;
+    }
+  >;
+  const manifest = Object.fromEntries(
+    Object.entries(fullManifest)
+      .filter(([model]) => !excludedModels.has(model))
+      .map(([model, spec]) => {
+        const fields = spec.fields.filter((field) => !excludedFields[model]?.has(field));
+        const fieldTypes = Object.fromEntries(fields.map((field) => [field, spec.fieldTypes[field]]));
+        return [model, { ...spec, fields, fieldTypes }];
+      }),
+  );
+  const importOrder = APP_PREVIEW_EXPORT_IMPORT_ORDER.filter((model) =>
+    Object.prototype.hasOwnProperty.call(manifest, model),
+  );
+  const selfReferences = APP_PREVIEW_EXPORT_SELF_REFERENCES
+    .filter((entry) => Object.prototype.hasOwnProperty.call(manifest, entry.model))
+    .map((entry) => ({
+      model: entry.model,
+      fields: entry.fields.filter((field) => manifest[entry.model].fields.includes(field)),
+    }))
+    .filter((entry) => entry.fields.length > 0);
+
+  const planId = stage === 0
+    ? "pre-sell7-b2-grants-v1"
+    : stage === 1
+      ? "post-sell7-b2-grants-v1"
+      : "post-homepage-layout-v1";
+  return { planId, stage, manifest, importOrder, selfReferences };
+}

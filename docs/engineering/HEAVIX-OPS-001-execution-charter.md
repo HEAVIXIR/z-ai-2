@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.0
-- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-20)
-- آخرین بازنگری اجرایی: 2026-12-20 (ثبت همگام‌سازی PR #755، replay guard اتمیک مبتنی بر AuditLog، deadline/cancellation و ابزار Restore آفلاین)
+- نسخه: 3.7
+- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
+- آخرین بازنگری اجرایی: 2026-12-20 (ثبت sync بدون عقب‌ماندگی PR #755، export plan مرحله‌ای، Restore مستقل با provenance دقیق، قفل run/object، PostgreSQL 17 و replay guard یک‌بار برای هر run_attempt)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -282,6 +282,12 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 | نسخه | تاریخ | تغییر |
 |---|---|---|
 | 1.0 | 2026-12-16 | تثبیت Integration، قواعد PR و Preview، دروازهٔ Main، تفکیک شکست CI، حذف عملیاتی ZAI و نقشهٔ انتقال AI از Banke Rasane |
+| 3.1 | 2026-12-20 | تکمیل اصلاحات PR #755، export plan مرحله‌ای مطابق migration، replay guard اتمیک، pin هویت خارج از باند، B2 prefix-scoped read-back و Restore آفلاین با migration history دقیق؛ CI و اجرای واقعی backup/restore همچنان دروازهٔ باز دارند |
+| 3.2 | 2026-12-20 | تقویت replay guard: یکتایی بر مبنای issuer/repository/workflow/run_id/run_attempt/source SHA، جلوگیری از درخواست مجدد با jti جدید در همان run attempt و نگهداری صرفاً digest مربوط به jti برای audit |
+| 3.3 | 2026-12-20 | تکمیل provenance با source-ref/source-digest و repository ID، اتصال exact B2 object به backup/workflow run، الزام PostgreSQL 17 در Restore آفلاین و ثبت وضعیت CI و محدودیت‌های واقعی B2 |
+| 3.4 | 2026-12-21 | ثبت CI کامل موفق روی head جاری PR #755، وضعیت واقعی review/B2 validation، و تفکیک روشن کد/تست از Backup و Restore عملیاتی؛ ثبت دروازه‌های مالک برای protected config، B2 read-back و Restore مستقل |
+| 3.5 | 2026-12-21 | ممیزی read-only Worker heavix-preview؛ ثبت غیبت system-identifier pin و تنظیمات export؛ تفکیک credentialهای B2 در GitHub Environment از bindingهای Worker؛ حفظ حالت fail-closed |
+| 3.6 | 2026-12-21 | اصلاح مرز معماری: Backblaze B2 مقصد قطعی است و R2 پیش‌نیاز نیست؛ ثبت دسترسی read-only واقعی Worker، inventory bindingها و نتایج نهایی CI/B2 workflow روی head دقیق PR #755 |
 
 **قاعدهٔ نهایی:** هر بار ادامهٔ HEAVIX، ابتدا HEAVIX-OPS-001 و آخرین commit Integration خوانده شود. تصمیم جدید باید در همین سند ثبت شود؛ بازگشت به شاخهٔ قدیمی بدون دلیل مستند ممنوع است.
 
@@ -2433,6 +2439,8 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 
 ### 16.8 اجرای محدود دو اولویت مصوب — PR #755 و Backup/Restore — 2026-12-20
 
+> این بند snapshot آغاز کار است؛ وضعیت و شواهد جدیدتر در §16.9 ثبت شده و در صورت تعارض، §16.9 مرجع جاری است.
+
 **محدودهٔ مجاز این مرحله فقط دو مورد است:** همگام‌سازی/رفع اشکالات PR #755 و تکمیل امنیت Backup و Restore مستقل. سایر کارهای پروژه تا نظر بعدی مالک متوقف می‌مانند.
 
 #### PR #755 — وضعیت همگام‌سازی و اصلاحات
@@ -2458,3 +2466,261 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 4. بررسی protected bindings/environments بدون افشای secret values.
 5. اجرای offline restore واقعی از ciphertext B2 تازه، کنترل تمام digestها و constraints، امضای minisign و بارگذاری attestation pair با کلید جداگانهٔ offline.
 6. فقط پس از تکمیل موارد بالا، تصمیم مستقل مالک برای Merge و سپس Enablement/Backup dispatch؛ این موارد خودبه‌خود مجوز migration، seed یا deploy نیستند.
+### 16.9 وضعیت مرحلهٔ جاری — همگام‌سازی PR #755 و Backup/Restore مستقل — 2026-12-20
+
+> این بند snapshot مراحل اولیه است؛ وضعیت و شواهد جدیدتر در §16.13 مرجع جاری است.
+
+**دامنهٔ مصوب مالک فقط همین دو مورد است.** سایر کارهای پروژه تا اعلام نظر بعدی متوقف می‌مانند.
+
+#### 1) همگام‌سازی و رفع مشکلات PR #755
+- شاخهٔ PR #755 با Integration فعلی مقایسه شد: Integration SHA برابر `5e86956a8629fc2794f5fdb65ad17282d40352db` و PR head در زمان بررسی `61a7d0880c034a697514685fa07f48d394e9daa7` بود؛ مقایسه `ahead_by=46` و `behind_by=0` گزارش کرد. PR از نظر GitHub mergeable=true است؛ Merge انجام نشده است.
+- Replay guard از قید یکتای موجود `AuditLog.idempotencyKey` استفاده می‌کند. کلید replay از issuer، repository_id، workflow_ref، run_id، run_attempt و source SHA مشتق می‌شود؛ بنابراین mint کردن jti جدید در همان run attempt نیز درخواست دوم را رد می‌کند. `jti` فقط به‌صورت SHA-256 digest در metadata audit ثبت می‌شود و JWT یا jti خام ذخیره نمی‌شود. تست مستقل، دو jti متفاوت برای یک run attempt را به یک claim موفق محدود می‌کند.
+- مسیر export به درخواست OIDC با repository/ref/workflow/environment، run/attempt، source SHA، migration name و operation دقیق مقید است. endpoint همچنان fail-closed و disabled-by-default باقی می‌ماند.
+- قطع اتصال به stream منتقل شده و deadline حداکثر 45 ثانیه، `statement_timeout=10s` و `idle_in_transaction_session_timeout=10s` اعمال شده‌اند.
+- فراخوانی `pg_control_system()` از export route و Migration Gate runner حذف شده است. شناسهٔ system از protected out-of-band pin در Worker/GitHub environment خوانده می‌شود و database name/OID به‌صورت عادی بررسی می‌شوند؛ هیچ `pg_monitor` یا superuser grant برای این بررسی هویت درخواست نشده است.
+- CI دقیق head در Runهای `50673000459` و `50672992114` در زمان ثبت این بند هنوز در حال اجرا بود. `Workerd runtime smoke` و `Cloudflare compatibility` موفق بودند؛ `Preview read-only paired migration diagnostics` و `Legacy archive inventory` به‌صورت SKIPPED باقی ماندند و PASS محسوب نمی‌شوند. تا تکمیل تمام jobها هیچ PASS کلی برای PR اعلام نمی‌شود.
+
+#### 2) تکمیل امنیت Backup و Restore مستقل
+- `getAppPreviewExportPlan` سه طرح نسخه‌دار برای schema واقعی پیش از هر Migration Gate operation تعریف می‌کند: `pre-sell7-b2-grants-v1`، `post-sell7-b2-grants-v1` و `post-homepage-layout-v1`. مدل/ستون‌هایی که migration انتخاب‌شده یا migrationهای بعدی ایجاد می‌کنند از export همان مرحله حذف می‌شوند؛ بنابراین export به ستون/جدول هنوز ایجادنشده دست نمی‌زند.
+- Backup workflow ورودی‌های دقیق `operation`، `migration_name`، `source_sha` و confirmation دارد. job اعتبارسنجی بدون credential، شاخهٔ canonical، SHA، pairing عملیات/مهاجرت، inventory کامل و checksum SQL را پیش از job دارای دسترسی B2 بررسی می‌کند.
+- Manifest شامل `export.plan_id`، مدل‌های دقیق، `source_pre_migration_history` و `schema_migration_history` است. Migration Gate v2 این موارد را با ورودی خود مقایسه می‌کند.
+- Restore آفلاین source SHA را با Git HEAD و checksumهای migration تطبیق می‌دهد؛ فقط directoryهای ثبت‌شده در `restore.schema_migration_history` را در یک schema موقت کپی و deploy می‌کند، نه تمام migrationهای repository را. سپس مدل‌ها، digestها، FK، index، sequence و ledger دقیق بررسی می‌شوند.
+- Attestation آفلاین به manifest SHA، source pre-history و `applied_migration_names` دقیق متصل است و با minisign خارج از GitHub امضا می‌شود.
+- B2 read-back در هر دو workflow از `HEAVIX_APP_PREVIEW_B2_READ_KEY_ID` و `HEAVIX_APP_PREVIEW_B2_READ_KEY` با scope محدود به prefix App Preview استفاده می‌کند؛ کلید generic پایگاه‌داده دیگر برای این مسیر مصرف نمی‌شود.
+
+#### دروازه‌های باز و ممنوعیت‌های جاری
+1. CI روی head نهایی PR باید کامل و سبز شود؛ failureهای قبلی و runهای cancelled جایگزین آن نیستند.
+2. مالک باید Worker system-identifier pin و GitHub protected variable متناظر را مستقلاً با metadata معتبر provider تطبیق دهد. مقدار pin خارج از باند است و نباید به‌عنوان خواندن مستقیم `pg_control_system()` توصیف شود.
+3. protected secrets/variables و environment approvals باید در GitHub/Cloudflare توسط مالک بررسی و provision شوند؛ هیچ secret value در چت یا log ثبت نشود.
+4. پس از تأیید جداگانهٔ مالک، backup واقعی با migration/operation دقیق dispatch، B2 read-back بررسی، ciphertext به‌صورت آفلاین decrypt/restore و attestation امضا و با کلید جداگانه بارگذاری شود.
+5. بررسی امنیتی مستقل و تأیید صریح مالک قبل از enablement یا Migration Gate dispatch الزامی است.
+6. هیچ Merge، Worker enablement، secret/binding mutation، B2 upload، deployment، migration، seed، Store DB یا Production operation در این مرحله انجام نشده است. PR باز می‌ماند تا CI و دروازه‌های مستقل تکمیل و مالک تصمیم بگیرد.
+
+**قاعدهٔ خاتمه:** این دو مورد فقط وقتی کامل محسوب می‌شوند که CI دقیق head سبز، B2 read-back واقعی موفق، Restore مستقل با attestation امضاشده PASS، و تأیید امنیتی/مالک ثبت شده باشد. وجود کد یا موفقیت تست‌های synthetic به‌تنهایی تکمیل Backup/Restore را ثابت نمی‌کند.
+
+
+### 16.10 اصلاح امنیت اصالت Backup و اصلاح ادعای immutability — 2026-12-20
+
+**دامنه همچنان فقط دو اولویت مصوب مالک است:** PR #755 و امنیت Backup/Restore مستقل؛ سایر کارهای پروژه متوقف می‌مانند.
+
+#### یافتهٔ ممیزی تکمیلی
+- بازبینی workflow و runbook نشان داد که پیش از این، صحت ciphertext با SHA-256 و manifest کنترل می‌شد، اما خود manifest و ciphertext دارای provenance امضاشدهٔ قابل‌تأیید آفلاین نبودند. امضای minisign مربوط به restore attestation پس از بازیابی ایجاد می‌شود و به‌تنهایی اصالت artifact اولیه را ثابت نمی‌کند.
+- واژهٔ «immutable» برای B2 نیز بیش از شواهد موجود بود: workflow از کلید یکتای run-scoped استفاده می‌کند و عمداً objectهای قبلی را overwrite/delete نمی‌کند، اما B2 Object Lock، retention lock یا bucket versioning در این مرحله بررسی/اثبات نشده است. بنابراین در اسناد جاری «run-scoped» جایگزین ادعای storage-immutable شد؛ اثبات کنترل سطح bucket همچنان Gate باز است.
+
+#### اصلاحات پیاده‌سازی در PR #755
+- Workflow `.github/workflows/app-preview-backup.yml` اکنون با `actions/attest@v4.2.2` و commit pin ثابت، برای هر دو فایل ciphertext و manifest، GitHub Sigstore provenance تولید می‌کند. مجوزهای `attestations: write` و `artifact-metadata: write` فقط به job آپلود اضافه شدند.
+- فایل `backup-provenance.sigstore.json` کنار ciphertext و manifest در prefix همان run بارگذاری می‌شود؛ job read-back آن را با SHA-256 کنترل می‌کند. کلیدهای B2 write و read همچنان جدا هستند.
+- اسکریپت آفلاین `scripts/backup/restore-app-preview-offline.sh` اکنون bundle و `trusted_root.jsonl` تازه را به‌عنوان ورودی الزامی می‌گیرد و پیش از decrypt، provenance هر دو فایل manifest و ciphertext را با `gh attestation verify`، repository `HEAVIXIR/z-ai-2`، repository ID `1384356443` و signer workflow دقیق بررسی می‌کند. Age private identity و minisign private key همچنان خارج از GitHub و repository باقی می‌مانند.
+- Migration Gate v2 نیز provenance bundle را از B2 دریافت و provenance هر دو artifact را پیش از پذیرش backup بررسی می‌کند؛ بررسی minisign attestation، SHA و read-back قبلی حفظ شده است.
+- تست‌های قراردادی workflow، Migration Gate و offline restore برای الزام provenance به‌روزرسانی شدند. Runbook نیز مراحل تازه و مرز ادعای immutability را ثبت می‌کند.
+
+#### شواهد و دروازه‌های باز
+1. این تغییرات هنوز نیازمند CI کامل روی آخرین head نهایی PR هستند؛ هیچ PASS پیش از نتیجهٔ jobها اعلام نمی‌شود.
+2. Restore مستقل واقعی از ciphertext واقعی B2، با trusted root تازه، تأیید Sigstore، decrypt آفلاین، restore روی PostgreSQL 17 disposable، بررسی تمام digest/constraint/ledger و minisign attestation هنوز اجرا نشده است.
+3. تأیید مالک برای تطبیق system-identifier pin با metadata مرجع App Preview و بررسی protected environments/secrets هنوز لازم است.
+4. وضعیت B2 Object Lock/versioning/retention هنوز اثبات نشده؛ کلید یکتای run-scoped به‌تنهایی تضمین immutability یا WORM نیست.
+5. هیچ workflow backup dispatch، export زنده، B2 upload، تغییر Secret/Variable، Worker enablement/deploy، migration، seed، Store DB یا Production operation در این اصلاحات انجام نشده است.
+
+**قاعدهٔ پذیرش:** فقط CI سبز روی head دقیق، provenance قابل‌تأیید برای هر دو artifact، B2 read-back واقعی، Restore مستقل واقعی با attestation امضاشده، و تأیید امنیتی/مالک می‌تواند این دو اولویت را کامل اعلام کند.
+
+### 16.11 بستن مسیر دریافت dependency از شبکه در Restore آفلاین — 2026-12-20
+
+- بازبینی ابزار Restore نشان داد `bunx` در صورت نبود dependency محلی می‌تواند برای دریافت package به registry شبکه متکی شود؛ این رفتار با شرط اجرای مستقل/آفلاین سازگار نیست.
+- اسکریپت `scripts/backup/restore-app-preview-offline.sh` اکنون وجود `node_modules/.bin/prisma` و `node_modules/.bin/tsx` را پیش‌شرط می‌کند و مستقیماً همین binaryهای محلی را اجرا می‌کند. مسیر `bunx` حذف شد؛ در محیط آفلاین هیچ package download انجام نمی‌شود.
+- Runbook آماده‌سازی checkout دقیق SHA و اجرای `bun install --frozen-lockfile` پیش از قطع شبکه را ثبت می‌کند. تست قراردادی نیز وجود binaryهای محلی و نبود `bunx` را الزام می‌کند.
+- این اصلاح صرفاً کد و تست است؛ هیچ restore واقعی، B2 upload، secret change، Worker enablement، migration یا Production operation انجام نشده است. CI باید روی head جدید کامل شود.
+
+
+### 16.12 اتصال دقیق B2 object path به شناسهٔ Backup Run — 2026-12-20
+
+- Restore آفلاین اکنون `backup_run_id` را از manifest امضاشده استخراج می‌کند و `object_key` را به‌صورت exact equality با `heavix-migration-backups/app-preview/runs/$BACKUP_RUN_ID/app-preview.ndjson.age` تطبیق می‌دهد؛ اتکا به regex عمومی مسیر حذف شد.
+- این کنترل مانع جایگزینی مسیر B2 با object متعلق به run دیگر می‌شود. تست قراردادی همین برابری دقیق را الزام می‌کند.
+- Manifest اکنون هر دو فیلد top-level `backup_run_id` و `workflow_run_id` را با مقدار یکسان `GITHUB_RUN_ID` ثبت می‌کند؛ workflow و Restore برابری هر دو را کنترل می‌کنند. شناسهٔ run از export response نیز پیش از رمزنگاری با `GITHUB_RUN_ID` تطبیق داده می‌شود.
+- این تغییر کد/تست است و Restore واقعی یا B2 transfer را اثبات نمی‌کند؛ Gateهای §16.10 و §16.11 همچنان برقرارند.
+### 16.13 تثبیت provenance، run binding و نسخهٔ هدف Restore — 2026-12-20
+
+#### کنترل‌های امنیتی تکمیل‌شده در کد PR #755
+- `gh attestation verify` برای هر دو manifest و ciphertext اکنون علاوه بر repository `HEAVIXIR/z-ai-2`، repository ID `1384356443` و signer workflow دقیق، `--source-ref` و `--source-digest` را نیز الزام می‌کند. در Migration Gate، source ref از `GITHUB_REF` canonical و source digest از `SOURCE_SHA` معتبر گرفته می‌شود؛ در Restore آفلاین هر دو به Integration ref و SHA ثبت‌شده در manifest مقیدند.
+- Restore آفلاین پیش از decrypt، provenance هر دو artifact را با Sigstore bundle و trusted root بررسی می‌کند. `backup_run_id` باید با `workflow_run_id` یکسان باشد و `object_key` باید دقیقاً `heavix-migration-backups/app-preview/runs/$BACKUP_RUN_ID/app-preview.ndjson.age` باشد.
+- Restore آفلاین با `psql` مقدار `server_version_num` را می‌خواند و فقط PostgreSQL 17 را می‌پذیرد. مقصد باید loopback و نام دیتابیس با پیشوند `heavix_restore_` باشد.
+- برای جلوگیری از network fetch، Restore فقط `node_modules/.bin/prisma` و `node_modules/.bin/tsx` محلی را اجرا می‌کند؛ `bun install --frozen-lockfile` باید پیش از قطع شبکه انجام شود. Age v1.4.0، minisign، jq، gh و psql پیش‌نیازهای صریح هستند.
+
+#### وضعیت همگام‌سازی و CI
+- Integration SHA: `5e86956a8629fc2794f5fdb65ad17282d40352db`; PR head در زمان ثبت: `8f23dd2fe10c3b8cde4e5af5baa061d8638cb168`; مقایسه: 82 ahead / 0 behind. PR mergeable=true؛ Merge انجام نشده است.
+- CI روی همان head در Run `50675846361`: `phase-tests`، `audit-transaction`، `Workerd runtime smoke`، `tls-proof` و `Cloudflare compatibility` موفق بودند؛ `verify` و `docker-build-proof` هنوز در حال اجرا بودند. `Preview read-only paired migration diagnostics` و `Legacy archive inventory` به‌صورت SKIPPED باقی ماندند و PASS نیستند.
+- Run `50675878039` مربوط به PR event در صف بود. Backblaze B2 Archive Run `50675852693` فقط مرحلهٔ `Validate workflow YAML and embedded Bash` را PASS کرد؛ jobهای Preview identity/archive readiness و actual archive عمداً SKIPPED بودند. این Run اثبات Backup واقعی نیست.
+
+#### محدودیت‌های باقی‌مانده
+1. CI کامل روی head نهایی PR باید سبز شود.
+2. Backup واقعی، B2 read-back واقعی و Restore مستقل از ciphertext واقعی هنوز اجرا نشده‌اند؛ اجرای آن‌ها نیازمند تأیید جداگانهٔ مالک و protected environment/secretهای معتبر است.
+3. تطبیق system-identifier pin با metadata مرجع App Preview و بررسی protected variables/secrets هنوز باید توسط مالک انجام شود.
+4. B2 Object Lock، retention lock و bucket versioning هنوز بررسی/اثبات نشده‌اند؛ بنابراین فقط از run-scoped object naming صحبت می‌شود و ادعای WORM یا storage-immutability مجاز نیست.
+5. هیچ backup dispatch، B2 upload، secret/variable mutation، Worker enablement/deploy، migration، seed، Store DB یا Production operation انجام نشده است.
+
+
+### 16.14 وضعیت قطعی PR #755 و شواهد عملیاتی Backup/Restore — 2026-12-21
+
+#### PR #755
+- شاخهٔ PR: `feature/app-preview-export-endpoint-final-2026-12-20`؛ head در زمان این ثبت: `6ace18ee8eee90747c5175c22292bc33354e74ec`.
+- Integration: `5e86956a8629fc2794f5fdb65ad17282d40352db`؛ مقایسه: 83 commit ahead / 0 behind؛ GitHub `mergeable=true`.
+- CI دقیق head در Run `50676204216` با نتیجهٔ overall `success`: `verify`، `docker-build-proof`، `phase-tests`، `audit-transaction`، `tls-proof`، `Workerd runtime smoke (no database)` و `Cloudflare compatibility (report-only)` موفق‌اند. `Preview read-only paired migration diagnostics` و `Legacy archive inventory` همچنان `SKIPPED` هستند و PASS محسوب نمی‌شوند.
+- ممیزی GitHub PR در این snapshot هیچ inline review thread و هیچ review submission ثبت‌شده‌ای برنگرداند. mergeable بودن معادل approval امنیتی یا مجوز Merge نیست. PR باز و ادغام‌نشده باقی می‌ماند.
+
+#### Backup/Restore
+- B2 Archive Run `50676075253` فقط YAML/Bash، تست رمزنگاری/رد tamper با Age و تست synthetic manifest/checksum را PASS کرد. jobهای Preview identity/archive readiness و actual archive به‌صورت `SKIPPED` بودند؛ این Run Backup زنده یا B2 read-back واقعی را اثبات نمی‌کند.
+- کد App-only workflow، Age v1.4.0 PQ، Sigstore provenance برای ciphertext و manifest، B2 write/read جدا، run binding، Restore آفلاین بدون network fetch، PostgreSQL 17 disposable و minisign attestation در PR پیاده‌سازی و با CI پوشش داده شده‌اند.
+- با این حال هیچ `workflow_dispatch`، live Preview export، B2 upload/read-back، decrypt/restore مستقل یا restore attestation واقعی انجام نشده است. بنابراین وضعیت این بخش «پیاده‌سازی و CI موفق؛ عملیات مستقل اثبات‌نشده» است، نه تکمیل نهایی.
+- Gateهای مالک: (۱) تطبیق protected system-identifier pin با metadata معتبر App Preview؛ (۲) بررسی/provision کردن environment approvals و secrets بدون افشای مقادیر؛ (۳) بررسی B2 bucket versioning/Object Lock/retention؛ (۴) مجوز و اجرای یک backup migration-bound بدون اجرای Migration Gate؛ (۵) دانلود مستقل همان object، provenance verification با trusted root تازه، Restore آفلاین PostgreSQL 17 و امضای minisign.
+- برای اجرای backup باید migration و operation دقیق از وضعیت معتبر App Preview تعیین شوند؛ از روی حدس انتخاب نمی‌شوند. `APPLY_ONE_PENDING` در این workflow فقط label مرحلهٔ snapshot است و نباید با اجرای migration اشتباه شود؛ اجرای واقعی Migration Gate یک عملیات جدا و خارج از این درخواست است.
+
+#### محدودیت و ممنوعیت
+- اجرای workflow دستی باید در GitHub Actions و از شاخهٔ canonical Integration با تأیید environmentهای محافظت‌شده انجام شود. تا فراهم شدن مسیر مجاز اجرا و تأییدهای لازم، هیچ مسیر جایگزین برای دور زدن approval استفاده نمی‌شود.
+- هیچ Merge، Worker enablement/deploy، secret/binding mutation، migration، seed، Store DB یا Production operation انجام نشده است.
+
+**قاعدهٔ خاتمه:** این دو اولویت فقط با CI موفق روی head نهایی، review امنیتی مستقل، backup واقعی و B2 read-back واقعی، Restore آفلاین از همان ciphertext با تمام کنترل‌ها، و attestation قابل‌تأیید کامل می‌شوند. CI سبز و `mergeable=true` به‌تنهایی کافی نیستند.
+
+### 16.15 ممیزی read-only تنظیمات Worker برای Backup App Preview — 2026-12-21
+
+- از Cloudflare API، تنظیمات و نام secret bindingهای Worker heavix-preview فقط‌خواندنی بررسی شد؛ هیچ secret value خوانده یا منتشر نشد و هیچ mutation انجام نشد.
+- HEAVIX_BACKUP_EXECUTION_ENABLED موجود و مقدار آن false است؛ باید fail-closed باقی بماند.
+- HEAVIX_APP_PREVIEW_EXPORT_ENABLED، HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER و HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE در bindingهای Worker موجود نیستند؛ HEAVIX_APP_PREVIEW_EXPORT_URL متغیر GitHub Actions Environment است و نباید در Worker جست‌وجو شود.
+- نام secret HEAVIX_APP_PREVIEW_DATABASE_OID موجود است؛ کلیدهای اختصاصی B2 در Worker binding انتظار نمی‌روند؛ این credentialها باید در GitHub Environmentهای محافظت‌شدهٔ app-preview-backup و app-preview-backup-readback باشند. bindingهای legacy عمومی B2_KEY_ID و B2_APPLICATION_KEY مربوط به Worker نباید برای workflow اختصاصی App Preview استفاده شوند.
+- نتیجه: Worker فعلی برای Export اختصاصی provision نشده و اجرای Backup زنده در وضعیت فعلی باید متوقف بماند. مالک باید system identifier را از metadata مرجع provider تأیید و bindingها/کلیدهای اختصاصی را در محیط محافظت‌شده provision کند. هیچ مقدار محرمانه‌ای نباید در سند یا چت ثبت شود.
+- این یافته با Runbook ممیزی Cloudflare ثبت شد. هیچ flag فعال نشد، هیچ secret تغییر نکرد، و هیچ Backup/Restore عملیاتی انجام نشد.
+
+### 16.16 اصلاح معماری ذخیره‌سازی: Backblaze B2 مرجع قطعی است — 2026-12-21
+
+- R2 جزو معماری پشتیبان‌گیری HEAVIX نیست و فعال‌سازی آن پیش‌نیاز این پروژه محسوب نمی‌شود. به دلیل محدودیت پرداخت/فعال‌سازی حساب، استفاده از Cloudflare R2 منتفی است و نباید در برنامهٔ اجرایی دوباره پیشنهاد شود.
+- مقصد رسمی backup، read-back و restore همچنان Backblaze B2 است. هیچ وابستگی جدیدی به Cloudflare R2، bucket R2 یا مجوز Workers R2 Storage ایجاد نشود.
+- خطای Cloudflare API با کد 10042 صرفاً نشان می‌دهد R2 در حساب فعال نیست؛ برای معماری فعلی B2 این خطا blocker نیست و نباید به‌عنوان نقص دسترسی Cloudflare گزارش شود.
+- Durable Object namespace در ممیزی فهرست خالی داشت؛ بااین‌حال replay guard پیاده‌سازی PR #755 از unique constraint اتمیک PostgreSQL AuditLog استفاده می‌کند و برای این طرح به Durable Object یا D1 cache متکی نیست.
+
+### 16.17 ممیزی مجدد Cloudflare و وضعیت دقیق Workflowها — 2026-12-21
+
+- اتصال Cloudflare با هویت حساب HEAVIX پاسخ داد؛ درخواست GET حساب، فهرست Workerها، تنظیمات Worker و نام secretهای Worker موفق بود. این شواهد، دسترسی خواندن تنظیمات/نام bindingها را ثابت می‌کند؛ هیچ عملیات نوشتن آزمایشی یا تغییر Secret انجام نشد، پس سطح write/admin این نشست همچنان از روی شواهد فعلی اثبات نشده است.
+- Worker `heavix-preview` قابل مشاهده است. Bindingهای فعلی شامل `HEAVIX_BACKUP_EXECUTION_ENABLED=false`، `HEAVIX_APP_PREVIEW_DATABASE_OID`، و legacy `B2_KEY_ID` و `B2_APPLICATION_KEY` هستند. کلیدهای اختصاصی B2 در Worker binding انتظار نمی‌روند؛ آن‌ها GitHub Environment secrets هستند.
+- `HEAVIX_APP_PREVIEW_EXPORT_ENABLED`، `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER` و `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE` در bindingهای Worker موجود نیستند؛ `HEAVIX_APP_PREVIEW_EXPORT_URL` متغیر GitHub Actions Environment است. هیچ secret value خوانده یا افشا نشد.
+- وجود کلیدهای عمومی legacy B2 به معنی مجاز بودن استفادهٔ مجدد آن‌ها برای عملیات App Preview نیست. کلیدهای اختصاصی workflow باید از حساب Backblaze B2 و با محدودیت prefix/عملیات لازم صادر و در محیط محافظت‌شدهٔ مربوط قرار گیرند؛ مقدار کلید موجود از Cloudflare قابل بازیابی نیست و نباید کپی/استخراج شود.
+- CI دقیق PR #755 روی head برابر `333755a59cac2ad3ae9fbcddf44aa4548700fc0f)، Run `50678383611`: تمام jobهای اصلی `verify`، `docker-build-proof`، `phase-tests`، `audit-transaction`، `tls-proof`، `Workerd runtime smoke` و `Cloudflare compatibility` موفق شدند. دو job `Preview read-only paired migration diagnostics` و `Legacy archive inventory` به‌صورت SKIPPED باقی ماندند و PASS نیستند.
+- Push CI روی همان head، Run `50678331831`، نیز jobهای اصلی را موفق کرد و همان دو diagnostic job را SKIPPED داشت.
+- Backblaze B2 Archive Run `50678336035` فقط YAML/Bash، Age crypto/tamper و synthetic manifest/checksum را موفق کرد؛ دو job مربوط به Preview identity/archive readiness و actual archive هر دو SKIPPED شدند. این Run نه backup واقعی B2 است و نه read-back یا Restore.
+- مقایسهٔ شاخهٔ PR با Integration: 91 commit ahead / 0 behind؛ GitHub mergeable=true. mergeability جایگزین review مستقل یا تأیید مالک نیست.
+- هیچ Worker deployment، secret mutation، workflow backup dispatch، B2 upload/read-back، migration، seed، Store DB یا Production operation انجام نشد. `HEAVIX_BACKUP_EXECUTION_ENABLED=false` حفظ می‌شود.
+- گام بعدی عملیاتی: تکمیل protected App Preview bindings/URL و GitHub environment secrets از مقادیر معتبر؛ تأیید مستقل system identifier؛ تأیید B2 bucket versioning/retention؛ سپس با مجوز جداگانه اجرای workflow migration-bound و Restore آفلاین از همان ciphertext. R2 هیچ نقشی در این گام ندارد.
+
+
+
+### 16.18 اتصال مجدد Cloudflare و CI دقیق آخرین head — 2026-12-21
+
+- مالک تأیید کرد اتصال Cloudflare در ChatGPT مجدداً authorize شده و سطح دسترسی بالایی برای آن انتخاب شده است. ممیزی تازه، هویت اتصال را `heavixir@gmail.com` با شناسهٔ پایدار نشست `user:0797ed23a130cacee48d2597bab8260` نشان داد؛ GET حساب، Worker `heavix-preview`، تنظیمات و فهرست نام secretها موفق بود.
+- این ممیزی فقط خواندنی بود؛ هیچ secret value خوانده نشد و هیچ mutation یا تست نوشتن انجام نشد. بنابراین احراز هویت و read access تأیید شده‌اند، اما write permission از این درخواست‌ها به‌تنهایی اثبات نمی‌شود. توکن تازه‌ای ساخته نشد؛ اتصال فعلی برای خواندن کافی بود و ایجاد credential اضافی بدون نیاز مشخص، خلاف اصل حداقل دسترسی است.
+- CI دقیق PR #755 روی head مستنداتی `8309a6f68edfbf33d106fff81d67369dae88487d`، Run `50680379762`: jobهای `audit-transaction`، `phase-tests`، `verify`، `Workerd runtime smoke`، `Cloudflare compatibility`، `tls-proof` و `docker-build-proof` همگی SUCCESS شدند. `Preview read-only paired migration diagnostics` و `Legacy archive inventory` هر دو SKIPPED ماندند و PASS نیستند.
+- B2 Archive Run `50680386976`: اعتبارسنجی YAML و Bash موفق شد؛ job اجرای آرشیو و job بررسی هویت/آمادگی Preview هر دو SKIPPED بودند. این Run backup واقعی، B2 upload/read-back یا Restore نیست.
+- مقایسهٔ مجدد PR head با شاخهٔ canonical Integration نتیجهٔ 103 ahead / 0 behind و merge base برابر `5e86956a8629fc2794f5fdb65ad17282d40352db` داد. PR همچنان باز و merge نشده است؛ review مستقل و تأیید مالک همچنان وجود ندارد.
+- وضعیت عملیاتی تغییر نکرده است: `HEAVIX_BACKUP_EXECUTION_ENABLED=false`؛ هیچ Worker deploy، secret mutation، backup dispatch، B2 transfer، migration، seed، Store DB یا Production action انجام نشده است. Backup/Restore زنده هنوز اثبات نشده و R2 همچنان خارج از معماری است.
+
+
+### 16.19 اصلاح محل نگهداری تنظیمات و اعتبارنامه‌های Backup — 2026-12-21
+
+بازبینی مستقیم کد Route و workflow نشان داد بخشی از ممیزی قبلی، محل bindingها را اشتباه طبقه‌بندی کرده بود؛ این اصلاحیه مرجع است:
+
+- Worker `heavix-preview` باید فقط تنظیمات لازم برای endpoint را داشته باشد: `HEAVIX_BACKUP_EXECUTION_ENABLED`، `HEAVIX_APP_PREVIEW_EXPORT_ENABLED`، `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE`، `HEAVIX_APP_PREVIEW_DATABASE_OID` و `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER`. در ممیزی فعلی، backup flag برابر false و OID موجود است؛ export flag، audience و system-identifier pin در Worker مشاهده نشدند.
+- `HEAVIX_APP_PREVIEW_EXPORT_URL` متغیر GitHub Actions Environment است، نه Worker binding.
+- کلیدهای B2 با نام‌های `HEAVIX_APP_PREVIEW_B2_WRITE_KEY_ID` و `HEAVIX_APP_PREVIEW_B2_WRITE_KEY` باید فقط در GitHub Environment محافظت‌شدهٔ `app-preview-backup` باشند؛ کلیدهای `HEAVIX_APP_PREVIEW_B2_READ_KEY_ID` و `HEAVIX_APP_PREVIEW_B2_READ_KEY` فقط در `app-preview-backup-readback` قرار می‌گیرند. این‌ها نباید در Worker ذخیره شوند.
+- `HEAVIX_APP_PREVIEW_DATABASE_OID` در workflow به‌عنوان GitHub Environment secret نیز لازم است؛ `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER` و `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE` و `HEAVIX_APP_PREVIEW_EXPORT_URL` در GitHub Environment variables استفاده می‌شوند. مقدارها باید از منبع معتبر مالک/Provider بیایند و secret value در چت یا مستندات ثبت نشود.
+- کد workflow وجود این نام‌ها را ثابت می‌کند، نه provision شدن آن‌ها در GitHub. فهرست environment variables و وضعیت secretها باید جداگانه با API/تنظیمات GitHub بررسی شود. تا آن زمان هیچ dispatch انجام نشود.
+- bindingهای عمومی legacy B2 در Worker مربوط به رسانه/کارکرد موجودند و جایگزین کلیدهای اختصاصی GitHub Environment نیستند. هیچ‌یک از آن‌ها برای backup اختصاصی دوباره استفاده نمی‌شود.
+- این اصلاحیه، ادعای قبلی دربارهٔ «نبودن B2 write/read binding در Worker» و «نبودن EXPORT_URL در Worker» را پس می‌گیرد. R2 همچنان خارج از معماری است.
+
+
+### 16.20 ممیزی پایان Workflowها و وضعیت دقیق دو عملیات — 2026-12-21
+
+- PR #755 اکنون head برابر `ef58760c5d59149100ac112f0d19cedfaa54e8be` و base برابر `integration/preview-readiness-workerd-2026-11-15` است؛ مقایسه 105 commit ahead / 0 behind را نشان می‌دهد. PR باز، merge نشده و از دید GitHub mergeable=true است؛ این وضعیت جایگزین review/approval یا تصمیم ادغام نیست.
+- Operation 1: push CI شماره `50681935309` و PR CI شماره `50681981072` روی head دقیق هر دو SUCCESS شدند. verify، phase-tests، audit-transaction، tls-proof، docker-build-proof، Workerd runtime smoke و Cloudflare compatibility موفق‌اند. دو job مربوط به Preview read-only paired migration diagnostics و Legacy archive inventory هر دو SKIPPED هستند و PASS محسوب نمی‌شوند.
+- Operation 2: B2 Archive validation run `50681939713` فقط job اعتبارسنجی YAML/Bash، تست رمزنگاری Age، tamper rejection و manifest/checksum مصنوعی را PASS کرد. دو job Preview identity/archive readiness و Verify/archive databases هر دو SKIPPED شدند. Workflow اختصاصی `.github/workflows/app-preview-backup.yml` از نوع workflow_dispatch است و برای head فعلی هیچ اجرای آن مشاهده نشد؛ بنابراین backup واقعی، B2 read-back، offline PostgreSQL 17 restore و restore attestation انجام/اثبات نشده‌اند.
+- موانع باقیمانده: provisioning و بررسی مستقل GitHub Environments `app-preview-backup` و `app-preview-backup-readback`؛ مقادیر export URL/audience و Age PQ recipient؛ secretهای اختصاصی B2 write/read؛ تطبیق OID و system identifier با metadata مرجع App Preview؛ بررسی retention/versioning در B2. Worker همچنان fail-closed است و `HEAVIX_BACKUP_EXECUTION_ENABLED=false` باقی می‌ماند. هیچ secret value خوانده یا تغییر داده نشد.
+- برآورد زمان مشروط: پس از آماده و تأیید شدن تمام پیش‌نیازها و صدور مجوز dispatch، 1–2 ساعت برای export، upload و read-back واقعی؛ سپس 2–4 ساعت برای Restore آفلاین، reconciliation و attestation. این تخمین زمان اجراست و تا رفع پیش‌نیازها تاریخ پایان قطعی وجود ندارد.
+- هیچ merge، dispatch، Worker mutation/deploy، secret mutation، migration، seed، Store DB یا Production operation انجام نشد. Backblaze B2 تنها archive target است؛ R2 خارج از دامنه است.
+
+
+## Addendum — live App Preview migration inventory and latest CI — 2026-12-21
+
+### Exact repository and CI state
+- PR #755 is OPEN and unmerged. Exact head at audit: `cc83e77168c52e902311c8335402d35d0a0775dc`; canonical Integration base: `5e86956a8629fc2794f5fdb65ad17282d40352db`. Compare: 107 commits ahead / 0 behind; GitHub reports mergeable=true. This does not constitute review approval or merge authorization.
+- Exact-head push CI run `50683329210` and PR CI run `50683331180` both completed SUCCESS. The seven substantive jobs passed: verify, docker-build-proof, Cloudflare compatibility, audit-transaction, phase-tests, Workerd runtime smoke, and tls-proof. `Preview read-only paired migration diagnostics` and `Legacy archive inventory` were SKIPPED on both runs and are not passes.
+- B2 Archive run `50683331168` completed SUCCESS only for static YAML/Bash, Age crypto/tamper rejection and synthetic manifest/checksum checks. Preview identity/readiness and archive/upload jobs were SKIPPED.
+- No run of dedicated `.github/workflows/app-preview-backup.yml` exists for this head. That workflow is manual-dispatch-only and has not been dispatched.
+
+### Read-only live App Preview database verification
+- Prisma inventory identifies `heavix-app-preview` as database `db_ew8d6duermpt125paxaqorr9`, project `proj_ixevv7dtzykr8qbj3xdxpcbq`, Europe (Frankfurt), status ready.
+- Read-only SQL returned database name `postgres` and database OID `5`.
+- Read-only `_prisma_migrations` inspection returned the 16 entries in `APP_BASE_HISTORY` as applied. None of the six workflow-scoped `PENDING_MIGRATIONS` appear in the ledger.
+- The checked-in validator classifies the first three pending names as reconciliation-only (`RECONCILE_ALREADY_PRESENT`) because they are structurally present, and the final three as apply-only (`APPLY_ONE_PENDING`) because they are structurally absent. This is the repository's static migration-gate classification, not an attempted migration. No migration was executed.
+- For a backup-only snapshot, a reconciliation-stage selection is the only non-migrating path. Exact operation/migration still requires the workflow's inventory and SQL checksum validation. No workflow was dispatched.
+
+### Workflow and restore-path clarification
+- `.github/workflows/b2-archive.yml` is not the correct live App Preview path. Its dispatch gate intentionally fails closed while `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false`; do not dispatch or bypass it.
+- The correct path is `.github/workflows/app-preview-backup.yml`. It validates exact Integration SHA, operation/migration pairing, 22-directory migration inventory and SQL checksum before protected environments. It uses `app-preview-backup` for export URL/audience, Age PQ recipient, DB OID/system-identifier pin and dedicated B2 write credentials, then `app-preview-backup-readback` for dedicated read credentials and exact ciphertext/manifest/provenance SHA read-back.
+- That workflow performs encrypted export/upload and remote B2 read-back. It does **not** execute offline restore. Restore is separate and offline via `scripts/backup/restore-app-preview-offline.sh`, using the exact downloaded ciphertext, manifest, Sigstore provenance, fresh trusted-root snapshot, offline Age private identity and minisign signing key, targeting only a fresh local disposable PostgreSQL 17 database.
+- The live Worker read-only audit shows `HEAVIX_BACKUP_EXECUTION_ENABLED=false`, `HEAVIX_APP_PREVIEW_DATABASE_OID` present, and the export-enabled flag, export audience and system-identifier pin absent. No secret values were read. Live DB OID is 5, but the protected Worker/GitHub OID secret was not read or compared. Authoritative provider system identifier is not available from current evidence and must not be guessed or fetched through privileged SQL; it remains an out-of-band pin gate.
+- GitHub Environment secret/variable metadata could not be inspected with the current GitHub connector. Signed-in browser inspection did not start because the browser-automation wallet balance was $0.00. No UI change or workflow dispatch occurred. Protected environment provisioning is unverified, not asserted missing.
+
+### Safety and remaining gates
+- No Worker binding/secret mutation, GitHub Environment secret/variable mutation, workflow dispatch, live Preview export, B2 upload/read-back, offline restore, migration, seed, Store DB or Production operation occurred. Execution flag remains false. Backblaze B2 is the only archive target; R2 remains out of scope.
+- Remaining gates: verify protected Worker export bindings and OID/system-identifier pins from authoritative sources; verify GitHub Environment variable/secret presence and approval restrictions without exposing values; verify B2 versioning/retention/Object Lock; dispatch only the dedicated App Preview backup from canonical Integration after those gates; verify B2 read-back/provenance; restore the same ciphertext offline into disposable PostgreSQL 17 and verify signed minisign attestation.
+- Estimate after protected configuration and identity gates are verified: 1–2 hours for export/upload/read-back and 2–4 hours for offline restore/reconciliation/attestation. No honest calendar finish is available before those prerequisites are met.
+
+
+## Structural verification addendum — reconciliation-stage snapshot — 2026-12-21
+
+A second read-only SQL inspection of the live App Preview database verified the schema effects of the first three workflow-scoped migrations:
+- `20261207130000_sell7_dynamic_attributes_listing_link`: `SellIn7DaysApplication.attributeValues` (jsonb), `listingId` (nullable text), and `SellIn7DaysApplication_listingId_fkey` are present.
+- `20261208190000_monthly_listing_quotas_and_featured_expiry`: `Listing.featuredUntil`, `Listing.featuredSource`, and `SubscriptionPlan.monthlyOrdinaryListings` are present.
+- `20261210120000_add_listing_quota_runtime_schema`: `ListingQuotaUsage` exists with its primary key and both expected indexes (`ListingQuotaUsage_listingId_idx`, `ListingQuotaUsage_sellerId_periodStart_quotaType_idx`).
+
+Combined with the live migration ledger (the six workflow-scoped pending migration names are absent) and the checked-in validator policy, this confirms the first three migrations are structurally present but not recorded in `_prisma_migrations`; they are reconciliation-only and historical SQL must not be re-executed. The final three remain apply-only and were not selected.
+
+**Backup-only candidate identified (not dispatched):** `operation=RECONCILE_ALREADY_PRESENT`, `migration_name=20261207130000_sell7_dynamic_attributes_listing_link`, exact canonical Integration source SHA `5e86956a8629fc2794f5fdb65ad17282d40352db`. This is a snapshot-stage label only; no migration execution is part of the backup workflow. The dedicated workflow still performs its own exact source SHA, 22-directory inventory and migration SQL checksum validation.
+
+No live database writes, DDL, migration, seed, backup dispatch, B2 transfer or restore occurred during this inspection. The live OID remains 5; protected OID and provider system-identifier pins still require a non-secret comparison against authoritative protected configuration. GitHub Environment secret/variable provisioning and B2 retention/versioning remain unverified.
+
+
+## Integration deployment dependency — 2026-12-21
+
+A direct file-existence check against canonical branch `integration/preview-readiness-workerd-2026-11-15` returned 404 for all three new PR artifacts:
+- `.github/workflows/app-preview-backup.yml`
+- `src/app/api/internal/backup/app-preview-export/route.ts`
+- `scripts/backup/restore-app-preview-offline.sh`
+
+They exist on PR #755's feature head only. The dedicated workflow's own job conditions require the canonical Integration ref. Therefore it cannot perform a real backup while it exists only in the feature branch; the workflow and export endpoint must first be admitted to Integration through the repository's protected PR process, then the Preview Worker must be deployed/configured. Manually dispatching the workflow from the feature branch would fail its canonical-ref conditions and is not an acceptable workaround.
+
+This creates a strict dependency chain:
+1. Complete exact-head CI on the final PR head.
+2. Independent security review of the OIDC/export, replay guard, migration-stage export, B2 write/read and offline restore changes.
+3. Owner-approved merge of PR #755 into Integration only (not main/Production).
+4. Deploy the reviewed Integration version to the Preview Worker with the required endpoint bindings, while keeping `HEAVIX_BACKUP_EXECUTION_ENABLED=false` until the protected identity/configuration gates are verified.
+5. Verify GitHub Environments and B2 retention/versioning; then dispatch the backup-only reconciliation snapshot, verify B2 read-back, and perform offline PostgreSQL 17 restore.
+
+No merge, deployment, workflow dispatch or live backup was performed. The PR remains open/unmerged. The user has asked to continue, but the protected branch/review gate is not bypassed by tool access or by the presence of a mergeable flag.
+
+
+## Apply-only migration absence check — 2026-12-21 (read-only)
+
+A final read-only query against live App Preview confirmed that the effects of the three apply-only migrations are absent:
+- `SellIn7DaysApplication.mediaAssetIds` is absent and table `SellIn7DaysUploadGrant` is absent.
+- Table `HomepageLayoutSettings` is absent.
+- Auction private-invitation columns (`visibility`, `sealedBids`, `sellerDecision`, `sellerDecisionAt`, `sellerDecisionById`) and table `AuctionInvite` are absent.
+
+This independently confirms the migration-stage boundary: the first three pending migrations are structurally present and ledger-unrecorded (reconciliation-only); the final three are structurally absent (apply-only). For the requested backup-only operation, use only the reconciliation stage candidate; do not run any apply-only migration. This query was read-only; no DDL or data mutation occurred.
+
+
+
+## Exact-head CI, Integration drift control, and zero-cost tooling — 2026-12-21
+
+- Rechecked PR #755 against canonical Integration (the head of draft PR #340, branch `integration/preview-readiness-workerd-2026-11-15`). Exact comparison is **120 commits ahead / 0 behind**. The PR is not behind Integration at this checkpoint. Continue checking this comparison after every material update; do not allow a nonzero behind count to accumulate.
+- PR #755 exact head: `ae3971bd2177da09057e979669510d956fd710d2`. Push CI `50684670572` and PR CI `50684672473` both completed SUCCESS. Seven substantive jobs passed in each. `Preview read-only paired migration diagnostics` and `Legacy archive inventory` were SKIPPED in each; skipped is not pass.
+- B2 Archive run `50684672466` passed static YAML/Bash, Age crypto/tamper, and synthetic manifest/checksum checks. The actual archive/readiness jobs were SKIPPED. This is not a real B2 upload, read-back, or restore.
+- PR #755 review API and inline review-comment inventory were empty at this checkpoint. Independent security review is still absent. Mergeable=true is not review approval and does not authorize bypassing branch protections.
+- PR #340 is a DRAFT validation vehicle; its head is the canonical Integration branch. PR #755 remains open and unmerged.
+- **Zero-cost project policy:** no paid capability, subscription, top-up, or paid automation may be introduced into HEAVIX. When a tool quota is exhausted, switch to an available free equivalent (including another already-connected plugin/connector). If no free equivalent is available, pause only that subtask and ask the owner to activate a free alternative. TinyFish is not to be topped up or treated as a project dependency. All other project tools are subject to the same rule.
+- No merge, deployment, workflow dispatch, live Preview export, B2 transfer/read-back, offline restore, protected secret mutation, database write, migration, seed, Store DB, or Production operation occurred in this update. Keep `HEAVIX_BACKUP_EXECUTION_ENABLED=false`; R2 remains out of scope and Backblaze B2 remains the only archive target.

@@ -107,6 +107,16 @@ export function validateRequest(input) {
   const index = PENDING_MIGRATIONS.indexOf(migrationName);
   const preHistory = [...APP_BASE_HISTORY, ...PENDING_MIGRATIONS.slice(0, index)].sort();
   const postHistory = [...preHistory, migrationName].sort();
+  // Reconciliation-only migrations are already structurally present in Preview.
+  // Reconstruct that schema stage offline; apply-only migrations remain absent.
+  const restoreHistory = operation === "RECONCILE_ALREADY_PRESENT"
+    ? [...APP_BASE_HISTORY, ...PENDING_MIGRATIONS.slice(0, 3)].sort()
+    : preHistory;
+  const exportPlanId = operation === "RECONCILE_ALREADY_PRESENT" || index === 3
+    ? "pre-sell7-b2-grants-v1"
+    : index === 4
+      ? "post-sell7-b2-grants-v1"
+      : "post-homepage-layout-v1";
   return {
     operation,
     migrationName,
@@ -115,6 +125,8 @@ export function validateRequest(input) {
     preHistory,
     postHistory,
     visibleDirectories: postHistory,
+    restoreHistory,
+    exportPlanId,
   };
 }
 
@@ -134,6 +146,8 @@ function main() {
     "post_count=" + result.postHistory.length,
     "post_names=" + result.postHistory.join(","),
     "visible_directories=" + result.visibleDirectories.join(","),
+    "restore_history=" + result.restoreHistory.join(","),
+    "export_plan_id=" + result.exportPlanId,
   ].join("\n") + "\n";
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);
   if (process.argv.includes("--json")) {

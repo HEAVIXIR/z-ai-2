@@ -33,9 +33,10 @@ scalar() {
   psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "$1" | tr -d '\r'
 }
 
+# The system identifier is a protected out-of-band pin. Never query pg_control_system() with this role.
 export PGOPTIONS="-c default_transaction_read_only=on"
-identity="$(scalar "SELECT current_database() || '|' || (SELECT oid::text FROM pg_database WHERE datname=current_database()) || '|' || (SELECT system_identifier::text FROM pg_control_system())")"
-[[ "$identity" == "$EXPECTED_DATABASE_NAME|$EXPECTED_DATABASE_OID|$EXPECTED_SYSTEM_IDENTIFIER" ]] || fail "App Preview database name, OID or system identifier mismatch."
+identity="$(scalar "SELECT current_database() || '|' || (SELECT oid::text FROM pg_database WHERE datname=current_database())")"
+[[ "$identity" == "$EXPECTED_DATABASE_NAME|$EXPECTED_DATABASE_OID" ]] || fail "App Preview database name or OID mismatch."
 history="$(scalar "SELECT count(*)::text || '|' || COALESCE(string_agg(migration_name, ',' ORDER BY migration_name),'') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
 [[ "$history" == "$EXPECTED_PRE_HISTORY" ]] || fail "Exact App Preview pre-migration history mismatch."
 unfinished="$(scalar "SELECT count(*) FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL")"
@@ -187,4 +188,5 @@ echo "PASS: one App Preview migration operation completed and exact ledger/schem
 echo "Operation: $OPERATION"
 echo "Migration: $MIGRATION_NAME"
 echo "Source SHA: $SOURCE_SHA"
+echo "System identifier provenance: protected-out-of-band-pin (no privileged SQL probe)."
 echo "Store and Production credentials were not provided to this job."
