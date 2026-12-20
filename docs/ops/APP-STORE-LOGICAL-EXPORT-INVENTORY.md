@@ -886,6 +886,20 @@ This pass applies **explicit field-name lists**, not substring matching. It is s
 - Review flags: payloadJson [free-text/content]; lastError [free-text/content]
 
 
+## Relational restore topology (schema-only)
+
+A second schema pass extracted explicit foreign-key relations and primary keys from both Prisma datamodels:
+
+| Schema | Models | Explicit FK relations | Cross-model dependency cycles |
+|---|---:|---:|---:|
+| App | 132 | 156 | 0 |
+| Store | 34 | 34 | 0 |
+
+- Every Store model and every App model except `Setting` has a single field-level `id` primary key. App `Setting` uses `key` as its primary key and remains a proposed whole-model exclusion because its arbitrary values are not classified.
+- Self-referential foreign keys require a two-pass restore for their parent pointers: App `Brand.parentBrandId`, App `Category.parentId`, and Store `Category.parentId`.
+- Excluding those self-references, the explicit FK dependency graph has no cycles between distinct models. A deterministic topological import order is therefore plausible: import referenced models before dependent models, initially null the three self-reference fields, then restore those parent pointers in a second pass.
+- This is a schema-derived feasibility finding only. It does not prove that the current live database matches these schemas, that implicit application invariants are captured, or that a full importer works. The strategy must be tested against disposable PostgreSQL 17 fixtures, including orphan detection and constraint verification after the second pass.
+
 ## Next required review
 
 1. Confirm which models are essential for application recovery and which are ephemeral, derived, operational, or externally stored.
