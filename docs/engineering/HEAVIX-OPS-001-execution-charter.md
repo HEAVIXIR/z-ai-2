@@ -2712,3 +2712,15 @@ A final read-only query against live App Preview confirmed that the effects of t
 - Auction private-invitation columns (`visibility`, `sealedBids`, `sellerDecision`, `sellerDecisionAt`, `sellerDecisionById`) and table `AuctionInvite` are absent.
 
 This independently confirms the migration-stage boundary: the first three pending migrations are structurally present and ledger-unrecorded (reconciliation-only); the final three are structurally absent (apply-only). For the requested backup-only operation, use only the reconciliation stage candidate; do not run any apply-only migration. This query was read-only; no DDL or data mutation occurred.
+
+
+
+## Exact-head CI, Integration drift control, and zero-cost tooling — 2026-12-21
+
+- Rechecked PR #755 against canonical Integration (the head of draft PR #340, branch `integration/preview-readiness-workerd-2026-11-15`). Exact comparison is **120 commits ahead / 0 behind**. The PR is not behind Integration at this checkpoint. Continue checking this comparison after every material update; do not allow a nonzero behind count to accumulate.
+- PR #755 exact head: `ae3971bd2177da09057e979669510d956fd710d2`. Push CI `50684670572` and PR CI `50684672473` both completed SUCCESS. Seven substantive jobs passed in each. `Preview read-only paired migration diagnostics` and `Legacy archive inventory` were SKIPPED in each; skipped is not pass.
+- B2 Archive run `50684672466` passed static YAML/Bash, Age crypto/tamper, and synthetic manifest/checksum checks. The actual archive/readiness jobs were SKIPPED. This is not a real B2 upload, read-back, or restore.
+- PR #755 review API and inline review-comment inventory were empty at this checkpoint. Independent security review is still absent. Mergeable=true is not review approval and does not authorize bypassing branch protections.
+- PR #340 is a DRAFT validation vehicle; its head is the canonical Integration branch. PR #755 remains open and unmerged.
+- **Zero-cost project policy:** no paid capability, subscription, top-up, or paid automation may be introduced into HEAVIX. When a tool quota is exhausted, switch to an available free equivalent (including another already-connected plugin/connector). If no free equivalent is available, pause only that subtask and ask the owner to activate a free alternative. TinyFish is not to be topped up or treated as a project dependency. All other project tools are subject to the same rule.
+- No merge, deployment, workflow dispatch, live Preview export, B2 transfer/read-back, offline restore, protected secret mutation, database write, migration, seed, Store DB, or Production operation occurred in this update. Keep `HEAVIX_BACKUP_EXECUTION_ENABLED=false`; R2 remains out of scope and Backblaze B2 remains the only archive target.
