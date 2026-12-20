@@ -31,6 +31,8 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(workflow).toContain("gh attestation verify");
     expect(workflow).toContain("--custom-trusted-root");
     expect(workflow).toContain("--signer-workflow");
+    expect(workflow).toContain("--source-ref \"$GITHUB_REF\"");
+    expect(workflow).toContain("--source-digest \"$SOURCE_SHA\"");
     expect(workflow).toContain('.backup.age_version == "v1.4.0"');
     expect(workflow).toContain(".backup.post_quantum == true");
     expect(workflow).toContain('.name == "Verify B2 ciphertext read-back"');

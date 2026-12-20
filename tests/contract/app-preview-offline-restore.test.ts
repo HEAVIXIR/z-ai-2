@@ -21,6 +21,9 @@ describe("App Preview offline restore safety contract", () => {
     expect(shell).toContain("minisign -S -s");
     expect(shell).toContain("gh attestation verify");
     expect(shell).toContain("--custom-trusted-root");
+    expect(shell).toContain("--source-ref");
+    expect(shell).toContain("--source-digest");
+    expect(shell).toContain("BACKUP_RUN_ID");
     expect(shell).toContain("sourceRepositoryIdentifier");
     expect(shell).toContain("PROVENANCE_BUNDLE");
     expect(shell).toContain("HEAVIX_UPLOAD_RESTORE_ATTESTATION");

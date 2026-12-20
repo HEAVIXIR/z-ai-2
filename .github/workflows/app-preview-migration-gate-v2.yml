@@ -134,7 +134,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y minisign
           evidence="$RUNNER_TEMP/heavix-app-preview-backup-evidence"
           gh attestation trusted-root > "$evidence/trusted-root.jsonl"
-          gh attestation verify "$evidence/manifest.json" --repo HEAVIXIR/z-ai-2 --bundle "$evidence/backup-provenance.sigstore.json" --custom-trusted-root "$evidence/trusted-root.jsonl" --signer-workflow "HEAVIXIR/z-ai-2/.github/workflows/app-preview-backup.yml" >/dev/null
+          gh attestation verify "$evidence/manifest.json" --repo HEAVIXIR/z-ai-2 --bundle "$evidence/backup-provenance.sigstore.json" --custom-trusted-root "$evidence/trusted-root.jsonl" --signer-workflow "HEAVIXIR/z-ai-2/.github/workflows/app-preview-backup.yml" --source-ref "$GITHUB_REF" --source-digest "$SOURCE_SHA" >/dev/null
           minisign -Vm "$evidence/restore-attestation.json" -P "$ATTESTATION_PUBLIC_KEY" -x "$evidence/restore-attestation.json.minisig"
           manifest_created_at="$(jq -r '.created_at' "$evidence/manifest.json")"
           python3 - "$manifest_created_at" <<'PY'
@@ -172,7 +172,7 @@ jobs:
           aws --endpoint-url "$B2_ENDPOINT" s3api get-object --bucket "$B2_BUCKET" --key "$object_key" "$RUNNER_TEMP/heavix-app-preview.dump.age" >/dev/null
           actual_sha="$(sha256sum "$RUNNER_TEMP/heavix-app-preview.dump.age" | awk '{print $1}')"
           test "$actual_sha" = "$expected_sha"
-          gh attestation verify "$RUNNER_TEMP/heavix-app-preview.dump.age" --repo HEAVIXIR/z-ai-2 --bundle "$evidence/backup-provenance.sigstore.json" --custom-trusted-root "$evidence/trusted-root.jsonl" --signer-workflow "HEAVIXIR/z-ai-2/.github/workflows/app-preview-backup.yml" >/dev/null
+          gh attestation verify "$RUNNER_TEMP/heavix-app-preview.dump.age" --repo HEAVIXIR/z-ai-2 --bundle "$evidence/backup-provenance.sigstore.json" --custom-trusted-root "$evidence/trusted-root.jsonl" --signer-workflow "HEAVIXIR/z-ai-2/.github/workflows/app-preview-backup.yml" --source-ref "$GITHUB_REF" --source-digest "$SOURCE_SHA" >/dev/null
           echo "PASS: exact-SHA App Preview ciphertext, GitHub-signed provenance and offline-signed restore evidence verified. No DB URL or private key was provided."
 
   migrate-one:

@@ -50,18 +50,22 @@ verify_provenance() {
     --bundle "$PROVENANCE_BUNDLE" \
     --custom-trusted-root "$TRUSTED_ROOT" \
     --signer-workflow "HEAVIXIR/z-ai-2/.github/workflows/app-preview-backup.yml" \
+    --source-ref "refs/heads/integration/preview-readiness-workerd-2026-11-15" \
+    --source-digest "$SOURCE_SHA" \
     --format json)"
   jq -e \
     'length > 0 and all(.[]; (.verificationResult.signature.certificate.sourceRepositoryIdentifier | tostring) == "1384356443")' \
     <<< "$result" >/dev/null
 }
-# Verify both the ciphertext and manifest against the GitHub-signed workflow
-# provenance bundle before trusting any manifest fields or decrypting data.
-verify_provenance "$CIPHERTEXT"
-verify_provenance "$MANIFEST"
+# Manifest values are used only as expected values for provenance verification;
+# no decryption or database action occurs until both artifacts pass verification.
 SOURCE_SHA="$(jq -er '.source_sha' "$MANIFEST")"
+BACKUP_RUN_ID="$(jq -er '.backup_run_id' "$MANIFEST")"
+[[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]]
+[[ "$BACKUP_RUN_ID" =~ ^[0-9]+$ ]]
 test "$SOURCE_SHA" = "$(git rev-parse HEAD)"
-test "$SOURCE_SHA" = "$(git rev-parse HEAD)"
+verify_provenance "$MANIFEST"
+verify_provenance "$CIPHERTEXT"
 OBJECT_KEY="$(jq -er '.backup.object_key' "$MANIFEST")"
 EXPECTED_SHA="$(jq -er '.backup.sha256' "$MANIFEST")"
 test "$(jq -er '.migration_name' "$MANIFEST")" = "$MIGRATION_NAME"
