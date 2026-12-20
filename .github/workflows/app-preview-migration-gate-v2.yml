@@ -112,7 +112,7 @@ jobs:
             '.name == "HEAVIX App Preview encrypted backup" and .status == "completed" and .conclusion == "success" and .head_sha == $sha and .head_branch == $branch and .event == "workflow_dispatch"' \
             <<< "$run_json" >/dev/null
           jobs_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BACKUP_RUN_ID/jobs?per_page=100")"
-          jq -e '(.jobs | length) > 0 and all(.jobs[] | select(.conclusion != "skipped"); .conclusion == "success") and any(.jobs[]; .name == "Verify B2 ciphertext read-back" and .conclusion == "success")' \
+          jq -e '(.jobs | length) > 0 and all(.jobs[] | select(.conclusion != "skipped"); .conclusion == "success") and any(.jobs[]; .name == "Validate exact migration-bound backup request (no credentials)" and .conclusion == "success") and any(.jobs[]; .name == "Verify B2 ciphertext read-back" and .conclusion == "success")' \
             <<< "$jobs_json" >/dev/null
       - name: Download manifest and offline-signed restore attestation from B2
         run: |
