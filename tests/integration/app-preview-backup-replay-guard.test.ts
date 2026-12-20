@@ -23,9 +23,9 @@ describe("App Preview backup replay claim PostgreSQL uniqueness", () => {
         Array.from({ length: 16 }, () => claimGitHubOidcTokenOnce(db, claims)),
       );
       expect(results.filter(Boolean)).toHaveLength(1);
-      expect(await db.appPreviewBackupReplayClaim.count({ where: { workflowRunId: runId } })).toBe(1);
+      expect(await db.auditLog.count({ where: { entityId: runId, action: "backup.oidc.claim" } })).toBe(1);
     } finally {
-      await db.appPreviewBackupReplayClaim.deleteMany({ where: { workflowRunId: runId } });
+      await db.auditLog.deleteMany({ where: { entityId: runId, action: "backup.oidc.claim" } });
     }
   });
 });
