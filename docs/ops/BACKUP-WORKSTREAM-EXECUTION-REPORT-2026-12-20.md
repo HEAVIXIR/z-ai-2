@@ -92,7 +92,7 @@ No secret value belongs in chat, source code, artifacts, or workflow logs.
 
 ## Explicit non-actions
 
-- No Preview migration or seed was dispatched.
+- No Preview migration or Preview/Store/Production seed was dispatched. CI does run `Seed RBAC` and `Seed catalog data` steps, but `.github/workflows/ci.yml` pins `DATABASE_URL`/`STORE_DATABASE_URL` to the disposable PostgreSQL 17 service on `localhost` (`heavix_test` and `heavix_store_test`) and sets `NODE_ENV=test` plus `HEAVIX_ALLOW_TEST_FIXTURE_SEED=1`; those are CI fixtures, not the live Preview databases.
 - No live App Preview export or B2 upload was performed by the new App-only workflow.
 - No B2 object was deleted or overwritten by this work.
 - No GitHub or Cloudflare secret/variable was changed.
