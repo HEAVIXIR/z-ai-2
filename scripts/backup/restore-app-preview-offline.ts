@@ -83,6 +83,7 @@ function parseExport(manifestPath: string, plaintextPath: string, ciphertextPath
   const manifestBytes = readFileSync(manifestPath), manifest = JSON.parse(manifestBytes.toString("utf8"));
   assert.equal(manifest.schema_version, 1);
   assert.equal(manifest.source_sha, execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim());
+  assert.equal(manifest.workflow_run_attempt, "1");
   assert.equal(manifest.database.role, "app-preview");
   assert.equal(manifest.database.provider_name, "heavix-app-preview");
   assert.equal(manifest.database.database_id, "db_ew8d6duermpt125paxaqorr9");
@@ -94,10 +95,11 @@ function parseExport(manifestPath: string, plaintextPath: string, ciphertextPath
   assert.equal(manifest.backup.encryption, "age");
   assert.equal(manifest.backup.age_version, "v1.4.0");
   assert.equal(manifest.backup.post_quantum, true);
+  assert.equal(manifest.export.format, APP_PREVIEW_EXPORT_FORMAT);
   const ciphertext = readFileSync(ciphertextPath);
   assert.equal(manifest.backup.bytes, ciphertext.length);
   assert.equal(manifest.backup.sha256, digest(ciphertext));
-  assert.match(manifest.backup.object_key, /^heavix-migration-backups\/app-preview\/runs\/\d+\/app-preview\.ndjson\.age$/);
+  assert.equal(manifest.backup.object_key, "heavix-migration-backups/app-preview/runs/" + manifest.backup_run_id + "/app-preview.ndjson.age");
   const plaintext = readFileSync(plaintextPath);
   assert.ok(plaintext.length > 0 && plaintext.length <= MAX_BYTES);
   const lines = plaintext.toString("utf8").trimEnd().split("\n"), records = lines.map((line) => JSON.parse(line) as Row);
