@@ -2206,3 +2206,19 @@ The stale local-YAML assertion was removed and replaced with an explanatory comm
 ### Safety and remaining blockers
 
 PR #744 remains Draft and must not be dispatched or merged until the dedicated App-only encrypted B2 backup workflow, signed disposable-restore attestation, correct protected environment prerequisites, independent review, and green exact-head CI all exist. Paired App+Store backup Run #50629818034 is not a substitute. No Preview migration, database write, seed, secret change, Worker deployment, or Production action was performed.
+
+
+## 14.7 — PR #747 merged to canonical Integration — 2026-12-20
+
+PR [#747](https://github.com/HEAVIXIR/z-ai-2/pull/747) was squash-merged after both exact-head CI workflows passed:
+- Pull-request CI [#50630956128](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50630956128): success.
+- Push CI [#50630952547](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50630952547): success.
+- Merge commit: `0f828d3396976f00460063883563c9e4cb1f56aa`.
+
+The canonical Integration paired Preview backup workflow now pins official Age v1.4.0 with SHA-256 verification, checks both binary versions, runs a disposable native-PQ encrypt/decrypt self-test, and rejects non-PQ configured recipient/identity prefixes before protected Preview operations. This is code merged only; no backup workflow was dispatched and no secret values were read or changed.
+
+### Required owner-side key custody before next backup
+
+Preserve the legacy Age identity used for historical Run #50629818034 encrypted B2 objects in secure offline custody. Only after that recovery copy is safely retained should the protected `preview-backup` environment's `AGE_IDENTITY` and `AGE_RECIPIENT` be replaced with a matching PQ keypair. Never paste key material into ChatGPT or commit it. The next paired backup is expected to fail closed until the protected secrets are a valid matching PQ pair. After owner-side rotation, run a fresh paired Preview backup and inspect the job log/artifact evidence for Age v1.4.0 and PQ recipient enforcement.
+
+PR #744 remains Draft. Its latest patch commit `0c685feb0a421a35ea3102a0bf347fabc8c67ed8` is under exact-head CI Run [#50632051946](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50632051946), still in progress at the time of this update. The dedicated App-only B2 backup workflow and signed restore attestation remain unimplemented; no migration is authorized or dispatched.
