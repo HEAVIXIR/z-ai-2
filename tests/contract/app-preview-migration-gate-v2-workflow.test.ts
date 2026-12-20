@@ -43,9 +43,9 @@ describe("App Preview Migration Gate v2 security contract", () => {
   it("keeps backup verification separate from database credentials and limits migration access to App Preview", () => {
     const backupJob = workflow.split("  verify-backup:")[1].split("  migrate-one:")[0];
     const migrationJob = workflow.split("  migrate-one:")[1];
-    expect(backupJob).not.toContain("HEAVIX_APP_PREVIEW_DATABASE_URL");
+    expect(backupJob).not.toContain("MAIN_PREVIEW_DATABASE_URL");
     expect(backupJob).not.toContain("STORE_DATABASE_URL");
-    expect(migrationJob).toContain("HEAVIX_APP_PREVIEW_DATABASE_URL");
+    expect(migrationJob).toContain("MAIN_PREVIEW_DATABASE_URL");
     expect(migrationJob).toContain("PGSSLMODE: verify-full");
     expect(workflow).toContain("HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER");
     expect(workflow).not.toContain("7701427422680793119");
