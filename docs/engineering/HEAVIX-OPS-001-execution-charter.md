@@ -2185,3 +2185,24 @@ Latest PR #747 head after these additions: `105d53205a9ccc5d2eae0ddf1c32ecf1d961
 ### Key rotation and historical backup recovery constraint
 
 Because Run #50629818034 used Age v1.2.1, its encrypted B2 objects must be treated as encrypted to the legacy keypair configured for that run. Before replacing `AGE_IDENTITY` / `AGE_RECIPIENT` with the PQ pair in the protected `preview-backup` environment, retain the old identity in secure offline custody for recovery of historical paired backups. Never paste either identity into chat or commit it. The PQ-enforcing workflow is expected to reject the old keypair; after secret rotation, rerun a fresh paired backup and independently verify that the artifact was created with the PQ recipient. No secret rotation has been performed by this assistant.
+
+
+## 14.6 — CI recheck and PR #744 contract-test correction — 2026-12-20
+
+### PR #747 exact-head CI
+
+Both CI executions for PR #747 head `105d53205a9ccc5d2eae0ddf1c32ecf1d9611be3` have now completed successfully:
+- [Pull-request CI #50630956128](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50630956128): success.
+- [Push CI #50630952547](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50630952547): success.
+
+This validates the code/test change for pinned Age v1.4.0, checksum verification, native PQ self-test, and fail-closed validation of the configured PQ recipient and identity prefixes. It does **not** prove that the protected environment currently contains PQ credentials, because CI does not read or expose those production-like secrets; nor does it prove a real backup has been rerun. No secret rotation or backup dispatch has occurred.
+
+### PR #744 exact-head CI failure diagnosis and correction
+
+The exact-head run [#50630691715](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50630691715) completed with one failing contract assertion: 3,449 tests passed and 1 failed. The failure was in `tests/contract/app-preview-migration-gate-v2-workflow.test.ts`: the test incorrectly expected the restore job label `Restore encrypted App Preview archive into disposable PostgreSQL 17` to appear as a local job/step in the migration-gate YAML. That label belongs to the separate backup workflow, and the gate correctly checks it remotely through the GitHub Actions API predicate `.name == "Restore encrypted App Preview archive into disposable PostgreSQL 17"`.
+
+The stale local-YAML assertion was removed and replaced with an explanatory comment; the remote Actions API predicate remains required. Patch commit on PR #744 branch: `0c685feb0a421a35ea3102a0bf347fabc8c67ed8`. A new exact-head CI run must complete before this PR can be evaluated again. Other major jobs in the failed run (TLS proof, phase tests, Workerd smoke, Docker build, and the rest of the verify job) passed; only the contract/unit test step failed.
+
+### Safety and remaining blockers
+
+PR #744 remains Draft and must not be dispatched or merged until the dedicated App-only encrypted B2 backup workflow, signed disposable-restore attestation, correct protected environment prerequisites, independent review, and green exact-head CI all exist. Paired App+Store backup Run #50629818034 is not a substitute. No Preview migration, database write, seed, secret change, Worker deployment, or Production action was performed.
