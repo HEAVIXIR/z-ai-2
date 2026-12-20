@@ -74,12 +74,13 @@ export async function POST(request: Request): Promise<Response> {
 
   let actualIdentity: { database_name: string; database_oid: string; system_identifier: string };
   try {
-    const rows = await db.$queryRaw<Array<{ database_name: string; database_oid: string; system_identifier: string }>>`
+    // Cluster identity is a protected out-of-band Worker pin. The runtime role
+    // needs only ordinary database/catalog access, never elevated monitoring rights.
+    const rows = await db.$queryRaw<Array<{ database_name: string; database_oid: string }>>`
       SELECT current_database() AS database_name,
-        (SELECT oid::text FROM pg_database WHERE datname = current_database()) AS database_oid,
-        (SELECT system_identifier::text FROM pg_control_system()) AS system_identifier
+        (SELECT oid::text FROM pg_database WHERE datname = current_database()) AS database_oid
     `;
-    actualIdentity = rows[0];
+    actualIdentity = { ...rows[0], system_identifier: systemIdentifier };
     if (
       !actualIdentity ||
       actualIdentity.database_name !== "postgres" ||

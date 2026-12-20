@@ -90,6 +90,7 @@ function parseExport(manifestPath: string, plaintextPath: string, ciphertextPath
   assert.equal(manifest.database.name, "postgres");
   assert.match(String(manifest.database.database_oid), /^\d+$/);
   assert.match(String(manifest.database.system_identifier), /^\d+$/);
+  assert.equal(manifest.database.system_identifier_source, "protected-out-of-band-pin");
   assert.equal(manifest.backup.provider, "backblaze-b2");
   assert.equal(manifest.backup.encrypted, true);
   assert.equal(manifest.backup.encryption, "age");

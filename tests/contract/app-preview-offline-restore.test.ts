@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 const root = process.cwd();
 const shell = readFileSync(path.join(root, "scripts/backup/restore-app-preview-offline.sh"), "utf8");
 const restore = readFileSync(path.join(root, "scripts/backup/restore-app-preview-offline.ts"), "utf8");
+const route = readFileSync(path.join(root, "src/app/api/internal/backup/app-preview-export/route.ts"), "utf8");
 describe("App Preview offline restore safety contract", () => {
   it("fails closed to a local disposable PostgreSQL 17 database", () => {
     expect(shell).toContain('HEAVIX_RESTORE_TARGET:-} = "disposable-postgresql-17"');
@@ -18,6 +19,12 @@ describe("App Preview offline restore safety contract", () => {
     expect(shell).toContain("Private key files must remain outside the repository.");
     expect(shell).toContain("minisign -S -s");
     expect(shell).toContain("HEAVIX_UPLOAD_RESTORE_ATTESTATION");
+  });
+  it("uses only the protected out-of-band cluster identity pin", () => {
+    expect(route).not.toContain("pg_control_system");
+    expect(route).toContain("system_identifier: systemIdentifier");
+    expect(route).toContain("protected out-of-band Worker pin");
+    expect(restore).toContain('system_identifier_source, "protected-out-of-band-pin"');
   });
   it("binds the restore attestation to exact source, manifest, migration and operation", () => {
     expect(shell).toContain('test "$SOURCE_SHA" = "$(git rev-parse HEAD)"');
