@@ -2291,3 +2291,57 @@ Required next order:
 5. Only after the App-only backup and signed attestation are independently verified may PR #744's gate be considered for approval. Any migration remains one-at-a-time, Preview-only, and requires separate protected environment approval and explicit authorization.
 
 No App Preview migration, seed, database write, secret rotation, Worker deployment, Production action, or Main update was performed in these workflow checks.
+
+
+## §14.11 — Exact-head CI failure diagnosis and contract correction — 2026-12-20
+
+### Runs reviewed
+
+Both user-reported runs were inspected at their exact GitHub job and log level:
+
+| Run | Event | Source SHA | Result |
+|---|---|---|---|
+| [#50634364614](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50634364614) | push | `19a109f94634b0e75b24376aef71f7d5b656135b` | FAILURE — `verify` |
+| [#50634368062](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50634368062) | pull_request, PR #744 | `19a109f94634b0e75b24376aef71f7d5b656135b` | FAILURE — `verify` |
+
+The failures have the same single root cause, not two independent application regressions. In both runs, all-contract/unit output reported exactly one failed assertion in `tests/contract/app-preview-migration-gate-v2-workflow.test.ts`:
+
+- Run #50634364614: 3,449 passed, 1 failed (3,450 total).
+- Run #50634368062: 3,452 passed, 1 failed (3,453 total).
+- Failing assertion at line 24 expected the local migration-gate YAML to contain the obsolete job label `Verify fresh encrypted App-only B2 backup and independent restore`.
+- The actual job label in `.github/workflows/app-preview-migration-gate-v2.yml` is `Verify fresh encrypted App-only B2 backup and offline restore attestation`.
+- The gate's offline transport is intentional: it retrieves the manifest and signed restore attestation from the run-scoped B2 prefix with a read-only key. The Age and minisign private keys remain offline. No GitHub Actions restore job or downloadable restore artifact is required.
+- The previous exact-head correction had removed a stale local-YAML assertion; the obsolete expectation was reintroduced in the later PR head. This section records the recurrence so it is not misdiagnosed as a database or runtime failure.
+
+### Other job evidence
+
+- In both runs, `phase-tests`, `audit-transaction`, `tls-proof`, `Workerd runtime smoke (no database)`, and `Cloudflare compatibility (report-only)` completed successfully.
+- `docker-build-proof` completed successfully in both runs. Run #50634368062's log proves the Docker image built, both disposable PostgreSQL services became healthy, the paired local backup files passed SHA-256 verification, and Caddy → app `/api/health` returned HTTP 200.
+- `Preview read-only paired migration diagnostics` and `Legacy archive inventory (read-only)` were `skipped` in both runs. They are not PASS evidence and must remain explicitly unverified until their designated workflows execute.
+- Expected negative-path SQL errors and concurrency conflicts in the disposable test fixtures are diagnostic test stimuli; they are not the reported CI failure. The single failing assertion above is the failure that made `verify` red.
+
+### Correction and rerun
+
+The test-only correction was committed to PR #744 branch `fix/app-preview-migration-gate-v2-2026-12-20`:
+
+- Commit: `7a1534c8ae9c52f05c7321571c291c9243211800`
+- File: `tests/contract/app-preview-migration-gate-v2-workflow.test.ts`
+- Change: align the expected verify-backup job label with the actual offline-attestation job name. No workflow behavior, credential scope, migration allowlist, or security guard was weakened.
+
+Exact-commit reruns were then observed queued:
+- Push CI: [#50635746540](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50635746540)
+- PR CI: [#50635752590](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50635752590)
+
+At the time of this record both were `queued`; no PASS is claimed until their completed jobs and exact-head logs are checked. PR #744 remains Draft/open and mergeable. It must not be dispatched or merged solely because this assertion is corrected.
+
+### Scope and remaining blockers
+
+These two failed CI runs did not execute a live Preview migration, Production migration, seed, secret rotation, Cloudflare deployment, or Main update. The successful Docker backup proof uses disposable local CI PostgreSQL containers; it is not evidence of a real Preview B2 backup.
+
+The existing blockers recorded in §14.10 remain:
+1. Implement the dedicated App Preview-only encrypted backup workflow and complete App-mediated export path.
+2. Produce the independent PostgreSQL 17 disposable-restore attestation outside GitHub Actions, sign it offline, and upload the manifest/attestation/signature under the run-scoped B2 prefix.
+3. Execute and inspect the designated read-only Preview diagnostics and legacy archive inventory where required.
+4. Obtain independent review and green exact-head CI before any further gate approval.
+
+No production resource, live database, secret, or deployment was changed while diagnosing these runs.
