@@ -35,6 +35,8 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(backupJob).not.toContain("STORE_DATABASE_URL");
     expect(migrationJob).toContain("HEAVIX_APP_PREVIEW_DATABASE_URL");
     expect(migrationJob).toContain("PGSSLMODE: verify-full");
+    expect(workflow).toContain("HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER");
+    expect(workflow).not.toContain("7701427422680793119");
     expect(migrationJob).not.toContain("HEAVIX_STORE_PREVIEW_DATABASE_URL");
     expect(migrationJob).not.toContain("PRODUCTION_DATABASE_URL");
   });
