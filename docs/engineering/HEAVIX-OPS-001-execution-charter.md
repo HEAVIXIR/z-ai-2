@@ -2583,8 +2583,8 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 
 - از Cloudflare API، تنظیمات و نام secret bindingهای Worker heavix-preview فقط‌خواندنی بررسی شد؛ هیچ secret value خوانده یا منتشر نشد و هیچ mutation انجام نشد.
 - HEAVIX_BACKUP_EXECUTION_ENABLED موجود و مقدار آن false است؛ باید fail-closed باقی بماند.
-- HEAVIX_APP_PREVIEW_EXPORT_ENABLED، HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER، HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE و HEAVIX_APP_PREVIEW_EXPORT_URL در bindingهای مرتبط موجود نیستند.
-- نام secret HEAVIX_APP_PREVIEW_DATABASE_OID موجود است؛ چهار secret اختصاصی B2 (HEAVIX_APP_PREVIEW_B2_WRITE_KEY_ID، HEAVIX_APP_PREVIEW_B2_WRITE_KEY، HEAVIX_APP_PREVIEW_B2_READ_KEY_ID، HEAVIX_APP_PREVIEW_B2_READ_KEY) وجود ندارند. فقط bindingهای legacy عمومی B2_KEY_ID و B2_APPLICATION_KEY دیده شدند؛ استفاده از آن‌ها برای workflow اختصاصی App Preview ممنوع است.
+- HEAVIX_APP_PREVIEW_EXPORT_ENABLED، HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER و HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE در bindingهای Worker موجود نیستند؛ HEAVIX_APP_PREVIEW_EXPORT_URL متغیر GitHub Actions Environment است و نباید در Worker جست‌وجو شود.
+- نام secret HEAVIX_APP_PREVIEW_DATABASE_OID موجود است؛ کلیدهای اختصاصی B2 در Worker binding انتظار نمی‌روند؛ این credentialها باید در GitHub Environmentهای محافظت‌شدهٔ app-preview-backup و app-preview-backup-readback باشند. bindingهای legacy عمومی B2_KEY_ID و B2_APPLICATION_KEY مربوط به Worker نباید برای workflow اختصاصی App Preview استفاده شوند.
 - نتیجه: Worker فعلی برای Export اختصاصی provision نشده و اجرای Backup زنده در وضعیت فعلی باید متوقف بماند. مالک باید system identifier را از metadata مرجع provider تأیید و bindingها/کلیدهای اختصاصی را در محیط محافظت‌شده provision کند. هیچ مقدار محرمانه‌ای نباید در سند یا چت ثبت شود.
 - این یافته با Runbook ممیزی Cloudflare ثبت شد. هیچ flag فعال نشد، هیچ secret تغییر نکرد، و هیچ Backup/Restore عملیاتی انجام نشد.
 
@@ -2599,7 +2599,7 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 
 - اتصال Cloudflare با هویت حساب HEAVIX پاسخ داد؛ درخواست GET حساب، فهرست Workerها، تنظیمات Worker و نام secretهای Worker موفق بود. این شواهد، دسترسی خواندن تنظیمات/نام bindingها را ثابت می‌کند؛ هیچ عملیات نوشتن آزمایشی یا تغییر Secret انجام نشد، پس سطح write/admin این نشست همچنان از روی شواهد فعلی اثبات نشده است.
 - Worker `heavix-preview` قابل مشاهده است. Bindingهای فعلی شامل `HEAVIX_BACKUP_EXECUTION_ENABLED=false`، `HEAVIX_APP_PREVIEW_DATABASE_OID`، و legacy `B2_KEY_ID` و `B2_APPLICATION_KEY` هستند. نام چهار binding اختصاصی App Preview B2 (`HEAVIX_APP_PREVIEW_B2_WRITE_KEY_ID`، `HEAVIX_APP_PREVIEW_B2_WRITE_KEY`، `HEAVIX_APP_PREVIEW_B2_READ_KEY_ID`، `HEAVIX_APP_PREVIEW_B2_READ_KEY`) در Worker موجود نیست.
-- `HEAVIX_APP_PREVIEW_EXPORT_ENABLED`، `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER`، `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE` و `HEAVIX_APP_PREVIEW_EXPORT_URL` نیز در bindingهای Worker موجود نیستند. هیچ secret value خوانده یا افشا نشد.
+- `HEAVIX_APP_PREVIEW_EXPORT_ENABLED`، `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER` و `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE` در bindingهای Worker موجود نیستند؛ `HEAVIX_APP_PREVIEW_EXPORT_URL` متغیر GitHub Actions Environment است. هیچ secret value خوانده یا افشا نشد.
 - وجود کلیدهای عمومی legacy B2 به معنی مجاز بودن استفادهٔ مجدد آن‌ها برای عملیات App Preview نیست. کلیدهای اختصاصی workflow باید از حساب Backblaze B2 و با محدودیت prefix/عملیات لازم صادر و در محیط محافظت‌شدهٔ مربوط قرار گیرند؛ مقدار کلید موجود از Cloudflare قابل بازیابی نیست و نباید کپی/استخراج شود.
 - CI دقیق PR #755 روی head برابر `333755a59cac2ad3ae9fbcddf44aa4548700fc0f)، Run `50678383611`: تمام jobهای اصلی `verify`، `docker-build-proof`، `phase-tests`، `audit-transaction`، `tls-proof`، `Workerd runtime smoke` و `Cloudflare compatibility` موفق شدند. دو job `Preview read-only paired migration diagnostics` و `Legacy archive inventory` به‌صورت SKIPPED باقی ماندند و PASS نیستند.
 - Push CI روی همان head، Run `50678331831`، نیز jobهای اصلی را موفق کرد و همان دو diagnostic job را SKIPPED داشت.
@@ -2618,3 +2618,16 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 - B2 Archive Run `50680386976`: اعتبارسنجی YAML و Bash موفق شد؛ job اجرای آرشیو و job بررسی هویت/آمادگی Preview هر دو SKIPPED بودند. این Run backup واقعی، B2 upload/read-back یا Restore نیست.
 - مقایسهٔ مجدد PR head با شاخهٔ canonical Integration نتیجهٔ 94 ahead / 0 behind و merge base برابر `5e86956a8629fc2794f5fdb65ad17282d40352db` داد. PR همچنان باز و merge نشده است؛ review مستقل و تأیید مالک همچنان وجود ندارد.
 - وضعیت عملیاتی تغییر نکرده است: `HEAVIX_BACKUP_EXECUTION_ENABLED=false`؛ هیچ Worker deploy، secret mutation، backup dispatch، B2 transfer، migration، seed، Store DB یا Production action انجام نشده است. Backup/Restore زنده هنوز اثبات نشده و R2 همچنان خارج از معماری است.
+
+
+### 16.19 اصلاح محل نگهداری تنظیمات و اعتبارنامه‌های Backup — 2026-12-21
+
+بازبینی مستقیم کد Route و workflow نشان داد بخشی از ممیزی قبلی، محل bindingها را اشتباه طبقه‌بندی کرده بود؛ این اصلاحیه مرجع است:
+
+- Worker `heavix-preview` باید فقط تنظیمات لازم برای endpoint را داشته باشد: `HEAVIX_BACKUP_EXECUTION_ENABLED`، `HEAVIX_APP_PREVIEW_EXPORT_ENABLED`، `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE`، `HEAVIX_APP_PREVIEW_DATABASE_OID` و `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER`. در ممیزی فعلی، backup flag برابر false و OID موجود است؛ export flag، audience و system-identifier pin در Worker مشاهده نشدند.
+- `HEAVIX_APP_PREVIEW_EXPORT_URL` متغیر GitHub Actions Environment است، نه Worker binding.
+- کلیدهای B2 با نام‌های `HEAVIX_APP_PREVIEW_B2_WRITE_KEY_ID` و `HEAVIX_APP_PREVIEW_B2_WRITE_KEY` باید فقط در GitHub Environment محافظت‌شدهٔ `app-preview-backup` باشند؛ کلیدهای `HEAVIX_APP_PREVIEW_B2_READ_KEY_ID` و `HEAVIX_APP_PREVIEW_B2_READ_KEY` فقط در `app-preview-backup-readback` قرار می‌گیرند. این‌ها نباید در Worker ذخیره شوند.
+- `HEAVIX_APP_PREVIEW_DATABASE_OID` در workflow به‌عنوان GitHub Environment secret نیز لازم است؛ `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER` و `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE` و `HEAVIX_APP_PREVIEW_EXPORT_URL` در GitHub Environment variables استفاده می‌شوند. مقدارها باید از منبع معتبر مالک/Provider بیایند و secret value در چت یا مستندات ثبت نشود.
+- کد workflow وجود این نام‌ها را ثابت می‌کند، نه provision شدن آن‌ها در GitHub. فهرست environment variables و وضعیت secretها باید جداگانه با API/تنظیمات GitHub بررسی شود. تا آن زمان هیچ dispatch انجام نشود.
+- bindingهای عمومی legacy B2 در Worker مربوط به رسانه/کارکرد موجودند و جایگزین کلیدهای اختصاصی GitHub Environment نیستند. هیچ‌یک از آن‌ها برای backup اختصاصی دوباره استفاده نمی‌شود.
+- این اصلاحیه، ادعای قبلی دربارهٔ «نبودن B2 write/read binding در Worker» و «نبودن EXPORT_URL در Worker» را پس می‌گیرد. R2 همچنان خارج از معماری است.
