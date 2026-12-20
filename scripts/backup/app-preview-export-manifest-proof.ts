@@ -472,7 +472,6 @@ async function createFixtures(client: AppPrismaClient, fixtures: Record<string, 
   });
   fixtures.siteSettingsId = settings.id;
 
-  return fixtures;
 }
 
 async function cleanupFixtures(client: AppPrismaClient, fixtures: Record<string, any>): Promise<void> {
