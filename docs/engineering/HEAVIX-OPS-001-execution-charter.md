@@ -2169,3 +2169,14 @@ A one-file corrective PR was created against canonical Integration:
 The earlier PR #746 change was merged only into the legacy security branch, not canonical Integration. PR #747 is the required port to the active development branch. It must pass exact-head CI and review before merge. After merge, a fresh paired Preview backup must be rerun to establish PQ encryption evidence; the older Run #50629818034 remains a valid legacy encrypted restore proof, not a PQ proof.
 
 Official release evidence: [Age v1.4.0 / v1.3.0 release notes](https://github.com/FiloSottile/age/releases).
+
+
+### PR #747 — enforce configured PQ keypair, not only PQ-capable binaries
+
+A second review found that a PQ-capable Age binary and a disposable PQ self-test alone would still permit a legacy configured recipient. PR #747 was strengthened to fail closed unless the **actual protected environment values** are PQ:
+- `AGE_RECIPIENT` must begin with `age1pq1`.
+- The supplied identity file must contain an `AGE-SECRET-KEY-PQ-1` identity.
+- The derived recipient must still exactly match `AGE_RECIPIENT`.
+- A new contract test `tests/contract/prisma-preview-backup-pq-workflow.test.ts` asserts the official v1.4.0 checksum/version, disposable PQ self-test, and configured recipient/identity prefixes.
+
+Latest PR #747 head after these additions: `105d53205a9ccc5d2eae0ddf1c32ecf1d9611be3`. CI runs [#50630956128](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50630956128) (pull_request) and [#50630952547](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50630952547) (push) were pending at the time of this update. No backup was rerun and no database operation was dispatched.
