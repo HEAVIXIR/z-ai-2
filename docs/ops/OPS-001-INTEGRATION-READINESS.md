@@ -176,3 +176,170 @@ This addendum supersedes any older forward-looking blocker text in this document
 Exact-head CI run `50674738885` is the current validation run for head `15e0aba65dbf6aed37213848911efe4cd1f87fae`; its final result must be checked before claiming CI PASS. `Preview read-only paired migration diagnostics` and `Legacy archive inventory` remain SKIPPED, not PASS.
 
 No backup workflow dispatch, live Preview export, B2 upload, secret/variable mutation, Worker enablement/deployment, database migration/seed, Store DB, or Production operation has been performed. Real B2 read-back and independent offline restore using the exact same real ciphertext, plus owner verification of protected identity/configuration, remain required before this workstream can be marked complete.
+
+---
+
+## Addendum — Media Bank reference architecture adopted for HEAVIX (2026-12-21)
+
+**Purpose and authority.** This addendum captures the reusable engineering practices supplied by the Media Bank development team. Media Bank is an external reference implementation, not HEAVIX source code. Its development branch and PR are not production evidence for HEAVIX. The reported model IDs, provider behavior, source files and translation details below are reference observations from the supplied expert report; verify current provider availability, account eligibility, licensing, model support and HEAVIX runtime compatibility before implementation. This addendum records implementation requirements, not a claim that these capabilities are already deployed.
+
+### 1. Reference repository provenance — do not confuse with HEAVIX
+
+- Reference repository: https://github.com/salbeheshti-lang/banke-rasane
+- Reference development branch: `fix/decor-tavily-two-routes-metadata-2026-12-19`
+- Reported reference commit: `19afbcb0591fd58e0fcd072c962a136d1642c0e4`
+- Reported PR: #285; destination branch: `fix/bing-search-redirect-resolution-2026-12-19`
+- The reference team explicitly states this branch is not equivalent to its final Main/Production version. Any future direct code review must pin the exact commit and inspect the branch, not infer production availability.
+- The paths listed in the supplied report are reference paths only. Do not copy code or secrets from that repository without access, license/provenance review, compatibility review and tests.
+
+### 2. HEAVIX AI provider architecture
+
+Use Cloudflare Workers AI as the preferred low-friction model runtime where the exact model is available on the HEAVIX account and within the free quota. Route by task; do not invoke every model for every request.
+
+| Role | Reference model / identifier | HEAVIX adoption rule |
+|---|---|---|
+| Primary general assistant and structured extraction | Qwen 3.8 27B — `@cf/qwen/qwen3.8-27b` (identifier exactly as supplied; verify current catalog before use) | Preferred primary candidate for product, machine, brand, model and attribute extraction, evidence assessment and structured proposals. |
+| Complementary reasoning / independent validation | DeepSeek API | Add as Qwen's optional complementary provider for complex text reasoning, contradiction analysis and second-pass review. It is not a guaranteed-free API and must remain disabled unless usable no-cost granted credit/free entitlement is explicitly verified. |
+| Text fallback candidate | Llama 3.3 70B — `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | Optional fallback for supported text tasks; invoke only for eligible failure classes and within quota. |
+| Image understanding | Moondream 3.1 — `@cf/moondream/moondream3.1-9B-A2B` | Candidate visual evidence extraction with a task-specific question. Verify account availability and image input contract. |
+| Secondary image/text candidate | Mistral Small 3.1 — `@cf/mistralai/mistral-small-3.1-24b-instruct` | Optional configured alternative, not a parallel default. |
+| Translation candidate, not currently wired as fallback in the reference report | Cloudflare M2M100 — `@cf/meta/m2m100-1.2b` | Treat as a separately tested translation provider. Do not claim fallback is active until connected and covered by tests. |
+
+**DeepSeek key and no-cost policy.**
+1. Official platform/account: https://platform.deepseek.com/
+2. Official API documentation: https://api-docs.deepseek.com/
+3. Official first-call guide: https://api-docs.deepseek.com/
+4. Official current model/pricing page: https://api-docs.deepseek.com/quick_start/pricing/
+5. Official API authentication uses a Bearer API key; the key must be created in the provider platform's API-key area, copied once into a secure secret manager, and never committed, pasted into chat, emitted in logs, or exposed to the browser.
+6. Creating an API key is not the same as receiving free API usage. The official pricing documentation bills token usage and describes deductions from topped-up or granted balance; therefore do not promise a free key, free quota, or unlimited free calls. Confirm an actual promotional/granted balance or a provider-confirmed no-cost entitlement before enabling. If none exists, keep DeepSeek configured-but-disabled and continue with eligible free Workers AI models. Never top up, purchase credits, or trigger paid use.
+7. At implementation time, pin the model name and API contract from the then-current official docs; do not hardcode a model identifier from this document as permanently current. Add budget guardrails, per-task caps, timeout, 429/402/401 classification and a kill switch.
+
+**Routing and failure policy.**
+- Define task routes independently: general assistant; URL/product research; brand/model recognition; technical attribute extraction; image understanding; text-image consistency; translation; contradiction resolution; listing copy proposal.
+- Distinguish invalid/ungrounded structured output, provider/network timeout, HTTP 429/rate limit, exhausted/insufficient balance (including provider-specific 402), missing binding/key, authentication failure, and shared account quota exhaustion.
+- Retry only transient errors with bounded attempts/backoff. Do not cascade to another model on quota exhaustion or insufficient balance; fail closed and preserve source data.
+- Use fallback models only for explicitly eligible failures, with per-route configuration and measured quality. Record the selected model and reason.
+- Validate structured output against a strict schema; reject malformed output rather than silently accepting prose or invented fields.
+- Never let AI grant roles, approve transactions, mutate financial state, or perform destructive actions autonomously.
+
+### 3. Research/search orchestration and industrial source registry
+
+Implement a dedicated HEAVIX research orchestrator, separate from the AI model router and from image search. Preserve distinct request types:
+- General web research about a product, machine, company or technical subject.
+- Specialized industrial text search for manufacturer specifications, manuals, parts, compatibility and service data.
+- Image discovery for visual matching and candidate identification.
+- Structured-source lookups (where permitted) such as manufacturer catalogues, standards bodies, public registries and reputable reference databases.
+- Selected-page fetching and extraction to turn web pages into traceable evidence.
+
+**Provider handling.**
+- Tavily may be used for general research and advanced specialist text search only when an approved key/plan and remaining no-cost allowance are verified. Reference key names reported by Media Bank: `TAVILY_API_KEY`, `TAVILY_SEARCH_API_KEY`, `TAVILY_DECOR_API_KEY`; these are not HEAVIX secrets and must not be copied blindly.
+- Bing/web search and specialist sources may support discovery and image search. Keep text search and image search as separate capabilities. An image result is not proof of a technical specification.
+- Deduplicate canonicalized URLs, cache safe results with bounded TTL, fetch only selected pages, cap source count and extracted text size, enforce timeouts/rate limits, and classify provider errors and quota exhaustion.
+- Preserve the original URL, canonical URL, publisher, page title, retrieval timestamp, publication/effective date if known, content hash, extraction method and source type.
+- Search suggestions must remain linked to the source evidence used by the model. Never present an AI summary as a primary source.
+
+**Industrial Source Registry (ISR).** Build a maintainable registry alongside the general web-search provider, not a fixed hard-coded list that claims to cover the entire internet. It must support discovery and direct routing to:
+1. Official manufacturer websites and product catalogues.
+2. Manufacturer technical specification pages, brochures, data sheets and manuals.
+3. Official spare-parts catalogues, part-number references and compatibility documents.
+4. Authorized dealers, distributors and service networks.
+5. Standards/certification and public technical registries where relevant.
+6. Specialist industrial and heavy-equipment marketplaces/directories.
+7. Used-equipment listings and price/availability sources, explicitly classified as market evidence rather than manufacturer-confirmed specifications.
+8. Industry publications, repair/service references and specialist knowledge sources.
+
+Seed examples for source discovery and registry validation (not an exhaustive or automatically trusted allowlist):
+- Caterpillar: https://www.cat.com/ and https://parts.cat.com/
+- Komatsu: https://www.komatsu.com/
+- Volvo Construction Equipment: https://www.volvoce.com/
+- Liebherr: https://www.liebherr.com/
+- Machinery Trader: https://www.machinerytrader.com/
+- Machineryline: https://machineryline.com/
+- Mascus: https://www.mascus.com/
+- MachineLinker: https://www.machinelinker.com/
+
+Extend discovery across brands and categories such as JCB, Hitachi, Develon, Hyundai, Bobcat, John Deere, CASE, Kubota, Manitou, XCMG and SANY, subject to source verification. A brand's official domain, official parts portal, dealer locator and model catalogue should be recorded separately when they are distinct.
+
+Each registry record should include: stable source ID; source name/domain; source type; official/authorized/market/community classification; associated brand(s), machine categories and model ranges; supported countries/languages; allowed retrieval method and terms/robots constraints; trust tier; freshness policy; rate/concurrency limits; URL patterns; last verification timestamp; enabled/disabled state; and notes on coverage. Never bypass authentication, paywalls, robots restrictions, access controls or provider terms.
+
+**Brand/model-directed search.** Resolve user query to canonical brand and model aliases before search. Then prioritize matching official manufacturer sources and relevant official parts/manual portals, followed by authorized dealers and specialist references, and finally market listings. Do not assume every brand has the same source layout. Query expansion should include canonical brand, aliases, model designation, variant, serial/product family when supplied, part number, machine category, country/market and relevant technical attribute names. Search results must preserve which query and source produced each fact.
+
+### 4. Evidence, product dossier and conflict handling
+
+Build an evidence-first product/machine dossier. Required capabilities:
+- Extract product/machine information from a supplied URL and from multiple independent URLs.
+- Resolve brand, model, series, variant and part number using canonical entities and alias tables.
+- Extract technical attributes with value, unit, normalized value, source URL, exact evidence snippet/locator, retrieval time and confidence.
+- Detect duplicate pages/listings and near-duplicate products without merging distinct variants or serial-number ranges.
+- Compare image-derived observations against text-derived claims. Keep visual observations separate from manufacturer specifications.
+- Detect contradictory values across sources and retain each claim with provenance; do not silently choose or average conflicting values.
+- Distinguish manufacturer-confirmed, authorized-dealer, independent-reference, marketplace-claimed, AI-inferred and unverified facts.
+- Mark unsupported attributes as unknown/unverified; the model must never fill a technical specification from plausibility or model memory.
+- Allow authorized marketplace administrators to review, correct, approve or reject proposed facts. Keep reviewer identity, timestamp, prior value, new value and reason in the audit trail.
+- Preserve original text and source alongside translated text. Translation must not alter brand names, model identifiers, part numbers, serial numbers, URLs, standards, dimensions or units.
+
+Suggested evidence states: `VERIFIED_PRIMARY`, `VERIFIED_CROSS_SOURCE`, `DEALER_REPORTED`, `MARKETPLACE_REPORTED`, `AI_PROPOSED`, `CONFLICTED`, `UNVERIFIED`, `REJECTED`. Confidence is not a substitute for provenance or human approval.
+
+### 5. Persian translation pipeline
+
+The Media Bank report describes Google Translate GTX as its active Persian translation path in the inspected reference branch:
+- Primary endpoint: `https://translate.googleapis.com/translate_a/single`
+- Alternate endpoint: `https://translate.google.com/translate_a/single`
+- Parameters reported: `client=gtx`, target language `tl=fa`.
+- The described path does not use a Google Cloud Translation API key, Tavily key or DeepSeek key.
+- Text is segmented at paragraph/sentence boundaries; the reference report describes chunks of approximately 850 characters for its Google path.
+- Validate that output actually contains Persian when Persian is requested. If invalid or provider fails, preserve the original text and mark translation unavailable; do not replace it with empty or fabricated text.
+- Apply Persian typography normalization, half-space (ZWNJ) and domain glossary corrections.
+- Preserve names, brands, models, URLs, IDs, part numbers, serials, standards, units and other identity-bearing tokens from translation.
+- Enforce rate limits, bounded concurrency, request timeouts, caching where permitted and provider error classification.
+
+The reference report also names `@cf/meta/m2m100-1.2b` as a translation function present in its code but explicitly says it is not connected as fallback in the inspected central Persian API. HEAVIX must treat it as an unconnected candidate until an actual provider adapter, route integration, tests and runtime evidence exist. Any Google GTX use must be reviewed against current service terms, availability, reliability and rate behavior; the reference behavior is not a service-level guarantee.
+
+### 6. Usage accounting, privacy and budgets
+
+Track usage separately for:
+1. AI inference (provider, model, input/output token or image usage where available).
+2. Search and page-fetch credits/requests by provider.
+3. Translation requests, characters/chunks and provider.
+4. Image discovery/vision usage where billed or quota-limited.
+
+For each operation record only necessary non-secret metadata: request/correlation ID, user/tenant ID subject to privacy policy, task type, provider, model, start/end time, status/error class, usage units, estimated/confirmed cost, cache hit, source IDs and result quality signals. Never log API keys, bearer tokens, raw secrets, private prompts containing unnecessary personal data or full sensitive payloads. Internal usage totals must not be represented as the provider's complete account-level usage.
+
+Apply per-user/tenant and global budgets, concurrency limits, circuit breakers, quota-aware fallback suppression, retention controls and admin-visible usage reporting. No paid provider is enabled by default under HEAVIX's no-paid-services constraint.
+
+### 7. Implementation map and test expectations
+
+The following are reference Media Bank file paths, not HEAVIX paths:
+- `src/app/api/central/v1/smart-assistant/route.ts`
+- `src/app/api/central/v1/program-analysis/route.ts`
+- `src/lib/research-provider-orchestrator.ts`
+- `src/lib/translation-pipeline.ts`
+- `src/lib/translation-fallback.ts`
+- `src/app/api/central/v1/translate/route.ts`
+- `src/lib/ai-provider-secrets.ts`
+- `scripts/test-translation-provider.mjs`
+- `scripts/test-translation-pipeline.mjs`
+- `scripts/test-google-translate-live.mjs`
+
+HEAVIX implementation must first locate and reuse its existing AI Gateway, model registry, search, taxonomy, brand/model, media, Knowledge Base and audit contracts. Do not create duplicate parallel subsystems. Add tests for:
+- Provider routing by task and configured model; no unintended parallel fan-out.
+- Valid/invalid structured output and schema enforcement.
+- Timeout, network error, 401, 402/insufficient balance, 429, missing binding and shared quota exhaustion.
+- Fallback only for approved failure classes; no fallback on exhausted quota or paid use.
+- URL canonicalization, duplicate removal, cache TTL, fetch count/text bounds, timeouts and source provenance.
+- Industrial source registry matching by brand/model/category/country and official-vs-market evidence ranking.
+- Image evidence never being promoted to verified technical specifications without independent support.
+- Contradiction retention, confidence labels, admin review and audit.
+- Persian output validation, chunk boundaries, half-space/glossary correction, protected token preservation, rate limits and original-text fallback.
+- Secret redaction and budget accounting.
+
+### 8. Delivery sequence and governance
+
+These capabilities are **deferred implementation work**, not a reason to interrupt the two currently prioritized operations:
+1. Finish the dedicated App Preview encrypted backup to Backblaze B2, including exact-run ciphertext/manifest/provenance read-back.
+2. Independently restore that exact real backup offline into disposable PostgreSQL 17, verify schema/data/constraints/indexes/sequences/migration ledger, and produce the signed restore attestation.
+3. Only after both operations are complete, plan and implement the AI/research/translation workstreams in small reviewed changes, reusing current HEAVIX contracts.
+
+No R2 activation, paid API subscription, paid credit top-up, Worker deployment, secret mutation, database migration/seed, production operation or backup dispatch is authorized by this architecture addendum. Keep `HEAVIX_BACKUP_EXECUTION_ENABLED=false` and all export flags disabled until the separate backup gates, configuration review and explicit operation approval pass.
+
+**Status of this addendum:** requirements captured for future implementation; no AI provider was connected, no DeepSeek key was created, no search source was crawled, no translation service was called, and no live application behavior is claimed as changed.
