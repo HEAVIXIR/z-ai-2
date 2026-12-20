@@ -222,3 +222,22 @@ Combined with the live migration ledger (the six workflow-scoped pending migrati
 **Backup-only candidate identified (not dispatched):** `operation=RECONCILE_ALREADY_PRESENT`, `migration_name=20261207130000_sell7_dynamic_attributes_listing_link`, exact canonical Integration source SHA `5e86956a8629fc2794f5fdb65ad17282d40352db`. This is a snapshot-stage label only; no migration execution is part of the backup workflow. The dedicated workflow still performs its own exact source SHA, 22-directory inventory and migration SQL checksum validation.
 
 No live database writes, DDL, migration, seed, backup dispatch, B2 transfer or restore occurred during this inspection. The live OID remains 5; protected OID and provider system-identifier pins still require a non-secret comparison against authoritative protected configuration. GitHub Environment secret/variable provisioning and B2 retention/versioning remain unverified.
+
+
+## Integration deployment dependency — 2026-12-21
+
+A direct file-existence check against canonical branch `integration/preview-readiness-workerd-2026-11-15` returned 404 for all three new PR artifacts:
+- `.github/workflows/app-preview-backup.yml`
+- `src/app/api/internal/backup/app-preview-export/route.ts`
+- `scripts/backup/restore-app-preview-offline.sh`
+
+They exist on PR #755's feature head only. The dedicated workflow's own job conditions require the canonical Integration ref. Therefore it cannot perform a real backup while it exists only in the feature branch; the workflow and export endpoint must first be admitted to Integration through the repository's protected PR process, then the Preview Worker must be deployed/configured. Manually dispatching the workflow from the feature branch would fail its canonical-ref conditions and is not an acceptable workaround.
+
+This creates a strict dependency chain:
+1. Complete exact-head CI on the final PR head.
+2. Independent security review of the OIDC/export, replay guard, migration-stage export, B2 write/read and offline restore changes.
+3. Owner-approved merge of PR #755 into Integration only (not main/Production).
+4. Deploy the reviewed Integration version to the Preview Worker with the required endpoint bindings, while keeping `HEAVIX_BACKUP_EXECUTION_ENABLED=false` until the protected identity/configuration gates are verified.
+5. Verify GitHub Environments and B2 retention/versioning; then dispatch the backup-only reconciliation snapshot, verify B2 read-back, and perform offline PostgreSQL 17 restore.
+
+No merge, deployment, workflow dispatch or live backup was performed. The PR remains open/unmerged. The user has asked to continue, but the protected branch/review gate is not bypassed by tool access or by the presence of a mergeable flag.
