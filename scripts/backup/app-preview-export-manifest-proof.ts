@@ -17,6 +17,7 @@ import {
 } from "node:crypto";
 import { PrismaClient as AppPrismaClient } from "@prisma/client";
 import {
+  APP_PREVIEW_EXPORT_EXCLUDED_FIELDS,
   APP_PREVIEW_EXPORT_EXCLUDED_MODELS,
   APP_PREVIEW_EXPORT_FORMAT,
   APP_PREVIEW_EXPORT_IMPORT_ORDER,
@@ -339,12 +340,6 @@ function decryptPayload(bundle: EncryptedBundle, key: Buffer): LogicalPayload {
   return payload;
 }
 
-function delegateFor(client: AppPrismaClient, model: string): Record<string, any> {
-  const delegate = (client as unknown as Record<string, Record<string, any>>)[MANIFEST[model].delegate];
-  assert.ok(delegate, "Missing restore delegate for " + model);
-  return delegate;
-}
-
 async function clearDisposableTarget(client: AppPrismaClient): Promise<void> {
   await client.$transaction(async (tx) => {
     const target = tx as unknown as Record<string, Record<string, any>>;
@@ -385,7 +380,8 @@ async function restorePayload(
           if (row[field] !== null && row[field] !== undefined) data[field] = row[field];
         }
         if (Object.keys(data).length > 0) {
-          await delegate.updateMany({ where: { id: row.id }, data });
+          const result = await delegate.updateMany({ where: { id: row.id }, data });
+          assert.equal(result.count, 1, item.model + " self-reference second-pass update must affect one row");
         }
       }
     }
@@ -556,6 +552,7 @@ async function main(): Promise<void> {
       prismaClientVersion: "6.19.3",
       includedModels: Object.keys(MANIFEST).length,
       excludedModels: Object.keys(EXCLUDED_MODELS).length,
+      excludedFields: Object.values(APP_PREVIEW_EXPORT_EXCLUDED_FIELDS).reduce((sum, fields) => sum + Object.keys(fields).length, 0),
       totalRows,
       populatedModels,
       importOrderModels: IMPORT_ORDER.length,
