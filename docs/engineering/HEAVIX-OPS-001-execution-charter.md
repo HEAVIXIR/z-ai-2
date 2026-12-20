@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.1
+- نسخه: 3.2
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-20)
-- آخرین بازنگری اجرایی: 2026-12-20 (ثبت sync بدون عقب‌ماندگی PR #755، export plan مرحله‌ای، restore با تاریخچهٔ دقیق migration، B2 read-key محدود به App Preview، replay guard اتمیک و هویت دیتابیس با pin خارج از باند)
+- آخرین بازنگری اجرایی: 2026-12-20 (ثبت sync بدون عقب‌ماندگی PR #755، export plan مرحله‌ای، restore با تاریخچهٔ دقیق migration، B2 read-key محدود به App Preview، replay guard یک‌بار برای هر run_attempt و هویت دیتابیس با pin خارج از باند)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -283,6 +283,7 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 |---|---|---|
 | 1.0 | 2026-12-16 | تثبیت Integration، قواعد PR و Preview، دروازهٔ Main، تفکیک شکست CI، حذف عملیاتی ZAI و نقشهٔ انتقال AI از Banke Rasane |
 | 3.1 | 2026-12-20 | تکمیل اصلاحات PR #755، export plan مرحله‌ای مطابق migration، replay guard اتمیک، pin هویت خارج از باند، B2 prefix-scoped read-back و Restore آفلاین با migration history دقیق؛ CI و اجرای واقعی backup/restore همچنان دروازهٔ باز دارند |
+| 3.2 | 2026-12-20 | تقویت replay guard: یکتایی بر مبنای issuer/repository/workflow/run_id/run_attempt/source SHA، جلوگیری از درخواست مجدد با jti جدید در همان run attempt و نگهداری صرفاً digest مربوط به jti برای audit |
 
 **قاعدهٔ نهایی:** هر بار ادامهٔ HEAVIX، ابتدا HEAVIX-OPS-001 و آخرین commit Integration خوانده شود. تصمیم جدید باید در همین سند ثبت شود؛ بازگشت به شاخهٔ قدیمی بدون دلیل مستند ممنوع است.
 
@@ -2467,7 +2468,7 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 
 #### 1) همگام‌سازی و رفع مشکلات PR #755
 - شاخهٔ PR #755 با Integration فعلی مقایسه شد: Integration SHA برابر `5e86956a8629fc2794f5fdb65ad17282d40352db` و PR head در زمان بررسی `61a7d0880c034a697514685fa07f48d394e9daa7` بود؛ مقایسه `ahead_by=46` و `behind_by=0` گزارش کرد. PR از نظر GitHub mergeable=true است؛ Merge انجام نشده است.
-- Replay guard از قید یکتای موجود `AuditLog.idempotencyKey` استفاده می‌کند. کلید یک‌بارمصرف از issuer، `jti`، repository_id، workflow_ref، run_id و run_attempt مشتق می‌شود؛ claim هم‌زمان/تکراری فقط یک بار پذیرفته می‌شود و JWT یا jti خام ذخیره نمی‌شود.
+- Replay guard از قید یکتای موجود `AuditLog.idempotencyKey` استفاده می‌کند. کلید replay از issuer، repository_id، workflow_ref، run_id، run_attempt و source SHA مشتق می‌شود؛ بنابراین mint کردن jti جدید در همان run attempt نیز درخواست دوم را رد می‌کند. `jti` فقط به‌صورت SHA-256 digest در metadata audit ثبت می‌شود و JWT یا jti خام ذخیره نمی‌شود. تست مستقل، دو jti متفاوت برای یک run attempt را به یک claim موفق محدود می‌کند.
 - مسیر export به درخواست OIDC با repository/ref/workflow/environment، run/attempt، source SHA، migration name و operation دقیق مقید است. endpoint همچنان fail-closed و disabled-by-default باقی می‌ماند.
 - قطع اتصال به stream منتقل شده و deadline حداکثر 45 ثانیه، `statement_timeout=10s` و `idle_in_transaction_session_timeout=10s` اعمال شده‌اند.
 - فراخوانی `pg_control_system()` از export route و Migration Gate runner حذف شده است. شناسهٔ system از protected out-of-band pin در Worker/GitHub environment خوانده می‌شود و database name/OID به‌صورت عادی بررسی می‌شوند؛ هیچ `pg_monitor` یا superuser grant برای این بررسی هویت درخواست نشده است.
