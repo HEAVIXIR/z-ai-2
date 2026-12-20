@@ -70,6 +70,11 @@ describe("GitHub Actions OIDC export identity", () => {
     await expect(verifyGitHubActionsOidcToken(token, policy, fetcher, NOW)).rejects.toThrow("repository mismatch");
   });
 
+  it("rejects rerun attempts after the first workflow attempt", async () => {
+    const { token, fetcher } = await signedToken({ run_attempt: "2" });
+    await expect(verifyGitHubActionsOidcToken(token, policy, fetcher, NOW)).rejects.toThrow("workflow reruns are not allowed");
+  });
+
   it("rejects expired tokens", async () => {
     const { token, fetcher } = await signedToken({ exp: NOW / 1000 - 1 });
     await expect(verifyGitHubActionsOidcToken(token, policy, fetcher, NOW)).rejects.toThrow("token expired");
