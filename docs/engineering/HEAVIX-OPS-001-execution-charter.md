@@ -2529,5 +2529,5 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 
 - Restore آفلاین اکنون `backup_run_id` را از manifest امضاشده استخراج می‌کند و `object_key` را به‌صورت exact equality با `heavix-migration-backups/app-preview/runs/$BACKUP_RUN_ID/app-preview.ndjson.age` تطبیق می‌دهد؛ اتکا به regex عمومی مسیر حذف شد.
 - این کنترل مانع جایگزینی مسیر B2 با object متعلق به run دیگر می‌شود. تست قراردادی همین برابری دقیق را الزام می‌کند.
-- Manifest نسخهٔ جاری `backup_run_id` را دارد؛ فیلد top-level با نام `workflow_run_id` ندارد، بنابراین Restore به فیلد واقعی manifest متکی است. شناسهٔ run از export response نیز در workflow با `GITHUB_RUN_ID` تطبیق داده می‌شود.
+- Manifest اکنون هر دو فیلد top-level `backup_run_id` و `workflow_run_id` را با مقدار یکسان `GITHUB_RUN_ID` ثبت می‌کند؛ workflow و Restore برابری هر دو را کنترل می‌کنند. شناسهٔ run از export response نیز پیش از رمزنگاری با `GITHUB_RUN_ID` تطبیق داده می‌شود.
 - این تغییر کد/تست است و Restore واقعی یا B2 transfer را اثبات نمی‌کند؛ Gateهای §16.10 و §16.11 همچنان برقرارند.
