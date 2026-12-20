@@ -69,11 +69,14 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      attestations: write
+      artifact-metadata: write
     outputs:
       object_key: ${{ steps.manifest.outputs.object_key }}
       sha256: ${{ steps.manifest.outputs.sha256 }}
       bytes: ${{ steps.manifest.outputs.bytes }}
       manifest_sha256: ${{ steps.manifest.outputs.manifest_sha256 }}
+      provenance_sha256: ${{ steps.upload.outputs.provenance_sha256 }}
     env:
       EXPORT_URL: ${{ vars.HEAVIX_APP_PREVIEW_EXPORT_URL }}
       EXPORT_AUDIENCE: ${{ vars.HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE }}
@@ -199,7 +202,7 @@ jobs:
           jq -e '.type == "complete" and (.total_rows | type == "number") and (.model_counts | type == "object")' \
             <<< "$export_footer" >/dev/null
 
-      - name: Encrypt export and create immutable B2 manifest
+      - name: Encrypt export and create run-scoped B2 manifest
         id: manifest
         shell: bash
         run: |
@@ -283,11 +286,23 @@ jobs:
           echo "bytes=$bytes" >> "$GITHUB_OUTPUT"
           echo "manifest_sha256=$manifest_sha256" >> "$GITHUB_OUTPUT"
 
-      - name: Upload immutable ciphertext and manifest to B2
+      - name: Generate signed Sigstore provenance for App Preview ciphertext and manifest
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/heavix-app-preview-backup/app-preview.ndjson.age
+            ${{ runner.temp }}/heavix-app-preview-backup/manifest.json
+
+      - name: Upload run-scoped ciphertext, manifest and provenance to B2
+        id: upload
         shell: bash
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/heavix-app-preview-backup"
+          cp "${{ steps.provenance.outputs.bundle-path }}" "$work/backup-provenance.sigstore.json"
+          provenance_sha256="$(sha256sum "$work/backup-provenance.sigstore.json" | awk '{print $1}')"
+          echo "provenance_sha256=$provenance_sha256" >> "$GITHUB_OUTPUT"
           prefix="heavix-migration-backups/app-preview/runs/$GITHUB_RUN_ID"
           aws --endpoint-url "$B2_ENDPOINT" s3api put-object \
             --bucket "$B2_BUCKET" --key "$prefix/app-preview.ndjson.age" \
@@ -295,6 +310,9 @@ jobs:
           aws --endpoint-url "$B2_ENDPOINT" s3api put-object \
             --bucket "$B2_BUCKET" --key "$prefix/manifest.json" \
             --body "$work/manifest.json" --content-type application/json >/dev/null
+          aws --endpoint-url "$B2_ENDPOINT" s3api put-object \
+            --bucket "$B2_BUCKET" --key "$prefix/backup-provenance.sigstore.json" \
+            --body "$work/backup-provenance.sigstore.json" --content-type application/json >/dev/null
           rm -rf "$work"
 
   verify:
@@ -317,6 +335,7 @@ jobs:
       EXPECTED_SHA256: ${{ needs.upload.outputs.sha256 }}
       EXPECTED_BYTES: ${{ needs.upload.outputs.bytes }}
       EXPECTED_MANIFEST_SHA256: ${{ needs.upload.outputs.manifest_sha256 }}
+      EXPECTED_PROVENANCE_SHA256: ${{ needs.upload.outputs.provenance_sha256 }}
       EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
       EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
       MIGRATION_NAME: ${{ inputs.migration_name }}
@@ -344,6 +363,8 @@ jobs:
           prefix="heavix-migration-backups/app-preview/runs/$GITHUB_RUN_ID"
           aws --endpoint-url "$B2_ENDPOINT" s3api get-object \
             --bucket "$B2_BUCKET" --key "$prefix/manifest.json" "$work/manifest.json" >/dev/null
+          aws --endpoint-url "$B2_ENDPOINT" s3api get-object \
+            --bucket "$B2_BUCKET" --key "$prefix/backup-provenance.sigstore.json" "$work/backup-provenance.sigstore.json" >/dev/null
           jq -e --arg migration "$MIGRATION_NAME" --arg operation "$OPERATION" --arg plan "$EXPORT_PLAN_ID" --arg pre "$PRE_HISTORY" --arg restore "$RESTORE_HISTORY" '.migration_name == $migration and .operation == $operation and .export.plan_id == $plan and .restore.source_pre_migration_history == ($pre | split(",")) and .restore.schema_migration_history == ($restore | split(","))' "$work/manifest.json" >/dev/null
           aws --endpoint-url "$B2_ENDPOINT" s3api head-object \
             --bucket "$B2_BUCKET" --key "$OBJECT_KEY" > "$work/head.json"
@@ -355,8 +376,10 @@ jobs:
           test "$actual_sha" = "$EXPECTED_SHA256"
           manifest_sha="$(sha256sum "$work/manifest.json" | awk '{print $1}')"
           test "$manifest_sha" = "$EXPECTED_MANIFEST_SHA256"
+          provenance_sha="$(sha256sum "$work/backup-provenance.sigstore.json" | awk '{print $1}')"
+          test "$provenance_sha" = "$EXPECTED_PROVENANCE_SHA256"
           jq -e --arg key "$OBJECT_KEY" --arg sha "$EXPECTED_SHA256" --arg source_sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg oid "$EXPECTED_DATABASE_OID" --arg system "$EXPECTED_SYSTEM_IDENTIFIER" --argjson bytes "$EXPECTED_BYTES" \
             '.source_sha == $source_sha and .backup_run_id == $run and .workflow_run_attempt == "1" and .export.format == "heavix-app-preview-logical/v1" and (.export.total_rows | type == "number") and (.export.model_counts | type == "object") and .database.role == "app-preview" and .database.provider_name == "heavix-app-preview" and .database.database_id == "db_ew8d6duermpt125paxaqorr9" and .database.name == "postgres" and (.database.database_oid | tostring) == $oid and (.database.system_identifier | tostring) == $system and .database.system_identifier_source == "protected-out-of-band-pin" and .backup.object_key == $key and .backup.sha256 == $sha and .backup.bytes == $bytes and .backup.encrypted == true and .backup.encryption == "age" and .backup.age_version == "v1.4.0" and .backup.post_quantum == true' \
             "$work/manifest.json" >/dev/null
           rm -rf "$work"
-          echo "PASS: exact App Preview ciphertext and manifest were read back from B2 and SHA-256 verified."
+          echo "PASS: exact App Preview ciphertext, manifest and Sigstore provenance bundle were read back from B2 and SHA-256 verified."
