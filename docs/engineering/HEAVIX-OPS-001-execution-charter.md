@@ -2056,3 +2056,50 @@ Exact-head validation on 403820782171b203f9ccaca1b8950753a2d16c70 at record time
 - The Preview read-only paired diagnostics and Legacy archive inventory jobs in both CI runs were SKIPPED and are not passes.
 
 Release status. PR #340 remains OPEN / DRAFT / unmerged. This gate reconciliation does not authorize Preview deployment, backup/restore execution, migration, independent-review substitution, Ready-for-Review conversion, Main synchronization, or merge. Those remain separate OPS-001 gates and approvals.
+
+
+## 14.3 — Paired Preview Backup / Restore Gate — Run #50629818034 — 2026-12-20
+
+**نتیجه: PASS برای پشتیبان‌گیری جفتی و اثبات بازیابی دو دیتابیس Preview؛ این نتیجه مجوز Migration یا انتشار Production نیست.**
+
+- مخزن: `HEAVIXIR/z-ai-2`
+- شاخه: `integration/preview-readiness-workerd-2026-11-15`
+- SHA اجرا: `c1c32353f7c944ed2e291db54bcdc8134e1b5a28`
+- Workflow: `HEAVIX Preview paired encrypted B2 backup`
+- Run: [#50629818034](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50629818034), شمارهٔ اجرا 49، رویداد `workflow_dispatch`
+- زمان اجرا: 2026-12-20 13:14:11Z تا 13:16:57Z (حدود ۲ دقیقه و ۴۶ ثانیه)
+- Job: `paired-backup`، نتیجهٔ نهایی `success`.
+
+### شواهد گام‌به‌گام
+
+تمام مراحل عملیاتی 1 تا 12 موفق شدند: راه‌اندازی job و container، checkout دقیق commit، کنترل branch/SHA و تأیید صریح Preview، نصب Age و AWS CLI، اعتبارسنجی مقادیر محافظت‌شده، بررسی هویت Preview/TLS/read-only session mode، dump هر دو دیتابیس، رمزگذاری و ساخت manifest، بارگذاری encrypted objects در Backblaze B2 و read-back، بررسی checksum، رمزگشایی و restore هر دو دیتابیس در PostgreSQL موقت، کنترل ماندگاری شواهد restore و بارگذاری evidence.
+
+Artifact ثبت‌شده در GitHub Actions:
+- نام: `heavix-preview-paired-backup-evidence`
+- شناسه: `17367706352`
+- حجم: 481 بایت
+- زمان ایجاد: 2026-12-20T13:16:53Z
+- وضعیت: موجود و منقضی‌نشده در زمان بررسی.
+
+**محدودیت شواهد:** فهرست Artifact و metadata آن تأیید شد؛ محتوای ZIP به‌صورت مستقل دانلود/بازبینی نشده است. بنابراین در این سند هیچ تعداد ردیف، نام object، اندازهٔ dump یا جزئیات manifest که از محتوای Artifact قابل اثبات باشد ادعا نمی‌شود.
+
+### مراحل عمداً اجرا‌نشده
+
+مراحل 13 تا 19 با وضعیت `skipped` پایان یافتند: setup ابزار Bun، RBAC seed، upload شواهد RBAC، migrationهای `Listing.modelName` و `BuyRequest.modelName`، upload شواهد migration و seed کاتالوگ جهانی برندها و upload شواهد آن. این مراحل PASS محسوب نمی‌شوند و هیچ ادعایی مبنی بر اجرای migration یا seed از این Run وجود ندارد.
+
+### اثر و محدودهٔ ایمنی
+
+- اثبات موفق این Run فقط مربوط به دو دیتابیس **Preview** و چرخهٔ backup → encrypted B2 upload/read-back → decrypt/checksum → restore آزمایشی در PostgreSQL موقت است.
+- این Run اثبات backup/restore دیتابیس‌های Production نیست.
+- این Run به‌تنهایی مجوز اجرای migration، seed، نوشتن در دیتابیس Preview/Production، تغییر Secret، تغییر DNS، deploy عمومی یا ادغام PR به Main نیست.
+- هیچ‌یک از مراحل اختیاری migration/seed اجرا نشدند؛ هیچ تغییر Production در این Run گزارش نشده است.
+
+### تصمیم و گام‌های بعدی
+
+1. این Run به‌عنوان **Paired Preview Backup & Disposable Restore Gate = PASS** ثبت می‌شود.
+2. artifact و run log برای نگهداری شواهد حفظ شوند؛ در صورت نیاز به ممیزی محتوا، ZIP با مسیر امن و بدون افشای secrets دریافت و manifest بررسی شود.
+3. طبق ترتیب اجرایی checkpoint مورخ 2026-12-20، کار فعال بعدی همچنان تکمیل و تثبیت **Replacement One-Migration Migration Gate** و تست‌های قراردادی executable آن است؛ سپس CI/OpenNext روی SHA نهایی، بازبینی مستقل و دروازهٔ Preview انجام شود.
+4. اجرای migrationهای Preview فقط پس از اثبات TLS verify-full، session read-only برای تشخیص، مجوز جداگانهٔ عملیات نوشتن، backup تازه و تأیید مستقل مجاز است؛ هر migration جداگانه و با توقف پس از هر مورد.
+5. PR #340 همچنان مسیر انتقال Integration به Main است و این Run به‌تنهایی آن را آمادهٔ ادغام نمی‌کند.
+
+منبع شواهد: [GitHub Actions Run #50629818034](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50629818034) و [Artifact metadata](https://api.github.com/repos/HEAVIXIR/z-ai-2/actions/artifacts/17367706352).
