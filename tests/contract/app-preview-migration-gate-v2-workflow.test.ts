@@ -39,7 +39,7 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(workflow).toContain("s3api get-object");
     expect(workflow).toContain("manifest_created_at");
     expect(workflow).toContain("6 * 60 * 60");
-    expect(workflow).toContain("HEAVIX_DB_BACKUPS_B2_READ_KEY_ID");
+    expect(workflow).toContain("HEAVIX_APP_PREVIEW_B2_READ_KEY_ID");
     expect(workflow).not.toContain("HEAVIX_DB_BACKUPS_B2_KEY_ID");
     expect(workflow).toContain("database_id ==");
     expect(workflow).toContain(".database.name == $database_name");

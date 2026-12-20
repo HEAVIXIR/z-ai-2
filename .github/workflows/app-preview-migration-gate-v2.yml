@@ -91,8 +91,8 @@ jobs:
       B2_EVIDENCE_PREFIX: heavix-migration-backups/app-preview/runs/${{ inputs.backup_run_id }}
       AWS_DEFAULT_REGION: us-east-005
       AWS_EC2_METADATA_DISABLED: "true"
-      AWS_ACCESS_KEY_ID: ${{ secrets.HEAVIX_DB_BACKUPS_B2_READ_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.HEAVIX_DB_BACKUPS_B2_READ_KEY }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.HEAVIX_APP_PREVIEW_B2_READ_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.HEAVIX_APP_PREVIEW_B2_READ_KEY }}
       ATTESTATION_PUBLIC_KEY: ${{ vars.HEAVIX_BACKUP_ATTESTATION_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@v6

@@ -278,10 +278,10 @@ The new workflow requires these exact names. This is a setup checklist, not evid
 
 **GitHub environment `app-preview-backup-readback`**
 - Secrets: `HEAVIX_APP_PREVIEW_B2_READ_KEY_ID`, `HEAVIX_APP_PREVIEW_B2_READ_KEY`.
-- B2 read key must be restricted to list/read only for the same App Preview prefix; no write/delete permissions.
+- The same App-prefix-scoped read-only key names must be present in `preview-backup` for Migration Gate v2 verification. Restrict to list/read only for `heavix-migration-backups/app-preview/*`; no write/delete permissions.
 
 **Existing Migration Gate environments**
-- `preview-backup`: existing read-only B2 access and `HEAVIX_BACKUP_ATTESTATION_PUBLIC_KEY` verification material; the public key only.
+- `preview-backup`: App-prefix-scoped `HEAVIX_APP_PREVIEW_B2_READ_KEY_ID` and `HEAVIX_APP_PREVIEW_B2_READ_KEY`, plus `HEAVIX_BACKUP_ATTESTATION_PUBLIC_KEY` verification material (public key only). Do not use a generic database-backup read key with broader bucket access.
 - `heavix-preview-deploy`: the App Preview migration URL and identity pins only. No Store or Production URL.
 
 **Offline custody only**
