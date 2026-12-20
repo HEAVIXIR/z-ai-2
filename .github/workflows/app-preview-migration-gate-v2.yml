@@ -80,7 +80,7 @@ jobs:
       SOURCE_SHA: ${{ inputs.source_sha }}
       EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
       EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
-      EXPECTED_DATABASE_NAME: heavix-app-preview
+      EXPECTED_DATABASE_NAME: postgres
       B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
       B2_BUCKET: heavix-db-backups
       AWS_DEFAULT_REGION: us-east-005
@@ -137,7 +137,7 @@ jobs:
           manifest_sha="$(sha256sum "$evidence/manifest.json" | awk '{print $1}')"
           jq -e --arg sha "$SOURCE_SHA" --arg migration "$MIGRATION_NAME" --arg operation "$OPERATION" \
             --arg oid "$EXPECTED_DATABASE_OID" --arg system "$EXPECTED_SYSTEM_IDENTIFIER" --arg database_name "$EXPECTED_DATABASE_NAME" \
-            '.schema_version == 1 and .source_sha == $sha and .database.role == "app-preview" and .database.database_id == "db_ew8d6duermpt125paxaqorr9" and .database.name == $database_name and .database.database_oid == $oid and .database.system_identifier == $system and .migration.name == $migration and .migration.operation == $operation and .backup.provider == "backblaze-b2" and .backup.encrypted == true and .backup.encryption == "age" and (.backup.object_key | startswith("heavix-migration-backups/app-preview/")) and (.backup.sha256 | test("^[a-f0-9]{64}$")) and (.backup.bytes | numbers) and .backup.bytes > 0 and .restore.status == "PASS" and .restore.target == "disposable-postgresql-17" and .restore.target_is_disposable == true' \
+            '.schema_version == 1 and .source_sha == $sha and .database.role == "app-preview" and .database.database_id == "db_ew8d6duermpt125paxaqorr9" and .database.name == $database_name and .database.provider_name == "heavix-app-preview" and .database.database_oid == $oid and .database.system_identifier == $system and .migration.name == $migration and .migration.operation == $operation and .backup.provider == "backblaze-b2" and .backup.encrypted == true and .backup.encryption == "age" and (.backup.object_key | startswith("heavix-migration-backups/app-preview/")) and (.backup.sha256 | test("^[a-f0-9]{64}$")) and (.backup.bytes | numbers) and .backup.bytes > 0 and .restore.status == "PASS" and .restore.target == "disposable-postgresql-17" and .restore.target_is_disposable == true' \
             "$evidence/manifest.json" >/dev/null
           jq -e --arg sha "$SOURCE_SHA" --arg migration "$MIGRATION_NAME" --arg operation "$OPERATION" --arg manifest_sha "$manifest_sha" \
             '.status == "PASS" and .source_sha == $sha and .migration_name == $migration and .operation == $operation and .manifest_sha256 == $manifest_sha and .restore_target_is_disposable == true' \
@@ -177,7 +177,7 @@ jobs:
       DATABASE_URL: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_URL }}
       EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
       EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
-      EXPECTED_DATABASE_NAME: heavix-app-preview
+      EXPECTED_DATABASE_NAME: postgres
       PGSSLMODE: verify-full
     steps:
       - uses: actions/checkout@v6
