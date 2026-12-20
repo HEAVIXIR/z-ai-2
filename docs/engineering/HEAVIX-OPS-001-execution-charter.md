@@ -2616,7 +2616,7 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 - این ممیزی فقط خواندنی بود؛ هیچ secret value خوانده نشد و هیچ mutation یا تست نوشتن انجام نشد. بنابراین احراز هویت و read access تأیید شده‌اند، اما write permission از این درخواست‌ها به‌تنهایی اثبات نمی‌شود. توکن تازه‌ای ساخته نشد؛ اتصال فعلی برای خواندن کافی بود و ایجاد credential اضافی بدون نیاز مشخص، خلاف اصل حداقل دسترسی است.
 - CI دقیق PR #755 روی head مستنداتی `8309a6f68edfbf33d106fff81d67369dae88487d`، Run `50680379762`: jobهای `audit-transaction`، `phase-tests`، `verify`، `Workerd runtime smoke`، `Cloudflare compatibility`، `tls-proof` و `docker-build-proof` همگی SUCCESS شدند. `Preview read-only paired migration diagnostics` و `Legacy archive inventory` هر دو SKIPPED ماندند و PASS نیستند.
 - B2 Archive Run `50680386976`: اعتبارسنجی YAML و Bash موفق شد؛ job اجرای آرشیو و job بررسی هویت/آمادگی Preview هر دو SKIPPED بودند. این Run backup واقعی، B2 upload/read-back یا Restore نیست.
-- مقایسهٔ مجدد PR head با شاخهٔ canonical Integration نتیجهٔ 94 ahead / 0 behind و merge base برابر `5e86956a8629fc2794f5fdb65ad17282d40352db` داد. PR همچنان باز و merge نشده است؛ review مستقل و تأیید مالک همچنان وجود ندارد.
+- مقایسهٔ مجدد PR head با شاخهٔ canonical Integration نتیجهٔ 103 ahead / 0 behind و merge base برابر `5e86956a8629fc2794f5fdb65ad17282d40352db` داد. PR همچنان باز و merge نشده است؛ review مستقل و تأیید مالک همچنان وجود ندارد.
 - وضعیت عملیاتی تغییر نکرده است: `HEAVIX_BACKUP_EXECUTION_ENABLED=false`؛ هیچ Worker deploy، secret mutation، backup dispatch، B2 transfer، migration، seed، Store DB یا Production action انجام نشده است. Backup/Restore زنده هنوز اثبات نشده و R2 همچنان خارج از معماری است.
 
 
