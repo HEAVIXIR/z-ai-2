@@ -2702,3 +2702,13 @@ This creates a strict dependency chain:
 5. Verify GitHub Environments and B2 retention/versioning; then dispatch the backup-only reconciliation snapshot, verify B2 read-back, and perform offline PostgreSQL 17 restore.
 
 No merge, deployment, workflow dispatch or live backup was performed. The PR remains open/unmerged. The user has asked to continue, but the protected branch/review gate is not bypassed by tool access or by the presence of a mergeable flag.
+
+
+## Apply-only migration absence check — 2026-12-21 (read-only)
+
+A final read-only query against live App Preview confirmed that the effects of the three apply-only migrations are absent:
+- `SellIn7DaysApplication.mediaAssetIds` is absent and table `SellIn7DaysUploadGrant` is absent.
+- Table `HomepageLayoutSettings` is absent.
+- Auction private-invitation columns (`visibility`, `sealedBids`, `sellerDecision`, `sellerDecisionAt`, `sellerDecisionById`) and table `AuctionInvite` are absent.
+
+This independently confirms the migration-stage boundary: the first three pending migrations are structurally present and ledger-unrecorded (reconciliation-only); the final three are structurally absent (apply-only). For the requested backup-only operation, use only the reconciliation stage candidate; do not run any apply-only migration. This query was read-only; no DDL or data mutation occurred.
