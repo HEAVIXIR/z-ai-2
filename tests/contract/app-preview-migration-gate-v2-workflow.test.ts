@@ -26,6 +26,11 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(workflow).toContain('name: Verify B2 ciphertext read-back');
     // The restore label belongs to the separate backup workflow job; this gate verifies it through the Actions API predicate below.
     expect(workflow).toContain("minisign -Vm");
+    expect(workflow).toContain("backup-provenance.sigstore.json");
+    expect(workflow).toContain("gh attestation trusted-root");
+    expect(workflow).toContain("gh attestation verify");
+    expect(workflow).toContain("--custom-trusted-root");
+    expect(workflow).toContain("--signer-workflow");
     expect(workflow).toContain('.backup.age_version == "v1.4.0"');
     expect(workflow).toContain(".backup.post_quantum == true");
     expect(workflow).toContain('.name == "Verify B2 ciphertext read-back"');
