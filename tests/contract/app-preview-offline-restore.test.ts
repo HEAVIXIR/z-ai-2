@@ -24,6 +24,9 @@ describe("App Preview offline restore safety contract", () => {
   it("uses only the protected out-of-band cluster identity pin", () => {
     expect(route).not.toContain("pg_control_system");
     expect(route).toContain("system_identifier: systemIdentifier");
+    expect(route).toContain("getAppPreviewExportPlan");
+    expect(route).toContain("Requested source SHA does not match");
+    expect(route).toContain("migration_name,operation,source_sha");
     expect(route).toContain("protected out-of-band Worker pin");
     expect(restore).toContain('system_identifier_source, "protected-out-of-band-pin"');
   });

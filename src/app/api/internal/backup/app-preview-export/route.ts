@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { createAppPreviewExportStream } from "@/lib/backup/app-preview-export-stream";
 import { verifyGitHubActionsOidcToken, type GitHubOidcPolicy } from "@/lib/backup/github-oidc";
 import { claimGitHubOidcTokenOnce } from "@/lib/backup/app-preview-backup-replay-guard";
+import { getAppPreviewExportPlan } from "@/lib/backup/app-preview-export-manifest";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -46,8 +47,22 @@ export async function POST(request: Request): Promise<Response> {
     return jsonError(404, "Not found");
   }
 
-  if (request.body !== null || request.headers.get("content-length") && request.headers.get("content-length") !== "0") {
-    return jsonError(400, "This endpoint accepts no request body.");
+  let requestPayload: { migration_name?: unknown; operation?: unknown; source_sha?: unknown };
+  try {
+    const body = await request.text();
+    if (new TextEncoder().encode(body).byteLength > 1024) return jsonError(413, "Request body is too large.");
+    requestPayload = JSON.parse(body);
+    if (
+      !requestPayload ||
+      typeof requestPayload !== "object" ||
+      Array.isArray(requestPayload) ||
+      Object.keys(requestPayload).sort().join(",") !== "migration_name,operation,source_sha" ||
+      typeof requestPayload.migration_name !== "string" ||
+      typeof requestPayload.operation !== "string" ||
+      typeof requestPayload.source_sha !== "string"
+    ) return jsonError(400, "A migration-bound export request is required.");
+  } catch {
+    return jsonError(400, "Invalid migration-bound export request.");
   }
 
   const databaseOid = environment.HEAVIX_APP_PREVIEW_DATABASE_OID ?? "";
@@ -94,6 +109,19 @@ export async function POST(request: Request): Promise<Response> {
     return jsonError(503, "App Preview database identity could not be verified.");
   }
 
+  if (requestPayload.source_sha !== claims.sha) {
+    return jsonError(403, "Requested source SHA does not match the signed GitHub Actions identity.");
+  }
+  let exportPlan;
+  try {
+    exportPlan = getAppPreviewExportPlan(
+      requestPayload.migration_name,
+      requestPayload.operation as "RECONCILE_ALREADY_PRESENT" | "APPLY_ONE_PENDING",
+    );
+  } catch {
+    return jsonError(400, "Migration and operation are not an approved App Preview backup stage.");
+  }
+
   let replayAccepted = false;
   try {
     replayAccepted = await claimGitHubOidcTokenOnce(db, claims);
@@ -110,6 +138,9 @@ export async function POST(request: Request): Promise<Response> {
         repository: claims.repository,
         workflowRunId: claims.run_id,
         workflowRunAttempt: claims.run_attempt,
+        migrationName: requestPayload.migration_name,
+        operation: requestPayload.operation as "RECONCILE_ALREADY_PRESENT" | "APPLY_ONE_PENDING",
+        exportPlanId: exportPlan.planId,
         identity: {
           databaseName: actualIdentity.database_name,
           databaseOid: actualIdentity.database_oid,
@@ -129,6 +160,9 @@ export async function POST(request: Request): Promise<Response> {
         "X-Content-Type-Options": "nosniff",
         "X-Accel-Buffering": "no",
         "X-HEAVIX-Export-Format": "heavix-app-preview-logical/v1",
+        "X-HEAVIX-Export-Plan": exportPlan.planId,
+        "X-HEAVIX-Migration-Name": requestPayload.migration_name,
+        "X-HEAVIX-Operation": requestPayload.operation,
         "X-HEAVIX-Source-SHA": claims.sha,
         "X-HEAVIX-Backup-Run-Id": claims.run_id,
         "X-HEAVIX-Database-OID": databaseOid,
