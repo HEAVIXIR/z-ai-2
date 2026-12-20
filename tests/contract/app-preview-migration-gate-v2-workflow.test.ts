@@ -21,7 +21,7 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(workflow).toContain("HEAVIX App Preview encrypted backup");
     expect(workflow).toContain("B2_EVIDENCE_PREFIX: heavix-migration-backups/app-preview/runs/");
     expect(workflow).toContain('name: HEAVIX App Preview single-migration gate v2');
-    expect(workflow).toContain('name: Verify fresh encrypted App-only B2 backup and independent restore');
+    expect(workflow).toContain('name: Verify fresh encrypted App-only B2 backup and offline restore attestation');
     expect(workflow).toContain('name: Execute exactly one approved App Preview migration operation');
     expect(workflow).toContain('name: Verify B2 ciphertext read-back');
     // The restore label belongs to the separate backup workflow job; this gate verifies it through the Actions API predicate below.
