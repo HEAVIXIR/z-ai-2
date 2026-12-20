@@ -2576,3 +2576,12 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 - هیچ Merge، Worker enablement/deploy، secret/binding mutation، migration، seed، Store DB یا Production operation انجام نشده است.
 
 **قاعدهٔ خاتمه:** این دو اولویت فقط با CI موفق روی head نهایی، review امنیتی مستقل، backup واقعی و B2 read-back واقعی، Restore آفلاین از همان ciphertext با تمام کنترل‌ها، و attestation قابل‌تأیید کامل می‌شوند. CI سبز و `mergeable=true` به‌تنهایی کافی نیستند.
+
+### 16.15 ممیزی read-only تنظیمات Worker برای Backup App Preview — 2026-12-21
+
+- از Cloudflare API، تنظیمات و نام secret bindingهای Worker heavix-preview فقط‌خواندنی بررسی شد؛ هیچ secret value خوانده یا منتشر نشد و هیچ mutation انجام نشد.
+- HEAVIX_BACKUP_EXECUTION_ENABLED موجود و مقدار آن false است؛ باید fail-closed باقی بماند.
+- HEAVIX_APP_PREVIEW_EXPORT_ENABLED، HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER، HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE و HEAVIX_APP_PREVIEW_EXPORT_URL در bindingهای مرتبط موجود نیستند.
+- نام secret HEAVIX_APP_PREVIEW_DATABASE_OID موجود است؛ چهار secret اختصاصی B2 (HEAVIX_APP_PREVIEW_B2_WRITE_KEY_ID، HEAVIX_APP_PREVIEW_B2_WRITE_KEY، HEAVIX_APP_PREVIEW_B2_READ_KEY_ID، HEAVIX_APP_PREVIEW_B2_READ_KEY) وجود ندارند. فقط bindingهای legacy عمومی B2_KEY_ID و B2_APPLICATION_KEY دیده شدند؛ استفاده از آن‌ها برای workflow اختصاصی App Preview ممنوع است.
+- نتیجه: Worker فعلی برای Export اختصاصی provision نشده و اجرای Backup زنده در وضعیت فعلی باید متوقف بماند. مالک باید system identifier را از metadata مرجع provider تأیید و bindingها/کلیدهای اختصاصی را در محیط محافظت‌شده provision کند. هیچ مقدار محرمانه‌ای نباید در سند یا چت ثبت شود.
+- این یافته با Runbook ممیزی Cloudflare ثبت شد. هیچ flag فعال نشد، هیچ secret تغییر نکرد، و هیچ Backup/Restore عملیاتی انجام نشد.
