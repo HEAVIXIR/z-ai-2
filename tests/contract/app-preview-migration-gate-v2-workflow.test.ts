@@ -19,15 +19,20 @@ describe("App Preview Migration Gate v2 security contract", () => {
 
   it("requires a fresh exact-SHA B2 object, signed restore attestation and remote read-back", () => {
     expect(workflow).toContain("HEAVIX App Preview encrypted backup");
-    expect(workflow).toContain("heavix-app-preview-b2-restore-attestation");
+    expect(workflow).toContain("B2_EVIDENCE_PREFIX: heavix-migration-backups/app-preview/runs/");
     expect(workflow).toContain('name: HEAVIX App Preview single-migration gate v2');
     expect(workflow).toContain('name: Verify fresh encrypted App-only B2 backup and independent restore');
     expect(workflow).toContain('name: Execute exactly one approved App Preview migration operation');
     expect(workflow).toContain('name: Verify B2 ciphertext read-back');
     // The restore label belongs to the separate backup workflow job; this gate verifies it through the Actions API predicate below.
     expect(workflow).toContain("minisign -Vm");
-    expect(workflow).toContain('.name == "Restore encrypted App Preview archive into disposable PostgreSQL 17"');
+    expect(workflow).toContain('.name == "Verify B2 ciphertext read-back"');
     expect(workflow).toContain("s3api head-object");
+    expect(workflow).toContain("s3api get-object");
+    expect(workflow).toContain("restore-attestation.json.minisig");
+    expect(workflow).toContain('.backup_run_id == $backup_run_id');
+    expect(workflow).not.toContain("gh run download");
+    expect(workflow).not.toContain("Restore encrypted App Preview archive into disposable PostgreSQL 17");
     expect(workflow).toContain("s3api get-object");
     expect(workflow).toContain("manifest_created_at");
     expect(workflow).toContain("6 * 60 * 60");
