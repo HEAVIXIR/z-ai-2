@@ -313,3 +313,6 @@ Do not enable the two Worker flags until exact-head CI is green, the out-of-band
 
 
 **Run/object binding:** offline restore extracts `backup_run_id` from the Sigstore-verified manifest and requires `backup.object_key` to equal exactly `heavix-migration-backups/app-preview/runs/$BACKUP_RUN_ID/app-preview.ndjson.age`. A generic prefix/regex match is insufficient; the object path must be bound to the same signed run manifest.
+
+
+The signed outer manifest records both `backup_run_id` and `workflow_run_id`; the backup workflow requires both to equal the GitHub run ID, and the offline restore requires the two fields to match before accepting the exact B2 object path.
