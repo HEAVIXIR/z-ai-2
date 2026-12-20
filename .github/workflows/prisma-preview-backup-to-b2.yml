@@ -93,11 +93,42 @@ jobs:
           esac
           echo "Preview-only dispatch gates passed; RBAC seed selection validated."
 
-      - name: Install age and AWS CLI
+      - name: Install pinned age v1.4.0 (Post-Quantum) and AWS CLI
+        shell: bash
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install --yes age awscli
+          sudo apt-get install --yes awscli ca-certificates curl
+          AGE_VERSION="1.4.0"
+          AGE_ARCHIVE="$RUNNER_TEMP/age-v${AGE_VERSION}-linux-amd64.tar.gz"
+          AGE_SHA256="63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd"
+          curl --fail --location --silent --show-error \
+            "https://github.com/FiloSottile/age/releases/download/v${AGE_VERSION}/age-v${AGE_VERSION}-linux-amd64.tar.gz" \
+            --output "$AGE_ARCHIVE"
+          echo "${AGE_SHA256}  ${AGE_ARCHIVE}" | sha256sum --check -
+          tar -xzf "$AGE_ARCHIVE" -C "$RUNNER_TEMP"
+          AGE_BIN="$(find "$RUNNER_TEMP" -type f -name age -perm -u+x -print -quit)"
+          AGE_KEYGEN_BIN="$(find "$RUNNER_TEMP" -type f -name age-keygen -perm -u+x -print -quit)"
+          test -n "$AGE_BIN"
+          test -n "$AGE_KEYGEN_BIN"
+          sudo install -m 0755 "$AGE_BIN" /usr/local/bin/age
+          sudo install -m 0755 "$AGE_KEYGEN_BIN" /usr/local/bin/age-keygen
+          test "$(age --version)" = "v${AGE_VERSION}"
+          test "$(age-keygen --version)" = "v${AGE_VERSION}"
+          echo "PASS: pinned age v${AGE_VERSION}; native Post-Quantum support available."
+          TEST_IDENTITY="$RUNNER_TEMP/age-pq-selftest.identity"
+          TEST_PLAINTEXT="$RUNNER_TEMP/age-pq-selftest.plain"
+          TEST_CIPHERTEXT="$RUNNER_TEMP/age-pq-selftest.age"
+          TEST_DECRYPTED="$RUNNER_TEMP/age-pq-selftest.restored"
+          trap 'rm -f "$AGE_ARCHIVE" "$TEST_IDENTITY" "$TEST_PLAINTEXT" "$TEST_CIPHERTEXT" "$TEST_DECRYPTED"' EXIT
+          age-keygen -o "$TEST_IDENTITY" >/dev/null
+          TEST_RECIPIENT="$(age-keygen -y "$TEST_IDENTITY")"
+          [[ "$TEST_RECIPIENT" == age1pq1* ]]
+          printf 'heavix-age-pq-selftest\n' > "$TEST_PLAINTEXT"
+          age -r "$TEST_RECIPIENT" -o "$TEST_CIPHERTEXT" "$TEST_PLAINTEXT"
+          age -d -i "$TEST_IDENTITY" -o "$TEST_DECRYPTED" "$TEST_CIPHERTEXT"
+          cmp "$TEST_PLAINTEXT" "$TEST_DECRYPTED"
+          echo "PASS: Post-Quantum encrypt/decrypt self-test."
 
       - name: Validate protected environment values
         shell: bash
@@ -142,12 +173,22 @@ jobs:
           check_present "B2_APPLICATION_KEY_PRESENT" "$B2_APPLICATION_KEY"
           check_present "AGE_RECIPIENT_PRESENT" "$AGE_RECIPIENT"
           check_present "AGE_IDENTITY_PRESENT" "$AGE_IDENTITY"
+          if [[ "$AGE_RECIPIENT" == age1pq1* ]]; then
+            pass "AGE_RECIPIENT_POST_QUANTUM"
+          else
+            fail "AGE_RECIPIENT_POST_QUANTUM"
+          fi
 
           identity_file="$RUNNER_TEMP/age-identity-preflight.txt"
           trap 'rm -f "$identity_file"' EXIT
           if [ -n "$AGE_IDENTITY" ] && [ -n "$AGE_RECIPIENT" ]; then
             printf '%s\n' "$AGE_IDENTITY" > "$identity_file"
             chmod 600 "$identity_file"
+            if grep -Eq '^AGE-SECRET-KEY-PQ-1' "$identity_file"; then
+              pass "AGE_IDENTITY_POST_QUANTUM"
+            else
+              fail "AGE_IDENTITY_POST_QUANTUM"
+            fi
             if derived_recipient="$(age-keygen -y "$identity_file" 2>/dev/null)"; then
               if [ "$derived_recipient" = "$AGE_RECIPIENT" ]; then
                 pass "AGE_KEYPAIR_MATCH"
