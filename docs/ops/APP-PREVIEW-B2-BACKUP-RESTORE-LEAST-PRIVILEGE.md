@@ -97,7 +97,8 @@ An offline restore operator must:
 1. Download the exact B2 ciphertext, manifest and `backup-provenance.sigstore.json` using the separate read-only credential; verify the ciphertext and provenance-bundle SHA-256 read-back.
 2. Obtain a fresh `trusted_root.jsonl` using `gh attestation trusted-root` on a trusted online machine, then transfer that public trust-root snapshot into the offline environment.
 3. Before decryption, verify both ciphertext and manifest with `gh attestation verify`, the downloaded bundle and `--custom-trusted-root`; enforce repository `HEAVIXIR/z-ai-2`, repository ID `1384356443`, and signer workflow `HEAVIXIR/z-ai-2/.github/workflows/app-preview-backup.yml`.
-4. Decrypt it only in a mode-700 temporary directory outside GitHub Actions.
+4. Before disconnecting the recovery host, prepare the exact source-SHA checkout and install locked dependencies with `bun install --frozen-lockfile`; verify both `node_modules/.bin/prisma` and `node_modules/.bin/tsx` exist. The restore script invokes these local binaries directly and does not use `bunx` or fetch packages while offline.
+5. Decrypt it only in a mode-700 temporary directory outside GitHub Actions.
 5. Create a fresh disposable PostgreSQL 17 target whose host is loopback and whose database name begins `heavix_restore_`.
 6. Re-run the exact Integration migration inventory/checksum validator against the manifest source SHA and selected migration/operation.
 7. Verify the manifest's export plan and source/restore migration histories. Recreate only the directories listed in `restore.schema_migration_history`; do not run a blanket deploy of every repository migration.
