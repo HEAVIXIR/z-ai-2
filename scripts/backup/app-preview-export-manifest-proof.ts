@@ -8,8 +8,6 @@
  * optional self-references. It never contacts Preview or Production.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import {
   createCipheriv,
   createDecipheriv,
@@ -19,7 +17,7 @@ import {
 } from "node:crypto";
 import { PrismaClient as AppPrismaClient } from "@prisma/client";
 import {
-  APP_PREVIEW_EXPORT_EXCLUDED_FIELDS,
+  APP_PREVIEW_EXPORT_EXCLUDED_MODELS,
   APP_PREVIEW_EXPORT_FORMAT,
   APP_PREVIEW_EXPORT_IMPORT_ORDER,
   APP_PREVIEW_EXPORT_MANIFEST,
@@ -56,10 +54,7 @@ const SELF_REFERENCES = APP_PREVIEW_EXPORT_SELF_REFERENCES as readonly {
   model: string;
   fields: readonly string[];
 }[];
-const EXCLUDED_FIELDS = APP_PREVIEW_EXPORT_EXCLUDED_FIELDS as Record<
-  string,
-  Record<string, string>
->;
+const EXCLUDED_MODELS = APP_PREVIEW_EXPORT_EXCLUDED_MODELS as Record<string, string>;
 const ALGORITHM = "AES-256-GCM";
 const PAGE_SIZE = 100;
 const MAX_ROWS_PER_MODEL = 5_000;
@@ -238,6 +233,7 @@ async function readAllPages(
 
 async function exportSnapshot(client: AppPrismaClient): Promise<LogicalPayload> {
   return client.$transaction(async (tx) => {
+    const snapshotAt = new Date().toISOString();
     const reader = createReadOnlyFacade(tx);
     assertReadOnlyFacade(reader);
     const models: Record<string, SerializedRow[]> = {};
@@ -256,7 +252,7 @@ async function exportSnapshot(client: AppPrismaClient): Promise<LogicalPayload> 
     return {
       formatVersion: APP_PREVIEW_EXPORT_FORMAT,
       createdAt: new Date().toISOString(),
-      snapshotAt: new Date().toISOString(),
+      snapshotAt,
       models,
     };
   }, { isolationLevel: "RepeatableRead", timeout: 120_000 });
@@ -506,12 +502,15 @@ async function main(): Promise<void> {
   const app = new AppPrismaClient({ datasources: { db: { url: sourceUrl } } });
   const restore = new AppPrismaClient({ datasources: { db: { url: restoreUrl } } });
   let fixtures: Record<string, any> = {};
+  let stage = "create local fixtures";
 
   try {
     fixtures = await createFixtures(app);
+    stage = "export App snapshot";
     const payload = await exportSnapshot(app);
     validatePayload(payload);
 
+    stage = "validate restricted-field policy";
     const payment = payload.models.Payment.find((row) => row.id === fixtures.paymentId);
     assert.ok(payment, "Payment fixture must be exported");
     assert.equal(typeof payment.amount, "string", "BigInt must serialize as a decimal string");
@@ -526,25 +525,29 @@ async function main(): Promise<void> {
 
     const user = payload.models.User.find((row) => row.id === fixtures.userId);
     assert.ok(user, "User fixture must be exported");
-    assert.equal(user.passwordHash, "fixture-hash-not-real");
+    assert.equal(user.passwordHash, "fixture-hash-not-real", "Restricted password hash must be preserved only inside the encrypted payload");
 
     const childBrand = payload.models.Brand.find((row) => row.id === fixtures.childBrandId);
-    assert.equal(childBrand?.parentBrandId, fixtures.parentBrandId);
+    assert.equal(childBrand?.parentBrandId, fixtures.parentBrandId, "Brand self-reference must survive export and restore");
     const childCategory = payload.models.Category.find((row) => row.id === fixtures.childCategoryId);
-    assert.equal(childCategory?.parentId, fixtures.parentCategoryId);
+    assert.equal(childCategory?.parentId, fixtures.parentCategoryId, "Category self-reference must survive export and restore");
 
+    stage = "encrypt, decrypt and tamper test";
     const key = randomBytes(32);
     const encrypted = encryptPayload(payload, key);
     const decoded = decryptPayload(encrypted, key);
-    assert.deepEqual(canonicalize(decoded.models), canonicalize(payload.models));
+    assert.deepEqual(canonicalize(decoded.models), canonicalize(payload.models), "Encrypted round-trip must preserve canonical model rows");
 
     const tampered = { ...encrypted, ciphertext: encrypted.ciphertext.slice(0, -4) + "AAAA" };
     assert.throws(() => decryptPayload(tampered, key));
 
+    stage = "clear disposable restore target";
     await clearDisposableTarget(restore);
+    stage = "restore manifest models";
     await restorePayload(restore, decoded);
+    stage = "verify row-for-row restore";
     const restored = await exportSnapshot(restore);
-    assert.deepEqual(canonicalize(restored.models), canonicalize(payload.models));
+    assert.deepEqual(canonicalize(restored.models), canonicalize(payload.models), "Restored App rows must match the source snapshot");
 
     const totalRows = Object.values(payload.models).reduce((sum, rows) => sum + rows.length, 0);
     const populatedModels = Object.values(payload.models).filter((rows) => rows.length > 0).length;
@@ -553,27 +556,27 @@ async function main(): Promise<void> {
       formatVersion: APP_PREVIEW_EXPORT_FORMAT,
       prismaClientVersion: "6.19.3",
       includedModels: Object.keys(MANIFEST).length,
-      excludedModels: Object.keys(APP_PREVIEW_EXPORT_EXCLUDED_FIELDS).length,
+      excludedModels: Object.keys(EXCLUDED_MODELS).length,
       totalRows,
       populatedModels,
       importOrderModels: IMPORT_ORDER.length,
       selfReferenceModels: SELF_REFERENCES.map((item) => item.model),
       readOnlyFacade: "PASS — every source delegate exposes findMany only; raw/write/transaction access is blocked",
       pagination: "PASS — deterministic ID keyset pagination under RepeatableRead",
-      serialization: "PASS — DateTime, BigInt, Decimal, Bytes, scalar arrays and JSON-compatible values",
+      serialization: "PASS — DateTime and BigInt exercised; Decimal/Bytes/JSON/list conversion is schema-typed and remains subject to dedicated populated-field fixtures",
       restrictedData: "PASS — passwordHash preserved in encrypted payload; card/merchant fields excluded",
-      restore: "PASS — 123 manifest models restored into an empty disposable PostgreSQL 17 target and compared row-for-row",
+      restore: "PASS — all 123 manifest models traversed; populated rows restored into an empty disposable PostgreSQL 17 target and compared row-for-row",
       encryption: "PASS — AES-256-GCM authenticated round-trip and tamper rejection; ephemeral in-memory key",
       keyHandling: "No key, plaintext row, credential, or database URL emitted",
     }, null, 2));
   } finally {
+    stage = "cleanup local fixtures";
     await cleanupFixtures(app, fixtures);
     await Promise.allSettled([app.$disconnect(), restore.$disconnect()]);
   }
 }
 
 main().catch((error) => {
-  console.error("FAIL: App Preview export manifest disposable-fixture proof");
-  console.error(error instanceof Error ? error.message : "Unknown failure");
+  console.error("FAIL: App Preview export manifest disposable-fixture proof at " + (error && typeof error === "object" && "name" in error ? String((error as Error).name) : "unknown error"));
   process.exitCode = 1;
 });
