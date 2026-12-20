@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.0
+- نسخه: 3.1
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-20)
-- آخرین بازنگری اجرایی: 2026-12-20 (ثبت همگام‌سازی PR #755، replay guard اتمیک مبتنی بر AuditLog، deadline/cancellation و ابزار Restore آفلاین)
+- آخرین بازنگری اجرایی: 2026-12-20 (ثبت sync بدون عقب‌ماندگی PR #755، export plan مرحله‌ای، restore با تاریخچهٔ دقیق migration، B2 read-key محدود به App Preview، replay guard اتمیک و هویت دیتابیس با pin خارج از باند)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -282,6 +282,7 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 | نسخه | تاریخ | تغییر |
 |---|---|---|
 | 1.0 | 2026-12-16 | تثبیت Integration، قواعد PR و Preview، دروازهٔ Main، تفکیک شکست CI، حذف عملیاتی ZAI و نقشهٔ انتقال AI از Banke Rasane |
+| 3.1 | 2026-12-20 | تکمیل اصلاحات PR #755، export plan مرحله‌ای مطابق migration، replay guard اتمیک، pin هویت خارج از باند، B2 prefix-scoped read-back و Restore آفلاین با migration history دقیق؛ CI و اجرای واقعی backup/restore همچنان دروازهٔ باز دارند |
 
 **قاعدهٔ نهایی:** هر بار ادامهٔ HEAVIX، ابتدا HEAVIX-OPS-001 و آخرین commit Integration خوانده شود. تصمیم جدید باید در همین سند ثبت شود؛ بازگشت به شاخهٔ قدیمی بدون دلیل مستند ممنوع است.
 
@@ -2433,6 +2434,8 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 
 ### 16.8 اجرای محدود دو اولویت مصوب — PR #755 و Backup/Restore — 2026-12-20
 
+> این بند snapshot آغاز کار است؛ وضعیت و شواهد جدیدتر در §16.9 ثبت شده و در صورت تعارض، §16.9 مرجع جاری است.
+
 **محدودهٔ مجاز این مرحله فقط دو مورد است:** همگام‌سازی/رفع اشکالات PR #755 و تکمیل امنیت Backup و Restore مستقل. سایر کارهای پروژه تا نظر بعدی مالک متوقف می‌مانند.
 
 #### PR #755 — وضعیت همگام‌سازی و اصلاحات
@@ -2458,3 +2461,32 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 4. بررسی protected bindings/environments بدون افشای secret values.
 5. اجرای offline restore واقعی از ciphertext B2 تازه، کنترل تمام digestها و constraints، امضای minisign و بارگذاری attestation pair با کلید جداگانهٔ offline.
 6. فقط پس از تکمیل موارد بالا، تصمیم مستقل مالک برای Merge و سپس Enablement/Backup dispatch؛ این موارد خودبه‌خود مجوز migration، seed یا deploy نیستند.
+### 16.9 وضعیت مرحلهٔ جاری — همگام‌سازی PR #755 و Backup/Restore مستقل — 2026-12-20
+
+**دامنهٔ مصوب مالک فقط همین دو مورد است.** سایر کارهای پروژه تا اعلام نظر بعدی متوقف می‌مانند.
+
+#### 1) همگام‌سازی و رفع مشکلات PR #755
+- شاخهٔ PR #755 با Integration فعلی مقایسه شد: Integration SHA برابر `5e86956a8629fc2794f5fdb65ad17282d40352db` و PR head در زمان بررسی `61a7d0880c034a697514685fa07f48d394e9daa7` بود؛ مقایسه `ahead_by=46` و `behind_by=0` گزارش کرد. PR از نظر GitHub mergeable=true است؛ Merge انجام نشده است.
+- Replay guard از قید یکتای موجود `AuditLog.idempotencyKey` استفاده می‌کند. کلید یک‌بارمصرف از issuer، `jti`، repository_id، workflow_ref، run_id و run_attempt مشتق می‌شود؛ claim هم‌زمان/تکراری فقط یک بار پذیرفته می‌شود و JWT یا jti خام ذخیره نمی‌شود.
+- مسیر export به درخواست OIDC با repository/ref/workflow/environment، run/attempt، source SHA، migration name و operation دقیق مقید است. endpoint همچنان fail-closed و disabled-by-default باقی می‌ماند.
+- قطع اتصال به stream منتقل شده و deadline حداکثر 45 ثانیه، `statement_timeout=10s` و `idle_in_transaction_session_timeout=10s` اعمال شده‌اند.
+- فراخوانی `pg_control_system()` از مسیر runtime حذف شده است. شناسهٔ system از protected out-of-band pin در Worker و GitHub environment خوانده می‌شود و database name/OID به‌صورت عادی بررسی می‌شوند؛ هیچ `pg_monitor` یا superuser grant برای runtime درخواست نشده است.
+- CI دقیق head در Runهای `50673000459` و `50672992114` در زمان ثبت این بند هنوز در حال اجرا بود. `Workerd runtime smoke` و `Cloudflare compatibility` موفق بودند؛ `Preview read-only paired migration diagnostics` و `Legacy archive inventory` به‌صورت SKIPPED باقی ماندند و PASS محسوب نمی‌شوند. تا تکمیل تمام jobها هیچ PASS کلی برای PR اعلام نمی‌شود.
+
+#### 2) تکمیل امنیت Backup و Restore مستقل
+- `getAppPreviewExportPlan` سه طرح نسخه‌دار برای schema واقعی پیش از هر Migration Gate operation تعریف می‌کند: `pre-sell7-b2-grants-v1`، `post-sell7-b2-grants-v1` و `post-homepage-layout-v1`. مدل/ستون‌هایی که migration انتخاب‌شده یا migrationهای بعدی ایجاد می‌کنند از export همان مرحله حذف می‌شوند؛ بنابراین export به ستون/جدول هنوز ایجادنشده دست نمی‌زند.
+- Backup workflow ورودی‌های دقیق `operation`، `migration_name`، `source_sha` و confirmation دارد. job اعتبارسنجی بدون credential، شاخهٔ canonical، SHA، pairing عملیات/مهاجرت، inventory کامل و checksum SQL را پیش از job دارای دسترسی B2 بررسی می‌کند.
+- Manifest شامل `export.plan_id`، مدل‌های دقیق، `source_pre_migration_history` و `schema_migration_history` است. Migration Gate v2 این موارد را با ورودی خود مقایسه می‌کند.
+- Restore آفلاین source SHA را با Git HEAD و checksumهای migration تطبیق می‌دهد؛ فقط directoryهای ثبت‌شده در `restore.schema_migration_history` را در یک schema موقت کپی و deploy می‌کند، نه تمام migrationهای repository را. سپس مدل‌ها، digestها، FK، index، sequence و ledger دقیق بررسی می‌شوند.
+- Attestation آفلاین به manifest SHA، source pre-history و `applied_migration_names` دقیق متصل است و با minisign خارج از GitHub امضا می‌شود.
+- B2 read-back در هر دو workflow از `HEAVIX_APP_PREVIEW_B2_READ_KEY_ID` و `HEAVIX_APP_PREVIEW_B2_READ_KEY` با scope محدود به prefix App Preview استفاده می‌کند؛ کلید generic پایگاه‌داده دیگر برای این مسیر مصرف نمی‌شود.
+
+#### دروازه‌های باز و ممنوعیت‌های جاری
+1. CI روی head نهایی PR باید کامل و سبز شود؛ failureهای قبلی و runهای cancelled جایگزین آن نیستند.
+2. مالک باید Worker system-identifier pin و GitHub protected variable متناظر را مستقلاً با metadata معتبر provider تطبیق دهد. مقدار pin خارج از باند است و نباید به‌عنوان خواندن مستقیم `pg_control_system()` توصیف شود.
+3. protected secrets/variables و environment approvals باید در GitHub/Cloudflare توسط مالک بررسی و provision شوند؛ هیچ secret value در چت یا log ثبت نشود.
+4. پس از تأیید جداگانهٔ مالک، backup واقعی با migration/operation دقیق dispatch، B2 read-back بررسی، ciphertext به‌صورت آفلاین decrypt/restore و attestation امضا و با کلید جداگانه بارگذاری شود.
+5. بررسی امنیتی مستقل و تأیید صریح مالک قبل از enablement یا Migration Gate dispatch الزامی است.
+6. هیچ Merge، Worker enablement، secret/binding mutation، B2 upload، deployment، migration، seed، Store DB یا Production operation در این مرحله انجام نشده است. PR باز می‌ماند تا CI و دروازه‌های مستقل تکمیل و مالک تصمیم بگیرد.
+
+**قاعدهٔ خاتمه:** این دو مورد فقط وقتی کامل محسوب می‌شوند که CI دقیق head سبز، B2 read-back واقعی موفق، Restore مستقل با attestation امضاشده PASS، و تأیید امنیتی/مالک ثبت شده باشد. وجود کد یا موفقیت تست‌های synthetic به‌تنهایی تکمیل Backup/Restore را ثابت نمی‌کند.
