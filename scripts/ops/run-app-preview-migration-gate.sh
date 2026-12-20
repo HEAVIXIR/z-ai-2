@@ -12,9 +12,18 @@ EXPECTED_REF="refs/heads/integration/preview-readiness-workerd-2026-11-15"
 [[ "$EXPECTED_DATABASE_OID" =~ ^[0-9]+$ ]] || fail "App Preview database OID pin is invalid."
 [[ "$EXPECTED_SYSTEM_IDENTIFIER" =~ ^[0-9]+$ ]] || fail "A verified PostgreSQL system-identifier pin is required."
 [[ "$EXPECTED_DATABASE_NAME" == "heavix-app-preview" ]] || fail "Only the named App Preview database is in scope."
-node -e 'const u = new URL(process.env.DATABASE_URL); if (u.searchParams.get("sslmode") !== "verify-full") process.exit(1)' || fail "DATABASE_URL must explicitly enforce sslmode=verify-full."
-[[ "$EXPECTED_SYSTEM_IDENTIFIER" =~ ^[0-9]+$ ]] || fail "A verified PostgreSQL system-identifier pin is required."
 
+# Keep this runner safe even if invoked outside the Node request validator.
+case "$MIGRATION_NAME" in
+  20261207130000_sell7_dynamic_attributes_listing_link|20261208190000_monthly_listing_quotas_and_featured_expiry|20261210120000_add_listing_quota_runtime_schema)
+    [[ "$OPERATION" == "RECONCILE_ALREADY_PRESENT" ]] || fail "This migration is reconciliation-only."
+    ;;
+  20261210193000_sell7_b2_upload_grants|20261212120000_add_homepage_layout_settings|20261212130000_add_private_auction_invitations)
+    [[ "$OPERATION" == "APPLY_ONE_PENDING" ]] || fail "This migration is apply-only."
+    ;;
+  *) fail "Migration name is not in the exact reviewed allowlist." ;;
+esac
+node -e 'const u = new URL(process.env.DATABASE_URL); if (u.searchParams.get("sslmode") !== "verify-full") process.exit(1)' || fail "DATABASE_URL must explicitly enforce sslmode=verify-full."
 MIGRATION_FILE="prisma/migrations/$MIGRATION_NAME/migration.sql"
 [[ -f "$MIGRATION_FILE" ]] || fail "Selected migration file is missing."
 ACTUAL_SHA="$(sha256sum "$MIGRATION_FILE" | awk '{print $1}')"
