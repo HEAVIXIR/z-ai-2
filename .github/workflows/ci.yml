@@ -110,6 +110,10 @@ jobs:
         env:
           HEAVIX_RUN_LOGICAL_EXPORT_PROOF: '1'
         run: bunx tsx scripts/backup/prisma-logical-export-proof.ts
+      - name: App Preview full logical-export manifest + encrypted restore proof (disposable PostgreSQL 17 only)
+        env:
+          HEAVIX_RUN_APP_PREVIEW_EXPORT_MANIFEST_PROOF: '1'
+        run: bunx tsx scripts/backup/app-preview-export-manifest-proof.ts
       - name: Typecheck
         run: bun run typecheck
       - name: Lint
