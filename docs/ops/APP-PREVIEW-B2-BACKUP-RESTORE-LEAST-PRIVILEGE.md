@@ -310,3 +310,6 @@ Do not enable the two Worker flags until exact-head CI is green, the out-of-band
 **Evidence boundary:** CI contract/source implementation is not a real restore. A fresh ciphertext must still be read from B2, its Sigstore provenance verified offline, restored offline, attested and independently verified before the migration gate may proceed.
 
 **Storage immutability boundary:** the current workflow uses a unique run-scoped object key and never intentionally overwrites/deletes earlier run objects. The workflow does not configure or prove B2 Object Lock, retention lock, or bucket versioning. Do not describe the objects as storage-immutable until those bucket-level controls are independently verified.
+
+
+**Run/object binding:** offline restore extracts `backup_run_id` from the Sigstore-verified manifest and requires `backup.object_key` to equal exactly `heavix-migration-backups/app-preview/runs/$BACKUP_RUN_ID/app-preview.ndjson.age`. A generic prefix/regex match is insufficient; the object path must be bound to the same signed run manifest.
