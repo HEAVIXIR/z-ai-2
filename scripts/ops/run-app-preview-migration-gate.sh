@@ -11,6 +11,7 @@ EXPECTED_REF="refs/heads/integration/preview-readiness-workerd-2026-11-15"
 [[ -n "${EXPECTED_DATABASE_OID:-}" ]] || fail "App Preview database OID is missing."
 [[ "$EXPECTED_DATABASE_OID" =~ ^[0-9]+$ ]] || fail "App Preview database OID pin is invalid."
 [[ "$EXPECTED_SYSTEM_IDENTIFIER" =~ ^[0-9]+$ ]] || fail "A verified PostgreSQL system-identifier pin is required."
+[[ "$EXPECTED_DATABASE_NAME" == "heavix-app-preview" ]] || fail "Only the named App Preview database is in scope."
 node -e 'const u = new URL(process.env.DATABASE_URL); if (u.searchParams.get("sslmode") !== "verify-full") process.exit(1)' || fail "DATABASE_URL must explicitly enforce sslmode=verify-full."
 [[ "$EXPECTED_SYSTEM_IDENTIFIER" =~ ^[0-9]+$ ]] || fail "A verified PostgreSQL system-identifier pin is required."
 
@@ -24,8 +25,8 @@ scalar() {
 }
 
 export PGOPTIONS="-c default_transaction_read_only=on"
-identity="$(scalar "SELECT (SELECT oid::text FROM pg_database WHERE datname=current_database()) || '|' || (SELECT system_identifier::text FROM pg_control_system())")"
-[[ "$identity" == "$EXPECTED_DATABASE_OID|$EXPECTED_SYSTEM_IDENTIFIER" ]] || fail "App Preview database OID/system identifier mismatch."
+identity="$(scalar "SELECT current_database() || '|' || (SELECT oid::text FROM pg_database WHERE datname=current_database()) || '|' || (SELECT system_identifier::text FROM pg_control_system())")"
+[[ "$identity" == "$EXPECTED_DATABASE_NAME|$EXPECTED_DATABASE_OID|$EXPECTED_SYSTEM_IDENTIFIER" ]] || fail "App Preview database name, OID or system identifier mismatch."
 history="$(scalar "SELECT count(*)::text || '|' || COALESCE(string_agg(migration_name, ',' ORDER BY migration_name),'') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
 [[ "$history" == "$EXPECTED_PRE_HISTORY" ]] || fail "Exact App Preview pre-migration history mismatch."
 unfinished="$(scalar "SELECT count(*) FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL")"
