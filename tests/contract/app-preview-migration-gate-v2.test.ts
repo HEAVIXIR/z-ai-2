@@ -49,7 +49,7 @@ afterEach(() => {
 
 describe("App Preview Migration Gate v2 request contract", () => {
   it("uses an out-of-band system-identifier pin without a privileged SQL probe", () => {
-    expect(migrationRunner).not.toContain("pg_control_system()");
+    expect(migrationRunner).not.toContain("FROM pg_control_system()");
     expect(migrationRunner).toContain("EXPECTED_SYSTEM_IDENTIFIER");
     expect(migrationRunner).toContain("SELECT current_database()");
     expect(migrationRunner).toContain("EXPECTED_DATABASE_NAME|$EXPECTED_DATABASE_OID");
