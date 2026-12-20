@@ -33,7 +33,7 @@ function parseAppSchema(source: string): Map<string, SchemaModel> {
       if (!line || line.startsWith("//") || line.startsWith("@@")) continue;
       const field = line.match(/^(\w+)\s+([A-Za-z_][A-Za-z0-9_]*)(?:\[\])?(?:\?)?\s*(.*)$/);
       if (!field) continue;
-      const [, fieldName, fieldType, , attrs] = field;
+      const [, fieldName, fieldType, attrs] = field;
       if (!scalarTypes.has(fieldType)) continue;
       scalarFields.push(fieldName);
       if (/@id\b/.test(attrs)) primaryKey.push(fieldName);
