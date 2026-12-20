@@ -28,6 +28,8 @@ describe("App-only encrypted Preview backup workflow", () => {
     expect(workflow).toContain("--data-binary @\"$work/request.json\"");
     expect(workflow).toContain("schema_migration_history");
     expect(workflow).toContain("export_plan_id");
+    expect(workflow).toContain("workflow_run_id: $workflow_run_id");
+    expect(workflow).toContain(".workflow_run_id == $run");
   });
 
   it("pins Age v1.4.0 with checksum and verifies PQ encryption without exposing the production identity", () => {
