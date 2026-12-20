@@ -135,3 +135,54 @@ No Store or Production credentials are provided to either job.
 - Do not call a partial logical export a full database backup.
 - Do not bypass B2 read-back or offline restore.
 - Do not use `db push`, seed, blanket `migrate deploy`, or any Preview/Production migration outside Migration Gate v2.
+
+
+## 6. Environment secret placement and transfer policy
+
+Secrets are write-only in GitHub: their values cannot be read back through the GitHub API or the repository connector. A workflow can pass a source secret directly to a destination secret only if it has a separately authorized GitHub token with Actions/environment-secret write permission. Transfer workflows must never print values, write them to artifacts, or persist them in logs. The existing `HEAVIX_ENV_SECRET_TRANSFER_TOKEN` must be treated as a high-privilege credential and must not be copied to another environment.
+
+The four entries currently visible in `heavix-preview-deploy` are already present and must not be re-transferred:
+- `HEAVIX_APP_PREVIEW_DATABASE_OID`
+- `HEAVIX_STORE_PREVIEW_DATABASE_OID`
+- `MAIN_PREVIEW_DATABASE_URL`
+- `STORE_PREVIEW_DATABASE_URL`
+
+Do not copy the full `preview-backup` secret inventory into `heavix-preview-deploy`. In particular, keep B2 credentials, age material, backup signing material, and transfer tokens out of the migration environment. The App migration job must receive only an App Preview URL and App Preview identity pins. The Store URL and Store OID are not needed by this App-only gate.
+
+The currently required App URL name is `HEAVIX_APP_PREVIEW_DATABASE_URL`; it is not present in the environment inventory reported on 2026-12-20. Do not silently alias `MAIN_PREVIEW_DATABASE_URL` until an owner confirms that it is the exact App Preview endpoint and that its credential is scoped to App Preview. The existing legacy `HEAVIX_OWNER_SOURCE_DATABASE_URL` is not an acceptable substitute for a read-only backup credential.
+
+The following dedicated values are still prerequisites for the new backup flow and are not confirmed by the supplied environment inventory:
+- A read-only App Preview export capability or a dedicated App Preview read-only database credential (depending on the final export architecture).
+- A B2 write-only key restricted to `heavix-db-backups/heavix-migration-backups/app-preview/*`.
+- A separate B2 read-only key restricted to that same prefix.
+- An age public recipient; the age private identity must remain offline.
+- A minisign public verification key; the signing private key must remain offline.
+- Verified App Preview PostgreSQL system identifier as an environment variable, not a chat message.
+
+## 7. Recovery runbook for partial migration failure
+
+If a protected migration run fails after the operation step begins, stop all further migration runs. Do not retry automatically and do not manually edit `_prisma_migrations`.
+
+1. Preserve the complete GitHub run URL, exact source SHA, selected operation/migration, logs, step summary, and the backup run ID. Redact all secret-bearing values.
+2. Run only read-only diagnostics against the App Preview identity: database name/OID/system identifier, migration ledger, target schema objects, constraints, indexes, and the migration-specific postconditions.
+3. Classify the result:
+   - No ledger row and no schema effect: after independent review, a fresh one-migration run may be considered.
+   - Finished ledger row and all postconditions pass: record the successful operation; do not rerun it.
+   - Finished/unfinished ledger row with missing or partial schema effect, checksum mismatch, or failed postcondition: declare a migration incident. No retry, `migrate resolve`, `db push`, or manual DDL is permitted.
+4. The database owner and independent reviewer must approve recovery. Restore only from the exact App Preview encrypted backup whose signed attestation and B2 read-back were verified for the incident's source SHA. Restore into a newly provisioned disposable target first and verify it before any owner-approved Preview recovery action.
+5. Record the incident, decision, backup manifest hash, restore evidence, and final verification in OPS-001 and the PR. Production and Main remain untouched.
+
+A successful SQL command is not sufficient evidence of success; exact ledger, checksum, schema and data postconditions must all pass.
+
+## 8. Offline signing-key custody and rotation
+
+- Keep the minisign private key and age identity on an offline owner-controlled device. Never put either in GitHub Actions, GitHub Secrets, repository files, artifacts, or chat.
+- Keep two encrypted offline recovery copies under separate owner-controlled custody. Record key identifiers and custody dates, never private key contents.
+- Store only the minisign public key and age public recipient in GitHub Variables. Restrict changes to the protected environment administrators and require a second-person review.
+- Rotate by generating a new keypair offline, verifying a test attestation with the new public key, updating the protected public variable, and recording the activation timestamp and key fingerprint. Retain the previous public key only for verification of historical attestations.
+- If compromise is suspected, revoke the affected key operationally: disable all backup/migration approvals, replace the public key, create a fresh backup under the new key, and mark attestations signed by the compromised key untrusted. Do not delete historical evidence.
+- Never rotate by copying a private key through a workflow or by transferring it between GitHub environments.
+
+## 9. Review and authorization semantics
+
+The typed `owner_authorization` and `confirmation` workflow inputs are request-shape checks, not authorization. The authoritative controls are the protected environment reviewers and their recorded approvals. A technical review by the PR author is not an independent review; the requested human review must be submitted by a different authorized account before any migration dispatch.
