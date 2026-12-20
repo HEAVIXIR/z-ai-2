@@ -3,15 +3,17 @@
 set -euo pipefail
 umask 077
 set +x
-if [[ $# -ne 5 ]]; then
-  echo "Usage: bash scripts/backup/restore-app-preview-offline.sh <ciphertext.age> <manifest.json> <age-identity-file> <minisign-secret-key-file> <output-directory>" >&2
+if [[ $# -ne 7 ]]; then
+  echo "Usage: bash scripts/backup/restore-app-preview-offline.sh <ciphertext.age> <manifest.json> <provenance.sigstore.json> <trusted_root.jsonl> <age-identity-file> <minisign-secret-key-file> <output-directory>" >&2
   exit 2
 fi
 CIPHERTEXT="$(realpath "$1")"
 MANIFEST="$(realpath "$2")"
-AGE_IDENTITY_FILE="$(realpath "$3")"
-MINISIGN_SECRET_KEY_FILE="$(realpath "$4")"
-OUTPUT_DIR="$(realpath -m "$5")"
+PROVENANCE_BUNDLE="$(realpath "$3")"
+TRUSTED_ROOT="$(realpath "$4")"
+AGE_IDENTITY_FILE="$(realpath "$5")"
+MINISIGN_SECRET_KEY_FILE="$(realpath "$6")"
+OUTPUT_DIR="$(realpath -m "$7")"
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 test "${HEAVIX_RESTORE_TARGET:-}" = "disposable-postgresql-17"
 test "${HEAVIX_ALLOW_DISPOSABLE_RESTORE:-}" = "1"
@@ -37,6 +39,26 @@ grep -q '^AGE-SECRET-KEY-PQ-1' "$AGE_IDENTITY_FILE"
 command -v minisign >/dev/null
 command -v jq >/dev/null
 command -v bunx >/dev/null
+command -v gh >/dev/null
+test -s "$PROVENANCE_BUNDLE"
+test -s "$TRUSTED_ROOT"
+
+verify_provenance() {
+  local artifact="$1" result
+  result="$(gh attestation verify "$artifact" \
+    --repo HEAVIXIR/z-ai-2 \
+    --bundle "$PROVENANCE_BUNDLE" \
+    --custom-trusted-root "$TRUSTED_ROOT" \
+    --signer-workflow "HEAVIXIR/z-ai-2/.github/workflows/app-preview-backup.yml" \
+    --format json)"
+  jq -e \
+    'length > 0 and all(.[]; (.verificationResult.signature.certificate.sourceRepositoryIdentifier | tostring) == "1384356443")' \
+    <<< "$result" >/dev/null
+}
+# Verify both the ciphertext and manifest against the GitHub-signed workflow
+# provenance bundle before trusting any manifest fields or decrypting data.
+verify_provenance "$CIPHERTEXT"
+verify_provenance "$MANIFEST"
 SOURCE_SHA="$(jq -er '.source_sha' "$MANIFEST")"
 test "$SOURCE_SHA" = "$(git rev-parse HEAD)"
 test "$SOURCE_SHA" = "$(git rev-parse HEAD)"
