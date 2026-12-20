@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 2.8
+- نسخه: 2.9
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-20)
-- آخرین بازنگری اجرایی: 2026-12-20 (ثبت Gateهای #756، blockers #755، ممیزی Cloudflare replay guard و Issue #757)
+- آخرین بازنگری اجرایی: 2026-12-20 (ثبت Gateهای #756، blockers #755، ممیزی Cloudflare replay guard و شواهد مستقیم ZAI در کد/پیکربندی)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -2410,6 +2410,8 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 | نسخه | تاریخ | تغییر |
 |---|---|---|
 | 2.7 | 2026-12-20 | افزودن قاعدهٔ ثبت دوگانهٔ کامنت+سند، ثبت نتایج واقعی CI پس از #756، تفکیک PASS از SKIPPED، ثبت blockers و مسیر اقدام PR #755، و برنامهٔ موازی‌سازی کنترل‌شده. |
+| 2.8 | 2026-12-20 | ثبت موجودی Cloudflare و محدودیت replay guard، ایجاد Issue #757 برای حذف عملیاتی ZAI، و ثبت mergeable=false برای PR #755. |
+| 2.9 | 2026-12-20 | ثبت شواهد مستقیم مصرف ZAI در ai-provider-router.ts، package.json و Wrangler؛ جلوگیری از حذف زودهنگام SDK/env پیش از مهاجرت تمام مصرف‌کننده‌ها. |
 
 
 ### 16.6 بررسی تکمیلی منابع replay guard و انطباق AI — 2026-12-20
@@ -2422,6 +2424,7 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 
 ### 16.7 پیگیری اجرایی یافتهٔ ZAI و ثبت کامنت‌های مرتبط
 - برای GAP تأییدشدهٔ `AI_PROVIDER=zai` در پیکربندی canonical، Issue اجرایی #757 ساخته شد: https://github.com/HEAVIXIR/z-ai-2/issues/757. این Issue مسیر inventory، انتقال به Workers AI، تست فارسی و حذف امن SDK/env را با معیار پذیرش مشخص می‌کند.
+- ممیزی فایل‌های `src/lib/ai-provider-router.ts` و `package.json` مصرف مستقیم `z-ai-web-dev-sdk`، default provider برابر `zai`، متغیرهای `ZAI_API_KEY/ZAI_MODEL` و تابع `getZAISDK()` را نیز تأیید کرد؛ شواهد و منع حذف جزیره‌ای SDK در [کامنت Issue #757 به شناسهٔ 7892804416](https://github.com/HEAVIXIR/z-ai-2/issues/757#issuecomment-7892804416) ثبت شد.
 - برای PR #755، یافتهٔ عدم وجود Durable Object Namespace و ممنوعیت استفاده از D1 cache به‌عنوان ledger امنیتی در Conversation ثبت شد: [comment 7892795112](https://github.com/HEAVIXIR/z-ai-2/pull/755#issuecomment-7892795112). کامنت بازبینی اولیه نیز در [comment 7892655608](https://github.com/HEAVIXIR/z-ai-2/pull/755#issuecomment-7892655608) باقی است.
 - این ثبت‌ها مکمل کامنت و سند هستند؛ هیچ‌کدام به‌تنهایی به معنی رفع blocker یا تأیید merge نیستند.
 - تازه‌ترین وضعیت `mergeable=false` و Base SHA قدیمی PR #755 نیز در [کامنت 7892800258](https://github.com/HEAVIXIR/z-ai-2/pull/755#issuecomment-7892800258) ثبت شد؛ تا rebase/sync و CI روی head جدید، Merge ممنوع است.
