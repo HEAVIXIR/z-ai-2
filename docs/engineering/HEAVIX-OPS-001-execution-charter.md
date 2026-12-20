@@ -2523,3 +2523,11 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 - اسکریپت `scripts/backup/restore-app-preview-offline.sh` اکنون وجود `node_modules/.bin/prisma` و `node_modules/.bin/tsx` را پیش‌شرط می‌کند و مستقیماً همین binaryهای محلی را اجرا می‌کند. مسیر `bunx` حذف شد؛ در محیط آفلاین هیچ package download انجام نمی‌شود.
 - Runbook آماده‌سازی checkout دقیق SHA و اجرای `bun install --frozen-lockfile` پیش از قطع شبکه را ثبت می‌کند. تست قراردادی نیز وجود binaryهای محلی و نبود `bunx` را الزام می‌کند.
 - این اصلاح صرفاً کد و تست است؛ هیچ restore واقعی، B2 upload، secret change، Worker enablement، migration یا Production operation انجام نشده است. CI باید روی head جدید کامل شود.
+
+
+### 16.12 اتصال دقیق B2 object path به شناسهٔ Backup Run — 2026-12-20
+
+- Restore آفلاین اکنون `backup_run_id` را از manifest امضاشده استخراج می‌کند و `object_key` را به‌صورت exact equality با `heavix-migration-backups/app-preview/runs/$BACKUP_RUN_ID/app-preview.ndjson.age` تطبیق می‌دهد؛ اتکا به regex عمومی مسیر حذف شد.
+- این کنترل مانع جایگزینی مسیر B2 با object متعلق به run دیگر می‌شود. تست قراردادی همین برابری دقیق را الزام می‌کند.
+- Manifest نسخهٔ جاری `backup_run_id` را دارد؛ فیلد top-level با نام `workflow_run_id` ندارد، بنابراین Restore به فیلد واقعی manifest متکی است. شناسهٔ run از export response نیز در workflow با `GITHUB_RUN_ID` تطبیق داده می‌شود.
+- این تغییر کد/تست است و Restore واقعی یا B2 transfer را اثبات نمی‌کند؛ Gateهای §16.10 و §16.11 همچنان برقرارند.
