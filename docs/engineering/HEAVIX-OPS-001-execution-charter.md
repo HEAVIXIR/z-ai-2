@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.37
+- نسخه: 3.38
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (ادغام PRهای #760 و #761، اجرای موفق Preview diagnostics در run 50876559874 و ثبت نتایج و gateهای باقیمانده در بخش 16.51)
+- آخرین بازنگری اجرایی: 2026-12-21 (اصلاح یافته‌های F-1/F-2/F-3 از review فنی PR #762، ثبت تأیید مستقل dellk00k و به‌روزرسانی شواهد CI در بخش 16.52)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -3788,11 +3788,11 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 
 #### 16.51.3 — CI پس از ادغام و وضعیت مستندات
 
-- CI ادغام PR #760 روی Integration در run [50876798743](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50876798743) در snapshot این ثبت هنوز در حال اجرا بود؛ بنابراین PASS نهایی برای این run ادعا نمی‌شود.
+- CI ادغام PR #760 روی Integration در run [50876798743](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50876798743) در زمان ثبت این بخش «در حال اجرا» بود و سپس با SUCCESS خاتمه یافت؛ نتیجه نهایی این run در بازخوانی review فنی PR #762 در 2026-12-21T19:49:47Z تأیید شد. (اصلاح F-2 — جزئیات در 16.52)
 - OpenNext runtime integration proof مربوط به همان push در run [50876798670](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50876798670) با CANCELLED خاتمه یافت؛ این مورد PASS محسوب نمی‌شود و باید جداگانه دوباره اجرا یا با شواهد runtime معتبر جایگزین شود.
 - PR #762 صرفاً برای ثبت همین سند canonical است. CI قبلی آن [50874999940](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50874999940) موفق شد؛ پس از افزودن این بخش، exact-head CI جدید لازم است.
 - Integration در این snapshot روی merge commit #760 برابر `2f21dbd0975c98216c0849eab5d6b94a0cbb16ed` است. Main همچنان `6defbf3beaadce2fce89148a3c97b31dbe554c0a` است. مقایسهٔ Main با Integration: 2,475 commit جلو و صفر commit عقب.
-- PR #340 همچنان OPEN/DRAFT و به Main متصل است؛ ادغام نشده است. هیچ تغییری در Main انجام نشده است.
+- PR #340 همچنان OPEN/DRAFT و به Main متصل است؛ ادغام نشده است. اصلاح F-1: تنها تغییر Main نسبت به بازنگری پیشین، ادغام PR [#759](https://github.com/HEAVIXIR/z-ai-2/pull/759) (workflow فقط-خواندنی B2 retention audit) در 2026-12-21T13:40:32Z است؛ سر فعلی Main یعنی `6defbf3beaadce2fce89148a3c97b31dbe554c0a` دقیقاً merge commit همان PR است (سر پیشین Main: `c5d66b5` از PR #723 در 2026-12-17) و هیچ محتوایی از #340 به Main منتقل نشده است.
 
 #### 16.51.4 — کارهای باقیمانده و ترتیب الزامی
 
@@ -3807,3 +3807,31 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 9. PR #340 فقط پس از بسته‌شدن تمام gateها از Draft خارج و برای تصمیم نهایی مالک ارائه شود؛ انتقال به Main تنها با تأیید صریح نهایی مالک مجاز است.
 
 - تا پایان این ثبت هیچ Migration، `migrate resolve`، Seed، DDL/DML، backup جدید، Cloudflare deployment، تغییر B2 retention، تغییر Secrets، Production یا Main انجام نشده است.
+
+
+### 16.52 — اصلاحات review فنی PR #762، تأیید مستقل و شواهد CI دقیق — 2026-12-21 (version 3.38)
+
+#### 16.52.1 — وضعیت Reviewهای PR #762
+
+- Review مستقل انسانی `APPROVED` از `dellk00k` روی head `e619fdcd0910fb602b5b51482116b65051942e95` در 2026-12-21T19:39:25Z ثبت شد.
+- Review فنی `COMMENTED` از حساب نویسنده PR (HEAVIXIR — agent-assisted) در 2026-12-21T19:49:47Z ثبت شد؛ این یک دور review فنی است، نه تأیید مستقل، و هرگز جایگزین review انسانی نمی‌شود.
+- سه یافته غیرمسدودکننده در review فنی ثبت شد: F-1 (دقت ثبت وضعیت Main)، F-2 (به‌روزرسانی snapshot CI و OpenNext proof)، F-3 (خودکفایی Manifest درباره منبع بازتولید Store Client). مالک دستور داد اصلاحات پیش از ادغام، در همین سند یگانه اعمال شود؛ بخش حاضر و ردیف افزوده‌شده در Manifest نتیجه همان دستور است و هیچ سند موازی ایجاد نشده است.
+
+#### 16.52.2 — اصلاحات اعمال‌شده در این commit
+
+- اصلاح F-1 در 16.51.3: جمله «هیچ تغییری در Main انجام نشده است» با ثبت دقیق جایگزین شد؛ تنها دلتای Main نسبت به بازنگری پیشین، ادغام PR #759 است و هیچ محتوایی از #340 به Main منتقل نشده است.
+- اصلاح F-2 در 16.51.3: وضعیت run 50876798743 از «در حال اجرا» به SUCCESS قطعی به‌روزرسانی شد؛ run [50876798670](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50876798670) (اثبات runtime ادغام OpenNext) همچنان CANCELLED است، PASS محسوب نمی‌شود و پیش از gateهای release باید دوباره اجرا یا با شواهد runtime معتبر جایگزین شود.
+- اصلاح F-3 در `docs/legacy-parity/IMPORT-MANIFEST-2026-10-26.csv`: ردیف `src/lib/generated/store-client/**,REGENERATE_FROM_CURRENT_SCHEMA` افزوده شد؛ یعنی Store Client تنها از Schema فعلی برای runtime فعلی (شامل variantهای WASM/engine) بازتولید می‌شود و استفاده مجدد از باینری‌های آرشیوی — از جمله `libquery_engine-debian-openssl-3.0.x.so.node` — با runtime فعلی Workers ممنوع است. تطبیق مسیر در `audit-legacy-provenance.py` دقیق است، ردیف الگوی `**` با ۲۷ ردیف دقیق `EXCLUDE_GENERATED_CLIENT` تداخل ندارد و تعداد ردیف‌های Manifest به ۸۲ می‌رسد.
+- CI دقیق-سر روی head پیشین این PR (`e619fdcd`) در runهای [50878869019](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50878869019) و [50878869385](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50878869385): ۱۰ check تکمیل شد — ۸ success، ۲ skip طراحی‌شده از نوع dispatch-gated، صفر failure. skip هرگز PASS عملیاتی محسوب نمی‌شود.
+
+#### 16.52.3 — ممیزی B2 در انتظار dispatch مالک
+
+- مالک dispatch دستی workflow `b2-retention-audit.yml` را روی شاخه `integration/preview-readiness-workerd-2026-11-15` با `backup_prefix` برابر `preview/paired/2026/12/21/ee36d10da46ba099c4ed82187e94cf677bdc0398/50834143438-1` انجام خواهد داد؛ environment مورد استفاده `preview-backup` است و کلید استفاده‌شده باید فقط-خواندنی باشد.
+- شماره run در مسیر backup_prefix (`50834143438-1`) از گزارش مالک است و در این نشست از طریق API راستی‌آزمایی نشده است؛ پیش از اتکا باید با شواهد مالک تطبیق داده شود.
+- این workflow فقط-خواندنی است (versioning/lifecycle/object-lock و list/head) و هیچ تغییر یا حذف آبجکت ندارد؛ اما Retention و Legal Hold تک‌تک آبجکت‌ها را جداگانه استعلام نمی‌کند، بنابراین خروجی آن اثبات کامل Object Lock برای چهار آبجکت نیست و به‌تنهایی PASS نمی‌شود.
+- نتیجه run و job logs پس از ارسال لینک توسط مالک در بخش بعدی همین سند ثبت می‌شود؛ dispatch جایگزین هیچ gate دیگری نیست.
+
+#### 16.52.4 — مرز این اصلاح و گام بعد
+
+- این commit فقط دو فایل همین PR را تغییر می‌دهد (این سند و Manifest) و پس از CI سبز روی head جدید، ادغام کنترل‌شده #762 به Integration طبق ترتیب مالک انجام می‌شود؛ SHA ادغام در ثبت بعدی منعکس خواهد شد.
+- تا پایان این اصلاح هیچ Migration، `migrate resolve`، Seed، DDL/DML، backup جدید، Cloudflare deployment، تغییر B2 retention، تغییر Secrets، Production یا تغییر Main انجام نشده است.
