@@ -3423,6 +3423,10 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 #### 16.42.3 — طراحی هدف بکاپ و هشدار (بدون سرویس یا ابزار پولی)
 
 - cadence هدف برای Preview: یک بکاپ جفت‌شدهٔ رمز‌شده در هر ۲۴ ساعت، با prefix یکتا و manifest شامل commit SHA، شناسهٔ workflow، زمان ایجاد، فهرست objectها، اندازه‌ها و SHA-256.
+- **وضعیت فعلی با هدف اشتباه نشود:** workflow جفت‌شدهٔ `.github/workflows/prisma-preview-backup-to-b2.yml` فقط `workflow_dispatch` دارد؛ از credentialهای full-access Prisma استفاده می‌کند (هرچند session را read-only می‌کند) و AGE private identity را از Secret دریافت می‌کند. این workflow را نباید بدون بازطراحی امنیتی به scheduler روزانه متصل کرد.
+- workflow جدیدتر `.github/workflows/app-preview-backup.yml` نیز فقط دستی و App-only/migration-stage-specific است؛ Store را پوشش نمی‌دهد و به‌تنهایی بکاپ کامل جفت‌شده محسوب نمی‌شود. بنابراین **در حال حاضر بکاپ خودکار روزانه و آلارم انقضا فعال نیستند**.
+- پیش‌نیاز حذف کار دستی: تکمیل مسیر export کم‌دسترسی و بدون credential دیتابیس در GitHub، ساخت مسیر هم‌ارز و مستقل برای Store، استفاده از age public recipient در runner و نگهداری private key به‌صورت offline، B2 write-only برای producer و read-only برای verifier، سپس restore مستقل و attestation؛ بعد از آن schedule روزانه قابل فعال‌سازی است.
+
 - هر اجرای موفق باید علاوه بر upload، read-back، checksum، decrypt و restore rehearsal روی PostgreSQL موقت را به‌عنوان معیار پذیرش حفظ کند. صرف موفقیت upload کافی نیست.
 - هشدارهای انقضا باید در ۷، ۳ و ۱ روز مانده به پایان پنجرهٔ ۳۰روزه صادر شوند. هشدار جداگانه برای عدم ایجاد بکاپ روزانه، شکست checksum/decrypt/restore، نبود فضای قابل‌استفاده یا شکست upload لازم است.
 - مسیر بدون هزینهٔ جدید: GitHub Actions زمان‌بندی‌شده و B2 API read-only برای محاسبهٔ عمر objectها؛ اعلان از طریق Issue/notification در GitHub با اشاره به مالک و ادمین‌های تعیین‌شده. GitHub schedule ممکن است با تأخیر اجرا شود؛ بنابراین پایش باید روزانه باشد و نبود اجرای scheduler نیز خودش هشدار مستقل ایجاد کند.
