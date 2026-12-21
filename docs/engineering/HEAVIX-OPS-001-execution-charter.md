@@ -2738,9 +2738,9 @@ This independently confirms the migration-stage boundary: the first three pendin
 
 ### 16.21.2 — وضعیت شاخه و PRها
 
-- شاخهٔ canonical Integration ابتدا روی `5117f738c3da331ea845e599b0bd86ee95d0c340` قرار داشت؛ سپس commit `0860702eac50c2556fb321b6cfb2a92cf2a51c21` ارتقای workflowهای Preview و تجمیع سند را ثبت کرد. این commit اکنون head شاخه است.
+- شاخهٔ canonical Integration ابتدا روی `5117f738c3da331ea845e599b0bd86ee95d0c340` قرار داشت؛ سپس commit `0860702eac50c2556fb321b6cfb2a92cf2a51c21` ارتقای workflowهای Preview و تجمیع سند را ثبت کرد؛ commit مستندسازی جزئیات دو عملیات `4df027232f97b334ddded570c65183933e7637fa` بود. head فعلی Integration و PR #340 برابر `4df027232f97b334ddded570c65183933e7637fa` است؛ این commit فقط سند OPS-001 را کامل‌تر کرد و تغییری در کد یا workflow نداد.
 - PR #755 با تأیید مستقل reviewer `dellk00k` فقط به Integration ادغام شده است؛ merge commit: `23080e32dd6b4959984896e0f97563f00491d2c7`. این تأیید مجوز Main/Production، فعال‌سازی Worker، تغییر Secret، اجرای backup زنده یا migration/seed نیست.
-- PR #340 همچنان OPEN و DRAFT است؛ base برابر Main با SHA `c5d66b5ddfde493c556224448f63ece2028692f1` و head همان Integration است. مقایسهٔ فعلی پس از commit `0860702e`: 2421 commit ahead و صفر behind. هیچ merge به Main انجام نشده و Main دست‌نخورده است.
+- PR #340 همچنان OPEN و DRAFT است؛ base برابر Main با SHA `c5d66b5ddfde493c556224448f63ece2028692f1` و head همان Integration است. مقایسهٔ فعلی پس از commit مستندسازی `4df02723`: 2422 commit ahead و صفر behind. هیچ merge به Main انجام نشده و Main دست‌نخورده است.
 - اجرای CI روی commit `5117f738c3da331ea845e599b0bd86ee95d0c340` با run `50786968897`، نتیجهٔ SUCCESS گرفت: هفت job اصلی PASS شدند؛ دو job تشخیصی `Preview read-only paired migration diagnostics` و `Legacy archive inventory`، SKIPPED ماندند و PASS محسوب نمی‌شوند.
 - اجرای CI روی head فعلی `0860702eac50c2556fb321b6cfb2a92cf2a51c21` با run `50788438267` نیز SUCCESS گرفت: هفت job اصلی PASS شدند، از جمله `verify` و `docker-build-proof`؛ همان دو job تشخیصی SKIPPED ماندند و PASS محسوب نمی‌شوند.
 
