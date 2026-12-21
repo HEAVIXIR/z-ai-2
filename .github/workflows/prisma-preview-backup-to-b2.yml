@@ -69,7 +69,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - name: Checkout exact commit
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
 
@@ -432,7 +432,7 @@ jobs:
           grep -Fxq "backup_sha=$GITHUB_SHA" "$RUNNER_TEMP/heavix-preview-backup-evidence/backup-evidence.txt"
 
       - name: Upload paired backup evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: heavix-preview-paired-backup-evidence
           path: ${{ runner.temp }}/heavix-preview-backup-evidence/backup-evidence.txt
@@ -520,7 +520,7 @@ jobs:
 
       - name: Upload Preview RBAC seed evidence
         if: inputs.rbac_seed == 'RUN_PREVIEW_RBAC_SEED'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: heavix-preview-rbac-seed-evidence
           path: ${{ runner.temp }}/heavix-preview-rbac-evidence/rbac-seed-evidence.txt
@@ -613,7 +613,7 @@ jobs:
 
       - name: Upload App Preview model-name migration evidence
         if: inputs.model_name_migration == 'RUN_PREVIEW_MODEL_NAME_MIGRATIONS'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: heavix-preview-listing-model-name-migration-evidence
           path: ${{ runner.temp }}/heavix-preview-model-migration-evidence/evidence.txt
@@ -715,7 +715,7 @@ jobs:
 
       - name: Upload Preview global brand seed evidence
         if: inputs.brand_seed == 'RUN_PREVIEW_BRAND_SEEDS'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: heavix-preview-global-brand-seed-evidence
           path: ${{ runner.temp }}/heavix-preview-brand-evidence/brand-seed-evidence.txt
