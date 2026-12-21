@@ -1,7 +1,7 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.10
+- نسخه: 3.11
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
 - آخرین بازنگری اجرایی: 2026-12-21 (ثبت جزئیات دو عملیات SALE و paired backup/restore، دریافت artifact و تطبیق SHA-256، رفع ابهام مهلت Artifact، CI موفق روی head دقیق 0e416cb5، مقایسهٔ مرحله‌ای App/Store، ممیزی دسترسی DB و ارتقای Actionهای CI/Preview به Node 24)
 - مخزن: HEAVIXIR/z-ai-2
@@ -2816,10 +2816,26 @@ This independently confirms the migration-stage boundary: the first three pendin
 
 ### 16.21.8 — ترتیب ادامهٔ کار
 
-1. مالک فایل ZIP مدرک را از همین گفت‌وگو دریافت و در آرشیو مصوب B2/آفلاین نگهداری کند؛ hash را بعد از ذخیرهٔ نهایی دوباره محاسبه کند.
+1. ZIP مدرک با SHA-256 برابر 4466a87b169c0fc5e17ec92f9ffb73fb570d8fc44e895e633d834a4895eb2203 از GitHub دریافت و در این گفت‌وگو بازبینی شد؛ مالک هنوز باید آن را در آرشیو مصوب B2/آفلاین نگهداری کند و hash را پس از ذخیرهٔ نهایی دوباره محاسبه کند. مهلت 24 دسامبر فقط کپی موقت GitHub Actions Artifact را حذف می‌کند.
 2. CI دقیق head مستندسازی `0e416cb5e322b7c30c0756ba1c8d729a583dd52f` با run `50790201910` موفق شده است؛ در تغییرات بعدی نیز CI باید روی SHA دقیق همان تغییر بررسی شود. skippedها همچنان PASS نیستند.
-3. از طریق مسیر مجاز GitHub Actions و reviewer محیط، deployment/health check زندهٔ Preview را اجرا و نتیجه را با SHA دقیق در همین سند ثبت کند؛ تا آن زمان live health = BLOCKED.
+3. دسترسی عمومی Preview در هر دو URL تأیید شده است؛ برای بستن کامل دروازهٔ runtime، مسیرهای API، احراز هویت، اتصال DB و عملیات نوشتن باید با آزمون‌های کنترل‌شدهٔ مجاز بررسی شوند. اجرای workflow محافظت‌شده همچنان نیازمند مسیر dispatch و reviewer محیط است.
 4. طراحی DB-role اختصاصی و replay guard را مستقل بازبینی کند؛ سپس فقط با مجوز جداگانه، تغییر Role/connection string/Secret را انجام دهد.
 5. PR #340 تا عبور از دروازه‌های CI، schema، Preview runtime، امنیت و review مستقل DRAFT باقی بماند.
 6. هیچ Main/Production، R2، migration یا seed در این مراحل مجاز نیست مگر با مجوز مستقل مالک.
 
+
+
+### 16.21.9 — دریافت artifact، توضیح retention و بررسی دسترسی عمومی Preview
+
+- Artifact شمارهٔ 17428384578 با ابزار رسمی دانلود GitHub دریافت شد. فایل ZIP در محیط گفت‌وگو موجود است؛ SHA-256 محاسبه‌شده برابر 4466a87b169c0fc5e17ec92f9ffb73fb570d8fc44e895e633d834a4895eb2203 و با مقدار ثبت‌شدهٔ قبلی برابر است.
+- ZIP فقط یک فایل متنی به نام backup-evidence.txt با اندازهٔ 543 بایت دارد؛ هیچ dump دیتابیس، کلید خصوصی یا Secret در ZIP نیست. این artifact مدرک/manifest است و جایگزین backupهای رمزگذاری‌شده در B2 نیست.
+- مهلت انقضای GitHub Artifact در 2026-12-24T10:44:34Z فقط برای فایل موقت GitHub Actions است. حذف آن فایل، مخزن GitHub، کد، تاریخچه، شاخه‌ها، PRها، Issueها، سند OPS-001 یا objectهای جداگانهٔ Backblaze B2 را حذف نمی‌کند.
+- دسترسی عمومی محتوایی هر دو URL زیر به‌صورت فقط‌خواندنی بررسی شد و صفحهٔ اصلی HEAVIX از هر دو قابل دریافت بود: https://heavix-preview.heavixir.workers.dev و https://61cf13df-heavix-preview.heavixir.workers.dev. نتیجه PUBLIC_PREVIEW_HTTP_CONTENT = PASS است؛ این بررسی به‌تنهایی status code خام، API/auth/DB یا تراکنش را تأیید نمی‌کند.
+- Cloudflare deployment read-only، rollout برابر 100% برای version 61cf13df-021f-4a23-bc76-001780753500 را نشان داد. هیچ deployment یا تنظیمی تغییر نکرد.
+- ابزار اتصال GitHub در این نشست workflow_dispatch برای مسیر canonical Preview ارائه نمی‌کند و ابزار Backblaze B2 نیز در دسترس نیست؛ بنابراین آرشیو دائمی B2 و اجرای workflow محافظت‌شده هنوز تکمیل نشده‌اند.
+
+### 16.21.10 — CI آخرین مستندسازی و تفسیر دقیق نتیجه
+
+- CI روی head 0e416cb5e322b7c30c0756ba1c8d729a583dd52f با run 50790201910 موفق شد: هفت job اصلی PASS و دو job تشخیصی SKIPPED.
+- commit مستندسازی بعدی ae28ad72eae4ce158b4e4fb302aea2cea2d0d434 فقط همین سند را تغییر داد و هیچ کد یا workflow اجرایی را عوض نکرد. برای آن commit، runهای CI مربوط به push و PR با concurrency لغو شدند؛ یک run مستقل Backblaze B2 Archive فقط اعتبارسنجی YAML را PASS کرد و دو مرحلهٔ آرشیو/backup را SKIPPED گذاشت. این وضعیت نباید به‌عنوان اجرای موفق کامل CI یا آرشیو B2 تعبیر شود.
+- CI کامل قبلی روی SHA 0e416cb5 همچنان آخرین CI کامل موفق برای کد و workflow است؛ برای هر تغییر کد/Workflow بعدی CI کامل روی SHA دقیق همان تغییر لازم است.
