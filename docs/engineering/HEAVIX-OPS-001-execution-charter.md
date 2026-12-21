@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.26
+- نسخه: 3.27
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (رفع خطای نحوی پس از اجرای Dispatch ممیزی B2)
+- آخرین بازنگری اجرایی: 2026-12-21 (تکمیل ممیزی read-only B2 و inventory اشیاء/نسخه‌ها)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -3284,3 +3284,32 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 - گام بعد: Dispatch مجدد همان workflow روی شاخهٔ canonical Integration با همان prefix دقیق:
   `preview/paired/2026/12/21/40bc9f6c2cd6adb2177d03c46ae70dde52a51e93/50802166047-1`.
 - هیچ ادعایی دربارهٔ تکمیل inventory، وضعیت Object Lock یا retention برای `preview/paired/` تا اجرای موفق بعدی مطرح نمی‌شود.
+
+
+### 16.36 — نتیجه موفق Dispatch ممیزی B2 و تکمیل inventory — 2026-12-21 (version 3.27)
+
+- Dispatch [50817301284](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50817301284) روی شاخهٔ canonical Integration با Job شناسهٔ `156830545893` بررسی شد؛ نتیجهٔ Job و Run برابر **SUCCESS** است.
+- اعتبارسنجی ref، endpoint/bucket مورد انتظار و prefix دقیق PASS شد. Prefix ممیزی‌شده:
+  `preview/paired/2026/12/21/40bc9f6c2cd6adb2177d03c46ae70dde52a51e93/50802166047-1`.
+- نصب ابزارها موفق بود؛ AWS CLI نسخهٔ `2.44.0` گزارش شد.
+- Bucket configuration:
+  - LocationConstraint: `us-east-005`.
+  - Versioning: `Enabled`.
+  - Lifecycle: دو Rule فعال فقط روی prefix `heavix-archive/` اعمال می‌شوند؛ Rule اول expiration پس از 30 روز و حذف noncurrent version پس از 1 روز دارد؛ Rule دوم حذف expired delete marker را فعال می‌کند. این Ruleها `preview/paired/` را پوشش نمی‌دهند؛ retention این prefix با Lifecycle فعلی اثبات نشده است.
+  - GetObjectLockConfiguration با `AccessDenied: not entitled` پاسخ داد. Workflow این محدودیت را به‌درستی به‌صورت `UNVERIFIED_ACCESS_DENIED` ثبت کرد و بدون تغییر مجوز، به inventory مستقل ادامه داد. بنابراین Object Lock همچنان **UNVERIFIED** است؛ نه غیرفعال بودن آن اثبات شده و نه فعال بودن آن.
+- Object inventory برای prefix دقیق با موفقیت انجام شد و هر چهار شیء مورد انتظار حاضر بودند:
+  - `ENCRYPTED_SHA256SUMS` — اندازه 244 بایت.
+  - `main.dump.age` — اندازه 1,045,091 بایت.
+  - `manifest.txt.age` — اندازه 2,027 بایت.
+  - `store.dump.age` — اندازه 159,499 بایت.
+- Version inventory نیز موفق بود: برای هر چهار شیء یک Version با `IsLatest=true` مشاهده شد؛ هیچ Delete Marker گزارش نشد.
+- هیچ عملیات write، delete یا overwrite انجام نشد. هیچ تنظیم B2، Secret، Prisma، دیتابیس یا deployment تغییر نکرد.
+- این اجرا خطای نحوی ثبت‌شده در 16.35 را به‌صورت عملی رفع‌شده نشان می‌دهد: مرحلهٔ Object Lock با وضعیت UNVERIFIED خاتمه یافت و مراحل list-objects و list-object-versions هر دو PASS شدند.
+- وضعیت نهایی شواهد:
+  - Versioning = **VERIFIED ENABLED**.
+  - Lifecycle = **VERIFIED; does not cover preview/paired/**.
+  - Object Lock = **UNVERIFIED (AccessDenied / not entitled)**.
+  - چهار شیء رمز‌شده = **VERIFIED PRESENT**.
+  - Version inventory = **VERIFIED; one latest version per object, no delete markers observed**.
+- اقدام باقی‌مانده: تعیین تکلیف retention موردنیاز برای `preview/paired/` و بررسی مستقل Object Lock از مسیر دسترسی مجاز/کنسول مالک. هیچ lifecycle rule، retention یا permission بدون بررسی و تأیید مالک تغییر نکند.
+- این موفقیت فقط ممیزی read-only همین prefix و همین زمان را اثبات می‌کند؛ زمان‌بندی خودکار بکاپ، retention بلندمدت، Object Lock، یا پوشش Production را اثبات نمی‌کند.
