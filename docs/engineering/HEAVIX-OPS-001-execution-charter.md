@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.24
+- نسخه: 3.25
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (ثبت نتیجه اجرای B2 retention audit و محدودیت Object Lock)
+- آخرین بازنگری اجرایی: 2026-12-21 (اصلاح رفتار ممیزی B2 در برابر AccessDenied مربوط به Object Lock)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -3248,3 +3248,21 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 - هیچ عملیات نوشتن، حذف، overwrite، تغییر lifecycle، فعال‌سازی Object Lock، تغییر secret، تغییر Prisma یا deployment انجام نشد.
 - اقدام بعدی باید فقط از مسیر مجاز و پس از تعیین مجوز read-only مناسب برای خواندن Object Lock یا دریافت تأیید مستقل تنظیمات آن باشد. برای lifecycle، باید جداگانه روشن شود آیا retention موردنیاز Preview باید تحت prefix `preview/paired/` اعمال شود؛ هیچ Rule یا مدت نگهداری بدون بررسی و تأیید مالک تغییر نکند.
 - وضعیت نهایی شواهد: Versioning = **VERIFIED ENABLED**؛ Lifecycle = **VERIFIED, but does not cover preview/paired/**؛ Object Lock = **UNVERIFIED (AccessDenied / not entitled)**؛ وجود و metadata اشیای بکاپ در این اجرای audit = **NOT CHECKED**.
+
+
+### 16.34 — اصلاح Dispatch ممیزی B2 برای تداوم بررسی اشیا در محدودیت مجوز Object Lock — 2026-12-21 (version 3.25)
+
+- پس از پایان اجرای قبلی، مشخص شد workflow در مرحلهٔ خواندن Object Lock با پاسخ B2 برابر `AccessDenied: not entitled` کل Job را متوقف می‌کند؛ در نتیجه بررسی مستقل اشیای رمز‌شده و نسخه‌ها اجرا نمی‌شود.
+- اصلاح فقط روی شاخهٔ canonical Integration انجام شد؛ فایل تغییرکرده: `.github/workflows/b2-retention-audit.yml`.
+- Commit اصلاحی: `17f404df09af529030841562c9ab9c9bb58ddff6`.
+- رفتار جدید:
+  1. اگر Object Lock قابل خواندن باشد، نتیجهٔ تنظیمات چاپ می‌شود.
+  2. اگر B2 صریحاً اعلام کند Object Lock پیکربندی نشده، وضعیت `NOT_CONFIGURED` ثبت می‌شود.
+  3. اگر پاسخ، AccessDenied / not entitled / not authorized باشد، وضعیت `UNVERIFIED_ACCESS_DENIED` ثبت می‌شود و ممیزی به مرحلهٔ مستقل list-objects و list-object-versions ادامه می‌یابد.
+  4. خطاهای دیگر همچنان باعث شکست Job می‌شوند؛ هیچ خطای ناشناخته‌ای به‌عنوان موفقیت نادیده گرفته نمی‌شود.
+- این اصلاح صرفاً رفتار گزارش‌دهی/کنترل خطای workflow است؛ مجوز B2 را افزایش نمی‌دهد، Object Lock را فعال یا غیرفعال نمی‌کند و هیچ تنظیم bucket یا شیئی را تغییر نمی‌دهد.
+- CI قبلی روی commit `e3f5fd9` موفق بود، اما اجرای OpenNext runtime proof لغو شد؛ این نتایج، CI یا runtime proof commit اصلاحی را اثبات نمی‌کنند. CI جدید باید روی commit اصلاحی بررسی شود.
+- گام بعد: اجرای مجدد workflow از Actions UI روی شاخهٔ canonical Integration با همان prefix دقیق:
+  `preview/paired/2026/12/21/40bc9f6c2cd6adb2177d03c46ae70dde52a51e93/50802166047-1`
+- نتیجهٔ مطلوب این اجرا، ثبت جداگانهٔ Object Lock به‌عنوان UNVERIFIED در صورت تداوم محدودیت مجوز، و تکمیل inventory چهار شیء رمز‌شده و نسخه‌های آن‌هاست. این اجرا همچنان فقط‌خواندنی است.
+- هیچ Dispatch جدیدی از طرف این تغییر ادعا نمی‌شود؛ تا مشاهدهٔ run تازه، اصلاح کد انجام‌شده ولی رفع عملی blocker و تکمیل inventory در انتظار اجرای مجدد است.
