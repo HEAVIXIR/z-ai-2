@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.8
+- نسخه: 3.9
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (ادغام PR #755 در Integration، تأیید SHA-256 مدرک backup، بررسی read-only ساختار App/Store، ممیزی دسترسی دیتابیس، ارتقای Actions به Node 24 و ممیزی Worker Preview)
+- آخرین بازنگری اجرایی: 2026-12-21 (ثبت جزئیات دو عملیات SALE و paired backup/restore، تأیید SHA-256 مدرک، مقایسهٔ مرحله‌ای App/Store، ممیزی دسترسی DB، ارتقای Actionهای CI/Preview به Node 24 و CI موفق روی SHA دقیق 0860702e)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -2738,15 +2738,40 @@ This independently confirms the migration-stage boundary: the first three pendin
 
 ### 16.21.2 — وضعیت شاخه و PRها
 
-- شاخهٔ canonical Integration در ابتدای این ثبت روی `5117f738c3da331ea845e599b0bd86ee95d0c340` قرار داشت؛ commit مربوط به ارتقای `ci.yml` است.
+- شاخهٔ canonical Integration ابتدا روی `5117f738c3da331ea845e599b0bd86ee95d0c340` قرار داشت؛ سپس commit `0860702eac50c2556fb321b6cfb2a92cf2a51c21` ارتقای workflowهای Preview و تجمیع سند را ثبت کرد. این commit اکنون head شاخه است.
 - PR #755 با تأیید مستقل reviewer `dellk00k` فقط به Integration ادغام شده است؛ merge commit: `23080e32dd6b4959984896e0f97563f00491d2c7`. این تأیید مجوز Main/Production، فعال‌سازی Worker، تغییر Secret، اجرای backup زنده یا migration/seed نیست.
-- PR #340 همچنان OPEN و DRAFT است؛ base برابر Main با SHA `c5d66b5ddfde493c556224448f63ece2028692f1` و head همان Integration است. مقایسهٔ فعلی: 2420 commit ahead و صفر behind. هیچ merge به Main انجام نشده و Main دست‌نخورده است.
+- PR #340 همچنان OPEN و DRAFT است؛ base برابر Main با SHA `c5d66b5ddfde493c556224448f63ece2028692f1` و head همان Integration است. مقایسهٔ فعلی پس از commit `0860702e`: 2421 commit ahead و صفر behind. هیچ merge به Main انجام نشده و Main دست‌نخورده است.
 - اجرای CI روی commit `5117f738c3da331ea845e599b0bd86ee95d0c340` با run `50786968897`، نتیجهٔ SUCCESS گرفت: هفت job اصلی PASS شدند؛ دو job تشخیصی `Preview read-only paired migration diagnostics` و `Legacy archive inventory`، SKIPPED ماندند و PASS محسوب نمی‌شوند.
+- اجرای CI روی head فعلی `0860702eac50c2556fb321b6cfb2a92cf2a51c21` با run `50788438267` نیز SUCCESS گرفت: هفت job اصلی PASS شدند، از جمله `verify` و `docker-build-proof`؛ همان دو job تشخیصی SKIPPED ماندند و PASS محسوب نمی‌شوند.
 
-### 16.21.3 — مدرک backup و صحت فایل
+### 16.21.3 — جزئیات دو عملیات اجرایی و مدرک backup
+
+#### عملیات ۱ — SALE listing browser acceptance
+
+- Workflow: [50690709843](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50690709843)، job `sale-listing-browser-e2e` با شناسهٔ `156417108610`، نتیجهٔ SUCCESS، زمان اجرا حدود 1m57s.
+- محیط کاملاً ایزوله: PostgreSQL 17 موقت و loopback-only با نام `heavix_sale_browser_test` و Playwright Chromium `141.0.7390.37`. این عملیات به دیتابیس Production یا Preview زنده متصل نشد.
+- مسیر واقعی wizard فروش، مراحل 1 تا 8 را طی کرد: location cascade، قیمت، بارگذاری تصویر، review و انتخاب promotion یک‌باره.
+- درخواست `POST /api/listings` با نوع SALE، دستهٔ CATALOG، قیمت و تصویر ثبت شد. رکورد با وضعیت PENDING و seller/category/price صحیح ذخیره شد؛ `ListingImage` به asset مربوط در B2 اشاره کرد و sidecar مربوط به B2 در وضعیت ATTACHED به Listing متصل شد.
+- listing در feed عمومی ناشناس تا قبل از moderation نمایش داده نشد؛ replay تکراری همان listing ID را برگرداند و رکورد تکراری ایجاد نکرد؛ تأیید moderation به وضعیت PUBLISHED و مقدار `publishedAt` منجر شد.
+- شناسهٔ listing آزمایشی: `cmxwglaq100023q2c5345500b`؛ slug: `heavix-isolated-sale-browser-acceptance-3224066c`. این Run artifact منتشر نکرد.
+- نتیجه فقط پذیرش مرورگر روی fixture موقت است و به‌تنهایی سلامت Worker زنده یا آمادگی Production را اثبات نمی‌کند.
+
+#### عملیات ۲ — paired encrypted Preview backup and restore
+
+- Workflow: [50782909682](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50782909682)، job `paired-backup` با شناسهٔ `156713587443`، نتیجهٔ SUCCESS، زمان اجرا 1m46s، commit `2cdcc026729ed1d0f95a62e932d373b5869980c8`.
+- Age نسخهٔ 1.4.0 نصب شد؛ self-test رمزگذاری/رمزگشایی Post-Quantum موفق بود؛ recipient و identity هر دو Post-Quantum بودند و recipient مشتق‌شده با recipient پیکربندی‌شده تطبیق داشت.
+- بررسی presence/format مقادیر محافظت‌شده، هویت هر دو دیتابیس Preview، TLS و read-only session-mode موفق بود.
+- dumpهای Main و Store و manifest رمزگذاری‌شده تولید شدند؛ فایل‌های plaintext پیش از upload حذف شدند؛ objectهای رمزگذاری‌شده به Backblaze B2 رفتند؛ remote read-back و checksum رمزگذاری‌شده موفق بود.
+- هر دو dump رمزگشایی شدند، checksum plaintextها موفق بود و restore rehearsal هر دو دیتابیس روی PostgreSQL 17 موقت پایان یافت. شمار جدول‌های restore‌شده: Main = 130 و Store = 36.
+- مراحل RBAC seed، global brand seed و App Preview model-name migrations همگی SKIPPED بودند؛ هیچ migration یا seed در Preview اجرا نشد.
+- هیچ Production database/deployment، Main، DNS، R2 یا Secret تغییر نکرد.
+
+#### مدرک و صحت فایل
 
 - اجرای paired backup/restore: workflow `50782909682`، نتیجهٔ SUCCESS؛ artifact ID `17428384578`، نام `heavix-preview-paired-backup-evidence`، اندازهٔ 481 بایت، انقضای GitHub: `2026-12-24T10:44:34Z`.
 - فایل ZIP از GitHub دریافت و SHA-256 آن محاسبه شد: `4466a87b169c0fc5e17ec92f9ffb73fb570d8fc44e895e633d834a4895eb2203`.
+- محتوای فایل evidence: backup SHA `2cdcc026729ed1d0f95a62e932d373b5869980c8`؛ backup prefix برابر `preview/paired/2026/12/21/2cdcc026729ed1d0f95a62e932d373b5869980c8/50782909682-1`.
+- SHA-256 objectهای رمزگذاری‌شده: `main.dump.age` = `db564482e0e5f41a42cc568f629e289bb73b5f30208b9652e22e7b3e7bbd0655`؛ `store.dump.age` = `6963ffa1420a6c4b6201c34e3dbc7bc516f9fe429f65e6ec1109f69264f57f08`؛ `manifest.txt.age` = `764f40fd9cb467f5f1f876f77daf877dce414dbb8b8f0f1d7abf00e5c98dd9c7`.
 - دریافت در فضای همین گفت‌وگو انجام شده است؛ این کار به معنی ذخیرهٔ دائمی در B2 یا آرشیو آفلاین مالک نیست. مالک باید فایل دریافت‌شده را در محل آرشیو مصوب نگهداری کند و hash را هنگام کپی نهایی دوباره بررسی کند.
 - محتوای artifact فقط evidence/checksum و شناسه‌های اجرا را دربر دارد؛ کلید خصوصی یا Secret نباید همراه آن ذخیره شود. B2 همچنان تنها مقصد ذخیره‌سازی مجاز است؛ R2 خارج از دامنه است.
 
@@ -2776,9 +2801,9 @@ This independently confirms the migration-stage boundary: the first three pendin
 
 ### 16.21.6 — رفع هشدار Node.js 20 در مسیر CI
 
-- در commit `5117f738c3da331ea845e599b0bd86ee95d0c340`، فایل `.github/workflows/ci.yml` از 9 مورد `actions/checkout@v4` به `@v7` و از 4 مورد `actions/upload-artifact@v4` به `@v7` ارتقا یافت.
+- در commit `5117f738c3da331ea845e599b0bd86ee95d0c340`، فایل `.github/workflows/ci.yml` از 9 مورد `actions/checkout@v4` به `@v7` و از 4 مورد `actions/upload-artifact@v4` به `@v7` ارتقا یافت. در commit `0860702eac50c2556fb321b6cfb2a92cf2a51c21` نیز `heavix-canonical-preview-deploy.yml` به checkout/upload-artifact v7 و cache v6 و `heavix-integration-preview.yml` به checkout v7 و cache v6 ارتقا یافت.
 - CI دقیق همان SHA با run `50786968897` موفق شد. لاگ‌های jobهای verify و docker هیچ هشدار `Node.js 20 is deprecated` یا ارجاع به checkout/upload-artifact نسخهٔ 4 نداشتند. هشدار مستقل Next.js دربارهٔ middleware باقی است و با هشدار Node.js 20 یکی نیست.
-- در همین تغییر، مسیرهای Preview نیز به نسخه‌های Node 24 ارتقا می‌یابند: `heavix-canonical-preview-deploy.yml` از checkout/upload-artifact v4 به v7 و cache v4 به v6؛ `heavix-integration-preview.yml` از checkout v4 به v7 و cache v4 به v6. CI پس از این تغییر جدید باید روی SHA دقیق دوباره بررسی شود.
+- CI دقیق commit `0860702eac50c2556fb321b6cfb2a92cf2a51c21` با run `50788438267` نیز SUCCESS شد. لاگ‌های jobهای `verify` و `docker-build-proof` فاقد هشدار `Node.js 20 is deprecated` و فاقد ارجاع به checkout/upload-artifact/cache نسخهٔ 4 بودند. هشدار مستقل Next.js دربارهٔ middleware باقی است و با هشدار Node.js 20 یکی نیست.
 - سایر workflowهای تاریخی/مهاجرتی که هنوز action قدیمی دارند، قبل از dispatch مستقل باید جداگانه inventory و به‌روزرسانی شوند؛ این ثبت ادعا نمی‌کند تمام workflowهای مخزن یک‌جا نوسازی شده‌اند.
 
 ### 16.21.7 — وضعیت واقعی Preview Worker
@@ -2791,7 +2816,7 @@ This independently confirms the migration-stage boundary: the first three pendin
 ### 16.21.8 — ترتیب ادامهٔ کار
 
 1. مالک فایل ZIP مدرک را از همین گفت‌وگو دریافت و در آرشیو مصوب B2/آفلاین نگهداری کند؛ hash را بعد از ذخیرهٔ نهایی دوباره محاسبه کند.
-2. CI دقیق commit جدیدِ شامل ارتقای actionهای Preview را تا پایان بررسی کند؛ skippedها همچنان PASS نیستند.
+2. CI دقیق commit `0860702eac50c2556fb321b6cfb2a92cf2a51c21` موفق شده است؛ در تغییرات بعدی نیز CI باید روی SHA دقیق همان تغییر بررسی شود. skippedها همچنان PASS نیستند.
 3. از طریق مسیر مجاز GitHub Actions و reviewer محیط، deployment/health check زندهٔ Preview را اجرا و نتیجه را با SHA دقیق در همین سند ثبت کند؛ تا آن زمان live health = BLOCKED.
 4. طراحی DB-role اختصاصی و replay guard را مستقل بازبینی کند؛ سپس فقط با مجوز جداگانه، تغییر Role/connection string/Secret را انجام دهد.
 5. PR #340 تا عبور از دروازه‌های CI، schema، Preview runtime، امنیت و review مستقل DRAFT باقی بماند.
