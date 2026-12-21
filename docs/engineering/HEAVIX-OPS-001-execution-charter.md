@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.28
+- نسخه: 3.30
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (همگام‌سازی Main→Integration، ممیزی Cloudflare و ثبت وضعیت دقیق workflowها و gateهای انتشار)
+- آخرین بازنگری اجرایی: 2026-12-21 (ایجاد مستقل Store Production در Prisma، راستی‌آزمایی read-only خالی‌بودن schema، ثبت CI نهایی و وضعیت Gateهای PR #340)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -3472,3 +3472,36 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 - این نام‌ها و تاریخ ایجاد به‌تنهایی مصرف‌کنندهٔ فعال را ثابت نمی‌کنند. هیچ connection حذف، rotate، revoke یا جایگزین نشود تا mapping از هر Worker/CI/اپ به شناسهٔ connection با شواهد مستقل تکمیل شود.
 - در Prisma Compute، متغیرهای resolved برای branch داخلی `main) در پروژه‌های `heavix-production)، `heavix-app-preview) و `heavix-store-preview) خالی برگشتند. این فقط metadata متغیرهای Prisma Compute است و چیزی دربارهٔ Secrets/Bindings موجود در Cloudflare Worker اثبات نمی‌کند.
 - این inventory صرفاً read-only بود؛ هیچ connection string، environment variable، role، database، secret یا deployment تغییر نکرد.
+
+### 16.44 — ایجاد منبع مستقل Store Production و بازبینی CI نهایی — 2026-12-21 (version 3.30)
+
+#### 16.44.1 — مجوز و نتیجهٔ ایجاد Prisma Store Production
+
+- مالک صریحاً ایجاد پروژه و دیتابیس خالی مستقل `heavix-store-production` را تأیید کرد.
+- منبع جدید در workspace مجاز Prisma و منطقهٔ `eu-central-1` (Europe/Frankfurt) ایجاد شد:
+  - Project: `heavix-store-production` — ID: `proj_h4dyogpadasiwmo86dzhp14j`.
+  - Database: `heavix-store-production` — ID: `db_ygtqm9iu3f60l5tv2qxyc4xs`.
+  - Status: `ready`.
+  - Branch inventory: تنها شاخهٔ پیش‌فرض `main` با role برابر `production`.
+  - Connection metadata: فقط نام/شناسهٔ connection پیش‌فرض Prisma ثبت شد؛ هیچ connection string یا secret value خوانده، چاپ یا در GitHub/Cloudflare ثبت نشد.
+- راستی‌آزمایی فقط‌خواندنی SQL نشان داد در دیتابیس تازه هیچ application table وجود ندارد؛ تنها view سیستمی ارائه‌دهنده `ppg.query_stats` دیده شد. `current_database()` مقدار `postgres` و schema جاری `public` گزارش شد. Prisma introspection نیز پیام `Prisma Postgres schema was not found` داد؛ بنابراین هیچ schema یا migration برنامه‌ای روی منبع جدید مستقر نشده است.
+- این منبع مستقل از `heavix-store-preview` و `heavix-production` است. هیچ داده‌ای کپی/منتقل نشد و هیچ seed، migration، role change، named connection، runtime binding، environment variable، secret، deploy یا تغییر Main انجام نشد.
+- اقدام بعدی باید از مسیر Integration باشد: بررسی Store Prisma schema و migration history در کد، طراحی اتصال اختصاصی Store Production، least-privilege roles/connection، backup/restore قبل از اولین migration، و سپس یک release plan جداگانه. ایجاد منبع خالی به‌تنهایی مجوز اتصال سایت زنده یا اجرای migration نیست.
+
+#### 16.44.2 — وضعیت workflowها روی Head فعلی PR #340
+
+- Head بررسی‌شده: `08013cd0816976cb4517d3899cf0b44eaa6d4c32`; Base Main: `6defbf3beaadce2fce89148a3c97b31dbe554c0a`.
+- CI مربوط به Pull Request، run [50823809095](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50823809095)، با conclusion برابر `success` پایان یافت. تمام jobهای substantive شامل verify، phase-tests، audit-transaction، tls-proof، Docker build و Workerd runtime smoke موفق شدند. دو job جداگانهٔ `Legacy archive inventory` و `Preview read-only paired migration diagnostics` در همین CI به‌صورت `skipped` باقی ماندند و نباید PASS تلقی شوند.
+- CI مربوط به Push، run [50823796655](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50823796655)، موفق شد.
+- OpenNext real-route smoke، run [50823808895](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50823808895)، موفق شد؛ این تست بدون DB credentials است و جایگزین Cloudflare Preview یا acceptance دیتابیس‌دار نیست. Push attempt موازی آن با run [50823796798](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50823796798) به‌دلیل concurrency لغو شد؛ PR run موفق، نتیجهٔ معتبر این gate است.
+- B2 Archive run [50823809667](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50823809667) در سطح workflow موفق شد، اما فقط job اعتبارسنجی YAML/Bash/age/checksum اجرا شد. هر دو job محافظت‌شدهٔ identity/archive به‌دلیل `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false` به‌صورت `skipped` باقی ماندند؛ هیچ dump یا archive واقعی در این run تولید نشد. Fail-closed gate صحیح عمل کرد.
+- Legacy provenance inventory run [50823808976](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50823808976) موفق شد و این مقادیر را گزارش کرد: 909 unique member paths/content pairs، 54/54 manifest paths present، 27 unmapped unique paths، 437 target-path/content mismatch pairs، صفر secret value emitted و صفر archive member extracted/executed. موفقیت inventory به‌معنای رفع یا پذیرش 27/437 مورد نیست؛ disposition آن‌ها همچنان باز است. Artifact فقط provenance inventory و metadata است، نه archive payload.
+- هیچ‌یک از این workflowها Preview paired migration diagnostics را اجرا نکرده‌اند؛ آن gate همچنان نیازمند Dispatch مستقل و approval محیط محافظت‌شده است.
+
+#### 16.44.3 — وضعیت PR #340 و تصمیم ادغام
+
+- PR #340 در بازبینی API فعلی همچنان `OPEN`، `DRAFT` و `NOT MERGED` است؛ `mergeable=true` ولی `mergeable_state=blocked`، با 1,257 فایل تغییر‌یافته.
+- Review history شامل هیچ review از نوع `APPROVED` روی Head فعلی نیست؛ reviewهای قدیمی و وضعیت‌های dismissed/changes-requested جایگزین approval مستقل روی SHA نهایی نیستند.
+- با وجود موفقیت CI اصلی و OpenNext، موارد زیر هنوز مانع ادغام‌اند: Preview acceptance روی SHA فعلی، paired read-only migration diagnostics تازه، disposition اختلاف‌های Legacy، least-privilege Prisma archive identity، review مستقل APPROVED و release review.
+- بنابراین PR #340 فعلاً باز و Draft می‌ماند. اختیار کلی مالک برای ادغام در زمان مناسب، الزام gateهای OPS-001 و تأیید مستقل release را حذف نمی‌کند. هیچ تغییری روی Main/Production انجام نشده است.
+
