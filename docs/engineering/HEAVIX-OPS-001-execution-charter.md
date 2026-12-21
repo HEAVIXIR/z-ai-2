@@ -3401,3 +3401,58 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
   6. اجرای Build/Preview واقعی Cloudflare روی SHA نهایی و پذیرش مسیرهای اصلی کاربر؛ تست Workerd/OpenNext محلی جایگزین این gate نیست.
   7. بازبینی مستقل و APPROVED روی exact final SHA و سپس تصمیم جداگانهٔ مالک برای خروج از Draft و Release.
 - هیچ‌یک از موارد فوق مجوز merge PR #340 به Main، Production deployment، migration، seed، تغییر secret، فعال‌سازی Workers Builds/Previews یا تغییر B2 نیست.
+
+
+### 16.42 — سیاست نگهداری بکاپ، هشدار انقضا و تفکیک Production در Prisma — 2026-12-21 (version 3.29)
+
+#### 16.42.1 — تصمیم مالک دربارهٔ مدت نگهداری
+
+- مالک یک ماه را برای مدت نگهداری بکاپ‌های Preview مناسب دانست و اختیار تعیین جزئیات فنی استاندارد را به تیم اجرا سپرد.
+- سیاست مصوب این مرحله: **۳۰ روز نگهداری برای بکاپ‌های جفت‌شدهٔ App/Store Preview در prefix برابر `preview/paired/`**. این تصمیم به‌معنای مجوز تغییر Object Lock، فعال‌سازی Governance/Compliance mode، یا تغییر غیرقابل‌بازگشت تنظیمات bucket نیست.
+- این مدت فعلاً فقط برای Preview تعریف می‌شود؛ سیاست Production باید جداگانه، پیش از ورود دادهٔ واقعی Production و بر اساس RPO/RTO و ظرفیت واقعی B2 تصویب و مستند شود.
+- هیچ Lifecycle rule در این ثبت تغییر نکرده است. پیش از اعمال Rule باید وضعیت Object Lock از کنسول مالک فقط‌خواندنی مشاهده و اثر دقیق Rule روی current/noncurrent versions بررسی شود.
+
+#### 16.42.2 — واقعیت فنی B2 و جلوگیری از اتکا به فرض «جایگزینی هنگام پرشدن»
+
+- B2 با آپلود مجدد یک نام فایل می‌تواند نسخهٔ جدید ایجاد کند؛ نسخهٔ قدیمی به‌صورت hidden/noncurrent باقی می‌ماند و در حالت پیش‌فرض نسخه‌های قدیمی نگهداری می‌شوند.
+- Hidden بودن به‌معنای حذف یا آزادشدن فضا نیست. حذف نسخه‌های قدیمی به Lifecycle Rules یا حذف صریح وابسته است.
+- بنابراین هیچ فرضی مبنی بر اینکه B2 هنگام پرشدن سهمیه، backupهای قدیمی را خودکار overwrite یا حذف می‌کند مجاز نیست. در صورت رسیدن به محدودیت ظرفیت/سهمیه، امکان ردشدن upload باید به‌عنوان failure قابل هشدار در نظر گرفته شود.
+- شواهد فعلی bucket: Versioning = ENABLED؛ Lifecycle فقط prefix `heavix-archive/` را پوشش می‌دهد و `preview/paired/` را پوشش نمی‌دهد؛ Object Lock همچنان UNVERIFIED به‌دلیل `AccessDenied: not entitled`.
+- ممیزی موفق قبلی چهار object رمز‌شده را در prefix مشخص پیدا کرده است، اما این موضوع به‌تنهایی retention سی‌روزه یا وجود نسخهٔ محلی را اثبات نمی‌کند.
+
+#### 16.42.3 — طراحی هدف بکاپ و هشدار (بدون سرویس یا ابزار پولی)
+
+- cadence هدف برای Preview: یک بکاپ جفت‌شدهٔ رمز‌شده در هر ۲۴ ساعت، با prefix یکتا و manifest شامل commit SHA، شناسهٔ workflow، زمان ایجاد، فهرست objectها، اندازه‌ها و SHA-256.
+- هر اجرای موفق باید علاوه بر upload، read-back، checksum، decrypt و restore rehearsal روی PostgreSQL موقت را به‌عنوان معیار پذیرش حفظ کند. صرف موفقیت upload کافی نیست.
+- هشدارهای انقضا باید در ۷، ۳ و ۱ روز مانده به پایان پنجرهٔ ۳۰روزه صادر شوند. هشدار جداگانه برای عدم ایجاد بکاپ روزانه، شکست checksum/decrypt/restore، نبود فضای قابل‌استفاده یا شکست upload لازم است.
+- مسیر بدون هزینهٔ جدید: GitHub Actions زمان‌بندی‌شده و B2 API read-only برای محاسبهٔ عمر objectها؛ اعلان از طریق Issue/notification در GitHub با اشاره به مالک و ادمین‌های تعیین‌شده. GitHub schedule ممکن است با تأخیر اجرا شود؛ بنابراین پایش باید روزانه باشد و نبود اجرای scheduler نیز خودش هشدار مستقل ایجاد کند.
+- فهرست گیرندگان ادمین، حساب‌های GitHub آن‌ها و مسیر اعلان باید پیش از فعال‌سازی نهایی ثبت شود؛ هیچ آدرس ایمیل یا حساب ادمینی حدس زده نشود.
+- برای هر بکاپی که وارد بازهٔ هشدار می‌شود، مالک و ادمین باید فایل رمز‌شده را به محیط محلی/لپ‌تاپ دانلود کنند، SHA-256 را با manifest تطبیق دهند و موفقیت decrypt/restore آزمایشی را ثبت کنند. فایل‌ها باید رمز‌شده باقی بمانند و کلید خصوصی age جدا از فایل‌های بکاپ و ترجیحاً به‌صورت آفلاین نگهداری شود.
+- وضعیت local-copy باید به‌صورت evidence ثبت شود (زمان دانلود، مسئول، نام دستگاه/محیط بدون درج اطلاعات حساس، checksum و نتیجهٔ آزمون). هشدار تا ثبت evidence معتبر بسته نمی‌شود.
+- Lifecycle deletion نباید پیش از راه‌اندازی و آزمون هشدارها و تأیید مسیر دانلود محلی فعال شود. اگر تأیید دانلود محلی وجود ندارد، باید هشدار escalate شود؛ خودکار فرض نشود که نسخهٔ محلی وجود دارد.
+- استفاده از GitHub Actions، B2 و ابزارهای رایگان/متصل مجاز است؛ TinyFish یا هر قابلیت/سرویس پولی ممنوع است.
+
+#### 16.42.4 — Prisma: وضعیت واقعی و مرز Production
+
+- ممیزی read-only متصل به Prisma در 2026-12-21 فهرست ۵ پروژه و ۴ دیتابیس را نشان داد:
+  - پروژهٔ مستقل `heavix-production` و دیتابیس `heavix-production` با شاخهٔ `main) و نقش Production.
+  - پروژه‌های Preview جداگانه برای App، Store و Listing؛ هرکدام دیتابیس مختص خود را دارند.
+  - پروژهٔ `heavix-web-preview` در فهرست پروژه‌ها وجود دارد، اما در فهرست دیتابیس‌های فعلی دیتابیس مستقلی برای آن دیده نشد.
+- در هر چهار دیتابیس، فهرست automated backups خالی است؛ PITR برابر ۱۲ ساعت و `backupRetentionDays=0) گزارش شد. این نتیجه با plan فعلی Free و مستند رسمی Prisma سازگار است.
+- introspection دیتابیس `heavix-production` با خطای `Prisma Postgres schema was not found) خاتمه یافت. بنابراین وجود منبع Production به‌تنهایی اثبات نمی‌کند که schema برنامه روی آن مستقر است یا Worker/اپلیکیشن به آن متصل است.
+- در پروژه‌های نام‌گذاری‌شدهٔ Preview نیز شاخهٔ `main` با role داخلی `production` دیده می‌شود. این role در محدودهٔ همان پروژه است و نباید با دیتابیس Production نهایی HEAVIX اشتباه گرفته شود.
+- اقدام لازم: inventory فقط‌خواندنی اتصال‌های مصرف‌شده، متغیرهای resolved بدون افشای value، شناسهٔ cluster/database، branch binding و schema fingerprint برای هر runtime. هیچ connection string حذف/rotate/revoke نشود تا mapping کامل شود.
+- معماری هدف: دیتابیس App Production و Store Production مستقل از App Preview و Store Preview؛ connectionهای مجزا و کم‌دسترسی؛ migration فقط از مسیر release کنترل‌شده؛ backup قبل از migration؛ عدم استفاده از دادهٔ Preview در Production؛ و جداسازی secrets بر اساس محیط.
+- ساخت دیتابیس جدید، تغییر schema، ایجاد/تغییر role یا connection string، تغییر secret، اجرای migration/seed و تغییر runtime binding در این مرحله انجام نشده است. برای هرکدام ابتدا طرح تغییر و rollback ارائه و سپس مجوز صریح همان اقدام اخذ شود.
+
+#### 16.42.5 — وضعیت CI و PR #340 روی head فعلی
+
+- Head بررسی‌شده: `77118610dcef40d9cf899cd43fd2d7f483d976ed`.
+- CI push run `50820955682) و CI pull_request run `50820970776) با conclusion برابر SUCCESS هستند؛ jobهای substantive در run مربوط به PR موفق شدند، اما دو job مجزای Preview read-only paired migration diagnostics و Legacy inventory در Push CI به‌صورت SKIPPED باقی ماندند.
+- OpenNext real-route smoke run `50820970849) موفق است، اما بدون DB credentials اجرا می‌شود و جایگزین Preview acceptance نیست.
+- B2 Archive run `50820970790) فقط static YAML/Bash و cryptographic/checksum tests را با موفقیت گذراند؛ دو job محافظت‌شدهٔ identity/archive به‌دلیل `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false) SKIPPED ماندند. این Run بکاپ/آرشیو واقعی جدیدی تولید نکرد.
+- Legacy archive provenance inventory run `50820971157) موفق شد؛ موفقیت inventory به‌معنای رفع یا پذیرش mismatchها و unmapped paths نیست و disposition آن‌ها همچنان لازم است.
+- PR #340 در بررسی مجدد OPEN / DRAFT / NOT MERGED و `mergeable=true) بود؛ head همان SHA بالاست و 1,257 فایل تغییر یافته دارد. review مستقل APPROVED روی head فعلی ثبت نشده است.
+- با وجود سبزشدن CI و OpenNext، نبود Preview deployment/critical journey acceptance روی SHA فعلی، نبود paired migration diagnostics تازه، blocker credential کم‌دسترسی برای archive، inventory disposition و review مستقل، ادغام #340 را فعلاً نامناسب می‌کند.
+- #340 پس از عبور از gateهای OPS-001 و review مستقل، مسیر دائمی توسعه باقی می‌ماند؛ توسعه روی Integration ادامه می‌یابد و هر release پذیرفته‌شده با PR/فرآیند کنترل‌شده به Main منتقل می‌شود. این بند مجوز ادغام یا انتشار خودکار نیست.
+- Main، Production، Prisma، B2، Cloudflare و secrets در این ممیزی تغییر نکردند.
