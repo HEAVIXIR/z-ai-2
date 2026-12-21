@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.27
+- نسخه: 3.28
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (تکمیل ممیزی read-only B2 و inventory اشیاء/نسخه‌ها)
+- آخرین بازنگری اجرایی: 2026-12-21 (همگام‌سازی Main→Integration، ممیزی Cloudflare و ثبت وضعیت دقیق workflowها و gateهای انتشار)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -3313,3 +3313,91 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
   - Version inventory = **VERIFIED; one latest version per object, no delete markers observed**.
 - اقدام باقی‌مانده: تعیین تکلیف retention موردنیاز برای `preview/paired/` و بررسی مستقل Object Lock از مسیر دسترسی مجاز/کنسول مالک. هیچ lifecycle rule، retention یا permission بدون بررسی و تأیید مالک تغییر نکند.
 - این موفقیت فقط ممیزی read-only همین prefix و همین زمان را اثبات می‌کند؛ زمان‌بندی خودکار بکاپ، retention بلندمدت، Object Lock، یا پوشش Production را اثبات نمی‌کند.
+
+
+### 16.37 — همگام‌سازی کنترل‌شده Main با Integration و وضعیت PR #340 — 2026-12-21 (version 3.28)
+
+- Main پیش از عملیات با SHA برابر `6defbf3beaadce2fce89148a3c97b31dbe554c0a` خوانده شد و پس از عملیات نیز همان SHA را حفظ کرد؛ Main همچنان protected است.
+- علت `mergeable=false` در PR #340، divergence یک commitی پس از ادغام PR #759 بود: Main فقط commit مربوط به افزودن Workflow ممیزی B2 را جلوتر داشت؛ نسخه Integration همان فایل را با اصلاحات بعدی Object Lock و inventory تکمیل کرده بود.
+- مقایسهٔ واقعی نقطهٔ مشترک تا Main نشان داد delta شاخهٔ Main فقط همان فایل `.github/workflows/b2-retention-audit.yml` است. درخت Integration این تغییر را در نسخهٔ کامل‌تر خود دربر داشت.
+- برای همگام‌سازی، بدون force-push و بدون تغییر Main، merge commit کنترل‌شده روی Integration ایجاد شد:
+  - Commit: `0746ddf27d69bac24bf5eaf99e975322c53b8713`.
+  - Parent اول: Integration قبلی `aed6be4aa80f76201c5af563df01ff8ce06d796f`.
+  - Parent دوم: Main `6defbf3beaadce2fce89148a3c97b31dbe554c0a`.
+  - Tree از Integration قبلی حفظ شد؛ workflow اصلاح‌شدهٔ B2 و سایر فایل‌های Integration دست‌نخورده باقی ماندند.
+- پس از همگام‌سازی، GitHub برای PR #340 مقدار `mergeable=true` گزارش کرد؛ Integration در مقایسه با Main صفر commit عقب و 2,458 commit جلو است.
+- PR #340 همچنان OPEN / DRAFT / NOT MERGED است و 1,257 فایل تغییر یافته دارد. این merge commit فقط Main را به Integration وارد کرده است؛ PR #340 به Main ادغام نشده است.
+- توضیح PR اصلاح شد تا وضعیت واقعی Cloudflare Builds را منعکس کند. Comment اجرایی با شناسه `7915150097` نیز شواهد و gateهای باقی‌مانده را ثبت می‌کند.
+- هیچ Production deploy، migration، seed، secret mutation، B2 write یا تغییر Cloudflare در این مرحله انجام نشد.
+
+### 16.38 — شواهد workflowها و Legacy provenance روی Head برابر 0746ddf — 2026-12-21
+
+- OpenNext real-route smoke، PR run [50819509730](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50819509730)، روی همین SHA با نتیجهٔ **SUCCESS** پایان یافت. این proof بدون DB credentials است و deployment یا database identity را اثبات نمی‌کند.
+- CI push run [50819497350](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50819497350) روی همین SHA اجرا شد. هنگام ثبت این بخش:
+  - `audit-transaction`، `phase-tests`، `tls-proof`، `Workerd runtime smoke (no database)`، `docker-build-proof` و `Cloudflare compatibility (report-only)` همگی SUCCESS بودند.
+  - Job `verify` هنوز در مرحلهٔ Production Build در حال اجرا بود؛ نتیجهٔ نهایی CI هنوز PASS اعلام نمی‌شود.
+  - `Legacy archive inventory` و `Preview read-only paired migration diagnostics` در این Push workflow به‌صورت SKIPPED ثبت شدند.
+- CI PR run [50819509695](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50819509695) به علت concurrency duplicate لغو شد؛ Push run فوق، اجرای فعال همان SHA است.
+- Backblaze B2 Archive PR run [50819509627](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50819509627):
+  - YAML/Bash/static cryptographic validation = SUCCESS.
+  - Jobهای `Require Preview identity, archive readiness, and encryption implementation` و `Verify and archive databases and Git history` = SKIPPED.
+  - دلیل fail-closed بودن: `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false`؛ Prisma Postgres credentials فعلی full-access هستند و workflow به‌درستی از اجرای pg_dump با این credentialها خودداری می‌کند. این Run هیچ آرشیو واقعی یا backup جدیدی تولید نکرد.
+- Legacy provenance inventory، PR run [50819509664](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50819509664)، روی همین SHA SUCCESS شد:
+  - Legacy source ref: `217f98ecc800aa64ae4739d27ed2aeb95dd260ed`.
+  - 13 archive معتبر؛ 1,715 archive file occurrences؛ 909 unique member paths.
+  - 54/54 manifest paths در آرشیوها حاضر بودند.
+  - 27 unique paths بدون mapping و 437 target-path/content mismatch pairs گزارش شد؛ 0 path دارای چند legacy hash.
+  - Secret values emitted = false؛ archive members extracted/executed = false.
+  - Artifact ID: `17445556643`.
+- موفقیت Legacy inventory به معنی پذیرش اختلاف‌ها نیست. تعیین تکلیف 437 mismatch و 27 unmapped path باید بر اساس CSVهای artifact و ماتریس disposition انجام شود؛ تا آن زمان capability/source inventory کامل محسوب نمی‌شود.
+- وضعیت قبلی paired Preview backup [50802166047](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50802166047) همچنان فقط برای SHA قدیمی `40bc9f6c2cd6adb2177d03c46ae70dde52a51e93` معتبر است: App/Store dump رمزگذاری، upload/read-back/checksum/decrypt و restore rehearsal موفق؛ App 130 جدول و Store 36 جدول. این مدرک backup موفق روی Head فعلی نیست.
+- B2 retention audit موفق [50817301284](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50817301284) روی commit قدیمی‌تر `cf0661c205b5f3d274a0ab54151b55beeb306671` اجرا شده و فقط bucket config و inventory همان prefix را اثبات می‌کند؛ روی Head برابر 0746 اجرا نشده است.
+- هیچ Preview migration/seed واقعی، هیچ Production migration/seed و هیچ deploy در این workflowها انجام نشد.
+
+### 16.39 — ممیزی read-only Cloudflare Worker و وضعیت واقعی Workers Builds — 2026-12-21
+
+- اتصال Cloudflare متصل به حساب مالک بررسی شد؛ Worker موجود با نام `heavix-preview` است.
+- Cloudflare Workers Builds configuration:
+  - Repository: `HEAVIXIR/z-ai-2`، provider = GitHub، branch = `integration/preview-readiness-workerd-2026-11-15`.
+  - Repository connection record همچنان موجود است و `deleted_on=null`؛ بنابراین ادعای «قطع کامل اتصال repository» با وضعیت فعلی API مطابقت ندارد.
+  - `auto_build_enabled=false` و `previews_enabled=false`؛ Build خودکار و branch Preview غیرفعال‌اند.
+  - build command = `bun run build:cloudflare`; Preview deploy command = `bunx wrangler preview`.
+- آخرین Buildهای موفق مشاهده‌شده:
+  - `ec7a961f-4b39-4ddf-93e8-ee619db85be8`، manual، در 2026-12-20، روی commit قدیمی `c1c32353f7c944ed2e291db54bcdc8134e1b5a28`.
+  - Build قبلی `8bf12fb5-ce3f-4d4f-841c-38fee62ccc1e` نیز روی همان commit موفق بود.
+  - هیچ Build برای Head برابر `0746ddf` در فهرست آخرین Buildها مشاهده نشد.
+- آخرین Deployment مشاهده‌شده Worker، نسخهٔ 273 با ID `61cf13df-021f-4a23-bc76-001780753500`، در 2026-12-19T16:10Z و با سهم 100% است. Deployment جدیدی برای Head فعلی ثبت نشده است.
+- Worker environment دارای `HEAVIX_ENV=preview` و `HEAVIX_BACKUP_EXECUTION_ENABLED=false` است. Secret valueها خوانده یا افشا نشدند.
+- نتیجه: Worker Preview موجود است اما روی Head فعلی deploy نشده؛ branch previews و auto-build خاموش‌اند، در حالی که repository connection هنوز ثبت شده است. این وضعیت در توضیح PR اصلاح شد.
+- این بررسی فقط‌خواندنی بود؛ هیچ اتصال، token، build setting، Preview flag، Worker version، deployment یا secret تغییر نکرد.
+
+### 16.40 — تعیین تکلیف فعلی B2 Object Lock و retention — 2026-12-21
+
+- Dispatch ممیزی read-only شماره [50817301284](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50817301284) SUCCESS شد و نشان داد:
+  - Bucket location = `us-east-005`.
+  - Versioning = `Enabled`.
+  - Lifecycle rules فقط prefix `heavix-archive/` را پوشش می‌دهند؛ rule انقضای 30 روزه و حذف noncurrent version پس از 1 روز دارد و expired delete marker نیز پاک می‌شود.
+  - هیچ rule فعلی برای `preview/paired/` مشاهده نشد.
+  - هر چهار شیء `ENCRYPTED_SHA256SUMS`، `main.dump.age`، `manifest.txt.age` و `store.dump.age` در prefix ممیزی‌شده موجود بودند؛ برای هرکدام یک نسخهٔ latest و هیچ Delete Marker گزارش نشد.
+  - `GetObjectLockConfiguration` با `AccessDenied: not entitled` مواجه شد؛ بنابراین Object Lock **UNVERIFIED** باقی می‌ماند. این خطا به‌هیچ‌وجه اثبات disabled بودن Object Lock نیست.
+- تعیین تکلیف واقعی Object Lock نیازمند مشاهدهٔ read-only از B2 Web Console با هویت مالک/مدیر bucket است: B2 Cloud Storage → Buckets → `heavix-db-backups` → Object Lock status و default retention؛ سپس Browse Files و مشاهدهٔ metadata هر چهار شیء برای retention expiration و Legal Hold.
+- **ممنوعیت ایمنی:** Object Lock پس از فعال‌شدن روی bucket قابل غیرفعال‌کردن نیست؛ mode و duration نیز تصمیم‌های ماندگارند. تا مشاهدهٔ وضعیت فعلی و تأیید جداگانهٔ مالک، روی Enable/Save کلیک نشود و هیچ mode/duration تغییر نکند.
+- Lifecycle برای `preview/paired/` نیز تا تعیین مدت نگهداری مجاز نیست؛ اضافه‌کردن Rule می‌تواند فایل‌ها را خودکار مخفی/حذف کند. مدت پیشنهادی برای تصمیم‌گیری مالک: 30 روز، اما هنوز تصویب یا اعمال نشده است.
+- هیچ B2 setting، object، version، lifecycle، Object Lock، secret یا permission تغییر نکرد.
+
+### 16.41 — اصلاح وضعیت منبع دادهٔ مکان ایران و دروازه‌های باقی‌ماندهٔ PR #340 — 2026-12-21
+
+- Manifest فعلی `prisma/data/iran-locations-1404.manifest.json` مقدار `rightsReviewStatus=APPROVED` و `commercialUseAllowed=true` دارد؛ owner authorization در 2026-11-24 برای استفادهٔ HEAVIX از dataset شامل Preview catalog seeding و marketplace location selection ثبت شده است.
+- این مجوز پروژه، upstream license را تغییر نمی‌دهد؛ `sourceLicense=GPL-3.0` همچنان باید در attribution/redistribution رعایت شود.
+- این تأیید فقط برای همین dataset است و مجوز اجرای seed روی دیتابیس واقعی محسوب نمی‌شود. هیچ seed اجرا نشده است.
+- PR #340 review history بررسی شد: review مستقل APPROVED روی Head فعلی `0746ddf` وجود ندارد؛ commentهای قبلی approval نیستند. دو inline thread قدیمی resolved/outdated هستند. PR همچنان DRAFT باقی می‌ماند.
+- فهرست 1,257 فایل تغییر‌یافته نشان می‌دهد PR بسیار گسترده است؛ از جمله 405 فایل `src/app`، 141 فایل `src/lib`، 47 component، 21 migration، 27 workflow، 152 contract test، 127 unit test و 66 security test. اجرای موفق CI به‌تنهایی جایگزین review کامل رفتارهای Payment/Store/Auth/Data و Preview نیست.
+- گام‌های اجباری قبل از ارزیابی merge نهایی:
+  1. تکمیل CI روی Head نهایی؛ در صورت هر تغییر مستنداتی/کدی، CI/Runtime روی Head جدید تکرار شود.
+  2. اجرای دستی workflow [Preview read-only paired migration diagnostics](https://github.com/HEAVIXIR/z-ai-2/actions/workflows/preview-readonly-migration-diagnostics.yml) روی شاخهٔ canonical Integration؛ در صورت درخواست، Environment `preview-backup` را approve کنید. این workflow فقط read-only است.
+  3. مشاهدهٔ read-only Object Lock و retention از B2 Web Console؛ تعیین مدت نگهداری `preview/paired/` و تأیید جداگانهٔ مالک پیش از هر Lifecycle change.
+  4. تعیین تکلیف 437 content mismatch و 27 unmapped path در Legacy inventory.
+  5. حل blocker full archive: معماری export با least-privilege read-only برای Prisma؛ تا آن زمان B2 Archive workflow باید fail-closed بماند.
+  6. اجرای Build/Preview واقعی Cloudflare روی SHA نهایی و پذیرش مسیرهای اصلی کاربر؛ تست Workerd/OpenNext محلی جایگزین این gate نیست.
+  7. بازبینی مستقل و APPROVED روی exact final SHA و سپس تصمیم جداگانهٔ مالک برای خروج از Draft و Release.
+- هیچ‌یک از موارد فوق مجوز merge PR #340 به Main، Production deployment، migration، seed، تغییر secret، فعال‌سازی Workers Builds/Previews یا تغییر B2 نیست.
