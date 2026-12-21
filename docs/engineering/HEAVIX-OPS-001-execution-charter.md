@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.23
+- نسخه: 3.24
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (ممیزی زنده Prisma، کشف وضعیت بکاپ Production/Preview و ایجاد PR محدود B2 retention audit)
+- آخرین بازنگری اجرایی: 2026-12-21 (ثبت نتیجه اجرای B2 retention audit و محدودیت Object Lock)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -3230,3 +3230,21 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 - CI جدید Integration روی head آرشیو `80fd99860e2a3ca7d43c04bb3bc837516aa651db` با Run `50813371163` شروع شده و هنگام ثبت این بند Jobها QUEUED هستند؛ تا پایان، PASS اعلام نشود.
 - اجرای OpenNext runtime integration proof متناظر با این push لغو شده است؛ بنابراین runtime proof جدید از این push حاصل نشده است.
 - مسیر آیندهٔ PR #340 همچنان: انتظار برای CI کامل، رفع هرگونه شکست، تکمیل capability/source inventory، Preview acceptance و runtime/artifact proof، سپس review مهاجرت/seed/backup و تأیید صریح release توسط مالک. هیچ merge #340 در این مرحله انجام نشده است.
+
+
+### 16.33 — نتیجهٔ اجرای ممیزی فقط‌خواندنی B2 و blocker مجوز Object Lock — 2026-12-21 (version 3.24)
+
+- اجرای Dispatch شماره [50814518836](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50814518836) روی شاخهٔ canonical Integration با Job شناسهٔ `156820918376` بررسی شد.
+- اعتبارسنجی ref، endpoint/bucket مورد انتظار و prefix دقیق با موفقیت انجام شد؛ مقدار prefix بدون متن اضافه بود.
+- نصب AWS CLI و Python موفق شد؛ AWS CLI نسخهٔ `2.44.0` گزارش شد.
+- درخواست‌های خواندنی Bucket نتیجه دادند:
+  - LocationConstraint: `us-east-005`.
+  - Versioning: `Enabled`.
+  - Lifecycle: دو Rule فعال فقط با Filter پیشوند `heavix-archive/`. Rule اول انقضای 30 روزه و حذف نسخه‌های غیرجاری پس از 1 روز دارد؛ Rule دوم حذف ExpiredObjectDeleteMarker را فعال می‌کند.
+  - این Lifecycle ruleها Prefix بکاپ Preview یعنی `preview/paired/` را پوشش نمی‌دهند؛ بنابراین retention این prefix با این پیکربندی اثبات نشده است.
+- درخواست `GetObjectLockConfiguration` با خطای `AccessDenied: not entitled` خاتمه یافت. در نتیجه Object Lock نه تأییدشده و نه به‌عنوان غیرفعال اثبات شده است؛ فقط مشخص است هویت/سطح دسترسی فعلی امکان خواندن این پیکربندی را نداشته است.
+- به‌دلیل توقف Job در مرحلهٔ Object Lock، مرحلهٔ بررسی چهار شیء رمز‌شده، metadata و version inventory اجرا نشد. اجرای workflow با conclusion برابر `failure` است؛ این Dispatch یک ممیزی کامل موفق محسوب نمی‌شود.
+- اجرای قبلی `50813911543` به علت چسبیدن متن اضافی «کپی Prefix» به ورودی در مرحلهٔ validation متوقف شد؛ هیچ مرحلهٔ B2 پس از validation اجرا نشد.
+- هیچ عملیات نوشتن، حذف، overwrite، تغییر lifecycle، فعال‌سازی Object Lock، تغییر secret، تغییر Prisma یا deployment انجام نشد.
+- اقدام بعدی باید فقط از مسیر مجاز و پس از تعیین مجوز read-only مناسب برای خواندن Object Lock یا دریافت تأیید مستقل تنظیمات آن باشد. برای lifecycle، باید جداگانه روشن شود آیا retention موردنیاز Preview باید تحت prefix `preview/paired/` اعمال شود؛ هیچ Rule یا مدت نگهداری بدون بررسی و تأیید مالک تغییر نکند.
+- وضعیت نهایی شواهد: Versioning = **VERIFIED ENABLED**؛ Lifecycle = **VERIFIED, but does not cover preview/paired/**؛ Object Lock = **UNVERIFIED (AccessDenied / not entitled)**؛ وجود و metadata اشیای بکاپ در این اجرای audit = **NOT CHECKED**.
