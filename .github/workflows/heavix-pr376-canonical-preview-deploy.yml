@@ -153,7 +153,7 @@ jobs:
           echo "PASS: backup-only B2 upload, read-back checksum and disposable restore evidence verified."
 
       - name: Checkout exact PR #376 head
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.verify-pr.outputs.head_sha }}
 
