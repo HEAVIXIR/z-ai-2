@@ -106,7 +106,7 @@ describe("Paired Preview migration governance", () => {
     expect(backup).toContain("age -r");
     expect(backup).toContain("sha256sum -c ENCRYPTED_SHA256SUMS");
     expect(backup).toContain("pg_restore --exit-on-error");
-    expect(backup).toContain("actions/upload-artifact@v4");
+    expect(backup).toContain("actions/upload-artifact@v7");
     expect(backup).toContain("heavix-preview-paired-backup-evidence");
   });
 
