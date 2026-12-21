@@ -3435,11 +3435,11 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 #### 16.42.4 — Prisma: وضعیت واقعی و مرز Production
 
 - ممیزی read-only متصل به Prisma در 2026-12-21 فهرست ۵ پروژه و ۴ دیتابیس را نشان داد:
-  - پروژهٔ مستقل `heavix-production` و دیتابیس `heavix-production` با شاخهٔ `main) و نقش Production.
+  - پروژهٔ مستقل `heavix-production` و دیتابیس `heavix-production` با شاخهٔ `main` و نقش Production.
   - پروژه‌های Preview جداگانه برای App، Store و Listing؛ هرکدام دیتابیس مختص خود را دارند.
   - پروژهٔ `heavix-web-preview` در فهرست پروژه‌ها وجود دارد، اما در فهرست دیتابیس‌های فعلی دیتابیس مستقلی برای آن دیده نشد.
-- در هر چهار دیتابیس، فهرست automated backups خالی است؛ PITR برابر ۱۲ ساعت و `backupRetentionDays=0) گزارش شد. این نتیجه با plan فعلی Free و مستند رسمی Prisma سازگار است.
-- introspection دیتابیس `heavix-production` با خطای `Prisma Postgres schema was not found) خاتمه یافت. بنابراین وجود منبع Production به‌تنهایی اثبات نمی‌کند که schema برنامه روی آن مستقر است یا Worker/اپلیکیشن به آن متصل است.
+- در هر چهار دیتابیس، فهرست automated backups خالی است؛ PITR برابر ۱۲ ساعت و `backupRetentionDays=0` گزارش شد. این نتیجه با plan فعلی Free و مستند رسمی Prisma سازگار است.
+- introspection دیتابیس `heavix-production` با خطای `Prisma Postgres schema was not found` خاتمه یافت. بنابراین وجود منبع Production به‌تنهایی اثبات نمی‌کند که schema برنامه روی آن مستقر است یا Worker/اپلیکیشن به آن متصل است.
 - در پروژه‌های نام‌گذاری‌شدهٔ Preview نیز شاخهٔ `main` با role داخلی `production` دیده می‌شود. این role در محدودهٔ همان پروژه است و نباید با دیتابیس Production نهایی HEAVIX اشتباه گرفته شود.
 - اقدام لازم: inventory فقط‌خواندنی اتصال‌های مصرف‌شده، متغیرهای resolved بدون افشای value، شناسهٔ cluster/database، branch binding و schema fingerprint برای هر runtime. هیچ connection string حذف/rotate/revoke نشود تا mapping کامل شود.
 - معماری هدف: دیتابیس App Production و Store Production مستقل از App Preview و Store Preview؛ connectionهای مجزا و کم‌دسترسی؛ migration فقط از مسیر release کنترل‌شده؛ backup قبل از migration؛ عدم استفاده از دادهٔ Preview در Production؛ و جداسازی secrets بر اساس محیط.
@@ -3448,11 +3448,11 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 #### 16.42.5 — وضعیت CI و PR #340 روی head فعلی
 
 - Head بررسی‌شده: `77118610dcef40d9cf899cd43fd2d7f483d976ed`.
-- CI push run `50820955682) و CI pull_request run `50820970776) با conclusion برابر SUCCESS هستند؛ jobهای substantive در run مربوط به PR موفق شدند، اما دو job مجزای Preview read-only paired migration diagnostics و Legacy inventory در Push CI به‌صورت SKIPPED باقی ماندند.
-- OpenNext real-route smoke run `50820970849) موفق است، اما بدون DB credentials اجرا می‌شود و جایگزین Preview acceptance نیست.
-- B2 Archive run `50820970790) فقط static YAML/Bash و cryptographic/checksum tests را با موفقیت گذراند؛ دو job محافظت‌شدهٔ identity/archive به‌دلیل `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false) SKIPPED ماندند. این Run بکاپ/آرشیو واقعی جدیدی تولید نکرد.
-- Legacy archive provenance inventory run `50820971157) موفق شد؛ موفقیت inventory به‌معنای رفع یا پذیرش mismatchها و unmapped paths نیست و disposition آن‌ها همچنان لازم است.
-- PR #340 در بررسی مجدد OPEN / DRAFT / NOT MERGED و `mergeable=true) بود؛ head همان SHA بالاست و 1,257 فایل تغییر یافته دارد. review مستقل APPROVED روی head فعلی ثبت نشده است.
+- CI push run `50820955682` و CI pull_request run `50820970776` با conclusion برابر SUCCESS هستند؛ jobهای substantive در run مربوط به PR موفق شدند، اما دو job مجزای Preview read-only paired migration diagnostics و Legacy inventory در Push CI به‌صورت SKIPPED باقی ماندند.
+- OpenNext real-route smoke run `50820970849` موفق است، اما بدون DB credentials اجرا می‌شود و جایگزین Preview acceptance نیست.
+- B2 Archive run `50820970790` فقط static YAML/Bash و cryptographic/checksum tests را با موفقیت گذراند؛ دو job محافظت‌شدهٔ identity/archive به‌دلیل `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false` SKIPPED ماندند. این Run بکاپ/آرشیو واقعی جدیدی تولید نکرد.
+- Legacy archive provenance inventory run `50820971157` موفق شد؛ موفقیت inventory به‌معنای رفع یا پذیرش mismatchها و unmapped paths نیست و disposition آن‌ها همچنان لازم است.
+- PR #340 در بررسی مجدد OPEN / DRAFT / NOT MERGED و `mergeable=true` بود؛ head همان SHA بالاست و 1,257 فایل تغییر یافته دارد. review مستقل APPROVED روی head فعلی ثبت نشده است.
 - با وجود سبزشدن CI و OpenNext، نبود Preview deployment/critical journey acceptance روی SHA فعلی، نبود paired migration diagnostics تازه، blocker credential کم‌دسترسی برای archive، inventory disposition و review مستقل، ادغام #340 را فعلاً نامناسب می‌کند.
 - #340 پس از عبور از gateهای OPS-001 و review مستقل، مسیر دائمی توسعه باقی می‌ماند؛ توسعه روی Integration ادامه می‌یابد و هر release پذیرفته‌شده با PR/فرآیند کنترل‌شده به Main منتقل می‌شود. این بند مجوز ادغام یا انتشار خودکار نیست.
 - Main، Production، Prisma، B2، Cloudflare و secrets در این ممیزی تغییر نکردند.
