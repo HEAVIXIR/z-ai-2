@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.11
+- نسخه: 3.12
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (ثبت جزئیات دو عملیات SALE و paired backup/restore، دریافت artifact و تطبیق SHA-256، رفع ابهام مهلت Artifact، CI موفق روی head دقیق 0e416cb5، مقایسهٔ مرحله‌ای App/Store، ممیزی دسترسی DB و ارتقای Actionهای CI/Preview به Node 24)
+- آخرین بازنگری اجرایی: 2026-12-21 (ثبت artifact و retention، بررسی read-only Preview، CI دقیق، و اصلاح برنامهٔ Backup براساس محدودیت رسمی Prisma Postgres در Custom Roles)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -2726,7 +2726,7 @@ This independently confirms the migration-stage boundary: the first three pendin
 - No merge, deployment, workflow dispatch, live Preview export, B2 transfer/read-back, offline restore, protected secret mutation, database write, migration, seed, Store DB, or Production operation occurred in this update. Keep `HEAVIX_BACKUP_EXECUTION_ENABLED=false`; R2 remains out of scope and Backblaze B2 remains the only archive target.
 
 
-## 16.21 — ثبت اجرای پیگیری‌ها و تثبیت مرجع یگانه — 2026-12-21 (نسخهٔ 3.10)
+## 16.21 — ثبت اجرای پیگیری‌ها و تثبیت مرجع یگانه — 2026-12-21 (نسخهٔ 3.12)
 
 این بخش، آخرین وضعیت اجرایی را جایگزین برداشت‌های قدیمی‌تر می‌کند. در صورت تعارض با بخش‌های تاریخی، این بخش و آخرین شواهد SHA/run ملاک‌اند.
 
@@ -2819,7 +2819,7 @@ This independently confirms the migration-stage boundary: the first three pendin
 1. ZIP مدرک با SHA-256 برابر 4466a87b169c0fc5e17ec92f9ffb73fb570d8fc44e895e633d834a4895eb2203 از GitHub دریافت و در این گفت‌وگو بازبینی شد؛ مالک هنوز باید آن را در آرشیو مصوب B2/آفلاین نگهداری کند و hash را پس از ذخیرهٔ نهایی دوباره محاسبه کند. مهلت 24 دسامبر فقط کپی موقت GitHub Actions Artifact را حذف می‌کند.
 2. CI دقیق head مستندسازی `0e416cb5e322b7c30c0756ba1c8d729a583dd52f` با run `50790201910` موفق شده است؛ در تغییرات بعدی نیز CI باید روی SHA دقیق همان تغییر بررسی شود. skippedها همچنان PASS نیستند.
 3. دسترسی عمومی Preview در هر دو URL تأیید شده است؛ برای بستن کامل دروازهٔ runtime، مسیرهای API، احراز هویت، اتصال DB و عملیات نوشتن باید با آزمون‌های کنترل‌شدهٔ مجاز بررسی شوند. اجرای workflow محافظت‌شده همچنان نیازمند مسیر dispatch و reviewer محیط است.
-4. طراحی DB-role اختصاصی و replay guard را مستقل بازبینی کند؛ سپس فقط با مجوز جداگانه، تغییر Role/connection string/Secret را انجام دهد.
+4. با توجه به عدم پشتیبانی Prisma Postgres از Custom Roles، ساخت DB-role read-only در همین Provider متوقف است؛ محدودیت را با کنترل‌های application-layer و جداسازی replay guard بررسی کند. هر تغییر Provider یا connection string/Secret نیازمند تصمیم و مجوز جداگانه است.
 5. PR #340 تا عبور از دروازه‌های CI، schema، Preview runtime، امنیت و review مستقل DRAFT باقی بماند.
 6. هیچ Main/Production، R2، migration یا seed در این مراحل مجاز نیست مگر با مجوز مستقل مالک.
 
@@ -2839,3 +2839,28 @@ This independently confirms the migration-stage boundary: the first three pendin
 - CI روی head 0e416cb5e322b7c30c0756ba1c8d729a583dd52f با run 50790201910 موفق شد: هفت job اصلی PASS و دو job تشخیصی SKIPPED.
 - commit مستندسازی بعدی ae28ad72eae4ce158b4e4fb302aea2cea2d0d434 فقط همین سند را تغییر داد و هیچ کد یا workflow اجرایی را عوض نکرد. برای آن commit، runهای CI مربوط به push و PR با concurrency لغو شدند؛ یک run مستقل Backblaze B2 Archive فقط اعتبارسنجی YAML را PASS کرد و دو مرحلهٔ آرشیو/backup را SKIPPED گذاشت. این وضعیت نباید به‌عنوان اجرای موفق کامل CI یا آرشیو B2 تعبیر شود.
 - CI کامل قبلی روی SHA 0e416cb5 همچنان آخرین CI کامل موفق برای کد و workflow است؛ برای هر تغییر کد/Workflow بعدی CI کامل روی SHA دقیق همان تغییر لازم است.
+
+
+## 16.22 — بازبینی محدودیت واقعی least-privilege در Prisma Postgres — 2026-12-21 (نسخهٔ 3.12)
+
+### 16.22.1 — محدودیت قطعی Provider
+
+- مستند رسمی Prisma Postgres صریحاً اعلام می‌کند Custom PostgreSQL roles پشتیبانی نمی‌شوند؛ اجرای `CREATE ROLE` با خطای `restricted superuser cannot create roles` شکست می‌خورد. همهٔ connection credentialها برای یک دیتابیس همان USER و سطح دسترسی کامل را دارند؛ امکان ساخت credential فقط‌خواندنی یا محدود به جدول/Schema/Role وجود ندارد. منابع: [Prisma Postgres FAQ — custom roles](https://www.prisma.io/docs/postgres/faq#can-i-create-my-own-database-roles) و [Connecting to Prisma Postgres — access and permissions](https://www.prisma.io/docs/postgres/database/connecting-to-your-database#access-and-permissions).
+- فهرست read-only workspace نشان داد پروژه‌های `heavix-app-preview` و `heavix-store-preview` هر دو در منطقهٔ Frankfurt و وضعیت ready هستند. در App Preview چند connection نام‌گذاری‌شده از جمله `heavix-preview-worker`، `heavix-preview-app-worker` و `heavix-preview-direct-cli-backup` وجود دارد؛ در Store Preview نیز connectionهای Worker و recovery موجودند. فقط metadata نام/شناسه/زمان ایجاد خوانده شد؛ هیچ connection string یا Secret دریافت، ایجاد، حذف یا تغییر داده نشد.
+- بنابراین پیشنهاد قبلی برای ساخت Role واقعی read-only در همان Prisma Postgres قابل اجرا نیست و نباید `CREATE ROLE` یا GRANT/REVOKE برای ایجاد چنین نقشی روی این Provider امتحان شود. فایل `scripts/rbac-create-readonly-role.sql` فقط fixture محلی CI است و به‌هیچ‌وجه گواه امکان Role سفارشی در Prisma Postgres نیست.
+- ساخت connection string نام‌گذاری‌شدهٔ جداگانه فقط چرخش/ابطال مستقل credential را تسهیل می‌کند؛ سطح مجوز آن را کاهش نمی‌دهد و نباید با least-privilege اشتباه گرفته شود.
+
+### 16.22.2 — ممیزی مسیرهای Backup فعلی
+
+- Workflow جفتی `prisma-preview-backup-to-b2.yml` پیش از dump، TLS، `pg_control_system()` و شناسهٔ واقعی system identifier را با مقدار مورد انتظار بررسی می‌کند؛ همچنین `transaction_read_only` و `default_transaction_read_only` را می‌سنجد و `pg_dump` را با `PGOPTIONS=-c default_transaction_read_only=on` و `--serializable-deferrable` اجرا می‌کند. خود workflow صریحاً اعلام می‌کند credentialهای Prisma Postgres full-access هستند؛ این کنترل‌ها read-only session و رفتار ثابت job را اثبات می‌کنند، نه DB-role least-privilege.
+- مسیر App logical export در `src/app/api/internal/backup/app-preview-export/route.ts` از `db` مشترک برنامه استفاده می‌کند. `findMany`-only facade و transaction read-only محدودیت‌های application-layer هستند؛ replay guard در `src/lib/backup/app-preview-backup-replay-guard.ts` با INSERT محدود در `AuditLog` claim می‌سازد. در نتیجه credential زیربنایی همچنان full-access است.
+- در همان route، `system_identifier` از protected Worker environment pin خوانده و در پاسخ بازتاب داده می‌شود؛ خود route آن را از `pg_control_system()` دیتابیس استخراج نمی‌کند. مقایسهٔ همان header با همان protected pin در workflow، به‌تنهایی اثبات مستقل cluster identity نیست. قبل از فعال‌سازی این مسیر باید system identifier با منبع مستقل واقعی، مثلاً preflight مستقیم runner با query مجاز `pg_control_system()` یا metadata معتبر Provider، تطبیق داده شود.
+- هر دو فلگ `HEAVIX_BACKUP_EXECUTION_ENABLED` و `HEAVIX_APP_PREVIEW_EXPORT_ENABLED` باید تا پایان بازبینی و تست‌ها fail-closed باقی بمانند؛ هیچ enablement، Secret یا binding در این بررسی انجام نشده است.
+
+### 16.22.3 — تصمیم و مسیر جایگزین منطبق با معماری فعلی
+
+- Prisma Postgres طبق معماری مصوب حفظ می‌شود؛ بنابراین در این Provider ادعای DB-level least-privilege ممنوع است. کنترل‌های جبرانی قابل اتکا عبارت‌اند از OIDC محدود به repository/workflow/ref/environment و SHA دقیق، fail-closed flags، allowlist ثابت مدل/فیلد، facade فقط‌خواندنی، transaction read-only، TLS، session ثابت و dump دستوری ثابت، رمزگذاری Age پیش از خروج از runner و نگهداری B2.
+- اگر connection نام‌گذاری‌شدهٔ مجزا برای Backup لازم شود، فقط برای rotation/revocation مستقل استفاده و در سند «full-access» برچسب‌گذاری شود؛ این کار به‌تنهایی مجوز جدید یا کاهش سطح دسترسی نیست.
+- replay guard همچنان یک write path است و باید از export read path جدا و از نظر سطح اثر محدود شود؛ تا زمانی که جداسازی معتبر و تست منفی آن بازبینی نشده، endpoint فعال نشود. هیچ نقش SECURITY DEFINER یا role سفارشی را نمی‌توان بر فرض پشتیبانی Prisma Postgres طراحی/اجرا کرد.
+- اگر الزام غیرقابل‌چشم‌پوشی مالک DB-level least-privilege باشد، تنها مسیر فنی تغییر به PostgreSQL provider پشتیبان custom roles است؛ این کار تغییر معماری است، با الزام فعلی Prisma Postgres تعارض دارد و کاملاً خارج از اختیار این اجراست مگر با تصمیم صریح و جداگانهٔ مالک. اکنون هیچ تغییر Provider پیشنهاد یا اعمال نمی‌شود.
+- اقدام بعدی: (1) حفظ fail-closed؛ (2) بازبینی تست‌های منفی application-layer برای جلوگیری از هر متد غیرخواندنی و هر query خارج از manifest؛ (3) اصلاح/اثبات مستقل system-identifier در مسیر App logical export؛ (4) طراحی جداسازی replay guard بدون ادعای Role سفارشی؛ (5) اجرای Preview health فقط از مسیر workflow محافظت‌شده و reviewer مجاز. Main/Production، migration، seed، Worker flag و Secret همچنان خارج از دامنه‌اند.
