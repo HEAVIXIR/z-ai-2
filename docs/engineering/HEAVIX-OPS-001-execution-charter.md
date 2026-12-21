@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.18
+- نسخه: 3.19
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (ثبت head نهایی سند 3.17 و وضعیت CIهای دقیق همان head)
+- آخرین بازنگری اجرایی: 2026-12-21 (ثبت موفقیت بکاپ جفت‌شده Preview در اجرای 50802166047 و تکمیل CIهای head جاری)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -3062,3 +3062,49 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 - These run conclusions are not final; do not mark v3.17 head green until all required jobs complete.
 - The most recent attempt to launch a fresh paired Preview backup through browser automation was blocked before execution because the automation wallet balance was `$0.00`; no workflow dispatch was submitted. The latest proven paired B2 backup remains run `50782909682`. The owner may dispatch the same workflow manually with PREVIEW_ONLY, BACKUP_PREVIEW_ONLY and all seed/migration options set to SKIP.
 - Prisma App and Store Preview PITR remains 12 hours with no automated backup objects listed and `backupRetentionDays=0`. Keep the successful B2 paired backup path; do not change provider, credentials, Worker bindings, Main or Production.
+
+
+### 16.28 — اجرای موفق بکاپ جفت‌شده Preview و ادامه کنترل‌های نگهداشت — 2026-12-21 (version 3.19)
+
+#### 16.28.1 — اجرای دستی مالک و نتیجه قطعی
+
+- مالک اجرای workflow شماره `50802166047` را روی شاخه canonical Integration و commit دقیق `40bc9f6c2cd6adb2177d03c46ae70dde52a51e93` انجام داد.
+- Workflow: `HEAVIX Preview paired encrypted B2 backup`; event برابر `workflow_dispatch`؛ وضعیت نهایی `completed / success`.
+- Job یگانه `paired-backup` با شناسه `156778773093` موفق شد.
+- کنترل شاخه، commit و تأیید صریح Preview موفق بود؛ age v1.4.0 نصب شد؛ بررسی مقادیر محیط محافظت‌شده و هویت هر دو دیتابیس Preview، TLS و read-only session mode موفق بود. یادآوری: credentialهای Prisma همچنان از نظر ارائه‌دهنده full-access هستند؛ session mode یک کنترل عملیاتی است و least privilege در سطح نقش دیتابیس محسوب نمی‌شود.
+- dump هر دو دیتابیس تولید و رمزنگاری شد؛ اشیای رمز‌شده به Backblaze B2 ارسال و read-back شدند؛ بررسی checksum انجام شد؛ رمزگشایی و checksum محتوای plaintext و restore آزمایشی روی PostgreSQL 17 موفق بود.
+- نتیجه restore: App/Main Preview برابر 130 جدول و Store Preview برابر 36 جدول.
+- RBAC seed، global brand seed و model-name migration همگی `SKIPPED` بودند. هیچ migration یا seed در این اجرا انجام نشد.
+- Prefix ثبت‌شده برای این اجرا: `preview/paired/2026/12/21/40bc9f6c2cd6adb2177d03c46ae70dde52a51e93/50802166047-1`.
+- Artifact شواهد GitHub Actions:
+  - ID: `17438580603`
+  - نام: `heavix-preview-paired-backup-evidence`
+  - اندازه: 480 bytes
+  - SHA-256 digest: `f23d27ffe32332c4610965470ba0599d5370f3e906f1cc1146eb5976216db362`
+  - انقضا: `2026-12-24T12:38:57Z`
+  - این artifact صرفاً evidence metadata است، نه فایل dump رمز‌شده. انقضای artifact بر وجود اشیای مستقل B2 اثر ندارد.
+- اجرای موفق و جزئیات: https://github.com/HEAVIXIR/z-ai-2/actions/runs/50802166047
+
+#### 16.28.2 — وضعیت CI روی head دقیق Integration
+
+تمام اجراهای زیر روی commit `40bc9f6c2cd6adb2177d03c46ae70dde52a51e93` تکمیل و موفق شدند:
+- Push CI: `50800796648` — SUCCESS.
+- PR CI: `50800807150` — SUCCESS.
+- Backblaze B2 Archive: `50800807228` — SUCCESS در اعتبارسنجی workflow؛ با این حال database-identity gate و archive job همچنان SKIPPED بودند و این اجرا هیچ آرشیو زنده‌ای ایجاد نکرد.
+- OpenNext runtime integration proof: `50800807090` — SUCCESS.
+- Legacy archive provenance inventory: `50800807193` — SUCCESS؛ inventory فقط خواندنی است.
+- این نتایج، موفقیت CI روی head جاری را ثابت می‌کنند؛ اما skipped بودن تشخیص‌های Preview و آرشیو زنده را نباید به‌عنوان اجرای موفق آن عملیات‌ها تفسیر کرد.
+
+#### 16.28.3 — محدودیت ابزار و قاعده استفاده از ابزارهای رایگان
+
+- مالک تصریح کرده است که هیچ قابلیت، سرویس یا ابزار پولی در پروژه مجاز نیست. بنابراین TinyFish و هر نوع شارژ/خرید برای آن از مسیر اجرا حذف می‌شوند و نباید مجدداً پیشنهاد یا استفاده شوند.
+- اجرای `50802166047` به‌صورت دستی توسط مالک انجام شد و نشان داد که برای dispatch این workflow نیازی به ابزار مرورگر پولی نیست. از این پس از اتصال GitHub و ابزارهای رایگان/فعال موجود استفاده شود؛ هر اقدام نیازمند دسترسی حسابی که ابزار موجود ندارد، به‌عنوان blocker شفاف گزارش شود و دور زدن کنترل‌ها مجاز نیست.
+
+#### 16.28.4 — گام بعدی و کنترل‌های باقی‌مانده
+
+1. **تأیید ماندگاری B2:** وجود prefix بالا و تنظیمات lifecycle/versioning/Object Lock باید از پنل یا API رسمی Backblaze B2 به‌صورت مستقل بررسی و ثبت شود. اتصال Backblaze در ابزارهای فعال این اجرا موجود نبود؛ بنابراین این کنترل هنوز تأیید نشده است. موفقیت upload/read-back فقط وجود و صحت اشیاء در لحظه اجرا را ثابت می‌کند، نه مدت نگهداری یا Object Lock.
+2. **آرشیو عملیاتی GitHub:** طراحی/اجرای آرشیو جداگانه metadata، PR، Issue، review، run، log و artifactها با رمزنگاری Age و B2، بدون credentials، JWT، private keys یا secrets؛ workflow فعلی `b2-archive.yml` تا رفع blocker صریح Prisma full-access و عبور از identity gates fail-closed باقی بماند.
+3. **Prisma:** هر دو Preview همچنان PITR دوازده‌ساعته و بدون automated backup object فهرست‌شده دارند؛ backup جفت‌شده B2 اکنون دوباره با موفقیت ثابت شد. mapping اتصال‌ها به مصرف‌کنندگان پیش از هر credential replacement/revocation ادامه یابد؛ هیچ secret یا connection در این مرحله تغییر نکند.
+4. **App logical export:** تا زمان ارائه منبع مستقل و معتبر برای System Identifier، endpoint همچنان disabled/fail-closed باقی بماند.
+5. **PRها:** PR #340 همچنان OPEN / DRAFT / NOT MERGED و PR #745 همچنان OPEN / non-Draft / NOT MERGED. review فعال CHANGES_REQUESTED روی #340 مانع انتشار است؛ review تازه مستقل پس از تکمیل evidence لازم است.
+6. هیچ تغییری در Main، Production، R2، Prisma credentials، Worker secrets/bindings، deployment، migration یا seed مجاز نشده است.
