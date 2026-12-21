@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.19
+- نسخه: 3.20
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (ثبت موفقیت بکاپ جفت‌شده Preview در اجرای 50802166047 و تکمیل CIهای head جاری)
+- آخرین بازنگری اجرایی: 2026-12-21 (ثبت اجرای بکاپ 50802166047 و افزودن workflow ممیزی فقط‌خواندنی ماندگاری B2)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -3108,3 +3108,18 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 4. **App logical export:** تا زمان ارائه منبع مستقل و معتبر برای System Identifier، endpoint همچنان disabled/fail-closed باقی بماند.
 5. **PRها:** PR #340 همچنان OPEN / DRAFT / NOT MERGED و PR #745 همچنان OPEN / non-Draft / NOT MERGED. review فعال CHANGES_REQUESTED روی #340 مانع انتشار است؛ review تازه مستقل پس از تکمیل evidence لازم است.
 6. هیچ تغییری در Main، Production، R2، Prisma credentials، Worker secrets/bindings، deployment، migration یا seed مجاز نشده است.
+
+
+### 16.29 — آماده‌سازی ممیزی فقط‌خواندنی ماندگاری Backblaze B2 — 2026-12-21 (version 3.20)
+
+- به دلیل نبود اتصال Backblaze در ابزارهای فعال و ممنوعیت ابزارهای پولی، workflow مستقل و فقط‌خواندنی `.github/workflows/b2-retention-audit.yml` ایجاد شد.
+- Workflow فقط از روی شاخه canonical Integration با `workflow_dispatch` قابل اجراست؛ مجوز GitHub آن به `contents: read` محدود است و هیچ اتصال Prisma، credential دیتابیس، age identity یا secret دیگری جز چهار مقدار موجود B2 را دریافت نمی‌کند.
+- این workflow هیچ شیئی را ایجاد، حذف، overwrite یا تغییر نمی‌دهد. فقط bucket location، versioning، lifecycle configuration، Object Lock configuration، وجود چهار شیء رمز‌شده در prefix مشخص و فهرست نسخه‌ها/delete markerها را می‌خواند. خطای دسترسی/API به‌عنوان شکست گزارش می‌شود؛ نبود configuration به‌صورت صریح NOT_CONFIGURED چاپ می‌شود.
+- مسیر workflow: https://github.com/HEAVIXIR/z-ai-2/actions/workflows/b2-retention-audit.yml
+- تنظیمات dispatch برای بررسی بکاپ جدید:
+  - Branch: `integration/preview-readiness-workerd-2026-11-15`
+  - `backup_prefix`: `preview/paired/2026/12/21/40bc9f6c2cd6adb2177d03c46ae70dde52a51e93/50802166047-1`
+  - سایر ورودی‌ها وجود ندارند.
+- پیش‌نیاز: secretهای موجود `B2_S3_ENDPOINT`، `B2_BUCKET`، `B2_APPLICATION_KEY_ID` و `B2_APPLICATION_KEY` باید در همان محیطی که workflow backup از آن استفاده می‌کند قابل دسترسی باشند. workflow مقادیر را چاپ نمی‌کند. اگر کلید فعلی اجازه خواندن تنظیمات bucket را نداشته باشد، اجرا fail می‌شود و هیچ دسترسی جدیدی اعطا نمی‌شود.
+- تا پیش از اجرای موفق این ممیزی، lifecycle/versioning/Object Lock و ماندگاری بلندمدت B2 همچنان **UNVERIFIED** محسوب می‌شوند. اجرای موفق backup شماره `50802166047` فقط upload/read-back و restore را در لحظه اجرا ثابت می‌کند.
+- ایجاد این workflow هیچ تغییری در bucket، اشیای B2، Main، Production، Prisma، Worker، secrets یا deployments ایجاد نکرده است. TinyFish و هر ابزار پولی همچنان خارج از محدوده‌اند.
