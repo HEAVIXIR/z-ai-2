@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.30
+- نسخه: 3.31
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (ایجاد مستقل Store Production در Prisma، راستی‌آزمایی read-only خالی‌بودن schema، ثبت CI نهایی و وضعیت Gateهای PR #340)
+- آخرین بازنگری اجرایی: 2026-12-21 (ثبت نتیجهٔ Dispatch 50827611918، تفکیک دادهٔ آزمایشی از نقص محصول و برنامهٔ reconciliation تاریخچهٔ Migration)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -3505,3 +3505,41 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 - با وجود موفقیت CI اصلی و OpenNext، موارد زیر هنوز مانع ادغام‌اند: Preview acceptance روی SHA فعلی، paired read-only migration diagnostics تازه، disposition اختلاف‌های Legacy، least-privilege Prisma archive identity، review مستقل APPROVED و release review.
 - بنابراین PR #340 فعلاً باز و Draft می‌ماند. اختیار کلی مالک برای ادغام در زمان مناسب، الزام gateهای OPS-001 و تأیید مستقل release را حذف نمی‌کند. هیچ تغییری روی Main/Production انجام نشده است.
 
+
+
+### 16.45 — نتیجهٔ Dispatch تشخیصی Preview و تصمیم اصلاح‌شده — 2026-12-21 (version 3.31)
+
+#### 16.45.1 — شواهد قطعی Dispatch 50827611918
+
+- Workflow مستقل read-only با run [50827611918](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50827611918) و job `156866225157` با نتیجهٔ SUCCESS پایان یافت.
+- branch canonical Integration، وجود دو URL مجزای Preview، هویت دقیق App و Store Preview و اتصال TLS تأیید شد.
+- Migration ledger:
+  - App Preview: 16 موفق، صفر unfinished و صفر rolled back.
+  - Store Preview: سه موفق، صفر unfinished و صفر rolled back.
+- هیچ DDL، DML، Prisma migration، Seed، اتصال Production یا Deployment اجرا نشد.
+- App Preview شامل داده‌های آزمایشی است. شمارش Brand/Alias/Users/Listings/Categories و وضعیت نمونه‌های فعلی، صرفاً inventory داده است و نباید به‌عنوان نقص قابلیت محصول، مانع انتشار یا مجوز پاک‌سازی/Seed تعبیر شود. به‌ویژه 18 مورد normalized alias collision فقط یک مشاهدهٔ داده‌ای است؛ تا زمانی که تست رفتاری انتخاب برند آن را بازتولید نکند، هیچ تغییر در Brand/Alias یا منطق انتخاب برند مجاز/لازم نیست.
+- تعداد صفر ProductModel و وضعیت Category/Form نیز در این دیتابیس آزمایشی صرفاً snapshot محتواست؛ برای ارزیابی آن‌ها باید از تست‌های قراردادی/رفتاری و fixtureهای کنترل‌شده استفاده شود، نه از انتظار وجود محتوای واقعی در Preview.
+- بنا بر تصریح مالک، آگهی‌ها و درخواست‌های فعلی آزمایشی و فاقد ارزش اطلاعاتی‌اند؛ هیچ پاک‌سازی، بازنویسی، تولید محتوای مصنوعی جدید یا Seed برای واقعی جلوه‌دادن آن‌ها انجام نشود.
+
+#### 16.45.2 — وضعیت شش Migration ثبت‌نشده در App Preview
+
+- این شش نام در `_prisma_migrations` به‌عنوان successful ثبت نشده‌اند:
+  1. `20261207130000_sell7_dynamic_attributes_listing_link`
+  2. `20261208190000_monthly_listing_quotas_and_featured_expiry`
+  3. `20261210120000_add_listing_quota_runtime_schema`
+  4. `20261210193000_sell7_b2_upload_grants`
+  5. `20261212120000_add_homepage_layout_settings`
+  6. `20261212130000_add_private_auction_invitations`
+- DDL این شش فایل بازبینی شد. بعضی اجزای quota/featured در Preview موجودند و migration مورخ 2026-12-10 دارای `IF NOT EXISTS` و backfill/insert برای quota accounting است؛ بنابراین وجود بخشی از ستون‌ها/جدول‌ها به‌تنهایی اثبات نمی‌کند کل migration به‌طور کامل و با همان semantics اجرا شده است.
+- preflight فقط‌خواندنی نشان داد برخی اشیای مورد انتظار هنوز غایب‌اند؛ از جمله `SellIn7DaysUploadGrant`، `HomepageLayoutSettings` و `AuctionInvite`. بنابراین این شش مورد را نباید به‌عنوان «قبلاً حل‌شده و قابل صرف‌نظر» یا «قابل اجرای دسته‌جمعی» علامت زد. وضعیت درست فعلی: **ledger gap همراه با DDL drift جزئی/ترکیبی؛ نیازمند reconciliation کنترل‌شده**.
+- اقدام بعدی صرفاً در Preview: ساخت ماتریس دقیق برای هر migration شامل تمام ستون‌ها، نوع/nullability/default، index، constraint/FK، table و data effect؛ سپس مقایسهٔ موردبه‌مورد با DDL واقعی و ledger. برای quota migration باید رکوردهای فعلی و semantics مربوط به سهمیه حفظ شود. برای homepage singleton باید تصمیم مشخص دربارهٔ ایجاد رکورد پیش‌فرض ثبت شود. برای private auction و upload grant باید dependency و رفتار اپلیکیشن با migration متناظر تطبیق داده شود.
+- هیچ `prisma migrate resolve`، `migrate deploy`، SQL دستی، migration repair یا تغییر Ledger تا تکمیل ماتریس و تأیید مستقل انجام نشود. اگر objectها واقعاً از قبل با تعریف دقیق معادل موجود باشند، گزینهٔ اصلاح ledger فقط پس از اثبات برابری کامل و با طرح جداگانه بررسی می‌شود؛ در غیر این صورت migration اصلاحی/اجرای کنترل‌شده در Preview لازم خواهد بود.
+- Store Preview در این Dispatch سه migration موفق و بدون unfinished/rollback دارد؛ فعلاً مغایرت ledger در Store مشاهده نشد.
+
+#### 16.45.3 — اصلاح روش ارزیابی و اولویت اجرا
+
+1. هشدارهای ناشی از محتوای آزمایشی از release blockers جدا شوند. فقط تست رفتاری قابل تکرار، regression، schema mismatch یا خطای runtime می‌تواند نقص محصول ثبت کند.
+2. داده‌های فعلی Preview حفظ شوند؛ هیچ Seed/پاک‌سازی/بازنویسی برای پرکردن Brand، ProductModel، Category، Form، Listing یا Request اجرا نشود.
+3. تمرکز بعدی بر reconciliation شش migration، صحت Prisma schemaها، CI، Preview runtime و مسیر Backup/Restore باشد.
+4. README مهاجرت‌ها تا زمان تهیهٔ inventory قطعی تمام 22 directory فعال، با شمارش یا فهرست ناقص اصلاح نشود؛ عدد 12 فعلی در README با inventory قبلی 22 directory سازگار نیست و باید در همان تغییر مستنداتی با فهرست کامل تصحیح شود.
+5. این Dispatch به‌تنهایی gateهای Preview acceptance، Cloudflare build/deployment، legacy inventory disposition، کم‌دسترسی‌سازی credentialهای archive، review مستقل و release approval برای PR #340 را نمی‌بندد.
