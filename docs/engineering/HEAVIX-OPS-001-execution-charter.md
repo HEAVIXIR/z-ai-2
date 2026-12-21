@@ -1,7 +1,7 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.31
+- نسخه: 3.32
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
 - آخرین بازنگری اجرایی: 2026-12-21 (ثبت نتیجهٔ Dispatch 50827611918، تفکیک دادهٔ آزمایشی از نقص محصول و برنامهٔ reconciliation تاریخچهٔ Migration)
 - مخزن: HEAVIXIR/z-ai-2
@@ -3543,3 +3543,55 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 3. تمرکز بعدی بر reconciliation شش migration، صحت Prisma schemaها، CI، Preview runtime و مسیر Backup/Restore باشد.
 4. README مهاجرت‌ها تا زمان تهیهٔ inventory قطعی تمام 22 directory فعال، با شمارش یا فهرست ناقص اصلاح نشود؛ عدد 12 فعلی در README با inventory قبلی 22 directory سازگار نیست و باید در همان تغییر مستنداتی با فهرست کامل تصحیح شود.
 5. این Dispatch به‌تنهایی gateهای Preview acceptance، Cloudflare build/deployment، legacy inventory disposition، کم‌دسترسی‌سازی credentialهای archive، review مستقل و release approval برای PR #340 را نمی‌بندد.
+
+
+
+### 16.46 — تثبیت نتایج CI، ماتریس اولیهٔ شش Migration و حفاظت از حساب مدیر — 2026-12-21 (version 3.32)
+
+#### 16.46.1 — نتایج نهایی workflowها روی commit 7fa5389852f5cb1d1d5dd9605678c83684726fe3
+
+- PR CI run [50828646214](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50828646214): jobهای `docker-build-proof`, `Workerd runtime smoke (no database)`, `Cloudflare compatibility (report-only)`, `tls-proof`, `audit-transaction`, `verify` و `phase-tests` همگی SUCCESS.
+- OpenNext real-route smoke run [50828646180](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50828646180): SUCCESS.
+- Push CI run [50828636412](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50828636412): تمام jobهای substantive موفق.
+- PR B2 Archive run [50828646396](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50828646396): فقط static YAML/Bash validation موفق؛ identity/archive jobs به‌علت `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false` SKIPPED. هیچ archive/pg_dump اجرا نشد.
+- PR Legacy provenance run [50828646428](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50828646428): read-only inventory موفق؛ این نتیجه disposition اختلاف‌های legacy را اثبات نمی‌کند.
+- در PR CI، دو job `Legacy archive inventory` و `Preview read-only paired migration diagnostics` SKIPPED هستند. بنابراین این موارد PASS نیستند و Dispatch تشخیصی تازهٔ Preview هنوز لازم است.
+- این CIها بدون DB credentials برای smoke اجرا شده‌اند؛ جایگزین Cloudflare Preview واقعی، تست مسیرهای دیتابیس‌دار یا مهاجرت نیستند.
+
+#### 16.46.2 — وضعیت همسانی Git
+
+- مقایسهٔ `main` با شاخهٔ canonical Integration نشان داد Integration صفر commit عقب‌تر از Main است (`behind_by=0)); مبنای مشترک `6defbf3beaadce2fce89148a3c97b31dbe554c0a` است.
+- Integration جلوتر از Main است و تغییرات توسعه‌ای آن نباید با force-push، reset یا بازنویسی تاریخچه حذف شوند.
+- صفر بودن behind فقط همسانی ancestry را ثابت می‌کند؛ برابری محتوا، صحت همهٔ فایل‌ها یا آمادگی انتشار را ثابت نمی‌کند. PR #340 باید همچنان با diff و review کامل و gateهای OPS-001 ارزیابی شود.
+
+#### 16.46.3 — ماتریس ایستای اولیهٔ شش Migration ثبت‌نشده
+
+این جدول از SQL migrationهای Integration بازخوانی‌شده استخراج شده است؛ هنوز مقایسهٔ کامل هر ستون/index/constraint با دیتابیس واقعی Preview نیست و مجوز اجرا یا ثبت resolve محسوب نمی‌شود.
+
+| Migration | اشیای مورد انتظار در SQL | اثر داده‌ای | خطر/شرط reconciliation |
+|---|---|---|---|
+| `20261207130000_sell7_dynamic_attributes_listing_link` | `SellIn7DaysApplication.attributeValues JSONB NULL`, `listingId TEXT NULL`, index و FK به Listing با SET NULL/CASCADE | ندارد | ستون‌ها، نوع دقیق، index و FK جداگانه بررسی شوند. |
+| `20261208190000_monthly_listing_quotas_and_featured_expiry` | `SubscriptionPlan.monthlyOrdinaryListings INTEGER NOT NULL DEFAULT 0`; `Listing.featuredUntil TIMESTAMP(3) NULL`, `featuredSource TEXT NOT NULL DEFAULT 'NONE'`; جدول ListingQuotaUsage و دو index | به‌روزرسانی مقادیر quota برای BASIC/PRO/PREMIUM و featuredCredits؛ مقادیر سایر طرح‌ها حفظ می‌شوند | مقادیر فعلی تمام SubscriptionPlanها و ردیف‌های quota باید قبل/بعد حفظ و مقایسه شوند؛ اجرای دوبارهٔ UPDATEها مجاز نیست. |
+| `20261210120000_add_listing_quota_runtime_schema` | همان ستون‌ها و جدول/indexهای quota با IF NOT EXISTS | تغییر featuredSource برای featuredهای قدیمی به ADMIN؛ درج رکورد ORDINARY برای آگهی‌های عادی ماه جاری فاقد usage | DDLهای IF NOT EXISTS فقط ساختار را پوشش می‌دهند؛ backfill ممکن است اثر تکراری/ناهمسان داشته باشد. شمارش و محتوای usage باید دقیقاً مقایسه شود. |
+| `20261210193000_sell7_b2_upload_grants` | `mediaAssetIds JSONB NULL`; جدول SellIn7DaysUploadGrant، PK، دو unique index، یک index و FK به SellIn7DaysApplication | ندارد | جدول/ستون/همهٔ indexها و FK باید کامل و با semantics دقیق بررسی شوند. |
+| `20261212120000_add_homepage_layout_settings` | جدول HomepageLayoutSettings با singleton CHECK و شش ستون DOUBLE PRECISION nullable | درج ردیف پیش‌فرض main با padding صفر و ON CONFLICT DO NOTHING | وجود جدول به‌تنهایی کافی نیست؛ CHECK، default، nullability و وضعیت singleton main بررسی شود؛ تنظیمات موجود overwrite نشوند. |
+| `20261212130000_add_private_auction_invitations` | پنج ستون جدید Auction، index visibility/status/endDate؛ جدول AuctionInvite، PK، unique/indexها و سه FK | defaultهای PUBLIC/false/PENDING برای ستون‌های جدید | وضعیت و دادهٔ Auction موجود حفظ شود؛ تمام FKها و on-delete actions بررسی شوند. |
+
+#### 16.46.4 — الزام حفاظت از حساب مالک/مدیر و ورود کاربران
+
+- حساب مدیر/ادمین موجود که مالک مشخص کرده باید در تمام تغییرات حفظ شود؛ هیچ migration، seed، پاک‌سازی یا اصلاح نقش/حساب نباید آن را حذف، غیرفعال، تکراری یا از دسترس خارج کند.
+- ایمیل تأییدشدهٔ مالک و شمارهٔ ثبت‌شدهٔ حساب، شناسه‌های حفاظتی برای acceptance هستند؛ مقادیر آن‌ها در سند عمومی Git ثبت نمی‌شوند.
+- مکانیزم ثبت‌نام و ارسال کد یک‌بارمصرف ایمیلی باید فعال بماند و در Preview به‌صورت end-to-end با دریافت کد و تکمیل ثبت‌نام آزموده شود.
+- پیامک و تأیید شمارهٔ موبایل در این مرحله قابلیت آینده است؛ فعال‌سازی provider، خرید اعتبار، secret یا سرویس پیامکی بدون تصمیم و مجوز جداگانه ممنوع است.
+- شش migration موضوع این ماتریس مستقیماً جدول User یا دادهٔ احراز هویت را تغییر نمی‌دهند؛ بااین‌حال این موضوع جایگزین بررسی کل diff برنامه، migrationهای دیگر و تست login/OTP نیست.
+- پیش از هر تغییر دیتابیس یا merge نهایی، باید snapshot/backup قابل‌بازیابی از وضعیت Preview موجود و آزمون صریح حفظ حساب مدیر، نقش admin و ایمیل OTP ثبت شود. برای Production نیز این gate جداگانه و با backup/restore مستقل لازم است.
+
+#### 16.46.5 — تصمیم اجرایی
+
+1. حفظ Main و عدم اجرای migration یا deployment روی Production.
+2. حفظ تاریخچهٔ Integration؛ صفر بودن behind ثبت شد، اما هیچ reset/force-push مجاز نیست.
+3. تکمیل diagnostic read-only روی Preview برای هر شش migration شامل تمام columns/types/nullability/defaults، indexes، PK/unique/check/FK/on-delete و شمارش/محتوای داده‌های quota و singleton.
+4. تکمیل least-privilege Prisma identity برای archive، سپس backup و restore rehearsal تازه پیش از هر تغییر schema.
+5. اجرای migration فقط یکی‌یکی در App Preview، از طریق gate موجود و با backup تازه، precondition و postcondition دقیق، پس از تکمیل reconciliation و تأیید مستقل.
+6. اجرای acceptance واقعی روی Cloudflare Preview برای ورود مدیر موجود، نقش admin، ارسال/دریافت email OTP و ثبت‌نام کاربر جدید؛ شماره پیامکی در این فاز خارج از دامنه است.
+7. PR #340 همچنان OPEN/DRAFT می‌ماند تا disposition کامل legacy، migration diagnostics، Preview acceptance، Cloudflare build/runtime proof و review مستقل APPROVED تکمیل شوند.
