@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.25
+- نسخه: 3.26
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (اصلاح رفتار ممیزی B2 در برابر AccessDenied مربوط به Object Lock)
+- آخرین بازنگری اجرایی: 2026-12-21 (رفع خطای نحوی پس از اجرای Dispatch ممیزی B2)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -3266,3 +3266,21 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
   `preview/paired/2026/12/21/40bc9f6c2cd6adb2177d03c46ae70dde52a51e93/50802166047-1`
 - نتیجهٔ مطلوب این اجرا، ثبت جداگانهٔ Object Lock به‌عنوان UNVERIFIED در صورت تداوم محدودیت مجوز، و تکمیل inventory چهار شیء رمز‌شده و نسخه‌های آن‌هاست. این اجرا همچنان فقط‌خواندنی است.
 - هیچ Dispatch جدیدی از طرف این تغییر ادعا نمی‌شود؛ تا مشاهدهٔ run تازه، اصلاح کد انجام‌شده ولی رفع عملی blocker و تکمیل inventory در انتظار اجرای مجدد است.
+
+
+### 16.35 — نتیجه Dispatch شماره 50816887425 و رفع خطای نحوی ممیزی — 2026-12-21 (version 3.26)
+
+- Dispatch [50816887425](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50816887425) روی شاخهٔ canonical Integration اجرا شد.
+- اعتبارسنجی شاخه، endpoint/bucket و prefix دقیق PASS شد؛ نصب AWS CLI/Python نیز موفق بود.
+- خواندن bucket config موفق بود: Location = `us-east-005`، Versioning = `Enabled` و Lifecycle فقط روی `heavix-archive/` اعمال می‌شود (30 روز expiration و noncurrent version پس از 1 روز؛ حذف marker منقضی نیز فعال است).
+- Object Lock با `AccessDenied: not entitled` مواجه شد. کد جدید به‌درستی این مورد را به‌عنوان `UNVERIFIED_ACCESS_DENIED` تشخیص داد و از توقف فوری در همان درخواست جلوگیری کرد.
+- با این حال، یک خطای نحوی در دستور چاپ وضعیت رخ داد: کوتیشن مسیر `object-lock-status.txt` بسته نشده بود. Job با exit code 2 متوقف شد و مرحلهٔ object inventory اجرا نشد. این خطا ناشی از patch قبلی workflow است و به ورودی کاربر یا تنظیمات B2 مربوط نیست.
+- اصلاح خط نحوی روی Integration ثبت شد:
+  - Commit: `b2863ef7f82c31256e1f8afb3141c5d3bf911847`
+  - Blob جدید workflow: `7f8eab0596ade84453d4d23865680700371df71e`
+  - اصلاح: `cat "$TMP/object-lock-status.txt" 2>/dev/null || true`
+- این patch فقط quoting اسکریپت را اصلاح می‌کند؛ هیچ Secret، permission، lifecycle، Object Lock، شیء یا نسخه‌ای در B2 تغییر نکرده است.
+- وضعیت فعلی: اصلاح syntax ثبت شده، اما اجرای مجدد برای اثبات ادامهٔ inventory لازم است. CI/Runtime برای commit جدید هنوز اثبات نشده است.
+- گام بعد: Dispatch مجدد همان workflow روی شاخهٔ canonical Integration با همان prefix دقیق:
+  `preview/paired/2026/12/21/40bc9f6c2cd6adb2177d03c46ae70dde52a51e93/50802166047-1`.
+- هیچ ادعایی دربارهٔ تکمیل inventory، وضعیت Object Lock یا retention برای `preview/paired/` تا اجرای موفق بعدی مطرح نمی‌شود.
