@@ -2726,7 +2726,7 @@ This independently confirms the migration-stage boundary: the first three pendin
 - No merge, deployment, workflow dispatch, live Preview export, B2 transfer/read-back, offline restore, protected secret mutation, database write, migration, seed, Store DB, or Production operation occurred in this update. Keep `HEAVIX_BACKUP_EXECUTION_ENABLED=false`; R2 remains out of scope and Backblaze B2 remains the only archive target.
 
 
-## 16.21 — ثبت اجرای پیگیری‌ها و تثبیت مرجع یگانه — 2026-12-21 (نسخهٔ 3.8)
+## 16.21 — ثبت اجرای پیگیری‌ها و تثبیت مرجع یگانه — 2026-12-21 (نسخهٔ 3.10)
 
 این بخش، آخرین وضعیت اجرایی را جایگزین برداشت‌های قدیمی‌تر می‌کند. در صورت تعارض با بخش‌های تاریخی، این بخش و آخرین شواهد SHA/run ملاک‌اند.
 
@@ -2738,9 +2738,9 @@ This independently confirms the migration-stage boundary: the first three pendin
 
 ### 16.21.2 — وضعیت شاخه و PRها
 
-- شاخهٔ canonical Integration ابتدا روی `5117f738c3da331ea845e599b0bd86ee95d0c340` قرار داشت؛ سپس commit `0860702eac50c2556fb321b6cfb2a92cf2a51c21` ارتقای workflowهای Preview و تجمیع سند را ثبت کرد؛ commit مستندسازی جزئیات دو عملیات `4df027232f97b334ddded570c65183933e7637fa` بود. head فعلی Integration و PR #340 برابر `4df027232f97b334ddded570c65183933e7637fa` است؛ این commit فقط سند OPS-001 را کامل‌تر کرد و تغییری در کد یا workflow نداد.
+- شاخهٔ canonical Integration ابتدا روی `5117f738c3da331ea845e599b0bd86ee95d0c340` قرار داشت؛ سپس commit `0860702eac50c2556fb321b6cfb2a92cf2a51c21` ارتقای workflowهای Preview و تجمیع سند را ثبت کرد؛ commit مستندسازی جزئیات دو عملیات `4df027232f97b334ddded570c65183933e7637fa` و commit هم‌ترازی وضعیت سند `0e416cb5e322b7c30c0756ba1c8d729a583dd52f` بودند. head فعلی Integration و PR #340 برابر `0e416cb5e322b7c30c0756ba1c8d729a583dd52f` است؛ commit اخیر فقط OPS-001 را به‌روز کرد و کد/Workflow اجرایی را تغییر نداد.
 - PR #755 با تأیید مستقل reviewer `dellk00k` فقط به Integration ادغام شده است؛ merge commit: `23080e32dd6b4959984896e0f97563f00491d2c7`. این تأیید مجوز Main/Production، فعال‌سازی Worker، تغییر Secret، اجرای backup زنده یا migration/seed نیست.
-- PR #340 همچنان OPEN و DRAFT است؛ base برابر Main با SHA `c5d66b5ddfde493c556224448f63ece2028692f1` و head همان Integration است. مقایسهٔ فعلی پس از commit مستندسازی `4df02723`: 2422 commit ahead و صفر behind. هیچ merge به Main انجام نشده و Main دست‌نخورده است.
+- PR #340 همچنان OPEN و DRAFT است؛ base برابر Main با SHA `c5d66b5ddfde493c556224448f63ece2028692f1` و head همان Integration است. مقایسهٔ فعلی پس از commit `0e416cb5`: 2423 commit ahead و صفر behind. هیچ merge به Main انجام نشده و Main دست‌نخورده است.
 - اجرای CI روی commit `5117f738c3da331ea845e599b0bd86ee95d0c340` با run `50786968897`، نتیجهٔ SUCCESS گرفت: هفت job اصلی PASS شدند؛ دو job تشخیصی `Preview read-only paired migration diagnostics` و `Legacy archive inventory`، SKIPPED ماندند و PASS محسوب نمی‌شوند.
 - اجرای CI روی head فعلی `0860702eac50c2556fb321b6cfb2a92cf2a51c21` با run `50788438267` نیز SUCCESS گرفت: هفت job اصلی PASS شدند، از جمله `verify` و `docker-build-proof`؛ همان دو job تشخیصی SKIPPED ماندند و PASS محسوب نمی‌شوند.
 
@@ -2809,9 +2809,9 @@ This independently confirms the migration-stage boundary: the first three pendin
 
 ### 16.21.7 — وضعیت واقعی Preview Worker
 
-- ممیزی Cloudflare فقط‌خواندنی Worker با نام `heavix-preview` را پیدا کرد. آخرین deployment ثبت‌شده: `2026-12-19T16:10:27Z`، deployment ID `6a4d24fe-7be5-4f85-b7aa-7c350e56afdc`، version ID `61cf13df-021f-4a23-bc76-001780753500` با rollout برابر 100%.
-- این داده اثبات وجود deployment است، نه اثبات سلامت endpoint یا رفتار زنده. HTTP health response در این مرحله تأیید نشده است.
-- workflow canonical Preview به‌صورت `workflow_dispatch` است و PR #340، SHA دقیق Integration، Main base و تأیید reviewer محیط محافظت‌شده را لازم دارد. اتصال GitHub در این نشست ابزار dispatch workflow را ارائه نمی‌کند؛ از browser automation پولی نیز استفاده نمی‌شود. بنابراین live Preview health/deploy verification فعلاً BLOCKED است.
+- ممیزی read-only از Cloudflare در `2026-12-21T11:42:05Z` وجود Worker با نام `heavix-preview` را تأیید کرد. deployment ID برابر `6a4d24fe-7be5-4f85-b7aa-7c350e56afdc`، version ID برابر `61cf13df-021f-4a23-bc76-001780753500` و rollout برابر 100% است؛ workers.dev فعال و Preview version URL برابر `https://61cf13df-heavix-preview.heavixir.workers.dev` گزارش شد. نمودار read-only Cloudflare bindingهای ASSETS، D1 cache، KV cache و self-reference Worker را نیز نشان داد.
+- این داده اثبات وجود و rollout deployment است، نه اثبات سلامت endpoint یا رفتار کامل برنامه. تلاش HTTP مستقیم برای `/` و `/api/health` از محیط این نشست به‌دلیل عدم دسترسی شبکه/DNS در ابزار اجرا نشد؛ این خطا هیچ دلالتی بر DOWN بودن Worker ندارد. پاسخ HTTP health هنوز تأیید نشده است.
+- workflow canonical Preview به‌صورت `workflow_dispatch` است و PR #340، SHA دقیق Integration، Main base و تأیید reviewer محیط محافظت‌شده را لازم دارد. ابزار متصل GitHub در این نشست امکان dispatch ندارد و مسیر browser automation پولی نیز استفاده نشد؛ بنابراین deploy/health verification عملیاتی همچنان BLOCKED است.
 - هیچ deploy، تغییر flag، secret، variable، route یا binding انجام نشده است. وضعیت fail-closed حفظ می‌شود.
 
 ### 16.21.8 — ترتیب ادامهٔ کار
