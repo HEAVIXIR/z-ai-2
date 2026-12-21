@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.9
+- نسخه: 3.10
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (ثبت جزئیات دو عملیات SALE و paired backup/restore، تأیید SHA-256 مدرک، مقایسهٔ مرحله‌ای App/Store، ممیزی دسترسی DB، ارتقای Actionهای CI/Preview به Node 24 و CI موفق روی SHA دقیق 0860702e)
+- آخرین بازنگری اجرایی: 2026-12-21 (ثبت جزئیات دو عملیات SALE و paired backup/restore، دریافت artifact و تطبیق SHA-256، رفع ابهام مهلت Artifact، CI موفق روی head دقیق 0e416cb5، مقایسهٔ مرحله‌ای App/Store، ممیزی دسترسی DB و ارتقای Actionهای CI/Preview به Node 24)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -2772,8 +2772,8 @@ This independently confirms the migration-stage boundary: the first three pendin
 - فایل ZIP از GitHub دریافت و SHA-256 آن محاسبه شد: `4466a87b169c0fc5e17ec92f9ffb73fb570d8fc44e895e633d834a4895eb2203`.
 - محتوای فایل evidence: backup SHA `2cdcc026729ed1d0f95a62e932d373b5869980c8`؛ backup prefix برابر `preview/paired/2026/12/21/2cdcc026729ed1d0f95a62e932d373b5869980c8/50782909682-1`.
 - SHA-256 objectهای رمزگذاری‌شده: `main.dump.age` = `db564482e0e5f41a42cc568f629e289bb73b5f30208b9652e22e7b3e7bbd0655`؛ `store.dump.age` = `6963ffa1420a6c4b6201c34e3dbc7bc516f9fe429f65e6ec1109f69264f57f08`؛ `manifest.txt.age` = `764f40fd9cb467f5f1f876f77daf877dce414dbb8b8f0f1d7abf00e5c98dd9c7`.
-- دریافت در فضای همین گفت‌وگو انجام شده است؛ این کار به معنی ذخیرهٔ دائمی در B2 یا آرشیو آفلاین مالک نیست. مالک باید فایل دریافت‌شده را در محل آرشیو مصوب نگهداری کند و hash را هنگام کپی نهایی دوباره بررسی کند.
-- محتوای artifact فقط evidence/checksum و شناسه‌های اجرا را دربر دارد؛ کلید خصوصی یا Secret نباید همراه آن ذخیره شود. B2 همچنان تنها مقصد ذخیره‌سازی مجاز است؛ R2 خارج از دامنه است.
+- ZIP با ابزار GitHub دریافت شد و در فضای فایل همین گفت‌وگو موجود است؛ SHA-256 محاسبه‌شده روی فایل دریافت‌شده دقیقاً با مقدار ثبت‌شده در این سند برابر است: `4466a87b169c0fc5e17ec92f9ffb73fb570d8fc44e895e633d834a4895eb2203`. محتوای ZIP نیز بازبینی شد و فقط `backup-evidence.txt` (543 بایت) را دارد. این کار به معنی ذخیرهٔ دائمی در B2 یا آرشیو آفلاین مالک نیست. مالک باید فایل دریافت‌شده را در محل آرشیو مصوب نگهداری کند و hash را پس از کپی نهایی دوباره بررسی کند.
+- محتوای artifact فقط evidence/checksum و شناسه‌های اجرا را دربر دارد؛ dump دیتابیس و کلید خصوصی یا Secret داخل ZIP نیست. مهلت `2026-12-24T10:44:34Z` فقط retention همین کپی موقت GitHub Actions Artifact است؛ با پایان آن فقط ZIP از فهرست artifactهای Actions حذف می‌شود، نه مخزن GitHub، کدها، شاخه‌ها، PRها، Issueها، سند OPS-001 یا اشیای مستقل رمزگذاری‌شده در B2. B2 همچنان تنها مقصد ذخیره‌سازی مجاز است؛ R2 خارج از دامنه است.
 
 ### 16.21.4 — ممیزی read-only ساختار App و Store Preview
 
@@ -2804,6 +2804,7 @@ This independently confirms the migration-stage boundary: the first three pendin
 - در commit `5117f738c3da331ea845e599b0bd86ee95d0c340`، فایل `.github/workflows/ci.yml` از 9 مورد `actions/checkout@v4` به `@v7` و از 4 مورد `actions/upload-artifact@v4` به `@v7` ارتقا یافت. در commit `0860702eac50c2556fb321b6cfb2a92cf2a51c21` نیز `heavix-canonical-preview-deploy.yml` به checkout/upload-artifact v7 و cache v6 و `heavix-integration-preview.yml` به checkout v7 و cache v6 ارتقا یافت.
 - CI دقیق همان SHA با run `50786968897` موفق شد. لاگ‌های jobهای verify و docker هیچ هشدار `Node.js 20 is deprecated` یا ارجاع به checkout/upload-artifact نسخهٔ 4 نداشتند. هشدار مستقل Next.js دربارهٔ middleware باقی است و با هشدار Node.js 20 یکی نیست.
 - CI دقیق commit `0860702eac50c2556fb321b6cfb2a92cf2a51c21` با run `50788438267` نیز SUCCESS شد. لاگ‌های jobهای `verify` و `docker-build-proof` فاقد هشدار `Node.js 20 is deprecated` و فاقد ارجاع به checkout/upload-artifact/cache نسخهٔ 4 بودند. هشدار مستقل Next.js دربارهٔ middleware باقی است و با هشدار Node.js 20 یکی نیست.
+- پس از commit مستندسازی `0e416cb5e322b7c30c0756ba1c8d729a583dd52f`، CI دقیق همان SHA با run `50790201910` نیز SUCCESS شد: هفت job اصلی (`audit-transaction`، `tls-proof`، `docker-build-proof`، Cloudflare compatibility report-only، `phase-tests`، Workerd runtime smoke و `verify`) موفق شدند؛ دو job تشخیصی paired migration diagnostics و legacy archive inventory، SKIPPED ماندند و PASS محسوب نمی‌شوند.
 - سایر workflowهای تاریخی/مهاجرتی که هنوز action قدیمی دارند، قبل از dispatch مستقل باید جداگانه inventory و به‌روزرسانی شوند؛ این ثبت ادعا نمی‌کند تمام workflowهای مخزن یک‌جا نوسازی شده‌اند.
 
 ### 16.21.7 — وضعیت واقعی Preview Worker
@@ -2816,7 +2817,7 @@ This independently confirms the migration-stage boundary: the first three pendin
 ### 16.21.8 — ترتیب ادامهٔ کار
 
 1. مالک فایل ZIP مدرک را از همین گفت‌وگو دریافت و در آرشیو مصوب B2/آفلاین نگهداری کند؛ hash را بعد از ذخیرهٔ نهایی دوباره محاسبه کند.
-2. CI دقیق commit `0860702eac50c2556fb321b6cfb2a92cf2a51c21` موفق شده است؛ در تغییرات بعدی نیز CI باید روی SHA دقیق همان تغییر بررسی شود. skippedها همچنان PASS نیستند.
+2. CI دقیق head مستندسازی `0e416cb5e322b7c30c0756ba1c8d729a583dd52f` با run `50790201910` موفق شده است؛ در تغییرات بعدی نیز CI باید روی SHA دقیق همان تغییر بررسی شود. skippedها همچنان PASS نیستند.
 3. از طریق مسیر مجاز GitHub Actions و reviewer محیط، deployment/health check زندهٔ Preview را اجرا و نتیجه را با SHA دقیق در همین سند ثبت کند؛ تا آن زمان live health = BLOCKED.
 4. طراحی DB-role اختصاصی و replay guard را مستقل بازبینی کند؛ سپس فقط با مجوز جداگانه، تغییر Role/connection string/Secret را انجام دهد.
 5. PR #340 تا عبور از دروازه‌های CI، schema، Preview runtime، امنیت و review مستقل DRAFT باقی بماند.
