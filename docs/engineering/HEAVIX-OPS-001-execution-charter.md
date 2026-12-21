@@ -1,7 +1,7 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.22
+- نسخه: 3.23
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
 - آخرین بازنگری اجرایی: 2026-12-21 (ممیزی زنده Prisma، کشف وضعیت بکاپ Production/Preview و ایجاد PR محدود B2 retention audit)
 - مخزن: HEAVIXIR/z-ai-2
@@ -247,8 +247,7 @@ adapterهای retrieval با provenance؛ ترجمهٔ سازگار با فیل�
 | #667 | exact-commit Preview gate | منبع قدیمی؛ نسخهٔ canonical در #680 ساخته شد |
 | #680 | exact-commit Preview gate روی Integration | Draft؛ CI run #49792569005 سبز؛ workflow و Preview تأیید شوند، سپس #667 تعیین تکلیف شود |
 | #666 | تست رضایت‌نامهٔ ثبت آگهی | Draft؛ تست‌های اولیه ناقص/قدیمی |
-| #676 | تست رضایت‌نامه و campaign opt-in روی Integration | Draft؛ CI و Preview باید ثبت شود؛ سپس #666 تعیین تکلیف شود |
-| #674 | idempotent quota migration روی Integration | Draft؛ Run #49792454505 در Verify با سه assertion قرارداد قدیمی شکست خورد؛ تست‌ها اصلاح و دوباره اجرا شوند |
+| #676 | تست رضایت‌نامه و campaign opt-in روی Integration | Draft؛ CI و Preview باید ثبت شود؛ سپس #666 تعیین تکلیف شود || #674 | idempotent quota migration روی Integration | Draft؛ Run #49792454505 در Verify با سه assertion قرارداد قدیمی شکست خورد؛ تست‌ها اصلاح و دوباره اجرا شوند |
 | #614 | migration قدیمی quota | منبع قدیمی؛ #674 transplant canonical است؛ پس از تأیید #674، #614 superseded شود |
 | #611 | BigInt homepage cache | بسته شد؛ helper و مصرف آن در Integration موجود است |
 | #615 | media upload/body limit | بسته شد؛ تغییرات مربوطه در Integration وجود دارد و نسخهٔ فعلی کامل‌تر است |
@@ -497,8 +496,7 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 ## 16. ممیزی تکمیلی PRها — snapshot پس از بستن شاخه‌های منسوخ (2026-12-16)
 
 ### تغییر وضعیت از snapshot بخش 15
-- #369 بسته شد: seed هفت نوع معامله، guard و OpenNext proof در Integration فعلی وجود دارد؛ NewListingWizard جدید جایگزین page قدیمی است.
-- #363 بسته شد: تفکیک SERVICE_REQUEST / SERVICE_OFFER و WANTED در seed و NewListingWizard فعلی موجود است.
+- #369 بسته شد: seed هفت نوع معامله، guard و OpenNext proof در Integration فعلی وجود دارد؛ NewListingWizard جدید جایگزین page قدیمی است.- #363 بسته شد: تفکیک SERVICE_REQUEST / SERVICE_OFFER و WANTED در seed و NewListingWizard فعلی موجود است.
 - #366 بسته شد: predecessor دارای defect در isPbkdf2Hash بود؛ مسیر امنیتی واحد از #376 ادامه می‌یابد.
 - #415 بسته شد: Durable Object bcrypt POC خارج از مسیر معماری و ناسازگار با قید Zero-Cost است.
 - #430 بسته شد: benchmark فقط تاریخی بود؛ داده‌ها و محدودیت‌های روش‌شناختی در بخش 15 حفظ شد.
@@ -748,7 +746,6 @@ PR #430 پس از بازبینی در 2026-12-16 به‌عنوان سند benchm
 | #736 | SEO sitemap و public supply routes | DRAFT؛ route/indexing و privacy tests لازم |
 | #737 | ویجت‌های عمومی PageBuilder | DRAFT؛ هم‌پوشانی با #727؛ duplicate merge ممنوع |
 | #738 | پایهٔ آرشیو B2 فقط برای Preview | DRAFT؛ هم‌پوشانی با #728؛ duplicate merge ممنوع |
-
 **ترتیب تعیین تکلیف PRهای Integration:**
 1. #725 به‌عنوان بستهٔ اصلی readiness، اما فقط پس از تکمیل gateهای دیتابیس/Preview و مرور همهٔ گفتگوها.
 2. #730 به‌عنوان ریسک مالی و رقابت بین کانال‌های پرداخت Store؛ پس از تست‌های تراکنشی و review مستقل.
@@ -997,8 +994,7 @@ ORDER BY o."createdAt" ASC;
 | PR | وضعیت فعلی | نتیجه/تصمیم |
 |---:|---|---|
 | #725 | OPEN / Ready for review | head `74de2d77cd2efb326386e152b83ff3832b0597ff`; CI run `50273237187` PASS، Cloudflare build `50273237219` PASS، browser acceptance `50273237237` PASS؛ paired Preview diagnostics و archive inventory SKIPPED و هنوز blocker هستند. |
-| #730 | OPEN / Ready for review | head `33b4be5af3b3c24aaf7940bf3c5a1ae5f619dd9c`; run `50271667460` تمام jobهای اجرایی PASS؛ paired Preview diagnostics و archive inventory SKIPPED. بررسی انسانی و بازپایه‌گذاری پس از #725 لازم است. |
-| #726 | OPEN / Ready for review | head `430948b9933be6682b3bcfe81b1b68a594a668ea`; تنها capability انتقال secretهای Preview؛ blob فایل workflow دقیقاً با Main برابر است. هیچ secret خوانده یا منتقل نشده است. |
+| #730 | OPEN / Ready for review | head `33b4be5af3b3c24aaf7940bf3c5a1ae5f619dd9c`; run `50271667460` تمام jobهای اجرایی PASS؛ paired Preview diagnostics و archive inventory SKIPPED. بررسی انسانی و بازپایه‌گذاری پس از #725 لازم است. || #726 | OPEN / Ready for review | head `430948b9933be6682b3bcfe81b1b68a594a668ea`; تنها capability انتقال secretهای Preview؛ blob فایل workflow دقیقاً با Main برابر است. هیچ secret خوانده یا منتقل نشده است. |
 | #727 | OPEN / Draft | دو assertion تست contract با پیاده‌سازی هماهنگ شدند؛ head `6cd68e450659155ebe25e06ee11ff390e602336e`; CI run `50273482066` در زمان ثبت این اصلاحیه هنوز در حال اجراست. |
 | #737 | OPEN / Draft | پیاده‌سازی هم‌پوشان PageBuilder؛ lint/verify قبلی شکست داشت. تا PASS شدن #727 و مقایسهٔ نهایی، باز بماند. |
 | #728 | OPEN / Draft | تنها candidate آرشیو B2؛ inventory/restore proof هنوز SKIPPED است. |
@@ -1247,8 +1243,7 @@ HEAVIX دو bounded context عملیاتی دارد و در Production باید 
 - هیچ پرداخت آزمایشی نیز در پروژه انجام نشده است.
 - هیچ سابقهٔ تراکنش، تسویه، بدهی، بازپرداخت یا درآمد واقعی/آزمایشی نباید برای این پروژه فرض یا گزارش شود، مگر آنکه مالک در آینده صریحاً خلاف آن را اعلام کند.
 
-الزامات اجرایی ناشی از این تصریح:
-1. وجود مدل، جدول، endpoint، gateway adapter یا رکوردهای وضعیت پرداخت در کد/دیتابیس به‌تنهایی به معنی انجام پرداخت نیست.
+الزامات اجرایی ناشی از این تصریح:1. وجود مدل، جدول، endpoint، gateway adapter یا رکوردهای وضعیت پرداخت در کد/دیتابیس به‌تنهایی به معنی انجام پرداخت نیست.
 2. داده‌های تستی احتمالی، fixtureها، seedها یا رکوردهای مصنوعی نباید به‌عنوان پرداخت انجام‌شده یا سابقهٔ مالی تفسیر شوند.
 3. تمام آزمون‌های آیندهٔ پرداخت باید با gateway mock/sandbox کاملاً ایزوله و داده‌های مصنوعی انجام شوند؛ هیچ capture، settlement، refund یا انتقال وجه واقعی مجاز نیست.
 4. هر گزارش مالی/ممیزی باید صریحاً وضعیت را «بدون سابقهٔ پرداخت طبق اظهار مالک» ثبت کند و میان قابلیت نرم‌افزاری پرداخت و پرداخت انجام‌شده تمایز بگذارد.
@@ -1497,8 +1492,7 @@ All work in this log targets Integration only. `main` remains the release branch
 
 #### PR #726 — merged; secret transfer workflow preserved but not executed
 - PR: https://github.com/HEAVIXIR/z-ai-2/pull/726
-- Target: canonical Integration; exact source head `430948b9933be6682b3bcfe81b1b68a594a668ea`.
-- Initial comparison: 1 commit ahead / 21 behind. One new workflow file only: `.github/workflows/heavix-transfer-preview-secrets.yml`.
+- Target: canonical Integration; exact source head `430948b9933be6682b3bcfe81b1b68a594a668ea`.- Initial comparison: 1 commit ahead / 21 behind. One new workflow file only: `.github/workflows/heavix-transfer-preview-secrets.yml`.
 - Result: merged with a regular merge commit (not squash) to preserve audited branch ancestry; merge commit `49b4b82805433555e4a35e00024d5ddab64bcfe3`.
 - Exact-head CI run `50272141470`: Verify, Phase Tests, Transaction Audit, TLS Proof, Docker Build Proof, Cloudflare Compatibility and Workerd Runtime Smoke succeeded. Manual Preview paired-migration diagnostics and Legacy archive inventory were skipped.
 - Security review: workflow is manual-only, runs only on `main`, requires the exact explicit confirmation phrase, uses protected `preview-backup` environment, encrypts four source values with the target environment's GitHub sealed-box public key and verifies only destination secret names. It never reads back or prints values.
@@ -1747,7 +1741,6 @@ Review destination: canonical Integration branch `integration/preview-readiness-
 Review destination: canonical Integration branch `integration/preview-readiness-workerd-2026-11-15`. All five requested source PRs are now closed. Their safe, unique capabilities are either already present in Integration or were selectively transferred through #742/#743. No historical source branch was wholesale merged.
 
 #### PR #223 — CLOSED / NOT MERGED
-
 - https://github.com/HEAVIXIR/z-ai-2/pull/223 — closed without merge; final comment: https://github.com/HEAVIXIR/z-ai-2/pull/223#issuecomment-7865231805.
 - Current admin payment review already uses one Store transaction and transactional AuditOutbox writes, bounded request parsing, and one-way PENDING review decisions.
 - The PR's generic status-only `APPROVED → REFUNDED` transition was deliberately rejected. A payment status patch is not evidence that money was returned and must not imply a completed refund.
@@ -1997,7 +1990,6 @@ Consequences for the release path. PR #340 remains OPEN / DRAFT / unmerged. Merg
 
 
 §29.25 — Correction: exact Run #5 App migration Ledger membership and gate disposition (2026-12-20)
-
 Authority and scope. This section supersedes only the App migration membership, pending-migration list, and single-migration workflow interpretation recorded in §29.24. It does not change the Run #5 conclusion, the zero-write boundary, the reported App schema drift, or the Store Ledger result. The correction is based on the actual Run #5 job log and the canonical Integration migration-directory listing, not on timestamp inference.
 
 Evidence pins.
@@ -2248,7 +2240,6 @@ No Preview migration, database write, seed, secret rotation, deploy, or Producti
 A security review of the now-green PR #744 gate found an implementation/design mismatch that must be corrected before any migration dispatch: the design requires the Age private identity and minisign signing key to remain offline, but the current gate downloads a GitHub Actions artifact and requires an in-workflow job named `Restore encrypted App Preview archive into disposable PostgreSQL 17`. A genuinely offline restore cannot produce that in-workflow job or artifact without moving the private key online.
 
 The corrected transport contract is recorded in PR #744's `docs/ops/APP-PREVIEW-B2-BACKUP-RESTORE-LEAST-PRIVILEGE.md` (commit `11ec9cf865e4b2884e68372e03f172de8bf07632`): keep manifest, signed offline restore attestation, and minisign signature under immutable B2 prefix `heavix-migration-backups/app-preview/runs/<backup_run_id>/`; upload the attestation pair from the offline operator using a separate prefix-scoped write-only B2 key; let Migration Gate retrieve them using its existing B2 read-only key. The backup Actions run should prove exact-SHA export/upload and B2 ciphertext read-back, not claim an offline restore job ran inside GitHub.
-
 An initial workflow-file write attempt was rejected by the connector. A subsequent write to `.github/workflows/app-preview-migration-gate-v2.yml` on the PR #744 branch succeeded, as did the paired contract-test and operations-document updates. The connected primary HEAVIXIR account reports repository `admin` permission. Therefore the earlier suspected `Workflows: write` blocker is no longer current; no owner-side permission change is required based on the successful write. The workflow now reads the manifest and offline-signed restore attestation from the run-scoped B2 prefix and no longer expects a GitHub Actions restore artifact/job. This change remains under exact-head CI and does not authorize dispatch or migration.
 
 PR #744 remains Draft/open. Its seven substantive CI jobs passed in Run #50632051946, but the B2 offline-attestation transport mismatch and absent App-only backup workflow remain blockers. No database migration or write was performed.
@@ -2498,7 +2489,6 @@ Until the dedicated App-only endpoint/workflow and offline restore attestation e
 
 **قاعدهٔ خاتمه:** این دو مورد فقط وقتی کامل محسوب می‌شوند که CI دقیق head سبز، B2 read-back واقعی موفق، Restore مستقل با attestation امضاشده PASS، و تأیید امنیتی/مالک ثبت شده باشد. وجود کد یا موفقیت تست‌های synthetic به‌تنهایی تکمیل Backup/Restore را ثابت نمی‌کند.
 
-
 ### 16.10 اصلاح امنیت اصالت Backup و اصلاح ادعای immutability — 2026-12-20
 
 **دامنه همچنان فقط دو اولویت مصوب مالک است:** PR #755 و امنیت Backup/Restore مستقل؛ سایر کارهای پروژه متوقف می‌مانند.
@@ -2747,7 +2737,6 @@ This independently confirms the migration-stage boundary: the first three pendin
 ### 16.21.3 — جزئیات دو عملیات اجرایی و مدرک backup
 
 #### عملیات ۱ — SALE listing browser acceptance
-
 - Workflow: [50690709843](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50690709843)، job `sale-listing-browser-e2e` با شناسهٔ `156417108610`، نتیجهٔ SUCCESS، زمان اجرا حدود 1m57s.
 - محیط کاملاً ایزوله: PostgreSQL 17 موقت و loopback-only با نام `heavix_sale_browser_test` و Playwright Chromium `141.0.7390.37`. این عملیات به دیتابیس Production یا Preview زنده متصل نشد.
 - مسیر واقعی wizard فروش، مراحل 1 تا 8 را طی کرد: location cascade، قیمت، بارگذاری تصویر، review و انتخاب promotion یک‌باره.
@@ -2998,7 +2987,6 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 - The automation provider rejected the request before browser execution because its wallet balance was `$0.00` (negative balance bucket). No GitHub workflow dispatch request was submitted and no new backup run was created.
 - Do not retry the browser automation until the user funds the automation wallet. The previous successful B2 backup run `50782909682` remains the latest proven paired Preview backup.
 - This limitation does not affect the already-uploaded B2 ciphertext from run `50782909682` or the previously downloaded evidence artifact; it only prevented starting a fresh run in this continuation.
-
 #### 16.25.2 — Current Integration head and new CI after OPS documentation update
 
 - OPS-001 v3.15 was committed as `f7bbb7af1861e1e67e26b4b60f55c50f439be3cb`; PR #340 now points to this exact head and remains OPEN / DRAFT / NOT MERGED.
@@ -3206,3 +3194,44 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 4. پس از audit موفق B2، برنامهٔ backup cadence برای Preview به‌صورت جداگانه تعریف شود. زمان‌بندی خودکار فقط پس از بررسی حفاظت Environment، محدودیت مصرف GitHub Actions و عدم نیاز به خرید/هزینهٔ جدید مجاز است.
 5. هرگونه backup از Production فقط پس از ایجاد/تأیید مقصدهای واقعی App و Store Production و احراز هویت دقیق آن‌ها طراحی شود؛ دیتابیس خالی فعلی را با دادهٔ Preview اشتباه نگیرید.
 6. Main و Production دست‌نخورده‌اند؛ PR #340 و PR #759 ادغام نشده‌اند؛ هیچ deployment انجام نشده است.
+
+### 16.32 — ادغام کنترل‌شده workflow ممیزی B2 و حفاظت از مسیر ادغام PR #340 — 2026-12-21 (version 3.23)
+
+#### 16.32.1 — وضعیت قطعی PR #759
+- مالک در PR #759 یک Review از نوع APPROVED ثبت کرد؛ زمان ثبت GitHub: 2026-12-21T13:36:12Z.
+- پس از موفقیت همه Jobهای CI، PR #759 با روش squash ادغام شد.
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/759
+- Merge commit روی `main`: `6defbf3beaadce2fce89148a3c97b31dbe554c0a`.
+- Scope ادغام دقیقاً یک فایل بود: `.github/workflows/b2-retention-audit.yml`. هیچ کد محصول، schema، migration، seed، secret، دیتابیس، تنظیم B2 یا deployment تغییر نکرد.
+- هدف ادغام فقط فعال‌شدن workflow_dispatch در default branch بود؛ اجرای audit هنوز انجام نشده است.
+
+#### 16.32.2 — کشف و رفع تعارض بین Main و Integration
+- پس از ادغام #759، مقایسهٔ واقعی Main و Integration وضعیت `diverged` و Integration را یک commit عقب‌تر نشان داد.
+- بررسی محتوای فایل workflow در دو شاخه نشان داد نسخه Integration فاقد دو جزء موجود در نسخه Main بود: `environment: preview-backup` و مرحلهٔ نصب AWS CLI/Python. بنابراین ادغام بعدی PR #340 می‌توانست در فایل workflow تعارض ایجاد کند.
+- این اختلاف روی شاخه canonical Integration با جایگزینی فایل از نسخهٔ تأییدشدهٔ Main رفع شد؛ هیچ تغییری روی Main انجام نشد.
+- Commit همسان‌سازی Integration: `588134f731777d64bb92bb6a4edf8da2cab3a8b0`.
+- Blob SHA همسان در هر دو شاخه: `023a0ebc2a3a6ce5655ea120e33c93d26038ccca`.
+- Workflow همچنان فقط روی ref `integration/preview-readiness-workerd-2026-11-15` اجرا می‌شود، از Environment محافظت‌شدهٔ `preview-backup` استفاده می‌کند و عملیات B2 آن read-only است.
+
+#### 16.32.3 — مسیر امن و الزامات PR #340
+- PR #340 همچنان OPEN و DRAFT است و ادغام نشده؛ در زمان ممیزی دارای 1,256 فایل تغییر یافته و 2,446 commit در مقایسه با base قدیمی Main بود. این PR یک roll-up بسیار بزرگ است و نباید صرفاً به دلیل سبز بودن یک CI یا رفع تعارض workflow ادغام شود.
+- بعد از merge #759، مقایسهٔ شاخه‌ها یک commit divergence را نشان داد. workflow file هم‌اکنون همسان شده است؛ پیش از هر merge بعدی باید وضعیت mergeability و اختلاف کامل دوباره از GitHub خوانده شود.
+- ترتیب لازم برای ادامهٔ PR #340:
+  1. بررسی دوبارهٔ PR metadata، changed files، base/head SHA، mergeability و فهرست تمام conflictها؛
+  2. همگام‌سازی کنترل‌شدهٔ Integration با Main فقط از طریق تغییر branch مجاز و بدون force-push یا تغییر مستقیم Main؛
+  3. اجرای CI کامل روی head نهایی و ثبت لینک/نتیجهٔ تمام required checks؛
+  4. تکمیل capability/source inventory و تعیین تکلیف هر فایل یا feature تاریخی؛
+  5. تأیید Preview acceptance و سلامت مسیرهای اصلی، نه صرفاً HTTP health؛
+  6. اثبات artifact/runtime نهایی و بررسی Cloudflare Workers Builds/Preview gate؛
+  7. بررسی مستقل migration/seed/data rights و تأیید backup/restore قبل از هر تغییر دیتابیس؛
+  8. انجام release review و دریافت مجوز صریح مالک برای merge نهایی PR #340.
+- ادغام #759 به‌تنهایی مجوز ادغام #340 نیست. هیچ Production deployment، migration، seed یا فعال‌سازی Workers Builds از این ثبت مجاز نمی‌شود.
+- اگر GitHub پس از همسان‌سازی همچنان conflict یا mergeable=false گزارش کند، PR #340 متوقف می‌ماند تا conflictها در شاخهٔ Integration حل و CI دوباره اجرا شود؛ هیچ دورزدن branch protection مجاز نیست.
+
+#### 16.32.4 — ممیزی B2 و Dispatch مالک
+- workflow در Main اکنون قابل شناسایی از Actions UI است؛ اجرای audit هنوز pending است.
+- مالک باید در GitHub Actions، workflow با نام `HEAVIX Backblaze B2 retention audit (read-only)` را انتخاب کند، branch را `integration/preview-readiness-workerd-2026-11-15` بگذارد و prefix زیر را عیناً وارد کند:
+  `preview/paired/2026/12/21/40bc9f6c2cd6adb2177d03c46ae70dde52a51e93/50802166047-1`
+- در صورت درخواست، تأیید Environment `preview-backup` لازم است.
+- تا زمان اجرای موفق workflow، Versioning، Lifecycle، Object Lock و retention همچنان UNVERIFIED باقی می‌مانند.
+- هیچ عملیات Dispatch از طریق API، هیچ عملیات نوشتن/حذف B2 و هیچ ابزار پولی/TinyFish استفاده نشده است.
