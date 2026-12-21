@@ -1,7 +1,7 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.32
+- نسخه: 3.33
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
 - آخرین بازنگری اجرایی: 2026-12-21 (ثبت نتیجهٔ Dispatch 50827611918، تفکیک دادهٔ آزمایشی از نقص محصول و برنامهٔ reconciliation تاریخچهٔ Migration)
 - مخزن: HEAVIXIR/z-ai-2
@@ -3595,3 +3595,56 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 5. اجرای migration فقط یکی‌یکی در App Preview، از طریق gate موجود و با backup تازه، precondition و postcondition دقیق، پس از تکمیل reconciliation و تأیید مستقل.
 6. اجرای acceptance واقعی روی Cloudflare Preview برای ورود مدیر موجود، نقش admin، ارسال/دریافت email OTP و ثبت‌نام کاربر جدید؛ شماره پیامکی در این فاز خارج از دامنه است.
 7. PR #340 همچنان OPEN/DRAFT می‌ماند تا disposition کامل legacy، migration diagnostics، Preview acceptance، Cloudflare build/runtime proof و review مستقل APPROVED تکمیل شوند.
+
+
+
+### 16.47 — Live Preview reconciliation, owner-admin preservation and CI v3.32 — 2026-12-21 (version 3.33)
+
+#### 16.47.1 — Databases confirmed by owner and identified read-only
+
+The owner clarified that the active Integration data sources are the two Preview databases below. All migration conclusions in this section refer to these exact resources, not the empty Production databases:
+
+- App Preview project `proj_ixevv7dtzykr8qbj3xdxpcbq`, database `db_ew8d6duermpt125paxaqorr9`, name `heavix-app-preview`, region eu-central-1.
+- Store Preview project `proj_ai0qym0x93siv4oeo11bkmuy`, database `db_cmtgxfrfwxw5mi77020tcnc3`, name `heavix-store-preview`, region eu-central-1.
+
+Prisma live schema introspection and SELECT-only catalog/ledger queries were performed. No DDL, DML, migration, seed, backup, connection, or secret operation was performed.
+
+#### 16.47.2 — App Preview migration ledger and exact reconciliation
+
+- App Preview ledger contains 16 successful, finished, non-rolled-back migrations. The six target migrations below are all absent from the ledger.
+- Store Preview ledger contains 3 successful, finished, non-rolled-back migrations; no Store migration gap was observed.
+- Migration `20261207130000_sell7_dynamic_attributes_listing_link`: both nullable columns `attributeValues JSONB` and `listingId TEXT`, its listingId index, and its FK to Listing with ON DELETE SET NULL / ON UPDATE CASCADE are present exactly as specified in SQL. The ledger row is absent.
+- Migration `20261208190000_monthly_listing_quotas_and_featured_expiry`: `SubscriptionPlan.monthlyOrdinaryListings INTEGER NOT NULL DEFAULT 0`, `Listing.featuredUntil TIMESTAMP WITHOUT TIME ZONE NULL`, `Listing.featuredSource TEXT NOT NULL DEFAULT 'NONE'`, ListingQuotaUsage, primary key and both expected indexes are present. Plan values observed: BASIC 2 monthly ordinary / 0 featured; PRO 2 / 4; PREMIUM 4 / 8. These values match the migration's target updates. Nine quota usage rows currently exist. The ledger row is absent.
+- Migration `20261210120000_add_listing_quota_runtime_schema`: its expected idempotent columns, table and indexes are present. Its data-effect postconditions were checked: zero featured listings remain with featuredSource NONE; four current-month listings meet the migration's ordinary-quota backfill predicate and zero of those four lack a ListingQuotaUsage row. This is strong evidence that the backfill's intended postcondition currently holds, but not proof of the historical execution event. The ledger row is absent.
+- Migration `20261210193000_sell7_b2_upload_grants`: `SellIn7DaysApplication.mediaAssetIds` is absent and table `SellIn7DaysUploadGrant` is absent. Its three indexes, PK and FK consequently are absent. This is a genuine schema gap.
+- Migration `20261212120000_add_homepage_layout_settings`: table `HomepageLayoutSettings`, its singleton CHECK/PK and default singleton row are absent. This is a genuine schema gap.
+- Migration `20261212130000_add_private_auction_invitations`: all five expected Auction columns (`visibility`, `sealedBids`, `sellerDecision`, `sellerDecisionAt`, `sellerDecisionById`), its composite index, table `AuctionInvite`, PK, unique/indexes and three FKs are absent. No Auction rows currently exist, so no existing Auction records need backfill; still preserve the Auction schema and do not fabricate test rows. This is a genuine schema gap.
+- Existing ListingQuotaUsage has no Listing FK, as intentionally specified by the migration comments so deletion cannot refund quota; do not add one.
+- Current Preview listings/requests remain owner-designated test data; do not clean, rewrite, or fabricate records.
+
+#### 16.47.3 — Owner-admin and email verification preservation check
+
+A privacy-preserving read-only predicate check against App Preview confirmed exactly one User row matches the owner-provided account email/mobile pair. The matched row has role ADMIN, status ACTIVE, and emailVerified=true. No account identifiers, password hashes, OTP values or personal data were copied into this document.
+
+- User table role/status snapshot: one ACTIVE ADMIN and three PENDING BUYER users.
+- VerificationCode table exists; four rows currently present, three with email-type codes and zero mobile-type codes; zero codes currently unused.
+- This proves the existing admin identity/role and email verification schema/records are present in this Preview snapshot. It does NOT prove current SMTP/provider delivery, OTP issue/expiry/consumption end-to-end, or that a user can authenticate through the current deployed application. These remain mandatory runtime acceptance tests.
+- Do not change the admin row, role, status, emailVerified, mobile, password hash, or any verification records during migration. Do not seed/recreate the owner account.
+- SMS/mobile verification is future scope only; no provider, paid service, secret or mobile OTP activation in this phase.
+
+#### 16.47.4 — CI for OPS-001 v3.32 commit
+
+Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
+- PR CI run [50830568418](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50830568418): verify, Workerd smoke, Cloudflare compatibility, phase-tests, audit-transaction, tls-proof and docker-build-proof all SUCCESS. Both legacy archive inventory and Preview paired migration diagnostics SKIPPED.
+- OpenNext real-route smoke [50830568295](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50830568295): SUCCESS; this job has no DB credentials.
+- Legacy provenance inventory [50830568304](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50830568304): read-only inventory SUCCESS; this is not an approval/disposition of all legacy artifacts.
+- B2 Archive [50830568255](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50830568255): YAML/Bash static validation SUCCESS; required Preview identity/archive readiness job and actual archive job SKIPPED. No backup/archive/pg_dump was performed.
+
+#### 16.47.5 — Reconciliation decision and next actions
+
+1. The first three migration schemas and observable data postconditions are already present. Do NOT re-run their DDL or DML. Do NOT yet write `migrate resolve` ledger rows: first capture a fresh paired Preview backup, retain checksums, and obtain independent review that exact schema, indexes, constraints and data postconditions are sufficient to attest those migrations as applied.
+2. The last three migrations are genuine missing schema. After fresh backup and independent review, apply only those three, in chronological order, to App Preview through the controlled migration workflow. Validate every expected column/type/nullability/default/index/constraint/FK and postcondition after each step.
+3. Preserve the existing owner ADMIN row and all current data. Before/after snapshots must compare the matched admin identity, role, status, emailVerified, User counts, VerificationCode counts, SubscriptionPlan quota values, all existing ListingQuotaUsage rows and current Listing/SellIn7DaysApplication records.
+4. Perform real Cloudflare Preview acceptance for admin login and outbound email OTP delivery/verification plus a new test-user signup. No current evidence proves mail delivery merely from the VerificationCode table.
+5. Store Preview requires no migration action based on the current three-row successful ledger.
+6. PR #340 remains OPEN/DRAFT. No Production migration, seed, deployment, secret changes, Main edits, or merge is authorized by this read-only reconciliation. Once Preview schema repair and runtime acceptance are complete, re-run current-head CI and complete the remaining OPS-001 release review before explicit final merge approval.
