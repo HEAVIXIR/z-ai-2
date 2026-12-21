@@ -44,7 +44,7 @@ jobs:
       PLAYWRIGHT_BASE_URL: "http://127.0.0.1:3000"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Use PostgreSQL service container client (no apt/DNS dependency)
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
@@ -241,7 +241,7 @@ jobs:
           bash scripts/test-paired-backup-restore-ci.sh 2>&1 | tee "$RUNNER_TEMP/paired-backup-restore-output.txt"
       - name: Upload reproducible Store/Outbox evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: store-outbox-evidence-${{ github.sha }}
           path: |
@@ -310,7 +310,7 @@ jobs:
         run: bun run test:e2e:browser
       - name: Upload browser diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: heavix-public-browser-smoke
           path: |
@@ -346,7 +346,7 @@ jobs:
       ADMIN_USERNAME: "ci-admin"
       ADMIN_PASSWORD: "ci-password-not-real"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Use PostgreSQL service container client (no apt/DNS dependency)
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
@@ -435,7 +435,7 @@ jobs:
       ADMIN_USERNAME: "ci-admin"
       ADMIN_PASSWORD: "ci-password-not-real"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Use PostgreSQL service container client (no apt/DNS dependency)
         env:
           POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
@@ -515,7 +515,7 @@ jobs:
       HEAVIX_TLS_VALID_PORT: '5433'
       HEAVIX_TLS_EXPIRED_PORT: '5434'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.4"
@@ -652,7 +652,7 @@ jobs:
   docker-build-proof:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.4"
@@ -780,7 +780,7 @@ jobs:
     name: Cloudflare compatibility (report-only)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.4"
@@ -797,7 +797,7 @@ jobs:
           exit 0
       - name: Upload compatibility report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vinext-compatibility-report-${{ github.sha }}
           path: ${{ runner.temp }}/vinext-compatibility.txt
@@ -812,7 +812,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -828,7 +828,7 @@ jobs:
             --report "$RUNNER_TEMP/legacy-archive-inventory.txt"
       - name: Upload redacted inventory
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: legacy-archive-inventory-${{ github.sha }}
           path: ${{ runner.temp }}/legacy-archive-inventory.txt
@@ -843,7 +843,7 @@ jobs:
       HEAVIX_RUNTIME_PROOF_TARGET: SMOKE_ONLY
     steps:
       - name: Checkout exact PR merge commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -877,7 +877,7 @@ jobs:
       HEAVIX_STORE_PREVIEW_DATABASE_OID: ${{ secrets.HEAVIX_STORE_PREVIEW_DATABASE_OID }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
       - name: Enforce exact Integration branch and Preview-only read-only scope
