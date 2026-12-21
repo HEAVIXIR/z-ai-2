@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import Header from "@/components/layout/Header";
@@ -20,6 +21,19 @@ interface Args {
 }
 
 export const metadata = { title: "مزایده ماشین‌آلات — هویکس" };
+
+function isMissingPrivateAuctionSchema(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
+  if (error.code === "P2022") {
+    const column = String(error.meta?.column ?? error.message);
+    return /visibility|sealedBids|sellerDecision|sellerDecisionAt|sellerDecisionById/i.test(column);
+  }
+  if (error.code === "P2021") {
+    const table = String(error.meta?.table ?? error.message);
+    return /AuctionInvite/i.test(table);
+  }
+  return false;
+}
 
 function maskName(name: string): string {
   if (!name) return "ناشناس";
@@ -77,6 +91,9 @@ export default async function AuctionDetailPage({ params }: Args) {
           },
         },
       },
+    }).catch((error) => {
+      if (isMissingPrivateAuctionSchema(error)) return null;
+      throw error;
     }),
     db.category.findMany({
       where: { active: true },
@@ -93,7 +110,7 @@ export default async function AuctionDetailPage({ params }: Args) {
   const now = new Date();
 
   if (base.visibility === "INVITE_ONLY") {
-    const validInvite = viewer && !isSeller && !isAdmin && !isAdmin
+    const validInvite = viewer && !isSeller && !isAdmin
       ? await db.auctionInvite.findFirst({
           where: {
             auctionId: base.id,
@@ -102,6 +119,9 @@ export default async function AuctionDetailPage({ params }: Args) {
             expiresAt: { gt: now },
           },
           select: { id: true, expiresAt: true },
+        }).catch((error) => {
+          if (isMissingPrivateAuctionSchema(error)) return null;
+          throw error;
         })
       : null;
 
