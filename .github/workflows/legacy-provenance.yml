@@ -26,10 +26,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout target repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Checkout pinned legacy archive source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: HEAVIXIR/z
           ref: 217f98ecc800aa64ae4739d27ed2aeb95dd260ed
@@ -45,7 +45,7 @@ jobs:
         run: python scripts/audit-legacy-provenance.py legacy-source
 
       - name: Upload path/hash inventory
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: legacy-member-provenance
           path: |
