@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.21
+- نسخه: 3.22
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (ثبت محدودیت workflow_dispatch ممیزی B2؛ فایل فقط روی Integration است و در UI قابل dispatch نیست)
+- آخرین بازنگری اجرایی: 2026-12-21 (ممیزی زنده Prisma، کشف وضعیت بکاپ Production/Preview و ایجاد PR محدود B2 retention audit)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -3137,3 +3137,72 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 - GitHub connector فعال در این نشست عملیات dispatch API/CLI را ارائه نمی‌کند؛ هیچ درخواست dispatch جایگزین ارسال نشده است. ابزارهای پولی/TinyFish نیز ممنوع و خارج از مسیرند.
 - وضعیت فعلی: workflow فقط روی Integration موجود است؛ فرم UI قابل dispatch نیست؛ ممیزی B2 هنوز اجرا نشده؛ تنظیمات lifecycle/versioning/Object Lock همچنان UNVERIFIED.
 - گام بعدی امن: افزودن workflow به main فقط از مسیر PR کنترل‌شده و پس از تأیید مالک برای تغییر در شاخه پیش‌فرض؛ یا استفاده از روش رایگان دیگری که به‌طور رسمی مجوز workflow_dispatch API دارد، بدون تغییر Main و بدون دور زدن سیاست‌های مخزن. تا آن زمان هیچ dispatch لازم نیست.
+
+
+### 16.31 — ممیزی زنده Prisma، وضعیت واقعی بکاپ‌ها و مسیر رفع کنترل‌شده — 2026-12-21 (version 3.22)
+
+#### 16.31.1 — شواهد مستقل Workspace و منابع Prisma
+
+- اتصال Prisma در Workspace موجود با مجوز read/write برای عملیات عادی و قاعدهٔ ask برای برخی عملیات Production/admin خوانده شد؛ هیچ عملیات نوشتن، حذف، ساخت دیتابیس، ساخت connection string، recovery یا تغییر Secret انجام نشد.
+- Workspace: Personal workspace.
+- پروژه‌های موجود:
+  - `heavix-production`
+  - `heavix-store-preview`
+  - `heavix-app-preview`
+  - `heavix-web-preview`
+  - `heavix-listing-preview-free`
+- فهرست زنده دیتابیس‌ها فقط چهار مورد را برگرداند و همگی `ready` در منطقه `eu-central-1 / Europe (Frankfurt)` هستند:
+  - `heavix-production` — دیتابیس Production موجود.
+  - `heavix-store-preview` — Store Preview.
+  - `heavix-app-preview` — App Preview.
+  - `heavix-listing-preview-free` — Listing Preview.
+- برای پروژه `heavix-web-preview` دیتابیسی در فهرست دیتابیس‌های فعلی برنگشت.
+- **هیچ دیتابیس مستقلی با نام/نقش `heavix-store-production` در فهرست فعلی وجود ندارد.** تا تعیین تکلیف معماری و تأیید مالک، دیتابیس جدیدی ساخته نشود و هیچ اتصال Store Production فرض نشود.
+- این موجودی با بند 1.1 سند که Production DBها را مقصد خالی انتشار نهایی می‌داند سازگار است؛ اما پیش از هر برنامه انتشار باید تعداد و نقش مقصدهای App/Store به‌طور صریح نهایی شود.
+
+#### 16.31.2 — وضعیت بکاپ خودکار و PITR
+
+- برای هر چهار دیتابیس، ابزار Prisma فهرست Automated Backup را خالی برگرداند.
+- وضعیت PITR برای هر چهار مورد:
+  - `availableOnPlan = true`
+  - `windowHours = 12`
+  - `backupRetentionDays = 0`
+  - پنجرهٔ بازیابی گزارش‌شده در زمان ممیزی: حدود 2026-12-21 01:17 UTC تا 2026-12-21 13:07 UTC.
+- نتیجه: هیچ Automated Backup object در Prisma فهرست نشده و PITR به‌تنهایی فقط پنجرهٔ ۱۲ ساعته را پوشش می‌دهد؛ این وضعیت، نگهداری بلندمدت نیست.
+- برای `heavix-production` یک SQL صرفاً خواندنی اجرا شد. تنها جدول غیرسیستمی مشاهده‌شده `ppg.query_stats` بود؛ introspection Prisma نیز خطای `Prisma Postgres schema was not found` برگرداند. این شواهد با وضعیت دیتابیس مقصد خالی/بدون schema برنامه‌ای سازگار است؛ آن را دیتابیس فعال App Production تلقی نکنید.
+- شمار connection stringهای فهرست‌شده (فقط نام و زمان ایجاد؛ هیچ مقدار اتصال خوانده یا چاپ نشد): Production = 1، App Preview = 21، Store Preview = 10، Listing Preview = 4. وجود این connectionها به‌تنهایی اثبات مصرف‌کنندهٔ فعال یا نقش least-privilege نیست.
+- برای App و Store Preview، introspection زندهٔ schema موفق بود. فهرست connectionها شامل چند نام قدیمی/مبهم نیز هست؛ تا زمانی که هر consumer به‌طور مستقل به یک connection map نشده، هیچ connection string حذف، rotate یا revoke نشود.
+- محدودیت امنیتی ثبت‌شده در workflow backup پابرجاست: credentialهای Prisma Postgres full-access هستند؛ `PGOPTIONS` و read-only transaction حالت همان session را محدود می‌کنند و جایگزین role-level least privilege نیستند.
+
+#### 16.31.3 — بکاپ B2 که واقعاً اثبات شده است
+
+- آخرین بکاپ جفت‌شدهٔ Preview همچنان اجرای موفق GitHub Actions شماره `50802166047` روی commit `40bc9f6c2cd6adb2177d03c46ae70dde52a51e93` است.
+- App/Main Preview و Store Preview dump شدند، با age v1.4.0 رمزگذاری شدند، به B2 ارسال و read-back شدند؛ checksum فایل رمز‌شده و plaintext، decrypt و restore rehearsal روی PostgreSQL 17 موفق شد.
+- نتیجه restore: App Preview برابر 130 جدول و Store Preview برابر 36 جدول.
+- RBAC seed، global brand seed و model-name migration همگی SKIPPED بودند؛ هیچ migration یا seed انجام نشد.
+- Prefix: `preview/paired/2026/12/21/40bc9f6c2cd6adb2177d03c46ae70dde52a51e93/50802166047-1`.
+- این مدرک، یک backup/restore موفق در همان زمان را اثبات می‌کند؛ **زمان‌بندی خودکار، retention بلندمدت، Versioning و Object Lock را اثبات نمی‌کند.**
+- این workflow فقط App/Store Preview را پوشش می‌دهد؛ از آن برای ادعای Production backup استفاده نشود. دیتابیس فعلی Production طبق بند 16.31.2 مقصد خالی است و بکاپ برنامه‌ای Production هنوز موضوع اجرایی جداگانه‌ای نیست.
+
+#### 16.31.4 — PR محدود برای فعال‌شدن ممیزی B2 از UI
+
+- فایل `.github/workflows/b2-retention-audit.yml` روی Integration موجود بود، اما روی default branch یعنی `main` وجود نداشت؛ به همین دلیل فرم `workflow_dispatch` در UI نمایش داده نمی‌شد.
+- برای جلوگیری از merge کردن کل Integration به Main، شاخهٔ مستقل `ops/b2-retention-audit-main-workflow-2026-12-21` از `main` ساخته شد و فقط همان یک فایل به آن افزوده شد.
+- PR: https://github.com/HEAVIXIR/z-ai-2/pull/759
+  - وضعیت: OPEN / DRAFT / NOT MERGED.
+  - Base: `main`; head فعلی پس از اصلاح workflow: `05e2140051fb8ef73be03274fbcd40310049bb65`.
+  - Scope: دقیقاً یک فایل `.github/workflows/b2-retention-audit.yml`; هیچ تغییر دیگری در Main انجام نشده است.
+  - Workflow دارای `contents: read` است، فقط روی ref canonical Integration اجرا می‌شود، از Environment محافظت‌شدهٔ `preview-backup` برای دسترسی به Secretهای B2 استفاده می‌کند و AWS CLI/Python را روی runner نصب می‌کند.
+  - عملیات آن فقط خواندن bucket configuration و object/version inventory است؛ هیچ شیء B2 را ایجاد، حذف یا overwrite نمی‌کند و هیچ credential دیتابیس/Prisma دریافت نمی‌کند.
+  - CI روی commit اصلاح‌شده با Run `50809879754` در زمان ثبت این بخش QUEUED بود؛ تا پایان اجرای required checks آن را PASS اعلام نکنید.
+- PR #759 مجوز merge ندارد. پس از بررسی و تأیید صریح مالک، merge کنترل‌شدهٔ همین PR باعث می‌شود workflow در default branch شناخته شود؛ سپس باید از UI با انتخاب شاخهٔ canonical Integration و prefix دقیق بالا dispatch شود. اگر Environment approval لازم شد، مالک/Reviewer مجاز آن را تأیید می‌کند.
+- تا قبل از اجرای موفق audit، B2 Versioning، Lifecycle، Object Lock و retention بلندمدت همچنان **UNVERIFIED** باقی می‌مانند.
+
+#### 16.31.5 — اقدامات ممنوع/باقی‌مانده
+
+1. هیچ Prisma plan upgrade، خرید سرویس، ساخت دیتابیس جدید، تغییر Secret، rotate/revoke connection، recovery، migration، seed یا deployment در این مرحله انجام نشده است.
+2. هیچ workflow dispatch از طریق API ارسال نشد؛ اتصال GitHub فعال فعلی dispatch action ارائه نمی‌کند. PR #759 تنها مسیر کنترل‌شده برای آشکارشدن فرم UI است.
+3. تا زمان اثبات mapping مصرف‌کننده‌ها، connection stringهای متعدد Preview دست‌نخورده بمانند.
+4. پس از audit موفق B2، برنامهٔ backup cadence برای Preview به‌صورت جداگانه تعریف شود. زمان‌بندی خودکار فقط پس از بررسی حفاظت Environment، محدودیت مصرف GitHub Actions و عدم نیاز به خرید/هزینهٔ جدید مجاز است.
+5. هرگونه backup از Production فقط پس از ایجاد/تأیید مقصدهای واقعی App و Store Production و احراز هویت دقیق آن‌ها طراحی شود؛ دیتابیس خالی فعلی را با دادهٔ Preview اشتباه نگیرید.
+6. Main و Production دست‌نخورده‌اند؛ PR #340 و PR #759 ادغام نشده‌اند؛ هیچ deployment انجام نشده است.
