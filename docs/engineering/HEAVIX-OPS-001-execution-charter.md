@@ -3648,3 +3648,40 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 4. Perform real Cloudflare Preview acceptance for admin login and outbound email OTP delivery/verification plus a new test-user signup. No current evidence proves mail delivery merely from the VerificationCode table.
 5. Store Preview requires no migration action based on the current three-row successful ledger.
 6. PR #340 remains OPEN/DRAFT. No Production migration, seed, deployment, secret changes, Main edits, or merge is authorized by this read-only reconciliation. Once Preview schema repair and runtime acceptance are complete, re-run current-head CI and complete the remaining OPS-001 release review before explicit final merge approval.
+
+
+
+### 16.48 — اجرای مرحله‌ای OPS-001 و بازبینی PR حراج و Migrationها — 2026-12-21 (version 3.34)
+
+#### 16.48.1 — تعیین تکلیف PR #745
+
+- PR [#745](https://github.com/HEAVIXIR/z-ai-2/pull/745) روی head `28f61f294ac0a159b93a79c53e8fd7e68e6e960b` بازبینی شد؛ سه فایل تغییر دارد و تمام jobهای substantive در check-runهای همان SHA موفق‌اند.
+- بررسی مستقیم فایل جزئیات تأیید کرد `if (!base || base.status === "CANCELLED") notFound()` پیش از دسترسی به `base.visibility` وجود دارد؛ بنابراین گزارش اولیهٔ null dereference بر اساس diff ناقص بود و به‌عنوان defect ثبت نمی‌شود.
+- منطق PR فهرست عمومی را به `visibility=PUBLIC` و Listing منتشرشده محدود می‌کند؛ در نبود ستون‌های private-auction به‌جای fallback ناامن، حالت آماده‌سازی را نمایش می‌دهد؛ مسیر جزئیات نیز در نبود ستون/جدول invite به not-found ختم می‌شود.
+- دو gate مستقل Preview migration diagnostics و Legacy inventory در CI این PR SKIPPED هستند؛ PASS محسوب نمی‌شوند.
+- شاخهٔ PR بر پایهٔ Integration قدیمی `c1c32353f7c944ed2e291db54bcdc8134e1b5a28` ساخته شده و در مقایسه با Integration فعلی `ee36d10da46ba099c4ed82187e94cf677bdc0398`، 201 commit از تاریخچهٔ فعلی را در base خود ندارد. PR نباید مستقیم ادغام شود؛ باید روی Integration جاری transplant/rebase و exact-head CI اجرا شود.
+- کامنت بازبینی و درخواست بازپایه‌گذاری در PR ثبت شد: https://github.com/HEAVIXIR/z-ai-2/pull/745#issuecomment-7917975166.
+- این PR هنوز مستقل review/approve نشده و merge نشده است. هیچ DB، Seed، Migration، Deployment، Main یا Production تغییری انجام نشد.
+
+#### 16.48.2 — بازبینی مجدد read-only شش Migration در App Preview
+
+- مقصد: App Preview با شناسهٔ `db_ew8d6duermpt125paxaqorr9` در پروژهٔ `proj_ixevv7dtzykr8qbj3xdxpcbq`.
+- query فقط‌خواندنی در 2026-12-21 مجدداً ledger و اشیای schema را بررسی کرد؛ هیچ DDL/DML اجرا نشد.
+- هیچ‌یک از شش Migration هدف در ledger با وضعیت finished و non-rolled-back ثبت نشده‌اند.
+- از اشیای بررسی‌شده، ستون‌های `SellIn7DaysApplication.attributeValues` و `listingId`، `SubscriptionPlan.monthlyOrdinaryListings)، `Listing.featuredUntil` و `featuredSource` و جدول `ListingQuotaUsage` حاضرند؛ این نتیجه با reconciliation قبلی سازگار است.
+- در query جاری، ستون `SellIn7DaysApplication.mediaAssetIds` و ستون‌های پنج‌گانهٔ Auction و جدول‌های `SellIn7DaysUploadGrant)، `HomepageLayoutSettings` و `AuctionInvite` حاضر نبودند؛ سه Migration آخر همچنان schema gap هستند.
+- این query کوتاه فقط presence/absence ستون‌ها و جدول‌های منتخب را تأیید می‌کند؛ به‌تنهایی برابری کامل type/default/index/constraint/FK/data semantics را اثبات نمی‌کند و مجوز `migrate resolve` یا `migrate deploy` نیست.
+- paired backup موفق [50834143438](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50834143438) روی همان Integration head قبلی `ee36d10...` موجود است و از زمان اجرای آن هیچ DB write انجام نشده است؛ بنابراین در این مرحله backup تکراری درخواست یا اجرا نشد.
+- Gate مستقل OPS-001 برای بررسی کامل ماتریس schema و تأیید مستقل پیش از هر ledger write/DDL همچنان برقرار است. ابزار متصل GitHub در این نشست endpoint مجاز workflow_dispatch در اختیار ندارد؛ هیچ API جایگزین یا ابزار پولی برای دور زدن این gate استفاده نشد.
+
+#### 16.48.3 — ترتیب ادامهٔ اجرا
+
+1. PR #745 به‌صورت انتخابی روی Integration جاری منتقل شود؛ سپس exact-head CI و تست قرارداد اجرا و review مستقل ثبت شود.
+2. برای سه Migration اول، فقط پس از تطبیق کامل تمام object definitions و data postconditions و review مستقل، دربارهٔ ledger attestation تصمیم گرفته شود؛ DDL/DML آن‌ها تکرار نشود.
+3. سه Migration غایب به‌ترتیب زمانی، فقط از مسیر workflow کنترل‌شدهٔ App Preview و با pre/post snapshots اعمال شوند؛ Store Preview و Production خارج از دامنه‌اند.
+4. Cloudflare Preview روی SHA نهایی Integration build/deploy و مسیرهای حیاتی با DB واقعی و OTP ایمیلی پذیرش شوند؛ CI بدون DB credential جایگزین این تست نیست.
+5. legacy provenance mismatchها و unmapped paths با نگاشت/دلیل موردی تعیین تکلیف شوند؛ inventory success به‌تنهایی closure نیست.
+6. exact-head CI نهایی و release review مستقل انجام شود.
+7. فقط پس از تکمیل همهٔ gateها، انتقال نهایی Integration به Main با حفظ ancestry و مقایسهٔ tree انجام شود؛ PR #340 تا آن زمان OPEN/DRAFT باقی می‌ماند.
+
+- تا این ثبت، هیچ تغییر در Main، Production، secrets، دیتابیس‌ها، migration ledger، Seed، Cloudflare deployment یا B2 retention انجام نشده است.
