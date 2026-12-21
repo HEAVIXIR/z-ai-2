@@ -3460,3 +3460,15 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 - با وجود سبزشدن CI و OpenNext، نبود Preview deployment/critical journey acceptance روی SHA فعلی، نبود paired migration diagnostics تازه، blocker credential کم‌دسترسی برای archive، inventory disposition و review مستقل، ادغام #340 را فعلاً نامناسب می‌کند.
 - #340 پس از عبور از gateهای OPS-001 و review مستقل، مسیر دائمی توسعه باقی می‌ماند؛ توسعه روی Integration ادامه می‌یابد و هر release پذیرفته‌شده با PR/فرآیند کنترل‌شده به Main منتقل می‌شود. این بند مجوز ادغام یا انتشار خودکار نیست.
 - Main، Production، Prisma، B2، Cloudflare و secrets در این ممیزی تغییر نکردند.
+
+
+### 16.43 — تکمیل inventory فقط‌خواندنی connectionهای Prisma — 2026-12-21 (version 3.29)
+
+- نام و شناسهٔ connectionها از Prisma خوانده شد؛ هیچ connection URL، token یا secret value دریافت/چاپ نشد:
+  - `heavix-production`: یک connection با نام عمومی `Prisma Postgres API Key`.
+  - `heavix-app-preview`: ۲۱ connection؛ شامل چند مورد با نام تکراری `console-connection-string)، اتصال‌های `heavix-preview-worker` و `heavix-preview-app-worker)، و نام‌های تاریخی مرتبط با Vercel/CLI.
+  - `heavix-store-preview`: ۱۰ connection؛ شامل چند `console-connection-string)، `heavix-preview-worker) و نام‌های تاریخی Vercel.
+  - `heavix-listing-preview-free`: چهار connection؛ شامل نام‌های Vercel و `heavix-auth-preview-vercel`.
+- این نام‌ها و تاریخ ایجاد به‌تنهایی مصرف‌کنندهٔ فعال را ثابت نمی‌کنند. هیچ connection حذف، rotate، revoke یا جایگزین نشود تا mapping از هر Worker/CI/اپ به شناسهٔ connection با شواهد مستقل تکمیل شود.
+- در Prisma Compute، متغیرهای resolved برای branch داخلی `main) در پروژه‌های `heavix-production)، `heavix-app-preview) و `heavix-store-preview) خالی برگشتند. این فقط metadata متغیرهای Prisma Compute است و چیزی دربارهٔ Secrets/Bindings موجود در Cloudflare Worker اثبات نمی‌کند.
+- این inventory صرفاً read-only بود؛ هیچ connection string، environment variable، role، database، secret یا deployment تغییر نکرد.
