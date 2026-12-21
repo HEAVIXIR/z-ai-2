@@ -253,5 +253,120 @@ jobs:
               ELSE 'TABLE_ABSENT'
             END AS listing_quota_usage_rows;
           SQL
+          echo "### M3 featured-source backfill verification (read-only)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off <<'SQL'
+          SELECT "featured", "featuredSource",
+                 count(*) AS listings,
+                 count(*) FILTER (WHERE "featuredUntil" IS NOT NULL) AS with_featured_until
+          FROM public."Listing"
+          GROUP BY "featured", "featuredSource"
+          ORDER BY "featured", "featuredSource";
+
+          SELECT
+            count(*) FILTER (WHERE "featured" = true) AS featured_total,
+            count(*) FILTER (WHERE "featured" = true AND "featuredSource" = 'ADMIN') AS featured_admin,
+            count(*) FILTER (WHERE "featured" = true AND "featuredSource" = 'NONE') AS featured_none,
+            count(*) FILTER (WHERE "featured" = true AND "featuredSource" IS DISTINCT FROM 'ADMIN') AS featured_not_admin
+          FROM public."Listing";
+          SQL
+
+          echo "### M3 current-month ordinary quota backfill verification (read-only)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off <<'SQL'
+          SELECT "quotaType"::text AS quota_type,
+                 "periodStart",
+                 count(*) AS rows,
+                 count(*) FILTER (WHERE "listingId" IS NULL) AS null_listing
+          FROM public."ListingQuotaUsage"
+          GROUP BY "quotaType", "periodStart"
+          ORDER BY "quotaType"::text, "periodStart";
+
+          WITH month_bounds AS (
+            SELECT date_trunc('month', NOW() AT TIME ZONE 'UTC') AS month_start
+          )
+          SELECT l.id,
+                 l."createdAt",
+                 EXISTS (
+                   SELECT 1
+                   FROM public."ListingQuotaUsage" u
+                   CROSS JOIN month_bounds b
+                   WHERE u."listingId" = l.id
+                     AND u."quotaType"::text = 'ORDINARY'
+                     AND u."periodStart"::date = b.month_start::date
+                 ) AS has_current_month_ordinary_quota_row
+          FROM public."Listing" l
+          CROSS JOIN month_bounds b
+          WHERE l."sellerId" IS NOT NULL
+            AND l."featured" = false
+            AND l."createdAt" >= (b.month_start AT TIME ZONE 'UTC')
+            AND l."createdAt" < ((b.month_start + INTERVAL '1 month') AT TIME ZONE 'UTC')
+          ORDER BY l."createdAt", l.id;
+
+          WITH month_bounds AS (
+            SELECT date_trunc('month', NOW() AT TIME ZONE 'UTC') AS month_start
+          ),
+          current_ordinary AS (
+            SELECT l.id
+            FROM public."Listing" l
+            CROSS JOIN month_bounds b
+            WHERE l."sellerId" IS NOT NULL
+              AND l."featured" = false
+              AND l."createdAt" >= (b.month_start AT TIME ZONE 'UTC')
+              AND l."createdAt" < ((b.month_start + INTERVAL '1 month') AT TIME ZONE 'UTC')
+          )
+          SELECT count(*) AS current_month_ordinary_listings,
+                 count(*) FILTER (
+                   WHERE EXISTS (
+                     SELECT 1 FROM public."ListingQuotaUsage" u
+                     CROSS JOIN month_bounds b
+                     WHERE u."listingId" = current_ordinary.id
+                       AND u."quotaType"::text = 'ORDINARY'
+                       AND u."periodStart"::date = b.month_start::date
+                   )
+                 ) AS with_matching_ordinary_quota,
+                 count(*) FILTER (
+                   WHERE NOT EXISTS (
+                     SELECT 1 FROM public."ListingQuotaUsage" u
+                     CROSS JOIN month_bounds b
+                     WHERE u."listingId" = current_ordinary.id
+                       AND u."quotaType"::text = 'ORDINARY'
+                       AND u."periodStart"::date = b.month_start::date
+                   )
+                 ) AS missing_matching_ordinary_quota
+          FROM current_ordinary;
+          SQL
+
+          echo "### Exact live M1/M2/M3 index definitions (read-only)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off <<'SQL'
+          SELECT tablename, indexname, indexdef
+          FROM pg_indexes
+          WHERE schemaname = 'public'
+            AND tablename IN ('SellIn7DaysApplication', 'ListingQuotaUsage')
+          ORDER BY tablename, indexname;
+          SQL
+
+          echo "### Exact live M1/M2/M3 constraint definitions (read-only)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off <<'SQL'
+          SELECT rel.relname AS table_name,
+                 con.conname,
+                 con.contype,
+                 pg_get_constraintdef(con.oid) AS definition
+          FROM pg_constraint con
+          JOIN pg_class rel ON rel.oid = con.conrelid
+          JOIN pg_namespace ns ON ns.oid = rel.relnamespace
+          WHERE ns.nspname = 'public'
+            AND rel.relname IN ('SellIn7DaysApplication', 'ListingQuotaUsage')
+          ORDER BY rel.relname, con.conname;
+          SQL
+
+          echo "### Exact live ListingQuotaUsage column definitions (read-only)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off <<'SQL'
+          SELECT column_name, data_type, is_nullable, column_default,
+                 ordinal_position
+          FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND table_name = 'ListingQuotaUsage'
+          ORDER BY ordinal_position;
+          SQL
+
           echo "### Repository-independent diagnostic complete"
           echo "PASS: read-only diagnostics completed. No DDL, DML, Prisma migration, deployment, or Production connection was invoked."
