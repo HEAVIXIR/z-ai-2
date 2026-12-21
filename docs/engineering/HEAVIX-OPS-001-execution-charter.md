@@ -1,7 +1,7 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.38
+- نسخه: 3.39
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
 - آخرین بازنگری اجرایی: 2026-12-21 (اصلاح یافته‌های F-1/F-2/F-3 از review فنی PR #762، ثبت تأیید مستقل dellk00k و به‌روزرسانی شواهد CI در بخش 16.52)
 - مخزن: HEAVIXIR/z-ai-2
@@ -3789,7 +3789,7 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 #### 16.51.3 — CI پس از ادغام و وضعیت مستندات
 
 - CI ادغام PR #760 روی Integration در run [50876798743](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50876798743) در زمان ثبت این بخش «در حال اجرا» بود و سپس با SUCCESS خاتمه یافت؛ نتیجه نهایی این run در بازخوانی review فنی PR #762 در 2026-12-21T19:49:47Z تأیید شد. (اصلاح F-2 — جزئیات در 16.52)
-- OpenNext runtime integration proof مربوط به همان push در run [50876798670](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50876798670) با CANCELLED خاتمه یافت؛ این مورد PASS محسوب نمی‌شود و باید جداگانه دوباره اجرا یا با شواهد runtime معتبر جایگزین شود.
+- OpenNext runtime integration proof در run [50876798670](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50876798670) ابتدا CANCELLED شد؛ اجرای مجدد همان run در 2026-12-22 با SUCCESS خاتمه یافت. Job `OpenNext real-route smoke (no DB credentials)` موفق است؛ این اثبات فقط CI/Workerd است و جایگزین استقرار Preview، اتصال واقعی دیتابیس یا E2E ورود/OTP نیست. جزئیات در بخش 16.53 آمده است.
 - PR #762 صرفاً برای ثبت همین سند canonical است. CI قبلی آن [50874999940](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50874999940) موفق شد؛ پس از افزودن این بخش، exact-head CI جدید لازم است.
 - Integration در این snapshot روی merge commit #760 برابر `2f21dbd0975c98216c0849eab5d6b94a0cbb16ed` است. Main همچنان `6defbf3beaadce2fce89148a3c97b31dbe554c0a` است. مقایسهٔ Main با Integration: 2,475 commit جلو و صفر commit عقب.
 - PR #340 همچنان OPEN/DRAFT و به Main متصل است؛ ادغام نشده است. اصلاح F-1: تنها تغییر Main نسبت به بازنگری پیشین، ادغام PR [#759](https://github.com/HEAVIXIR/z-ai-2/pull/759) (workflow فقط-خواندنی B2 retention audit) در 2026-12-21T13:40:32Z است؛ سر فعلی Main یعنی `6defbf3beaadce2fce89148a3c97b31dbe554c0a` دقیقاً merge commit همان PR است (سر پیشین Main: `c5d66b5` از PR #723 در 2026-12-17) و هیچ محتوایی از #340 به Main منتقل نشده است.
@@ -3820,18 +3820,50 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 #### 16.52.2 — اصلاحات اعمال‌شده در این commit
 
 - اصلاح F-1 در 16.51.3: جمله «هیچ تغییری در Main انجام نشده است» با ثبت دقیق جایگزین شد؛ تنها دلتای Main نسبت به بازنگری پیشین، ادغام PR #759 است و هیچ محتوایی از #340 به Main منتقل نشده است.
-- اصلاح F-2 در 16.51.3: وضعیت run 50876798743 از «در حال اجرا» به SUCCESS قطعی به‌روزرسانی شد؛ run [50876798670](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50876798670) (اثبات runtime ادغام OpenNext) همچنان CANCELLED است، PASS محسوب نمی‌شود و پیش از gateهای release باید دوباره اجرا یا با شواهد runtime معتبر جایگزین شود.
+- اصلاح F-2 در 16.51.3: وضعیت run 50876798743 از «در حال اجرا» به SUCCESS قطعی به‌روزرسانی شد؛ اجرای نخست OpenNext run [50876798670](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50876798670) لغو شد، اما rerun همان run در 2026-12-22 موفق شد؛ محدودیت دامنهٔ این اثبات در 16.53 ثبت شده است.
 - اصلاح F-3 در `docs/legacy-parity/IMPORT-MANIFEST-2026-10-26.csv`: ردیف `src/lib/generated/store-client/**,REGENERATE_FROM_CURRENT_SCHEMA` افزوده شد؛ یعنی Store Client تنها از Schema فعلی برای runtime فعلی (شامل variantهای WASM/engine) بازتولید می‌شود و استفاده مجدد از باینری‌های آرشیوی — از جمله `libquery_engine-debian-openssl-3.0.x.so.node` — با runtime فعلی Workers ممنوع است. تطبیق مسیر در `audit-legacy-provenance.py` دقیق است، ردیف الگوی `**` با ۲۷ ردیف دقیق `EXCLUDE_GENERATED_CLIENT` تداخل ندارد و تعداد ردیف‌های Manifest به ۸۲ می‌رسد.
 - CI دقیق-سر روی head پیشین این PR (`e619fdcd`) در runهای [50878869019](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50878869019) و [50878869385](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50878869385): ۱۰ check تکمیل شد — ۸ success، ۲ skip طراحی‌شده از نوع dispatch-gated، صفر failure. skip هرگز PASS عملیاتی محسوب نمی‌شود.
 
-#### 16.52.3 — ممیزی B2 در انتظار dispatch مالک
+#### 16.52.3 — ممیزی B2 پس از اجرای مالک و محدودیت‌های باقی‌مانده
 
-- مالک dispatch دستی workflow `b2-retention-audit.yml` را روی شاخه `integration/preview-readiness-workerd-2026-11-15` با `backup_prefix` برابر `preview/paired/2026/12/21/ee36d10da46ba099c4ed82187e94cf677bdc0398/50834143438-1` انجام خواهد داد؛ environment مورد استفاده `preview-backup` است و کلید استفاده‌شده باید فقط-خواندنی باشد.
-- شماره run در مسیر backup_prefix (`50834143438-1`) از گزارش مالک است و در این نشست از طریق API راستی‌آزمایی نشده است؛ پیش از اتکا باید با شواهد مالک تطبیق داده شود.
-- این workflow فقط-خواندنی است (versioning/lifecycle/object-lock و list/head) و هیچ تغییر یا حذف آبجکت ندارد؛ اما Retention و Legal Hold تک‌تک آبجکت‌ها را جداگانه استعلام نمی‌کند، بنابراین خروجی آن اثبات کامل Object Lock برای چهار آبجکت نیست و به‌تنهایی PASS نمی‌شود.
-- نتیجه run و job logs پس از ارسال لینک توسط مالک در بخش بعدی همین سند ثبت می‌شود؛ dispatch جایگزین هیچ gate دیگری نیست.
+- دو اجرای workflow فقط‌خواندنی [50894879503](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50894879503) و [50896552656](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50896552656) در 2026-12-22 با SUCCESS خاتمه یافتند.
+- هر دو run دقیقاً prefix زیر را ممیزی کردند: `preview/paired/2026/12/21/ee36d10da46ba099c4ed82187e94cf677bdc0398/50834143438-1`؛ چهار آبجکت مورد انتظار `main.dump.age`، `store.dump.age`، `manifest.txt.age` و `ENCRYPTED_SHA256SUMS` موجود بودند. Versioning فعال و چهار نسخهٔ جاری مشاهده شد؛ Delete Marker مشاهده نشد.
+- Lifecycle فقط روی prefix آرشیو `heavix-archive/` اعمال می‌شود و پوشش retention برای Preview اثبات نشده است.
+- Object Lock به علت `AccessDenied` قابل استعلام نبود؛ وضعیت آن **UNVERIFIED** باقی می‌ماند و نباید Enabled یا Disabled فرض شود. موفقیت این دو ممیزی فقط نتیجهٔ list/head و بررسی تنظیمات قابل‌دسترسی است، نه اثبات کامل Object Lock یا retention قانونی تک‌تک آبجکت‌ها.
+- این دو workflow فقط‌خواندنی بودند؛ هیچ آبجکتی ایجاد، حذف یا تغییر داده نشد.
 
 #### 16.52.4 — مرز این اصلاح و گام بعد
 
 - این commit فقط دو فایل همین PR را تغییر می‌دهد (این سند و Manifest) و پس از CI سبز روی head جدید، ادغام کنترل‌شده #762 به Integration طبق ترتیب مالک انجام می‌شود؛ SHA ادغام در ثبت بعدی منعکس خواهد شد.
 - تا پایان این اصلاح هیچ Migration، `migrate resolve`، Seed، DDL/DML، backup جدید، Cloudflare deployment، تغییر B2 retention، تغییر Secrets، Production یا تغییر Main انجام نشده است.
+
+
+### 16.53 — وضعیت اجرایی مالکیت، CI و موانع زیرساخت — 2026-12-22 (version 3.39)
+
+#### 16.53.1 — OpenNext Runtime Proof
+
+- اجرای مجدد run [50876798670](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50876798670) با موفقیت خاتمه یافت؛ job `OpenNext real-route smoke (no DB credentials)` نتیجهٔ SUCCESS دارد.
+- شواهد اجرا شامل بارگذاری PPG Adapter در Workerd بدون DB credentials، ساخت OpenNext Worker، درخواست واقعی به Route در App Router که `@/lib/db` و `@/lib/store-db` را import می‌کند، و پردازش تصویر jSquash/WASM بدون وابستگی native host است.
+- این شواهد CI runtime proof است؛ استقرار Cloudflare Preview، اتصال واقعی به دیتابیس، تست ورود Admin، تحویل OTP ایمیلی و E2E محصول را اثبات نمی‌کند.
+
+#### 16.53.2 — Exact-head CI برای PR #762
+
+- اصلاح F-1/F-2 در commit `3aafb4f001dd94f9af461b567bf7d02ad25b7d12` اعمال و blob سند با `ed4147248113175c20f54fee656af0043069dcaa` بازخوانی و تأیید شد.
+- CI دقیق-سر [50905795110](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50905795110) هنگام ثبت این بخش هنوز در حال اجرا بود؛ Workerd runtime smoke و Cloudflare compatibility (report-only) موفق، دو job dispatch-gated عمداً skipped و چهار job دیگر در حال اجرا بودند. تا اتمام run، نتیجهٔ CI نهایی PASS اعلام نمی‌شود.
+- Legacy archive inventory run [50905795300](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50905795300) با SUCCESS خاتمه یافت.
+- PR #762 باز و ادغام‌نشده است. پس از CI نهایی، review/approval مستقل باید روی همین head جدید ثبت شود؛ approval مربوط به head قبلی برای این commit کافی نیست.
+
+#### 16.53.3 — Environment mismatch در App Preview Backup
+
+- فایل workflow `.github/workflows/app-preview-backup.yml` برای job بارگذاری دقیقاً از Environment با نام `app-preview-backup` و برای job بازخوانی از `app-preview-backup-readback` استفاده می‌کند.
+- Environment موجودی که مالک قبلاً گزارش کرده `preview-backup` است؛ این نام با هیچ‌یک از دو نام مورد انتظار workflow تطبیق ندارد و secrets/variables آن به jobهای مذکور تزریق نمی‌شوند. Environment دوم نیز طبق گزارش مالک وجود ندارد.
+- در نتیجه workflow فعلی در وضعیت پیکربندی معتبر برای اجرای migration-bound backup قرار ندارد. تا زمان فراهم‌شدن Environmentهای دقیق و مقادیر لازم با نام‌های تعریف‌شده در workflow، dispatch ممنوع است. هیچ secret یا variable توسط این ثبت تغییر نکرده و هیچ مقدار محرمانه‌ای در سند درج نمی‌شود.
+- این workflow به‌طور خاص به migration-bound App Preview backup مربوط است؛ نباید آن را با paired App+Store backup موفق قبلی یا B2 read-only audit یکی دانست.
+
+#### 16.53.4 — پایش، نگهداری و ابزارهای رایگان
+
+- Sentry هنوز در حد design seam است؛ SDK/DSN فعال و ارسال رویداد تأییدشده وجود ندارد. راه‌اندازی فقط پس از تأیید امکان استفادهٔ رایگان و بدون تعهد پرداخت و تأمین DSN از مسیر امن انجام می‌شود؛ هیچ سرویس پولی مجاز نیست.
+- Semgrep هنوز پیاده‌سازی نشده است؛ گزینهٔ رایگان/report-only باید قبل از افزودن workflow از نظر مجوز، سهمیه و عدم ایجاد هزینه بررسی شود.
+- سیاست نگهداری ۳۰روزه و هشدارهای ۷ روز، ۲ روز و روز انقضا مورد توافق است، اما lifecycle Preview و اعلان‌های مالک/ادمین هنوز پیاده‌سازی و اثبات نشده‌اند. پوشش فعلی Lifecycle در B2 به `heavix-archive/` محدود است.
+- هیچ migration، `migrate resolve`، seed، DDL/DML، secret write، تغییر B2 retention، Cloudflare deployment یا Main/Production change در این مرحله انجام نشده است؛ `HEAVIX_BACKUP_EXECUTION_ENABLED=false` حفظ می‌شود.
+
