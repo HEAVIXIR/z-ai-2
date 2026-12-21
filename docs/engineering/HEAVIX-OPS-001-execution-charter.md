@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.17
+- نسخه: 3.18
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (ثبت head نهایی سند 3.16، وضعیت CIهای متعاقب، و تأیید وضعیت Draft/reviewهای PR)
+- آخرین بازنگری اجرایی: 2026-12-21 (ثبت head نهایی سند 3.17 و وضعیت CIهای دقیق همان head)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -3046,3 +3046,19 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 - The fresh paired-backup dispatch attempt in §16.25 did not start because the browser automation wallet was empty. No workflow run was created. Last proven paired B2 backup remains `50782909682`; no new database backup was made during this continuation.
 - The owner can run the paired backup manually from https://github.com/HEAVIXIR/z-ai-2/actions/workflows/prisma-preview-backup-to-b2.yml with branch `integration/preview-readiness-workerd-2026-11-15`, target `PREVIEW_ONLY`, confirmation `BACKUP_PREVIEW_ONLY`, and RBAC/brand/model-name migration selections all `SKIP`. Leave their confirmation fields empty. This action only backs up, encrypts, uploads, reads back, checksums and restores into disposable PostgreSQL; it does not migrate or seed when those selections are SKIP.
 - Prisma App and Store Preview remain on 12-hour PITR, with no automated backup objects returned and `backupRetentionDays=0`. Preserve the existing B2 paired backup path; do not enable the separate full archive workflow while its explicit fail-closed Prisma credential blocker remains.
+
+
+### 16.27 — v3.17 exact-head workflow ledger — 2026-12-21 (version 3.18)
+
+- OPS-001 v3.17 commit and current PR #340 / Integration head: `200cf45113fca2e8dfbfc1b9772233ebca124741`.
+- PR #340 remains OPEN / DRAFT / NOT MERGED; PR #745 remains OPEN / non-Draft / NOT MERGED. The active CHANGES_REQUESTED review on #340 remains a release blocker; its two inline threads are resolved/outdated.
+- Exact-head runs created by v3.17 documentation commit:
+  - Push CI `50800663300`: IN_PROGRESS at last check. Workerd no-DB, Cloudflare compatibility, TLS and phase tests are running; Verify and audit transaction are queued; Docker is in progress. Preview diagnostics and Legacy inventory SKIPPED.
+  - PR CI `50800671122`: IN_PROGRESS at last check. Audit transaction and Workerd no-DB are running; other substantive jobs queued. Preview diagnostics and Legacy inventory SKIPPED.
+  - OpenNext PR `50800671068`: IN_PROGRESS at last check.
+  - Push OpenNext `50800663397`: CANCELLED by concurrency/supersession; the exact-head PR OpenNext run is the relevant one.
+  - B2 Archive `50800670990`: static validation IN_PROGRESS at last check; identity gate and archive job SKIPPED. No live database/archive work occurred.
+  - Legacy archive inventory `50800671092`: SUCCESS; read-only inventory only.
+- These run conclusions are not final; do not mark v3.17 head green until all required jobs complete.
+- The most recent attempt to launch a fresh paired Preview backup through browser automation was blocked before execution because the automation wallet balance was `$0.00`; no workflow dispatch was submitted. The latest proven paired B2 backup remains run `50782909682`. The owner may dispatch the same workflow manually with PREVIEW_ONLY, BACKUP_PREVIEW_ONLY and all seed/migration options set to SKIP.
+- Prisma App and Store Preview PITR remains 12 hours with no automated backup objects listed and `backupRetentionDays=0`. Keep the successful B2 paired backup path; do not change provider, credentials, Worker bindings, Main or Production.
