@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.20
+- نسخه: 3.21
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (ثبت اجرای بکاپ 50802166047 و افزودن workflow ممیزی فقط‌خواندنی ماندگاری B2)
+- آخرین بازنگری اجرایی: 2026-12-21 (ثبت محدودیت workflow_dispatch ممیزی B2؛ فایل فقط روی Integration است و در UI قابل dispatch نیست)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -3123,3 +3123,17 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 - پیش‌نیاز: secretهای موجود `B2_S3_ENDPOINT`، `B2_BUCKET`، `B2_APPLICATION_KEY_ID` و `B2_APPLICATION_KEY` باید در همان محیطی که workflow backup از آن استفاده می‌کند قابل دسترسی باشند. workflow مقادیر را چاپ نمی‌کند. اگر کلید فعلی اجازه خواندن تنظیمات bucket را نداشته باشد، اجرا fail می‌شود و هیچ دسترسی جدیدی اعطا نمی‌شود.
 - تا پیش از اجرای موفق این ممیزی، lifecycle/versioning/Object Lock و ماندگاری بلندمدت B2 همچنان **UNVERIFIED** محسوب می‌شوند. اجرای موفق backup شماره `50802166047` فقط upload/read-back و restore را در لحظه اجرا ثابت می‌کند.
 - ایجاد این workflow هیچ تغییری در bucket، اشیای B2، Main، Production، Prisma، Worker، secrets یا deployments ایجاد نکرده است. TinyFish و هر ابزار پولی همچنان خارج از محدوده‌اند.
+
+
+### 16.30 — علت نمایش ندادن فرم دیسپچ ممیزی B2 و محدودیت شاخه پیش‌فرض — 2026-12-21 (version 3.21)
+
+- مالک گزارش کرد لینک workflow ممیزی B2 باز می‌شود اما Run workflow / ورودی‌ها نمایش داده نمی‌شود.
+- بررسی GitHub API تأیید کرد شاخه پیش‌فرض مخزن `main` است و فایل `.github/workflows/b2-retention-audit.yml` فقط روی شاخه `integration/preview-readiness-workerd-2026-11-15` وجود دارد؛ فایل روی `main` وجود ندارد (درخواست contents روی main با 404 پاسخ داد).
+- علت قطعی مطابق مستندات رسمی GitHub: رویداد `workflow_dispatch` فقط وقتی دریافت می‌شود که فایل workflow روی default branch موجود باشد؛ دکمه Run workflow نیز فقط در این حالت نمایش داده می‌شود. منابع:
+  - https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows
+  - https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow
+- لینک قبلی برای دیسپچ از UI در وضعیت فعلی قابل استفاده نیست. ورودی prefix صحیح است، اما وارد کردن آن در صفحه خالی ممکن نیست؛ مالک نباید مجدداً برای آن تلاش کند.
+- برای قابل اجرا شدن از UI باید فایل workflow ابتدا از مسیر تغییر کنترل‌شده به default branch برسد. با توجه به قاعده محافظت از Main، هیچ commit مستقیم یا تغییر خودکار روی `main` انجام نشد. هیچ PR برای افزودن آن نیز بدون بررسی کامل و مجوز صریح باز/ادغام نشده است.
+- GitHub connector فعال در این نشست عملیات dispatch API/CLI را ارائه نمی‌کند؛ هیچ درخواست dispatch جایگزین ارسال نشده است. ابزارهای پولی/TinyFish نیز ممنوع و خارج از مسیرند.
+- وضعیت فعلی: workflow فقط روی Integration موجود است؛ فرم UI قابل dispatch نیست؛ ممیزی B2 هنوز اجرا نشده؛ تنظیمات lifecycle/versioning/Object Lock همچنان UNVERIFIED.
+- گام بعدی امن: افزودن workflow به main فقط از مسیر PR کنترل‌شده و پس از تأیید مالک برای تغییر در شاخه پیش‌فرض؛ یا استفاده از روش رایگان دیگری که به‌طور رسمی مجوز workflow_dispatch API دارد، بدون تغییر Main و بدون دور زدن سیاست‌های مخزن. تا آن زمان هیچ dispatch لازم نیست.
