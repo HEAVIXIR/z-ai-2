@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.12
+- نسخه: 3.13
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (ثبت artifact و retention، بررسی read-only Preview، CI دقیق، و اصلاح برنامهٔ Backup براساس محدودیت رسمی Prisma Postgres در Custom Roles)
+- آخرین بازنگری اجرایی: 2026-12-21 (ثبت artifact و retention، بررسی read-only Preview، اصلاح برنامهٔ Backup براساس محدودیت رسمی Prisma Postgres، و ارتقای هفت workflow باقی‌مانده به Actionهای Node 24)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -2726,7 +2726,7 @@ This independently confirms the migration-stage boundary: the first three pendin
 - No merge, deployment, workflow dispatch, live Preview export, B2 transfer/read-back, offline restore, protected secret mutation, database write, migration, seed, Store DB, or Production operation occurred in this update. Keep `HEAVIX_BACKUP_EXECUTION_ENABLED=false`; R2 remains out of scope and Backblaze B2 remains the only archive target.
 
 
-## 16.21 — ثبت اجرای پیگیری‌ها و تثبیت مرجع یگانه — 2026-12-21 (نسخهٔ 3.12)
+## 16.21 — ثبت اجرای پیگیری‌ها و تثبیت مرجع یگانه — 2026-12-21 (نسخهٔ 3.13)
 
 این بخش، آخرین وضعیت اجرایی را جایگزین برداشت‌های قدیمی‌تر می‌کند. در صورت تعارض با بخش‌های تاریخی، این بخش و آخرین شواهد SHA/run ملاک‌اند.
 
@@ -2738,9 +2738,9 @@ This independently confirms the migration-stage boundary: the first three pendin
 
 ### 16.21.2 — وضعیت شاخه و PRها
 
-- شاخهٔ canonical Integration ابتدا روی `5117f738c3da331ea845e599b0bd86ee95d0c340` قرار داشت؛ سپس commit `0860702eac50c2556fb321b6cfb2a92cf2a51c21` ارتقای workflowهای Preview و تجمیع سند را ثبت کرد؛ commit مستندسازی جزئیات دو عملیات `4df027232f97b334ddded570c65183933e7637fa` و commit هم‌ترازی وضعیت سند `0e416cb5e322b7c30c0756ba1c8d729a583dd52f` بودند. head فعلی Integration و PR #340 برابر `0e416cb5e322b7c30c0756ba1c8d729a583dd52f` است؛ commit اخیر فقط OPS-001 را به‌روز کرد و کد/Workflow اجرایی را تغییر نداد.
+- شاخهٔ canonical Integration ابتدا روی `5117f738c3da331ea845e599b0bd86ee95d0c340` قرار داشت؛ سپس commit `0860702eac50c2556fb321b6cfb2a92cf2a51c21` ارتقای workflowهای Preview و تجمیع سند را ثبت کرد؛ commit مستندسازی جزئیات دو عملیات `4df027232f97b334ddded570c65183933e7637fa` و commit هم‌ترازی وضعیت سند `0e416cb5e322b7c30c0756ba1c8d729a583dd52f` بودند. commit اصلاح محدودیت Prisma و سند `d46c68f5b502b248f4cf0ad26be1f4f3578b6490` و هفت commit نگهداری Actionها تا head فعلی `2074256eb52d0a0a57f80c8cb654c4d494bb08a3` نیز ثبت شدند. head فعلی Integration و PR #340 برابر `2074256eb52d0a0a57f80c8cb654c4d494bb08a3` است؛ هفت commit آخر فقط نسخهٔ Actionها را تغییر دادند و منطق workflow را تغییر ندادند.
 - PR #755 با تأیید مستقل reviewer `dellk00k` فقط به Integration ادغام شده است؛ merge commit: `23080e32dd6b4959984896e0f97563f00491d2c7`. این تأیید مجوز Main/Production، فعال‌سازی Worker، تغییر Secret، اجرای backup زنده یا migration/seed نیست.
-- PR #340 همچنان OPEN و DRAFT است؛ base برابر Main با SHA `c5d66b5ddfde493c556224448f63ece2028692f1` و head همان Integration است. مقایسهٔ فعلی پس از commit `0e416cb5`: 2423 commit ahead و صفر behind. هیچ merge به Main انجام نشده و Main دست‌نخورده است.
+- PR #340 همچنان OPEN و DRAFT است؛ base برابر Main با SHA `c5d66b5ddfde493c556224448f63ece2028692f1` و head همان Integration است. مقایسهٔ فعلی پس از commit `2074256`: 2434 commit ahead و صفر behind. هیچ merge به Main انجام نشده و Main دست‌نخورده است.
 - اجرای CI روی commit `5117f738c3da331ea845e599b0bd86ee95d0c340` با run `50786968897`، نتیجهٔ SUCCESS گرفت: هفت job اصلی PASS شدند؛ دو job تشخیصی `Preview read-only paired migration diagnostics` و `Legacy archive inventory`، SKIPPED ماندند و PASS محسوب نمی‌شوند.
 - اجرای CI روی head فعلی `0860702eac50c2556fb321b6cfb2a92cf2a51c21` با run `50788438267` نیز SUCCESS گرفت: هفت job اصلی PASS شدند، از جمله `verify` و `docker-build-proof`؛ همان دو job تشخیصی SKIPPED ماندند و PASS محسوب نمی‌شوند.
 
@@ -2805,7 +2805,8 @@ This independently confirms the migration-stage boundary: the first three pendin
 - CI دقیق همان SHA با run `50786968897` موفق شد. لاگ‌های jobهای verify و docker هیچ هشدار `Node.js 20 is deprecated` یا ارجاع به checkout/upload-artifact نسخهٔ 4 نداشتند. هشدار مستقل Next.js دربارهٔ middleware باقی است و با هشدار Node.js 20 یکی نیست.
 - CI دقیق commit `0860702eac50c2556fb321b6cfb2a92cf2a51c21` با run `50788438267` نیز SUCCESS شد. لاگ‌های jobهای `verify` و `docker-build-proof` فاقد هشدار `Node.js 20 is deprecated` و فاقد ارجاع به checkout/upload-artifact/cache نسخهٔ 4 بودند. هشدار مستقل Next.js دربارهٔ middleware باقی است و با هشدار Node.js 20 یکی نیست.
 - پس از commit مستندسازی `0e416cb5e322b7c30c0756ba1c8d729a583dd52f`، CI دقیق همان SHA با run `50790201910` نیز SUCCESS شد: هفت job اصلی (`audit-transaction`، `tls-proof`، `docker-build-proof`، Cloudflare compatibility report-only، `phase-tests`، Workerd runtime smoke و `verify`) موفق شدند؛ دو job تشخیصی paired migration diagnostics و legacy archive inventory، SKIPPED ماندند و PASS محسوب نمی‌شوند.
-- سایر workflowهای تاریخی/مهاجرتی که هنوز action قدیمی دارند، قبل از dispatch مستقل باید جداگانه inventory و به‌روزرسانی شوند؛ این ثبت ادعا نمی‌کند تمام workflowهای مخزن یک‌جا نوسازی شده‌اند.
+- Inventory شاخهٔ Integration شش workflow با checkout v4 و یک workflow paired-backup با SHA ثابت checkout v4 را یافت. در هفت commit متوالی تا `2074256eb52d0a0a57f80c8cb654c4d494bb08a3` فقط action referenceها ارتقا یافتند: `legacy-provenance.yml` (checkout و upload-artifact)، `prisma-preview-workerd-proof.yml`، `preview-activate-three-catalogs.yml`، `heavix-pr376-canonical-preview-deploy.yml`، `app-preview-product-model-attributes-migration.yml`، `app-preview-first-product-model-attributes-migration.yml` و `prisma-preview-backup-to-b2.yml` (checkout و upload-artifact). checkout به v7 و upload-artifact به v7 تغییر کرد. هیچ‌یک از این workflowها dispatch یا اجرا نشدند؛ هیچ migration، seed، deploy، Secret یا DB تغییر نکرد.
+- CI روی head نگهداری Actionها `2074256eb52d0a0a57f80c8cb654c4d494bb08a3` با run `50794371611` در حال اجراست؛ run قبلی `50793787231` روی SHA مستندسازی‌شدهٔ قبلی با concurrency لغو شد و PASS محسوب نمی‌شود.
 
 ### 16.21.7 — وضعیت واقعی Preview Worker
 
@@ -2863,4 +2864,17 @@ This independently confirms the migration-stage boundary: the first three pendin
 - اگر connection نام‌گذاری‌شدهٔ مجزا برای Backup لازم شود، فقط برای rotation/revocation مستقل استفاده و در سند «full-access» برچسب‌گذاری شود؛ این کار به‌تنهایی مجوز جدید یا کاهش سطح دسترسی نیست.
 - replay guard همچنان یک write path است و باید از export read path جدا و از نظر سطح اثر محدود شود؛ تا زمانی که جداسازی معتبر و تست منفی آن بازبینی نشده، endpoint فعال نشود. هیچ نقش SECURITY DEFINER یا role سفارشی را نمی‌توان بر فرض پشتیبانی Prisma Postgres طراحی/اجرا کرد.
 - اگر الزام غیرقابل‌چشم‌پوشی مالک DB-level least-privilege باشد، تنها مسیر فنی تغییر به PostgreSQL provider پشتیبان custom roles است؛ این کار تغییر معماری است، با الزام فعلی Prisma Postgres تعارض دارد و کاملاً خارج از اختیار این اجراست مگر با تصمیم صریح و جداگانهٔ مالک. اکنون هیچ تغییر Provider پیشنهاد یا اعمال نمی‌شود.
-- اقدام بعدی: (1) حفظ fail-closed؛ (2) بازبینی تست‌های منفی application-layer برای جلوگیری از هر متد غیرخواندنی و هر query خارج از manifest؛ (3) اصلاح/اثبات مستقل system-identifier در مسیر App logical export؛ (4) طراحی جداسازی replay guard بدون ادعای Role سفارشی؛ (5) اجرای Preview health فقط از مسیر workflow محافظت‌شده و reviewer مجاز. Main/Production، migration، seed، Worker flag و Secret همچنان خارج از دامنه‌اند.
+- اقدام بعدی: (1) حفظ fail-closed؛ (2) بازبینی تست‌های منفی application-layer برای جلوگیری از هر متد غیرخواندنی و هر query خارج از manifest؛ (3) اصلاح/اثبات مستقل system-identifier در مسیر App logical export؛ (4) طراحی جداسازی replay guard بدون ادعای Role سفارشی؛ (5) اجرای Preview health فقط از مسیر workflow محافظت‌شده و reviewer مجاز؛ (6) بررسی B2 archive فقط پس از تصمیم مالک دربارهٔ پذیرش کنترل‌های جبرانی full-access یا تغییر Provider. Main/Production، migration، seed، Worker flag و Secret همچنان خارج از دامنه‌اند.
+
+
+### 16.22.4 — دروازهٔ fail-closed برای B2 full archive
+
+- فایل `.github/workflows/b2-archive.yml` دارای مرحلهٔ static-validation برای رویداد Pull Request است و job آرشیو را فقط برای `workflow_dispatch` روی شاخهٔ canonical Integration تعریف می‌کند.
+- dispatch gate به‌صراحت `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=true` و نام Roleهای backup مستقل را لازم دارد؛ اگر این مقدار false باشد، پیش از تماس با دیتابیس fail می‌کند. خود اسکریپت نیز اعلام می‌کند Prisma Postgres full-access است و Custom Role پشتیبانی نمی‌شود.
+- با توجه به محدودیت رسمی Provider در 16.22.1، این gate با معماری فعلی قابل عبور نیست. workflow نباید dispatch شود و هیچ‌یک از مراحل اتصال دیتابیس، dump، encryption یا upload این workflow اجرا نشده‌اند. اجرای static-validation یا syntax check، اجرای archive محسوب نمی‌شود.
+- موفقیت workflow جفتی قبلی `50782909682` با read-only session و `pg_dump` ثابت، مجوز اجرای workflow کامل `b2-archive.yml` نیست؛ آن workflow دامنه و کنترل‌های متفاوتی دارد. برای اجرای آن باید ابتدا طرح جایگزین و پذیرش ریسک full-access توسط مالک به‌صورت مستقل تصویب شود؛ هیچ تصمیمی از جانب مالک فرض نمی‌شود.
+
+### 16.22.5 — وضعیت CI پس از نگهداری Actionها
+
+- هفت workflow باقی‌مانده در Integration به نسخه‌های Action مبتنی بر Node 24 ارتقا یافتند؛ تغییرات صرفاً به نسخهٔ actionها محدود بود و منطق workflowها، ورودی‌ها، دسترسی‌ها و secrets تغییر نکردند.
+- اجرای CI روی SHA دقیق `2074256eb52d0a0a57f80c8cb654c4d494bb08a3` با run `50794371611` در حال اجراست. هفت job اصلی در این اجرا تعریف شده‌اند؛ دو job تشخیصی paired migration diagnostics و legacy archive inventory، SKIPPED هستند و PASS محسوب نمی‌شوند. نتیجهٔ نهایی تا پایان run اعلام نمی‌شود.
