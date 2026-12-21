@@ -1,0 +1,136 @@
+name: HEAVIX Backblaze B2 retention audit (read-only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_prefix:
+        description: Exact encrypted Preview backup prefix (no bucket name)
+        required: true
+        type: string
+        default: preview/paired/2026/12/21/40bc9f6c2cd6adb2177d03c46ae70dde52a51e93/50802166047-1
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validate exact Integration branch, bucket and backup prefix
+        shell: bash
+        env:
+          B2_S3_ENDPOINT: ${{ secrets.B2_S3_ENDPOINT }}
+          B2_BUCKET: ${{ secrets.B2_BUCKET }}
+          BACKUP_PREFIX: ${{ inputs.backup_prefix }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/integration/preview-readiness-workerd-2026-11-15"
+          test "$B2_S3_ENDPOINT" = "s3.us-east-005.backblazeb2.com"
+          test "$B2_BUCKET" = "heavix-db-backups"
+          [[ "$BACKUP_PREFIX" =~ ^preview/paired/[0-9]{4}/[0-9]{2}/[0-9]{2}/[0-9a-f]{40}/[0-9]+-[0-9]+$ ]]
+          echo "PASS: exact Integration branch, expected B2 endpoint/bucket and constrained Preview prefix."
+          aws --version
+
+      - name: Read B2 bucket versioning, lifecycle and Object Lock configuration
+        shell: bash
+        env:
+          B2_S3_ENDPOINT: ${{ secrets.B2_S3_ENDPOINT }}
+          B2_BUCKET: ${{ secrets.B2_BUCKET }}
+          B2_APPLICATION_KEY_ID: ${{ secrets.B2_APPLICATION_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+        run: |
+          set -euo pipefail
+          export AWS_ACCESS_KEY_ID="$B2_APPLICATION_KEY_ID"
+          export AWS_SECRET_ACCESS_KEY="$B2_APPLICATION_KEY"
+          export AWS_REGION="us-east-005"
+          export AWS_DEFAULT_REGION="us-east-005"
+          export AWS_EC2_METADATA_DISABLED="true"
+          ENDPOINT="https://$B2_S3_ENDPOINT"
+          TMP="$RUNNER_TEMP/heavix-b2-retention-audit"
+          mkdir -p "$TMP"
+
+          aws --endpoint-url "$ENDPOINT" s3api head-bucket --bucket "$B2_BUCKET"
+          aws --endpoint-url "$ENDPOINT" s3api get-bucket-location --bucket "$B2_BUCKET" --output json | tee "$TMP/location.json"
+          aws --endpoint-url "$ENDPOINT" s3api get-bucket-versioning --bucket "$B2_BUCKET" --output json | tee "$TMP/versioning.json"
+
+          if aws --endpoint-url "$ENDPOINT" s3api get-bucket-lifecycle-configuration --bucket "$B2_BUCKET" --output json > "$TMP/lifecycle.json" 2> "$TMP/lifecycle.err"; then
+            cat "$TMP/lifecycle.json"
+          elif grep -q "NoSuchLifecycleConfiguration" "$TMP/lifecycle.err"; then
+            echo '{"LifecycleConfiguration":"NOT_CONFIGURED"}'
+          else
+            cat "$TMP/lifecycle.err" >&2
+            exit 1
+          fi
+
+          if aws --endpoint-url "$ENDPOINT" s3api get-object-lock-configuration --bucket "$B2_BUCKET" --output json > "$TMP/object-lock.json" 2> "$TMP/object-lock.err"; then
+            cat "$TMP/object-lock.json"
+          elif grep -Eq "ObjectLockConfigurationNotFoundError|Object Lock configuration does not exist" "$TMP/object-lock.err"; then
+            echo '{"ObjectLockConfiguration":"NOT_CONFIGURED"}'
+          else
+            cat "$TMP/object-lock.err" >&2
+            exit 1
+          fi
+
+          echo "PASS: bucket configuration queries completed. An absent configuration is reported explicitly; permission/API errors fail the audit."
+
+      - name: Verify the exact encrypted backup prefix and object metadata
+        shell: bash
+        env:
+          B2_S3_ENDPOINT: ${{ secrets.B2_S3_ENDPOINT }}
+          B2_BUCKET: ${{ secrets.B2_BUCKET }}
+          B2_APPLICATION_KEY_ID: ${{ secrets.B2_APPLICATION_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          BACKUP_PREFIX: ${{ inputs.backup_prefix }}
+        run: |
+          set -euo pipefail
+          export AWS_ACCESS_KEY_ID="$B2_APPLICATION_KEY_ID"
+          export AWS_SECRET_ACCESS_KEY="$B2_APPLICATION_KEY"
+          export AWS_REGION="us-east-005"
+          export AWS_DEFAULT_REGION="us-east-005"
+          export AWS_EC2_METADATA_DISABLED="true"
+          ENDPOINT="https://$B2_S3_ENDPOINT"
+          TMP="$RUNNER_TEMP/heavix-b2-retention-audit"
+          mkdir -p "$TMP"
+
+          aws --endpoint-url "$ENDPOINT" s3api list-objects-v2 \
+            --bucket "$B2_BUCKET" --prefix "$BACKUP_PREFIX/" --output json > "$TMP/objects.json"
+          python3 - "$TMP/objects.json" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          objects = data.get("Contents", [])
+          print(json.dumps([
+              {"Key": x.get("Key"), "Size": x.get("Size"), "LastModified": x.get("LastModified"), "ETag": x.get("ETag")}
+              for x in objects
+          ], indent=2))
+          required = {
+              "main.dump.age",
+              "store.dump.age",
+              "manifest.txt.age",
+              "ENCRYPTED_SHA256SUMS",
+          }
+          found = {x.get("Key", "").rsplit("/", 1)[-1] for x in objects}
+          missing = sorted(required - found)
+          if missing:
+              raise SystemExit("FAIL: expected encrypted backup objects missing: " + ", ".join(missing))
+          print("PASS: all four expected encrypted backup objects are present.")
+          PY
+
+          aws --endpoint-url "$ENDPOINT" s3api list-object-versions \
+            --bucket "$B2_BUCKET" --prefix "$BACKUP_PREFIX/" --output json > "$TMP/versions.json"
+          python3 - "$TMP/versions.json" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          print(json.dumps({
+              "Versions": [
+                  {"Key": x.get("Key"), "VersionId": x.get("VersionId"), "IsLatest": x.get("IsLatest"), "LastModified": x.get("LastModified")}
+                  for x in data.get("Versions", [])
+              ],
+              "DeleteMarkers": [
+                  {"Key": x.get("Key"), "VersionId": x.get("VersionId"), "IsLatest": x.get("IsLatest"), "LastModified": x.get("LastModified")}
+                  for x in data.get("DeleteMarkers", [])
+              ]
+          }, indent=2))
+          PY
+          echo "PASS: object listing and version inventory completed; no object was modified or deleted."
