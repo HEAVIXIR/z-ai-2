@@ -80,3 +80,4 @@ src/lib/generated/store-client/wasm-edge-light-loader.mjs,EXCLUDE_GENERATED_CLIE
 src/lib/generated/store-client/wasm-worker-loader.mjs,EXCLUDE_GENERATED_CLIENT
 src/lib/generated/store-client/wasm.d.ts,EXCLUDE_GENERATED_CLIENT
 src/lib/generated/store-client/wasm.js,EXCLUDE_GENERATED_CLIENT
+src/lib/generated/store-client/**,REGENERATE_FROM_CURRENT_SCHEMA
