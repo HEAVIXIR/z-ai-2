@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.13
+- نسخه: 3.14
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (ثبت artifact و retention، بررسی read-only Preview، اصلاح برنامهٔ Backup براساس محدودیت رسمی Prisma Postgres، و ارتقای هفت workflow باقی‌مانده به Actionهای Node 24)
+- آخرین بازنگری اجرایی: 2026-12-21 (ثبت نتیجهٔ CI پس از ارتقای Actionها، رفع assertion قدیمی upload-artifact v4، و تشریح سطح دسترسی/شبکهٔ Prisma Postgres)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -2878,3 +2878,52 @@ This independently confirms the migration-stage boundary: the first three pendin
 
 - هفت workflow باقی‌مانده در Integration به نسخه‌های Action مبتنی بر Node 24 ارتقا یافتند؛ تغییرات صرفاً به نسخهٔ actionها محدود بود و منطق workflowها، ورودی‌ها، دسترسی‌ها و secrets تغییر نکردند.
 - اجرای CI روی SHA دقیق `2074256eb52d0a0a57f80c8cb654c4d494bb08a3` با run `50794371611` در حال اجراست. هفت job اصلی در این اجرا تعریف شده‌اند؛ دو job تشخیصی paired migration diagnostics و legacy archive inventory، SKIPPED هستند و PASS محسوب نمی‌شوند. نتیجهٔ نهایی تا پایان run اعلام نمی‌شود.
+
+### 16.23 — نتیجهٔ CI پس از ارتقای Actionها و اصلاح قرارداد تست — 2026-12-21 (نسخهٔ 3.14)
+
+#### 16.23.1 — علت قطعی شکست CI روی head قبلی
+
+- head بررسی‌شده: `3879252feef5295bf74a56b26a32116010d3d3c6`.
+- هر دو اجرای CI روی همان SHA شکست خوردند: Push run `50794724410` و PR run `50794733835`.
+- در هر دو اجرا فقط Job `verify` و فقط مرحلهٔ `All contract + unit tests` شکست خورد؛ 3,482 تست از 3,483 تست موفق بودند و 321 فایل تست از 322 فایل تست موفق بودند. Typecheck، Lint، Docker build، phase tests، audit transaction، TLS proof، Cloudflare compatibility report-only و Workerd runtime smoke موفق شدند. دو Job تشخیصی paired migration diagnostics و legacy archive inventory در CI اصلی SKIPPED بودند و PASS محسوب نمی‌شوند.
+- خطای منفرد در `tests/contract/paired-preview-migration-governance.test.ts:109` بود: assertion قدیمی انتظار `actions/upload-artifact@v4` داشت، درحالی‌که workflow مورد آزمون به‌درستی به `actions/upload-artifact@v7` ارتقا یافته بود. بنابراین این شکست، ناسازگاری تست قراردادی با نسخهٔ Action جدید است؛ شواهد موجود آن را خطای اجرای Backup یا خرابی برنامه نشان نمی‌دهد.
+- این یافته از لاگ Job `verify` استخراج شد؛ هیچ دیتابیس Preview/Production یا سرویس خارجی در این تست تغییری نکرد.
+
+#### 16.23.2 — اصلاح انجام‌شده
+
+- در commit `cdb8b28c0fbb32865df7469f609a05523f6b9a84` فقط assertion همان تست از `actions/upload-artifact@v4` به `actions/upload-artifact@v7` تغییر یافت.
+- فایل تغییرکرده: `tests/contract/paired-preview-migration-governance.test.ts`.
+- این تغییر تستی است؛ workflow، منطق backup، Secret، database، migration، seed، Worker، Main و Production تغییر نکردند.
+- CI روی commit جدید باید اجرا و نتیجهٔ دقیق آن بررسی شود؛ تا قبل از PASS کامل، CI سبز اعلام نمی‌شود.
+
+#### 16.23.3 — نتایج workflowهای جانبی روی head قبلی
+
+- PR run `50794733987` برای OpenNext real-route smoke (بدون DB credentials) با SUCCESS پایان یافت.
+- B2 Archive run `50794733868`: YAML و embedded Bash static validation موفق؛ database identity dispatch gate و archive job هر دو SKIPPED. هیچ اتصال DB، dump، encryption یا upload انجام نشد.
+- Legacy archive provenance inventory run `50794733860` موفق شد؛ این فقط inventory خواندنی است.
+- هیچ‌یک از این نتایج جایگزین CI اصلی یا اجرای واقعی B2 archive نیست.
+
+#### 16.23.4 — تصمیم حفظ اطلاعات GitHub و Artifact
+
+- GitHub Actions Artifact فایل خروجی متصل به یک workflow run است و انقضای آن به‌تنهایی Workflow YAML، مخزن، commitها، branchها، PRها، Issueها یا کامنت‌ها را حذف نمی‌کند. نگهداری log و run retention سیاست جداگانه دارد؛ حذف کامل workflow run می‌تواند logها و artifactهای همان run را نیز حذف کند.
+- Artifact `17428384578` مربوط به paired Preview backup فقط مدرک متنی/manifest است؛ dumpهای رمزگذاری‌شدهٔ واقعی در Backblaze B2 قرار دارند. Hash ZIP دریافت‌شده قبلاً ثبت شده است. این کپی هنوز باید توسط مالک در آرشیو دائمی مصوب B2/آفلاین ذخیره و hash آن پس از ذخیره مجدداً بررسی شود.
+- برنامهٔ آرشیو پایدار باید شامل snapshot دوره‌ای Branch/PR/Issue/review state، metadata و logهای Runهای مهم، دانلود Artifactهای مهم قبل از انقضا، OPS-001 و checksum manifest باشد. لینک GitHub به‌تنهایی نسخهٔ پشتیبان مستقل نیست.
+- انقضای Artifact GitHub هیچ دلالتی بر حذف objectهای Backblaze B2 ندارد؛ نگهداری B2 تابع چرخهٔ عمر/قواعد خود B2 است.
+
+#### 16.23.5 — روشن‌سازی شبکه و سطح ریسک Prisma Postgres
+
+- Prisma Postgres از endpoint عمومی دیتابیس با TLS اجباری استفاده می‌کند؛ اتصال برنامه نیز از همان endpoint عمومی عبور می‌کند و private network endpoint یا IP allowlist دیتابیس در مستندات فعلی ارائه نشده است. منبع: مستند رسمی Prisma دربارهٔ اتصال و محدودیت‌های شبکه.
+- تمام credentialهای یک دیتابیس همان سطح دسترسی کامل را دارند؛ جدا کردن connection credential امکان چرخش/ابطال مستقل می‌دهد، نه محدودسازی دسترسی. تولید credential جدید به‌تنهایی credentialهای قبلی را باطل نمی‌کند؛ باید هر credential قدیمی به‌صورت مستقل حذف/ابطال شود.
+- «خصوصی کردن» پروژه/کد/اپلیکیشن یا خارج کردن آن از نمایش عمومی، به‌خودی‌خود endpoint دیتابیس را از اینترنت خارج نمی‌کند. کنترل شبکه‌ای واقعی در این معماری همچنان TLS و محرمانگی credential است؛ هر دارندهٔ connection string معتبر می‌تواند به دیتابیس متصل شود.
+- تصمیم معماری حفظ Prisma Postgres بدون جایگزینی پابرجاست. کنترل‌های جبرانی لازم: جداسازی Preview و Production به‌صورت منابع مستقل، عدم افشای DATABASE_URL در مرورگر/کد/لاگ، نگهداری صرفاً در secret store سمت سرور، credential مجزا برای هر سرویس با نام‌گذاری و rotation/revocation واقعی، OIDC محدود به repository/workflow/ref/environment و SHA دقیق، approval برای عملیات حساس، allowlist ثابت query/model/field در لایهٔ برنامه، transaction/session read-only برای export، رمزگذاری Age پیش از خروج backup از runner، B2 read-back/checksum و restore drill.
+- این کنترل‌ها ریسک را کاهش می‌دهند اما معادل DB-level least-privilege یا private networking نیستند. اگر credential full-access افشا شود، امکان خواندن و تغییر دادهٔ همان دیتابیس وجود دارد. پروژه باید این ریسک باقیمانده را صریحاً ثبت کند؛ هیچ ادعای «بی‌خطر» یا «کاملاً ایزوله» مجاز نیست.
+- هیچ تغییر Prisma resource، connection string، Secret، network setting، DB data، migration یا seed در این بازبینی انجام نشد.
+
+#### 16.23.6 — ترتیب ادامه
+
+1. بررسی CI روی commit `cdb8b28c0fbb32865df7469f609a05523f6b9a84`؛ فقط پس از تکمیل همهٔ Jobهای لازم و PASS دقیق همان SHA نتیجه ثبت شود.
+2. بازبینی و اصلاح فقط بر اساس خطاهای واقعی CI؛ skippedها جدا از PASS گزارش شوند.
+3. تکمیل snapshot فهرست PRهای باز/Draft و Issueهای باز، Review threads و workflow runs تعیین‌تکلیف‌نشده در آرشیو مستقل.
+4. ادامهٔ بازبینی App logical export: آزمون منفی facade فقط‌خواندنی، جداسازی replay guard، و اثبات مستقل system identifier.
+5. حفظ fail-closed برای export flags و B2 full archive تا عبور از کنترل‌ها و تصمیم صریح دربارهٔ پذیرش ریسک credential full-access.
+6. هیچ Main/Production، R2، migration، seed، deploy، secret یا Worker binding تغییر نکند.
