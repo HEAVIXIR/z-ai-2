@@ -3685,3 +3685,37 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 7. فقط پس از تکمیل همهٔ gateها، انتقال نهایی Integration به Main با حفظ ancestry و مقایسهٔ tree انجام شود؛ PR #340 تا آن زمان OPEN/DRAFT باقی می‌ماند.
 
 - تا این ثبت، هیچ تغییر در Main، Production، secrets، دیتابیس‌ها، migration ledger، Seed، Cloudflare deployment یا B2 retention انجام نشده است.
+
+
+
+### 16.49 — بررسی جزئی artifact موجودی Legacy و انتقال انتخابی اصلاح حراج — 2026-12-21
+
+#### 16.49.1 — بررسی artifact دقیق Legacy provenance
+
+- Workflow run [50839823827](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50839823827) روی Integration commit `d07ca83b0ae9ed4ba606f8e196035247a36ed5fb` با SUCCESS خاتمه یافت.
+- Artifact `legacy-member-provenance` با ID `17453713052` و SHA-256 برابر `3a161591505427703eb256268a0f5656b79b7527f73e3571b53ccb9d728fc6c1` دریافت و فایل‌های CSV و summary.json آن بررسی شد.
+- 13 آرشیو ZIP معتبر، 1,715 occurrence، 909 unique member path/content pairs و صفر path با چند hash متفاوت گزارش شد. هیچ secret value منتشر، هیچ عضو آرشیو extract یا execute نشد.
+- هر 54 مسیر Manifest در آرشیو حاضرند. تصمیم‌های Manifest به چهار گروه تقسیم می‌شوند:
+  - EXCLUDE: 19 مورد (secret، runtime، database data، startup تکراری، patch archive، upload تأییدنشده و workspace artifact).
+  - REJECT: 10 مورد (migration/schema/route/audit/security/API/contract/gateway/model منسوخ یا ناسازگار و direct seed import).
+  - HOLD: 19 مورد (مستندات نیازمند تطبیق، asset/data mutation و migration archive).
+  - REWRITE_BEFORE_IMPORT: شش اسکریپت audit.
+- 27 مسیر unmapped همگی زیر `src/lib/generated/store-client/` هستند؛ شامل فایل‌های generated JavaScript/TypeScript، WASM و native engine. این‌ها کد منبع مستقل نیستند و نباید از ZIP وارد Git شوند؛ باید از schema و build جاری بازتولید شوند.
+- 437 مسیر موجود در Integration دارای hash متفاوت از snapshot Legacy هستند: 395 مسیر `src/`، 18 مسیر `prisma/`، هشت مسیر `tests/`، چهار مسیر `scripts/` و 12 مسیر root/docs/config. این‌ها فایل‌های tracked فعلی‌اند و نباید با نسخهٔ قدیمی آرشیو overwrite شوند. تفاوت hash به‌تنهایی اثبات parity عملکردی یا مجوز بستن همهٔ موارد نیست؛ disposition عملکردی آن‌ها همچنان باید در سطح قابلیت/قرارداد انجام شود.
+- نتیجهٔ این بررسی: موارد EXCLUDE/REJECT و generated client قابل جداسازی‌اند؛ 19 HOLD و شش REWRITE طبق Manifest باز می‌مانند؛ 437 مسیر موجود با حفظ نسخهٔ canonical Integration نگه داشته می‌شوند و برای ادعای parity کامل نیازمند بررسی معنایی هستند.
+
+#### 16.49.2 — انتقال انتخابی PR حراج به Integration جاری
+
+- به‌جای merge کردن branch قدیمی PR #745 که 201 commit از Integration جاری عقب بود، یک transplant انتخابی از سه فایل آن روی Integration جاری ساخته شد.
+- PR جدید [#760](https://github.com/HEAVIXIR/z-ai-2/pull/760) به‌صورت DRAFT و با base دقیق `d07ca83b0ae9ed4ba606f8e196035247a36ed5fb` باز شد.
+- Head PR #760: `2a22c7a27b9708f2d024cb0ebfe5c082ab89a2f1`; سه فایل، سه commit، 90 additions و 31 deletions.
+- تغییرات شامل فیلتر PUBLIC/PUBLISHED، projection صریح، fail-closed در نبود private-auction schema، not-found در نبود invite storage و contract tests است.
+- CI exact-head run [50840462087](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50840462087) در زمان ثبت این بخش queued بود؛ دو gate Preview migration diagnostics و Legacy inventory در این PR skipped هستند.
+- PR #745 باز نگه داشته شد تا #760 پس از exact-head CI و independent review پذیرفته شود. هیچ migration یا deployment به‌عنوان بخشی از این transplant اجرا نشد.
+
+#### 16.49.3 — ادامهٔ ترتیب release
+
+- Migration reconciliation و Preview deployment هنوز gateهای جداگانه‌اند؛ صرف موفقیت code CI یا provenance inventory آن‌ها را نمی‌بندد.
+- برای اجرای Migration workflow، connector GitHub در این نشست endpoint workflow_dispatch ندارد. بنابراین هیچ SQL migration/ledger write از مسیر جایگزین اجرا نشود.
+- Cloudflare Workers Builds configuration روی Worker `heavix-preview` هنوز auto-build و previews را غیرفعال نشان می‌دهد؛ buildهای موفق اخیر روی commit قدیمی `c1c32353...` بوده‌اند. تا تکمیل PR حراج و تثبیت کد، build/deploy جدید آغاز نشود.
+- ادغام #340 به Main تا بسته‌شدن migration, Preview, legacy, independent review و release gates ممنوع/متوقف باقی می‌ماند.
