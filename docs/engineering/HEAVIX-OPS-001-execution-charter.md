@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.14
+- نسخه: 3.15
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (ثبت نتیجهٔ CI پس از ارتقای Actionها، رفع assertion قدیمی upload-artifact v4، و تشریح سطح دسترسی/شبکهٔ Prisma Postgres)
+- آخرین بازنگری اجرایی: 2026-12-21 (ثبت CI سبز روی head دقیق، ممیزی PITR و connection inventory Prisma Preview، و تعیین مسیر امن تداوم بکاپ جفت‌شدهٔ B2)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -2927,3 +2927,58 @@ This independently confirms the migration-stage boundary: the first three pendin
 4. ادامهٔ بازبینی App logical export: آزمون منفی facade فقط‌خواندنی، جداسازی replay guard، و اثبات مستقل system identifier.
 5. حفظ fail-closed برای export flags و B2 full archive تا عبور از کنترل‌ها و تصمیم صریح دربارهٔ پذیرش ریسک credential full-access.
 6. هیچ Main/Production، R2، migration، seed، deploy، secret یا Worker binding تغییر نکند.
+
+
+### 16.24 — Exact-head CI completion, Prisma backup coverage and immediate recovery posture — 2026-12-21 (version 3.15)
+
+#### 16.24.1 — Exact-head CI and workflow results
+
+Canonical Integration / PR #340 remains OPEN / DRAFT / NOT MERGED. Exact head verified from PR metadata:
+`2988f68f8441847eeb7a54eee0a5f67d8552c015`.
+
+- Push CI run `50797210838`: SUCCESS on exact head. Jobs `verify`, `phase-tests`, `audit-transaction`, `tls-proof`, `docker-build-proof`, `Workerd runtime smoke (no database)`, and `Cloudflare compatibility (report-only)` all SUCCESS. `Legacy archive inventory (read-only)` and `Preview read-only paired migration diagnostics` SKIPPED; not PASS.
+- PR CI run `50797218942`: SUCCESS on exact head with the same seven substantive jobs SUCCESS; the two diagnostic jobs SKIPPED; not PASS.
+- OpenNext PR real-route smoke `50797219034`: SUCCESS.
+- Legacy archive/member hash inventory `50797218890`: SUCCESS; read-only inventory only.
+- B2 Archive PR/static validation `50797219194`: static YAML/embedded Bash validation SUCCESS; database-identity dispatch gate SKIPPED and archive job SKIPPED. No database connection, dump, encryption or B2 upload occurred.
+- Push OpenNext run `50797210852` was CANCELLED by concurrency/supersession; the exact-head PR OpenNext run `50797219034` succeeded and is the accepted exact-head smoke proof.
+- The previous CI failure on head `3879252...` was one stale contract assertion expecting upload-artifact v4 after the workflow had moved to v7. The assertion was corrected in `cdb8b28c0fbb32865df7469f609a05523f6b9a84`; exact-head CI is now green on `2988f68...`.
+
+#### 16.24.2 — Actual paired Preview B2 backup status
+
+- Paired App + Store Preview backup workflow run `50782909682` remains SUCCESS, with its `paired-backup` job SUCCESS.
+- It verified both Preview database identities, TLS and read-only session settings; created paired PostgreSQL dumps; encrypted with Age v1.4.0 PQ recipient; uploaded ciphertext and manifest to Backblaze B2; read the remote objects back; verified ciphertext checksums; decrypted and verified plaintext checksums; and restored both dumps into disposable PostgreSQL 17 (App/Main Preview: 130 tables; Store Preview: 36 tables).
+- RBAC seed, brand seed and model-name migrations were all SKIPPED. No Main/Production data or schema was changed.
+- This is a real successful encrypted B2 paired database backup and restore rehearsal. It is not the separate full Git-history/B2 archive workflow.
+- GitHub evidence artifact `17428384578` is only a small text evidence/manifest file, not the database dumps. It was downloaded and its ZIP SHA-256 verified as `4466a87b169c0fc5e17ec92f9ffb73fb570d8fc44e895e633d834a4895eb2203`; its GitHub expiry is `2026-12-24T10:44:34Z`. The encrypted database objects already uploaded to B2 are independent of this artifact expiry. B2 lifecycle/versioning/Object Lock were not inspected and must not be assumed.
+- No fresh paired B2 backup was dispatched during this continuation because the connected GitHub action surface exposes read/commit/comment operations but no workflow_dispatch operation. Do not claim a new backup was created.
+
+#### 16.24.3 — Prisma provider-managed recovery coverage (new read-only finding)
+
+Read-only Prisma metadata inspection was performed for the existing Preview databases only:
+
+- App Preview database `db_ew8d6duermpt125paxaqorr9`: automated backup list empty; PITR is available on current plan for a rolling 12-hour window; returned `backupRetentionDays=0`, `windowHours=12`, oldest `2026-12-21T00:23:48.590Z`, newest `2026-12-21T12:13:48.590Z`.
+- Store Preview database `db_cmtgxfrfwxw5mi77020tcnc3`: automated backup list empty; PITR is available on current plan for a rolling 12-hour window; returned `backupRetentionDays=0`, `windowHours=12`, oldest `2026-12-21T00:23:50.045Z`, newest `2026-12-21T12:13:50.045Z`.
+- Thus Prisma PITR is a short-window recovery aid, not the durable backup strategy. The successful encrypted B2 paired backup is currently the durable external database backup evidence. No automated Prisma daily backup is present in the returned inventory.
+- Read-only connection-label inventory found multiple historic `console-connection-string` entries plus named Worker/backup/Vercel connections. No connection values were read. Do not delete or rotate any connection until every runtime consumer is mapped and replacement credentials have been installed and verified; Prisma credentials all retain full database access.
+- No Prisma project, database, connection string, credential, secret or environment variable was changed.
+
+#### 16.24.4 — Prisma security decision and practical controls
+
+- Prisma Postgres remains the selected provider. No provider replacement is proposed or authorized.
+- Provider facts reconfirmed against current official Prisma docs: custom PostgreSQL roles are unsupported; every connection credential has full access to its database; credentials differ by password, not permission; generating a new credential does not automatically revoke old credentials; TLS is mandatory on public database endpoints. See official docs: https://www.prisma.io/docs/postgres/faq and https://www.prisma.io/docs/postgres/database/connecting-to-your-database.
+- The current risk is material if any connection string is exposed, but it does not mean anonymous web visitors can connect without credentials. Treat all connection strings as privileged secrets.
+- Keep the existing application-layer read facade restricted to explicit models/fields and findMany only; enforce bounded keyset pagination, row/byte/time ceilings and read-only transactions; keep Preview and Production resources separate; use dedicated connection names per consumer and revoke only after verified cutover; keep OIDC audience/repository/workflow/ref/SHA/environment restrictions; encrypt before B2 upload; perform remote read-back and disposable restore.
+- The App Preview logical-export Worker route remains disabled/fail-closed. It checks database name and OID from the database, but the System Identifier in its response is currently the protected Worker pin echoed back, not an independent live database read. Do not enable this route until an independent, authoritative Provider metadata or approved preflight attests the same cluster identity.
+- The one-time OIDC replay guard inserts a digest-scoped claim into `AuditLog` using the existing unique idempotency key. This write is deliberately outside the read-only export transaction; it means the endpoint is not globally zero-write, even though the exported data transaction is read-only. Keep this distinction explicit and test duplicate/replay rejection. Do not weaken the replay guard merely to claim a read-only endpoint.
+- No privileged SQL result is accepted as the out-of-band System Identifier pin. The earlier diagnostic `pg_control_system()` query is not the approval source for changing protected pins.
+
+#### 16.24.5 — Immediate next execution sequence
+
+1. Preserve the successful paired Preview B2 workflow as the currently proven backup path. A new run must be manually dispatched by an authorized owner from the canonical Integration branch with target `PREVIEW_ONLY`, confirmation `BACKUP_PREVIEW_ONLY`, and all three optional actions explicitly `SKIP`; do not run any seed or migration.
+2. Before claiming durable retention, owner must verify B2 bucket lifecycle/versioning/Object Lock and independently verify that the encrypted object prefix from run `50782909682` still exists. Do not assume GitHub artifact retention governs B2.
+3. Build a GitHub operations archive as a separate, least-privilege workflow: snapshot branch/PR/Issue/review/run metadata and logs, download selected artifacts before expiry, create checksums, Age-encrypt payloads, upload/read-back in B2. It must not include DB credentials, JWTs, private keys or unredacted secrets. Use a dedicated B2 key and protected environment. The full archive workflow `b2-archive.yml` remains fail-closed until its explicit Prisma full-access blocker and all identity gates are resolved; static validation is not an archive.
+4. Prisma scheduled backup automation cannot be considered active yet: GitHub scheduled workflows execute from the repository default branch; adding a schedule only on this non-default Integration branch will not run, and Main must not be modified or merged without the release gates. Until a separately authorized release/default-branch change, use owner-dispatched paired Preview backup runs and record every run.
+5. Map each existing Prisma connection label to its actual consumer (Cloudflare Worker, Vercel Preview, backup workflow, local CLI) before creating replacements or deleting any historic credential. Rotation must be staged per Preview service, verify the new credential, then explicitly revoke the old one; Production remains excluded.
+6. Continue App export work only after a supported independent System Identifier source is available; keep Worker flags false/absent. Preserve the existing AuditLog replay claim and add/retain negative tests for replay, unsupported query methods, unexpected models/fields and size/time limits.
+7. PR #340 remains Draft; PR #745 remains open and non-Draft; no PR merge, Main/Production deployment, migration, seed, Worker binding/secret change or R2 operation is authorized by this checkpoint.
