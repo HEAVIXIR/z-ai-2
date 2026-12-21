@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.33
+- نسخه: 3.39
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (ثبت نتیجهٔ Dispatch 50827611918، تفکیک دادهٔ آزمایشی از نقص محصول و برنامهٔ reconciliation تاریخچهٔ Migration)
+- آخرین بازنگری اجرایی: 2026-12-21 (اصلاح یافته‌های F-1/F-2/F-3 از review فنی PR #762، ثبت تأیید مستقل dellk00k و به‌روزرسانی شواهد CI در بخش 16.52)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -3719,3 +3719,151 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - برای اجرای Migration workflow، connector GitHub در این نشست endpoint workflow_dispatch ندارد. بنابراین هیچ SQL migration/ledger write از مسیر جایگزین اجرا نشود.
 - Cloudflare Workers Builds configuration روی Worker `heavix-preview` هنوز auto-build و previews را غیرفعال نشان می‌دهد؛ buildهای موفق اخیر روی commit قدیمی `c1c32353...` بوده‌اند. تا تکمیل PR حراج و تثبیت کد، build/deploy جدید آغاز نشود.
 - ادغام #340 به Main تا بسته‌شدن migration, Preview, legacy, independent review و release gates ممنوع/متوقف باقی می‌ماند.
+
+
+### 16.50 — تأیید مستقل PRهای #760 و #761 و آماده‌سازی اجرای diagnostics — 2026-12-21 (version 3.36)
+
+#### 16.50.1 — وضعیت Review و محدودهٔ تغییرات
+
+- مالک اعلام کرد هر دو PR #760 و #761 را از سمت reviewer مستقل تأیید کرده است؛ بازخوانی مستقیم GitHub این موضوع را تأیید کرد.
+- PR [#760](https://github.com/HEAVIXIR/z-ai-2/pull/760):
+  - head دقیق: `2a22c7a27b9708f2d024cb0ebfe5c082ab89a2f1`؛ سه فایل، 90 additions و 31 deletions.
+  - Review مستقل `APPROVED` از `dellk00k` در 2026-12-21T18:41:03Z ثبت شده است. Review مالک از نوع COMMENTED است و مجوز اجرای DB یا Deployment محسوب نمی‌شود.
+  - PR از Draft خارج شده و OPEN است؛ GitHub در snapshot این بررسی `mergeable=true` گزارش کرد.
+  - مقایسه با Integration جاری در SHA `4d84cfff0654142db679cc8349932db6584f7797`: شاخهٔ PR سه commit جلو و دو commit عقب است؛ merge-base برابر `ee36d10da46ba099c4ed82187e94cf677bdc0398` است. فقط سه فایل مورد انتظار در diff گزارش شد. این divergence باید هنگام merge و پس از بازخوانی وضعیت جاری لحاظ شود؛ force-push/rebase بدون ضرورت انجام نشود.
+- PR [#761](https://github.com/HEAVIXIR/z-ai-2/pull/761):
+  - head دقیق: `0ad015cd2fb77310a64d6f3529cb5c9b494c8d7a`؛ دقیقاً یک فایل workflow، 115 additions و صفر deletions.
+  - Review مستقل `APPROVED` از `dellk00k` در 2026-12-21T18:54:38Z ثبت شده است.
+  - PR از Draft خارج شده و OPEN است؛ GitHub در snapshot این بررسی `mergeable=true` گزارش کرد.
+  - مقایسه با Integration SHA `4d84cfff...`: یک commit جلو و صفر عقب؛ فقط `.github/workflows/preview-readonly-migration-diagnostics.yml` تغییر کرده است.
+- تأیید PR #761 صریحاً فقط تأیید کد workflow است و مجوز Migration، `migrate resolve`، DDL یا DML نیست.
+
+#### 16.50.2 — CI exact-head در زمان ثبت این snapshot
+
+- PR #760: run [50874038410](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50874038410) در حال اجرا بود. در snapshot هفت job از نه job تکمیل شده و بدون failure بودند؛ `verify` و `docker-build-proof` هنوز in progress بودند. دو job `Legacy archive inventory` و `Preview read-only paired migration diagnostics` به‌صورت SKIPPED خاتمه یافته بودند؛ SKIPPED به‌معنای PASS نیست.
+- PR #761: run [50874044680](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50874044680) در حال اجرا بود. در snapshot هفت job از نه job تکمیل شده و بدون failure بودند؛ `verify` و `docker-build-proof` هنوز in progress بودند. همان دو job تشخیصی SKIPPED بودند.
+- دو run قبلی نیز روی headهای مربوطه SUCCESS داشتند: #760 run [50840462087](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50840462087) و #761 run [50871893953](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50871893953). این runهای قبلی جایگزین انتظار برای نتیجهٔ کامل runهای جدید نیستند.
+- تا زمان این snapshot هیچ‌یک از PRهای #760 و #761 merge نشده‌اند.
+
+#### 16.50.3 — ترتیب کنترل‌شدهٔ ادامه
+
+1. ابتدا نتیجهٔ نهایی exact-head CI برای هر دو PR بازخوانی شود؛ هیچ job در حال اجرا، skipped یا cancelled نباید PASS تلقی شود.
+2. در صورت موفقیت کامل و حفظ `mergeable=true`، PR #761 ابتدا به Integration ادغام شود تا push مسیر workflow تشخیصی را فعال کند.
+3. اجرای جدید `preview-readonly-migration-diagnostics.yml` روی Integration باید از نظر هویت DB، TLS و SELECT-only بودن بررسی شود؛ خروجی کامل آن در بخش بعدی همین سند ثبت شود.
+4. سپس PR #760 با بازخوانی مجدد base/head و mergeability به Integration منتقل شود؛ PR قدیمی #745 پس از تأیید پذیرش #760 به‌عنوان مسیر superseded تعیین تکلیف شود، نه اینکه branch قدیمی merge شود.
+5. پس از خروجی diagnostics، برای M1 تا M3 فقط دربارهٔ schema/data attestation تصمیم‌گیری شود. هیچ `migrate resolve` بدون تطبیق دقیق تمام object definitions و postconditions و مجوز جداگانه انجام نشود.
+6. سه Migration واقعی غایب M4 تا M6 همچنان نیازمند paired backup تازهٔ متصل به عملیات Migration، تأیید مستقل و اجرای کنترل‌شدهٔ جداگانه‌اند.
+7. هیچ‌یک از این Reviewها مجوز تغییر Production، Main، Secrets، Seed، Cloudflare deployment یا B2 retention نیست. PR #340 همچنان OPEN/DRAFT و Main بدون تغییر باقی می‌ماند.
+
+- در زمان ثبت این snapshot هیچ تغییر دیتابیس، Migration، Resolve، Seed، Production، Main، Cloudflare deployment یا B2 انجام نشده است.
+
+
+### 16.51 — ادغام اصلاح حراج، اجرای diagnostics واقعی و وضعیت بازمانده‌ها — 2026-12-21 (version 3.37)
+
+#### 16.51.1 — نتیجهٔ PRهای اصلاحی
+
+- PR [#761](https://github.com/HEAVIXIR/z-ai-2/pull/761) پس از CI موفق و Review مستقل APPROVED، در Integration ادغام شد؛ merge commit: `29e21e98a676211c90f226b2b848fffc80bb7409`.
+- PR [#760](https://github.com/HEAVIXIR/z-ai-2/pull/760) پس از exact-head CI موفق و Review مستقل APPROVED، در Integration ادغام شد؛ merge commit: `2f21dbd0975c98216c0849eab5d6b94a0cbb16ed`. تغییرات محدود به سه فایل سازگاری حراج Preview و contract test بود.
+- PR قدیمی [#745](https://github.com/HEAVIXIR/z-ai-2/pull/745) پس از پذیرش #760 به‌عنوان superseded بسته شد؛ merge نشده است و نباید دوباره باز یا ادغام شود.
+- هیچ‌یک از این ادغام‌ها شامل Migration، Seed، DDL/DML، Production، Secrets، Cloudflare deployment یا B2 نبود.
+
+#### 16.51.2 — اجرای واقعی Preview diagnostics روی Integration
+
+- Workflow [50876559874](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50876559874) روی Integration commit `29e21e98a676211c90f226b2b848fffc80bb7409` با SUCCESS خاتمه یافت.
+- guard شاخهٔ Integration موفق بود؛ هویت دقیق هر دو دیتابیس App Preview و Store Preview و اتصال TLS با `verify-full` تأیید شد.
+- تمام Queryهای تشخیصی SELECT-only بودند. انتهای workflow صریحاً PASS اعلام کرد و هیچ DDL، DML، Prisma migration، deployment یا اتصال Production اجرا نشد.
+- خروجی App Preview برای شش Migration هدف:
+  - هر شش Migration در `_prisma_migrations` هنوز `recorded_successfully=false` دارند.
+  - M1: ستون‌های `SellIn7DaysApplication.attributeValues` از نوع JSONB nullable و `listingId` از نوع TEXT nullable حاضرند؛ ایندکس `SellIn7DaysApplication_listingId_idx` و FK با `ON DELETE SET NULL ON UPDATE CASCADE` حاضر و تعریف‌شان با Migration تطبیق دارد.
+  - M2: `SubscriptionPlan.monthlyOrdinaryListings` از نوع INTEGER، NOT NULL و default صفر است؛ `Listing.featuredUntil` nullable و `featuredSource` از نوع TEXT، NOT NULL و default برابر NONE است. جدول `ListingQuotaUsage` با ستون‌های مورد انتظار، Primary Key و دو ایندکس مورد انتظار حاضر است.
+  - مقادیر پلن‌های موجود حفظ شده‌اند و سهمیه‌ها مطابق Migration مشاهده شدند: BASIC برابر 2 ordinary / 0 featured، PRO برابر 2 / 4 و PREMIUM برابر 4 / 8.
+  - M3: از 12 آگهی featured، تعداد 8 مورد `ADMIN`، چهار مورد `SUBSCRIPTION` و صفر مورد `NONE` هستند. این با منطق Migration سازگار است؛ backfill فقط featuredهای دارای source برابر NONE را به ADMIN تبدیل می‌کند و چهار مورد SUBSCRIPTION نباید به ADMIN بازنویسی شوند.
+  - M3 quota backfill: چهار آگهی عادی ایجادشده در ماه جاری بررسی شدند؛ هر چهار مورد رکورد ORDINARY متناظر دارند و تعداد missing برابر صفر است. جدول ListingQuotaUsage در مجموع 9 ردیف داشت و هیچ listingId تهی در breakdown مشاهده نشد.
+  - مشاهدهٔ تکمیلی: در snapshot فعلی، برای 12 آگهی featured مقدار featuredUntil تهی بود. این مورد به‌تنهایی شکست Migration نیست، چون M3 برای این ستون مقداردهی نمی‌کند؛ اما منطق انقضای featured و رفتار null باید در تست runtime محصول بررسی شود.
+  - M4: ستون `SellIn7DaysApplication.mediaAssetIds` و جدول `SellIn7DaysUploadGrant` و ایندکس‌ها/قیدهای مربوط حاضر نیستند.
+  - M5: جدول `HomepageLayoutSettings` و قید singleton حاضر نیستند.
+  - M6: ستون‌های private-auction و جدول `AuctionInvite` و ایندکس‌ها/قیدهای آن حاضر نیستند؛ مسیر حراج در PR #760 در نبود این schema به‌صورت fail-closed عمل می‌کند.
+- نتیجهٔ فنی M1 تا M3: شواهد schema و data postcondition در موارد بررسی‌شده با Migrationهای موجود سازگارند؛ اما هیچ Ledger write یا `migrate resolve` انجام نشده است. ثبت Ledger همچنان نیازمند gate و مجوز مستقل است.
+- نتیجهٔ فنی M4 تا M6: شکاف واقعی schema باقی است و اجرای آن‌ها باید فقط در App Preview، با paired backup تازه، pre/post checks، تأیید مستقل و مجوز مشخص انجام شود. Store Preview هدف اجرای این سه Migration نیست.
+
+#### 16.51.3 — CI پس از ادغام و وضعیت مستندات
+
+- CI ادغام PR #760 روی Integration در run [50876798743](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50876798743) در زمان ثبت این بخش «در حال اجرا» بود و سپس با SUCCESS خاتمه یافت؛ نتیجه نهایی این run در بازخوانی review فنی PR #762 در 2026-12-21T19:49:47Z تأیید شد. (اصلاح F-2 — جزئیات در 16.52)
+- OpenNext runtime integration proof در run [50876798670](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50876798670) ابتدا CANCELLED شد؛ اجرای مجدد همان run در 2026-12-22 با SUCCESS خاتمه یافت. Job `OpenNext real-route smoke (no DB credentials)` موفق است؛ این اثبات فقط CI/Workerd است و جایگزین استقرار Preview، اتصال واقعی دیتابیس یا E2E ورود/OTP نیست. جزئیات در بخش 16.53 آمده است.
+- PR #762 صرفاً برای ثبت همین سند canonical است. CI قبلی آن [50874999940](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50874999940) موفق شد؛ پس از افزودن این بخش، exact-head CI جدید لازم است.
+- Integration در این snapshot روی merge commit #760 برابر `2f21dbd0975c98216c0849eab5d6b94a0cbb16ed` است. Main همچنان `6defbf3beaadce2fce89148a3c97b31dbe554c0a` است. مقایسهٔ Main با Integration: 2,475 commit جلو و صفر commit عقب.
+- PR #340 همچنان OPEN/DRAFT و به Main متصل است؛ ادغام نشده است. اصلاح F-1: تنها تغییر Main نسبت به بازنگری پیشین، ادغام PR [#759](https://github.com/HEAVIXIR/z-ai-2/pull/759) (workflow فقط-خواندنی B2 retention audit) در 2026-12-21T13:40:32Z است؛ سر فعلی Main یعنی `6defbf3beaadce2fce89148a3c97b31dbe554c0a` دقیقاً merge commit همان PR است (سر پیشین Main: `c5d66b5` از PR #723 در 2026-12-17) و هیچ محتوایی از #340 به Main منتقل نشده است.
+
+#### 16.51.4 — کارهای باقیمانده و ترتیب الزامی
+
+1. تکمیل CI پس از ادغام #760 و اجرای مجدد OpenNext runtime integration proof؛ هیچ run لغوشده یا job skipped به‌عنوان PASS ثبت نشود.
+2. تهیهٔ paired backup تازه از App Preview و Store Preview، read-back، checksum و restore proof؛ backup قبلی به‌تنهایی جایگزین backup متصل به عملیات بعدی نیست.
+3. دریافت مجوز عملیاتی مستقل برای M4، M5 و M6 و اجرای کنترل‌شدهٔ آن‌ها فقط در App Preview؛ حفظ داده‌های موجود و حساب ADMIN الزامی است.
+4. دربارهٔ M1 تا M3، پس از review مستقل کامل، تصمیم جداگانه دربارهٔ ثبت Ledger گرفته شود؛ هیچ DDL/DML تکراری اجرا نشود و `migrate resolve` بدون مجوز مشخص انجام نشود.
+5. اجرای Cloudflare Preview روی SHA نهایی Integration و تست واقعی مرورگر برای حراج، آگهی، حساب ADMIN و Email OTP؛ build یا smoke بدون DB credential جایگزین این پذیرش نیست.
+6. تعیین تکلیف Legacy residualها: 19 HOLD، شش REWRITE_BEFORE_IMPORT و بررسی parity معنایی 437 مسیر اختلاف hash؛ generated Store clientها از schema/build جاری بازتولید شوند.
+7. تکمیل بررسی expiry semantics برای featuredUntil و مسیرهای امنیتی/دسترسی حراج خصوصی.
+8. ثبت تمام شواهد فوق در همین سند، اجرای exact-head CI نهایی، independent release review و بررسی tree/diff مربوط به Main با حفظ فایل‌های اختصاصی Electron/Mobile.
+9. PR #340 فقط پس از بسته‌شدن تمام gateها از Draft خارج و برای تصمیم نهایی مالک ارائه شود؛ انتقال به Main تنها با تأیید صریح نهایی مالک مجاز است.
+
+- تا پایان این ثبت هیچ Migration، `migrate resolve`، Seed، DDL/DML، backup جدید، Cloudflare deployment، تغییر B2 retention، تغییر Secrets، Production یا Main انجام نشده است.
+
+
+### 16.52 — اصلاحات review فنی PR #762، تأیید مستقل و شواهد CI دقیق — 2026-12-21 (version 3.38)
+
+#### 16.52.1 — وضعیت Reviewهای PR #762
+
+- Review مستقل انسانی `APPROVED` از `dellk00k` روی head `e619fdcd0910fb602b5b51482116b65051942e95` در 2026-12-21T19:39:25Z ثبت شد.
+- Review فنی `COMMENTED` از حساب نویسنده PR (HEAVIXIR — agent-assisted) در 2026-12-21T19:49:47Z ثبت شد؛ این یک دور review فنی است، نه تأیید مستقل، و هرگز جایگزین review انسانی نمی‌شود.
+- سه یافته غیرمسدودکننده در review فنی ثبت شد: F-1 (دقت ثبت وضعیت Main)، F-2 (به‌روزرسانی snapshot CI و OpenNext proof)، F-3 (خودکفایی Manifest درباره منبع بازتولید Store Client). مالک دستور داد اصلاحات پیش از ادغام، در همین سند یگانه اعمال شود؛ بخش حاضر و ردیف افزوده‌شده در Manifest نتیجه همان دستور است و هیچ سند موازی ایجاد نشده است.
+
+#### 16.52.2 — اصلاحات اعمال‌شده در این commit
+
+- اصلاح F-1 در 16.51.3: جمله «هیچ تغییری در Main انجام نشده است» با ثبت دقیق جایگزین شد؛ تنها دلتای Main نسبت به بازنگری پیشین، ادغام PR #759 است و هیچ محتوایی از #340 به Main منتقل نشده است.
+- اصلاح F-2 در 16.51.3: وضعیت run 50876798743 از «در حال اجرا» به SUCCESS قطعی به‌روزرسانی شد؛ اجرای نخست OpenNext run [50876798670](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50876798670) لغو شد، اما rerun همان run در 2026-12-22 موفق شد؛ محدودیت دامنهٔ این اثبات در 16.53 ثبت شده است.
+- اصلاح F-3 در `docs/legacy-parity/IMPORT-MANIFEST-2026-10-26.csv`: ردیف `src/lib/generated/store-client/**,REGENERATE_FROM_CURRENT_SCHEMA` افزوده شد؛ یعنی Store Client تنها از Schema فعلی برای runtime فعلی (شامل variantهای WASM/engine) بازتولید می‌شود و استفاده مجدد از باینری‌های آرشیوی — از جمله `libquery_engine-debian-openssl-3.0.x.so.node` — با runtime فعلی Workers ممنوع است. تطبیق مسیر در `audit-legacy-provenance.py` دقیق است، ردیف الگوی `**` با ۲۷ ردیف دقیق `EXCLUDE_GENERATED_CLIENT` تداخل ندارد و تعداد ردیف‌های Manifest به ۸۲ می‌رسد.
+- CI دقیق-سر روی head پیشین این PR (`e619fdcd`) در runهای [50878869019](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50878869019) و [50878869385](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50878869385): ۱۰ check تکمیل شد — ۸ success، ۲ skip طراحی‌شده از نوع dispatch-gated، صفر failure. skip هرگز PASS عملیاتی محسوب نمی‌شود.
+
+#### 16.52.3 — ممیزی B2 پس از اجرای مالک و محدودیت‌های باقی‌مانده
+
+- دو اجرای workflow فقط‌خواندنی [50894879503](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50894879503) و [50896552656](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50896552656) در 2026-12-22 با SUCCESS خاتمه یافتند.
+- هر دو run دقیقاً prefix زیر را ممیزی کردند: `preview/paired/2026/12/21/ee36d10da46ba099c4ed82187e94cf677bdc0398/50834143438-1`؛ چهار آبجکت مورد انتظار `main.dump.age`، `store.dump.age`، `manifest.txt.age` و `ENCRYPTED_SHA256SUMS` موجود بودند. Versioning فعال و چهار نسخهٔ جاری مشاهده شد؛ Delete Marker مشاهده نشد.
+- Lifecycle فقط روی prefix آرشیو `heavix-archive/` اعمال می‌شود و پوشش retention برای Preview اثبات نشده است.
+- Object Lock به علت `AccessDenied` قابل استعلام نبود؛ وضعیت آن **UNVERIFIED** باقی می‌ماند و نباید Enabled یا Disabled فرض شود. موفقیت این دو ممیزی فقط نتیجهٔ list/head و بررسی تنظیمات قابل‌دسترسی است، نه اثبات کامل Object Lock یا retention قانونی تک‌تک آبجکت‌ها.
+- این دو workflow فقط‌خواندنی بودند؛ هیچ آبجکتی ایجاد، حذف یا تغییر داده نشد.
+
+#### 16.52.4 — مرز این اصلاح و گام بعد
+
+- این commit فقط دو فایل همین PR را تغییر می‌دهد (این سند و Manifest) و پس از CI سبز روی head جدید، ادغام کنترل‌شده #762 به Integration طبق ترتیب مالک انجام می‌شود؛ SHA ادغام در ثبت بعدی منعکس خواهد شد.
+- تا پایان این اصلاح هیچ Migration، `migrate resolve`، Seed، DDL/DML، backup جدید، Cloudflare deployment، تغییر B2 retention، تغییر Secrets، Production یا تغییر Main انجام نشده است.
+
+
+### 16.53 — وضعیت اجرایی مالکیت، CI و موانع زیرساخت — 2026-12-22 (version 3.39)
+
+#### 16.53.1 — OpenNext Runtime Proof
+
+- اجرای مجدد run [50876798670](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50876798670) با موفقیت خاتمه یافت؛ job `OpenNext real-route smoke (no DB credentials)` نتیجهٔ SUCCESS دارد.
+- شواهد اجرا شامل بارگذاری PPG Adapter در Workerd بدون DB credentials، ساخت OpenNext Worker، درخواست واقعی به Route در App Router که `@/lib/db` و `@/lib/store-db` را import می‌کند، و پردازش تصویر jSquash/WASM بدون وابستگی native host است.
+- این شواهد CI runtime proof است؛ استقرار Cloudflare Preview، اتصال واقعی به دیتابیس، تست ورود Admin، تحویل OTP ایمیلی و E2E محصول را اثبات نمی‌کند.
+
+#### 16.53.2 — Exact-head CI برای PR #762
+
+- اصلاح F-1/F-2 در commit `3aafb4f001dd94f9af461b567bf7d02ad25b7d12` اعمال و blob سند با `ed4147248113175c20f54fee656af0043069dcaa` بازخوانی و تأیید شد.
+- CI دقیق-سر [50905795110](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50905795110) هنگام ثبت این بخش هنوز در حال اجرا بود؛ Workerd runtime smoke و Cloudflare compatibility (report-only) موفق، دو job dispatch-gated عمداً skipped و چهار job دیگر در حال اجرا بودند. تا اتمام run، نتیجهٔ CI نهایی PASS اعلام نمی‌شود.
+- Legacy archive inventory run [50905795300](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50905795300) با SUCCESS خاتمه یافت.
+- PR #762 باز و ادغام‌نشده است. پس از CI نهایی، review/approval مستقل باید روی همین head جدید ثبت شود؛ approval مربوط به head قبلی برای این commit کافی نیست.
+
+#### 16.53.3 — Environment mismatch در App Preview Backup
+
+- فایل workflow `.github/workflows/app-preview-backup.yml` برای job بارگذاری دقیقاً از Environment با نام `app-preview-backup` و برای job بازخوانی از `app-preview-backup-readback` استفاده می‌کند.
+- Environment موجودی که مالک قبلاً گزارش کرده `preview-backup` است؛ این نام با هیچ‌یک از دو نام مورد انتظار workflow تطبیق ندارد و secrets/variables آن به jobهای مذکور تزریق نمی‌شوند. Environment دوم نیز طبق گزارش مالک وجود ندارد.
+- در نتیجه workflow فعلی در وضعیت پیکربندی معتبر برای اجرای migration-bound backup قرار ندارد. تا زمان فراهم‌شدن Environmentهای دقیق و مقادیر لازم با نام‌های تعریف‌شده در workflow، dispatch ممنوع است. هیچ secret یا variable توسط این ثبت تغییر نکرده و هیچ مقدار محرمانه‌ای در سند درج نمی‌شود.
+- این workflow به‌طور خاص به migration-bound App Preview backup مربوط است؛ نباید آن را با paired App+Store backup موفق قبلی یا B2 read-only audit یکی دانست.
+
+#### 16.53.4 — پایش، نگهداری و ابزارهای رایگان
+
+- Sentry هنوز در حد design seam است؛ SDK/DSN فعال و ارسال رویداد تأییدشده وجود ندارد. راه‌اندازی فقط پس از تأیید امکان استفادهٔ رایگان و بدون تعهد پرداخت و تأمین DSN از مسیر امن انجام می‌شود؛ هیچ سرویس پولی مجاز نیست.
+- Semgrep هنوز پیاده‌سازی نشده است؛ گزینهٔ رایگان/report-only باید قبل از افزودن workflow از نظر مجوز، سهمیه و عدم ایجاد هزینه بررسی شود.
+- سیاست نگهداری ۳۰روزه و هشدارهای ۷ روز، ۲ روز و روز انقضا مورد توافق است، اما lifecycle Preview و اعلان‌های مالک/ادمین هنوز پیاده‌سازی و اثبات نشده‌اند. پوشش فعلی Lifecycle در B2 به `heavix-archive/` محدود است.
+- هیچ migration، `migrate resolve`، seed، DDL/DML، secret write، تغییر B2 retention، Cloudflare deployment یا Main/Production change در این مرحله انجام نشده است؛ `HEAVIX_BACKUP_EXECUTION_ENABLED=false` حفظ می‌شود.
+
