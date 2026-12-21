@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.15
+- نسخه: 3.16
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (ثبت CI سبز روی head دقیق، ممیزی PITR و connection inventory Prisma Preview، و تعیین مسیر امن تداوم بکاپ جفت‌شدهٔ B2)
+- آخرین بازنگری اجرایی: 2026-12-21 (ثبت ممیزی PITR، تلاش ناموفق برای dispatch بکاپ به‌علت اعتبار صفر ابزار مرورگر، وضعیت CI پس از commit مستندات، و وضعیت واقعی reviewهای PR)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -2982,3 +2982,49 @@ Read-only Prisma metadata inspection was performed for the existing Preview data
 5. Map each existing Prisma connection label to its actual consumer (Cloudflare Worker, Vercel Preview, backup workflow, local CLI) before creating replacements or deleting any historic credential. Rotation must be staged per Preview service, verify the new credential, then explicitly revoke the old one; Production remains excluded.
 6. Continue App export work only after a supported independent System Identifier source is available; keep Worker flags false/absent. Preserve the existing AuditLog replay claim and add/retain negative tests for replay, unsupported query methods, unexpected models/fields and size/time limits.
 7. PR #340 remains Draft; PR #745 remains open and non-Draft; no PR merge, Main/Production deployment, migration, seed, Worker binding/secret change or R2 operation is authorized by this checkpoint.
+
+
+### 16.25 — Continuation after owner approval: backup dispatch blocker and PR review inventory — 2026-12-21 (version 3.16)
+
+#### 16.25.1 — Attempted immediate paired-backup dispatch
+
+- A browser-based attempt was made to dispatch the existing `HEAVIX Preview paired encrypted B2 backup` workflow on canonical Integration with:
+  - target `PREVIEW_ONLY`
+  - confirmation `BACKUP_PREVIEW_ONLY`
+  - `rbac_seed=SKIP`
+  - `brand_seed=SKIP`
+  - `model_name_migration=SKIP`
+  - all optional seed/migration confirmations empty.
+- The automation provider rejected the request before browser execution because its wallet balance was `$0.00` (negative balance bucket). No GitHub workflow dispatch request was submitted and no new backup run was created.
+- Do not retry the browser automation until the user funds the automation wallet. The previous successful B2 backup run `50782909682` remains the latest proven paired Preview backup.
+- This limitation does not affect the already-uploaded B2 ciphertext from run `50782909682` or the previously downloaded evidence artifact; it only prevented starting a fresh run in this continuation.
+
+#### 16.25.2 — Current Integration head and new CI after OPS documentation update
+
+- OPS-001 v3.15 was committed as `f7bbb7af1861e1e67e26b4b60f55c50f439be3cb`; PR #340 now points to this exact head and remains OPEN / DRAFT / NOT MERGED.
+- New exact-head CI triggered by the documentation-only commit:
+  - Push CI `50800037489`: IN_PROGRESS at the time of this record. Workerd smoke, Cloudflare compatibility, audit transaction, phase tests and other completed jobs are SUCCESS; Verify and Docker remain in progress. Preview diagnostics and Legacy inventory are SKIPPED.
+  - PR CI `50800046762`: IN_PROGRESS at the time of this record. Workerd smoke and Cloudflare compatibility have completed SUCCESS; Verify, Docker and remaining jobs are in progress. Preview diagnostics and Legacy inventory are SKIPPED.
+  - OpenNext PR `50800046756`: IN_PROGRESS at the time of this record.
+  - B2 Archive `50800046860`: static validation SUCCESS; database-identity gate and archive job SKIPPED.
+  - Legacy archive inventory `50800046808`: SUCCESS; read-only inventory only.
+- These are documentation-head checks, not a new code or backup change. Do not mark the new head green until all required jobs complete.
+
+#### 16.25.3 — Complete open PR and review disposition inventory
+
+- Current open PR inventory contains two entries:
+  - PR #340: OPEN / DRAFT / NOT MERGED; Integration to Main; head `f7bbb7af1861e1e67e26b4b60f55c50f439be3cb`; 1,255 changed files. This is the broad Integration-to-Main roll-up and remains blocked from merge.
+  - PR #745: OPEN / non-Draft / NOT MERGED; head `28f61f294ac0a159b93a79c53e8fd7e68e6e960b`; no review submissions or inline review threads returned in the current inventory.
+- PR #340 has two inline review threads; both are resolved and outdated. The review history still contains an active `CHANGES_REQUESTED` review from `dellk00k` (submitted 2026-12-19 against older head `c8ae047...`). Later COMMENTED reviews do not withdraw this review. A separate DISMISSED review entry does not erase the still-present CHANGES_REQUESTED review. Do not dismiss or override it; request a fresh independent review after exact-head evidence is complete.
+- PR #340 is not eligible for Main merge merely because the latest CI is green. The required same-SHA Preview acceptance, independent review, B2 archive/restore decision and release gates remain outstanding.
+- Issue #758 remains OPEN and is a tracking checklist only; OPS-001 remains the sole source of truth.
+
+#### 16.25.4 — Immediate controls
+
+1. Preserve the existing successful B2 backup and run a fresh paired Preview backup as soon as the automation wallet permits the browser dispatch, or the owner dispatches it manually. Use only `PREVIEW_ONLY`; set RBAC seed, brand seed and model-name migration to `SKIP`.
+2. Verify B2 object existence and retention with B2 Console/API access; do not infer object retention from the GitHub artifact.
+3. Wait for runs `50800037489`, `50800046762`, and `50800046756` to complete and record the exact conclusions; skipped diagnostic jobs remain distinct.
+4. Keep PR #340 Draft and unmerged. Obtain a fresh independent review to address the still-active CHANGES_REQUESTED review; do not dismiss it.
+5. Keep PR #745 open until its scope and required checks are reviewed; no automatic merge.
+6. Prisma remains selected. Its Preview PITR is 12 hours with no automated backup objects listed; B2 paired backup is the durable external recovery path until a longer retention mechanism is verified.
+7. Do not change Main, Production, Prisma connections, Secrets, Worker flags/bindings, migrations, seeds, deployments or R2 in this phase.
