@@ -3719,3 +3719,40 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - برای اجرای Migration workflow، connector GitHub در این نشست endpoint workflow_dispatch ندارد. بنابراین هیچ SQL migration/ledger write از مسیر جایگزین اجرا نشود.
 - Cloudflare Workers Builds configuration روی Worker `heavix-preview` هنوز auto-build و previews را غیرفعال نشان می‌دهد؛ buildهای موفق اخیر روی commit قدیمی `c1c32353...` بوده‌اند. تا تکمیل PR حراج و تثبیت کد، build/deploy جدید آغاز نشود.
 - ادغام #340 به Main تا بسته‌شدن migration, Preview, legacy, independent review و release gates ممنوع/متوقف باقی می‌ماند.
+
+
+### 16.50 — تأیید مستقل PRهای #760 و #761 و آماده‌سازی اجرای diagnostics — 2026-12-21 (version 3.36)
+
+#### 16.50.1 — وضعیت Review و محدودهٔ تغییرات
+
+- مالک اعلام کرد هر دو PR #760 و #761 را از سمت reviewer مستقل تأیید کرده است؛ بازخوانی مستقیم GitHub این موضوع را تأیید کرد.
+- PR [#760](https://github.com/HEAVIXIR/z-ai-2/pull/760):
+  - head دقیق: `2a22c7a27b9708f2d024cb0ebfe5c082ab89a2f1`؛ سه فایل، 90 additions و 31 deletions.
+  - Review مستقل `APPROVED` از `dellk00k` در 2026-12-21T18:41:03Z ثبت شده است. Review مالک از نوع COMMENTED است و مجوز اجرای DB یا Deployment محسوب نمی‌شود.
+  - PR از Draft خارج شده و OPEN است؛ GitHub در snapshot این بررسی `mergeable=true` گزارش کرد.
+  - مقایسه با Integration جاری در SHA `4d84cfff0654142db679cc8349932db6584f7797`: شاخهٔ PR سه commit جلو و دو commit عقب است؛ merge-base برابر `ee36d10da46ba099c4ed82187e94cf677bdc0398` است. فقط سه فایل مورد انتظار در diff گزارش شد. این divergence باید هنگام merge و پس از بازخوانی وضعیت جاری لحاظ شود؛ force-push/rebase بدون ضرورت انجام نشود.
+- PR [#761](https://github.com/HEAVIXIR/z-ai-2/pull/761):
+  - head دقیق: `0ad015cd2fb77310a64d6f3529cb5c9b494c8d7a`؛ دقیقاً یک فایل workflow، 115 additions و صفر deletions.
+  - Review مستقل `APPROVED` از `dellk00k` در 2026-12-21T18:54:38Z ثبت شده است.
+  - PR از Draft خارج شده و OPEN است؛ GitHub در snapshot این بررسی `mergeable=true` گزارش کرد.
+  - مقایسه با Integration SHA `4d84cfff...`: یک commit جلو و صفر عقب؛ فقط `.github/workflows/preview-readonly-migration-diagnostics.yml` تغییر کرده است.
+- تأیید PR #761 صریحاً فقط تأیید کد workflow است و مجوز Migration، `migrate resolve`، DDL یا DML نیست.
+
+#### 16.50.2 — CI exact-head در زمان ثبت این snapshot
+
+- PR #760: run [50874038410](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50874038410) در حال اجرا بود. در snapshot هفت job از نه job تکمیل شده و بدون failure بودند؛ `verify` و `docker-build-proof` هنوز in progress بودند. دو job `Legacy archive inventory` و `Preview read-only paired migration diagnostics` به‌صورت SKIPPED خاتمه یافته بودند؛ SKIPPED به‌معنای PASS نیست.
+- PR #761: run [50874044680](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50874044680) در حال اجرا بود. در snapshot هفت job از نه job تکمیل شده و بدون failure بودند؛ `verify` و `docker-build-proof` هنوز in progress بودند. همان دو job تشخیصی SKIPPED بودند.
+- دو run قبلی نیز روی headهای مربوطه SUCCESS داشتند: #760 run [50840462087](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50840462087) و #761 run [50871893953](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50871893953). این runهای قبلی جایگزین انتظار برای نتیجهٔ کامل runهای جدید نیستند.
+- تا زمان این snapshot هیچ‌یک از PRهای #760 و #761 merge نشده‌اند.
+
+#### 16.50.3 — ترتیب کنترل‌شدهٔ ادامه
+
+1. ابتدا نتیجهٔ نهایی exact-head CI برای هر دو PR بازخوانی شود؛ هیچ job در حال اجرا، skipped یا cancelled نباید PASS تلقی شود.
+2. در صورت موفقیت کامل و حفظ `mergeable=true`، PR #761 ابتدا به Integration ادغام شود تا push مسیر workflow تشخیصی را فعال کند.
+3. اجرای جدید `preview-readonly-migration-diagnostics.yml` روی Integration باید از نظر هویت DB، TLS و SELECT-only بودن بررسی شود؛ خروجی کامل آن در بخش بعدی همین سند ثبت شود.
+4. سپس PR #760 با بازخوانی مجدد base/head و mergeability به Integration منتقل شود؛ PR قدیمی #745 پس از تأیید پذیرش #760 به‌عنوان مسیر superseded تعیین تکلیف شود، نه اینکه branch قدیمی merge شود.
+5. پس از خروجی diagnostics، برای M1 تا M3 فقط دربارهٔ schema/data attestation تصمیم‌گیری شود. هیچ `migrate resolve` بدون تطبیق دقیق تمام object definitions و postconditions و مجوز جداگانه انجام نشود.
+6. سه Migration واقعی غایب M4 تا M6 همچنان نیازمند paired backup تازهٔ متصل به عملیات Migration، تأیید مستقل و اجرای کنترل‌شدهٔ جداگانه‌اند.
+7. هیچ‌یک از این Reviewها مجوز تغییر Production، Main، Secrets، Seed، Cloudflare deployment یا B2 retention نیست. PR #340 همچنان OPEN/DRAFT و Main بدون تغییر باقی می‌ماند.
+
+- در زمان ثبت این snapshot هیچ تغییر دیتابیس، Migration، Resolve، Seed، Production، Main، Cloudflare deployment یا B2 انجام نشده است.
