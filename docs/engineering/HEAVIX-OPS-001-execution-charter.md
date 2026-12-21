@@ -3756,3 +3756,54 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 7. هیچ‌یک از این Reviewها مجوز تغییر Production، Main، Secrets، Seed، Cloudflare deployment یا B2 retention نیست. PR #340 همچنان OPEN/DRAFT و Main بدون تغییر باقی می‌ماند.
 
 - در زمان ثبت این snapshot هیچ تغییر دیتابیس، Migration، Resolve، Seed، Production، Main، Cloudflare deployment یا B2 انجام نشده است.
+
+
+### 16.51 — ادغام اصلاح حراج، اجرای diagnostics واقعی و وضعیت بازمانده‌ها — 2026-12-21 (version 3.37)
+
+#### 16.51.1 — نتیجهٔ PRهای اصلاحی
+
+- PR [#761](https://github.com/HEAVIXIR/z-ai-2/pull/761) پس از CI موفق و Review مستقل APPROVED، در Integration ادغام شد؛ merge commit: `29e21e98a676211c90f226b2b848fffc80bb7409`.
+- PR [#760](https://github.com/HEAVIXIR/z-ai-2/pull/760) پس از exact-head CI موفق و Review مستقل APPROVED، در Integration ادغام شد؛ merge commit: `2f21dbd0975c98216c0849eab5d6b94a0cbb16ed`. تغییرات محدود به سه فایل سازگاری حراج Preview و contract test بود.
+- PR قدیمی [#745](https://github.com/HEAVIXIR/z-ai-2/pull/745) پس از پذیرش #760 به‌عنوان superseded بسته شد؛ merge نشده است و نباید دوباره باز یا ادغام شود.
+- هیچ‌یک از این ادغام‌ها شامل Migration، Seed، DDL/DML، Production، Secrets، Cloudflare deployment یا B2 نبود.
+
+#### 16.51.2 — اجرای واقعی Preview diagnostics روی Integration
+
+- Workflow [50876559874](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50876559874) روی Integration commit `29e21e98a676211c90f226b2b848fffc80bb7409` با SUCCESS خاتمه یافت.
+- guard شاخهٔ Integration موفق بود؛ هویت دقیق هر دو دیتابیس App Preview و Store Preview و اتصال TLS با `verify-full` تأیید شد.
+- تمام Queryهای تشخیصی SELECT-only بودند. انتهای workflow صریحاً PASS اعلام کرد و هیچ DDL، DML، Prisma migration، deployment یا اتصال Production اجرا نشد.
+- خروجی App Preview برای شش Migration هدف:
+  - هر شش Migration در `_prisma_migrations` هنوز `recorded_successfully=false` دارند.
+  - M1: ستون‌های `SellIn7DaysApplication.attributeValues` از نوع JSONB nullable و `listingId` از نوع TEXT nullable حاضرند؛ ایندکس `SellIn7DaysApplication_listingId_idx` و FK با `ON DELETE SET NULL ON UPDATE CASCADE` حاضر و تعریف‌شان با Migration تطبیق دارد.
+  - M2: `SubscriptionPlan.monthlyOrdinaryListings` از نوع INTEGER، NOT NULL و default صفر است؛ `Listing.featuredUntil` nullable و `featuredSource` از نوع TEXT، NOT NULL و default برابر NONE است. جدول `ListingQuotaUsage` با ستون‌های مورد انتظار، Primary Key و دو ایندکس مورد انتظار حاضر است.
+  - مقادیر پلن‌های موجود حفظ شده‌اند و سهمیه‌ها مطابق Migration مشاهده شدند: BASIC برابر 2 ordinary / 0 featured، PRO برابر 2 / 4 و PREMIUM برابر 4 / 8.
+  - M3: از 12 آگهی featured، تعداد 8 مورد `ADMIN`، چهار مورد `SUBSCRIPTION` و صفر مورد `NONE` هستند. این با منطق Migration سازگار است؛ backfill فقط featuredهای دارای source برابر NONE را به ADMIN تبدیل می‌کند و چهار مورد SUBSCRIPTION نباید به ADMIN بازنویسی شوند.
+  - M3 quota backfill: چهار آگهی عادی ایجادشده در ماه جاری بررسی شدند؛ هر چهار مورد رکورد ORDINARY متناظر دارند و تعداد missing برابر صفر است. جدول ListingQuotaUsage در مجموع 9 ردیف داشت و هیچ listingId تهی در breakdown مشاهده نشد.
+  - مشاهدهٔ تکمیلی: در snapshot فعلی، برای 12 آگهی featured مقدار featuredUntil تهی بود. این مورد به‌تنهایی شکست Migration نیست، چون M3 برای این ستون مقداردهی نمی‌کند؛ اما منطق انقضای featured و رفتار null باید در تست runtime محصول بررسی شود.
+  - M4: ستون `SellIn7DaysApplication.mediaAssetIds` و جدول `SellIn7DaysUploadGrant` و ایندکس‌ها/قیدهای مربوط حاضر نیستند.
+  - M5: جدول `HomepageLayoutSettings` و قید singleton حاضر نیستند.
+  - M6: ستون‌های private-auction و جدول `AuctionInvite` و ایندکس‌ها/قیدهای آن حاضر نیستند؛ مسیر حراج در PR #760 در نبود این schema به‌صورت fail-closed عمل می‌کند.
+- نتیجهٔ فنی M1 تا M3: شواهد schema و data postcondition در موارد بررسی‌شده با Migrationهای موجود سازگارند؛ اما هیچ Ledger write یا `migrate resolve` انجام نشده است. ثبت Ledger همچنان نیازمند gate و مجوز مستقل است.
+- نتیجهٔ فنی M4 تا M6: شکاف واقعی schema باقی است و اجرای آن‌ها باید فقط در App Preview، با paired backup تازه، pre/post checks، تأیید مستقل و مجوز مشخص انجام شود. Store Preview هدف اجرای این سه Migration نیست.
+
+#### 16.51.3 — CI پس از ادغام و وضعیت مستندات
+
+- CI ادغام PR #760 روی Integration در run [50876798743](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50876798743) در snapshot این ثبت هنوز در حال اجرا بود؛ بنابراین PASS نهایی برای این run ادعا نمی‌شود.
+- OpenNext runtime integration proof مربوط به همان push در run [50876798670](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50876798670) با CANCELLED خاتمه یافت؛ این مورد PASS محسوب نمی‌شود و باید جداگانه دوباره اجرا یا با شواهد runtime معتبر جایگزین شود.
+- PR #762 صرفاً برای ثبت همین سند canonical است. CI قبلی آن [50874999940](https://github.com/HEAVIXIR/z-ai-2/actions/runs/50874999940) موفق شد؛ پس از افزودن این بخش، exact-head CI جدید لازم است.
+- Integration در این snapshot روی merge commit #760 برابر `2f21dbd0975c98216c0849eab5d6b94a0cbb16ed` است. Main همچنان `6defbf3beaadce2fce89148a3c97b31dbe554c0a` است. مقایسهٔ Main با Integration: 2,475 commit جلو و صفر commit عقب.
+- PR #340 همچنان OPEN/DRAFT و به Main متصل است؛ ادغام نشده است. هیچ تغییری در Main انجام نشده است.
+
+#### 16.51.4 — کارهای باقیمانده و ترتیب الزامی
+
+1. تکمیل CI پس از ادغام #760 و اجرای مجدد OpenNext runtime integration proof؛ هیچ run لغوشده یا job skipped به‌عنوان PASS ثبت نشود.
+2. تهیهٔ paired backup تازه از App Preview و Store Preview، read-back، checksum و restore proof؛ backup قبلی به‌تنهایی جایگزین backup متصل به عملیات بعدی نیست.
+3. دریافت مجوز عملیاتی مستقل برای M4، M5 و M6 و اجرای کنترل‌شدهٔ آن‌ها فقط در App Preview؛ حفظ داده‌های موجود و حساب ADMIN الزامی است.
+4. دربارهٔ M1 تا M3، پس از review مستقل کامل، تصمیم جداگانه دربارهٔ ثبت Ledger گرفته شود؛ هیچ DDL/DML تکراری اجرا نشود و `migrate resolve` بدون مجوز مشخص انجام نشود.
+5. اجرای Cloudflare Preview روی SHA نهایی Integration و تست واقعی مرورگر برای حراج، آگهی، حساب ADMIN و Email OTP؛ build یا smoke بدون DB credential جایگزین این پذیرش نیست.
+6. تعیین تکلیف Legacy residualها: 19 HOLD، شش REWRITE_BEFORE_IMPORT و بررسی parity معنایی 437 مسیر اختلاف hash؛ generated Store clientها از schema/build جاری بازتولید شوند.
+7. تکمیل بررسی expiry semantics برای featuredUntil و مسیرهای امنیتی/دسترسی حراج خصوصی.
+8. ثبت تمام شواهد فوق در همین سند، اجرای exact-head CI نهایی، independent release review و بررسی tree/diff مربوط به Main با حفظ فایل‌های اختصاصی Electron/Mobile.
+9. PR #340 فقط پس از بسته‌شدن تمام gateها از Draft خارج و برای تصمیم نهایی مالک ارائه شود؛ انتقال به Main تنها با تأیید صریح نهایی مالک مجاز است.
+
+- تا پایان این ثبت هیچ Migration، `migrate resolve`، Seed، DDL/DML، backup جدید، Cloudflare deployment، تغییر B2 retention، تغییر Secrets، Production یا Main انجام نشده است.
