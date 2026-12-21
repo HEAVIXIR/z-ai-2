@@ -84,7 +84,7 @@ jobs:
           echo "Target PR #$PR_NUMBER exact head: $head_sha"
 
       - name: Checkout exact PR head commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.target.outputs.sha }}
 
@@ -203,7 +203,7 @@ jobs:
           bun-version: "1.4.4"
 
       - name: Restore Next.js build cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .next/cache
           key: heavix-canonical-preview-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ steps.target.outputs.sha }}
@@ -373,7 +373,7 @@ jobs:
 
       - name: Upload listing wizard Preview acceptance report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: heavix-listing-wizard-preview-acceptance
           path: artifacts/listing-wizard-native-fallback/

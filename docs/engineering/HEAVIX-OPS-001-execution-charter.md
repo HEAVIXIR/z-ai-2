@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.7
+- نسخه: 3.8
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-20 (ثبت sync بدون عقب‌ماندگی PR #755، export plan مرحله‌ای، Restore مستقل با provenance دقیق، قفل run/object، PostgreSQL 17 و replay guard یک‌بار برای هر run_attempt)
+- آخرین بازنگری اجرایی: 2026-12-21 (ادغام PR #755 در Integration، تأیید SHA-256 مدرک backup، بررسی read-only ساختار App/Store، ممیزی دسترسی دیتابیس، ارتقای Actions به Node 24 و ممیزی Worker Preview)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -2724,3 +2724,76 @@ This independently confirms the migration-stage boundary: the first three pendin
 - PR #340 is a DRAFT validation vehicle; its head is the canonical Integration branch. PR #755 remains open and unmerged.
 - **Zero-cost project policy:** no paid capability, subscription, top-up, or paid automation may be introduced into HEAVIX. When a tool quota is exhausted, switch to an available free equivalent (including another already-connected plugin/connector). If no free equivalent is available, pause only that subtask and ask the owner to activate a free alternative. TinyFish is not to be topped up or treated as a project dependency. All other project tools are subject to the same rule.
 - No merge, deployment, workflow dispatch, live Preview export, B2 transfer/read-back, offline restore, protected secret mutation, database write, migration, seed, Store DB, or Production operation occurred in this update. Keep `HEAVIX_BACKUP_EXECUTION_ENABLED=false`; R2 remains out of scope and Backblaze B2 remains the only archive target.
+
+
+## 16.21 — ثبت اجرای پیگیری‌ها و تثبیت مرجع یگانه — 2026-12-21 (نسخهٔ 3.8)
+
+این بخش، آخرین وضعیت اجرایی را جایگزین برداشت‌های قدیمی‌تر می‌کند. در صورت تعارض با بخش‌های تاریخی، این بخش و آخرین شواهد SHA/run ملاک‌اند.
+
+### 16.21.1 — Single Source of Truth و حذف گزارش موازی
+
+- تنها سند حاکمیتی، اجرایی و ثبت وضعیت پروژه همین فایل `docs/engineering/HEAVIX-OPS-001-execution-charter.md` است.
+- محتوای گزارش موقت `docs/ops/reports/2026-12-21-preview-operations-report.md` در این سند ادغام شد و فایل موازی از شاخهٔ Integration حذف می‌شود. از این پس گزارش اجرایی مستقل ساخته نمی‌شود؛ Issue و PR comment فقط نقش پیگیری/ارجاع دارند و منبع حقیقت نیستند.
+- تصمیم‌ها، نتایج، وضعیت PASS/FAIL/BLOCKED، شواهد، ریسک‌ها و اقدام بعدی باید در همین سند ثبت شوند.
+
+### 16.21.2 — وضعیت شاخه و PRها
+
+- شاخهٔ canonical Integration در ابتدای این ثبت روی `5117f738c3da331ea845e599b0bd86ee95d0c340` قرار داشت؛ commit مربوط به ارتقای `ci.yml` است.
+- PR #755 با تأیید مستقل reviewer `dellk00k` فقط به Integration ادغام شده است؛ merge commit: `23080e32dd6b4959984896e0f97563f00491d2c7`. این تأیید مجوز Main/Production، فعال‌سازی Worker، تغییر Secret، اجرای backup زنده یا migration/seed نیست.
+- PR #340 همچنان OPEN و DRAFT است؛ base برابر Main با SHA `c5d66b5ddfde493c556224448f63ece2028692f1` و head همان Integration است. مقایسهٔ فعلی: 2420 commit ahead و صفر behind. هیچ merge به Main انجام نشده و Main دست‌نخورده است.
+- اجرای CI روی commit `5117f738c3da331ea845e599b0bd86ee95d0c340` با run `50786968897`، نتیجهٔ SUCCESS گرفت: هفت job اصلی PASS شدند؛ دو job تشخیصی `Preview read-only paired migration diagnostics` و `Legacy archive inventory`، SKIPPED ماندند و PASS محسوب نمی‌شوند.
+
+### 16.21.3 — مدرک backup و صحت فایل
+
+- اجرای paired backup/restore: workflow `50782909682`، نتیجهٔ SUCCESS؛ artifact ID `17428384578`، نام `heavix-preview-paired-backup-evidence`، اندازهٔ 481 بایت، انقضای GitHub: `2026-12-24T10:44:34Z`.
+- فایل ZIP از GitHub دریافت و SHA-256 آن محاسبه شد: `4466a87b169c0fc5e17ec92f9ffb73fb570d8fc44e895e633d834a4895eb2203`.
+- دریافت در فضای همین گفت‌وگو انجام شده است؛ این کار به معنی ذخیرهٔ دائمی در B2 یا آرشیو آفلاین مالک نیست. مالک باید فایل دریافت‌شده را در محل آرشیو مصوب نگهداری کند و hash را هنگام کپی نهایی دوباره بررسی کند.
+- محتوای artifact فقط evidence/checksum و شناسه‌های اجرا را دربر دارد؛ کلید خصوصی یا Secret نباید همراه آن ذخیره شود. B2 همچنان تنها مقصد ذخیره‌سازی مجاز است؛ R2 خارج از دامنه است.
+
+### 16.21.4 — ممیزی read-only ساختار App و Store Preview
+
+- منبع مقایسه: `prisma/schema.prisma` و `prisma/store/schema.prisma` روی Integration؛ introspection مستقیم دیتابیس‌ها فقط‌خواندنی بود و هیچ DDL، DML، migration یا seed اجرا نشد.
+- Store Preview: 34 مدل Prisma در برابر 36 جدول واقعی؛ هیچ جدول یا ستون مورد انتظار مفقود و هیچ ستون اضافهٔ غیرمنتظره‌ای یافت نشد. نتیجه: PASS برای ساختار فعلی Store.
+- App Preview: 132 مدل Prisma در برابر 130 جدول واقعی؛ هیچ ستون اضافهٔ غیرمنتظره‌ای یافت نشد. تفاوت‌ها دقیقاً با migrationهای apply-only هنوز اجرا‌نشده منطبق‌اند:
+  - جدول‌های غایب: `AuctionInvite`، `HomepageLayoutSettings` و `SellIn7DaysUploadGrant`.
+  - ستون‌های غایب: `Auction.visibility`، `Auction.sealedBids`، `Auction.sellerDecision`، `Auction.sellerDecisionAt`، `Auction.sellerDecisionById` و `SellIn7DaysApplication.mediaAssetIds`.
+  - ساختارهای reconciliation-only از قبل موجودند: `SellIn7DaysApplication.attributeValues/listingId` و FK آن، فیلدهای `Listing.featuredUntil/featuredSource)، `SubscriptionPlan.monthlyOrdinaryListings) و جدول `ListingQuotaUsage`.
+- نتیجهٔ App: PASS فقط برای وضعیت stage-0 / pre-apply؛ اختلاف‌های بالا نقص غیرمنتظره تلقی نمی‌شوند، زیرا متعلق به migrationهای apply-only هستند. شکست workflow قدیمی `50690709602` به علت مقایسهٔ full-schema با وضعیت مرحله‌ای است؛ آن شکست مجوز اجرای migration نیست.
+- هر migration apply-only همچنان BLOCKED تا مجوز جداگانهٔ مالک، backup تازه و پذیرش مستقل. Store و App هیچ تغییری دریافت نکرده‌اند.
+
+### 16.21.5 — ممیزی دسترسی و طراحی least-privilege برای Backup
+
+- نقش مؤثر اتصال App Preview برابر `prisma_application` است؛ `SUPERUSER`، `CREATEDB`، `CREATEROLE` و `BYPASSRLS` ندارد و مجوز CREATE روی خود database ندارد.
+- ممیزی مجوز مؤثر روی 130 جدول عمومی نشان داد: SELECT روی 130، INSERT روی 130، UPDATE روی 130، DELETE روی 130 و TRUNCATE روی صفر جدول. بنابراین این نقش در سطح داده write-capable است؛ read-only بودن transaction و facade در کد، محدودیت واقعی Role در PostgreSQL نیست.
+- Export فعلی از `SET TRANSACTION READ ONLY`، RepeatableRead و facade مبتنی بر `findMany` استفاده می‌کند؛ این‌ها دفاع‌های تکمیلی‌اند و جایگزین DB-role least privilege نیستند.
+- طرح پیشنهادی قبل از هر enablement:
+  1. اتصال مجزای Worker/Backup با متغیر/Secret اختصاصی؛ هرگز از credential عمومی اپلیکیشن برای Export استفاده نشود.
+  2. Role مستقل با حداقل CONNECT و USAGE و SELECT فقط روی allowlist جدول‌های manifest همان migration stage و SELECT روی sequenceهای لازم؛ بدون INSERT/UPDATE/DELETE/TRUNCATE/CREATE، مالکیت جدول، SUPERUSER، CREATEDB، CREATEROLE یا BYPASSRLS.
+  3. Replay guard فعلی از unique `AuditLog.idempotencyKey` برای claim اتمیک استفاده می‌کند؛ به Role خواندنی مجوز نوشتن عمومی روی AuditLog داده نشود. این claim باید از طریق تابع محدود و بازبینی‌شده با `SECURITY DEFINER`، search_path ثابت و EXECUTE محدود، یا مخزن اتمیک مستقلِ مصوب انجام شود.
+  4. تست منفی در CI باید اثبات کند Role نمی‌تواند INSERT/UPDATE/DELETE/TRUNCATE/CREATE انجام دهد و فقط allowlist را SELECT می‌کند.
+- اسکریپت `scripts/rbac-create-readonly-role.sql` فقط در PostgreSQL موقت CI اجرا می‌شود و SELECT گسترده روی تمام جدول‌های fixture می‌دهد؛ این اسکریپت evidence ساخت Role برای Preview واقعی نیست و روی دیتابیس Preview اجرا نشده است.
+- هیچ Role، connection string، Worker binding یا GitHub Secret در این مرحله ساخته/تغییر داده نشده است. طراحی و بررسی provider capability ادامه دارد؛ اجرای زنده نیازمند مجوز جداگانه است.
+
+### 16.21.6 — رفع هشدار Node.js 20 در مسیر CI
+
+- در commit `5117f738c3da331ea845e599b0bd86ee95d0c340`، فایل `.github/workflows/ci.yml` از 9 مورد `actions/checkout@v4` به `@v7` و از 4 مورد `actions/upload-artifact@v4` به `@v7` ارتقا یافت.
+- CI دقیق همان SHA با run `50786968897` موفق شد. لاگ‌های jobهای verify و docker هیچ هشدار `Node.js 20 is deprecated` یا ارجاع به checkout/upload-artifact نسخهٔ 4 نداشتند. هشدار مستقل Next.js دربارهٔ middleware باقی است و با هشدار Node.js 20 یکی نیست.
+- در همین تغییر، مسیرهای Preview نیز به نسخه‌های Node 24 ارتقا می‌یابند: `heavix-canonical-preview-deploy.yml` از checkout/upload-artifact v4 به v7 و cache v4 به v6؛ `heavix-integration-preview.yml` از checkout v4 به v7 و cache v4 به v6. CI پس از این تغییر جدید باید روی SHA دقیق دوباره بررسی شود.
+- سایر workflowهای تاریخی/مهاجرتی که هنوز action قدیمی دارند، قبل از dispatch مستقل باید جداگانه inventory و به‌روزرسانی شوند؛ این ثبت ادعا نمی‌کند تمام workflowهای مخزن یک‌جا نوسازی شده‌اند.
+
+### 16.21.7 — وضعیت واقعی Preview Worker
+
+- ممیزی Cloudflare فقط‌خواندنی Worker با نام `heavix-preview` را پیدا کرد. آخرین deployment ثبت‌شده: `2026-12-19T16:10:27Z`، deployment ID `6a4d24fe-7be5-4f85-b7aa-7c350e56afdc`، version ID `61cf13df-021f-4a23-bc76-001780753500` با rollout برابر 100%.
+- این داده اثبات وجود deployment است، نه اثبات سلامت endpoint یا رفتار زنده. HTTP health response در این مرحله تأیید نشده است.
+- workflow canonical Preview به‌صورت `workflow_dispatch` است و PR #340، SHA دقیق Integration، Main base و تأیید reviewer محیط محافظت‌شده را لازم دارد. اتصال GitHub در این نشست ابزار dispatch workflow را ارائه نمی‌کند؛ از browser automation پولی نیز استفاده نمی‌شود. بنابراین live Preview health/deploy verification فعلاً BLOCKED است.
+- هیچ deploy، تغییر flag، secret، variable، route یا binding انجام نشده است. وضعیت fail-closed حفظ می‌شود.
+
+### 16.21.8 — ترتیب ادامهٔ کار
+
+1. مالک فایل ZIP مدرک را از همین گفت‌وگو دریافت و در آرشیو مصوب B2/آفلاین نگهداری کند؛ hash را بعد از ذخیرهٔ نهایی دوباره محاسبه کند.
+2. CI دقیق commit جدیدِ شامل ارتقای actionهای Preview را تا پایان بررسی کند؛ skippedها همچنان PASS نیستند.
+3. از طریق مسیر مجاز GitHub Actions و reviewer محیط، deployment/health check زندهٔ Preview را اجرا و نتیجه را با SHA دقیق در همین سند ثبت کند؛ تا آن زمان live health = BLOCKED.
+4. طراحی DB-role اختصاصی و replay guard را مستقل بازبینی کند؛ سپس فقط با مجوز جداگانه، تغییر Role/connection string/Secret را انجام دهد.
+5. PR #340 تا عبور از دروازه‌های CI، schema، Preview runtime، امنیت و review مستقل DRAFT باقی بماند.
+6. هیچ Main/Production، R2، migration یا seed در این مراحل مجاز نیست مگر با مجوز مستقل مالک.
+

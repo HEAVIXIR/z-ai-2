@@ -27,7 +27,7 @@ jobs:
       CI: "1"
     steps:
       - name: Checkout exact Integration commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
 
@@ -68,7 +68,7 @@ jobs:
           bun-version: "1.4.4"
 
       - name: Restore Next.js build cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .next/cache
           key: heavix-next-cache-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ github.ref_name }}
