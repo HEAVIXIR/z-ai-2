@@ -158,7 +158,7 @@ jobs:
           grep -Eq '^backup_prefix=preview/paired/' "$EVIDENCE"
           echo "PASS: paired B2 backup, read-back checksums and disposable restore were completed in a backup-only run."
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: integration/preview-readiness-workerd-2026-11-15
 
