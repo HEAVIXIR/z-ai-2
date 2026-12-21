@@ -26,3 +26,11 @@ Repository: HEAVIXIR/z-ai-2
 - B2 Versioning, Lifecycle, Object Lock, and retention remain UNVERIFIED pending successful audit.
 
 This archive is an evidence/decision record, not proof of B2 retention settings or PR #340 release readiness.
+
+
+## Post-alignment verification update
+- GitHub recalculated PR #340 as mergeable=true after Integration workflow alignment. It remains OPEN / DRAFT / NOT MERGED.
+- Integration is one commit behind main (the #759 merge) and 2,449 commits ahead at this check. The B2 workflow blob is identical on main and Integration: 023a0ebc2a3a6ce5655ea120e33c93d26038ccca.
+- PR #340 reports 1,257 changed files after the OPS-001 and archive records were added. This remains a broad roll-up and still requires all OPS-001 release gates.
+- CI run 50813371163 on Integration head 80fd99860e2a3ca7d43c04bb3bc837516aa651db was queued/in progress at the time of this update; no PASS claim is made. The associated OpenNext runtime integration proof was cancelled.
+- PR #340 has not been merged. No deployment, database migration/seed, or B2 audit dispatch has occurred.
