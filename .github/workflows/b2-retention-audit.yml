@@ -87,7 +87,7 @@ jobs:
           fi
 
           echo "PASS: readable bucket configuration queries completed. Object Lock status:"
-          cat "$TMP/object-lock-status.txt 2>/dev/null || true
+          cat "$TMP/object-lock-status.txt" 2>/dev/null || true
           echo "An access-denied Object Lock query is reported as UNVERIFIED and does not block the independent read-only object/version inventory."
 
       - name: Verify the exact encrypted backup prefix and object metadata
