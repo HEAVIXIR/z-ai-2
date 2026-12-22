@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.42
+- نسخه: 3.43
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-22)
-- آخرین بازنگری اجرایی: 2026-12-22 (ممیزی مستقل GitHub/Cloudflare پس از ثبت تنظیمات مالک، یافتهٔ fail-closed Worker و وضعیت PR #763 در بخش 16.55)
+- آخرین بازنگری اجرایی: 2026-12-22 (ثبت پیکربندی Preview Worker و ممیزی fail-closed در بخش 16.57)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4051,3 +4051,53 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - پیش از Backup عملیاتی، Environment inventory باید از نظر نام و حضور متغیرها/secretها با Workflow تطبیق داده شود؛ مقادیر Secret نباید در مکالمه افشا شوند. سپس Backup، read-back و Restore آفلاین باید جداگانه اثبات شوند.
 
 **وضعیت:** CI دقیق‌سر PASS؛ PR باز و clean؛ Legacy archive inventory skipped؛ Export Worker هنوز fail-closed؛ Backup/Migration همچنان مجاز به اجرا نیستند.
+
+
+### 16.57 — پیکربندی محدود Preview Worker و بازبینی Fail-Closed — 2026-12-22 (version 3.43)
+
+#### 16.57.1 — مجوز و دامنه
+- مالک صریحاً افزودن سه Binding غیرمحرمانه و Deploy محدود به Worker با نام `heavix-preview` را تأیید کرد.
+- هیچ تغییری در Production، Main، دیتابیس، Secret value، GitHub Environment، Workflow dispatch، Backup، Restore، Migration، Seed، DDL یا DML انجام نشد.
+- هیچ Secret value خوانده یا در سند ثبت نشد.
+
+#### 16.57.2 — تغییر Cloudflare و شواهد پس از آن
+- سه Binding زیر به Worker `heavix-preview` افزوده شدند:
+  - `HEAVIX_APP_PREVIEW_EXPORT_ENABLED=false`
+  - `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE=heavix-app-preview-export`
+  - `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER=7701427422680793119`
+- تنظیمات قبل از تغییر شامل 26 Binding بود؛ پس از تغییر، GET مستقل Cloudflare API تعداد 29 Binding را نشان داد. Bindingهای موجود از جمله Secret bindings، KV, D1, Assets و Service bindings در خروجی بازخوانی حفظ شده‌اند؛ مقادیر Secretها خوانده نشدند.
+- `HEAVIX_BACKUP_EXECUTION_ENABLED=false` پس از تغییر نیز در GET مستقل تأیید شد.
+- نسخهٔ جدید Worker: `274`؛ Version ID: `e78a4f8b-27f5-488c-8cc3-94611b9fabce`.
+- Deployment ID: `51b591c0-cb19-4e23-920b-41b997d5f3b4`؛ سهم ترافیک نسخهٔ 274 برابر 100% گزارش شد.
+- این تغییر، پیکربندی را آماده کرده اما Export را فعال نکرده است.
+
+#### 16.57.3 — بازبینی کد و آزمون مسیر
+- کد canonical در `src/app/api/internal/backup/app-preview-export/route.ts` بازخوانی شد.
+- در handler مربوط به POST، اگر هر یک از دو شرط `HEAVIX_BACKUP_EXECUTION_ENABLED === "true"` یا `HEAVIX_APP_PREVIEW_EXPORT_ENABLED === "true"` برقرار نباشد، پاسخ 404 بازگردانده می‌شود؛ در وضعیت فعلی هر دو مقدار `false` هستند.
+- handler مربوط به GET پاسخ 405 می‌دهد.
+- تلاش برای بازکردن URL عمومی مسیر از طریق ابزار وب ناموفق بود؛ بنابراین آزمون زندهٔ HTTP برای GET/POST انجام‌نشده ثبت می‌شود. نتیجهٔ static code review را نباید به‌عنوان live endpoint test گزارش کرد.
+- به دلیل خاموش بودن هر دو Flag، هیچ POST عملیاتی، OIDC token exchange، replay-guard write، export stream یا اتصال B2 آزمایش نشد.
+
+#### 16.57.4 — Gateها و تصمیم ادامه
+| کنترل | وضعیت | توضیح |
+|---|---|---|
+| سه Binding غیرمحرمانه | VERIFIED | GET مستقل تنظیمات Cloudflare |
+| حفظ Bindingهای قبلی | VERIFIED | شمارش 29 و بازخوانی نام/نوع Bindingها؛ Secret values خوانده نشد |
+| Export enabled | DISABLED | مقدار false |
+| Backup execution | DISABLED | مقدار false |
+| کد Fail-Closed | STATIC REVIEW PASS | دو شرط روشن و مسیر 404 بررسی شد |
+| HTTP live smoke test | NOT RUN | URL از ابزار وب قابل دسترسی نبود |
+| OIDC end-to-end | NOT RUN | هیچ Workflow dispatch انجام نشد |
+| B2 encrypted backup/read-back | NOT RUN | هیچ Backup جدیدی اجرا نشد |
+| Offline restore + signed attestation | NOT PROVIDED | پیش‌نیاز Migration Gate موجود نیست |
+| Migration Gate | BLOCKED | تا Restore attestation تازه و مجوز جداگانه |
+| Production | UNCHANGED | هیچ تغییری انجام نشد |
+
+#### 16.57.5 — اقدام‌های بعدی
+1. آزمون زندهٔ GET/POST در Preview باید از مسیر قابل اعتماد و با ثبت status/header انجام شود؛ POST فقط باید بدون Bearer معتبر و با قفل‌های خاموش، 404 بدهد و نباید هیچ اثر جانبی داشته باشد.
+2. تکمیل بازبینی مستقل OIDC policy، Environment inventory، B2 least privilege و replay protection؛ مقادیر محرمانه در مکالمه درخواست یا ثبت نشوند.
+3. بررسی مستقل public Age recipient با identity آفلاین و سپس اجرای Restore آفلاین PostgreSQL 17 با Minisign؛ هیچ private key از محیط آفلاین خارج نشود.
+4. تا تکمیل موارد بالا، هر دو Flag خاموش بمانند و هیچ Backup/Migration workflow dispatch نشود.
+5. PR #763 باز و ادغام‌نشده باقی بماند تا review مستقل و الزامات branch protection به‌طور معتبر احراز شوند.
+
+**وضعیت نهایی:** پیکربندی Preview Worker با حفظ قفل‌های امنیتی تکمیل و بازخوانی شد؛ کد Fail-Closed از نظر ایستا بررسی شد؛ آزمون HTTP زنده، OIDC، Backup، Restore و Migration هنوز انجام نشده‌اند و نباید PASS تلقی شوند.
