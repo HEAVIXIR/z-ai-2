@@ -459,3 +459,14 @@ A final read-only query against live App Preview confirmed that the effects of t
 - Auction private-invitation columns (`visibility`, `sealedBids`, `sellerDecision`, `sellerDecisionAt`, `sellerDecisionById`) and table `AuctionInvite` are absent.
 
 This independently confirms the migration-stage boundary: the first three pending migrations are structurally present and ledger-unrecorded (reconciliation-only); the final three are structurally absent (apply-only). For the requested backup-only operation, use only the reconciliation stage candidate; do not run any apply-only migration. This query was read-only; no DDL or data mutation occurred.
+
+## Correction — Migration Gate v2 protected read-back environment — 2026-12-22
+
+The `verify-backup` job in `.github/workflows/app-preview-migration-gate-v2.yml` must use the owner-provisioned **`app-preview-backup-readback`** GitHub Environment, not `preview-backup`. The latter is not part of the confirmed environment inventory and must not be assumed to inherit or substitute for the dedicated read-back environment.
+
+The three protected scopes are explicit:
+- `app-preview-backup`: export endpoint/audience, Age public recipient, App Preview identity pins, and dedicated B2 write-only credentials.
+- `app-preview-backup-readback`: App Preview OID/system-identifier pins, dedicated B2 read-only credentials, and the public-only `HEAVIX_BACKUP_ATTESTATION_PUBLIC_KEY` variable required to verify the offline minisign attestation.
+- `heavix-preview-deploy`: the App Preview database URL and the separately protected single-migration execution approval.
+
+No secret value was read or changed. Presence and protection of the public attestation-key variable in `app-preview-backup-readback` remain owner-side prerequisites; never place the minisign private key in GitHub.
