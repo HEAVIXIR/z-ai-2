@@ -4006,3 +4006,13 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 7. PR #763 تا تعیین تکلیف review مستقل/required checks و تصمیم صریح مالک ادغام نشود.
 
 **جمع‌بندی:** ثبت تنظیمات از سوی مالک دریافت شد و کد/CI با موفقیت ممیزی شد؛ اما بررسی زندهٔ Cloudflare یک مانع واقعی را نشان داد: Worker Export را خاموش نگه داشته و bindingهای لازم برای فعال‌شدن endpoint را ندارد. بنابراین وضعیت کل Backup/Migration هنوز BLOCKED است؛ این تصمیم عمدی و امن است، نه نقصی که باید با فعال‌سازی عجولانه رفع شود.
+
+
+#### 16.55.7 — Snapshot پس از ثبت نسخهٔ 3.41 در PR #763 — 2026-12-22
+
+- نسخهٔ 3.41 سند روی Integration با commit `cf92786b0ef8a00788ef9461d343a515e84002f9` ثبت شد و همان محتوا با commit `f81bee7545ae87857139b32b894459dae6079f1e` به شاخهٔ PR #763 منتقل شد.
+- با تغییر head، تأیید قبلی `dellk00k` به وضعیت **DISMISSED** درآمده است؛ این رفتار با stale-review dismissal سازگار است. آن approval دیگر برای head جدید معتبر نیست.
+- head فعلی PR #763 برابر `f81bee7545ae87857139b32b894459dae6079f1e` است؛ base برابر `main` و base SHA برابر `6defbf3beaadce2fce89148a3c97b31dbe554c0a` است.
+- برای head جدید، در زمان این snapshot هیچ Run از نوع `pull_request` یا `push` و هیچ commit status ثبت نشده است. CI موفق Run `51080928198` فقط متعلق به head قبلی `aad04e16b91507376332d5fcace26c941e100441` است و برای head جدید قابل استفاده نیست.
+- GitHub API وضعیت PR را `mergeable_state=blocked` گزارش می‌کند؛ PR باز و ادغام‌نشده باقی می‌ماند. هیچ تلاش برای merge، دورزدن Branch Protection یا dispatch دستی انجام نشده است.
+- بنابراین ثبت سند 3.41 کامل است، اما پذیرش PR #763 روی head جدید هنوز **BLOCKED** است تا CI دقیق‌سر و review مستقل معتبر دوباره ثبت شوند.
