@@ -722,7 +722,7 @@ model BuyRequestAttributeValue {
   verifiedAt    DateTime?
   verifiedBy    String?
   createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  updatedAt     DateTime @default(now()) @updatedAt
   buyRequest    BuyRequest       @relation(fields: [buyRequestId], references: [id], onDelete: Cascade)
   selectedOptions BuyRequestAttributeOption[]
   @@unique([buyRequestId, attributeId])
