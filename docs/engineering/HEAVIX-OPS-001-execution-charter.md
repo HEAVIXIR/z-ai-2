@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.40
+- نسخه: 3.41
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-22)
-- آخرین بازنگری اجرایی: 2026-12-22 (ثبت تکمیل CI و وضعیت PR عملیاتی #763، موانع اجرای Backup/Migration و برنامهٔ رفع آن در بخش 16.54)
+- آخرین بازنگری اجرایی: 2026-12-22 (ممیزی مستقل GitHub/Cloudflare پس از ثبت تنظیمات مالک، یافتهٔ fail-closed Worker و وضعیت PR #763 در بخش 16.55)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -3929,3 +3929,80 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - PR #763 اکنون چهار فایل دارد: سه Workflow و سند OPS-001. Review مستقل هنوز ثبت نشده و mergeable_state برابر BLOCKED است؛ علت باید از branch protection/required review تعیین تکلیف شود.
 - سند OPS-001 نسخهٔ 3.40 در Integration ثبت شده و همان نسخه به PR #763 افزوده شده تا پس از ادغام کنترل‌شده در Main نیز موجود باشد.
 - تا این ثبت، هیچ Workflow از نوع backup، migration یا deployment اجرا نشده است؛ هیچ DB/Secret/Environment/Production تغییری نکرده است.
+
+
+### 16.55 — ممیزی مستقل پس از ثبت تنظیمات Backup توسط مالک — 2026-12-22 (version 3.41)
+
+#### 16.55.1 — دامنه و روش ممیزی
+
+- ممیزی فقط‌خواندنی روی شاخهٔ canonical Integration، فایل‌های Workflow، کد Export/OIDC، PR #763، GitHub Actions و تنظیمات واقعی Worker با نام `heavix-preview` انجام شد.
+- هیچ Secret value، کلید خصوصی، مقدار credential، محتوای دیتابیس یا دادهٔ کاربر خوانده نشد.
+- هیچ Environment/Secret/Variable، Worker binding، Workflow dispatch، Backup، Restore، Migration، Seed، DDL/DML، Deploy یا Production resource تغییر نکرد.
+- مالک اعلام کرده تمام مقادیر و موارد قبلی را در GitHub ثبت کرده است. این گزارش آن را به‌عنوان **Owner-reported** ثبت می‌کند؛ API متصل GitHub در این ممیزی امکان خواندن فهرست/مقادیر Environment secrets و variables را ارائه نمی‌کند. بنابراین وجود و مقدار واقعی هر Environment variable/secret از سمت GitHub مستقلاً قابل تأیید نبود و هیچ‌یک از آن‌ها صرفاً بر مبنای گفتهٔ مالک به وضعیت VERIFIED ارتقا داده نمی‌شود.
+
+#### 16.55.2 — کنترل کد و Workflow
+
+- فایل‌های canonical بررسی‌شده:
+  - `.github/workflows/app-preview-backup.yml` — blob `e1cbcefb95d809434f9bdc21012112f98a79b1b4`
+  - `.github/workflows/app-preview-migration-gate-v2.yml`
+  - `src/app/api/internal/backup/app-preview-export/route.ts` — blob `8ebae1ab4dd43e3ee74097c50c9f634bd2e76dd8`
+  - `src/lib/backup/github-oidc.ts` — blob `d60dae8544d9d541eeb93d0278641c8af7877c34`
+  - `src/lib/backup/app-preview-backup-replay-guard.ts` — blob `34daef7a1e4e31080e121c994b3663a9d73fb508`
+  - `wrangler.jsonc` — blob `6e6253351dfa4af6deaec10d5b26d77e72c560d4`
+- Backup workflow از Environmentهای مجزای `app-preview-backup` برای upload و `app-preview-backup-readback` برای read-back استفاده می‌کند. credentialهای B2 write و read در دو scope جدا هستند؛ read-back، ciphertext، manifest، provenance و SHA-256/size را از B2 بازخوانی و کنترل می‌کند.
+- Inventory صحیح Environmentها باید دقیقاً با Workflow تطبیق داشته باشد:
+  - `app-preview-backup`: Secrets: `HEAVIX_APP_PREVIEW_B2_WRITE_KEY_ID`, `HEAVIX_APP_PREVIEW_B2_WRITE_KEY`, `HEAVIX_APP_PREVIEW_DATABASE_OID`. Variables: `HEAVIX_APP_PREVIEW_AGE_RECIPIENT`, `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER`, `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE`, `HEAVIX_APP_PREVIEW_EXPORT_URL`.
+  - `app-preview-backup-readback`: Secrets: `HEAVIX_APP_PREVIEW_B2_READ_KEY_ID`, `HEAVIX_APP_PREVIEW_B2_READ_KEY`, **`HEAVIX_APP_PREVIEW_DATABASE_OID`**. Variable: **`HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER`**.
+- `preview-backup` جایگزین هیچ‌یک از دو Environment بالا نیست. کلید خصوصی Age و کلید خصوصی Minisign باید خارج از GitHub/Cloudflare و به‌صورت آفلاین نگهداری شوند.
+- Workflow نسخهٔ Age را روی v1.4.0 pin می‌کند، checksum بسته را بررسی می‌کند و PQ self-test انجام می‌دهد؛ recipient پیکربندی‌شده نیز باید با پیشوند `age1pq1` آغاز شود. این بررسی در زمان اجراست و تا اجرای واقعی Workflow، ثبت شدن مقدار در Environment یا تطبیق آن با identity آفلاین اثبات نشده است.
+- کد OIDC امضای RS256 را با JWKS رسمی GitHub بررسی می‌کند و issuer، audience، subject، repository و owner IDs، ref، workflow ref/name، environment، event، SHA، زمان‌های صدور/انقضا، run identity و `jti` را کنترل می‌کند. Replay guard برای هر run/attempt/SHA یک idempotency key یکتا را در AuditLog ثبت می‌کند و اجرای مجدد همان مجوز را رد می‌کند.
+- این کنترل کد/قرارداد است؛ بدون اجرای واقعی، اتصال end-to-end میان GitHub Environment، OIDC token، Worker و B2 اثبات عملیاتی محسوب نمی‌شود.
+
+#### 16.55.3 — Cloudflare Worker: یافتهٔ قطعی و مانع اصلی
+
+تنظیمات زندهٔ فقط‌خواندنی Worker `heavix-preview` از Cloudflare API خوانده شد. فقط نام bindingها و متغیرهای غیرمحرمانه ثبت شد؛ secret values خوانده نشدند.
+
+- `HEAVIX_ENV=preview` و `HEAVIX_PREVIEW_ORIGIN=https://heavix-preview.heavixir.workers.dev` برقرارند.
+- `HEAVIX_BACKUP_EXECUTION_ENABLED=false` در تنظیمات واقعی Worker مشاهده شد.
+- binding به نام `HEAVIX_APP_PREVIEW_EXPORT_ENABLED` وجود ندارد.
+- bindingهای `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE` و `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER` نیز در تنظیمات مشاهده‌شده وجود ندارند.
+- binding محرمانهٔ `HEAVIX_APP_PREVIEW_DATABASE_OID` موجود است؛ مقدار آن عمداً خوانده یا ثبت نشد.
+- Route مربوط به Export در کد، قبل از پردازش درخواست، هر دو شرط `HEAVIX_BACKUP_EXECUTION_ENABLED === "true"` و `HEAVIX_APP_PREVIEW_EXPORT_ENABLED === "true"` را لازم می‌داند و در غیر این صورت پاسخ 404 می‌دهد.
+
+**نتیجه:** Export endpoint در Worker مستقر فعلی عمداً fail-closed و غیرفعال است. این وضعیت صحیح و مطابق سیاست ایمنی است؛ اما به معنی آماده‌بودن Backup عملیاتی نیست. صرف ثبت متغیرهای GitHub، این Worker را فعال یا OIDC audience/DB identity را به آن متصل نمی‌کند. هیچ‌یک از Flagها نباید برای سبز کردن Workflow یا بدون مجوز جداگانه فعال شوند.
+
+#### 16.55.4 — GitHub Actions و PR #763
+
+- PR #763 همچنان OPEN و ادغام‌نشده است؛ head دقیق در زمان ممیزی `aad04e16b91507376332d5fcace26c941e100441` و base شاخهٔ `main` است.
+- CI دقیقاً روی همین head با Run [51080928198](https://github.com/HEAVIXIR/z-ai-2/actions/runs/51080928198) در 2026-12-22 با نتیجهٔ SUCCESS خاتمه یافته است. شش Job اصلی موفق شدند: `verify`, `phase-tests`, `audit-transaction`, `tls-proof`, `Cloudflare compatibility (report-only)`, `docker-build-proof`.
+- Job مربوط به `Legacy archive inventory (read-only)` در همین Run برابر SKIPPED است؛ بنابراین این Gate PASS نشده است. این Run، Workflow دستی Backup یا Migration را اجرا نکرده است.
+- یک Review با وضعیت APPROVED از حساب `dellk00k` در 2026-12-22 ثبت شده است. این مورد به‌عنوان تأیید مالک ثبت می‌شود؛ شواهد موجود برای طبقه‌بندی آن به‌عنوان **بازبینی فنی مستقل** کافی نیست. بنابراین شرط review مستقل، در صورت الزام Branch Protection/OPS، همچنان باید جداگانه احراز شود.
+- هیچ Workflow dispatch، Backup، Restore attestation، Migration یا Deploy در این ممیزی انجام نشد.
+
+#### 16.55.5 — وضعیت Gateها
+
+| کنترل | وضعیت ممیزی | توضیح |
+|---|---|---|
+| Source/workflow contract | PASS (static review) | مسیرها، Environment names، OIDC claims و replay guard در کد بررسی شدند |
+| PR #763 exact-head CI | PASS | Run 51080928198 روی SHA دقیق موفق است |
+| Legacy archive inventory | SKIPPED | به‌عنوان PASS محاسبه نمی‌شود |
+| GitHub Environment variables/secrets | OWNER-REPORTED / NOT INDEPENDENTLY VERIFIED | ابزار متصل فهرست/مقادیر Environment را در اختیار نمی‌گذارد |
+| Age recipient stored in GitHub | OWNER-REPORTED / NOT INDEPENDENTLY VERIFIED | مقدار و تطبیق با identity آفلاین از GitHub خوانده نشد |
+| Cloudflare export enablement | FAIL-CLOSED / DISABLED | Execution=false و Export-enabled/audience/system-identifier bindings موجود نیستند |
+| OIDC end-to-end | NOT RUN | هیچ Workflow dispatch یا token exchange انجام نشده |
+| App-only encrypted B2 backup/read-back | NOT RUN | هیچ Backup جدید اجرا نشده |
+| Offline PostgreSQL 17 restore + Minisign attestation | NOT PROVIDED | پیش‌نیاز Migration Gate هنوز احراز نشده |
+| Migration Gate v2 | BLOCKED | Backup/restore attestation و مجوز جداگانه لازم است |
+| Production | UNCHANGED | هیچ عملیات Production انجام نشده است |
+
+#### 16.55.6 — اقدام‌های بعدی و حدود اختیار
+
+1. مالک/ادمین، بدون ارسال هیچ مقدار محرمانه در مکالمه، در GitHub Environmentها فقط **نام** کلیدها و متغیرها را با inventory بند 16.55.2 تطبیق دهد؛ به‌خصوص OID secret و system-identifier variable در readback Environment فراموش نشوند.
+2. مقدار public Age recipient باید همان public key استخراج‌شده از identity آفلاین باشد؛ private identity هرگز در GitHub یا Cloudflare قرار نگیرد. صرف prefix check، تطبیق keypair را اثبات نمی‌کند.
+3. قبل از هر فعال‌سازی، OIDC audience و subject باید با سیاست Worker و workflow دقیقاً تطبیق داده شوند؛ replay/fail-closed و B2 least privilege نیز بازبینی مستقل شوند.
+4. چون Worker فعلی صریحاً Export را خاموش نگه داشته است، هر تغییر Worker binding/flag/deploy یک تغییر عملیاتی مستقل است و بدون مجوز صریح مالک انجام نمی‌شود. تا آن زمان `HEAVIX_BACKUP_EXECUTION_ENABLED=false` و Export غیرفعال باقی بمانند.
+5. پس از تأیید مستقل تنظیمات و مجوز جداگانه، Backup فقط روی App Preview اجرا شود؛ سپس ciphertext read-back و checksum بررسی شود. بعد از آن Restore آفلاین PostgreSQL 17 و امضای Minisign انجام شود.
+6. Migration Gate تا ارائهٔ Restore attestation تازه و امضاشده و مجوز صریح برای یک migration مشخص اجرا نشود. هیچ Production migration/deploy مجاز نشده است.
+7. PR #763 تا تعیین تکلیف review مستقل/required checks و تصمیم صریح مالک ادغام نشود.
+
+**جمع‌بندی:** ثبت تنظیمات از سوی مالک دریافت شد و کد/CI با موفقیت ممیزی شد؛ اما بررسی زندهٔ Cloudflare یک مانع واقعی را نشان داد: Worker Export را خاموش نگه داشته و bindingهای لازم برای فعال‌شدن endpoint را ندارد. بنابراین وضعیت کل Backup/Migration هنوز BLOCKED است؛ این تصمیم عمدی و امن است، نه نقصی که باید با فعال‌سازی عجولانه رفع شود.
