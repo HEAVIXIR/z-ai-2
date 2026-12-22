@@ -26,7 +26,21 @@ jobs:
     runs-on: ubuntu-24.04
     environment: heavix-preview-deploy
     timeout-minutes: 20
+    services:
+      shadow-postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: shadow
+          POSTGRES_DB: heavix_shadow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d heavix_shadow"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
+      SHADOW_DATABASE_URL: postgresql://postgres:shadow@127.0.0.1:5432/heavix_shadow?sslmode=disable
       DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
       STORE_DATABASE_URL: ${{ secrets.STORE_PREVIEW_DATABASE_URL }}
       APP_PREVIEW_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
@@ -90,24 +104,61 @@ jobs:
           echo "### App Preview physical schema + data evidence"
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -f .github/scripts/preview-schema-reconciliation.sql
 
-      - name: Compare both Preview schemas with Prisma models
+      - name: Compare Preview schemas with their exact successful migration ledgers
         shell: bash
         run: |
           set -euo pipefail
-          export PGSSLMODE=verify-full
-          export PGOPTIONS="-c default_transaction_read_only=on"
-          failed=0
-          for entry in "App|$DATABASE_URL|prisma/schema.prisma" "Store|$STORE_DATABASE_URL|prisma/store/schema.prisma"; do
-            IFS='|' read -r label url schema <<< "$entry"
-            echo "### $label Prisma schema diff (read-only)"
-            set +e
-            bunx prisma migrate diff --from-url "$url" --to-schema-datamodel "$schema" --exit-code
-            status=$?
-            set -e
-            if (( status != 0 )); then echo "::error::$label Preview schema drift or diff error (exit $status)."; failed=1; fi
-          done
-          if (( failed != 0 )); then
-            echo "::error::Read-only Preview reconciliation found drift. No database changes were made."
-            exit 1
-          fi
-          echo "PASS: both Preview schemas match Prisma models."
+
+          readonly_url() {
+            SOURCE_URL="$1" node -e '
+              const url = new URL(process.env.SOURCE_URL);
+              url.searchParams.set("sslmode", "verify-full");
+              url.searchParams.set("options", "-c default_transaction_read_only=on");
+              process.stdout.write(url.toString());
+            '
+          }
+
+          compare_applied_history() {
+            local label="$1"
+            local source_url="$2"
+            local migration_root="$3"
+            local readonly_url_value
+            readonly_url_value="$(readonly_url "$source_url")"
+
+            local temp_root
+            temp_root="$(mktemp -d "$RUNNER_TEMP/heavix-applied-migrations.XXXXXX")"
+            mkdir -p "$temp_root/migrations"
+            cp "$migration_root/migration_lock.toml" "$temp_root/migrations/migration_lock.toml"
+
+            local applied_names
+            applied_names="$(PGSSLMODE=verify-full PGOPTIONS="-c default_transaction_read_only=on" psql "$readonly_url_value" -XAtq -v ON_ERROR_STOP=1 -c "
+              SELECT migration_name
+              FROM public._prisma_migrations
+              WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
+              ORDER BY migration_name
+            ")"
+            test -n "$applied_names" || { echo "::error::$label successful migration ledger is empty."; return 1; }
+
+            local count=0
+            while IFS= read -r migration; do
+              [[ "$migration" =~ ^[0-9]{14}_[a-z0-9_]+$ ]] || { echo "::error::$label ledger contains an invalid migration name."; return 1; }
+              [[ -d "$migration_root/$migration" ]] || { echo "::error::$label applied migration is missing from Integration source: $migration"; return 1; }
+              cp -a "$migration_root/$migration" "$temp_root/migrations/"
+              count=$((count + 1))
+            done <<< "$applied_names"
+
+            echo "### $label schema vs $count successful ledger migrations (read-only target)"
+            env -u PGOPTIONS -u PGSSLMODE bunx prisma migrate diff \
+              --from-migrations "$temp_root/migrations" \
+              --to-url "$readonly_url_value" \
+              --shadow-database-url "$SHADOW_DATABASE_URL" \
+              --exit-code
+
+            rm -rf "$temp_root"
+            echo "PASS: $label physical schema matches exactly its successful migration ledger ($count migrations)."
+          }
+
+          compare_applied_history App "$DATABASE_URL" prisma/migrations
+          compare_applied_history Store "$STORE_DATABASE_URL" prisma/store/migrations
+
+          echo "Pending App migrations remain separately enumerated in the ledger comparison and physical postcondition report above; they are not treated as unexplained schema drift."
