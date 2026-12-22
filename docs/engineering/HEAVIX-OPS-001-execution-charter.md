@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.39
-- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-21)
-- آخرین بازنگری اجرایی: 2026-12-21 (اصلاح یافته‌های F-1/F-2/F-3 از review فنی PR #762، ثبت تأیید مستقل dellk00k و به‌روزرسانی شواهد CI در بخش 16.52)
+- نسخه: 3.40
+- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-22)
+- آخرین بازنگری اجرایی: 2026-12-22 (ثبت تکمیل CI و وضعیت PR عملیاتی #763، موانع اجرای Backup/Migration و برنامهٔ رفع آن در بخش 16.54)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -3867,3 +3867,57 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - سیاست نگهداری ۳۰روزه و هشدارهای ۷ روز، ۲ روز و روز انقضا مورد توافق است، اما lifecycle Preview و اعلان‌های مالک/ادمین هنوز پیاده‌سازی و اثبات نشده‌اند. پوشش فعلی Lifecycle در B2 به `heavix-archive/` محدود است.
 - هیچ migration، `migrate resolve`، seed، DDL/DML، secret write، تغییر B2 retention، Cloudflare deployment یا Main/Production change در این مرحله انجام نشده است؛ `HEAVIX_BACKUP_EXECUTION_ENABLED=false` حفظ می‌شود.
 
+
+
+### 16.54 — تکمیل CI و ثبت PR عملیاتی برای رفع موانع Preview Backup و Migration — 2026-12-22 (version 3.40)
+
+#### 16.54.1 — PR #763 و نتیجهٔ Workflow
+
+- PR عملیاتی [#763](https://github.com/HEAVIXIR/z-ai-2/pull/763) با هدف انتقال سه فایل Workflow به Main ایجاد شد:
+  - `.github/workflows/app-preview-backup.yml`
+  - `.github/workflows/app-preview-migration-gate-v2.yml`
+  - `.github/workflows/heavix-canonical-preview-deploy.yml` (همسان‌سازی نسخهٔ Main با نسخهٔ canonical Integration)
+- دامنهٔ تغییر محدود به Workflowهاست؛ هیچ application source، Prisma schema، migration SQL، seed، Secret، Environment variable، دادهٔ دیتابیس یا Worker deployment در این PR تغییر نکرده است.
+- head فعلی PR: `3b188e2b1f5492b4a8d6895712f8d8e23603b604`؛ base Main در زمان ثبت: `6defbf3beaadce2fce89148a3c97b31dbe554c0a`.
+- CI دقیق-سر [51078023749](https://github.com/HEAVIXIR/z-ai-2/actions/runs/51078023749) در 2026-12-22 با نتیجهٔ SUCCESS خاتمه یافت. Jobهای tls-proof، verify، Cloudflare compatibility (report-only)، docker-build-proof، phase-tests و audit-transaction موفق شدند.
+- Job مربوط به Legacy archive inventory با وضعیت SKIPPED خاتمه یافت؛ این Job در این PR dispatch نشده بود و نباید PASS عملیاتی تلقی شود.
+- PR #763 باز و ادغام‌نشده است؛ Review انسانی مستقلی ثبت نشده و mergeable_state در snapshot فعلی blocked است. CI سبز به‌تنهایی مجوز ادغام نیست. پیش از ادغام، علت blocked باید از Checks/Branch protection بررسی و Review/approval لازم ثبت شود.
+- Main هنوز مقصد انتشار است و این PR هیچ Worker را deploy نکرده است.
+
+#### 16.54.2 — دلیل ایجاد PR #763 و راه‌حل
+
+- GitHub Actions امکان انتخاب workflow در UI را به وجود فایل Workflow در شاخهٔ پیش‌فرض وابسته می‌کند. دو Workflow مربوط به App Preview backup و Migration Gate v2 در Integration وجود داشتند اما در Main نبودند؛ نسخهٔ Main از Canonical Preview deployment نیز قدیمی بود.
+- PR #763 این شکاف را با افزودن دو Workflow و همسان‌سازی Workflow سوم رفع می‌کند. هر سه Workflow باید فقط با ref canonical Integration اجرا شوند.
+- Workflow Canonical Preview یک مسیر Preview-only است؛ شرط exact head و CI و environment approval را بررسی می‌کند و مقصد آن stable Preview Worker است، نه Production. پذیرش واقعی مرورگر و مسیرهای حیاتی همچنان باید پس از استقرار همان SHA انجام شود.
+- Backup workflow از Age و دو Environment مجزای upload/read-back استفاده می‌کند و ciphertext را از B2 بازخوانی می‌کند. این فرآیند به‌تنهایی Restore آفلاین را اثبات نمی‌کند.
+- Migration Gate v2 برای یک Migration و یک عملیات در هر اجرا طراحی شده و به exact source SHA، SQL checksum، Backup موفق همان SHA، Restore attestation امضاشدهٔ آفلاین و تازه، مجوز صریح مالک و Protected Preview Environment نیاز دارد.
+- کلید خصوصی Age و Minisign باید آفلاین بمانند؛ نه در GitHub Secret، نه Cloudflare و نه مکالمه قرار گیرند. اجرای Backup و Migration تا تکمیل بررسی OIDC identity/replay، Environmentها، مجوزها و Restore proof ممنوع است.
+
+#### 16.54.3 — وضعیت موانع عملیاتی و تصمیم‌ها
+
+- Environment mismatch قبلی همچنان مانع قطعی است: Workflow به Environmentهای دقیق `app-preview-backup` و `app-preview-backup-readback` نیاز دارد؛ Environment با نام `preview-backup` جایگزین آن‌ها نیست. وجود و پیکربندی دقیق هر دو Environment باید از GitHub بررسی و توسط مالک/ادمین تکمیل شود.
+- هیچ Backup جدیدی از طریق Workflow جدید اجرا نشده است؛ هیچ Restore attestation تازه‌ای نیز ارائه نشده است.
+- بنابراین هیچ Migration، `migrate resolve`، Seed، DDL یا DML اجرا نشده است. App Preview و Store Preview بدون تغییر باقی مانده‌اند.
+- `HEAVIX_BACKUP_EXECUTION_ENABLED=false` باید حفظ شود؛ `HEAVIX_APP_PREVIEW_EXPORT_ENABLED` نباید فعال شود. هیچ Flag یا Secret برای سبزکردن Workflow تغییر داده نشود.
+- PR #763 تا زمانی که Review/approval مستقل و دلیل `mergeable_state=blocked` تعیین تکلیف نشده، نباید merge شود. ادغام این PR نیز صرفاً ثبت Workflow و سند در Main است؛ نه مجوز اجرای آن‌ها و نه مجوز انتشار محصول.
+
+#### 16.54.4 — گام‌های بعدی با مالکیت و معیار خروج روشن
+
+1. تکمیل Review مستقل PR #763 روی head دقیق `3b188e2b1f5492b4a8d6895712f8d8e23603b604` و رفع علت blocked بودن merge state؛ اگر Branch protection/required review عامل است، از مسیر تنظیمات محافظت‌شده رفع شود، نه با دورزدن کنترل.
+2. پس از ادغام مجاز PR #763، Environmentهای دقیق backup/read-back و secret/variableهای نام‌گذاری‌شده در Workflow را فقط با ادمین و از مسیر امن پیکربندی کنید؛ مقادیر محرمانه در سند ثبت نشوند.
+3. قبل از dispatch، OIDC subject/audience، محدودیت prefix در B2، مجوز write-only upload و read-only read-back، جلوگیری از replay و fail-closed بودن هر دو Workflow را مستقل بازبینی کنید.
+4. سپس فقط Backup مربوط به App Preview را طبق Runbook اجرا کنید؛ ciphertext read-back، checksum و Manifest را تأیید کنید.
+5. Restore آفلاین را روی PostgreSQL 17 موقت اجرا و invariantها را بررسی کنید؛ attestation را با Minisign آفلاین امضا و در محل مورد انتظار قرار دهید. تا این گام کامل نشده Migration Gate اجرا نشود.
+6. پس از تأیید Backup/Restore، برای هر Migration دقیقاً یک بار و با عملیات مجاز همان gate اقدام شود: M1–M3 فقط در صورت اثبات کامل ساختار/داده و approval، با `RECONCILE_ALREADY_PRESENT` و بدون DDL/DML؛ M4–M6 هر کدام جداگانه با `APPLY_ONE_PENDING` فقط در App Preview.
+7. پس از هر Migration، Ledger، schema، postcondition و داده‌های موجود را read-back کنید؛ سپس Preview deploy exact-SHA و پذیرش واقعی سناریوها را اجرا کنید.
+8. پس از بستن تمام Gateهای بخش 6، PR #340 و همسان‌سازی Integration→Main به‌صورت مستقل و با تأیید صریح مالک بررسی شوند. Production همچنان gate و مجوز جداگانه دارد.
+
+#### 16.54.5 — وضعیت نهایی ثبت
+
+- CI مربوط به PR #763: PASS (با یک Job اختیاری/dispatch-gated که SKIPPED است).
+- PR #763: OPEN، بدون Review مستقل، ادغام نشده، mergeable_state=blocked.
+- App Preview Backup / Restore: BLOCKED تا رفع Environment mismatch و تکمیل OIDC/restore attestation.
+- Migration Gate: BLOCKED تا Backup و Restore معتبر و مجوز صریح.
+- PR #340 / Integration→Main: BLOCKED تا Preview acceptance، Migration reconciliation، review مستقل و بررسی اختلافات باقی‌مانده.
+- Production: هیچ تغییری مجاز/انجام نشده است.
+- این ثبت صرفاً سند و Workflowهای GitHub را تغییر می‌دهد؛ هیچ دادهٔ عملیاتی یا تنظیم محرمانه‌ای تغییر نکرده است.
