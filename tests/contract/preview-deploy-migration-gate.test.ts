@@ -39,7 +39,11 @@ describe("protected Preview migration deployment gate", () => {
     expect(workflow).toContain("environment: heavix-preview-deploy");
     expect(workflow).toContain('PGOPTIONS="-c default_transaction_read_only=on"');
     expect(workflow).toContain("preview-schema-reconciliation.sql");
-    expect(workflow).toContain('bunx prisma migrate diff --from-url "$url"');
+    expect(workflow).toContain("--from-migrations");
+    expect(workflow).toContain('--to-url "$readonly_url_value"');
+    expect(workflow).toContain('--shadow-database-url "$SHADOW_DATABASE_URL"');
+    expect(workflow).toContain('options", "-c default_transaction_read_only=on"');
+    expect(workflow).not.toContain('bunx prisma migrate diff --from-url "$url"');
     expect(workflow).not.toContain("prisma migrate deploy");
     expect(workflow).not.toContain("prisma migrate reset");
     expect(workflow).not.toContain("prisma db push");
