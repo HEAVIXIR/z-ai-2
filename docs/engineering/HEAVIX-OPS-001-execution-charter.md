@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.45
+- نسخه: 3.46
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-22)
-- آخرین بازنگری اجرایی: 2026-12-22 (ثبت پذیرش CI، Preview Build و ممیزی فقط‌خواندنی Migration در بخش 16.59)
+- آخرین بازنگری اجرایی: 2026-12-22 (ثبت آزمون Responsive، اصلاح گیت Migration/Backup و شواهد رسانه در بخش 16.60)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4195,7 +4195,7 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - **Production:** NO CHANGE؛ هیچ Migration، Seed، DDL/DML، Secret change، Worker Production deploy یا انتشار دامنه انجام نشده است.
 
 #### 16.59.5 — ترتیب ادامه بدون کار تکراری
-1. اصلاح README Migration برای فهرست کامل 20 Migration جاری App و سه Migration Store؛ بدون دست‌زدن به SQL migrationهای موجود.
+1. اصلاح README Migration برای فهرست کامل 22 Migration جاری App و سه Migration Store؛ بدون دست‌زدن به SQL migrationهای موجود.
 2. ثبت دقیق شواهد همین checkpoint در PR #340 و حفظ درخواست Review روی SHA جاری؛ review باید کل دامنهٔ ریسک و نه فقط چند فایل منتخب را پوشش دهد یا PR به بسته‌های قابل‌بررسی مستقل شکسته شود.
 3. تکمیل HTTP/browser acceptance از مسیر مجاز و امن Preview روی SHA جاری، شامل مسیرهای عمومی، ثبت آگهی، OTP ایمیل، حفظ حساب ADMIN مالک، رسانه/B2 و مسیرهای حیاتی Store؛ دادهٔ آزمایشی موجود پاک یا بازنویسی نشود.
 4. تکمیل Backup واقعی App Preview، B2 ciphertext read-back/checksum، Restore آفلاین PostgreSQL 17 و attestation امضاشده؛ Environment/Secret values در مکالمه خوانده یا افشا نشوند.
@@ -4204,3 +4204,61 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 7. `HEAVIX_BACKUP_EXECUTION_ENABLED=false` و `HEAVIX_APP_PREVIEW_EXPORT_ENABLED=false` حفظ شوند. هیچ Backup/Migration workflow dispatch، Production change یا Merge به Main صرفاً برای سبزشدن وضعیت انجام نشود.
 
 **مرز عملیات این checkpoint:** تمام بررسی‌های Prisma در این بخش SELECT/metadata read-only بودند. تنها تغییر زیرساختی، Preview build/deployment روی مسیر `wrangler preview` بود؛ Main، Production، DB schema/data/ledger، Secretها، B2 و Workflow dispatch دست‌نخورده باقی ماندند.
+
+### 16.60 — Mobile/browser acceptance، رفع خطاهای گیت Migration و آمادگی Backup — 2026-12-22 (version 3.46)
+
+#### 16.60.1 — وضعیت دقیق Integration، CI و Preview
+- SHA کد/آزمون پذیرفته‌شده در این checkpoint: `2f12d898d49a16a942f4f5bb06d2fc56e873305f`. Commit بعدی این بخش فقط مستندات OPS-001 است.
+- مقایسهٔ GitHub با Main: Integration برابر **2,497 commit ahead / 0 behind**؛ Main همچنان ancestor Integration است. این فقط fast-forward ancestry را ثابت می‌کند، نه مجوز Merge یا انتشار.
+- PR #340: OPEN / DRAFT / NOT MERGED، Head برابر SHA فوق، 1,261 فایل تغییرکرده، Reviewer `dellk00k` درخواست‌شده؛ هیچ Approval تازه‌ای روی Head فعلی ثبت نشده است. Reviewهای قدیمی/کامنت‌ها جایگزین تأیید exact-head نیستند.
+- Push CI Run `51127019299` و PR CI Run `51127042004` روی Head دقیق `2f12d898` موفق شدند. تمام Jobهای اصلی از جمله verify، phase-tests، audit-transaction، TLS، Workerd، Cloudflare compatibility و Docker build proof موفق‌اند.
+- OpenNext real-route smoke، Run `51127042260`، SUCCESS.
+- در Job `verify`: Preview SQLite schema validation، Prisma generation، Typecheck، Lint، Security tests، Integration tests، همهٔ Contract/Unit tests، E2E smoke، Migration proofهای PostgreSQL 17 و Restore proofهای دیتابیس‌های disposable موفق شدند.
+- **Responsive public browser smoke موفق شد**؛ Chromium در viewportهای موبایل 320px، تبلت 768px و دسکتاپ 1280px آزموده شد. این آزمون، responsive layout را تأیید می‌کند، نه موتور اختصاصی Samsung Internet.
+- PR CI در دو Job اختیاری `Preview read-only paired migration diagnostics` و `Legacy archive inventory (read-only)` وضعیت SKIPPED داشت؛ این‌ها PASS محسوب نمی‌شوند.
+- Backblaze B2 Archive Run `51127041922`: اعتبارسنجی YAML/Bash موفق، اما دو Job عملیاتی هویت/آمادگی آرشیو و آرشیو واقعی هر دو SKIPPED. هیچ Backup یا Archive واقعی از این Run نتیجه نمی‌شود.
+- Cloudflare Workers Builds Preview روی SHA دقیق `2f12d898`: Build UUID `570dca09-1536-4e83-a9ec-865099ccc835`، نتیجه SUCCESS. Preview alias: `https://integration-preview-readiness-workerd-2026-11-15-heavix-preview.heavixir.workers.dev`. Unique URL: `https://e1ca2280-heavix-preview.heavixir.workers.dev`.
+- نام میزبان alias شاخه‌ای یک DNS label با 63 کاراکتر است (حد مجاز). برای تشخیص مشکل Samsung Internet، Unique URL کوتاه‌تر مرجع آزمون دستگاه است.
+- Cloudflare Observability در بازهٔ بررسی: یک درخواست GET صفحهٔ اصلی از Android Chrome با HTTP 200 دیده شد؛ هیچ درخواست با User-Agent مرورگر Samsung Internet در همان بازه ثبت نشد. این نشان می‌دهد تلاش گزارش‌شدهٔ Samsung در لاگ Worker قابل مشاهده نبوده؛ علت قطعی می‌تواند در DNS، TLS یا مسیر شبکه باشد و تا آزمون Unique URL تعیین تکلیف نشده است.
+- نه درخواست GET به `/api/media/*` با HTTP 503 ثبت شد. تنظیمات غیرمحرمانهٔ B2 با مقادیر مورد انتظار کد مطابقت داشتند و نام Bindingهای محرمانهٔ B2 موجود بود؛ مقدار هیچ Secret خوانده نشد.
+- برای تشخیص ایمن خطای رسانه، `src/lib/media-read-diagnostics.ts` و تست آن اضافه شد و GET در `src/app/api/media/[id]/route.ts` فقط classification محدودشده را log می‌کند؛ Asset ID، object key، URL خصوصی، credential، متن خام خطا یا stack trace ثبت نمی‌شود. این کد در CI و Preview Build فوق حضور دارد؛ تشخیص دقیق علت 503 پس از درخواست مجدد رسانه قابل بررسی است.
+- Build log در مرحلهٔ build-time برای بعضی Queryهای صفحهٔ اصلی fallback ثبت کرد؛ در Observability درخواست‌های runtime صفحهٔ اصلی خطای مشابهی دیده نشد. Warningهای unset بودن `NEXT_PUBLIC_SITE_URL` با fallback به دامنهٔ canonical و deprecation قرارداد Middleware ثبت شدند؛ این‌ها هشدارهای غیربلوکه‌کننده‌اند و باید در کار بعدی تعیین تکلیف شوند.
+
+#### 16.60.2 — تطبیق Schema و Migrationهای Preview
+- App Preview Ledger: 16 Migration موفق؛ Store Preview Ledger: 3 Migration موفق؛ هیچ Migration ناموفق/rollback‌شده‌ای در ممیزی قبلی ثبت نشد.
+- شش Migration App در Ledger موفق ثبت نشده‌اند:
+  1. `20261207130000_sell7_dynamic_attributes_listing_link`
+  2. `20261208190000_monthly_listing_quotas_and_featured_expiry`
+  3. `20261210120000_add_listing_quota_runtime_schema`
+  4. `20261210193000_sell7_b2_upload_grants`
+  5. `20261212120000_add_homepage_layout_settings`
+  6. `20261212130000_add_private_auction_invitations`
+- سه مورد اول از نظر ساختار و پس‌شرط داده‌ای از قبل موجودند، اما رخداد تاریخی Migration در Ledger ثبت نشده است؛ فقط با `RECONCILE_ALREADY_PRESENT` و `prisma migrate resolve --applied` قابل تعیین تکلیف‌اند. این عملیات DDL نیست، اما **نوشتن در Migration Ledger** است و بدون Backup/Restore و مجوز صریح ممنوع است.
+- سه مورد آخر واقعاً Pending هستند: جدول/ستون‌های Upload Grant، Homepage Layout Settings و Private Auction Invitations وجود ندارند. این‌ها فقط با `APPLY_ONE_PENDING`، یک Migration در هر اجرا، Backup/Restore تازه و مجوز جداگانه قابل اجرا هستند.
+- اختلاف schema diff اضافی `BuyRequestAttributeValue.updatedAt` بررسی شد: دیتابیس `CURRENT_TIMESTAMP` دارد و Migration تاریخی آن را ایجاد کرده است. مدل اصلی و `prisma/preview-schema.prisma` اکنون به `@default(now()) @updatedAt` همسان شدند؛ CI آزمون Preview SQLite schema را موفق گذراند. هیچ تغییری در دیتابیس Preview انجام نشد.
+- Workflow `.github/workflows/heavix-preview-readonly-reconciliation.yml` اصلاح شد تا Schema دیتابیس را با **دقیقاً Migrationهای موفق همان Ledger** مقایسه کند، نه با کل Migrationهای آیندهٔ Integration. Workflow از PostgreSQL 17 موقت به‌عنوان Shadow DB استفاده می‌کند و URL هدف را read-only تنظیم می‌کند؛ DDL/DML روی Preview انجام نمی‌دهد.
+- Read-only reconciliation Run `51127019314` روی SHA `2f12d898` هنوز PENDING است و برای دسترسی به Secretهای محیط محافظت‌شدهٔ `heavix-preview-deploy` به تأیید Environment نیاز دارد. تا تکمیل این Run، تطبیق فیزیکی Schema با Ledger را PASS اعلام نکنید.
+
+#### 16.60.3 — Backup/Restore و گیت مهاجرت
+- در Workflow `.github/workflows/app-preview-migration-gate-v2.yml`، محیط Job بررسی Readback از نام نامنطبق `preview-backup` به محیط واقعی `app-preview-backup-readback` اصلاح شد. تست قراردادی و سند `docs/ops/APP-PREVIEW-B2-BACKUP-RESTORE-LEAST-PRIVILEGE.md` نیز به‌روزرسانی شدند.
+- همین اصلاح Workflow در شاخهٔ PR #763 نیز ثبت شده است. Head فعلی PR #763 برابر `6134466cd9c937b4e10be2229e00f61996197ae7` و CI آن موفق است؛ آخرین Review وضعیت COMMENTED دارد، نه APPROVED. Approval قبلی پس از تغییر Head معتبر نیست.
+- Environment `app-preview-backup-readback` باید علاوه بر B2 read-only credentials و App Preview identity pins، متغیر عمومی `HEAVIX_BACKUP_ATTESTATION_PUBLIC_KEY` را برای اعتبارسنجی امضای minisign داشته باشد. وجود/حفاظت این متغیر از طریق ابزار متصل مستقلاً قابل تأیید نبود؛ مالک باید آن را بررسی کند. کلید خصوصی minisign هرگز نباید به GitHub منتقل شود.
+- روی Worker `heavix-preview`، `HEAVIX_BACKUP_EXECUTION_ENABLED=false` و `HEAVIX_APP_PREVIEW_EXPORT_ENABLED=false` باقی مانده‌اند. هیچ Backup واقعی App Preview، B2 ciphertext upload/readback، Restore آفلاین یا attestation تازه انجام نشده است.
+- برای اجرای Backup واقعی، هر دو Flag باید فقط برای یک عملیات App Preview و با مجوز صریح موقتاً فعال و بلافاصله پس از Backup غیرفعال شوند. این مجوز از دستور کلی Merge/Release استنباط نمی‌شود.
+- Backup workflow و Migration Gate v2 هر دو به عملیات دقیق و منبع SHA مشخص متصل‌اند. پس از Backup/Readback، اپراتور باید Restore را آفلاین با کلید خصوصی محلی انجام دهد و attestation امضاشده را به مسیر B2 مورد انتظار برساند. تنها پس از تأیید این مدرک، یک Migration/ledger operation مجاز است.
+- هیچ Migration، `migrate resolve`، Seed، DDL/DML، B2 upload/readback/restore، Secret read/change یا Production deployment در این checkpoint اجرا نشد.
+
+#### 16.60.4 — Main و PRها
+- PR #340 همچنان OPEN / DRAFT / UNMERGED است. CI exact-head و Responsive browser smoke موفق‌اند، اما پذیرش Samsung Internet، رسانه‌های B2، Read-only Preview reconciliation و Review مستقل exact-head هنوز باز هستند. دامنهٔ 1,261 فایل گسترده است؛ Review فعلی نباید به‌عنوان بررسی exhaustive تلقی شود.
+- PR #763 همچنان OPEN / UNMERGED است. اصلاح Environment آن CI را پاس کرده، اما Review فعلی COMMENTED است و Approval exact-head وجود ندارد. سند OPS-001 داخل PR باید با نسخهٔ canonical همین checkpoint همسان شود و سپس Review تازه درخواست شود.
+- Main در SHA `6defbf3beaadce2fce89148a3c97b31dbe554c0a` باقی است؛ هیچ Merge، force push یا Production deployment انجام نشده است. Fast-forward ancestry مجوز همسان‌سازی نیست؛ گیت‌های بخش 6 و تأیید صریح مالک همچنان لازم‌اند.
+
+#### 16.60.5 — ترتیب ادامه
+1. آزمون Unique Preview URL `https://e1ca2280-heavix-preview.heavixir.workers.dev` در Samsung Internet و ثبت نتیجه/متن دقیق خطا؛ سپس بررسی Observability برای User-Agent و پاسخ‌ها.
+2. مالک Run `51127019314` را در GitHub Actions و Environment `heavix-preview-deploy` بررسی و در صورت تأیید، فقط دسترسی Read-only reconciliation را Approve کند.
+3. مالک وجود متغیر عمومی `HEAVIX_BACKUP_ATTESTATION_PUBLIC_KEY` را در `app-preview-backup-readback` بررسی کند؛ هیچ Secret value در چت ارسال نشود.
+4. پیش از هر Backup واقعی، تأیید صریح جداگانه برای فعال‌سازی موقت دو Flag Preview و اجرای اولین عملیات `RECONCILE_ALREADY_PRESENT` روی Migration `20261207130000_sell7_dynamic_attributes_listing_link` اخذ شود. سپس Backup، Readback و Restore آفلاین/attestation تکمیل شود.
+5. سه Migration reconcile-only به ترتیب و هرکدام با Backup/Restore و مجوز مستقل تعیین تکلیف شوند؛ سپس سه Migration واقعی Pending نیز فقط یک‌به‌یک و پس از Review/مجوز اجرا شوند.
+6. پس از پذیرش رفتاری کامل Preview، بسته‌شدن اختلاف‌های Migration/Backup و Review exact-head، Acceptance Checkpoint نهایی تهیه و برای مجوز صریح همسان‌سازی Main ارسال شود.
+
+**مرز عملیات این checkpoint:** تمام Queryهای Prisma روی Preview فقط SELECT/metadata read-only بودند. تست‌های Backup/Restore در CI فقط روی PostgreSQL 17 موقت اجرا شدند. تنها Deploy این checkpoint، Cloudflare Workers Builds Preview روی مسیر `wrangler preview` بود؛ Main، Production، دیتابیس‌های واقعی، Migration Ledger واقعی، Seed، Secretها و B2 بدون تغییر باقی ماندند.
