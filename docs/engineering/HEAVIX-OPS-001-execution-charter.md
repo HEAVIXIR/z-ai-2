@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.41
+- نسخه: 3.44
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-22)
-- آخرین بازنگری اجرایی: 2026-12-22 (ممیزی مستقل GitHub/Cloudflare پس از ثبت تنظیمات مالک، یافتهٔ fail-closed Worker و وضعیت PR #763 در بخش 16.55)
+- آخرین بازنگری اجرایی: 2026-12-22 (ثبت پیکربندی Preview Worker و ممیزی fail-closed در بخش 16.57)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4024,3 +4024,122 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - آخرین CI قابل استناد پیش از این همگام‌سازی، Run `51080928198` روی head قبلی `aad04e16b91507376332d5fcace26c941e100441` است؛ این Run برای commitهای مستنداتی بعدی PASS محسوب نمی‌شود.
 - پس از همگام‌سازی نهایی سند 3.41، head فعلی PR باید مستقیماً از GitHub خوانده شود و CI دقیق‌سر و review مستقل تازه برای همان SHA لازم است.
 - تا ثبت هر دو مدرک، PR #763 ادغام نمی‌شود؛ Workflow دستی Backup/Migration نیز اجرا نخواهد شد.
+
+
+### 16.56 — تأیید CI روی head نهایی PR #763 و تعیین گام بعد — 2026-12-22 (version 3.42)
+
+#### 16.56.1 — اجرای CI دقیق‌سر
+
+- پس از ثبت OPS-001 v3.41 روی head شاخهٔ PR، اجرای CI با Run `51101354964` روی SHA دقیق `a8ce6c23817677bc3f36123a3d373e8093494b00` خاتمه یافت.
+- نتیجهٔ Run برابر `success` است. Jobهای `verify`, `phase-tests`, `audit-transaction`, `Cloudflare compatibility (report-only)`, `tls-proof` و `docker-build-proof` همگی PASS شدند.
+- Job با عنوان `Legacy archive inventory (read-only)` برابر `skipped` است و PASS محسوب نمی‌شود.
+- لینک Run: https://github.com/HEAVIXIR/z-ai-2/actions/runs/51101354964
+
+#### 16.56.2 — وضعیت جاری PR #763
+
+- PR #763 باز و ادغام‌نشده است. head برابر `a8ce6c23817677bc3f36123a3d373e8093494b00` و base برابر `6defbf3beaadce2fce89148a3c97b31dbe554c0a` است.
+- GitHub در آخرین خواندن، `mergeable=true` و `mergeable_state=clean` گزارش کرد.
+- یک Review با وضعیت `APPROVED` از حساب `dellk00k` روی head فعلی ثبت شده است. PR را حساب `HEAVIXIR` ایجاد کرده؛ بنابراین review از نظر حساب GitHub متمایز است، اما شواهد فنی/سازمانی موجود برای احراز مستقل‌بودن reviewer کافی نیست. در PR هیچ requested reviewer و هیچ review comment ثبت نشده است.
+- Branch protection جزئیات لازم را از API متصل‌شده در اختیار نگذاشت (403). بنابراین وضعیت clean به‌تنهایی جایگزین احراز همهٔ قواعد Branch Protection نیست.
+
+#### 16.56.3 — گام بعدی و محدودیت تغییرات
+
+- مرحلهٔ CI برای head فعلی تکمیل شده است.
+- گام بعدی عملیاتی، تکمیل پیکربندی Preview Worker برای Export است؛ ولی بررسی زندهٔ Cloudflare در بخش 16.55 نشان داده Worker هنوز Export را غیرفعال دارد و bindingهای Export-enabled، audience و database system identifier را ندارد.
+- هیچ Worker binding، secret، deploy، GitHub Environment، Workflow dispatch، Backup، Restore یا Migration در این مرحله تغییر نکرده است.
+- هر تغییر در Cloudflare حتی اگر صرفاً Preview باشد، باید با مجوز روشن و محدود به همان Worker انجام شود. تا پیش از آن، `HEAVIX_BACKUP_EXECUTION_ENABLED=false` حفظ می‌شود و Export فعال نمی‌شود.
+- پیش از Backup عملیاتی، Environment inventory باید از نظر نام و حضور متغیرها/secretها با Workflow تطبیق داده شود؛ مقادیر Secret نباید در مکالمه افشا شوند. سپس Backup، read-back و Restore آفلاین باید جداگانه اثبات شوند.
+
+**وضعیت:** CI دقیق‌سر PASS؛ PR باز و clean؛ Legacy archive inventory skipped؛ Export Worker هنوز fail-closed؛ Backup/Migration همچنان مجاز به اجرا نیستند.
+
+
+### 16.57 — پیکربندی محدود Preview Worker و بازبینی Fail-Closed — 2026-12-22 (version 3.43)
+
+#### 16.57.1 — مجوز و دامنه
+- مالک صریحاً افزودن سه Binding غیرمحرمانه و Deploy محدود به Worker با نام `heavix-preview` را تأیید کرد.
+- هیچ تغییری در Production، Main، دیتابیس، Secret value، GitHub Environment، Workflow dispatch، Backup، Restore، Migration، Seed، DDL یا DML انجام نشد.
+- هیچ Secret value خوانده یا در سند ثبت نشد.
+
+#### 16.57.2 — تغییر Cloudflare و شواهد پس از آن
+- سه Binding زیر به Worker `heavix-preview` افزوده شدند:
+  - `HEAVIX_APP_PREVIEW_EXPORT_ENABLED=false`
+  - `HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE=heavix-app-preview-export`
+  - `HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER=7701427422680793119`
+- تنظیمات قبل از تغییر شامل 26 Binding بود؛ پس از تغییر، GET مستقل Cloudflare API تعداد 29 Binding را نشان داد. Bindingهای موجود از جمله Secret bindings، KV, D1, Assets و Service bindings در خروجی بازخوانی حفظ شده‌اند؛ مقادیر Secretها خوانده نشدند.
+- `HEAVIX_BACKUP_EXECUTION_ENABLED=false` پس از تغییر نیز در GET مستقل تأیید شد.
+- نسخهٔ جدید Worker: `274`؛ Version ID: `e78a4f8b-27f5-488c-8cc3-94611b9fabce`.
+- Deployment ID: `51b591c0-cb19-4e23-920b-41b997d5f3b4`؛ سهم ترافیک نسخهٔ 274 برابر 100% گزارش شد.
+- این تغییر، پیکربندی را آماده کرده اما Export را فعال نکرده است.
+
+#### 16.57.3 — بازبینی کد و آزمون مسیر
+- کد canonical در `src/app/api/internal/backup/app-preview-export/route.ts` بازخوانی شد.
+- در handler مربوط به POST، اگر هر یک از دو شرط `HEAVIX_BACKUP_EXECUTION_ENABLED === "true"` یا `HEAVIX_APP_PREVIEW_EXPORT_ENABLED === "true"` برقرار نباشد، پاسخ 404 بازگردانده می‌شود؛ در وضعیت فعلی هر دو مقدار `false` هستند.
+- handler مربوط به GET پاسخ 405 می‌دهد.
+- تلاش برای بازکردن URL عمومی مسیر از طریق ابزار وب ناموفق بود؛ بنابراین آزمون زندهٔ HTTP برای GET/POST انجام‌نشده ثبت می‌شود. نتیجهٔ static code review را نباید به‌عنوان live endpoint test گزارش کرد.
+- به دلیل خاموش بودن هر دو Flag، هیچ POST عملیاتی، OIDC token exchange، replay-guard write، export stream یا اتصال B2 آزمایش نشد.
+
+#### 16.57.4 — Gateها و تصمیم ادامه
+| کنترل | وضعیت | توضیح |
+|---|---|---|
+| سه Binding غیرمحرمانه | VERIFIED | GET مستقل تنظیمات Cloudflare |
+| حفظ Bindingهای قبلی | VERIFIED | شمارش 29 و بازخوانی نام/نوع Bindingها؛ Secret values خوانده نشد |
+| Export enabled | DISABLED | مقدار false |
+| Backup execution | DISABLED | مقدار false |
+| کد Fail-Closed | STATIC REVIEW PASS | دو شرط روشن و مسیر 404 بررسی شد |
+| HTTP live smoke test | NOT RUN | URL از ابزار وب قابل دسترسی نبود |
+| OIDC end-to-end | NOT RUN | هیچ Workflow dispatch انجام نشد |
+| B2 encrypted backup/read-back | NOT RUN | هیچ Backup جدیدی اجرا نشد |
+| Offline restore + signed attestation | NOT PROVIDED | پیش‌نیاز Migration Gate موجود نیست |
+| Migration Gate | BLOCKED | تا Restore attestation تازه و مجوز جداگانه |
+| Production | UNCHANGED | هیچ تغییری انجام نشد |
+
+#### 16.57.5 — اقدام‌های بعدی
+1. آزمون زندهٔ GET/POST در Preview باید از مسیر قابل اعتماد و با ثبت status/header انجام شود؛ POST فقط باید بدون Bearer معتبر و با قفل‌های خاموش، 404 بدهد و نباید هیچ اثر جانبی داشته باشد.
+2. تکمیل بازبینی مستقل OIDC policy، Environment inventory، B2 least privilege و replay protection؛ مقادیر محرمانه در مکالمه درخواست یا ثبت نشوند.
+3. بررسی مستقل public Age recipient با identity آفلاین و سپس اجرای Restore آفلاین PostgreSQL 17 با Minisign؛ هیچ private key از محیط آفلاین خارج نشود.
+4. تا تکمیل موارد بالا، هر دو Flag خاموش بمانند و هیچ Backup/Migration workflow dispatch نشود.
+5. PR #763 باز و ادغام‌نشده باقی بماند تا review مستقل و الزامات branch protection به‌طور معتبر احراز شوند.
+
+**وضعیت نهایی:** پیکربندی Preview Worker با حفظ قفل‌های امنیتی تکمیل و بازخوانی شد؛ کد Fail-Closed از نظر ایستا بررسی شد؛ آزمون HTTP زنده، OIDC، Backup، Restore و Migration هنوز انجام نشده‌اند و نباید PASS تلقی شوند.
+
+
+### 16.58 — قفل تعیین تکلیف آرشیوهای Z و جلوگیری از ممیزی تکراری — 2026-12-22 (version 3.44)
+
+#### 16.58.1 — منبع و هویت آرشیوها
+- منبع اصلی: مخزن `HEAVIXIR/z` در commit ثابت `217f98ecc800aa64ae4739d27ed2aeb95dd260ed`.
+- مرجع استخراج‌شده: `dellk00k/z` در commit `bbb1f4947e4b1a05e39f7b510c5c7801d52389e7`، شاخه `legacy/extracted-archives`.
+- سند تطبیق 2026-11-11 تأیید کرده است که هر 13 فایل ZIP در دو مخزن از نظر Git blob SHA و اندازه بایت دقیقاً یکسان‌اند؛ 10 خانواده آرشیو استخراج‌شده‌اند و `db.zip`، `upload.zip` و `bun.zip` در قرنطینه باقی مانده‌اند.
+- بنابراین آرشیوهای اشاره‌شده در این بند همان مجموعه‌ای هستند که ممیزی‌های قبلی روی آن انجام شده‌اند؛ منبع یا مجموعه آرشیو جدیدی محسوب نمی‌شوند.
+
+#### 16.58.2 — ممیزی‌های قبلی که مرجع تصمیم باقی می‌مانند
+- `ARCHIVE-SCAN-RESULTS-2026-10-27.md`: اسکن امنیتی/ساختاری 13 آرشیو؛ بدون استخراج به دیسک یا اجرای محتوا.
+- `IMPORT-DECISION-SUMMARY-2026-10-26.md` و `VALUE-BASED-DISPOSITION-2026-10-27.md`: تعیین تکلیف تاریخی مسیرها و قابلیت‌ها.
+- `COMPREHENSIVE-LEGACY-FILE-AUDIT-2026-10-27.md`، `ISSUE-144-LINE-BY-LINE-AUDIT-2026-10-27.md` و `ISSUE-144-PRISMA-FIELD-PARITY-2026-10-27.md`: ممیزی محتوایی/خط‌به‌خط و تطبیق مدل‌ها.
+- `LEGACY-SOURCE-AND-EXTRACTION-RECONCILIATION-2026-11-11.md`: اثبات یکسانی منبع و نسخه استخراج‌شده و معنای شمارش‌ها.
+- `STEP-18.2.7.3.2-ADAPTATION-DECISION-RECONCILIATION.md`: تصمیم مهندسی درباره 23 نامزد انتقال؛ هیچ‌کدام مجوز کپی مستقیم نگرفته‌اند.
+- این اسناد مرجع واحدند. بررسی مجدد همان آرشیوها، همان فایل‌ها یا همان تصمیم‌ها بدون شواهد جدید ممنوع است.
+
+#### 16.58.3 — کنترل محدود و تازهٔ 2026-12-22
+- Workflow موجودی فقط‌خواندنی Run `51109938130` روی منبع ثابت فوق با نتیجه SUCCESS خاتمه یافت؛ Artifact `legacy-member-provenance` با شناسه `17569705111`.
+- خلاصه این اجرای جدید: 13 آرشیو معتبر، 1,715 رخداد فایل، 909 مسیر/جفت محتوایی یکتا، صفر مسیر بدون تطبیق با مسیرهای tracked فعلی، صفر مسیر با چند هش قدیمی، 437 اختلاف هش محتوایی با نسخه فعلی.
+- اختلاف هش، به‌تنهایی نشانه فقدان قابلیت، فساد، یا مجوز انتقال نیست. این عدد صرفاً اختلاف نسخه محتوا را نشان می‌دهد و با شمارش تاریخی 899 مسیر در اسناد اکتبر، به‌دلیل تفاوت روش/دانه‌بندی گزارش، قابل جمع یا جایگزینی نیست.
+- 81 از 82 ردیف Manifest به‌صورت مسیر دقیق در آرشیو ظاهر شده‌اند؛ ردیف باقی‌مانده الگوی پوششی `src/lib/generated/store-client/**` است. فایل‌های واقعی Generated Client در Manifest با `EXCLUDE_GENERATED_CLIENT` تعیین تکلیف شده‌اند؛ مورد واقعیِ جاافتاده‌ای از این ردیف گزارش نشده است.
+- این Run یک کنترل منشأ/هش است، نه ممیزی قابلیت، اجرای کد، استخراج فایل، یا اثبات خرابی.
+
+#### 16.58.4 — تصمیم نهایی و وضعیت نامزدها
+- مجموعه تاریخی 899 مسیر با چهار وضعیت ثبت‌شده تعیین تکلیف شده است: 845 مورد INTEGRATE (نسخه مرجع آن‌ها در خط مبنای ممیزی canonical بوده)، 17 مورد ADAPT_THEN_INTEGRATE، 19 مورد PRESERVE_AS_REFERENCE و 18 مورد SAFE_ARCHIVE. این اعداد snapshot تاریخی‌اند و نباید با شمارش Run جدید مخلوط شوند.
+- تصمیم مهندسی متأخرتر برای 23 نامزد انتقال، ملاک اجراست:
+  - پیاده‌سازی‌های قدیمی AI Gateway، Price Intelligence، Compare UI و Price UI: رد کپی مستقیم؛ قراردادهای canonical فعلی مرجع‌اند.
+  - هفت اسکریپت audit و اسکریپت security قدیمی: رد انتقال عینی؛ فقط کنترل واقعاً مفقود و غیرتکراری، در صورت اثبات، قابل پیشنهاد است.
+  - Store comprehensive seed و taxonomy rebuild قدیمی: رد انتقال/اجرای مستقیم؛ منطق مخرب یا invariantهای اثبات‌نشده دارند.
+  - پنج seed قدیمی و چهار ابزار پردازش تصویر: برای انتقال به محصول جاری بسته می‌شوند؛ این‌ها قابلیت کاربریِ مفقود اثبات‌شده نیستند و بدون نیاز مشخص محصول، منبع داده/حقوق روشن و طرح ایمن، کاری روی آن‌ها انجام نمی‌شود. این تصمیم مانع بررسی یک نیاز داده‌ای یا دارایی جدید در آینده نیست؛ اما بازکردن مجدد پرونده فقط با یک شکاف مشخص و مستند مجاز است.
+- نتیجه فعلی: هیچ قابلیت جدیدِ مفقود و اثبات‌شده‌ای از این 13 آرشیو برای انتقال فوری باقی نمانده است. هیچ فایل قدیمی به‌صورت verbatim منتقل نمی‌شود.
+
+#### 16.58.5 — قاعده ضدبازگشت و محرک بازگشایی
+- پرونده آرشیو Z در وضعیت **CLOSED — REFERENCE ONLY / NO RE-AUDIT** قرار می‌گیرد.
+- در گزارش‌ها و برنامه‌های ماهانه، این آرشیوها «کار باز» محسوب نمی‌شوند و نباید دوباره از ابتدا بررسی شوند.
+- بازگشایی فقط در یکی از این حالت‌ها مجاز است: (الف) منبع Z یا آرشیو جدید با commit/hash متفاوت ارائه شود؛ (ب) یک قابلیت مشخص در نیاز جاری پروژه مفقود باشد و با مسیر/رفتار/معیار پذیرش قابل اثبات معرفی شود؛ یا (ج) شواهد امنیتی/حقوقی تازه و معتبر پدید آید.
+- در صورت بازگشایی، فقط همان مسیر/قابلیت مشخص بررسی می‌شود؛ کل 13 آرشیو دوباره اسکن یا مرور نمی‌شوند.
+- هر قابلیتِ اثبات‌شده که در پروژه جاری موجود نباشد، باید به‌صورت feature/fix مستقل روی شاخه مبتنی بر Integration، با تطبیق معماری، تست، CI و Preview منتقل شود. هیچ انتقال مستقیم به Main مجاز نیست.
+
+**نتیجه:** آرشیوهای Z برای چرخه فعلی بسته و فقط به‌عنوان مرجع نگهداری می‌شوند؛ مرحله بعد پروژه باید روی گیت‌های جاری Integration/Preview و سلامت معماری/دیتابیس متمرکز باشد، نه ممیزی مجدد این آرشیوها.
