@@ -12,7 +12,7 @@ describe("App Preview Migration Gate v2 security contract", () => {
   it("parses as a GitHub Actions workflow and has two separate protected approvals", () => {
     const result = spawnSync("ruby", ["-e", "require 'yaml'; YAML.load_file(ARGV.fetch(0)); puts 'ok'", workflowPath], { encoding: "utf8" });
     expect(result.status, result.stderr).toBe(0);
-    expect(workflow).toContain("environment: preview-backup");
+    expect(workflow).toContain("environment: app-preview-backup-readback");
     expect(workflow).toContain("environment: heavix-preview-deploy");
     expect(workflow).toContain("AUTHORIZE APP PREVIEW ONLY");
   });
