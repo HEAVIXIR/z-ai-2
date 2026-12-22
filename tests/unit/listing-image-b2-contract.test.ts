@@ -152,6 +152,13 @@ describe("seller B2 media staging contract", () => {
     expect(workflow).toContain('"20261120130000_category_attribute_active_policy"');
     expect(workflow).toContain('"20261120150000_buy_request_images"');
     expect(workflow).toContain("separately reviewed and explicitly approved migration gate");
-    expect(read("prisma/migrations/README.md")).toContain("currently includes twelve append-only PostgreSQL migrations");
+    const migrationReadme = read("prisma/migrations/README.md");
+    expect(migrationReadme).toContain("22 append-only PostgreSQL App migrations");
+    expect(migrationReadme).toContain("20261207130000_sell7_dynamic_attributes_listing_link");
+    expect(migrationReadme).toContain("20261208190000_monthly_listing_quotas_and_featured_expiry");
+    expect(migrationReadme).toContain("20261210120000_add_listing_quota_runtime_schema");
+    expect(migrationReadme).toContain("20261210193000_sell7_b2_upload_grants");
+    expect(migrationReadme).toContain("20261212120000_add_homepage_layout_settings");
+    expect(migrationReadme).toContain("20261212130000_add_private_auction_invitations");
   });
 });
