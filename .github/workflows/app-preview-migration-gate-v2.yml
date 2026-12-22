@@ -73,7 +73,7 @@ jobs:
     if: github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: preview-backup
+    environment: app-preview-backup-readback
     env:
       GH_TOKEN: ${{ github.token }}
       BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
