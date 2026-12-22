@@ -1,7 +1,7 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.41
+- نسخه: 3.42
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-22)
 - آخرین بازنگری اجرایی: 2026-12-22 (ممیزی مستقل GitHub/Cloudflare پس از ثبت تنظیمات مالک، یافتهٔ fail-closed Worker و وضعیت PR #763 در بخش 16.55)
 - مخزن: HEAVIXIR/z-ai-2
@@ -4024,3 +4024,30 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - آخرین CI قابل استناد پیش از این همگام‌سازی، Run `51080928198` روی head قبلی `aad04e16b91507376332d5fcace26c941e100441` است؛ این Run برای commitهای مستنداتی بعدی PASS محسوب نمی‌شود.
 - پس از همگام‌سازی نهایی سند 3.41، head فعلی PR باید مستقیماً از GitHub خوانده شود و CI دقیق‌سر و review مستقل تازه برای همان SHA لازم است.
 - تا ثبت هر دو مدرک، PR #763 ادغام نمی‌شود؛ Workflow دستی Backup/Migration نیز اجرا نخواهد شد.
+
+
+### 16.56 — تأیید CI روی head نهایی PR #763 و تعیین گام بعد — 2026-12-22 (version 3.42)
+
+#### 16.56.1 — اجرای CI دقیق‌سر
+
+- پس از ثبت OPS-001 v3.41 روی head شاخهٔ PR، اجرای CI با Run `51101354964` روی SHA دقیق `a8ce6c23817677bc3f36123a3d373e8093494b00` خاتمه یافت.
+- نتیجهٔ Run برابر `success` است. Jobهای `verify`, `phase-tests`, `audit-transaction`, `Cloudflare compatibility (report-only)`, `tls-proof` و `docker-build-proof` همگی PASS شدند.
+- Job با عنوان `Legacy archive inventory (read-only)` برابر `skipped` است و PASS محسوب نمی‌شود.
+- لینک Run: https://github.com/HEAVIXIR/z-ai-2/actions/runs/51101354964
+
+#### 16.56.2 — وضعیت جاری PR #763
+
+- PR #763 باز و ادغام‌نشده است. head برابر `a8ce6c23817677bc3f36123a3d373e8093494b00` و base برابر `6defbf3beaadce2fce89148a3c97b31dbe554c0a` است.
+- GitHub در آخرین خواندن، `mergeable=true` و `mergeable_state=clean` گزارش کرد.
+- یک Review با وضعیت `APPROVED` از حساب `dellk00k` روی head فعلی ثبت شده است. PR را حساب `HEAVIXIR` ایجاد کرده؛ بنابراین review از نظر حساب GitHub متمایز است، اما شواهد فنی/سازمانی موجود برای احراز مستقل‌بودن reviewer کافی نیست. در PR هیچ requested reviewer و هیچ review comment ثبت نشده است.
+- Branch protection جزئیات لازم را از API متصل‌شده در اختیار نگذاشت (403). بنابراین وضعیت clean به‌تنهایی جایگزین احراز همهٔ قواعد Branch Protection نیست.
+
+#### 16.56.3 — گام بعدی و محدودیت تغییرات
+
+- مرحلهٔ CI برای head فعلی تکمیل شده است.
+- گام بعدی عملیاتی، تکمیل پیکربندی Preview Worker برای Export است؛ ولی بررسی زندهٔ Cloudflare در بخش 16.55 نشان داده Worker هنوز Export را غیرفعال دارد و bindingهای Export-enabled، audience و database system identifier را ندارد.
+- هیچ Worker binding، secret، deploy، GitHub Environment، Workflow dispatch، Backup، Restore یا Migration در این مرحله تغییر نکرده است.
+- هر تغییر در Cloudflare حتی اگر صرفاً Preview باشد، باید با مجوز روشن و محدود به همان Worker انجام شود. تا پیش از آن، `HEAVIX_BACKUP_EXECUTION_ENABLED=false` حفظ می‌شود و Export فعال نمی‌شود.
+- پیش از Backup عملیاتی، Environment inventory باید از نظر نام و حضور متغیرها/secretها با Workflow تطبیق داده شود؛ مقادیر Secret نباید در مکالمه افشا شوند. سپس Backup، read-back و Restore آفلاین باید جداگانه اثبات شوند.
+
+**وضعیت:** CI دقیق‌سر PASS؛ PR باز و clean؛ Legacy archive inventory skipped؛ Export Worker هنوز fail-closed؛ Backup/Migration همچنان مجاز به اجرا نیستند.
