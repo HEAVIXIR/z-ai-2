@@ -8,6 +8,7 @@ import { createB2MediaReadUrl } from "@/lib/b2-media-storage";
 import { storeDb } from "@/lib/store-db";
 import { parseStoredPartImageUrls } from "@/lib/store-part-media";
 import { trackError } from "@/lib/error-tracking";
+import { classifyMediaReadError } from "@/lib/media-read-diagnostics";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -131,7 +132,12 @@ export async function GET(_request: Request, { params }: RouteContext) {
         "X-Content-Type-Options": "nosniff",
       },
     });
-  } catch {
+  } catch (error) {
+    // Emit only a bounded classification. Never log the asset ID, object key,
+    // raw B2 response, credentials, request URL, or stack trace.
+    console.error("[media-read-failed]", {
+      classification: classifyMediaReadError(error),
+    });
     return NextResponse.json(
       { error: "دریافت رسانه ناموفق بود." },
       { status: 503, headers: { "Cache-Control": "no-store" } },
