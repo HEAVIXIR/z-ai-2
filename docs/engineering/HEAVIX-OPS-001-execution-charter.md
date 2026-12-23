@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.49
+- نسخه: 3.50
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-22)
-- آخرین بازنگری اجرایی: 2026-12-23 (ثبت نتیجهٔ Read-only Preview reconciliation و اختلاف Schema/Ledger در بخش 16.61)
+- آخرین بازنگری اجرایی: 2026-12-23 (ثبت شکست تطبیق App، نقص گزارش Store و اصلاح تشخیصی در PR #767)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4311,7 +4311,7 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 
 
 #### 16.61.6 — نتیجهٔ اجرای Run #12 و شکست تطبیق Schema (2026-12-23)
-- Run `51377895107` پس از عبور از Environment approval شروع شد؛ Job ID `158739643736`. وضعیت نهایی run از API باید همراه این checkpoint در بازبینی بعدی خوانده شود.
+- Run `51377895107` پس از عبور از Environment approval شروع شد؛ Job ID `158739643736` با وضعیت نهایی `completed / failure` پایان یافت.
 - مراحل Setup، Initialize containers، Checkout exact Integration commit، Bun، نصب وابستگی‌های قفل‌شده و PostgreSQL client موفق شدند.
 - مرحلهٔ `Verify exact Preview identities and enforce read-only sessions` موفق شد؛ هویت App و Store مطابق pinهای مورد انتظار بود و session read-only اعمال شد.
 - مرحلهٔ `Inspect migration ledgers and physical App schema` اجرا شد و فقط queryهای خواندنی را گزارش کرد. App ledger شانزده Migration موفق و Store ledger سه Migration موفق نشان داد. شش Migration App زیر در Ledger موفق ثبت نشده‌اند:
@@ -4327,3 +4327,15 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - اجرای SQL diagnostics و schema diff فقط خواندنی بود؛ shadow PostgreSQL یک container موقت CI بود. هیچ تغییری روی Preview، Migration Ledger واقعی، Seed، DDL/DML، Backup، B2، Main یا Production انجام نشد.
 - نتیجه: Run را PASS نخوانید. Identity/TLS/read-only gates PASS؛ App physical evidence collected؛ App schema-vs-ledger diff FAIL؛ Store schema-vs-ledger diff NOT VERIFIED. خطای diff نشان‌دهندهٔ اختلاف واقعی schema نسبت به Ledger موفق است، نه مجوز اجرای Migration یا `migrate resolve`.
 - اقدام بعدی: از روی شواهد و فایل‌های Migration، اختلاف‌ها به دسته‌های intentional / already-present-but-unrecorded / pending واقعی / historical schema drift تقسیم شوند. ابتدا علت اختلاف `ListingQuotaUsage` و سایر موارد با تاریخچه migrationها و provenance بررسی شود. سپس اصلاح Workflow/contract diagnostics به PR جداگانه با تست exact-head منتقل شود؛ هیچ عملیات نوشتنی روی دیتابیس تا تکمیل Backup/Readback/Restore و مجوز صریح مجاز نیست.
+
+
+#### 16.61.7 — اصلاح نقص پوشش paired diagnostics (2026-12-23)
+- بازبینی کد Workflow نشان داد مرحلهٔ مقایسه با `set -e` اجرا می‌شود؛ در نتیجه Exit Code 2 از Prisma diff برای App (که به معنی وجود Schema difference است) کل Step را پیش از اجرای مقایسهٔ Store متوقف می‌کند. بنابراین Store در Run #12 نه موفق و نه ناموفق، بلکه **NOT VERIFIED** است.
+- نقص دوم در همان تابع: Regex نام Migration برای هر دو دامنه 14 رقم می‌خواست، درحالی‌که Migrationهای Store با شناسه‌های 4 رقمی مانند `0001_init_store_baseline` نام‌گذاری شده‌اند. در صورت رسیدن اجرا به حلقهٔ Store، این اعتبارسنجی نیز خطای کاذب ایجاد می‌کرد.
+- برای اصلاح تشخیصی، Draft PR #767 ساخته شد: اعتبارسنجی جداگانهٔ 14 رقمی App و 4 رقمی Store؛ ثبت Exit Code هر دو diff بدون توقف زودهنگام؛ اجرای هر دو مقایسه و شکست نهایی فقط پس از گزارش هر دو نتیجه؛ افزودن Contract assertions.
+- PR #767 صرفاً Workflow diagnostics و تست قراردادی را تغییر می‌دهد؛ هیچ Migration یا عملیات دیتابیس ندارد. تا بررسی CI و Review دقیق-head، Draft و ادغام‌نشده باقی می‌ماند.
+- طبقه‌بندی مقدماتی شواهد فیزیکی: ساختارهای Migrationهای #1 تا #3 (Sell7 dynamic attributes، monthly quotas/featured expiry و quota runtime schema) تا حدی/عمدتاً در Preview مشاهده شده‌اند، اما Ledger موفق آن‌ها را ثبت نکرده است؛ این صرفاً نامزد «already present, ledger not reconciled» است و هنوز مجوز `migrate resolve` نیست. Migration #4 (B2 upload grants و `mediaAssetIds`)، #5 (HomepageLayoutSettings) و #6 (private auction invitations) از شواهد موجود غایب‌اند و باید جداگانه به‌عنوان pending بررسی شوند.
+- نکتهٔ مهم: Migrationهای #2 و #3 هم‌پوشانی DDL دارند؛ تأیید کامل هر دو به postconditionهای جداگانه و شواهد داده‌ای نیاز دارد. Schema presence به‌تنهایی اثبات اجرای کامل Data backfill نیست.
+- گزارش PR #340 و PR #766 با نتیجهٔ Run #12 و PR تشخیصی #767 تکمیل شد.
+- نتیجهٔ paired reconciliation فعلی: App diff **FAIL (schema differs from 16 successful ledger migrations)**؛ Store diff **NOT VERIFIED** به علت توقف زودهنگام Step؛ هویت/TLS/read-only هر دو دامنه PASS.
+- هیچ‌یک از این شواهد مجوز نوشتن Ledger، اجرای Migration، Seed، DDL/DML، Backup، Export یا تغییر Production نیست. ابتدا Backup/Readback/Restore و Attestation آفلاین باید تکمیل شود و برای هر عملیات دیتابیس مجوز مستقل مالک اخذ شود.
