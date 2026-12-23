@@ -49,6 +49,7 @@ describe("protected Preview migration deployment gate", () => {
     expect(workflow).toContain('--to-url "$readonly_prisma_url_value"');
     expect(workflow).toContain('PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt');
     expect(workflow).toContain('options", "-c default_transaction_read_only=on"');
+    expect(workflow).toContain("options=-c%20default_transaction_read_only%3Don");
     expect(workflow).not.toContain('bunx prisma migrate diff --from-url "$url"');
     expect(workflow).not.toContain("prisma migrate deploy");
     expect(workflow).not.toContain("prisma migrate reset");
