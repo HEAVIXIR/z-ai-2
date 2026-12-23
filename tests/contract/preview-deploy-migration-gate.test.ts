@@ -40,7 +40,7 @@ describe("protected Preview migration deployment gate", () => {
     expect(workflow).toContain('PGOPTIONS="-c default_transaction_read_only=on"');
     expect(workflow).toContain("preview-schema-reconciliation.sql");
     expect(workflow).toContain("--from-migrations");
-    expect(workflow).toContain('--to-url "$readonly_url_value"');
+    expect(workflow).toContain('--to-url "$readonly_prisma_url_value"');
     expect(workflow).toContain('--shadow-database-url "$SHADOW_DATABASE_URL"');
     expect(workflow).toContain('url.searchParams.set("sslrootcert", "/etc/ssl/certs/ca-certificates.crt");');
     expect(workflow).toContain('url.searchParams.set("sslaccept", "strict");');
