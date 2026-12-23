@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.46
+- نسخه: 3.48
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-22)
-- آخرین بازنگری اجرایی: 2026-12-22 (ثبت آزمون Responsive، اصلاح گیت Migration/Backup و شواهد رسانه در بخش 16.60)
+- آخرین بازنگری اجرایی: 2026-12-23 (ثبت وضعیت واقعی Pending Deployment و گیت Environment در بخش 16.61)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4275,25 +4275,36 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 
 #### 16.61.2 — وضعیت Push CI و Workflowهای مرتبط
 - پس از Merge، GitHub برای SHA `23be24cfe46935b99bb03d0a944bc5b988a41a96` این اجراها را برگرداند:
-  - CI Run `51377909713`: در snapshot اولیهٔ این checkpoint، پنج Job اصلی SUCCESS و دو Job اصلی `verify` و `docker-build-proof` هنوز IN_PROGRESS بودند؛ دو Job اختیاری paired diagnostics و legacy inventory در همین CI برابر SKIPPED بودند. در بازبینی بعدی، `docker-build-proof` نیز SUCCESS شد و فقط `verify` همچنان IN_PROGRESS ماند؛ بنابراین CI نهایی این SHA هنوز PASS اعلام نمی‌شود.
+  - CI Run `51377909713`: در بازبینی نهایی، تمام هفت Job اصلی CI موفق شدند؛ دو Job اختیاری paired diagnostics و legacy inventory برابر SKIPPED ماندند و PASS محسوب نمی‌شوند.
   - OpenNext runtime integration proof Run `51377909485`: SUCCESS؛ این آزمون بدون دسترسی دیتابیس است و جایگزین reconciliation متصل به Preview نیست.
   - Backblaze B2 Archive Run `51377909472`: اعتبارسنجی YAML/Bash موفق، اما دو Job عملیاتی identity/readiness و archive databases برابر SKIPPED بودند؛ هیچ Backup، B2 upload یا read-back از این Run نتیجه نمی‌شود.
   - Legacy archive provenance inventory Run `51377909473`: SUCCESS؛ این Run موجب بازگشایی یا تغییر تصمیم بسته‌شدهٔ آرشیوهای بخش 16.58 نیست.
-- در فهرست Workflow Runهای متصل به SHA ادغام #765، اجرای مستقلی با نام `HEAVIX Preview Read-only Reconciliation` مشاهده نشد. در نتیجه هیچ خروجی تازه‌ای از Ledger یا Schema App/Store در این checkpoint وجود ندارد.
-- فایل Workflow روی Integration موجود و trigger آن `push` به شاخهٔ canonical با path filterهای مشخص است؛ commit ادغام نیز شامل خود فایل Workflow و تست قراردادی بوده است. دریافت همین فایل از `main` با پاسخ GitHub `404 NOT_FOUND` مواجه شد. طبق مستند رسمی GitHub، رویداد `push` می‌تواند Workflowهایی را اجرا کند که هنوز به default branch ادغام نشده‌اند؛ بنابراین نبودن فایل روی Main به‌تنهایی علت نبود Run نیست و نباید چنین نتیجه‌ای گرفته شود ([GitHub Actions — Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)). علت ظاهرنشدن Run مستقل reconciliation از داده‌های قابل مشاهدهٔ این بررسی تعیین نشد. پیش از هر اجرای دستی یا تغییر Workflow باید trigger/event و وضعیت فعال‌بودن Workflow روشن شود؛ انتقال Workflow به Main نیز خارج از مجوز این checkpoint است.
+- اجرای مستقل `HEAVIX Preview Read-only Reconciliation` با Run ID `51377895107` (Run #12، event=`push`) سه ثانیه پس از Merge ایجاد شد؛ بنابراین فرضیهٔ عدم Trigger یا غیرفعال‌بودن Workflow رد می‌شود. این Run در وضعیت `waiting` متوقف شد و Job آن هنوز اجرا نشده بود.
+- فایل Workflow روی Integration موجود و trigger آن `push` به شاخهٔ canonical با path filterهای مشخص است؛ commit ادغام نیز شامل خود فایل Workflow و تست قراردادی بوده است. دریافت همین فایل از `main` با پاسخ GitHub `404 NOT_FOUND` مواجه شد. طبق مستند رسمی GitHub، رویداد `push` می‌تواند Workflowهایی را اجرا کند که هنوز به default branch ادغام نشده‌اند؛ بنابراین نبودن فایل روی Main به‌تنهایی علت نبود Run نیست و نباید چنین نتیجه‌ای گرفته شود ([GitHub Actions — Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)). علت توقف Run پس از Trigger، حفاظت Environment است که در بند 16.61.5 ثبت شده است. پیش از هر اجرای دستی یا تغییر Workflow باید trigger/event و وضعیت فعال‌بودن Workflow روشن شود؛ انتقال Workflow به Main نیز خارج از مجوز این checkpoint است.
 - Job اختیاری paired diagnostics در CI عمومی، حتی اگر در اجرای بعدی نیز SKIPPED باشد، جایگزین Run مستقل protected environment نیست.
 
 #### 16.61.3 — PRها، شاخه‌ها و حفاظت محیط
 - PR #340 همچنان OPEN / DRAFT / NOT MERGED است؛ Head آن اکنون `23be24cfe46935b99bb03d0a944bc5b988a41a96` و Base آن `main` است. این PR صرفاً ظرف اعتبارسنجی Integration است و Merge آن به Main مجاز نشده است.
 - PR #763 همچنان OPEN / NOT MERGED و متصل به Base برابر `main` است؛ وضعیت Review و Gateهای دقیق-head آن باید جداگانه تکمیل شود. این checkpoint هیچ مجوزی برای ادغام #763 ایجاد نمی‌کند.
-- Workflow reconciliation از Environment محافظت‌شدهٔ `heavix-preview-deploy` استفاده می‌کند. از ابزار متصل در این checkpoint امکان تأیید مستقل reviewer policy یا مشاهدهٔ مقادیر Environment فراهم نبود؛ هیچ Secret value خوانده یا افشا نشد.
+- Workflow reconciliation از Environment محافظت‌شدهٔ `heavix-preview-deploy` استفاده می‌کند. جزئیات صفحهٔ رسمی Run نشان داد Environment با نام `heavix-preview-deploy` تأیید پیش از شروع می‌خواهد؛ بنر `requires an approval to start deploying changes` و وضعیت Job `waiting for review` است. جدول Deployment protection rules یک درخواست Review از `@HEAVIXIR` را نشان می‌دهد و شمارشگر Wait Timer نمایش داده نمی‌شود. این مشاهدهٔ UI است؛ فهرست کامل reviewerها و تنظیم دقیق self-approval هنوز با API احراز هویت‌شده/تنظیمات Environment تأیید نشده است. هیچ Secret value خوانده یا افشا نشد.
 - Main در SHA شناخته‌شدهٔ `6defbf3beaadce2fce89148a3c97b31dbe554c0a` باقی مانده و هیچ عملیات Main/Production انجام نشده است.
 
 #### 16.61.4 — تصمیم و اقدام بعدی
-1. تا پایان CI Run `51377909713`، نتیجهٔ نهایی exact-SHA بررسی و Jobهای `verify` و `docker-build-proof` کنترل شوند؛ هر شکست باید از لاگ همان Job تحلیل شود.
-2. علت اجرا نشدن Workflow مستقل reconciliation از روی push ادغام #765 بررسی شود؛ trigger، path filters، فعال‌بودن Workflow و رویداد ثبت‌شده بررسی شوند. از ایجاد تغییر صرفاً برای تحریک مجدد Workflow خودداری شود.
-3. پس از اثبات علت و اطمینان از اینکه Workflow فقط همان queryهای read-only را اجرا می‌کند، اجرای مستقل در Environment `heavix-preview-deploy` فقط از مسیر مجاز GitHub و با تأیید لازم Environment دنبال شود. اگر اجرای دستی نیازمند تغییر trigger یا کد باشد، ابتدا PR جداگانه و Review لازم است.
-4. پس از تکمیل Run، هویت دقیق App/Store، TLS، Ledgerها، خروجی SQL فقط‌خواندنی و schema diff باید از لاگ واقعی بررسی و در checkpoint بعدی ثبت شوند. تا آن زمان فیزیکی بودن Schema/تطبیق Ledger برای این SHA NOT VERIFIED باقی می‌ماند.
+1. CI Runهای `51377909713` و `51377894989` روی SHA ادغام #765 با موفقیت تمام شده‌اند؛ Jobهای اختیاری SKIPPED همچنان PASS نیستند.
+2. Run مستقل `51377895107` واقعاً Trigger شده اما در Environment `heavix-preview-deploy` منتظر Review است. تغییر Workflow برای Trigger مجدد لازم نیست و انجام نشود.
+3. پیش از Approve باید روشن شود چه کسی مجاز به تأیید است و آیا self-approval منع شده است؛ تأیید باعث شروع Job و دسترسی آن به Environment secrets می‌شود. این تأیید عملیاتی بدون مجوز صریح مالک انجام نشود.
+4. پس از تأیید مجاز، Job باید اجرا شود و سپس هویت دقیق App/Store، TLS، Ledgerها، خروجی SQL فقط‌خواندنی و schema diff از لاگ واقعی بررسی شود. تا آن زمان تطبیق فیزیکی Schema/Ledger برای این SHA NOT VERIFIED باقی می‌ماند.
 5. طبقه‌بندی شش Migration App و مورد مستقل `BuyRequestAttributeValue.updatedAt` مطابق بخش 16.60 حفظ شود. هیچ‌یک بدون Backup/Readback/Restore آفلاین و Attestation معتبر و مجوز جداگانه اجرا یا reconcile نشود.
 
 **مرز عملیات این checkpoint:** PR #765 فقط به Integration ادغام شد؛ بررسی‌های پس از Merge فقط خواندنی بودند. CI عمومی هنوز دو Job اصلی در حال اجرا داشت و Run مستقل reconciliation مشاهده نشد. هیچ Preview DB، Migration Ledger واقعی، Seed، Backup/B2، Secret، Main یا Production تغییر نکرد.
+
+
+#### 16.61.5 — Pending Deployment و حفاظت Environment (شواهد تکمیلی، 2026-12-23)
+- Workflow `heavix-preview-readonly-reconciliation.yml` فعال است (workflow id `460663172`). اجرای Run `51377895107`، شمارهٔ 12، با event=`push` روی شاخهٔ canonical و SHA ادغام #765 ایجاد شد؛ بنابراین نه workflow غیرفعال بوده و نه trigger از دست رفته است.
+- Job یگانهٔ `Read-only App + Store Preview reconciliation` در وضعیت `waiting` قرار دارد. صفحهٔ رسمی Run بنر نیاز به approval برای Environment `heavix-preview-deploy` و وضعیت `waiting for review` را نشان می‌دهد.
+- جدول `Deployment protection rules` در UI یک ردیف درخواست Review از `@HEAVIXIR` برای `heavix-preview-deploy` را نشان می‌دهد؛ هیچ Wait Timer در همان صفحه نمایش داده نشد. این مشاهده، مانع را با Required Review سازگار می‌کند، اما بدون خواندن endpoint احراز هویت‌شدهٔ `pending_deployments`، فهرست کامل reviewerها و تنظیمات محیط را قطعی نمی‌کند.
+- مستند رسمی GitHub تصریح می‌کند پس از تأیید و عبور سایر قواعد، Job می‌تواند به Secretهای Environment دسترسی پیدا کند. جلوگیری از self-approval یک تنظیم اختیاری Environment است؛ از شواهد فعلی فعال/غیرفعال بودن آن قابل نتیجه‌گیری نیست.
+- نتیجهٔ عملیاتی: Run عمداً در Waiting باقی می‌ماند. این توقف نقص کد یا CI نیست؛ یک گیت حاکمیتی/دسترسی است. تغییر Workflow، dispatch مجدد یا دور زدن Environment انجام نمی‌شود.
+- برای ادامه، مالک باید از مسیر Review deployments در GitHub تصمیم بگیرد و تأیید را فقط در صورت مجاز بودن Reviewer و پذیرش آگاهانهٔ دسترسی Job به Environment secrets انجام دهد. در صورت منع self-approval، Reviewer مستقل مجاز باید اقدام کند. هیچ تأییدی از طرف این دستیار انجام نشده است.
+- CI اصلی روی SHA ادغام موفق است؛ OpenNext proof نیز SUCCESS است. Run B2 فقط validation را گذراند و Jobهای عملیاتی آن SKIPPED ماندند؛ هیچ Backup/Readback واقعی انجام نشده است.
+- هیچ Migration، `migrate resolve`، Seed، DDL/DML، Backup، Export، Secret read/change، Main merge یا Production operation انجام نشد.
