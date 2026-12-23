@@ -4275,7 +4275,7 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 
 #### 16.61.2 — وضعیت Push CI و Workflowهای مرتبط
 - پس از Merge، GitHub برای SHA `23be24cfe46935b99bb03d0a944bc5b988a41a96` این اجراها را برگرداند:
-  - CI Run `51377909713`: هنگام ثبت این checkpoint، پنج Job اصلی SUCCESS و دو Job اصلی `verify` و `docker-build-proof` هنوز IN_PROGRESS بودند؛ دو Job اختیاری paired diagnostics و legacy inventory در همین CI برابر SKIPPED بودند. بنابراین CI نهایی این SHA هنوز PASS اعلام نمی‌شود.
+  - CI Run `51377909713`: در snapshot اولیهٔ این checkpoint، پنج Job اصلی SUCCESS و دو Job اصلی `verify` و `docker-build-proof` هنوز IN_PROGRESS بودند؛ دو Job اختیاری paired diagnostics و legacy inventory در همین CI برابر SKIPPED بودند. در بازبینی بعدی، `docker-build-proof` نیز SUCCESS شد و فقط `verify` همچنان IN_PROGRESS ماند؛ بنابراین CI نهایی این SHA هنوز PASS اعلام نمی‌شود.
   - OpenNext runtime integration proof Run `51377909485`: SUCCESS؛ این آزمون بدون دسترسی دیتابیس است و جایگزین reconciliation متصل به Preview نیست.
   - Backblaze B2 Archive Run `51377909472`: اعتبارسنجی YAML/Bash موفق، اما دو Job عملیاتی identity/readiness و archive databases برابر SKIPPED بودند؛ هیچ Backup، B2 upload یا read-back از این Run نتیجه نمی‌شود.
   - Legacy archive provenance inventory Run `51377909473`: SUCCESS؛ این Run موجب بازگشایی یا تغییر تصمیم بسته‌شدهٔ آرشیوهای بخش 16.58 نیست.
