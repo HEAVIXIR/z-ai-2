@@ -4280,7 +4280,7 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
   - Backblaze B2 Archive Run `51377909472`: اعتبارسنجی YAML/Bash موفق، اما دو Job عملیاتی identity/readiness و archive databases برابر SKIPPED بودند؛ هیچ Backup، B2 upload یا read-back از این Run نتیجه نمی‌شود.
   - Legacy archive provenance inventory Run `51377909473`: SUCCESS؛ این Run موجب بازگشایی یا تغییر تصمیم بسته‌شدهٔ آرشیوهای بخش 16.58 نیست.
 - در فهرست Workflow Runهای متصل به SHA ادغام #765، اجرای مستقلی با نام `HEAVIX Preview Read-only Reconciliation` مشاهده نشد. در نتیجه هیچ خروجی تازه‌ای از Ledger یا Schema App/Store در این checkpoint وجود ندارد.
-- فایل Workflow روی Integration موجود و trigger آن `push` به شاخهٔ canonical با path filterهای مشخص است؛ با این حال علت ظاهرنشدن Run مستقل reconciliation از داده‌های قابل مشاهدهٔ این بررسی تعیین نشد. این وضعیت باید پیش از هر اجرای دستی یا تغییر Workflow، با بررسی trigger/event و وضعیت فعال‌بودن Workflow روشن شود.
+- فایل Workflow روی Integration موجود و trigger آن `push` به شاخهٔ canonical با path filterهای مشخص است؛ همان مسیر در commit ادغام شامل فایل Workflow و تست قراردادی بوده است. دریافت فایل همین Workflow از `main` با پاسخ GitHub `404 NOT_FOUND` مواجه شد؛ بنابراین Workflow هنوز روی default branch ثبت نشده است. این یک تفاوت مهم در وضعیت شاخه‌هاست، اما به‌تنهایی علت قطعی اجرا نشدن push run را ثابت نمی‌کند. علت ظاهرنشدن Run مستقل reconciliation از داده‌های قابل مشاهدهٔ این بررسی تعیین نشد. پیش از هر اجرای دستی یا تغییر Workflow باید trigger/event و وضعیت فعال‌بودن Workflow روشن شود؛ انتقال Workflow به Main نیز خارج از مجوز این checkpoint است.
 - Job اختیاری paired diagnostics در CI عمومی، حتی اگر در اجرای بعدی نیز SKIPPED باشد، جایگزین Run مستقل protected environment نیست.
 
 #### 16.61.3 — PRها، شاخه‌ها و حفاظت محیط
