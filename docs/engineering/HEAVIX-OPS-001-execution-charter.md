@@ -4262,3 +4262,38 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 6. پس از پذیرش رفتاری کامل Preview، بسته‌شدن اختلاف‌های Migration/Backup و Review exact-head، Acceptance Checkpoint نهایی تهیه و برای مجوز صریح همسان‌سازی Main ارسال شود.
 
 **مرز عملیات این checkpoint:** تمام Queryهای Prisma روی Preview فقط SELECT/metadata read-only بودند. تست‌های Backup/Restore در CI فقط روی PostgreSQL 17 موقت اجرا شدند. تنها Deploy این checkpoint، Cloudflare Workers Builds Preview روی مسیر `wrangler preview` بود؛ Main، Production، دیتابیس‌های واقعی، Migration Ledger واقعی، Seed، Secretها و B2 بدون تغییر باقی ماندند.
+
+
+### 16.61 — ادغام اصلاح read-only و وضعیت اجرای paired reconciliation — 2026-12-23 (version 3.47)
+
+#### 16.61.1 — PR #765 و اصلاح کنترل read-only
+- PR #765 پس از APPROVED مستقل توسط حساب `dellk00k` روی Head دقیق `fd643f192ac2c7fae2ae75e21c3228c3f717e4dc` و پس از موفقیت هفت Job اصلی CI، از Draft خارج و با Merge commit `23be24cfe46935b99bb03d0a944bc5b988a41a96` به شاخهٔ canonical Integration ادغام شد.
+- دو Job اختیاری `Preview read-only paired migration diagnostics` و `Legacy archive inventory (read-only)` در CI مربوط به PR #765 برابر SKIPPED بودند؛ SKIPPED به‌هیچ‌وجه PASS محسوب نمی‌شود.
+- اصلاح libpq/psql، پارامتر `options` را از URLهای psql حذف می‌کند و حالت فقط‌خواندنی را از طریق `PGOPTIONS=-c default_transaction_read_only=on` اعمال می‌کند. در URL مربوط به Prisma introspection، فاصلهٔ گزینه با `%20` کدگذاری می‌شود تا libpq مقدار `+` را لفظی تفسیر نکند.
+- فایل Workflow پس از Merge بازخوانی شد؛ در هر سه مرحلهٔ psql متغیر PGOPTIONS صادر می‌شود و در مرحلهٔ Prisma نیز گزینهٔ read-only با کدگذاری صحیح حفظ شده است. TLS با `sslmode=verify-full` و CA bundle سیستم باقی مانده است.
+- این Merge هیچ Migration، `migrate resolve`، Seed، DDL/DML، Backup، Export، Deployment، Secret change یا عملیات Production انجام نداد.
+
+#### 16.61.2 — وضعیت Push CI و Workflowهای مرتبط
+- پس از Merge، GitHub برای SHA `23be24cfe46935b99bb03d0a944bc5b988a41a96` این اجراها را برگرداند:
+  - CI Run `51377909713`: هنگام ثبت این checkpoint، پنج Job اصلی SUCCESS و دو Job اصلی `verify` و `docker-build-proof` هنوز IN_PROGRESS بودند؛ دو Job اختیاری paired diagnostics و legacy inventory در همین CI برابر SKIPPED بودند. بنابراین CI نهایی این SHA هنوز PASS اعلام نمی‌شود.
+  - OpenNext runtime integration proof Run `51377909485`: SUCCESS؛ این آزمون بدون دسترسی دیتابیس است و جایگزین reconciliation متصل به Preview نیست.
+  - Backblaze B2 Archive Run `51377909472`: اعتبارسنجی YAML/Bash موفق، اما دو Job عملیاتی identity/readiness و archive databases برابر SKIPPED بودند؛ هیچ Backup، B2 upload یا read-back از این Run نتیجه نمی‌شود.
+  - Legacy archive provenance inventory Run `51377909473`: SUCCESS؛ این Run موجب بازگشایی یا تغییر تصمیم بسته‌شدهٔ آرشیوهای بخش 16.58 نیست.
+- در فهرست Workflow Runهای متصل به SHA ادغام #765، اجرای مستقلی با نام `HEAVIX Preview Read-only Reconciliation` مشاهده نشد. در نتیجه هیچ خروجی تازه‌ای از Ledger یا Schema App/Store در این checkpoint وجود ندارد.
+- فایل Workflow روی Integration موجود و trigger آن `push` به شاخهٔ canonical با path filterهای مشخص است؛ با این حال علت ظاهرنشدن Run مستقل reconciliation از داده‌های قابل مشاهدهٔ این بررسی تعیین نشد. این وضعیت باید پیش از هر اجرای دستی یا تغییر Workflow، با بررسی trigger/event و وضعیت فعال‌بودن Workflow روشن شود.
+- Job اختیاری paired diagnostics در CI عمومی، حتی اگر در اجرای بعدی نیز SKIPPED باشد، جایگزین Run مستقل protected environment نیست.
+
+#### 16.61.3 — PRها، شاخه‌ها و حفاظت محیط
+- PR #340 همچنان OPEN / DRAFT / NOT MERGED است؛ Head آن اکنون `23be24cfe46935b99bb03d0a944bc5b988a41a96` و Base آن `main` است. این PR صرفاً ظرف اعتبارسنجی Integration است و Merge آن به Main مجاز نشده است.
+- PR #763 همچنان OPEN / NOT MERGED و متصل به Base برابر `main` است؛ وضعیت Review و Gateهای دقیق-head آن باید جداگانه تکمیل شود. این checkpoint هیچ مجوزی برای ادغام #763 ایجاد نمی‌کند.
+- Workflow reconciliation از Environment محافظت‌شدهٔ `heavix-preview-deploy` استفاده می‌کند. از ابزار متصل در این checkpoint امکان تأیید مستقل reviewer policy یا مشاهدهٔ مقادیر Environment فراهم نبود؛ هیچ Secret value خوانده یا افشا نشد.
+- Main در SHA شناخته‌شدهٔ `6defbf3beaadce2fce89148a3c97b31dbe554c0a` باقی مانده و هیچ عملیات Main/Production انجام نشده است.
+
+#### 16.61.4 — تصمیم و اقدام بعدی
+1. تا پایان CI Run `51377909713`، نتیجهٔ نهایی exact-SHA بررسی و Jobهای `verify` و `docker-build-proof` کنترل شوند؛ هر شکست باید از لاگ همان Job تحلیل شود.
+2. علت اجرا نشدن Workflow مستقل reconciliation از روی push ادغام #765 بررسی شود؛ trigger، path filters، فعال‌بودن Workflow و رویداد ثبت‌شده بررسی شوند. از ایجاد تغییر صرفاً برای تحریک مجدد Workflow خودداری شود.
+3. پس از اثبات علت و اطمینان از اینکه Workflow فقط همان queryهای read-only را اجرا می‌کند، اجرای مستقل در Environment `heavix-preview-deploy` فقط از مسیر مجاز GitHub و با تأیید لازم Environment دنبال شود. اگر اجرای دستی نیازمند تغییر trigger یا کد باشد، ابتدا PR جداگانه و Review لازم است.
+4. پس از تکمیل Run، هویت دقیق App/Store، TLS، Ledgerها، خروجی SQL فقط‌خواندنی و schema diff باید از لاگ واقعی بررسی و در checkpoint بعدی ثبت شوند. تا آن زمان فیزیکی بودن Schema/تطبیق Ledger برای این SHA NOT VERIFIED باقی می‌ماند.
+5. طبقه‌بندی شش Migration App و مورد مستقل `BuyRequestAttributeValue.updatedAt` مطابق بخش 16.60 حفظ شود. هیچ‌یک بدون Backup/Readback/Restore آفلاین و Attestation معتبر و مجوز جداگانه اجرا یا reconcile نشود.
+
+**مرز عملیات این checkpoint:** PR #765 فقط به Integration ادغام شد؛ بررسی‌های پس از Merge فقط خواندنی بودند. CI عمومی هنوز دو Job اصلی در حال اجرا داشت و Run مستقل reconciliation مشاهده نشد. هیچ Preview DB، Migration Ledger واقعی، Seed، Backup/B2، Secret، Main یا Production تغییر نکرد.
