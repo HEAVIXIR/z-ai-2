@@ -149,7 +149,7 @@ jobs:
               url.searchParams.set("sslaccept", "strict");
               url.searchParams.set("sslcert", "/etc/ssl/certs/ca-certificates.crt");
               url.searchParams.set("options", "-c default_transaction_read_only=on");
-              const query = url.searchParams.toString().replace(/(^|&)options=-c\\+default_transaction_read_only%3Don(&|$)/, "$1options=-c%20default_transaction_read_only%3Don$2");
+              const query = url.searchParams.toString().replace(/(^|&)options=-c\+default_transaction_read_only%3Don(&|$)/, "$1options=-c%20default_transaction_read_only%3Don$2");
               url.search = query;
               process.stdout.write(url.toString());
             '
