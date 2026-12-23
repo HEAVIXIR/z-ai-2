@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.48
+- نسخه: 3.49
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-22)
-- آخرین بازنگری اجرایی: 2026-12-23 (ثبت وضعیت واقعی Pending Deployment و گیت Environment در بخش 16.61)
+- آخرین بازنگری اجرایی: 2026-12-23 (ثبت نتیجهٔ Read-only Preview reconciliation و اختلاف Schema/Ledger در بخش 16.61)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4308,3 +4308,22 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - برای ادامه، مالک باید از مسیر Review deployments در GitHub تصمیم بگیرد و تأیید را فقط در صورت مجاز بودن Reviewer و پذیرش آگاهانهٔ دسترسی Job به Environment secrets انجام دهد. در صورت منع self-approval، Reviewer مستقل مجاز باید اقدام کند. هیچ تأییدی از طرف این دستیار انجام نشده است.
 - CI اصلی روی SHA ادغام موفق است؛ OpenNext proof نیز SUCCESS است. Run B2 فقط validation را گذراند و Jobهای عملیاتی آن SKIPPED ماندند؛ هیچ Backup/Readback واقعی انجام نشده است.
 - هیچ Migration، `migrate resolve`، Seed، DDL/DML، Backup، Export، Secret read/change، Main merge یا Production operation انجام نشد.
+
+
+#### 16.61.6 — نتیجهٔ اجرای Run #12 و شکست تطبیق Schema (2026-12-23)
+- Run `51377895107` پس از عبور از Environment approval شروع شد؛ Job ID `158739643736`. وضعیت نهایی run از API باید همراه این checkpoint در بازبینی بعدی خوانده شود.
+- مراحل Setup، Initialize containers، Checkout exact Integration commit، Bun، نصب وابستگی‌های قفل‌شده و PostgreSQL client موفق شدند.
+- مرحلهٔ `Verify exact Preview identities and enforce read-only sessions` موفق شد؛ هویت App و Store مطابق pinهای مورد انتظار بود و session read-only اعمال شد.
+- مرحلهٔ `Inspect migration ledgers and physical App schema` اجرا شد و فقط queryهای خواندنی را گزارش کرد. App ledger شانزده Migration موفق و Store ledger سه Migration موفق نشان داد. شش Migration App زیر در Ledger موفق ثبت نشده‌اند:
+  1. `20261207130000_sell7_dynamic_attributes_listing_link`
+  2. `20261208190000_monthly_listing_quotas_and_featured_expiry`
+  3. `20261210120000_add_listing_quota_runtime_schema`
+  4. `20261210193000_sell7_b2_upload_grants`
+  5. `20261212120000_add_homepage_layout_settings`
+  6. `20261212130000_add_private_auction_invitations`
+- گزارش فیزیکی App: جدول `ListingQuotaUsage` وجود دارد؛ ستون‌های `Listing.featuredSource/featuredUntil` و ستون‌ها/شاخص‌ها/کلید خارجی `SellIn7DaysApplication.attributeValues/listingId` وجود دارند؛ داده‌های quota نیز گزارش شدند. در عین حال `AuctionInvite`, `HomepageLayoutSettings`, `SellIn7DaysUploadGrant` موجود نیستند؛ `SellIn7DaysApplication.mediaAssetIds` و چند ستون/شاخص/قید مرتبط نیز absent گزارش شدند. این یافته‌ها با طبقه‌بندی قبلی نیازمند تطبیق موردبه‌مورد هستند و نباید از قبل فرض شود که هر سه Migration نخست کاملاً حاضر یا هر سه Migration آخر تنها موارد غایب‌اند.
+- مورد `BuyRequestAttributeValue.updatedAt` در دیتابیس به‌صورت timestamp بدون timezone، NOT NULL و default برابر CURRENT_TIMESTAMP دیده شد.
+- گام `Compare Preview schemas with their exact successful migration ledgers` روی App اختلاف نشان داد و با Exit Code 2 شکست خورد. Prisma diff اختلاف‌هایی را نسبت به 16 Migration موفق Ledger نشان داد: جدول `ListingQuotaUsage`، ستون‌های `Listing.featuredSource/featuredUntil`، شاخص‌های `ListingQuotaUsage`، ستون‌ها و index/FK جدول `SellIn7DaysApplication` و ستون `SubscriptionPlan.monthlyOrdinaryListings`. در لاگ قابل استخراج، اجرای مقایسه پیش از گزارش Store متوقف شد؛ بنابراین Store schema diff در این Run **NOT VERIFIED** است.
+- اجرای SQL diagnostics و schema diff فقط خواندنی بود؛ shadow PostgreSQL یک container موقت CI بود. هیچ تغییری روی Preview، Migration Ledger واقعی، Seed، DDL/DML، Backup، B2، Main یا Production انجام نشد.
+- نتیجه: Run را PASS نخوانید. Identity/TLS/read-only gates PASS؛ App physical evidence collected؛ App schema-vs-ledger diff FAIL؛ Store schema-vs-ledger diff NOT VERIFIED. خطای diff نشان‌دهندهٔ اختلاف واقعی schema نسبت به Ledger موفق است، نه مجوز اجرای Migration یا `migrate resolve`.
+- اقدام بعدی: از روی شواهد و فایل‌های Migration، اختلاف‌ها به دسته‌های intentional / already-present-but-unrecorded / pending واقعی / historical schema drift تقسیم شوند. ابتدا علت اختلاف `ListingQuotaUsage` و سایر موارد با تاریخچه migrationها و provenance بررسی شود. سپس اصلاح Workflow/contract diagnostics به PR جداگانه با تست exact-head منتقل شود؛ هیچ عملیات نوشتنی روی دیتابیس تا تکمیل Backup/Readback/Restore و مجوز صریح مجاز نیست.
