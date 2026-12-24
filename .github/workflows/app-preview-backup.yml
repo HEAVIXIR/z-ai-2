@@ -133,8 +133,15 @@ jobs:
           tar -xzf "$RUNNER_TEMP/age-v1.4.0-linux-amd64.tar.gz" -C "$RUNNER_TEMP"
           sudo install -m 0755 "$RUNNER_TEMP/age/age" /usr/local/bin/age
           sudo install -m 0755 "$RUNNER_TEMP/age/age-keygen" /usr/local/bin/age-keygen
-          test "$(age --version)" = "v1.4.0"
-          test "$(aws --version 2>&1 | cut -d' ' -f1)" = "aws-cli/2"
+          age_version="$(age --version 2>&1)"
+          echo "Detected Age version: $age_version"
+          if ! grep -Eq '(^|[^0-9])1[.]4[.]0([^0-9]|$)' <<< "$age_version"; then
+            echo "Expected Age v1.4.0; refusing to continue." >&2
+            exit 1
+          fi
+          aws_version="$(aws --version 2>&1)"
+          echo "Detected AWS CLI version: $aws_version"
+          [[ "$aws_version" == aws-cli/2.* ]]
 
       - name: PQ Age disposable encryption self-test
         shell: bash
