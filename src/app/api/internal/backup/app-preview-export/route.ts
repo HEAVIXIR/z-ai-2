@@ -171,6 +171,7 @@ export async function POST(request: Request): Promise<Response> {
   }
   if (!replayAccepted) return jsonError(409, "This backup authorization token has already been used.");
 
+  const exportTraceId = crypto.randomUUID();
   try {
     const stream = createAppPreviewExportStream(
       db as unknown as Parameters<typeof createAppPreviewExportStream>[0],
@@ -188,7 +189,18 @@ export async function POST(request: Request): Promise<Response> {
           systemIdentifier: actualIdentity.system_identifier,
         },
       },
-      { signal: request.signal, maxDurationMs: 45_000 },
+      {
+        signal: request.signal,
+        maxDurationMs: 45_000,
+        onError: (details) => {
+          // Only fixed categories and aggregate counters are logged; never log
+          // exception text, row contents, SQL, credentials, or identity pins.
+          console.error("[app-preview-export] stream failed", JSON.stringify({
+            traceId: exportTraceId,
+            ...details,
+          }));
+        },
+      },
     );
 
     return new Response(stream, {
@@ -200,6 +212,7 @@ export async function POST(request: Request): Promise<Response> {
         "Pragma": "no-cache",
         "X-Content-Type-Options": "nosniff",
         "X-Accel-Buffering": "no",
+        "X-HEAVIX-Export-Trace-Id": exportTraceId,
         "X-HEAVIX-Export-Format": "heavix-app-preview-logical/v1",
         "X-HEAVIX-Export-Plan": exportPlan.planId,
         "X-HEAVIX-Migration-Name": migrationName,
