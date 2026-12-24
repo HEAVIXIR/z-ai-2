@@ -62,7 +62,6 @@ jobs:
     environment: app-preview-backup
     permissions:
       contents: read
-      id-token: write
       attestations: write
       artifact-metadata: write
     env:
@@ -111,14 +110,9 @@ jobs:
           [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
           [[ "$EXPECTED_DATABASE_OID" =~ ^[0-9]+$ ]]
           [[ "$EXPECTED_SYSTEM_IDENTIFIER" =~ ^[0-9]+$ ]]
-          [[ "$EXPORT_AUDIENCE" =~ ^[A-Za-z0-9._:-]{1,200}$ ]]
           [[ "$AGE_RECIPIENT" == age1pq1* ]]
           [[ "$AWS_ACCESS_KEY_ID" =~ ^[A-Za-z0-9]+$ ]]
           test -n "$AWS_SECRET_ACCESS_KEY"
-          case "$EXPORT_URL" in
-            https://*/api/internal/backup/app-preview-export) ;;
-            *) echo "Invalid HTTPS App Preview export URL." >&2; exit 1 ;;
-          esac
 
       - name: Install pinned Age v1.4.0 and AWS CLI
         shell: bash
