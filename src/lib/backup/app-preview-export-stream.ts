@@ -162,7 +162,7 @@ function waitForAbort<T>(operation: Promise<T>, signal: AbortSignal, deadlineAt:
 export function createAppPreviewExportStream(
   database: ExportDatabase,
   run: AppPreviewExportRun,
-  limits: { maxRows?: number; maxBytes?: number; signal?: AbortSignal; maxDurationMs?: number } = {},
+  limits: { maxRows?: number; maxBytes?: number; signal?: AbortSignal; maxDurationMs?: number; onError?: (details: { category: string; totalRows: number; totalBytes: number; completedModels: number }) => void } = {},
 ): ReadableStream<Uint8Array> {
   const plan = getAppPreviewExportPlan(run.migrationName, run.operation);
   if (run.exportPlanId !== plan.planId) throw new Error("App export plan does not match the selected migration stage.");
@@ -283,7 +283,23 @@ export function createAppPreviewExportStream(
           assertActive();
           controller.close();
         } catch (error) {
-          if (!cancelled) controller.error(error);
+          if (!cancelled) {
+            const message = error instanceof Error ? error.message : "";
+            const category =
+              message === "App export was cancelled." || message === "App export stream cancelled." ? "cancelled" :
+              message === "App export deadline exceeded." ? "deadline-exceeded" :
+              message === "App export exceeded the configured plaintext byte ceiling." ? "plaintext-byte-ceiling" :
+              message === "App export exceeded the configured total row ceiling." ? "row-ceiling" :
+              message === "Invalid DateTime in App export." ? "invalid-datetime" :
+              message === "Invalid Decimal in App export." ? "invalid-decimal" :
+              message === "Invalid Bytes value in App export." ? "invalid-bytes" :
+              message.startsWith("App export encountered a missing/non-string id in ") ? "invalid-row-id" :
+              message.startsWith("Missing Prisma delegate: ") ? "missing-prisma-delegate" :
+              message.startsWith("Blocked Prisma method on App export facade: ") ? "blocked-prisma-method" :
+              "database-or-serialization-failure";
+            limits.onError?.({ category, totalRows, totalBytes, completedModels: Object.keys(modelCounts).length });
+            controller.error(error);
+          }
         } finally {
           limits.signal?.removeEventListener("abort", onExternalAbort);
         }
