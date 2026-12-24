@@ -67,6 +67,7 @@ jobs:
       artifact-metadata: write
     env:
       DATABASE_URL: ${{ secrets.HEAVIX_APP_PREVIEW_BACKUP_READONLY_DATABASE_URL }}
+      STORE_DATABASE_URL: "postgresql://unused:unused@127.0.0.1:5432/unused?schema=public"
       AGE_RECIPIENT: ${{ vars.HEAVIX_APP_PREVIEW_AGE_RECIPIENT }}
       EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
       EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
