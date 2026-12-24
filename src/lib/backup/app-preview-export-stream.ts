@@ -113,8 +113,7 @@ function serializeRow(model: string, row: Record<string, unknown>, plan: AppPrev
 function createFindManyOnlyFacade(transaction: ExportTransaction, plan: AppPreviewExportPlan): Record<string, ExportDelegate> {
   const facade: Record<string, ExportDelegate> = Object.create(null) as Record<string, ExportDelegate>;
   for (const model of plan.importOrder) {
-              activeModel = model;
-              const spec = plan.manifest[model];
+    const spec = plan.manifest[model];
     if (spec.primaryKey.length !== 1 || spec.primaryKey[0] !== "id") {
       throw new Error("App export manifest contains a non-id primary key: " + model);
     }
@@ -259,6 +258,7 @@ export function createAppPreviewExportStream(
             await waitForAbort(transaction.$executeRaw`SET LOCAL idle_in_transaction_session_timeout = '10000ms'`, signal, deadlineAt);
             const readOnly = createFindManyOnlyFacade(transaction, plan);
             for (const model of plan.importOrder) {
+              activeModel = model;
               const spec = plan.manifest[model];
               const delegate = readOnly[model];
               const select = Object.fromEntries(spec.fields.map((field) => [field, true])) as Record<string, true>;
