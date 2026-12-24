@@ -66,11 +66,11 @@ jobs:
       attestations: write
       artifact-metadata: write
     outputs:
-      object_key_b64: ${{ steps.manifest.outputs.object_key_b64 }}
-      sha256_b64: ${{ steps.manifest.outputs.sha256_b64 }}
-      bytes_b64: ${{ steps.manifest.outputs.bytes_b64 }}
-      manifest_sha256_b64: ${{ steps.manifest.outputs.manifest_sha256_b64 }}
-      provenance_sha256_b64: ${{ steps.upload.outputs.provenance_sha256_b64 }}
+      object_key_hex: ${{ steps.manifest.outputs.object_key_hex }}
+      sha256_hex: ${{ steps.manifest.outputs.sha256_hex }}
+      bytes_hex: ${{ steps.manifest.outputs.bytes_hex }}
+      manifest_sha256_hex: ${{ steps.manifest.outputs.manifest_sha256_hex }}
+      provenance_sha256_hex: ${{ steps.upload.outputs.provenance_sha256_hex }}
     env:
       EXPORT_URL: ${{ vars.HEAVIX_APP_PREVIEW_EXPORT_URL }}
       EXPORT_AUDIENCE: ${{ vars.HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE }}
@@ -320,10 +320,10 @@ jobs:
           # GitHub masks job outputs that match protected secret material. Encode
           # the hand-off values so the verifier receives exact bytes without
           # exposing or weakening any protected credential.
-          echo "object_key_b64=$(printf '%s' "$object_key" | base64 -w0)" >> "$GITHUB_OUTPUT"
-          echo "sha256_b64=$(printf '%s' "$sha256" | base64 -w0)" >> "$GITHUB_OUTPUT"
-          echo "bytes_b64=$(printf '%s' "$bytes" | base64 -w0)" >> "$GITHUB_OUTPUT"
-          echo "manifest_sha256_b64=$(printf '%s' "$manifest_sha256" | base64 -w0)" >> "$GITHUB_OUTPUT"
+          echo "object_key_hex=$(printf '%s' "$object_key" | base64 -w0 | od -An -tx1 | tr -d ' \n')" >> "$GITHUB_OUTPUT"
+          echo "sha256_hex=$(printf '%s' "$sha256" | base64 -w0 | od -An -tx1 | tr -d ' \n')" >> "$GITHUB_OUTPUT"
+          echo "bytes_hex=$(printf '%s' "$bytes" | base64 -w0 | od -An -tx1 | tr -d ' \n')" >> "$GITHUB_OUTPUT"
+          echo "manifest_sha256_hex=$(printf '%s' "$manifest_sha256" | base64 -w0 | od -An -tx1 | tr -d ' \n')" >> "$GITHUB_OUTPUT"
 
       - name: Generate signed Sigstore provenance for App Preview ciphertext and manifest
         id: provenance
@@ -341,7 +341,7 @@ jobs:
           work="$RUNNER_TEMP/heavix-app-preview-backup"
           cp "${{ steps.provenance.outputs.bundle-path }}" "$work/backup-provenance.sigstore.json"
           provenance_sha256="$(sha256sum "$work/backup-provenance.sigstore.json" | awk '{print $1}')"
-          echo "provenance_sha256_b64=$(printf '%s' "$provenance_sha256" | base64 -w0)" >> "$GITHUB_OUTPUT"
+          echo "provenance_sha256_hex=$(printf '%s' "$provenance_sha256" | base64 -w0 | od -An -tx1 | tr -d ' \n')" >> "$GITHUB_OUTPUT"
           prefix="heavix-migration-backups/app-preview/runs/$GITHUB_RUN_ID"
           aws --endpoint-url "$B2_ENDPOINT" s3api put-object \
             --bucket "$B2_BUCKET" --key "$prefix/app-preview.ndjson.age" \
@@ -370,11 +370,11 @@ jobs:
       AWS_EC2_METADATA_DISABLED: "true"
       B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
       B2_BUCKET: heavix-db-backups
-      OBJECT_KEY_B64: ${{ needs.upload.outputs.object_key_b64 }}
-      EXPECTED_SHA256_B64: ${{ needs.upload.outputs.sha256_b64 }}
-      EXPECTED_BYTES_B64: ${{ needs.upload.outputs.bytes_b64 }}
-      EXPECTED_MANIFEST_SHA256_B64: ${{ needs.upload.outputs.manifest_sha256_b64 }}
-      EXPECTED_PROVENANCE_SHA256_B64: ${{ needs.upload.outputs.provenance_sha256_b64 }}
+      OBJECT_KEY_B64: ${{ needs.upload.outputs.object_key_hex }}
+      EXPECTED_SHA256_B64: ${{ needs.upload.outputs.sha256_hex }}
+      EXPECTED_BYTES_B64: ${{ needs.upload.outputs.bytes_hex }}
+      EXPECTED_MANIFEST_SHA256_B64: ${{ needs.upload.outputs.manifest_sha256_hex }}
+      EXPECTED_PROVENANCE_SHA256_B64: ${{ needs.upload.outputs.provenance_sha256_hex }}
       EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
       EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
       MIGRATION_NAME: ${{ inputs.migration_name }}
@@ -393,11 +393,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          OBJECT_KEY="$(printf '%s' "$OBJECT_KEY_B64" | base64 --decode)"
-          EXPECTED_SHA256="$(printf '%s' "$EXPECTED_SHA256_B64" | base64 --decode)"
-          EXPECTED_BYTES="$(printf '%s' "$EXPECTED_BYTES_B64" | base64 --decode)"
-          EXPECTED_MANIFEST_SHA256="$(printf '%s' "$EXPECTED_MANIFEST_SHA256_B64" | base64 --decode)"
-          EXPECTED_PROVENANCE_SHA256="$(printf '%s' "$EXPECTED_PROVENANCE_SHA256_B64" | base64 --decode)"
+          OBJECT_KEY="$(printf '%s' "$OBJECT_KEY_HEX" | xxd -r -p | base64 --decode)"
+          EXPECTED_SHA256="$(printf '%s' "$EXPECTED_SHA256_HEX" | xxd -r -p | base64 --decode)"
+          EXPECTED_BYTES="$(printf '%s' "$EXPECTED_BYTES_HEX" | xxd -r -p | base64 --decode)"
+          EXPECTED_MANIFEST_SHA256="$(printf '%s' "$EXPECTED_MANIFEST_SHA256_HEX" | xxd -r -p | base64 --decode)"
+          EXPECTED_PROVENANCE_SHA256="$(printf '%s' "$EXPECTED_PROVENANCE_SHA256_HEX" | xxd -r -p | base64 --decode)"
           [[ "$OBJECT_KEY" == "heavix-migration-backups/app-preview/runs/$GITHUB_RUN_ID/"* ]]
           [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
           [[ "$EXPECTED_MANIFEST_SHA256" =~ ^[a-f0-9]{64}$ ]]
