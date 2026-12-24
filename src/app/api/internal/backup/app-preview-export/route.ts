@@ -83,7 +83,39 @@ export async function POST(request: Request): Promise<Response> {
   let claims;
   try {
     claims = await verifyGitHubActionsOidcToken(match[1], policy);
-  } catch {
+  } catch (error) {
+    // Emit only a fixed, non-secret reason category. Never log the JWT, claims,
+    // authorization header, request body, or provider response.
+    const safeReasons = new Set([
+      "GitHub OIDC rejected: malformed JWT",
+      "GitHub OIDC rejected: unsupported JWT signature",
+      "GitHub OIDC rejected: issuer mismatch",
+      "GitHub OIDC rejected: audience mismatch",
+      "GitHub OIDC rejected: subject mismatch",
+      "GitHub OIDC rejected: token expired",
+      "GitHub OIDC rejected: token issued outside allowed window",
+      "GitHub OIDC rejected: token not yet valid",
+      "GitHub OIDC rejected: token lifetime too long",
+      "GitHub OIDC rejected: repository mismatch",
+      "GitHub OIDC rejected: repository ID mismatch",
+      "GitHub OIDC rejected: repository owner mismatch",
+      "GitHub OIDC rejected: ref mismatch",
+      "GitHub OIDC rejected: workflow ref mismatch",
+      "GitHub OIDC rejected: workflow name mismatch",
+      "GitHub OIDC rejected: environment mismatch",
+      "GitHub OIDC rejected: event is not workflow_dispatch",
+      "GitHub OIDC rejected: invalid source SHA",
+      "GitHub OIDC rejected: invalid workflow run identity",
+      "GitHub OIDC rejected: workflow reruns are not allowed",
+      "GitHub OIDC rejected: invalid token ID",
+      "GitHub OIDC rejected: GitHub signing keys unavailable",
+      "GitHub OIDC rejected: unknown signing key",
+      "GitHub OIDC rejected: invalid JWT signature",
+    ]);
+    const reason = error instanceof Error && safeReasons.has(error.message)
+      ? error.message
+      : "OIDC verifier runtime failure";
+    console.error("[app-preview-export] OIDC verification rejected:", reason);
     return jsonError(401, "GitHub Actions identity verification failed.");
   }
 
