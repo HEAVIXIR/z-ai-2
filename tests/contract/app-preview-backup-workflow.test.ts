@@ -23,7 +23,8 @@ describe("App-only encrypted Preview backup workflow", () => {
     expect(workflow).toContain("HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE");
     expect(workflow).toContain("migration_name:");
     expect(workflow).toContain("source_sha:");
-    expect(workflow).toContain("confirmation:");
+    expect(workflow).toContain("CONFIRMATION: HEAVIX APP PREVIEW ${{ inputs.operation }} ${{ inputs.migration_name }}");
+    expect(workflow).toContain('test "$CONFIRMATION" = "HEAVIX APP PREVIEW $OPERATION $MIGRATION_NAME"');
     expect(workflow).toContain("validate-request:");
     expect(workflow).toContain("--data-binary @\"$work/request.json\"");
     expect(workflow).toContain("schema_migration_history");
