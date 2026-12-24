@@ -62,12 +62,12 @@ jobs:
     environment: app-preview-backup
     permissions:
       contents: read
-      id-token: write # Sigstore provenance only; export no longer requests a Worker OIDC token.
+      id-token: write
       attestations: write
       artifact-metadata: write
     env:
-      DATABASE_URL: ${{ secrets.HEAVIX_APP_PREVIEW_BACKUP_READONLY_DATABASE_URL }}
-      STORE_DATABASE_URL: "postgresql://unused:unused@127.0.0.1:5432/unused?schema=public"
+      EXPORT_URL: ${{ vars.HEAVIX_APP_PREVIEW_EXPORT_URL }}
+      EXPORT_AUDIENCE: ${{ vars.HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE }}
       AGE_RECIPIENT: ${{ vars.HEAVIX_APP_PREVIEW_AGE_RECIPIENT }}
       EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
       EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
@@ -85,25 +85,6 @@ jobs:
       B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
       B2_BUCKET: heavix-db-backups
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Require protected App Preview read-only database credential before dependency setup
-        shell: bash
-        env:
-          BACKUP_READONLY_DATABASE_URL: ${{ secrets.HEAVIX_APP_PREVIEW_BACKUP_READONLY_DATABASE_URL }}
-        run: |
-          set -euo pipefail
-          test -n "$BACKUP_READONLY_DATABASE_URL" || {
-            echo "Missing HEAVIX_APP_PREVIEW_BACKUP_READONLY_DATABASE_URL in app-preview-backup environment; refusing export." >&2
-            exit 1
-          }
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.4.4"
-      - name: Install pinned repository dependencies
-        run: bun install --frozen-lockfile
       - name: Validate protected configuration and exact run identity
         shell: bash
         run: |
@@ -115,16 +96,17 @@ jobs:
           test "$CONFIRMATION" = "HEAVIX APP PREVIEW $OPERATION $MIGRATION_NAME"
           [[ "$EXPORT_PLAN_ID" =~ ^(pre-sell7-b2-grants-v1|post-sell7-b2-grants-v1|post-homepage-layout-v1)$ ]]
           test -n "$RESTORE_HISTORY" && test -n "$PRE_HISTORY"
-          test -n "$DATABASE_URL" || {
-            echo "Missing protected App Preview read-only backup database credential; refusing export." >&2
-            exit 1
-          }
           [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
           [[ "$EXPECTED_DATABASE_OID" =~ ^[0-9]+$ ]]
           [[ "$EXPECTED_SYSTEM_IDENTIFIER" =~ ^[0-9]+$ ]]
+          [[ "$EXPORT_AUDIENCE" =~ ^[A-Za-z0-9._:-]{1,200}$ ]]
           [[ "$AGE_RECIPIENT" == age1pq1* ]]
           [[ "$AWS_ACCESS_KEY_ID" =~ ^[A-Za-z0-9]+$ ]]
           test -n "$AWS_SECRET_ACCESS_KEY"
+          case "$EXPORT_URL" in
+            https://*/api/internal/backup/app-preview-export) ;;
+            *) echo "Invalid HTTPS App Preview export URL." >&2; exit 1 ;;
+          esac
 
       - name: Install pinned Age v1.4.0 and AWS CLI
         shell: bash
@@ -164,30 +146,89 @@ jobs:
           age -d -i "$testdir/test.agekey" -o "$testdir/restored" "$testdir/cipher"
           cmp "$testdir/plain" "$testdir/restored"
 
-      - name: Export App Preview on the GitHub runner using one read-only RepeatableRead snapshot
+      - name: Preflight exact App Preview export route (GET must return 405)
         shell: bash
-        env:
-          EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
-          EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
-          EXPORT_PLAN_ID: ${{ needs.validate-request.outputs.export_plan_id }}
-          EXPORT_OUTPUT_PATH: ${{ runner.temp }}/heavix-app-preview-backup/export.ndjson
+        run: |
+          set -euo pipefail
+          status="$(curl --silent --show-error --proto '=https' --tlsv1.2 \
+            --connect-timeout 15 --max-time 30 --output /dev/null \
+            --write-out '%{http_code}' "$EXPORT_URL" || true)"
+          echo "HEAVIX_APP_PREVIEW_EXPORT_ROUTE_HTTP=$status"
+          test "$status" = "405" || {
+            echo "App Preview export route is missing or unreachable; refusing backup." >&2
+            exit 1
+          }
+
+      - name: Request short-lived GitHub OIDC token and export App Preview
+        shell: bash
         run: |
           set -euo pipefail
           umask 077
-          mkdir -m 700 -p "$RUNNER_TEMP/heavix-app-preview-backup"
-          bunx tsx scripts/backup/export-app-preview-runner.ts
           work="$RUNNER_TEMP/heavix-app-preview-backup"
+          mkdir -m 700 "$work"
+          audience_encoded="$(python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["EXPORT_AUDIENCE"], safe=""))')"
+          oidc_http="$(curl --silent --show-error --proto '=https' --tlsv1.2 \
+            --connect-timeout 15 --max-time 30 --output "$work/oidc-response.json" \
+            --write-out '%{http_code}' \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${audience_encoded}")"
+          echo "HEAVIX_GITHUB_OIDC_HTTP=$oidc_http"
+          test "$oidc_http" = "200" || {
+            echo "GitHub Actions OIDC token request failed; App Preview export was not called." >&2
+            exit 1
+          }
+          oidc_token="$(jq -er '.value | strings | select(length > 100)' "$work/oidc-response.json")"
+          rm -f "$work/oidc-response.json"
+          jq -n --arg migration "$MIGRATION_NAME" --arg operation "$OPERATION" --arg source "$SOURCE_SHA" '{migration_name:$migration,operation:$operation,source_sha:$source}' > "$work/request.json"
+          export_http="$(curl --silent --show-error --proto '=https' --tlsv1.2 \
+            --connect-timeout 15 --max-time 240 --max-redirs 0 \
+            --request POST \
+            --dump-header "$work/response.headers" \
+            --output "$work/export.ndjson" \
+            --write-out '%{http_code}' \
+            -H "Authorization: Bearer $oidc_token" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/x-ndjson" \
+            --data-binary @"$work/request.json" \
+            "$EXPORT_URL" || true)"
+          unset oidc_token
+          echo "HEAVIX_APP_PREVIEW_EXPORT_HTTP=$export_http"
+          if [[ "$export_http" == "401" ]]; then
+            rejection="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-oidc-rejection:" {sub(/^[^:]*:[[:space:]]*/, ""); print}' | tail -n1)"
+            case "$rejection" in
+              "GitHub OIDC rejected: "*|"OIDC verifier runtime failure") echo "HEAVIX_OIDC_REJECTION=$rejection" ;;
+              *) echo "HEAVIX_OIDC_REJECTION=unclassified-401" ;;
+            esac
+          fi
+          test "$export_http" = "200" || {
+            echo "App Preview Worker export request failed; response body is withheld." >&2
+            exit 1
+          }
           test -s "$work/export.ndjson"
+          format="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-export-format:" {print $2}' | tail -n1)"
+          source_sha="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-source-sha:" {print $2}' | tail -n1)"
+          run_id="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-backup-run-id:" {print $2}' | tail -n1)"
+          database_oid="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-database-oid:" {print $2}' | tail -n1)"
+          system_identifier="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-system-identifier:" {print $2}' | tail -n1)"
+          export_plan_id="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-export-plan:" {print $2}' | tail -n1)"
+          migration_name="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-migration-name:" {print $2}' | tail -n1)"
+          operation="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-operation:" {print $2}' | tail -n1)"
+          test "$format" = "heavix-app-preview-logical/v1"
+          test "$source_sha" = "$GITHUB_SHA"
+          test "$run_id" = "$GITHUB_RUN_ID"
+          test "$database_oid" = "$EXPECTED_DATABASE_OID"
+          test "$system_identifier" = "$EXPECTED_SYSTEM_IDENTIFIER"
+          test "$export_plan_id" = "$EXPORT_PLAN_ID"
+          test "$migration_name" = "$MIGRATION_NAME"
+          test "$operation" = "$OPERATION"
           export_manifest="$(head -n1 "$work/export.ndjson")"
           export_footer="$(tail -n1 "$work/export.ndjson")"
           jq -e --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg oid "$EXPECTED_DATABASE_OID" --arg system "$EXPECTED_SYSTEM_IDENTIFIER" \
             '.type == "manifest" and .format == "heavix-app-preview-logical/v1" and .source_sha == $sha and .workflow_run_id == $run and .workflow_run_attempt == $attempt and .database.role == "app-preview" and .database.database_name == "postgres" and .database.database_oid == $oid and .database.system_identifier == $system' \
-            <<< "$export_manifest" >/dev/null || { echo "ASSERT_RUNNER_EXPORT_MANIFEST_IDENTITY failed." >&2; exit 1; }
-          jq -e --arg migration "$MIGRATION_NAME" --arg operation "$OPERATION" --arg plan "$EXPORT_PLAN_ID" '.migration_name == $migration and .operation == $operation and .export_plan_id == $plan' <<< "$export_manifest" >/dev/null || { echo "ASSERT_RUNNER_EXPORT_MIGRATION_BINDING failed." >&2; exit 1; }
-          jq -e '.type == "complete" and (.total_rows | type == "number") and (.model_counts | type == "object")' <<< "$export_footer" >/dev/null || { echo "ASSERT_RUNNER_EXPORT_COMPLETE_FOOTER failed." >&2; exit 1; }
-          echo "HEAVIX_EXPORT_EXECUTION=github-runner-readonly"
-          echo "HEAVIX_EXPORT_BODY_BYTES=$(wc -c < "$work/export.ndjson" | tr -d ' ')"
-          echo "HEAVIX_EXPORT_NDJSON_LINES=$(wc -l < "$work/export.ndjson" | tr -d ' ')"
+            <<< "$export_manifest" >/dev/null
+          jq -e --arg migration "$MIGRATION_NAME" --arg operation "$OPERATION" --arg plan "$EXPORT_PLAN_ID" '.migration_name == $migration and .operation == $operation and .export_plan_id == $plan' <<< "$export_manifest" >/dev/null
+          jq -e '.type == "complete" and (.total_rows | type == "number") and (.model_counts | type == "object")' \
+            <<< "$export_footer" >/dev/null
 
       - name: Encrypt export and create run-scoped B2 manifest
         id: manifest
