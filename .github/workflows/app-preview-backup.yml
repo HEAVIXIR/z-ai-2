@@ -199,6 +199,13 @@ jobs:
             "$EXPORT_URL" || true)"
           unset oidc_token
           echo "HEAVIX_APP_PREVIEW_EXPORT_HTTP=$export_http"
+          if [[ "$export_http" == "401" ]]; then
+            rejection="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-oidc-rejection:" {sub(/^[^:]*:[[:space:]]*/, ""); print}' | tail -n1)"
+            case "$rejection" in
+              "GitHub OIDC rejected: "*|"OIDC verifier runtime failure") echo "HEAVIX_OIDC_REJECTION=$rejection" ;;
+              *) echo "HEAVIX_OIDC_REJECTION=unclassified-401" ;;
+            esac
+          fi
           test "$export_http" = "200" || {
             echo "App Preview Worker export request failed; response body is withheld." >&2
             exit 1
