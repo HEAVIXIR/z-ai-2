@@ -62,6 +62,7 @@ jobs:
     environment: app-preview-backup
     permissions:
       contents: read
+      id-token: write # Sigstore provenance only; export no longer requests a Worker OIDC token.
       attestations: write
       artifact-metadata: write
     env:
