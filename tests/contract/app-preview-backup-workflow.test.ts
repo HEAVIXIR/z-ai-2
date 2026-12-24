@@ -37,7 +37,10 @@ describe("App-only encrypted Preview backup workflow", () => {
     expect(workflow).toContain('age_version: "v1.4.0"');
     expect(workflow).toContain("post_quantum: true");
     expect(workflow).toContain("63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd");
-    expect(workflow).toContain('test "$(age --version)" = "v1.4.0"');
+    expect(workflow).toContain("grep -Eq");
+    expect(workflow).toContain("Detected Age version:");
+    expect(workflow).toContain("Expected Age v1.4.0; refusing to continue.");
+    expect(workflow).not.toContain('test "$(age --version)" = "v1.4.0"');
     expect(workflow).toContain('[[ "$AGE_RECIPIENT" == age1pq1* ]]');
     expect(workflow).toContain('[[ "$test_recipient" == age1pq1* ]]');
     expect(workflow).not.toContain("AGE_IDENTITY");
