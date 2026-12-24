@@ -7,7 +7,9 @@ export interface GitHubOidcPolicy {
   workflowRef: string;
   workflowName: string;
   environment: string;
-  subject: string;
+  // Accept only the two exact GitHub-issued repository subject formats:
+  // legacy name-based and immutable owner/repository-ID-based.
+  subject: string | readonly string[];
 }
 
 export interface GitHubOidcClaims {
@@ -50,6 +52,10 @@ function parsePart<T>(value: string): T {
 
 function hasAudience(value: string | string[], expected: string): boolean {
   return Array.isArray(value) ? value.includes(expected) : value === expected;
+}
+
+function hasSubject(value: string, expected: string | readonly string[]): boolean {
+  return Array.isArray(expected) ? expected.includes(value) : value === expected;
 }
 
 function requireClaim(condition: unknown, message: string): asserts condition {
@@ -97,7 +103,7 @@ export async function verifyGitHubActionsOidcToken(
   const now = Math.floor(nowMs / 1000);
   requireClaim(claims.iss === "https://token.actions.githubusercontent.com", "issuer mismatch");
   requireClaim(hasAudience(claims.aud, policy.audience), "audience mismatch");
-  requireClaim(claims.sub === policy.subject, "subject mismatch");
+  requireClaim(hasSubject(claims.sub, policy.subject), "subject mismatch");
   requireClaim(Number.isInteger(claims.exp) && claims.exp > now, "token expired");
   requireClaim(Number.isInteger(claims.iat) && claims.iat <= now + 60 && now - claims.iat <= 15 * 60, "token issued outside allowed window");
   requireClaim(claims.nbf === undefined || claims.nbf <= now + 60, "token not yet valid");
