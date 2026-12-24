@@ -38,6 +38,16 @@ async function main() {
   if (!identity || identity.database_name !== "postgres" || identity.database_oid !== expectedOid) {
     throw new Error("Direct read-only connection did not match the protected App Preview database identity.");
   }
+  const roleRows = await db.$queryRaw<Array<{
+    rolsuper: boolean; rolcreatedb: boolean; rolcreaterole: boolean; rolreplication: boolean; rolbypassrls: boolean;
+  }>>`
+    SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls
+    FROM pg_roles WHERE rolname = current_user
+  `;
+  const role = roleRows[0];
+  if (!role || role.rolsuper || role.rolcreatedb || role.rolcreaterole || role.rolreplication || role.rolbypassrls) {
+    throw new Error("Backup connection role is missing or has elevated PostgreSQL privileges.");
+  }
 
   const stream = createAppPreviewExportStream(
     db as unknown as Parameters<typeof createAppPreviewExportStream>[0],
