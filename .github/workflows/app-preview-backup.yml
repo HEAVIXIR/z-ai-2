@@ -134,13 +134,13 @@ jobs:
           sudo install -m 0755 "$RUNNER_TEMP/age/age" /usr/local/bin/age
           sudo install -m 0755 "$RUNNER_TEMP/age/age-keygen" /usr/local/bin/age-keygen
           age_version="$(age --version 2>&1)"
-          printf 'Detected Age version: %s\\n' "$age_version"
-          if ! grep -Eq '(^|[^0-9])1\\.4\\.0([^0-9]|$)' <<< "$age_version"; then
+          echo "Detected Age version: $age_version"
+          if ! grep -Eq '(^|[^0-9])1[.]4[.]0([^0-9]|$)' <<< "$age_version"; then
             echo "Expected Age v1.4.0; refusing to continue." >&2
             exit 1
           fi
           aws_version="$(aws --version 2>&1)"
-          printf 'Detected AWS CLI version: %s\\n' "$aws_version"
+          echo "Detected AWS CLI version: $aws_version"
           [[ "$aws_version" == aws-cli/2.* ]]
 
       - name: PQ Age disposable encryption self-test
