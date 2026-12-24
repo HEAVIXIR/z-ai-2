@@ -7,6 +7,7 @@ on:
       - integration/preview-readiness-workerd-2026-11-15
     paths:
       - .github/workflows/heavix-integration-preview.yml
+      - wrangler.jsonc
 
 permissions:
   contents: read
