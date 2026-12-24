@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.51
+- نسخه: 3.52
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-24)
-- آخرین بازنگری اجرایی: 2026-12-24 (ثبت پذیرش و ادغام PR #767 و اجرای مجدد paired reconciliation در بخش 16.62)
+- آخرین بازنگری اجرایی: 2026-12-24 (ثبت نتیجهٔ Run #13، تطبیق موفق Store، اختلاف App و وضعیت گیت‌های باقی‌مانده در بخش 16.63)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4319,3 +4319,50 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 7. Main/Production تا دریافت مجوز صریح و مستقل مالک، بدون تغییر باقی بمانند.
 
 **مرز عملیات این checkpoint:** تنها تغییر مخزن، ادغام PR تشخیصی #767 در شاخهٔ canonical Integration بود. پس از آن فقط وضعیت GitHub Actions و Reviewها خوانده شد. Run #13 در انتظار Environment approval است؛ هیچ DB، Ledger، Seed، Backup، B2، Secret، Main یا Production تغییری نکرده است.
+
+
+### 16.63 — نتیجهٔ واقعی Run #13 و گزارش اصلاح‌شدهٔ گیت‌ها — 2026-12-24 (version 3.52)
+
+#### 16.63.1 — نتیجهٔ قطعی اجرای paired diagnostics
+- Run #13: `51550770764`، Job `159322057527`، روی Integration commit `049911b8557cc3c5e02c45b244f5a00b1eab16ca` اجرا و در وضعیت **FAILURE** خاتمه یافت؛ علت، اختلاف واقعی App schema با 16 Migration موفق ثبت‌شده در Ledger است، نه شکست TLS/هویت/اتصال یا توقف زودهنگام Workflow.
+- گیت‌های exact Preview identity، TLS و read-only session موفق شدند. مرحلهٔ physical schema diagnostics نیز کامل شد.
+- **Store Preview: PASS** — Schema فیزیکی دقیقاً با 3 Migration موفق Store Ledger مطابقت داشت؛ Prisma diff خروجی `No difference detected` و exit code 0 داد.
+- **App Preview: FAIL / EXPECTED UNRECONCILED DRIFT** — Schema فیزیکی با 16 Migration موفق App Ledger مطابقت ندارد؛ Prisma diff exit code 2 داد. Workflow سپس مقایسهٔ Store را هم اجرا کرد و خلاصهٔ جفتی را چاپ کرد. بنابراین اصلاح PR #767 کار کرد: نتیجهٔ هر دو دامنه اکنون در یک Run قابل مشاهده است.
+- اختلاف App شامل ساختارهایی است که در Migrationهای ثبت‌نشدهٔ اول تا سوم تعریف شده‌اند: جدول `ListingQuotaUsage)، ستون‌های `Listing.featuredSource` و `featuredUntil)، دو index مربوط به quota، ستون‌های `SellIn7DaysApplication.attributeValues` و `listingId` به‌همراه index/FK، و `SubscriptionPlan.monthlyOrdinaryListings`. این اختلاف با ساختار موجود و شواهد quota سازگار است؛ اما تا زمانی که هر Migration به‌صورت مستقل و با postcondition داده‌ای بررسی نشود، هیچ Ledger reconciliation تأیید نمی‌شود.
+- شواهد داده‌ای خوانده‌شده: پلن‌های BASIC=2/0، PRO=2/4، PREMIUM=4/8؛ 9 رکورد quota (5 ordinary و 4 featured)؛ صفر Listing واجد شرایط ماه جاری بدون usage؛ و صفر featured row با `featuredSource=NONE`. این Aggregateها شواهد کمکی‌اند، نه اثبات اجرای تاریخی Migration یا مجوز نوشتن.
+- Migrationهای 4 تا 6 همچنان Pending واقعی‌اند: `SellIn7DaysUploadGrant` و ستون `mediaAssetIds` موجود نیست؛ `HomepageLayoutSettings` موجود نیست؛ `AuctionInvite` و ستون‌ها/شاخص‌های invitation لازم موجود نیستند.
+- Run #13 فقط SELECT/metadata read-only اجرا کرد. هیچ DB schema/data/ledger، Migration، `migrate resolve`، Seed، Backup، B2، Secret، Main یا Production تغییری نکرد.
+
+#### 16.63.2 — وضعیت CI پس از ادغام PR #767
+- Integration push CI Run `51550770761`: هفت Job اصلی SUCCESS شامل verify، phase-tests، Workerd runtime smoke، docker-build-proof، Cloudflare compatibility، tls-proof و audit-transaction.
+- دو Job اختیاری `Legacy archive inventory (read-only)` و `Preview read-only paired migration diagnostics` در همان CI برابر **SKIPPED** بودند؛ PASS نیستند.
+- OpenNext real-route smoke Run `51550770778`: **CANCELLED**؛ به‌هیچ‌وجه PASS محسوب نمی‌شود و باید در مسیر CI/runtime مستقل تعیین تکلیف شود.
+- PR #767 روی Head دقیق با Approval مستقل `dellk00k` و CI هفت‌گانه موفق ادغام شد؛ این تأیید صرفاً PR تشخیصی است، نه پذیرش نهایی Preview یا مجوز Main.
+
+#### 16.63.3 — جدول وضعیت اجرایی به‌روز
+| حوزه / Gate | وضعیت قطعی | مدرک / شرط عبور |
+|---|---|---|
+| PR #767 diagnostics repair | PASS / MERGED | Approval دقیق-head؛ merge commit `049911b8` |
+| Integration push CI | PASS (7 Job اصلی) | Run `51550770761`؛ دو Job اختیاری SKIPPED |
+| OpenNext real-route smoke | BLOCKED / CANCELLED | Run `51550770778`؛ اجرای معتبر و نتیجهٔ SUCCESS لازم |
+| Preview identity + TLS + read-only | PASS | Run #13، مراحل 7 و 8 |
+| Store schema vs ledger | PASS | Run #13، 3 Migration؛ diff exit 0 |
+| App schema vs ledger | FAIL / BLOCKED | Run #13، 16 Migration؛ diff exit 2 |
+| App Migrationهای 1 تا 3 | RECONCILE CANDIDATES ONLY | ساختار و Aggregateهای بخشی حاضر؛ postcondition مستقل و Backup/Restore لازم |
+| App Migrationهای 4 تا 6 | PENDING | Upload Grant، Homepage Settings، Auction Invitations غایب |
+| Backup واقعی + B2 read-back + Restore آفلاین + attestation | BLOCKED | مدرک عملیاتی معتبر و امضای قابل‌راستی‌آزمایی هنوز موجود نیست |
+| Samsung Internet + رسانه/B2 | NOT VERIFIED | آزمون واقعی دستگاه، درخواست رسانه و Observability لازم |
+| PR #340 Integration → Main | OPEN / DRAFT / HOLD | دامنهٔ بزرگ؛ پذیرش Preview، Migration، Backup و Review کامل exact-head لازم |
+| PR #763 | OPEN / HOLD | تأیید دقیق-head و گیت‌های حاکمیتی/مجوز مستقل Main لازم |
+| Main / Production | NO CHANGE | هیچ merge/deploy/migration/secret change انجام نشده |
+
+#### 16.63.4 — مسیر کوتاه‌شدهٔ تکمیل، بدون تکرار کار
+1. از Run #13 دیگر برای اثبات Store استفادهٔ مجدد نکنید؛ Store با 3 Migration در همان Run PASS شده است، مگر اینکه SHA یا دیتابیس مقصد تغییر کند.
+2. برای App، سه Migration اول را جداگانه با فایل SQL، ساختار دقیق، data postcondition و هم‌پوشانی #2/#3 ممیزی کنید؛ آن‌ها فقط نامزد `RECONCILE_ALREADY_PRESENT` هستند و تا پیش‌نیازهای Backup/Restore هیچ `migrate resolve` اجرا نشود.
+3. سه Migration آخر را با precondition و dependency plan آماده کنید؛ هرکدام باید جداگانه، پس از Backup/Restore و مجوز صریح، اجرا شود.
+4. Backup Gate را کامل کنید: B2 ciphertext upload و read-back/checksum، Restore آفلاین PostgreSQL 17، attestation معتبر با کلید خصوصی محلی مالک؛ Flagهای backup/export در وضعیت خاموش بمانند تا مجوز عملیات واقعی جداگانه.
+5. OpenNext cancelled را از مسیر workflow مستقل علت‌یابی کنید و فقط پس از اجرای معتبر SUCCESS ببندید.
+6. Samsung Internet و رسانه/B2 را با URL Preview معتبر و شواهد HTTP/Observability پذیرش کنید.
+7. PR #340 و PR #763 را تا بسته‌شدن گیت‌های فوق و بررسی کامل ریسک تغییرات Main در HOLD نگه دارید. Integration PASS به‌تنهایی مجوز ادغام Main نیست.
+
+**مرز عملیات این checkpoint:** این ثبت فقط مستندات و وضعیت‌های GitHub را به‌روز می‌کند. Run #13 فقط خواندنی بود؛ هیچ عملیات نوشتنی روی دیتابیس، Ledger، B2، Secretها، Main یا Production انجام نشده است.
