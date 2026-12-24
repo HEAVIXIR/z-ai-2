@@ -182,24 +182,55 @@ jobs:
 
             local count=0
             while IFS= read -r migration; do
-              [[ "$migration" =~ ^[0-9]{14}_[a-z0-9_]+$ ]] || { echo "::error::$label ledger contains an invalid migration name."; return 1; }
+              if [[ "$label" == "App" ]]; then
+                [[ "$migration" =~ ^[0-9]{14}_[a-z0-9_]+$ ]] || { echo "::error::App ledger contains an invalid migration name."; return 1; }
+              elif [[ "$label" == "Store" ]]; then
+                [[ "$migration" =~ ^[0-9]{4}_[a-z0-9_]+$ ]] || { echo "::error::Store ledger contains an invalid migration name."; return 1; }
+              else
+                echo "::error::Unknown migration domain."
+                return 1
+              fi
               [[ -d "$migration_root/$migration" ]] || { echo "::error::$label applied migration is missing from Integration source: $migration"; return 1; }
               cp -a "$migration_root/$migration" "$temp_root/migrations/"
               count=$((count + 1))
             done <<< "$applied_names"
 
             echo "### $label schema vs $count successful ledger migrations (read-only target)"
-            env -u PGOPTIONS -u PGSSLMODE bunx prisma migrate diff \
+            local diff_status=0
+            if env -u PGOPTIONS -u PGSSLMODE bunx prisma migrate diff \
               --from-migrations "$temp_root/migrations" \
               --to-url "$readonly_prisma_url_value" \
               --shadow-database-url "$SHADOW_DATABASE_URL" \
-              --exit-code
+              --exit-code; then
+              diff_status=0
+            else
+              diff_status=$?
+            fi
 
             rm -rf "$temp_root"
-            echo "PASS: $label physical schema matches exactly its successful migration ledger ($count migrations)."
+            if [[ "$diff_status" -eq 0 ]]; then
+              echo "PASS: $label physical schema matches exactly its successful migration ledger ($count migrations)."
+            elif [[ "$diff_status" -eq 2 ]]; then
+              echo "::error::$label physical schema differs from its successful migration ledger ($count migrations)."
+            else
+              echo "::error::$label Prisma migration diff failed unexpectedly with exit code $diff_status."
+            fi
+            printf -v "${label^^}_DIFF_STATUS" '%s' "$diff_status"
           }
 
           compare_applied_history App "$DATABASE_URL" prisma/migrations
-          compare_applied_history Store "$STORE_DATABASE_URL" prisma/store/migrations
+          app_diff_status="$APP_DIFF_STATUS"
 
-          echo "Pending App migrations remain separately enumerated in the ledger comparison and physical postcondition report above; they are not treated as unexplained schema drift."
+          compare_applied_history Store "$STORE_DATABASE_URL" prisma/store/migrations
+          store_diff_status="$STORE_DIFF_STATUS"
+
+          echo "### Paired Preview reconciliation summary"
+          echo "App schema diff exit code: $app_diff_status (0=match, 2=difference, other=tool failure)"
+          echo "Store schema diff exit code: $store_diff_status (0=match, 2=difference, other=tool failure)"
+
+          if [[ "$app_diff_status" -ne 0 || "$store_diff_status" -ne 0 ]]; then
+            echo "::error::Paired Preview reconciliation did not pass; review both domain results above."
+            exit 1
+          fi
+
+          echo "PASS: both App and Store physical schemas match their exact successful migration ledgers."

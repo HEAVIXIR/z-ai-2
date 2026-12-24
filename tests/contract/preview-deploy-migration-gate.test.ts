@@ -40,6 +40,15 @@ describe("protected Preview migration deployment gate", () => {
     expect(workflow).toContain('PGOPTIONS="-c default_transaction_read_only=on"');
     expect(workflow).toContain("preview-schema-reconciliation.sql");
     expect(workflow).toContain("--from-migrations");
+    expect(workflow).toContain('[[ "$migration" =~ ^[0-9]{14}_[a-z0-9_]+$ ]]');
+    expect(workflow).toContain('[[ "$migration" =~ ^[0-9]{4}_[a-z0-9_]+$ ]]');
+    expect(workflow).toContain('compare_applied_history App "$DATABASE_URL" prisma/migrations');
+    expect(workflow).toContain('compare_applied_history Store "$STORE_DATABASE_URL" prisma/store/migrations');
+    expect(workflow).toContain('app_diff_status="$APP_DIFF_STATUS"');
+    expect(workflow).toContain('store_diff_status="$STORE_DIFF_STATUS"');
+    expect(workflow).toContain("Paired Preview reconciliation summary");
+    expect(workflow).toContain("both App and Store physical schemas match");
+
     expect(workflow).toContain('--to-url "$readonly_prisma_url_value"');
     expect(workflow).toContain('--shadow-database-url "$SHADOW_DATABASE_URL"');
     expect(workflow).toContain('url.searchParams.set("sslrootcert", "/etc/ssl/certs/ca-certificates.crt");');
