@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.46
-- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-22)
-- آخرین بازنگری اجرایی: 2026-12-22 (ثبت آزمون Responsive، اصلاح گیت Migration/Backup و شواهد رسانه در بخش 16.60)
+- نسخه: 3.51
+- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-24)
+- آخرین بازنگری اجرایی: 2026-12-24 (ثبت پذیرش و ادغام PR #767 و اجرای مجدد paired reconciliation در بخش 16.62)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4262,3 +4262,60 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 6. پس از پذیرش رفتاری کامل Preview، بسته‌شدن اختلاف‌های Migration/Backup و Review exact-head، Acceptance Checkpoint نهایی تهیه و برای مجوز صریح همسان‌سازی Main ارسال شود.
 
 **مرز عملیات این checkpoint:** تمام Queryهای Prisma روی Preview فقط SELECT/metadata read-only بودند. تست‌های Backup/Restore در CI فقط روی PostgreSQL 17 موقت اجرا شدند. تنها Deploy این checkpoint، Cloudflare Workers Builds Preview روی مسیر `wrangler preview` بود؛ Main، Production، دیتابیس‌های واقعی، Migration Ledger واقعی، Seed، Secretها و B2 بدون تغییر باقی ماندند.
+
+
+### 16.62 — پذیرش اصلاح تشخیصی و اجرای مجدد تطبیق دو دیتابیس — 2026-12-24 (version 3.51)
+
+#### 16.62.1 — بازبینی و ادغام PR #767
+- PR #767 با عنوان `fix(ci): complete paired Preview schema reconciliation diagnostics` روی شاخهٔ canonical Integration و Head دقیق `ccb88ecdb90b46c09b7c9822eebea955244ffa65` بررسی شد.
+- بازبینی مستقل `dellk00k` در GitHub با وضعیت رسمی **APPROVED** و متن `ok` در تاریخ 2026-12-24 ثبت شد؛ هیچ review thread حل‌نشده‌ای گزارش نشد.
+- CI روی Head دقیق Run `51547649457` با نتیجهٔ SUCCESS پایان یافت. هفت Job اصلی موفق شدند: verify، phase-tests، tls-proof، audit-transaction، docker-build-proof، Cloudflare compatibility (report-only) و Workerd runtime smoke.
+- در همان Run، دو Job اختیاری `Preview read-only paired migration diagnostics` و `Legacy archive inventory (read-only)` برابر SKIPPED بودند؛ این وضعیت PASS نیست و جایگزین اجرای Workflow محافظت‌شده نمی‌شود.
+- پس از بررسی diff دو فایل Workflow و contract test، PR #767 با روش Squash ادغام شد. Commit ادغام در Integration: `049911b8557cc3c5e02c45b244f5a00b1eab16ca`.
+- تغییر فقط diagnostics و contract assertions است: الگوی نام Migration App چهارده‌رقمی و Store چهاررقمی جدا شد؛ Exit Code اختلاف Schema (2) ثبت می‌شود و مانع اجرای مقایسهٔ دامنهٔ دوم نمی‌شود؛ خلاصهٔ جفتی App/Store چاپ می‌شود و Gate نهایی در صورت اختلاف یا خطای ابزار Fail می‌شود.
+- این ادغام هیچ Preview DB یا Migration Ledger واقعی را تغییر نداد؛ هیچ Migration، `migrate resolve`، Seed، DDL/DML، Backup، Export، Secret read/change، Main merge یا Production deploy انجام نشد.
+
+#### 16.62.2 — اجرای پس از ادغام و وضعیت فعلی
+- پس از Push commit `049911b8557cc3c5e02c45b244f5a00b1eab16ca` روی Integration، Workflow مستقل `HEAVIX Preview Read-only Reconciliation` با Run ID `51550770764` (Run #13) ایجاد شد؛ بنابراین trigger پس از ادغام فعال است.
+- Job یگانه `Read-only App + Store Preview reconciliation` در زمان این ثبت در وضعیت **WAITING** است و هنوز اجرا نشده؛ علت، Environment محافظت‌شدهٔ `heavix-preview-deploy` است. این Job پس از تأیید به Environment secrets دسترسی می‌یابد. هیچ approval از طرف دستیار انجام نشده است.
+- Push CI Run `51550770761` و OpenNext runtime integration proof Run `51550770778` در زمان ثبت در وضعیت QUEUED بودند؛ تا مشاهدهٔ نتیجه، PASS/FAIL اعلام نشوند.
+- نتیجهٔ paired App/Store در این مرحله هنوز **NOT VERIFIED** است. Run #12 `51377895107` همچنان سابقهٔ شکست App schema diff و عدم اجرای Store diff است؛ Run #13 باید هر دو نتیجه را مستقل گزارش کند.
+- تأیید Environment یک مجوز عملیاتی جداگانه است؛ مالک/Reviewer مجاز باید در GitHub، مقصد Environment و دسترسی Job به secrets را آگاهانه تأیید کند. هیچ‌گونه bypass، dispatch مجدد یا تغییر حفاظت انجام نشود.
+
+#### 16.62.3 — Migration و Backup: ممنوعیت تغییر تا تکمیل پیش‌نیازها
+- شش Migration App فاقد ثبت موفق در Ledger همچنان تعیین تکلیف نشده‌اند:
+  1. `20261207130000_sell7_dynamic_attributes_listing_link`
+  2. `20261208190000_monthly_listing_quotas_and_featured_expiry`
+  3. `20261210120000_add_listing_quota_runtime_schema`
+  4. `20261210193000_sell7_b2_upload_grants`
+  5. `20261212120000_add_homepage_layout_settings`
+  6. `20261212130000_add_private_auction_invitations`
+- سه مورد نخست فقط نامزد `RECONCILE_ALREADY_PRESENT` هستند و سه مورد بعدی طبق شواهد قبلی Pending واقعی‌اند؛ نتیجهٔ Run #13 و postcondition مستقل باید این طبقه‌بندی را دوباره تأیید کند. هم‌پوشانی DDL و اثر داده‌ای Migrationهای #2/#3 باید جداگانه بررسی شود.
+- هیچ `migrate resolve`، Migration apply، Seed یا SQL نوشتنی بدون Backup واقعی، B2 ciphertext read-back/checksum، Restore آفلاین PostgreSQL 17، attestation معتبر امضاشده با کلید خصوصی محلی و مجوز جداگانهٔ مالک انجام نشود.
+- Flagهای `HEAVIX_BACKUP_EXECUTION_ENABLED=false` و `HEAVIX_APP_PREVIEW_EXPORT_ENABLED=false` باید حفظ شوند؛ کلید خصوصی Minisign هرگز به GitHub/ChatGPT منتقل نشود.
+
+#### 16.62.4 — گزارش وضعیت و موانع باقیمانده بر مبنای OPS-001
+| حوزه / Gate | وضعیت در 2026-12-24 | مدرک یا مانع عبور |
+|---|---|---|
+| PR #767 diagnostics repair | PASS / MERGED | Approval دقیق-head + هفت Job اصلی CI؛ merge commit `049911b8` |
+| Integration push CI پس از Merge | QUEUED در زمان ثبت | Run `51550770761` باید کامل و بررسی شود |
+| OpenNext runtime proof پس از Merge | QUEUED در زمان ثبت | Run `51550770778` باید کامل و بررسی شود |
+| Paired App + Store Preview reconciliation | WAITING / NOT VERIFIED | Run #13 `51550770764` منتظر Environment approval است |
+| App migration ledger/schema | BLOCKED | شش Migration فاقد Ledger؛ تفکیک و postcondition هرکدام لازم است |
+| Store migration ledger/schema | NOT VERIFIED | Run #12 Store را اجرا نکرد؛ نتیجهٔ Run #13 لازم است |
+| Backup/B2/read-back/restore/attestation | BLOCKED | هنوز مدرک Backup واقعی و Restore آفلاین امضاشده موجود نیست |
+| Samsung Internet + B2 media browser acceptance | NOT VERIFIED | آزمون واقعی دستگاه/مرورگر و مشاهدهٔ درخواست رسانه ثبت نشده است |
+| PR #340 Integration → Main | OPEN / DRAFT / HOLD | Review دقیق-head، پذیرش Preview، Migration/Backup و ارزیابی ریسک دامنهٔ بزرگ تغییرات لازم است |
+| PR #763 | OPEN / UNMERGED / HOLD | تأیید مستقل دقیق-head و Gateهای حاکمیتی لازم؛ ادغام به Main مجوز جداگانه می‌خواهد |
+| Main / Production | NO CHANGE | هیچ merge، deployment، migration یا secret change انجام نشده است |
+
+#### 16.62.5 — ترتیب ادامهٔ اجرایی
+1. Run #13 را بدون تغییر Workflow زیر نظر بگیرید؛ پس از تأیید Environment توسط Reviewer مجاز، لاگ‌ها و خروجی App و Store جداگانه خوانده شوند. اگر دسترسی/تأیید مجاز نیست، Run در Waiting بماند و این Gate BLOCKED گزارش شود.
+2. Runهای `51550770761` و `51550770778` را تا پایان دنبال و تمام Jobها/نتیجهٔ نهایی را ثبت کنید؛ SKIPPED را PASS نخوانید.
+3. بر اساس خروجی واقعی Run #13، برای هر شش Migration App یک جدول precondition، postcondition، data effect، ledger disposition، lock و rollback تهیه کنید؛ تا آن زمان هیچ DB write انجام نشود.
+4. مسیر Backup واقعی را فقط پس از بررسی وجود کلید عمومی attestation و آماده بودن اپراتور برای Restore آفلاین با کلید خصوصی محلی، و پس از مجوز صریح جداگانهٔ مالک اجرا کنید.
+5. آزمون مرورگر Samsung Internet و رسانه/B2 را با URL Preview معتبر و ثبت شواهد شبکه/Observability تکمیل کنید؛ responsive Chromium به‌تنهایی جایگزین این پذیرش نیست.
+6. PR #340 را فقط پس از بسته‌شدن Gateهای Integration/Preview/Migration/Backup و review محتوایی exact-head برای Acceptance Checkpoint آماده کنید. PR #763 و انتقال به Main جدا از پذیرش Integration باقی بماند.
+7. Main/Production تا دریافت مجوز صریح و مستقل مالک، بدون تغییر باقی بمانند.
+
+**مرز عملیات این checkpoint:** تنها تغییر مخزن، ادغام PR تشخیصی #767 در شاخهٔ canonical Integration بود. پس از آن فقط وضعیت GitHub Actions و Reviewها خوانده شد. Run #13 در انتظار Environment approval است؛ هیچ DB، Ledger، Seed، Backup، B2، Secret، Main یا Production تغییری نکرده است.
