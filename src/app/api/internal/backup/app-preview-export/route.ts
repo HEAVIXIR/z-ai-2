@@ -24,7 +24,10 @@ const POLICY_BASE = {
   workflowRef: "HEAVIXIR/z-ai-2/.github/workflows/app-preview-backup.yml@refs/heads/integration/preview-readiness-workerd-2026-11-15",
   workflowName: "HEAVIX App Preview encrypted backup",
   environment: "app-preview-backup",
-  subject: "repo:HEAVIXIR/z-ai-2:environment:app-preview-backup",
+  subject: [
+    "repo:HEAVIXIR/z-ai-2:environment:app-preview-backup",
+    "repo:HEAVIXIR@327597280/z-ai-2@1384356443:environment:app-preview-backup",
+  ],
 } satisfies Omit<GitHubOidcPolicy, "audience">;
 
 function jsonError(status: number, message: string): Response {
