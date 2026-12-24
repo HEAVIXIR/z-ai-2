@@ -2,6 +2,11 @@ name: HEAVIX Integration Preview (GitHub Actions)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - integration/preview-readiness-workerd-2026-11-15
+    paths:
+      - .github/workflows/heavix-integration-preview.yml
 
 permissions:
   contents: read
