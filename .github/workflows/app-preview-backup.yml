@@ -89,6 +89,16 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Require protected App Preview read-only database credential before dependency setup
+        shell: bash
+        env:
+          BACKUP_READONLY_DATABASE_URL: ${{ secrets.HEAVIX_APP_PREVIEW_BACKUP_READONLY_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$BACKUP_READONLY_DATABASE_URL" || {
+            echo "Missing HEAVIX_APP_PREVIEW_BACKUP_READONLY_DATABASE_URL in app-preview-backup environment; refusing export." >&2
+            exit 1
+          }
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.4"
