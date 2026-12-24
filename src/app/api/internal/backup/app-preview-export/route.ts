@@ -116,7 +116,14 @@ export async function POST(request: Request): Promise<Response> {
       ? error.message
       : "OIDC verifier runtime failure";
     console.error("[app-preview-export] OIDC verification rejected:", reason);
-    return jsonError(401, "GitHub Actions identity verification failed.");
+    return Response.json({ error: "GitHub Actions identity verification failed." }, {
+      status: 401,
+      headers: {
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "X-HEAVIX-OIDC-Rejection": reason,
+      },
+    });
   }
 
   let actualIdentity: { database_name: string; database_oid: string; system_identifier: string };
