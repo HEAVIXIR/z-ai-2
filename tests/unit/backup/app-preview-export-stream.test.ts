@@ -121,13 +121,25 @@ describe("App Preview export cancellation and deadline", () => {
     expect(JSON.parse(new TextDecoder().decode(terminal.value)).code).toBe("deadline-exceeded");
   });
   it("reports a sanitized Prisma error code and failing model without exception text", async () => {
+    const transaction: Record<string, unknown> = {
+      $executeRaw: async () => 0,
+    };
+    for (const model of plan.importOrder) {
+      const delegateName = plan.manifest[model].delegate;
+      transaction[delegateName] = {
+        findMany: async () => {
+          if (model === plan.importOrder[0]) {
+            const error = new Error("sensitive SQL and row details must not escape") as Error & { code: string };
+            error.name = "PrismaClientKnownRequestError";
+            error.code = "P2022";
+            throw error;
+          }
+          return [];
+        },
+      };
+    }
     const database = {
-      $transaction: async () => {
-        const error = new Error("sensitive SQL and row details must not escape") as Error & { code: string };
-        error.name = "PrismaClientKnownRequestError";
-        error.code = "P2022";
-        throw error;
-      },
+      $transaction: async (callback: (tx: Record<string, unknown>) => Promise<unknown>) => callback(transaction),
     };
     const body = await new Response(createAppPreviewExportStream(database as never, {
       sourceSha: "a".repeat(40),
