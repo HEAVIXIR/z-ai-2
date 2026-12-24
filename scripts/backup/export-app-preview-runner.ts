@@ -82,7 +82,7 @@ async function main() {
       if (total > 50 * 1024 * 1024) throw new Error("Export exceeded the runner-side byte ceiling.");
       chunks.push(chunk);
       const text = new TextDecoder().decode(chunk);
-      for (const line of text.split("\\n")) {
+      for (const line of text.split("\n")) {
         if (!line) continue;
         const record = JSON.parse(line) as Record<string, unknown>;
         if (!manifest) manifest = record;
@@ -99,14 +99,14 @@ async function main() {
   const bytes = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)));
   await writeFile(outputPath, bytes, { mode: 0o600, flag: "wx" });
   process.stdout.write("PASS: runner-side read-only RepeatableRead export completed; rows=" +
-    String(footer.total_rows) + " bytes=" + String(bytes.byteLength) + "\\n");
+    String(footer.total_rows) + " bytes=" + String(bytes.byteLength) + "\n");
 }
 
 main()
   .catch(async (error) => {
     await rm(process.env.EXPORT_OUTPUT_PATH ?? "", { force: true }).catch(() => undefined);
     const safe = error instanceof Error ? error.message : "unknown failure";
-    process.stderr.write("FAIL CLOSED: " + safe.replace(/[\\r\\n]+/g, " ").slice(0, 240) + "\\n");
+    process.stderr.write("FAIL CLOSED: " + safe.replace(/[\r\n]+/g, " ").slice(0, 240) + "\n");
     process.exitCode = 1;
   })
   .finally(async () => {
