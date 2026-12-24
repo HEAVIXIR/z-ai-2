@@ -370,11 +370,11 @@ jobs:
       AWS_EC2_METADATA_DISABLED: "true"
       B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
       B2_BUCKET: heavix-db-backups
-      OBJECT_KEY_B64: ${{ needs.upload.outputs.object_key_hex }}
-      EXPECTED_SHA256_B64: ${{ needs.upload.outputs.sha256_hex }}
-      EXPECTED_BYTES_B64: ${{ needs.upload.outputs.bytes_hex }}
-      EXPECTED_MANIFEST_SHA256_B64: ${{ needs.upload.outputs.manifest_sha256_hex }}
-      EXPECTED_PROVENANCE_SHA256_B64: ${{ needs.upload.outputs.provenance_sha256_hex }}
+      OBJECT_KEY_HEX: ${{ needs.upload.outputs.object_key_hex }}
+      EXPECTED_SHA256_HEX: ${{ needs.upload.outputs.sha256_hex }}
+      EXPECTED_BYTES_HEX: ${{ needs.upload.outputs.bytes_hex }}
+      EXPECTED_MANIFEST_SHA256_HEX: ${{ needs.upload.outputs.manifest_sha256_hex }}
+      EXPECTED_PROVENANCE_SHA256_HEX: ${{ needs.upload.outputs.provenance_sha256_hex }}
       EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
       EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
       MIGRATION_NAME: ${{ inputs.migration_name }}
