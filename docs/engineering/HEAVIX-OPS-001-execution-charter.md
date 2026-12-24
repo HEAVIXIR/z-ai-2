@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.46
-- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-22)
-- آخرین بازنگری اجرایی: 2026-12-22 (ثبت آزمون Responsive، اصلاح گیت Migration/Backup و شواهد رسانه در بخش 16.60)
+- نسخه: 3.47
+- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-25)
+- آخرین بازنگری اجرایی: 2026-12-25 (ثبت Backup run 51677036223، B2 read-back و گام Restore در بخش 16.61)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4262,3 +4262,40 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 6. پس از پذیرش رفتاری کامل Preview، بسته‌شدن اختلاف‌های Migration/Backup و Review exact-head، Acceptance Checkpoint نهایی تهیه و برای مجوز صریح همسان‌سازی Main ارسال شود.
 
 **مرز عملیات این checkpoint:** تمام Queryهای Prisma روی Preview فقط SELECT/metadata read-only بودند. تست‌های Backup/Restore در CI فقط روی PostgreSQL 17 موقت اجرا شدند. تنها Deploy این checkpoint، Cloudflare Workers Builds Preview روی مسیر `wrangler preview` بود؛ Main، Production، دیتابیس‌های واقعی، Migration Ledger واقعی، Seed، Secretها و B2 بدون تغییر باقی ماندند.
+
+
+### 16.61 — Backup تازهٔ App Preview و تأیید کامل B2 Read-back — 2026-12-25 (version 3.47)
+
+#### 16.61.1 — شناسنامهٔ اجرای قطعی
+- Workflow Run: [51677036223](https://github.com/HEAVIXIR/z-ai-2/actions/runs/51677036223)
+- شاخه: `integration/preview-readiness-workerd-2026-11-15`
+- Source SHA: `e86ba7b766294fd21a2e087d10eaa0103961f68c`؛ اجرای Workflow دقیقاً همین SHA را checkout کرده است.
+- Operation: `RECONCILE_ALREADY_PRESENT`
+- Migration binding: `20261207130000_sell7_dynamic_attributes_listing_link`
+- Export plan: `pre-sell7-b2-grants-v1`
+- Artifact handoff: `app-preview-readback-51677036223`، Artifact ID `17805800269`، اندازه 409 bytes، digest ثبت‌شده: `sha256:c268f168abf1e17e6368beaabf2e8bfee2fdc03deecac14e1201188bf23fdc9f`. Artifact کوتاه‌عمر است و در 2026-12-25T22:20:01Z منقضی می‌شود؛ metadata آن در این سند ثبت شد.
+- اجرای Run در تاریخ 2026-12-24 بین 22:18Z تا 22:20Z ثبت شده است؛ تاریخ اجرای واقعی از timestamp لاگ‌ها اخذ شده، نه زمان ثبت این بازنگری.
+
+#### 16.61.2 — نتایج Jobها و کنترل‌های فنی
+- Job `159743020830` — Validate exact migration-bound backup request: SUCCESS. کنترل exact source SHA، عملیات، Migration pairing، inventory بیست‌ودو پوشه و SQL checksum موفق.
+- Job `159743214695` — Export and upload encrypted App Preview backup: SUCCESS. کنترل پیکربندی محافظت‌شده و هویت Run، نصب Age v1.4.0، PQ encryption self-test، preflight مسیر Export، GitHub OIDC، Export، رمزنگاری، ساخت manifest، تولید Sigstore provenance و Upload هر سه شیء موفق.
+- Job `159743819053` — Verify B2 ciphertext read-back: SUCCESS. Artifact handoff دریافت شد؛ Manifest و Provenance از B2 دریافت شدند؛ ciphertext با HEAD و GET خوانده شد؛ اندازه و SHA-256 ciphertext، manifest و provenance با مقادیر handoff تطبیق یافتند. Bindingهای Run، source SHA، Migration/operation، Export plan، database identity pins و مشخصات Age/PQ نیز با Manifest تطبیق داده شدند.
+- نتیجهٔ Run: هر سه Job SUCCESS؛ این یک Backup عملیاتی تازه با read-back واقعی B2 است، نه صرفاً موفقیت Upload.
+- هیچ credential، مقدار Secret، کلید Age یا کلید خصوصی minisign در این سند ثبت نمی‌شود.
+
+#### 16.61.3 — مرز آنچه اثبات شده و آنچه هنوز باز است
+- اثبات‌شده: Export از App Preview، رمزنگاری Age v1.4.0 با PQ self-test، provenance امضاشدهٔ Sigstore، Upload run-scoped به B2 و دریافت مجدد/تطبیق checksum برای ciphertext، manifest و provenance.
+- اثبات‌نشده: رمزگشایی ciphertext با کلید خصوصی Age مالک، Restore واقعی روی دیتابیس disposable PostgreSQL 17، تطبیق کامل داده و schema پس از Restore، و صدور Restore Attestation امضاشده با minisign.
+- بنابراین این Run به‌تنهایی مجوز اجرای Migration یا نوشتن در Prisma migration ledger نیست. وضعیت گیت Restore همچنان BLOCKED/PENDING تا ارائهٔ Restore واقعی و Attestation معتبر است.
+- عملیات این Run فقط Backup/Export و B2 read-back بود؛ هیچ Migration، `migrate resolve`، Seed، DDL/DML یا تغییر Production/Store انجام نشد.
+
+#### 16.61.4 — مسیر اجرایی بعدی
+1. Artifact metadata و run-scoped object references را تا پیش از انقضای artifact handoff در محیط امن حفظ کن؛ از چاپ یا انتقال Secretها خودداری شود.
+2. از محیط آفلاین مالک، ciphertext و manifest/provenance همین Run دریافت شوند؛ manifest، provenance و source/run binding پیش از رمزگشایی مجدداً اعتبارسنجی شوند.
+3. کلید خصوصی Age فقط در اختیار مالک و در محیط آفلاین استفاده شود؛ plaintext در GitHub Actions، مخزن، چت یا B2 بارگذاری نشود.
+4. Restore فقط روی دیتابیس disposable PostgreSQL 17 مستقل انجام شود؛ پیش و پس از Restore، database OID/system identifier، نسخهٔ PostgreSQL، schema، migration history و شمارش/تطبیق داده‌ها ثبت و بررسی شوند.
+5. Restore Attestation شامل run ID، source SHA، object identity، manifest/ciphertext digests، مقصد disposable identity، نسخهٔ ابزار، نتایج validation و timestamp تهیه شود؛ امضای minisign فقط با کلید خصوصی آفلاین مالک انجام شود.
+6. پس از تأیید مستقل امضای Attestation و عبور از Migration Gate v2، برای هر Migration درخواست/مجوز جداگانه بررسی شود. تا آن زمان هیچ ledger reconciliation یا Migration اجرا نشود.
+7. دو Flag مربوط به Backup/Export فقط در صورت نیاز عملیاتی و با ثبت تغییر، برای پنجرهٔ محدود Preview مدیریت شوند؛ وضعیت پس از عملیات بررسی و به حالت غیرفعال بازگردد. هیچ Flag یا Secret در Production تغییر نکند.
+
+**مرز عملیات بخش 16.61:** GitHub Actions فقط Backup رمز‌شدهٔ App Preview و B2 read-back را اجرا کرد. دیتابیس‌ها، Migration Ledger، Production، Store و کلیدهای خصوصی بدون تغییر/دسترسی باقی ماندند.
