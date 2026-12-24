@@ -113,7 +113,8 @@ function serializeRow(model: string, row: Record<string, unknown>, plan: AppPrev
 function createFindManyOnlyFacade(transaction: ExportTransaction, plan: AppPreviewExportPlan): Record<string, ExportDelegate> {
   const facade: Record<string, ExportDelegate> = Object.create(null) as Record<string, ExportDelegate>;
   for (const model of plan.importOrder) {
-    const spec = plan.manifest[model];
+              activeModel = model;
+              const spec = plan.manifest[model];
     if (spec.primaryKey.length !== 1 || spec.primaryKey[0] !== "id") {
       throw new Error("App export manifest contains a non-id primary key: " + model);
     }
@@ -159,10 +160,32 @@ function waitForAbort<T>(operation: Promise<T>, signal: AbortSignal, deadlineAt:
   });
 }
 
+function classifyAppPreviewExportError(error: unknown): string {
+  if (!(error instanceof Error)) return "unknown-error";
+  const message = error.message;
+  if (message === "App export was cancelled." || message === "App export stream cancelled.") return "cancelled";
+  if (message === "App export deadline exceeded.") return "deadline-exceeded";
+  if (message === "App export exceeded the configured plaintext byte ceiling.") return "plaintext-byte-ceiling";
+  if (message === "App export exceeded the configured total row ceiling.") return "row-ceiling";
+  if (message === "Invalid DateTime in App export.") return "invalid-datetime";
+  if (message === "Invalid Decimal in App export.") return "invalid-decimal";
+  if (message === "Invalid Bytes value in App export.") return "invalid-bytes";
+  if (message.startsWith("App export encountered a missing/non-string id in ")) return "invalid-row-id";
+  if (message.startsWith("Missing Prisma delegate: ")) return "missing-prisma-delegate";
+  if (message.startsWith("Blocked Prisma method on App export facade: ")) return "blocked-prisma-method";
+  const prismaCode = (error as Error & { code?: unknown }).code;
+  if (typeof prismaCode === "string" && /^P[0-9]{4}$/.test(prismaCode)) return "prisma-" + prismaCode.toLowerCase();
+  if (error.name === "PrismaClientInitializationError") return "prisma-initialization";
+  if (error.name === "PrismaClientValidationError") return "prisma-validation";
+  if (error instanceof TypeError) return "runtime-type-error";
+  if (error instanceof RangeError) return "runtime-range-error";
+  return "database-or-serialization-failure";
+}
+
 export function createAppPreviewExportStream(
   database: ExportDatabase,
   run: AppPreviewExportRun,
-  limits: { maxRows?: number; maxBytes?: number; signal?: AbortSignal; maxDurationMs?: number; onError?: (details: { category: string; totalRows: number; totalBytes: number; completedModels: number }) => void } = {},
+  limits: { maxRows?: number; maxBytes?: number; signal?: AbortSignal; maxDurationMs?: number; traceId?: string; onError?: (details: { category: string; totalRows: number; totalBytes: number; completedModels: number; failedModel: string | null }) => void } = {},
 ): ReadableStream<Uint8Array> {
   const plan = getAppPreviewExportPlan(run.migrationName, run.operation);
   if (run.exportPlanId !== plan.planId) throw new Error("App export plan does not match the selected migration stage.");
@@ -197,6 +220,7 @@ export function createAppPreviewExportStream(
         let totalRows = 0;
         let totalBytes = 0;
         const modelCounts: Record<string, number> = {};
+        let activeModel: string | null = null;
         const enqueueRecord = (record: unknown) => {
           assertActive();
           const bytes = encoder.encode(JSON.stringify(record) + "\n");
@@ -266,6 +290,7 @@ export function createAppPreviewExportStream(
                 if (rows.length < PAGE_SIZE) break;
               }
               modelCounts[model] = modelCount;
+              activeModel = null;
             }
           }, {
             isolationLevel: "RepeatableRead",
@@ -284,21 +309,32 @@ export function createAppPreviewExportStream(
           controller.close();
         } catch (error) {
           if (!cancelled) {
-            const message = error instanceof Error ? error.message : "";
-            const category =
-              message === "App export was cancelled." || message === "App export stream cancelled." ? "cancelled" :
-              message === "App export deadline exceeded." ? "deadline-exceeded" :
-              message === "App export exceeded the configured plaintext byte ceiling." ? "plaintext-byte-ceiling" :
-              message === "App export exceeded the configured total row ceiling." ? "row-ceiling" :
-              message === "Invalid DateTime in App export." ? "invalid-datetime" :
-              message === "Invalid Decimal in App export." ? "invalid-decimal" :
-              message === "Invalid Bytes value in App export." ? "invalid-bytes" :
-              message.startsWith("App export encountered a missing/non-string id in ") ? "invalid-row-id" :
-              message.startsWith("Missing Prisma delegate: ") ? "missing-prisma-delegate" :
-              message.startsWith("Blocked Prisma method on App export facade: ") ? "blocked-prisma-method" :
-              "database-or-serialization-failure";
-            limits.onError?.({ category, totalRows, totalBytes, completedModels: Object.keys(modelCounts).length });
-            controller.error(error);
+            const category = classifyAppPreviewExportError(error);
+            const details = {
+              category,
+              totalRows,
+              totalBytes,
+              completedModels: Object.keys(modelCounts).length,
+              failedModel: activeModel,
+            };
+            limits.onError?.(details);
+            // Emit a bounded, non-sensitive terminal record so callers can
+            // distinguish a failed export from a successful stream whose
+            // complete footer is missing. Never include exception text or row data.
+            try {
+              controller.enqueue(encoder.encode(JSON.stringify({
+                type: "error",
+                code: category,
+                trace_id: limits.traceId ?? null,
+                failed_model: activeModel,
+                total_rows: totalRows,
+                total_bytes: totalBytes,
+                completed_models: details.completedModels,
+              }) + "\n"));
+              controller.close();
+            } catch {
+              controller.error(error);
+            }
           }
         } finally {
           limits.signal?.removeEventListener("abort", onExternalAbort);

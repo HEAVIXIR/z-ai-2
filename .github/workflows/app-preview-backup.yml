@@ -238,8 +238,21 @@ jobs:
             '.type == "manifest" and .format == "heavix-app-preview-logical/v1" and .source_sha == $sha and .workflow_run_id == $run and .workflow_run_attempt == $attempt and .database.role == "app-preview" and .database.database_name == "postgres" and .database.database_oid == $oid and .database.system_identifier == $system' \
             <<< "$export_manifest" >/dev/null || { echo "ASSERT_MANIFEST_IDENTITY failed." >&2; exit 1; }
           jq -e --arg migration "$MIGRATION_NAME" --arg operation "$OPERATION" --arg plan "$EXPORT_PLAN_ID" '.migration_name == $migration and .operation == $operation and .export_plan_id == $plan' <<< "$export_manifest" >/dev/null || { echo "ASSERT_MANIFEST_MIGRATION_BINDING failed." >&2; exit 1; }
-          jq -e '.type == "complete" and (.total_rows | type == "number") and (.model_counts | type == "object")' \
-            <<< "$export_footer" >/dev/null || { echo "ASSERT_EXPORT_COMPLETE_FOOTER failed; Worker stream may have ended early." >&2; exit 1; }
+          if jq -e '.type == "error"' <<< "$export_footer" >/dev/null; then
+            stream_error_code="$(jq -r '.code // "unknown"' <<< "$export_footer")"
+            stream_failed_model="$(jq -r '.failed_model // "none"' <<< "$export_footer")"
+            stream_total_rows="$(jq -r '.total_rows // 0' <<< "$export_footer")"
+            stream_completed_models="$(jq -r '.completed_models // 0' <<< "$export_footer")"
+            stream_trace_id="$(jq -r '.trace_id // "missing"' <<< "$export_footer")"
+            echo "HEAVIX_EXPORT_STREAM_ERROR_CODE=$stream_error_code"
+            echo "HEAVIX_EXPORT_STREAM_FAILED_MODEL=$stream_failed_model"
+            echo "HEAVIX_EXPORT_STREAM_TOTAL_ROWS=$stream_total_rows"
+            echo "HEAVIX_EXPORT_STREAM_COMPLETED_MODELS=$stream_completed_models"
+            echo "HEAVIX_EXPORT_STREAM_TRACE_ID=$stream_trace_id"
+            echo "::error::App Preview export stream reported a classified failure; no backup will be encrypted or uploaded."
+            exit 1
+          fi
+          jq -e '.type == "complete" and (.total_rows | type == "number") and (.model_counts | type == "object")' <<< "$export_footer" >/dev/null || { echo "ASSERT_EXPORT_COMPLETE_FOOTER failed; terminal record is neither complete nor a classified error." >&2; exit 1; }
           echo "HEAVIX_EXPORT_BODY_BYTES=$(wc -c < "$work/export.ndjson" | tr -d ' ')"
           echo "HEAVIX_EXPORT_NDJSON_LINES=$(wc -l < "$work/export.ndjson" | tr -d ' ')"
           echo "HEAVIX_EXPORT_TRACE_ID=$trace_id"

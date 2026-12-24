@@ -191,6 +191,7 @@ export async function POST(request: Request): Promise<Response> {
       },
       {
         signal: request.signal,
+        traceId: exportTraceId,
         maxDurationMs: 45_000,
         onError: (details) => {
           // Only fixed categories and aggregate counters are logged; never log

@@ -108,7 +108,8 @@ describe("App Preview export cancellation and deadline", () => {
     await reader.read();
     const pending = reader.read();
     abort.abort();
-    await expect(pending).rejects.toThrow(/cancelled/i);
+    const terminal = await pending;
+    expect(JSON.parse(new TextDecoder().decode(terminal.value)).code).toBe("cancelled");
   });
 
   it("enforces the export deadline while a page query is pending", async () => {
@@ -116,6 +117,35 @@ describe("App Preview export cancellation and deadline", () => {
       maxDurationMs: 5,
     })).body!.getReader();
     await reader.read();
-    await expect(reader.read()).rejects.toThrow(/deadline/i);
+    const terminal = await reader.read();
+    expect(JSON.parse(new TextDecoder().decode(terminal.value)).code).toBe("deadline-exceeded");
   });
+  it("reports a sanitized Prisma error code and failing model without exception text", async () => {
+    const database = {
+      $transaction: async () => {
+        const error = new Error("sensitive SQL and row details must not escape") as Error & { code: string };
+        error.name = "PrismaClientKnownRequestError";
+        error.code = "P2022";
+        throw error;
+      },
+    };
+    const body = await new Response(createAppPreviewExportStream(database as never, {
+      sourceSha: "a".repeat(40),
+      repository: "HEAVIXIR/z-ai-2",
+      workflowRunId: "50640000000",
+      workflowRunAttempt: "1",
+      identity: { databaseName: "postgres", databaseOid: "12345", systemIdentifier: "67890" },
+      migrationName,
+      operation,
+      exportPlanId: plan.planId,
+    }, { traceId: "trace-test" })).text();
+    const records = body.trim().split("\n").map((line) => JSON.parse(line) as Record<string, unknown>);
+    const terminal = records.at(-1)!;
+    expect(terminal.type).toBe("error");
+    expect(terminal.code).toBe("prisma-p2022");
+    expect(terminal.failed_model).toBe(plan.importOrder[0]);
+    expect(terminal.trace_id).toBe("trace-test");
+    expect(body).not.toContain("sensitive SQL");
+  });
+
 });
