@@ -4299,3 +4299,11 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 7. دو Flag مربوط به Backup/Export فقط در صورت نیاز عملیاتی و با ثبت تغییر، برای پنجرهٔ محدود Preview مدیریت شوند؛ وضعیت پس از عملیات بررسی و به حالت غیرفعال بازگردد. هیچ Flag یا Secret در Production تغییر نکند.
 
 **مرز عملیات بخش 16.61:** GitHub Actions فقط Backup رمز‌شدهٔ App Preview و B2 read-back را اجرا کرد. دیتابیس‌ها، Migration Ledger، Production، Store و کلیدهای خصوصی بدون تغییر/دسترسی باقی ماندند.
+
+
+#### 16.61.5 — Exact-SHA و تازگی Backup برای اجرای Gate
+- نکتهٔ کنترلی پس از ثبت این بخش: Commit مستنداتی OPS-001 برابر `3b2e4afc4672ee1abef445cb3f0e65aa0f364542` است و HEAD شاخهٔ Integration را از SHA بکاپ `e86ba7b766294fd21a2e087d10eaa0103961f68c` جلو برده است.
+- Migration Gate v2 عمداً الزام می‌کند `backup_run.head_sha == SOURCE_SHA == GITHUB_SHA`؛ بنابراین Run `51677036223` با وجود موفقیت کامل Backup/Read-back، پس از این commit مستنداتی دیگر برای عبور Gate روی HEAD جدید exact-SHA محسوب نمی‌شود. این Run همچنان مدرک معتبر تاریخی Backup/Read-back است.
+- Gate همچنین تازگی Manifest را حداکثر شش ساعت کنترل می‌کند. برای Gate نهایی باید پس از تثبیت سند، یک Backup تازه روی HEAD نهایی اجرا و Restore آفلاین دقیقاً از همان Run انجام شود؛ هیچ commit دیگری نباید بین Backup و Gate ایجاد شود.
+- اجرای Gate v2 خود Job `migrate-one` را در صورت عبور از گیت‌ها اجرا می‌کند. از آن برای صرفاً «آزمون» استفاده نشود؛ اجرای آن فقط پس از Restore Attestation معتبر و مجوز صریح همان عملیات مجاز است.
+- محدودیت اجرایی فعلی: اتصال GitHub در این نشست امکان `workflow_dispatch` ندارد. Run جدید باید از رابط Actions توسط مالک آغاز شود؛ پس از آن بررسی Jobها و ادامهٔ شواهد از طریق اتصال قابل انجام است. هیچ API یا مسیر جایگزین غیرمجاز برای دورزدن این کنترل استفاده نشود.
