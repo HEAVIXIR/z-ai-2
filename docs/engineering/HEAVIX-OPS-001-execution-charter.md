@@ -4594,3 +4594,19 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - شواهد محلی برای اصلاح: Prisma query روی PostgreSQL 17.10 مقدار `[{"server_version":"17.10"}]` برگرداند؛ پس از patch محلی، Restore کامل backup run `51778221055` روی دیتابیس disposable با `RESTORE_EXIT=0` پایان یافت و Attestation محلی Minisign امضا شد (بخش 16.74). این شواهد، آزمون end-to-end محلی را ثابت می‌کند؛ جایگزین CI روی PR head نیست.
 - گام بعدی: دریافت workflow runs مربوط به exact head `5f1c3b8efaf8ecfd2095a3eff759c5742aabd60e`، بررسی همهٔ required checks و reviewها، رفع هر شکست فقط در همین PR و سپس merge فقط پس از PASS کامل. پس از merge، ثبت SHA و CI دقیق Integration؛ هیچ cherry-pick مستقیم به Main و هیچ deploy انجام نشود.
 - مرز عملیات: فقط یک feature branch، یک فایل و یک PR ایجاد/تغییر داده شد. هیچ migration، DB، Preview، Store، Production، B2، Main یا Worker deploy تغییر نکرد.
+
+
+### 16.76 — شروع ممیزی انتقال Provider عملیاتی ZAI به Workers AI — 2026-12-26 (version 3.63)
+
+- پس از ثبت PR #774، اولویت بعدی طبق §7 و §16.6 و Issue #757 بررسی شد؛ این مرحله فقط inventory خواندنی است و هنوز هیچ Provider، Secret، binding یا تنظیم Worker تغییر نکرده است.
+- فایل canonical wrangler.jsonc روی Integration در هر دو vars و previews.vars مقدار AI_PROVIDER: "zai" و ZAI_MODEL: "glm-4.6-flash" دارد. این تعارض با معماری مصوب Workers AI را تأیید می‌کند.
+- package.json هنوز وابستگی z-ai-web-dev-sdk را دارد.
+- src/lib/ai-provider-router.ts در حال حاضر SDK را import می‌کند، default provider را zai می‌گذارد، ZAI_API_KEY/ZAI_BASE_URL/ZAI_MODEL را می‌خواند و تابع getZAISDK() را برای عملیات غیرچتی ارائه می‌دهد. بنابراین حذف package یا env قبل از انتقال کامل مصرف‌کننده‌ها باعث regression می‌شود و ممنوع است.
+- سرویس‌های src/lib/ai-search.ts، src/lib/ai-listing-builder.ts، src/lib/moderation.ts و src/lib/ai-operational.ts در نسخهٔ فعلی Integration از getAIProvider() در router مرکزی استفاده می‌کنند؛ توضیحات بعضی headerها هنوز نام SDK قدیمی را ذکر می‌کنند و باید بعداً همراه قراردادها اصلاح شوند.
+- src/lib/ai-agents/index.ts برای عملیات image search و image generation از getZAISDK() استفاده می‌کند (از جمله جست‌وجوی لوگو و تولید تصویر دسته‌بندی). این مسیرها با Workers AI text adapter یکسان نیستند و باید جداگانه به retrieval/image-generation adapter مناسب منتقل یا تا تعیین Provider مجاز disable شوند؛ Llama و Moondream نباید به‌عنوان موتور image generation یا web search معرفی شوند.
+- scripts/audit-ai-gateway.mjs وجود دارد و الگوی import مستقیم SDK را بررسی می‌کند؛ پیش از حذف SDK باید coverage این audit و testهای router/consumers با inventory کامل تطبیق داده شود.
+- تصمیم اجرایی بعدی: اول قرارداد provider router و تمام call-siteها/قابلیت‌های غیرچتی inventory شوند؛ سپس یک Workers AI binding adapter مرکزی با timeout، cancellation، bounded retry، error mapping، budget/quota guard، RBAC/audit و حفظ draft پیاده‌سازی شود. بعد تست‌های فارسی listing/search/moderation و رفتار failure اجرا شوند. مسیر image understanding با Moondream و retrieval/image generation مستقل بماند. فقط پس از اثبات نبود consumer، ZAI SDK و vars حذف شوند.
+- هیچ ZAI credential خوانده/چاپ/حذف نشده، هیچ secret rotation یا تغییر Cloudflare انجام نشده و هیچ هزینه یا deploy ایجاد نشده است. Issue اجرایی مرجع: https://github.com/HEAVIXIR/z-ai-2/issues/757 .
+- هم‌زمان PR #774 برای اصلاح Prisma server_version باز است؛ CI run 51848994506 روی exact head 5f1c3b8efaf8ecfd2095a3eff759c5742aabd60e در آخرین بررسی هنوز در حال اجرا بود. دو job گزارش موفق داشتند، پنج job اصلی دیگر هنوز در حال اجرا و دو gate دستی SKIPPED بودند. بنابراین PR هنوز آمادهٔ merge اعلام نمی‌شود.
+
+**مرز عملیات بخش 16.76:** فقط فایل‌ها و تنظیمات Integration خوانده شدند و وضعیت CI PR #774 بررسی شد. هیچ AI runtime config، dependency، secret، Cloudflare resource، دیتابیس، Preview، Production، Main یا Worker deployment تغییر نکرد.
