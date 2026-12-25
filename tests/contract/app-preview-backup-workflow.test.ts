@@ -71,7 +71,10 @@ describe("App-only encrypted Preview backup workflow", () => {
     expect(preflight).toContain("unfinished");
     expect(preflight).toContain("rolled_back");
     expect(exportStep).toContain("scripts/ops/export-app-preview-logical.ts");
-    expect(exportStep).toContain("HEAVIX_APP_PREVIEW_DATABASE_URL");
+    // The normalized URL is exported through GITHUB_ENV by the preceding
+    // step, then inherited by the runner process (not redeclared in this step).
+    expect(runner).toContain('required("HEAVIX_APP_PREVIEW_DATABASE_URL")');
+    expect(workflow).toContain('appendFileSync(process.env.GITHUB_ENV, `HEAVIX_APP_PREVIEW_DATABASE_URL=');
     expect(exportStep).toContain("EXPECTED_DATABASE_OID");
     expect(exportStep).toContain("EXPECTED_SYSTEM_IDENTIFIER");
   });
