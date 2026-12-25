@@ -19,6 +19,7 @@ concurrency:
 jobs:
   download:
     name: Download exact encrypted backup bundle from B2
+    environment: app-preview-backup-readback
     if: github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
     runs-on: ubuntu-latest
     timeout-minutes: 10
