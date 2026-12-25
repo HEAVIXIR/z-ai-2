@@ -179,7 +179,7 @@ jobs:
           // Force certificate and hostname verification even if the stored
           // secret omitted sslmode or contained a weaker mode. Never log it.
           url.searchParams.set("sslmode", "verify-full");
-          appendFileSync(process.env.GITHUB_ENV, `HEAVIX_APP_PREVIEW_DATABASE_URL=${url.toString()}\\n`);
+          appendFileSync(process.env.GITHUB_ENV, `HEAVIX_APP_PREVIEW_DATABASE_URL=${url.toString()}\n`);
           NODE
 
       - name: Preflight direct App Preview connection and exact migration ledger
