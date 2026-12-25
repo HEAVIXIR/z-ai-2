@@ -4542,3 +4542,15 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - تمام عملیات بعدی باید با `-h 127.0.0.1 -p 5432 -U postgres` و مقصد صریح loopback انجام شوند؛ هیچ اتصال به Preview/Store/Production مجاز نیست.
 
 **مرز عملیات بخش 16.71:** فقط SELECT روی سرور PostgreSQL 17.10 محلی انجام شد؛ هنوز هیچ دیتابیس disposable ساخته نشده و Restore آغاز نشده است.
+
+
+
+### 16.72 — بررسی مجوز و نام دیتابیس مقصد Restore — 2026-12-25 (version 3.59)
+
+- اتصال read-only با `postgres` به سرور محلی PostgreSQL 17.10 انجام شد.
+- نتیجه `pg_roles`: کاربر جاری `postgres` دارای `rolcreatedb=true` و `rolsuper=true` است.
+- نتیجه `pg_database`: نام مقصد `heavix_restore_51778221055` در حال حاضر وجود ندارد.
+- این بررسی فقط SELECT بود؛ هنوز دیتابیس ساخته نشده و هیچ schema/migration/import اجرا نشده است.
+- بر اساس مجوز موجود و آزاد بودن نام، گام بعدی ساخت همین دیتابیس disposable محلی با مالک `postgres` و UTF-8 است. این دیتابیس صرفاً مقصد Restore آفلاین است و هیچ ارتباطی با Preview/Production/Store ندارد.
+
+**مرز عملیات بخش 16.72:** فقط مجوز و عدم وجود نام دیتابیس بررسی شد؛ تغییری روی PostgreSQL اعمال نشد.
