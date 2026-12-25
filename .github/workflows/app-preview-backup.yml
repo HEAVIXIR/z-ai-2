@@ -163,10 +163,28 @@ jobs:
           bun install --frozen-lockfile
           bunx prisma generate --schema=prisma/schema.prisma
 
-      - name: Preflight direct App Preview connection and exact migration ledger
+      - name: Normalize direct App Preview URL to verified TLS
         shell: bash
         env:
           HEAVIX_APP_PREVIEW_DATABASE_URL: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$HEAVIX_APP_PREVIEW_DATABASE_URL"
+          node --input-type=module <<'NODE'
+          import { appendFileSync } from "node:fs";
+          const url = new URL(process.env.HEAVIX_APP_PREVIEW_DATABASE_URL);
+          if (!["postgres:", "postgresql:"].includes(url.protocol)) {
+            throw new Error("HEAVIX_APP_PREVIEW_DATABASE_URL must be a direct PostgreSQL URL.");
+          }
+          // Force certificate and hostname verification even if the stored
+          // secret omitted sslmode or contained a weaker mode. Never log it.
+          url.searchParams.set("sslmode", "verify-full");
+          appendFileSync(process.env.GITHUB_ENV, `HEAVIX_APP_PREVIEW_DATABASE_URL=${url.toString()}\\n`);
+          NODE
+
+      - name: Preflight direct App Preview connection and exact migration ledger
+        shell: bash
+        env:
           EXPECTED_DATABASE_NAME: ${{ env.EXPECTED_DATABASE_NAME }}
           EXPECTED_DATABASE_OID: ${{ env.EXPECTED_DATABASE_OID }}
           EXPECTED_SYSTEM_IDENTIFIER: ${{ env.EXPECTED_SYSTEM_IDENTIFIER }}
@@ -176,11 +194,8 @@ jobs:
           test -n "$HEAVIX_APP_PREVIEW_DATABASE_URL"
           node --input-type=module <<'NODE'
           const url = new URL(process.env.HEAVIX_APP_PREVIEW_DATABASE_URL);
-          if (!["postgres:", "postgresql:"].includes(url.protocol)) {
-            throw new Error("HEAVIX_APP_PREVIEW_DATABASE_URL must be a direct PostgreSQL URL.");
-          }
-          if (url.searchParams.get("sslmode") !== "verify-full") {
-            throw new Error("App Preview database URL must enforce sslmode=verify-full.");
+          if (!["postgres:", "postgresql:"].includes(url.protocol) || url.searchParams.get("sslmode") !== "verify-full") {
+            throw new Error("Normalized App Preview URL did not enforce verified TLS.");
           }
           NODE
           [[ "$EXPECTED_DATABASE_OID" =~ ^[0-9]+$ ]]
@@ -214,7 +229,6 @@ jobs:
       - name: Export App Preview logical snapshot on GitHub Runner
         shell: bash
         env:
-          HEAVIX_APP_PREVIEW_DATABASE_URL: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_URL }}
           EXPECTED_DATABASE_NAME: ${{ env.EXPECTED_DATABASE_NAME }}
           EXPECTED_DATABASE_OID: ${{ env.EXPECTED_DATABASE_OID }}
           EXPECTED_SYSTEM_IDENTIFIER: ${{ env.EXPECTED_SYSTEM_IDENTIFIER }}
