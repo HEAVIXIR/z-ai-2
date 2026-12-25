@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.51
+- نسخه: 3.52
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-25)
-- آخرین بازنگری اجرایی: 2026-12-25 (ثبت تأیید رمزنگاری‌شدهٔ Sigstore provenance با Trusted Root پیش‌تولید در بخش 16.64)
+- آخرین بازنگری اجرایی: 2026-12-25 (ثبت آماده‌سازی محیط محلی Restore و موانع باقیمانده در بخش 16.65)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4419,3 +4419,40 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 6. Gate v2 که دارای Job اجرایی `migrate-one` است، برای آزمایش Restore dispatch نشود. هر Migration به مجوز مستقل و صریح نیاز دارد.
 
 **مرز عملیات بخش 16.64:** فقط اعتبارسنجی رمزنگاری‌شدهٔ آفلاین دو Subject با GitHub CLI و Trusted Root پیش‌تولید انجام شد. هیچ Age decryption، PostgreSQL connection/write، Restore، Migration، B2 write، تغییر Secret/Flag، Store یا Production انجام نشده است.
+
+
+### 16.65 — آماده‌سازی محلی Restore و وضعیت ابزارها — 2026-12-25 (version 3.52)
+
+#### 16.65.1 — وضعیت Checkout و وابستگی‌های پروژه
+- مسیر Checkout مالک: `C:\\Users\\ahmadzia\\z-ai-2`.
+- HEAD محلی detached و دقیقاً برابر Source SHA پشتیبان است: `91d83e7dce0f67c1b753c2165cd7e39e27286ff1`. وضعیت `git status --short --branch` فقط `## HEAD (no branch)` را نشان داد؛ working tree پاک است.
+- Bun نسخهٔ `1.4.4` و نصب وابستگی‌ها با `--frozen-lockfile --ignore-scripts` موفق شد؛ 540 package نصب شدند. اسکریپت‌های Prisma به‌صورت انتخابی و پس از بررسی اجرا شدند؛ اسکریپت‌های غیرضروری esbuild و workerd همچنان مسدود ماندند.
+- Prisma و `@prisma/client` نسخهٔ `6.19.3` هستند. Prisma Client با اجرای `prisma generate --schema prisma/schema.prisma` با موفقیت تولید شد؛ خروجی‌ها در `node_modules\\@prisma\\client` و `src\\lib\\generated\\worker-client` قرار گرفتند.
+- `tsx` نسخهٔ `4.23.15` اجرا شد و Runtime آن Node.js `v26.13.1` گزارش شد. فایل `package.json` مقدار `engines` تعریف‌شده‌ای برای Node گزارش نکرد؛ در این مرحله ناسازگاری اثبات‌شده‌ای مشاهده نشد.
+- اجرای trust برای اسکریپت‌های Prisma به‌صورت موقت انجام و تغییرات احتمالی `package.json` و `bun.lock` با Git restore به HEAD برگردانده شد. در پایان، working tree پاک و HEAD روی SHA دقیق باقی ماند.
+- هیچ‌گونه اتصال دیتابیس، migration، seed، DDL یا DML در این مرحله انجام نشده است.
+
+#### 16.65.2 — ابزارهای Windows و Git Bash
+- در PowerShell، مسیرهای اجرایی `age.exe`، `minisign.exe`، `jq.exe` و `gh.exe` پیدا شدند.
+- `python3` در PowerShell به WindowsApps alias اشاره می‌کند؛ Python نصب‌شدهٔ واقعی قبلاً در `C:\\Python314\\python.exe` با نسخهٔ 3.14.6 شناسایی شده است. در اجرای Restore باید PATH به Python واقعی هدایت شود یا مسیر معتبر آن صریحاً استفاده شود؛ WindowsApps alias نباید مبنای اجرا باشد.
+- `psql` در PowerShell و Git Bash از PATH فعلی پیدا نشد؛ با این حال PostgreSQL 17.10 و فایل اجرایی آن قبلاً در `C:\\Program Files\\PostgreSQL\\17\\bin\\psql.exe` تأیید شده‌اند. مسیر bin باید فقط برای همان نشست Git Bash به PATH افزوده شود.
+- Git Bash ابزارهای `realpath`، `stat`، `sha256sum`، `awk` و `grep` را دارد؛ همچنین `age`، `minisign`، `jq` و `gh` از PATH قابل resolve هستند.
+- بنابراین نبودن `psql` در PATH یک مانع تنظیم محیط است، نه نبود PostgreSQL. پیش از Restore باید با اجرای نسخهٔ دقیق `psql.exe`، اتصال صرفاً به دیتابیس disposable loopback و نسخهٔ server 17 تأیید شود.
+
+#### 16.65.3 — کنترل‌های اسکریپت و موانع باز
+- اسکریپت مرجع `scripts/backup/restore-app-preview-offline.sh` از checkout دقیق Source SHA استفاده می‌کند و پیش از رمزگشایی، مقصد loopback، نام دیتابیس با الگوی `heavix_restore_*`، PostgreSQL 17، نسخهٔ Age برابر `v1.4.0`، وجود کلیدها، Trusted Root و ابزارهای لازم را کنترل می‌کند.
+- اسکریپت برای هر دو فایل Manifest و ciphertext فرمان `gh attestation verify` را با Bundle محلی، Trusted Root سفارشی، signer workflow، Source Ref و Source SHA اجرا می‌کند و شناسهٔ عددی Repository را نیز در نتیجه کنترل می‌کند. اجرای موفق قبلی GitHub CLI روی هر دو Subject با Trusted Root پیش‌تولید ثبت شده است؛ اما هنوز اجرای دقیق همین فرمان‌ها و policy داخل اسکریپت به‌عنوان یک مرحلهٔ یکپارچه ثبت نشده است.
+- اسکریپت از `stat -c` و `sha256sum` استفاده می‌کند؛ هر دو در Git Bash موجودند. خروجی موقت plaintext در پوشهٔ کاری موقت با مجوز محدود ایجاد و در پایان پاک‌سازی می‌شود؛ در صورت وجود `shred` تلاش برای حذف امن انجام می‌شود.
+- کلید Age private identity و Minisign secret key هنوز در این نشست از نظر مسیر فایل تأیید نشده‌اند. فقط وجود فایل‌ها و مجوز خواندن آن‌ها باید بررسی شود؛ محتوای کلیدها نباید چاپ، کپی یا در چت ارسال شود.
+- دیتابیس disposable با نام مجاز هنوز ایجاد و آماده نشده است. پیش از Restore باید یک دیتابیس کاملاً تازه با نام `heavix_restore_*` روی PostgreSQL 17 محلی ایجاد شود و migration history مورد انتظار اسکریپت طبق migration inventory دقیق Source SHA آماده باشد؛ هیچ دیتابیس موجود یا Preview/Store/Production نباید مقصد باشد.
+- متغیرهای محافظ Restore باید فقط در همان نشست محلی تنظیم شوند: `HEAVIX_RESTORE_TARGET=disposable-postgresql-17`، `HEAVIX_ALLOW_DISPOSABLE_RESTORE=1`، `DATABASE_URL` محلی، `MIGRATION_NAME=20261207130000_sell7_dynamic_attributes_listing_link` و `OPERATION=RECONCILE_ALREADY_PRESENT`. `HEAVIX_UPLOAD_RESTORE_ATTESTATION` باید unset یا `0` باقی بماند؛ هیچ B2 upload در این مرحله مجاز یا لازم نیست.
+- اجرای Restore تا تکمیل پیش‌نیازهای بالا آغاز نشده است. هیچ Age decryption، اتصال به دیتابیس مقصد، Restore، Migration، B2 write، تغییر Secret/Flag، Store یا Production انجام نشده است.
+
+#### 16.65.4 — اقدام بعدی بدون تکرار ممیزی
+1. در یک نشست Git Bash، فقط PATH را برای PostgreSQL 17 و Python واقعی تنظیم و نسخهٔ `psql`، `python3`، `age`، `minisign`، `jq` و `gh` را یک‌بار کنترل کن.
+2. مسیر فایل‌های Age identity و Minisign secret key را بدون خواندن یا چاپ محتوا، فقط از نظر وجود و اندازهٔ غیرصفر بررسی کن.
+3. یک PostgreSQL 17 database کاملاً تازه با نام `heavix_restore_51778221055` روی loopback بساز؛ قبل از هر Restore، migration history و خالی‌بودن مقصد را مطابق کد دقیق Source SHA کنترل کن.
+4. فرمان‌های provenance دقیق داخل اسکریپت را روی Manifest و ciphertext در حالت verify-only/بدون رمزگشایی اجرا و نتیجه ثبت کن؛ در صورت هر اختلاف policy یا Trusted Root، Restore متوقف بماند.
+5. فقط پس از PASS همهٔ preflightها، اسکریپت آفلاین Restore روی همین دیتابیس disposable اجرا شود. پس از PASS کامل، Restore Attestation محلی با Minisign امضا شود؛ بارگذاری B2 و اجرای Migration Gate همچنان خارج از این مرحله و نیازمند مجوز جداگانه است.
+
+**مرز عملیات بخش 16.65:** فقط نصب وابستگی‌های محلی، تولید Prisma Client، بررسی نسخه‌ها و PATH، خواندن اسکریپت و تأیید وضعیت Git انجام شده است. هیچ دیتابیس یا داده‌ای تغییر نکرده و Restore هنوز اجرا نشده است.
