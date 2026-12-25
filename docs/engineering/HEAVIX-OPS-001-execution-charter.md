@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.50
+- نسخه: 3.51
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-25)
-- آخرین بازنگری اجرایی: 2026-12-25 (ثبت دریافت محلی Bundle، بررسی هویت گواهی و مانع TUF در بخش 16.63)
+- آخرین بازنگری اجرایی: 2026-12-25 (ثبت تأیید رمزنگاری‌شدهٔ Sigstore provenance با Trusted Root پیش‌تولید در بخش 16.64)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4383,3 +4383,39 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 7. پس از ثبت شواهد Restore، برای هر عملیات Migration همچنان تأیید مستقل مالک لازم است.
 
 **مرز عملیات بخش 16.63:** فقط دانلود Artifact، استخراج، تطبیق محلی SHA/اندازه، و خواندن ساختار عمومی Bundle/گواهی انجام شده است. هیچ رمزگشایی Age، Restore، اتصال به دیتابیس مقصد، DDL/DML، migration، B2 write، تغییر Secret/Flag، Store یا Production انجام نشده است.
+
+
+### 16.64 — تأیید رمزنگاری‌شدهٔ Sigstore Provenance برای Backup Run 51778221055 — 2026-12-25 (version 3.51)
+
+#### 16.64.1 — اجرای رسمی اعتبارسنجی محلی
+- فایل Trusted Root مورد استفاده: `trusted_root-preprod.jsonl`، تولیدشده از TUF repository رسمی پیش‌تولید پروژهٔ اصلی `sigstore/root-signing` با bootstrap Root 10 و فرمان `gh attestation trusted-root --tuf-url https://sigstore.github.io/root-signing --tuf-root 10.root.json`. فایل در مسیر محلی مالک قرار دارد؛ SHA-256 ثبت‌شده: `3C2CC7F357DC064EC527FDCD78DA6E9245C21A381E1ABAA0F2B62B186BCAC1A1`.
+- نسخهٔ GitHub CLI حاضر، `gh attestation verify` را با گزینه‌های `--bundle` و `--custom-trusted-root` پشتیبانی می‌کند.
+- Bundle: `backup-provenance.sigstore.json`، media type برابر `application/vnd.dev.sigstore.bundle.v0.3+json` و predicate برابر `https://slsa.dev/provenance/v1`.
+- Bundle دارای یک DSSE signature و دو Subject است:
+  - `app-preview.ndjson.age`: SHA-256 برابر `25ba7a75ea751b4d2ad8341442312949c4f43048f39d6ad01c52d25843af7c37`.
+  - `manifest.json`: SHA-256 برابر `4a690cc15dd1c650220bfb8a91079943d576dfa9844b7f9fca07d999d9d09ec7`.
+- هش محلی ciphertext با Subject امضاشده برابر است. اندازهٔ محلی 3,586,830 bytes و SHA-256 برابر `25ba7a75ea751b4d2ad8341442312949c4f43048f39d6ad01c52d25843af7c37` است.
+- هویت SAN گواهی دقیقاً `https://github.com/HEAVIXIR/z-ai-2/.github/workflows/app-preview-backup.yml@refs/heads/integration/preview-readiness-workerd-2026-11-15` است.
+
+#### 16.64.2 — نتایج تأیید CLI
+- اجرای `gh attestation verify` روی فایل `app-preview.ndjson.age` با `--repo HEAVIXIR/z-ai-2`، Bundle محلی، Trusted Root پیش‌تولید، SAN دقیق Workflow، Predicate SLSA v1 و Source Ref دقیق Integration با پیام `Verification succeeded!` و `GH_EXIT_CODE=0` پایان یافت.
+- اجرای مستقل همان سیاست روی `manifest.json` نیز `Verification succeeded!` و `GH_EXIT_CODE=0` برگرداند.
+- سیاست اعمال‌شده در هر دو اجرا شامل تطبیق Predicate، Source Repository Owner، Source Repository، Source Ref، SAN و OIDC Issuer برابر `https://token.actions.githubusercontent.com` بود.
+- نتیجه: امضای DSSE/Attestation، زنجیرهٔ اعتماد مبتنی بر Trusted Root انتخاب‌شده و هویت Workflow برای هر دو Subject توسط GitHub CLI پذیرفته شد؛ Subject digest فایل‌های محلی نیز در جریان verify بارگذاری و بررسی شد.
+
+#### 16.64.3 — محدودیت اعتماد و مرز اثبات
+- این تأیید رمزنگاری‌شده با Trusted Root استخراج‌شده از TUF mirror رسمی **پیش‌تولید** انجام شد؛ CDN تولیدی `https://tuf-repo-cdn.sigstore.dev/` در شبکه‌های آزموده‌شده همچنان HTTP 403 می‌دهد.
+- بنابراین نتیجه، اثبات موفق تحت Trusted Root پیش‌تولیدِ تأییدشده با TUF است؛ **به‌معنای اثبات byte-for-byte یکسان‌بودن Trusted Root پیش‌تولید و CDN تولیدی نیست** و نباید با عبارت «تأیید با Production Trusted Root» گزارش شود.
+- هر دو Subject در Bundle تحت سیاست یکسان تأیید شده‌اند؛ این نتیجه جایگزین Restore نیست.
+- هنوز اثبات‌نشده: رمزگشایی Age با private identity مالک، Restore روی PostgreSQL 17 disposable، اعتبارسنجی کامل داده/قیود/ایندکس‌ها/sequenceها/migration ledger پس از Restore و امضای Restore Attestation با minisign.
+- هیچ‌یک از کلیدهای خصوصی Age یا Minisign به ChatGPT، GitHub، Repository، CI یا B2 منتقل نشده‌اند.
+
+#### 16.64.4 — گام بعدی و مرز عملیات
+1. پیش از Restore، فایل‌ها و ابزارها از checkout دقیق Source SHA `91d83e7dce0f67c1b753c2165cd7e39e27286ff1` استفاده کنند؛ نه HEAD متغیر شاخه.
+2. مقصد فقط PostgreSQL 17 تازه و disposable روی loopback و دیتابیس با نام مجاز `heavix_restore_*` باشد. اتصال به App Preview، Store یا Production برای Restore ممنوع است.
+3. پیش از هر رمزگشایی، مقصد، PostgreSQL major version، خالی‌بودن جداول، migration ledger و متغیرهای محافظ Restore فقط‌خواندنی بررسی شوند.
+4. Age private identity و minisign private signing key فقط نزد مالک و روی دستگاه آفلاین باقی بمانند؛ محتویات کلیدها هرگز در چت یا لاگ چاپ نشوند.
+5. پس از Restore، فقط در صورت PASS تمام کنترل‌های row count/hash، FK، index، sequence و migration history، Restore Attestation محلی تولید و با Minisign مالک امضا شود.
+6. Gate v2 که دارای Job اجرایی `migrate-one` است، برای آزمایش Restore dispatch نشود. هر Migration به مجوز مستقل و صریح نیاز دارد.
+
+**مرز عملیات بخش 16.64:** فقط اعتبارسنجی رمزنگاری‌شدهٔ آفلاین دو Subject با GitHub CLI و Trusted Root پیش‌تولید انجام شد. هیچ Age decryption، PostgreSQL connection/write، Restore، Migration، B2 write، تغییر Secret/Flag، Store یا Production انجام نشده است.
