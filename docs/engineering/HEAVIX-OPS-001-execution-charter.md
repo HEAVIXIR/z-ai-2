@@ -1,7 +1,7 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.49
+- نسخه: 3.50
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-25)
 - آخرین بازنگری اجرایی: 2026-12-25 (ثبت دریافت محلی Bundle، بررسی هویت گواهی و مانع TUF در بخش 16.63)
 - مخزن: HEAVIXIR/z-ai-2
@@ -4346,7 +4346,7 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 **مرز عملیات بخش 16.62:** فقط GitHub Actions Backup/Export و B2 read-back؛ هیچ Restore، Migration، Ledger write، تغییر Secret/Flag، Store یا Production انجام نشده است.
 
 
-### 16.63 — دریافت محلی Backup، بررسی Bundle و مانع اعتبارسنجی Sigstore TUF — 2026-12-25 (version 3.49)
+### 16.63 — دریافت محلی Backup، بررسی Bundle و مانع اعتبارسنجی Sigstore TUF — 2026-12-25 (version 3.50)
 
 #### 16.63.1 — دریافت و تطبیق Artifact
 - Backup source همچنان Run [51778221055](https://github.com/HEAVIXIR/z-ai-2/actions/runs/51778221055) با Source SHA `91d83e7dce0f67c1b753c2165cd7e39e27286ff1` است.
@@ -4368,7 +4368,7 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 #### 16.63.3 — مانع Trusted Root و نتیجهٔ شبکه
 - `gh attestation trusted-root` در Windows PowerShell 5.1 نتوانست metadata مخزن تولیدی `https://tuf-repo-cdn.sigstore.dev/` را دریافت کند؛ درخواست Root شماره 11 با HTTP 403 و پاسخ Google/CDN مبنی بر نداشتن مجوز برای مسیر `/11.root.json` رد شد.
 - آزمون مستقل `curl -4` نیز HTTP 403 با اندازه پاسخ 307 bytes داد؛ `curl -6` با خطای DNS/resolve و HTTP 000 مواجه شد. آزمایش از شبکهٔ hotspot نیز مشکل 403 را برطرف نکرد.
-- دریافت Root شماره 16 از `https://sigstore.github.io/root-signing/` فقط دسترسی به GitHub Pages testing repository را اثبات می‌کند؛ این منبع صراحتاً جایگزین مخزن تولیدی نیست و برای تأیید Production Trusted Root استفاده نشده است.
+- دریافت Root شماره 16 از `https://sigstore.github.io/root-signing/` دسترسی به انتشار رسمی preproduction پروژهٔ اصلی `sigstore/root-signing` را اثبات می‌کند. README و سند زیرساخت رسمی می‌گویند این یک TUF repository کامل برای آزمون کلاینت‌هاست و پس از موفقیت آزمون‌ها، همان انتشار به CDN تولیدی منتقل می‌شود. این URL، endpoint نهایی Production نیست؛ اما می‌تواند برای آزمون رمزنگاری‌شدهٔ TUF با bootstrap معتبر به‌عنوان mirror پیش‌تولید استفاده شود. نتیجهٔ موفق آن به‌تنهایی اثبات نمی‌کند محتوای CDN تولیدی در همان لحظه byte-for-byte یکسان است.
 - Root تاریخی شماره 10 نیز صرفاً bootstrap/historical metadata است و تا تکمیل زنجیرهٔ TUF از آن به‌عنوان Root نهایی یا Trusted Root مستقل استفاده نمی‌شود.
 - GitHub raw mirror قبلی به دلیل مسیر اشتباه metadata (درخواست `timestamp.json` از ریشه به‌جای مسیر صحیح مخزن) 404 داده است؛ این رخداد، شکست رمزنگاری TUF را اثبات نمی‌کند.
 - نتیجه: Sigstore provenance هنوز از نظر رمزنگاری‌شده **UNVERIFIED / BLOCKED** است. هیچ Trusted Root آزمایشی، منقضی، ناقص یا تأییدنشده جایگزین نشده است.
