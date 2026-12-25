@@ -1,0 +1,107 @@
+name: HEAVIX App Preview backup download (read-only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_run_id:
+        description: "The verified App Preview backup run"
+        required: true
+        type: string
+        default: "51778221055"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heavix-app-preview-backup-download
+  cancel-in-progress: false
+
+jobs:
+  download:
+    name: Download exact encrypted backup bundle from B2
+    if: github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.HEAVIX_APP_PREVIEW_B2_READ_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.HEAVIX_APP_PREVIEW_B2_READ_KEY }}
+      AWS_DEFAULT_REGION: us-east-005
+      AWS_EC2_METADATA_DISABLED: "true"
+      B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
+      B2_BUCKET: heavix-db-backups
+      BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
+    steps:
+      - name: Validate exact approved run and read-only configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = "workflow_dispatch"
+          test "$GITHUB_REF" = "refs/heads/integration/preview-readiness-workerd-2026-11-15"
+          test "$BACKUP_RUN_ID" = "51778221055"
+          test -n "$AWS_ACCESS_KEY_ID"
+          test -n "$AWS_SECRET_ACCESS_KEY"
+          echo "PASS: exact backup run selected; this workflow has no database or B2 write operations."
+
+      - name: Install AWS CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y awscli jq
+
+      - name: Download and verify ciphertext, manifest and provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/heavix-app-preview-download"
+          mkdir -m 700 "$work"
+          prefix="heavix-migration-backups/app-preview/runs/$BACKUP_RUN_ID"
+          aws --endpoint-url "$B2_ENDPOINT" s3api get-object \
+            --bucket "$B2_BUCKET" --key "$prefix/manifest.json" "$work/manifest.json" >/dev/null
+          aws --endpoint-url "$B2_ENDPOINT" s3api get-object \
+            --bucket "$B2_BUCKET" --key "$prefix/app-preview.ndjson.age" "$work/app-preview.ndjson.age" >/dev/null
+          aws --endpoint-url "$B2_ENDPOINT" s3api get-object \
+            --bucket "$B2_BUCKET" --key "$prefix/backup-provenance.sigstore.json" "$work/backup-provenance.sigstore.json" >/dev/null
+
+          jq -e --arg run "$BACKUP_RUN_ID" --arg key "$prefix/app-preview.ndjson.age" '
+            .schema_version == 1 and
+            .backup_run_id == $run and
+            .workflow_run_id == $run and
+            .workflow_run_attempt == "1" and
+            .database.role == "app-preview" and
+            .backup.provider == "backblaze-b2" and
+            .backup.encrypted == true and
+            .backup.encryption == "age" and
+            .backup.age_version == "v1.4.0" and
+            .backup.post_quantum == true and
+            .backup.object_key == $key and
+            (.backup.sha256 | test("^[a-f0-9]{64}$")) and
+            (.backup.bytes | type == "number" and . > 0)
+          ' "$work/manifest.json" >/dev/null
+
+          expected_sha="$(jq -er '.backup.sha256' "$work/manifest.json")"
+          expected_bytes="$(jq -er '.backup.bytes' "$work/manifest.json")"
+          actual_sha="$(sha256sum "$work/app-preview.ndjson.age" | awk '{print $1}')"
+          actual_bytes="$(stat -c '%s' "$work/app-preview.ndjson.age")"
+          test "$actual_sha" = "$expected_sha"
+          test "$actual_bytes" = "$expected_bytes"
+          test -s "$work/backup-provenance.sigstore.json"
+          jq -e 'type == "object"' "$work/backup-provenance.sigstore.json" >/dev/null
+
+          echo "PASS: downloaded ciphertext matches manifest SHA-256 and byte count."
+          echo "PASS: manifest identifies the exact approved App Preview run and Age v1.4.0 PQ encryption."
+          echo "PASS: Sigstore provenance bundle downloaded (cryptographic provenance verification remains a separate restore step)."
+
+      - name: Publish verified bundle as downloadable GitHub artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: heavix-app-preview-backup-51778221055
+          path: |
+            ${{ runner.temp }}/heavix-app-preview-download/app-preview.ndjson.age
+            ${{ runner.temp }}/heavix-app-preview-download/manifest.json
+            ${{ runner.temp }}/heavix-app-preview-download/backup-provenance.sigstore.json
+          if-no-files-found: error
+          retention-days: 7
