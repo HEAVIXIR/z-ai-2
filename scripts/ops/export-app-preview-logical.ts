@@ -1,4 +1,4 @@
-import { open, rm } from "node:fs/promises";
+import { open, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { PrismaClient } from "@prisma/client";
 import {
@@ -47,15 +47,6 @@ function required(name: string): string {
   return value;
 }
 
-function safeInteger(name: string, value: string): number {
-  if (!/^\d+$/.test(value)) throw new Error("Invalid numeric workflow input: " + name);
-  const number = Number(value);
-  if (!Number.isSafeInteger(number) || number < 1) {
-    throw new Error("Invalid numeric workflow input: " + name);
-  }
-  return number;
-}
-
 async function main(): Promise<void> {
   const databaseUrl = required("HEAVIX_APP_PREVIEW_DATABASE_URL");
   const expectedDatabaseName = required("EXPECTED_DATABASE_NAME");
@@ -84,7 +75,6 @@ async function main(): Promise<void> {
 
   const client = new PrismaClient({
     datasources: { db: { url: databaseUrl } },
-    log: ["error"],
   });
   let output: Awaited<ReturnType<typeof open>> | undefined;
   let exportStarted = false;
@@ -275,11 +265,9 @@ async function main(): Promise<void> {
       try { await output.close(); } catch { /* best-effort close before secure cleanup */ }
       output = undefined;
     }
-    if (exportStarted) {
-      try { await rm(outputPath, { force: true }); } catch { /* runner temp is removed by the job cleanup step */ }
-    }
-    const message = error instanceof Error ? error.message : "unknown failure";
-    console.error("FAIL CLOSED: App Preview logical export failed: " + message);
+    try { await rm(outputPath, { force: true }); } catch { /* runner temp is removed by the job cleanup step */ }
+    const category = error instanceof Error ? error.name : "UnknownError";
+    console.error("FAIL CLOSED: App Preview logical export failed (" + category + "); sensitive diagnostics withheld.");
     throw new Error("App Preview logical export failed; sensitive database diagnostics were withheld.");
   } finally {
     await client.$disconnect();
@@ -288,8 +276,8 @@ async function main(): Promise<void> {
 
 async function outputPathPreflight(filePath: string): Promise<void> {
   const parent = path.dirname(filePath);
-  const stat = await import("node:fs/promises").then((fs) => fs.stat(parent));
-  if (!stat.isDirectory()) throw new Error("Export output directory is unavailable.");
+  const directoryStat = await stat(parent);
+  if (!directoryStat.isDirectory()) throw new Error("Export output directory is unavailable.");
 }
 
 main().catch(() => {
