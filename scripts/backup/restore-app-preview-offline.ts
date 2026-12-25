@@ -226,8 +226,8 @@ async function main(): Promise<void> {
   assert.equal(process.env.HEAVIX_EXPORT_PLAN_ID, parsed.plan.planId);
   const client = new PrismaClient({ datasources: { db: { url: targetUrl } } });
   try {
-    const version = await client.$queryRawUnsafe<Array<{ version: string }>>("SHOW server_version");
-    assert.match(version[0]?.version ?? "", /^17\./, "Restore target must be PostgreSQL 17.");
+    const version = await client.$queryRawUnsafe<Array<{ server_version: string }>>("SHOW server_version");
+    assert.match(version[0]?.server_version ?? "", /^17\./, "Restore target must be PostgreSQL 17.");
     for (const model of parsed.plan.importOrder) assert.equal(await (client as any)[parsed.plan.manifest[model].delegate].count(), 0, model + " target table must be empty.");
     const ledger = await client.$queryRawUnsafe<Array<{ count: number }>>('SELECT COUNT(*)::int AS count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL');
     assert.ok(ledger[0]?.count > 0, "Pinned migration history must be applied.");
@@ -243,7 +243,7 @@ async function main(): Promise<void> {
       source_pre_migration_history: parsed.sourcePreHistory,
       restore: {
         target: "disposable-postgresql-17", target_is_disposable: true,
-        database_name: new URL(targetUrl).pathname.replace(/^\/+/, ""), server_version: version[0].version,
+        database_name: new URL(targetUrl).pathname.replace(/^\/+/, ""), server_version: version[0].server_version,
         total_rows: result.total, model_counts: result.counts, model_sha256: result.hashes,
         foreign_key_constraints: result.fkCount, invalid_indexes: result.invalidIndexes,
         sequence_count: sequenceCount, applied_migrations: result.migrations,
