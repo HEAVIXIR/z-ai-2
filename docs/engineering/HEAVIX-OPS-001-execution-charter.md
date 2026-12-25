@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.48
+- نسخه: 3.49
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-25)
-- آخرین بازنگری اجرایی: 2026-12-25 (ثبت Backup run 51778221055، B2 read-back و گام Restore در بخش 16.62)
+- آخرین بازنگری اجرایی: 2026-12-25 (ثبت دریافت محلی Bundle، بررسی هویت گواهی و مانع TUF در بخش 16.63)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4344,3 +4344,42 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 **محدودیت اجرایی ثبت‌شده:** Restore و امضای آفلاین به Age private identity و minisign private key تحت کنترل مالک نیاز دارد؛ این نشست به آن‌ها دسترسی ندارد و نباید داشته باشد. بنابراین بخش آفلاین را نمی‌توان به‌جای مالک انجام داد. تا ارائهٔ Attestation معتبر، وضعیت Restore برابر BLOCKED/PENDING و Migration Gate بسته باقی می‌ماند.
 
 **مرز عملیات بخش 16.62:** فقط GitHub Actions Backup/Export و B2 read-back؛ هیچ Restore، Migration، Ledger write، تغییر Secret/Flag، Store یا Production انجام نشده است.
+
+
+### 16.63 — دریافت محلی Backup، بررسی Bundle و مانع اعتبارسنجی Sigstore TUF — 2026-12-25 (version 3.49)
+
+#### 16.63.1 — دریافت و تطبیق Artifact
+- Backup source همچنان Run [51778221055](https://github.com/HEAVIXIR/z-ai-2/actions/runs/51778221055) با Source SHA `91d83e7dce0f67c1b753c2165cd7e39e27286ff1` است.
+- Workflow دانلود read-only: [51816335976](https://github.com/HEAVIXIR/z-ai-2/actions/runs/51816335976)، Job `160192805958`، وضعیت SUCCESS؛ ورودی Run ID دقیقاً `51778221055` بود.
+- Artifact: `heavix-app-preview-backup-51778221055`، Artifact ID `17860252613`، حجم 3,597,982 bytes؛ انقضای اعلام‌شده 2027-01-01T16:43:38Z.
+- ZIP در محیط Windows مالک در مسیر `C:\Users\ahmadzia\heavix-backup\heavix-app-preview-backup-51778221055.zip` دریافت و با موفقیت استخراج شد. سه فایل مورد انتظار حاضرند: `app-preview.ndjson.age` (3,586,830 bytes)، `manifest.json` (8,880 bytes)، `backup-provenance.sigstore.json` (12,073 bytes).
+- SHA-256 محلی ciphertext برابر `25ba7a75ea751b4d2ad8341442312949c4f43048f39d6ad01c52d25843af7c37` و اندازه 3,586,830 bytes است؛ هر دو دقیقاً با Manifest تطبیق دارند. این نتیجه با B2 read-back ثبت‌شده در بخش 16.62 سازگار است.
+- Workflow دانلود تأیید کرد ciphertext/Manifest مطابق‌اند و provenance bundle دریافت شده است؛ خود لاگ تصریح می‌کند اعتبارسنجی رمزنگاری‌شدهٔ provenance مرحله‌ای جداگانه است.
+
+#### 16.63.2 — بررسی ساختاری و هویتی Sigstore Bundle
+- Bundle media type برابر `application/vnd.dev.sigstore.bundle.v0.3+json` است.
+- `verificationMaterial` شامل گواهی X.509، یک Rekor tlog entry با inclusion proof/checkpoint و timestamp verification data خالی است.
+- گواهی از `sigstore-intermediate` صادر شده است. Subject Alternative Name دقیقاً Workflow `.github/workflows/app-preview-backup.yml` در شاخهٔ `integration/preview-readiness-workerd-2026-11-15` را نشان می‌دهد.
+- Extensionهای GitHub OIDC/Actions در گواهی، از جمله issuer برابر `https://token.actions.githubusercontent.com`، رویداد `workflow_dispatch`، repository `HEAVIXIR/z-ai-2`، Source SHA `91d83e7dce0f67c1b753c2165cd7e39e27286ff1`، Run ID `51778221055`، attempt `1` و workflow identity را نمایش می‌دهند. مقادیر عمومی هویت با Manifest و Run ثبت‌شده سازگارند.
+- Authority Key Identifier گواهی: `dfd3e9cf56241196f9a8d8e92855a2c62e18643f`. زمان اعتبار گواهی کوتاه‌مدت و در محدودهٔ اجرای Backup است.
+- این موارد **بررسی ساختاری/هویتی** هستند؛ به‌تنهایی امضای گواهی، Rekor inclusion proof، checkpoint یا زنجیرهٔ اعتماد TUF را رمزنگاری‌شده اعتبارسنجی نمی‌کنند.
+- Bundle حاوی `tlogEntries[0].logIndex` و `inclusionProof.logIndex` با مقادیر متفاوت است. تا بررسی با نسخه/قواعد دقیق Bundle و Rekor، هیچ‌یک به‌عنوان جعل یا خطا طبقه‌بندی نمی‌شود؛ ابزار رسمی باید معنای این دو فیلد را بررسی کند.
+
+#### 16.63.3 — مانع Trusted Root و نتیجهٔ شبکه
+- `gh attestation trusted-root` در Windows PowerShell 5.1 نتوانست metadata مخزن تولیدی `https://tuf-repo-cdn.sigstore.dev/` را دریافت کند؛ درخواست Root شماره 11 با HTTP 403 و پاسخ Google/CDN مبنی بر نداشتن مجوز برای مسیر `/11.root.json` رد شد.
+- آزمون مستقل `curl -4` نیز HTTP 403 با اندازه پاسخ 307 bytes داد؛ `curl -6` با خطای DNS/resolve و HTTP 000 مواجه شد. آزمایش از شبکهٔ hotspot نیز مشکل 403 را برطرف نکرد.
+- دریافت Root شماره 16 از `https://sigstore.github.io/root-signing/` فقط دسترسی به GitHub Pages testing repository را اثبات می‌کند؛ این منبع صراحتاً جایگزین مخزن تولیدی نیست و برای تأیید Production Trusted Root استفاده نشده است.
+- Root تاریخی شماره 10 نیز صرفاً bootstrap/historical metadata است و تا تکمیل زنجیرهٔ TUF از آن به‌عنوان Root نهایی یا Trusted Root مستقل استفاده نمی‌شود.
+- GitHub raw mirror قبلی به دلیل مسیر اشتباه metadata (درخواست `timestamp.json` از ریشه به‌جای مسیر صحیح مخزن) 404 داده است؛ این رخداد، شکست رمزنگاری TUF را اثبات نمی‌کند.
+- نتیجه: Sigstore provenance هنوز از نظر رمزنگاری‌شده **UNVERIFIED / BLOCKED** است. هیچ Trusted Root آزمایشی، منقضی، ناقص یا تأییدنشده جایگزین نشده است.
+
+#### 16.63.4 — گام‌های اجرایی با اولویت
+1. از metadata و مستندات رسمی Sigstore، layout دقیق TUF production و روش bootstrap/rotation را مشخص کن؛ Root bootstrap را فقط از مسیر رسمی و با زنجیرهٔ امضای قابل‌اعتبارسنجی به‌کار ببر.
+2. علت HTTP 403 را بدون خاموش‌کردن TLS، bypass امضا یا استفاده از testing repository بررسی کن. اگر CDN از شبکهٔ مالک قابل دسترسی نیست، فقط یک مسیر رسمی و مستقل برای دریافت metadata پیدا شود و همان metadata با TUF client معتبر و زنجیرهٔ کامل امضا/نسخه/انقضا بررسی شود.
+3. از GitHub CLI یا ابزار رسمی Sigstore نسخهٔ سازگار با Bundle v0.3 برای اعتبارسنجی گواهی، workflow identity، DSSE signature، Rekor SET/inclusion proof و checkpoint استفاده کن؛ صرفاً decode کردن certificate کافی نیست.
+4. پس از تأیید provenance، اسکریپت آفلاین Restore از checkout دقیق Source SHA همین Run اجرا شود. مقصد فقط PostgreSQL 17 disposable روی loopback و دیتابیس با پیشوند `heavix_restore_` باشد.
+5. Age private identity و minisign private signing key فقط نزد مالک و روی دستگاه او باقی بمانند؛ هیچ‌کدام در چت/Repository/CI/B2 قرار نگیرند. رمزگشایی plaintext فقط روی همان مقصد disposable انجام شود.
+6. در صورت PASS کامل Restore، Attestation با minisign محلی امضا شود؛ سپس Gate صرفاً read-only برای بررسی مدرک اجرا شود. Migration gate v2 به‌دلیل داشتن Job `migrate-one` ابزار آزمون Restore نیست و تا مجوز جداگانهٔ عملیات Migration نباید dispatch شود.
+7. پس از ثبت شواهد Restore، برای هر عملیات Migration همچنان تأیید مستقل مالک لازم است.
+
+**مرز عملیات بخش 16.63:** فقط دانلود Artifact، استخراج، تطبیق محلی SHA/اندازه، و خواندن ساختار عمومی Bundle/گواهی انجام شده است. هیچ رمزگشایی Age، Restore، اتصال به دیتابیس مقصد، DDL/DML، migration، B2 write، تغییر Secret/Flag، Store یا Production انجام نشده است.
