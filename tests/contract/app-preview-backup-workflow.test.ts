@@ -10,6 +10,10 @@ const runner = readFileSync(
   path.join(process.cwd(), "scripts/ops/export-app-preview-logical.ts"),
   "utf8",
 );
+const exporter = readFileSync(
+  path.join(process.cwd(), "src/lib/backup/app-preview-export-stream.ts"),
+  "utf8",
+);
 
 describe("App-only encrypted Preview backup workflow", () => {
   it("is bound to the exact Integration ref, dispatch event and protected environments", () => {
@@ -103,12 +107,12 @@ describe("App-only encrypted Preview backup workflow", () => {
   });
 
   it("validates the complete logical stream before allowing encryption", () => {
-    expect(runner).toContain("isolationLevel");
+    expect(exporter).toContain('isolationLevel: "RepeatableRead"');
     expect(runner).toContain("maxDurationMs: 60_000");
     expect(runner).toContain("exact pre-migration history");
     expect(runner).toContain("plaintext_bytes_before_footer");
     expect(runner).toContain("model_counts");
-    expect(runner).toContain("Sensitive database diagnostics were withheld.");
+    expect(runner).toContain("sensitive database diagnostics were withheld.");
     expect(runner).toContain('open(outputPath, "wx", 0o600)');
   });
 });
