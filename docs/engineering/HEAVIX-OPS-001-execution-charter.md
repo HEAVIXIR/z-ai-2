@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.54
-- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-25)
-- آخرین بازنگری اجرایی: 2026-12-25 (ثبت شناسایی قالب کلیدهای Age و Minisign در بخش 16.67)
+- نسخه: 3.61
+- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-26)
+- آخرین بازنگری اجرایی: 2026-12-26 (تکمیل Restore آفلاین App Preview و ثبت Attestation امضاشده در بخش 16.74)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4567,3 +4567,19 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - هیچ migration یا داده‌ای هنوز اعمال/وارد نشده است.
 
 **مرز عملیات بخش 16.73:** فقط SELECT روی دیتابیس محلی تازه‌ساخته‌شده؛ Preview، Production و Store دست‌نخورده‌اند.
+
+
+
+### 16.74 — تکمیل Restore آفلاین App Preview و Attestation امضاشده — 2026-12-26 (version 3.61)
+
+- Backup مورد استفاده همان run دقیق `51778221055` است؛ Source SHA برابر `91d83e7dce0f67c1b753c2165cd7e39e27286ff1` و artifact محلی از قبل با manifest و provenance همان run تطبیق داده شده بود. عملیات Restore در checkout دقیق همین Source SHA و به‌صورت detached HEAD انجام شد؛ شاخهٔ Integration یا Main برای اجرای Restore جابه‌جا نشد.
+- مقصد فقط دیتابیس disposable محلی `heavix_restore_51778221055` روی `127.0.0.1:5432` بود. سرور PostgreSQL نسخهٔ `17.10` و `server_version_num=170010` گزارش کرد. هیچ اتصال یا تغییری روی Preview، Production یا Store انجام نشد.
+- اجرای اولیه پس از اعمال 19 migration متوقف شد، زیرا کد Restore نام ستون خروجی `SHOW server_version` را اشتباه `version` فرض کرده بود. Prisma مقدار واقعی را به‌صورت `{"server_version":"17.10"}` برمی‌گرداند. اصلاح محلی در `scripts/backup/restore-app-preview-offline.ts` نوع خروجی و هر دو ارجاع را به `server_version` تغییر داد. این patch فقط برای اجرای محلی Restore اعمال شد؛ در این مرحله commit، push یا deploy نشده است.
+- پیش از ادامه، بررسی read-only وضعیت مقصد نشان داد 130 جدول عمومی وجود دارد، 19 migration موفق ثبت شده‌اند و تمام جدول‌های داده‌ای (به‌جز ledger مهاجرت) خالی‌اند. بنابراین اجرای مجدد اسکریپت از مرحلهٔ migration deploy عبور کرد و Prisma اعلام کرد هیچ migration معوقی وجود ندارد.
+- اجرای نهایی `run-restore.sh` با `RESTORE_EXIT=0` پایان یافت. لاگ صریحاً اعلام کرد: `PASS: independent offline restore verified; signed attestation written locally.` و سپس `PASS: offline restore and signed attestation complete.`
+- مطابق manifest بکاپ، export شامل 121 مدل و 11,002 ردیف بود. اسکریپت مسیر validation مستقل را با موفقیت به پایان رساند؛ این مسیر شامل بررسی محتوا/هش مدل‌ها، روابط خارجی، وضعیت indexها، sequenceها و migration ledger است. Attestation محلی ایجاد و با Minisign امضا شد. هیچ secret، private key یا رمز عبوری در این سند ثبت نمی‌شود.
+- provenance بکاپ و ciphertext قبلاً با GitHub CLI و trusted root رسمی Sigstore preproduction mirror تأیید شده بودند. این موفقیت، اعتبار زنجیرهٔ preproduction را برای این بررسی نشان می‌دهد و به‌هیچ‌وجه ادعای یکسان‌بودن آن با production TUF CDN نیست.
+- هیچ restore-attestation به B2 بارگذاری نشد؛ `HEAVIX_UPLOAD_RESTORE_ATTESTATION=0` باقی ماند. هیچ Migration Gate، migration روی دیتابیس اشتراکی، Worker deploy، Production deploy یا تغییر در Main اجرا نشد.
+- وضعیت هدف Restore آفلاین: **PASS / COMPLETE**. وضعیت انتشار patch تشخیص نسخه به شاخهٔ canonical: **NOT YET PORTED**؛ patch محلی باید در یک تغییر مستقل و تست‌شده به شاخهٔ Integration منتقل شود، بدون انتقال تغییرات ناخواستهٔ checkout محلی. هرگونه Migration Gate یا تغییر محیط اشتراکی همچنان نیازمند بررسی و مجوز جداگانه است.
+
+**مرز عملیات بخش 16.74:** Restore رمزگشایی‌شده و import داده‌ها فقط روی PostgreSQL 17.10 محلی disposable انجام شد؛ 19 migration مورد انتظار از قبل روی همان مقصد اعمال شده بودند؛ validation مستقل PASS شد و Attestation محلی Minisign امضا شد. Preview، Production، Store، B2 و Main تغییر نکردند.
