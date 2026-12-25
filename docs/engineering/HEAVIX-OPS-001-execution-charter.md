@@ -4610,3 +4610,14 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - هم‌زمان PR #774 برای اصلاح Prisma server_version باز است؛ CI run 51848994506 روی exact head 5f1c3b8efaf8ecfd2095a3eff759c5742aabd60e در آخرین بررسی هنوز در حال اجرا بود. دو job گزارش موفق داشتند، پنج job اصلی دیگر هنوز در حال اجرا و دو gate دستی SKIPPED بودند. بنابراین PR هنوز آمادهٔ merge اعلام نمی‌شود.
 
 **مرز عملیات بخش 16.76:** فقط فایل‌ها و تنظیمات Integration خوانده شدند و وضعیت CI PR #774 بررسی شد. هیچ AI runtime config، dependency، secret، Cloudflare resource، دیتابیس، Preview، Production، Main یا Worker deployment تغییر نکرد.
+
+
+### 16.77 — تکمیل CI و Merge اصلاح Restore به Integration — 2026-12-26 (version 3.64)
+
+- پس از پایان Workflow run شمارهٔ 51848994506 روی exact PR head برابر 5f1c3b8efaf8ecfd2095a3eff759c5742aabd60e، وضعیت نهایی jobها مستقلاً از GitHub خوانده شد: tls-proof، Workerd runtime smoke، docker-build-proof، verify، audit-transaction، phase-tests و Cloudflare compatibility همگی COMPLETED/SUCCESS شدند. دو job مربوط به Preview read-only paired migration diagnostics و Legacy archive inventory به‌صورت SKIPPED باقی ماندند؛ این دو gate را PASS تلقی نمی‌کنیم و اجرای آن‌ها در این PR برای تغییر تک‌فایلی Restore ضروری نبود.
+- وضعیت PR #774 قبل از merge: OPEN، APPROVED، mergeable=true، یک فایل، 3 additions و 3 deletions. Review ثبت‌شده APPROVED بود.
+- با CI موفق و approval موجود، PR #774 با روش squash و expected head SHA ثابت 5f1c3b8efaf8ecfd2095a3eff759c5742aabd60e ادغام شد. GitHub پاسخ merged=true داد؛ merge commit برابر 21cecbfa0efd668eef8fc60e36be5844b689cfdc است. وضعیت PR پس از بررسی مستقل: CLOSED و MERGED.
+- دامنهٔ تغییر ادغام‌شده فقط scripts/backup/restore-app-preview-offline.ts است: نوع خروجی SHOW server_version و خواندن guard و attestation اکنون از کلید server_version استفاده می‌کنند. هیچ schema، migration، dependency، secret یا تنظیم Worker تغییر نکرد.
+- این merge فقط به شاخهٔ integration/preview-readiness-workerd-2026-11-15 انجام شد. هیچ merge یا cherry-pick به main، هیچ Preview/Production/Store deployment و هیچ DB operation انجام نشد.
+- توجه: دو job دستی SKIPPED در run یادشده همچنان به‌عنوان gateهای انجام‌نشده ثبت می‌شوند؛ این PR صرفاً با required checks موفق و review approval ادغام شد. اجرای post-merge workflow روی merge commit در زمان ثبت این بخش هنوز در فهرست workflow runs ظاهر نشده بود و باید در ادامه بررسی شود.
+- گام بعدی طبق §16.76 و Issue #757: ادامهٔ مهاجرت AI Provider از ZAI به Workers AI با adapter مرکزی، تست تمام consumerها و نگه‌داشتن مسیر image/retrieval به‌صورت مجزا. هیچ حذف SDK یا تغییر secret/config تا زمان اثبات جایگزینی تمام consumerها مجاز نیست.
