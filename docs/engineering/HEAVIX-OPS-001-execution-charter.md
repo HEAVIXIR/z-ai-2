@@ -4515,3 +4515,17 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - هیچ اتصال دیتابیس، Restore/import، migration، B2 write یا عملیات Store/Production در این مرحله انجام نشده است.
 
 **مرز عملیات بخش 16.69:** فقط امضای پیام آزمایشی موقت با Minisign و تأیید آن با public key متناظر انجام شد. فایل‌های موقت پاک شدند و هیچ دیتابیس یا دادهٔ پروژه تغییر نکرد.
+
+
+
+### 16.70 — وضعیت هر دو جفت کلید و منطق migration restore — 2026-12-25 (version 3.57)
+
+- آزمون Age در بخش 16.68 identity صحیح را با decrypt واقعی ciphertext تعیین کرد: `app-preview-backup.agekey` موفق و فایل v2 نامنطبق است.
+- آزمون Minisign در بخش 16.69 با secret key امضای آزمایشی و با public key متناظر verify موفق انجام داد؛ هر دو exit code برابر صفر بود. در نتیجه هر دو جفت کلید لازم برای مسیر Restore محلی از نظر عملکردی آزموده شده‌اند.
+- کد دقیق `validate-app-preview-migration-gate.mjs` از Source SHA ثابت بررسی شد. برای `20261207130000_sell7_dynamic_attributes_listing_link` همراه با `RECONCILE_ALREADY_PRESENT`، validator فقط 22 migration directory دقیق و checksumهای pin‌شده را می‌پذیرد؛ `restoreHistory` برابر APP_BASE_HISTORY به‌علاوهٔ سه migration نخست PENDING است (19 migration در مجموع) و export plan باید `pre-sell7-b2-grants-v1` باشد.
+- کد دقیق `restore-app-preview-offline.sh` نیز بررسی شد: پس از provenance verification و decrypt، validator فوق اجرا می‌شود؛ سپس فقط migrationهای `restoreHistory` به پوشهٔ موقت کپی و `prisma migrate deploy` روی DATABASE_URL مقصد اجرا می‌شود؛ سپس import و راستی‌آزمایی row counts/content hashes/FK/indexes/sequences/migration ledger انجام می‌شود و در پایان فایل attestation محلی با Minisign امضا می‌شود.
+- بنابراین Restore یک import صرف روی schema از پیش‌موجود نیست: اسکریپت ابتدا schema مقصد disposable را از migration history pin‌شده می‌سازد. این عملیات فقط روی دیتابیس تازهٔ `heavix_restore_*` در PostgreSQL 17 loopback مجاز است. هرگونه DATABASE_URL به Preview، Store، Production یا میزبان غیرloopback باید fail-closed شود.
+- گام بعدی پیش از ساخت دیتابیس: فقط اتصال read-only به instance محلی PostgreSQL 17 و شناسایی role مجاز برای ایجاد یک دیتابیس تازه انجام شود. سپس دیتابیس disposable با مالکیت مناسب ساخته و Restore preflight اجرا شود.
+- هیچ اتصال دیتابیس، ایجاد DB، Restore/import، migration، B2 write یا عملیات Store/Production در این مرحله انجام نشده است.
+
+**مرز عملیات بخش 16.70:** بررسی کد validator و Restore script در Source SHA دقیق و ثبت منطق migrationهای مقصد انجام شد. هیچ فرمان SQL یا عملیات دیتابیسی اجرا نشده است.
