@@ -147,10 +147,13 @@ jobs:
           bun-version: "1.4.4"
 
       - name: Install locked dependencies and generate Prisma clients
+        working-directory: ${{ github.workspace }}
         env:
           DATABASE_URL: "postgresql://heavix_disabled:disabled@127.0.0.1:5432/disabled?schema=public&sslmode=verify-full"
         run: |
           set -euo pipefail
+          test -f package.json
+          test -f bun.lock
           bun install --frozen-lockfile
           bunx prisma generate --schema=prisma/schema.prisma
 
