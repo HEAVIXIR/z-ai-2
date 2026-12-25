@@ -4485,3 +4485,18 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - اقدام بعدی: بررسی امن recipientهای ciphertext و تطبیق با هر دو Age identity، سپس بررسی رابطهٔ Minisign key pair؛ تمام خروجی‌ها باید فقط وضعیت PASS/FAIL یا fingerprint/public identifier غیرمحرمانه باشند و هرگز secret key content چاپ نشود.
 
 **مرز عملیات بخش 16.67:** فقط قالب متنی فایل‌های کلید در دستگاه مالک بررسی شد. هیچ‌یک از کلیدها هنوز برای Restore انتخاب یا استفاده نشده‌اند.
+
+
+
+### 16.68 — تطبیق قطعی Age identity با ciphertext — 2026-12-25 (version 3.55)
+
+- مالک فرمان رمزگشایی آزمایشی را جداگانه با هر Age identity روی ciphertext دقیق backup run `51778221055` اجرا کرد؛ خروجی plaintext به `NUL` هدایت شد و هیچ محتوای export چاپ یا ذخیرهٔ اضافی نشد.
+- فایل `app-preview-backup.agekey` با `age --decrypt --identity ... --output NUL` موفق شد و `EXIT_CODE=0` داد. این آزمون، تطبیق عملی identity با recipientهای ciphertext و صحت رمزگشایی authenticated payload را اثبات می‌کند.
+- فایل `app-preview-backup-v2.agekey` با خطای `no identity matched any of the recipients` و `EXIT_CODE=1` رد شد؛ این identity برای ciphertext این backup مناسب نیست.
+- **Age identity منتخب برای ادامهٔ Restore فقط** `C:\\Users\\ahmadzia\\heavix-offline-keys\\app-preview-backup.agekey` است. این فایل private identity محرمانه است و باید خارج از Repository بماند؛ محتوای آن نباید چاپ، ارسال یا در اسناد ثبت شود. فایل v2 نباید برای این Restore استفاده شود.
+- این آزمون فقط قابلیت decrypt را ثابت می‌کند؛ هنوز Restore کامل، validation داده‌ها، ایجاد/تغییر دیتابیس یا امضای Minisign انجام نشده است.
+- بازبینی کد اسکریپت آفلاین نشان می‌دهد پس از provenance verification و Age decrypt، اسکریپت `validate-app-preview-migration-gate.mjs` را با `OPERATION` و migration مشخص‌شده اجرا می‌کند، سپس فقط migrationهای فهرست‌شده در `RESTORE_HISTORY` را در دایرکتوری موقت آماده کرده و `prisma migrate deploy` را روی `DATABASE_URL` مقصد اجرا می‌کند. این migration deploy فقط باید روی دیتابیس disposable محلی PostgreSQL 17 انجام شود؛ اسکریپت نباید با URL هیچ محیط اشتراکی/Preview/Production اجرا شود.
+- هنوز لازم است جفت Minisign با امضای یک پیام آزمایشی موقت و verify با public key متناظر، بدون نمایش secret، بررسی شود. سپس مقصد disposable تازه و فقط loopback آماده و تمام preflightهای اسکریپت اجرا شوند.
+- هیچ اتصال دیتابیس، Restore/import، migration، امضای attestation، B2 write یا عملیات Store/Production در این مرحله انجام نشده است.
+
+**مرز عملیات بخش 16.68:** تنها Age identity منتخب با رمزگشایی آزمایشی به مقصد NUL تأیید شد. هیچ plaintext قابل‌استفاده‌ای نگهداری نشد و هیچ دیتابیس یا محیط اشتراکی تغییر نکرد.
