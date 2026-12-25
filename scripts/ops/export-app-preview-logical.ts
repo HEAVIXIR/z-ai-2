@@ -77,7 +77,6 @@ async function main(): Promise<void> {
     datasources: { db: { url: databaseUrl } },
   });
   let output: Awaited<ReturnType<typeof open>> | undefined;
-  let exportStarted = false;
 
   try {
     // The GitHub Environment supplies a direct PostgreSQL URL protected by
@@ -230,7 +229,6 @@ async function main(): Promise<void> {
       }
     };
 
-    exportStarted = true;
     for await (const chunk of stream) {
       await output.writeFile(chunk);
       pending += decoder.decode(chunk, { stream: true });
