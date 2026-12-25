@@ -4500,3 +4500,18 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - هیچ اتصال دیتابیس، Restore/import، migration، امضای attestation، B2 write یا عملیات Store/Production در این مرحله انجام نشده است.
 
 **مرز عملیات بخش 16.68:** تنها Age identity منتخب با رمزگشایی آزمایشی به مقصد NUL تأیید شد. هیچ plaintext قابل‌استفاده‌ای نگهداری نشد و هیچ دیتابیس یا محیط اشتراکی تغییر نکرد.
+
+
+
+### 16.69 — تأیید رمزنگاری‌شدهٔ جفت کلید Minisign — 2026-12-25 (version 3.56)
+
+- مالک با Minisign محلی یک پیام آزمایشی تصادفی و موقت ایجاد کرد و آن را با secret key فایل `heavix-backup.key` امضا کرد؛ فرمان با `SIGN_EXIT_CODE=0` پایان یافت.
+- همان امضا با public key فایل `heavix-backup.pub` بررسی شد و خروجی `Signature and comment signature verified` و `VERIFY_EXIT_CODE=0` دریافت شد.
+- نتیجه: فایل‌های `heavix-backup.key` و `heavix-backup.pub` از نظر عملیاتی یک جفت Minisign متناظر هستند و برای امضای محلی restore-attestation قابل استفاده‌اند، مشروط به اینکه مالک همین کلید را برای این منظور انتخاب کرده باشد.
+- پیام آزمایشی و فایل امضای موقت در بلوک `finally` حذف شدند. هیچ secret key content، رمز عبور یا کلید محرمانه‌ای در خروجی ثبت نشده است.
+- پس از اجرای موفق، یک رشتهٔ اضافی در PowerShell به‌عنوان فرمان تفسیر شد و خطای `CommandNotFoundException` داد. این خطا بعد از پایان موفق SIGN و VERIFY رخ داده و نتیجهٔ آزمون کلید را تغییر نمی‌دهد. اگر رشتهٔ اضافی حاوی اطلاعات محرمانه بوده، نباید مجدداً در چت یا لاگ ارسال شود.
+- Age identity منتخب برای backup run `51778221055` در بخش 16.68 تأیید شده است. در این مرحله هر دو پیش‌نیاز کلیدی برای مسیر Restore محلی از نظر عملکردی آزموده شده‌اند.
+- هنوز دیتابیس disposable ساخته نشده و اجرای Restore آغاز نشده است. پیش از اجرا باید مقصد تازهٔ PostgreSQL 17 فقط روی loopback ایجاد شود، migration history مورد انتظار با validator دقیق Source SHA بررسی شود، و تمام provenance/preflightهای اسکریپت PASS شوند. Restore script شامل `prisma migrate deploy` روی همان مقصد است؛ بنابراین استفاده از هر DATABASE_URL غیرمحلی/اشتراکی ممنوع است.
+- هیچ اتصال دیتابیس، Restore/import، migration، B2 write یا عملیات Store/Production در این مرحله انجام نشده است.
+
+**مرز عملیات بخش 16.69:** فقط امضای پیام آزمایشی موقت با Minisign و تأیید آن با public key متناظر انجام شد. فایل‌های موقت پاک شدند و هیچ دیتابیس یا دادهٔ پروژه تغییر نکرد.
