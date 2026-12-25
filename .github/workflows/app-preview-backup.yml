@@ -203,6 +203,9 @@ jobs:
           test "$EXPECTED_DATABASE_NAME" = "postgres"
           test -n "$PRE_HISTORY"
           export PGSSLMODE=verify-full
+          # GitHub-hosted runners do not ship a per-user PostgreSQL root.crt.
+          # Use libpq system trust roots while retaining full CA + hostname verification.
+          export PGSSLROOTCERT=system
           identity="$(PGOPTIONS="-c default_transaction_read_only=on" psql "$HEAVIX_APP_PREVIEW_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 \
             -c "SELECT current_database() || '|' || (SELECT oid::text FROM pg_database WHERE datname=current_database())")"
           test "$identity" = "$EXPECTED_DATABASE_NAME|$EXPECTED_DATABASE_OID" || {
