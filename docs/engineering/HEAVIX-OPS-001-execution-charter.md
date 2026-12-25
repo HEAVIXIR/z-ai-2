@@ -4583,3 +4583,14 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - وضعیت هدف Restore آفلاین: **PASS / COMPLETE**. وضعیت انتشار patch تشخیص نسخه به شاخهٔ canonical: **NOT YET PORTED**؛ patch محلی باید در یک تغییر مستقل و تست‌شده به شاخهٔ Integration منتقل شود، بدون انتقال تغییرات ناخواستهٔ checkout محلی. هرگونه Migration Gate یا تغییر محیط اشتراکی همچنان نیازمند بررسی و مجوز جداگانه است.
 
 **مرز عملیات بخش 16.74:** Restore رمزگشایی‌شده و import داده‌ها فقط روی PostgreSQL 17.10 محلی disposable انجام شد؛ 19 migration مورد انتظار از قبل روی همان مقصد اعمال شده بودند؛ validation مستقل PASS شد و Attestation محلی Minisign امضا شد. Preview، Production، Store، B2 و Main تغییر نکردند.
+
+
+### 16.75 — انتقال اصلاح Prisma server_version به Integration از مسیر PR — 2026-12-26 (version 3.62)
+
+- پس از Restore موفق بخش 16.74، کد شاخهٔ Canonical Integration مستقیماً بررسی شد. فایل `scripts/backup/restore-app-preview-offline.ts` هنوز سه ارجاع ناسازگار داشت: نوع خروجی `SHOW server_version` به شکل `{ version: string }` تعریف شده بود، کنترل نسخه `version[0]?.version` را می‌خواند و Attestation نیز `version[0].version` را ثبت می‌کرد؛ درحالی‌که Prisma 6.19.3 خروجی واقعی را با کلید `server_version` می‌دهد.
+- اصلاح دقیق و محدود به همان سه ارجاع در شاخهٔ کاری مستقل `fix/restore-prisma-server-version-column` انجام شد. هیچ فایل دیگری، schema، migration، dependency، secret یا تنظیم محیطی تغییر نکرد.
+- Commit اصلاح: `5f1c3b8efaf8ecfd2095a3eff759c5742aabd60e`; تغییر فایل فقط 3 خط افزوده و 3 خط حذف دارد.
+- PR شمارهٔ 774 به مقصد `integration/preview-readiness-workerd-2026-11-15` ایجاد شد: https://github.com/HEAVIXIR/z-ai-2/pull/774 . وضعیت هنگام ثبت این بخش: OPEN، NOT MERGED؛ mergeability هنوز قطعی نیست و CI روی exact head هنوز از GitHub Actions گزارش نشده است. بنابراین این تغییر **در انتظار CI و review** است و نباید Complete/Merged اعلام شود.
+- شواهد محلی برای اصلاح: Prisma query روی PostgreSQL 17.10 مقدار `[{"server_version":"17.10"}]` برگرداند؛ پس از patch محلی، Restore کامل backup run `51778221055` روی دیتابیس disposable با `RESTORE_EXIT=0` پایان یافت و Attestation محلی Minisign امضا شد (بخش 16.74). این شواهد، آزمون end-to-end محلی را ثابت می‌کند؛ جایگزین CI روی PR head نیست.
+- گام بعدی: دریافت workflow runs مربوط به exact head `5f1c3b8efaf8ecfd2095a3eff759c5742aabd60e`، بررسی همهٔ required checks و reviewها، رفع هر شکست فقط در همین PR و سپس merge فقط پس از PASS کامل. پس از merge، ثبت SHA و CI دقیق Integration؛ هیچ cherry-pick مستقیم به Main و هیچ deploy انجام نشود.
+- مرز عملیات: فقط یک feature branch، یک فایل و یک PR ایجاد/تغییر داده شد. هیچ migration، DB، Preview، Store، Production، B2، Main یا Worker deploy تغییر نکرد.
