@@ -4307,3 +4307,40 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - Gate همچنین تازگی Manifest را حداکثر شش ساعت کنترل می‌کند. برای Gate نهایی باید پس از تثبیت سند، یک Backup تازه روی HEAD نهایی اجرا و Restore آفلاین دقیقاً از همان Run انجام شود؛ هیچ commit دیگری نباید بین Backup و Gate ایجاد شود.
 - اجرای Gate v2 خود Job `migrate-one` را در صورت عبور از گیت‌ها اجرا می‌کند. از آن برای صرفاً «آزمون» استفاده نشود؛ اجرای آن فقط پس از Restore Attestation معتبر و مجوز صریح همان عملیات مجاز است.
 - محدودیت اجرایی فعلی: اتصال GitHub در این نشست امکان `workflow_dispatch` ندارد. Run جدید باید از رابط Actions توسط مالک آغاز شود؛ پس از آن بررسی Jobها و ادامهٔ شواهد از طریق اتصال قابل انجام است. هیچ API یا مسیر جایگزین غیرمجاز برای دورزدن این کنترل استفاده نشود.
+
+
+### 16.62 — Backup تازهٔ App Preview و B2 Read-back؛ تعیین گام Restore — 2026-12-25 (version 3.48)
+
+#### 16.62.1 — اجرای قطعی جدید
+- Workflow Run: [51778221055](https://github.com/HEAVIXIR/z-ai-2/actions/runs/51778221055)
+- شاخه: `integration/preview-readiness-workerd-2026-11-15`
+- Source SHA: `91d83e7dce0f67c1b753c2165cd7e39e27286ff1`
+- Operation: `RECONCILE_ALREADY_PRESENT`
+- Migration binding: `20261207130000_sell7_dynamic_attributes_listing_link`
+- Export plan: `pre-sell7-b2-grants-v1`
+- B2 run-scoped prefix: `heavix-migration-backups/app-preview/runs/51778221055/`
+
+#### 16.62.2 — Jobها و شواهد
+- Job `160071298373` — Validate exact migration-bound backup request: SUCCESS؛ exact source SHA، عملیات/Migration pairing، inventory بیست‌ودو پوشه و SQL checksum تأیید شد.
+- Job `160071378500` — Export and upload encrypted App Preview backup: SUCCESS؛ preflight هویت App Preview و system-identifier pin موفق؛ Export شامل 11,002 ردیف از 121 مدل؛ Age v1.4.0 و post-quantum self-test؛ manifest و Sigstore provenance تولید و سه شیء مربوطه در B2 بارگذاری شدند.
+- Job `160074596473` — Verify B2 ciphertext read-back: SUCCESS؛ ciphertext، manifest و provenance از B2 دریافت شدند و اندازه/هش‌های SHA-256 با مقادیر مورد انتظار تطبیق یافتند؛ bindingهای Run، source SHA، Migration/operation، Export plan و database identity نیز تأیید شدند.
+- لاگ provenance تأیید می‌کند امضای Sigstore در Rekor ثبت و attestation به Repository بارگذاری شده است.
+- نتیجه: هر سه Job موفق؛ این Run یک Backup رمز‌شدهٔ تازه با B2 read-back واقعی و صحت‌سنجی تمامیت فایل‌هاست.
+
+#### 16.62.3 — مرز اثبات
+- اثبات‌شده: Export از App Preview، تطبیق هویت دیتابیس، رمزنگاری Age، provenance امضاشده، Upload به B2 و دریافت مجدد/تطبیق SHA-256 ciphertext، manifest و provenance.
+- هنوز اثبات‌نشده: رمزگشایی با Age private identity مالک، Restore روی PostgreSQL 17 disposable، اعتبارسنجی کامل schema/data/constraints/indexes/sequences/migration ledger پس از Restore و امضای Restore Attestation با minisign.
+- این Run مجوز اجرای Migration یا نوشتن در `_prisma_migrations` نیست. هیچ Migration، `migrate resolve`، Seed، DDL/DML، Store یا Production در این Run انجام نشد.
+
+#### 16.62.4 — گام اجرایی بعدی و مالکیت
+1. از همین Run و فقط همین Run، ciphertext، manifest و Sigstore provenance را با B2 read-only credential دریافت کن؛ پیش از رمزگشایی، SHA-256 و GitHub provenance را در محیط مورد اعتماد اعتبارسنجی کن.
+2. Age private identity و minisign private signing key فقط نزد مالک و روی محیط آفلاین باقی می‌مانند؛ این کلیدها نباید در ChatGPT، GitHub Actions، Repository، Artifact یا B2 قرار گیرند.
+3. Restore را فقط روی PostgreSQL 17 تازه و disposable با میزبان loopback و نام دیتابیس با پیشوند `heavix_restore_` انجام بده؛ هرگز از App Preview، Store یا Production به‌عنوان مقصد Restore استفاده نکن.
+4. اسکریپت Restore و migration inventory/checksum باید از checkout دقیق Source SHA همین Run استفاده کنند. پس از Import، شمارش و digest مدل‌ها، self-referenceها، `@updatedAt`، sequenceها، primary/unique constraints، foreign keys، indexes و migration history بررسی شوند.
+5. Restore Attestation باید دقیقاً به Run ID، Source SHA، manifest/ciphertext digest، B2 object key، App Preview identity، مقصد disposable و نتیجهٔ PASS متصل شود؛ سپس فقط روی دستگاه آفلاین با minisign private key مالک امضا شود.
+6. فایل‌های `restore-attestation.json` و `restore-attestation.json.minisig` با B2 write-only credential محدود به همان run prefix بارگذاری شوند. سپس Gate v2 صرفاً برای بررسی read-only امضا/مدرک اجرا و نتیجه ثبت شود؛ Job `migrate-one` به‌هیچ‌وجه برای آزمون Restore اجرا نشود.
+7. پس از تأیید مستقل Attestation و exact-SHA/freshness Gate، برای هر عملیات Migration همچنان مجوز جداگانه لازم است.
+
+**محدودیت اجرایی ثبت‌شده:** Restore و امضای آفلاین به Age private identity و minisign private key تحت کنترل مالک نیاز دارد؛ این نشست به آن‌ها دسترسی ندارد و نباید داشته باشد. بنابراین بخش آفلاین را نمی‌توان به‌جای مالک انجام داد. تا ارائهٔ Attestation معتبر، وضعیت Restore برابر BLOCKED/PENDING و Migration Gate بسته باقی می‌ماند.
+
+**مرز عملیات بخش 16.62:** فقط GitHub Actions Backup/Export و B2 read-back؛ هیچ Restore، Migration، Ledger write، تغییر Secret/Flag، Store یا Production انجام نشده است.
