@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.67
+- نسخه: 3.68
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-26)
-- آخرین بازنگری اجرایی: 2026-12-26 (ثبت اجرای CI روی Head جدید Integration و تثبیت وضعیت هم‌ترازی PR #763 در بخش 16.80)
+- آخرین بازنگری اجرایی: 2026-12-26 (ثبت پایان CI و تأیید مستقل PR #775 و الزام تجدید شواهد پس از mirror نسخهٔ 3.68 در بخش 16.81)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4668,3 +4668,19 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - هیچ Main، Production، Preview، Worker، دیتابیس، migration، seed، secret یا deployment تغییر نکرد.
 
 **مرز عملیات بخش 16.80:** فقط وضعیت workflowها و PRها read-only بررسی شد و این ثبت سندی روی Integration انجام شد؛ هیچ تغییر محیطی یا انتشار صورت نگرفت.
+
+
+
+### 16.81 — تکمیل CI و تأیید مستقل PR #775؛ الزام بازاعتبارسنجی پس از همگام‌سازی سند — 2026-12-26 (version 3.68)
+
+- PR #763 به‌عنوان مسیر قدیمی و superseded باقی می‌ماند؛ PR #775 مسیر جایگزین Main-based است. PR #763 ادغام نشده و نباید merge شود.
+- PR #775 با عنوان «Add protected App Preview backup and migration gate (clean Main base)» در شاخهٔ `ops/app-preview-migration-gate-v2-main-clean-2026-12-26` و مقصد `main` ایجاد شده است. Base SHA برابر `f5cf6ecb70913f3216429a6801179e72d7e43314` و Head SHA زمان بررسی برابر `b568c7e2549e797826c890f6881fe3ec13ae73aa` است. Compare قبلی Main → PR branch وضعیت `ahead_by=6`، `behind_by=0`، `status=ahead` و merge-base برابر Base SHA را نشان داد.
+- Scope PR #775 شش فایل مشخص است: سه workflow مربوط به App Preview backup، migration gate و canonical preview deploy؛ اسکریپت `scripts/ops/run-app-preview-migration-gate.sh`؛ contract test متناظر؛ و همین سند OPS-001. شش فایل در branch PR و Canonical Integration در زمان ایجاد PR byte-for-byte یکسان تأیید شدند. تغییرات PR محدود به همین شش فایل است؛ هیچ کد محصول یا فایل دیگری افزوده نشده است.
+- CI روی exact Head `b568c7e2549e797826c890f6881fe3ec13ae73aa` با Run ID `51922088262` اکنون COMPLETED/SUCCESS است. شش Job اجرایی موفق شدند: `audit-transaction`، `phase-tests`، `verify`، `docker-build-proof`، `Cloudflare compatibility (report-only)` و `tls-proof`. Job `Legacy archive inventory (read-only)` با وضعیت SKIPPED باقی ماند؛ این gate PASS محسوب نمی‌شود و باید جداگانه تعیین تکلیف شود. این نتیجه فقط به همان Head مربوط است.
+- Review مستقل PR #775 با وضعیت APPROVED توسط حساب `dellk00k` در زمان `2026-12-26T08:37:05Z` ثبت شده است. PR در آخرین fetch باز، ادغام‌نشده، `draft=false` و `mergeable=true` بود. تأیید فوق به Head ثبت‌شده مربوط است و پس از هر تغییر Head باید مجدداً بررسی شود.
+- هم‌زمان، Integration CI run `51920867626` با هفت Job اصلی SUCCESS و Integration OpenNext run `51920867610` با نتیجهٔ SUCCESS ثبت شدند؛ دو gate دستی `Preview read-only paired diagnostics` و `Legacy archive inventory` در اجرای Integration نیز SKIPPED بودند و PASS تلقی نمی‌شوند. این نتایج Integration جایگزین CI دقیق PR #775 نیستند.
+- PR #340 همچنان مسیر بزرگ و پرریسک همسان‌سازی Main/Integration است و HOLD باقی می‌ماند: آخرین snapshot ثبت‌شده 1,263 فایل، 2 unresolved review threads و ancestry واگرا با Integration حدود 2,582 commit جلو و 5 commit عقب بود. PR #340 با PR #775 یکی نیست و این بخش مجوزی برای ادغام آن ایجاد نمی‌کند.
+- برای حفظ سند Canonical، این نسخهٔ 3.68 باید پس از ثبت روی شاخهٔ Integration به شاخهٔ PR #775 mirror شود. این تغییر فایل، Head PR #775 را عوض می‌کند؛ بنابراین CI run `51922088262` و approval ثبت‌شده دیگر برای Head جدید کافی نیستند. پس از mirror باید exact Head، diff شش‌فایلی، CI کامل و تأیید مستقل تازه دوباره بررسی شوند. تا آن زمان PR #775 ادغام نمی‌شود.
+- هیچ merge، push به Main، Production/Preview deploy، Worker deployment، DB operation، migration، seed، secret change یا resource change انجام نشده است. PR #775 فقط برای پذیرش احتمالی به Main آماده‌سازی شده؛ هیچ اجرای workflow دارای اثر محیطی dispatch نشده است.
+
+**مرز عملیات بخش 16.81:** وضعیت CI، Review، PR #775 و PRهای مرتبط به‌صورت read-only بررسی شد و فقط همین سند Canonical در شاخهٔ Integration به‌روزرسانی می‌شود. هیچ تغییر Main/Production/Preview/Worker/DB یا انتشار انجام نشده است.
