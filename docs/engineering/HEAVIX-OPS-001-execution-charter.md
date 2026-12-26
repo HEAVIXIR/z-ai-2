@@ -4946,3 +4946,14 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - هیچ ادعای success برای Preview deploy، Homepage fast-path در runtime، authenticated Admin، Listing wizard E2E یا B2 final GET ثبت نشود.
 
 **مرز عملیات بخش 16.91:** فقط GitHub Run و Job steps/logs خوانده شدند و شواهد App/Store Preview از protected workflow رسمی بررسی شد؛ این بخش هیچ منبع اجرایی را تغییر نداد.
+
+### 16.92 — اقدام بعدی برای رفع Schema Drift بدون تغییر دیتابیس — 2026-12-26 (version 3.79)
+
+- پیش از هر عملیات repository در این checkpoint، OPS-001 از ابتدا تا انتهای snapshot زنده خوانده شد؛ 4949 خط، blob=a16e13b7e84364801f855d5686778ee2f4c58cbc.
+- شش فایل Migration و schema.prisma باید در برابر diagnostics واقعی Run 51996098656 بررسی شوند. سه Migration نخست را صرفاً به‌خاطر وجود ستون/جدول‌های اصلی «حل‌شده» تلقی نکنید؛ migration diff کامل، constraints، indexes و اثر داده/backfill تعیین‌کننده‌اند. سه Migration بعدی ساختارهای اصلی غایب دارند.
+- اقدام repository مجاز بعدی، تهیهٔ یک disposition manifest فقط در OPS-001 برای هر Migration است: preconditions، objectهای قبل/بعد، data mutation/backfill، reversibility، verification SELECTها، و تصمیم Pending-vs-Already-Applied. هیچ SQL migration یا دستور resolve در این مرحله اجرا نشود.
+- برای شروع این بررسی، SQL شش Migration و مدل‌های مرتبط از repository باید روی SHA فعلی با OPS-001 دوباره تطبیق داده شوند؛ چون پس از Run #51996098656، head Integration جلو رفته است، تشخیص و gate قدیمی فقط تاریخی است و برای deploy جدید باید در exact SHA جدید تکرار شود.
+- اجرای migrate resolve برای سه مورد اول یا اجرای واقعی سه مورد آخر مستلزم Backup Gate تازه و مجوز صریح جداگانه است؛ درخواست «بررسی و اقدام» به‌تنهایی مجوز نوشتن روی دیتابیس نیست.
+- پس از تثبیت disposition، فقط با workflow محافظت‌شده و read-only diagnostics روی exact SHA می‌توان gate را دوباره اجرا کرد؛ تا PASS شدن App و Store parity هیچ build/deploy canonical انجام نشود.
+
+**مرز عملیات بخش 16.92:** فقط وضعیت کار بعدی و کنترل‌های ایمنی در OPS-001 ثبت شد؛ هیچ Migration، دیتابیس، Worker، Secret، B2، Main یا Production تغییر نکرد.
