@@ -4684,3 +4684,15 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - هیچ merge، push به Main، Production/Preview deploy، Worker deployment، DB operation، migration، seed، secret change یا resource change انجام نشده است. PR #775 فقط برای پذیرش احتمالی به Main آماده‌سازی شده؛ هیچ اجرای workflow دارای اثر محیطی dispatch نشده است.
 
 **مرز عملیات بخش 16.81:** وضعیت CI، Review، PR #775 و PRهای مرتبط به‌صورت read-only بررسی شد و فقط همین سند Canonical در شاخهٔ Integration به‌روزرسانی می‌شود. هیچ تغییر Main/Production/Preview/Worker/DB یا انتشار انجام نشده است.
+
+### 16.82 — ادغام کنترل‌شدهٔ PR #775 در Main و بازبینی واگرایی Integration — 2026-12-26 (version 3.69)
+
+- پس از دریافت مجوز صریح مالک برای همسان‌سازی کد با Main (بدون مجوز Deploy، Migration زنده یا تغییر Secret)، PR #775 با Head دقیق `bda0027186b75a8fa53506ed9a50dacc20655654` بررسی و با روش squash ادغام شد. نتیجهٔ GitHub: `merged=true`؛ Merge Commit برابر `8b98d5c014288304134fb600ff2e43383dfeca16` و Main اکنون روی همین SHA است.
+- دامنهٔ واقعی PR در زمان ادغام ۷ فایل بود، نه ۶ فایل ذکرشده در توضیح قدیمی PR؛ فایل هفتم `.github/workflows/ci.yml` بود که اصلاحات Docker/Caddy connectivity و paired-backup proof را در CI اعمال می‌کند. بنابراین ادغام دقیقاً با همین دامنهٔ ۷ فایلی ثبت می‌شود و متن قدیمی «شش فایل» نباید به‌عنوان توصیف کامل diff استفاده شود.
+- CI روی exact Head ادغام‌شده با Run ID `51925059506` برابر COMPLETED/SUCCESS بود: شش Job اجرایی `docker-build-proof`، `tls-proof`، `audit-transaction`، `phase-tests`، `Cloudflare compatibility (report-only)` و `verify` موفق شدند. `Legacy archive inventory (read-only)` همچنان SKIPPED بود و PASS محسوب نمی‌شود.
+- Review مستقل تازه توسط `dellk00k` با وضعیت APPROVED در `2026-12-26T09:12:29Z` ثبت شده بود. Review قدیمی‌تر DISMISSED بود و مبنای ادغام قرار نگرفت.
+- پس از ادغام، compare زندهٔ Main با Canonical Integration همچنان `diverged` است: Integration برابر 2,583 commit جلو و 6 commit عقب است؛ merge-base برابر `6defbf3beaadce2fce89148a3c97b31dbe554c0a`. این اختلاف با PR #775 حل نشده است. هیچ merge/rebase/cherry-pick/force-push روی Integration یا Main برای حل ancestry انجام نشد.
+- هیچ Workflow عملیاتی dispatch نشد؛ هیچ Preview/Production deployment، Worker تغییر، DB connection/write، migration، seed، secret rotation یا resource mutation انجام نشد. ادغام فقط تغییرات کد و gateهای محافظت‌شده را به Main رساند.
+- گام بعدی: شش commit عقب‌ماندهٔ Main باید به‌صورت commit/file-level بازبینی شوند؛ سپس اختلاف‌های محتوایی Integration و Main و scope بزرگ PR #340 با ماتریس دقیق فایل‌ها طبقه‌بندی شوند. تا رفع تعارض‌ها و گذراندن گیت‌های §6، ادغام گستردهٔ Integration به Main ممنوع است.
+
+**مرز عملیات بخش 16.82:** PR #775 با CI موفق روی Head دقیق و Review مستقل تازه squash-merge شد؛ تنها شاخهٔ Main با Merge Commit فوق تغییر کرد. وضعیت Integration صرفاً مقایسه شد؛ هیچ تغییر محیطی یا انتشار صورت نگرفت.
