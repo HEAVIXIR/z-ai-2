@@ -1,9 +1,18 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { Prisma } from "@prisma/client";
+import type { Metadata } from "next";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { Gavel, ArrowLeft, Clock, Users, TrendingUp, CalendarClock } from "lucide-react";
 import { toFa, formatCompactPrice, faDate } from "@/lib/format";
+
+export const metadata: Metadata = {
+  title: "مزایده ماشین‌آلات سنگین | هویکس",
+  description: "مشاهده مزایده‌های ماشین‌آلات و تجهیزات صنعتی، بررسی وضعیت مزایده و شرکت در فرآیند پیشنهاد قیمت در هویکس.",
+  alternates: { canonical: "/auctions" },
+  openGraph: { title: "مزایده ماشین‌آلات سنگین | هویکس", description: "مزایده‌های ماشین‌آلات و تجهیزات صنعتی در هویکس.", type: "website", locale: "fa_IR" },
+};
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +24,17 @@ const FILTERS = [
 
 type FilterKey = (typeof FILTERS)[number]["key"];
 
+type AuctionListRow = {
+  id: string; title: string; startPrice: bigint; minIncrement: bigint; startDate: Date; endDate: Date; status: string;
+  listing: { id: string; slug: string; title: string; shortDesc: string | null; year: number | null; city: string | null; province: string | null; images: Array<{ url: string }>; brand: { name: string } | null; category: { name: string; icon: string | null } | null };
+  bids: Array<{ amount: bigint }>;
+  _count: { bids: number };
+};
+
+function isMissingPrivateAuctionSchema(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2022" && /visibility|sealedBids|sellerDecision|sellerDecisionAt|sellerDecisionById/i.test(String(error.meta?.column ?? error.message));
+}
+
 export default async function AuctionsPage({
   searchParams,
 }: {
@@ -23,36 +43,31 @@ export default async function AuctionsPage({
   const sp = await searchParams;
   const filter: FilterKey = (sp.status?.toUpperCase() as FilterKey) || "LIVE";
 
-  const [headerCats, auctions] = await Promise.all([
-    db.category.findMany({
-      where: { active: true },
-      orderBy: { sortOrder: "asc" },
-      select: { id: true, name: true, slug: true, parentId: true, icon: true },
-    }),
-    db.auction.findMany({
-      where: { status: { not: "CANCELLED" } },
-      orderBy: [{ startDate: "asc" }],
-      take: 100,
-      include: {
-        listing: {
-          select: {
-            id: true,
-            slug: true,
-            title: true,
-            shortDesc: true,
-            year: true,
-            city: true,
-            province: true,
-            images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
-            brand: { select: { name: true } },
-            category: { select: { name: true, icon: true } },
-          },
-        },
-        bids: { orderBy: { amount: "desc" }, take: 1, select: { amount: true } },
-        _count: { select: { bids: true } },
+  const headerCats = await db.category.findMany({
+    where: { active: true },
+    orderBy: { sortOrder: "asc" },
+    select: { id: true, name: true, slug: true, parentId: true, icon: true },
+  });
+
+  let privateAuctionSchemaReady = true;
+  let auctions: AuctionListRow[] = [];
+  try {
+    auctions = await db.auction.findMany({
+      where: { status: { not: "CANCELLED" }, visibility: "PUBLIC", listing: { status: "PUBLISHED" } },
+      orderBy: [{ startDate: "asc" }], take: 100,
+      select: {
+        id: true, title: true, startPrice: true, minIncrement: true, startDate: true, endDate: true, status: true,
+        visibility: true, sealedBids: true, sellerDecision: true, sellerDecisionAt: true, sellerDecisionById: true,
+        listing: { select: { id: true, slug: true, title: true, shortDesc: true, year: true, city: true, province: true,
+          images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1, select: { url: true } },
+          brand: { select: { name: true } }, category: { select: { name: true, icon: true } } } },
+        bids: { orderBy: { amount: "desc" }, take: 1, select: { amount: true } }, _count: { select: { bids: true } },
       },
-    }),
-  ]);
+    });
+  } catch (error) {
+    if (!isMissingPrivateAuctionSchema(error)) throw error;
+    privateAuctionSchemaReady = false;
+  }
 
   const now = new Date();
   const enriched = auctions
@@ -135,7 +150,12 @@ export default async function AuctionsPage({
           </div>
 
           {/* Auctions grid */}
-          {enriched.length === 0 ? (
+          {!privateAuctionSchemaReady ? (
+            <div className="rounded-3xl border border-white/10 bg-[#111] p-16 text-center">
+              <Gavel className="mx-auto mb-4 h-12 w-12 text-white/20" />
+              <p className="text-sm text-white/50">زیرساخت مزایده در حال آماده‌سازی است.</p>
+            </div>
+          ) : enriched.length === 0 ? (
             <div className="rounded-3xl border border-white/10 bg-[#111] p-16 text-center">
               <Gavel className="mx-auto mb-4 h-12 w-12 text-white/20" />
               <p className="text-sm text-white/50">

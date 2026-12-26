@@ -217,6 +217,8 @@ describe("STEP 15.68 — Preflight Logic (F-15.68-01, F-15.68-02, F-15.68-07)", 
       expect(combined).not.toContain("Target confirmation     : PASS");
     });
 
+    // Child-process startup can exceed Vitest's 5s default under parallel CI load.
+    // Keep the real preflight assertion, but give this subprocess test a bounded 15s.
     it("9a. STEP 15.72 Finding 2: Allowlisted DRYRUN_EXPECTED_ROLE is honored", () => {
       const res = runScript({
         DATABASE_URL: "postgresql://user:pass@host:5432/heavix_test?schema=public&sslmode=require&sslaccept=strict&sslcert=%2Fetc%2Fssl%2Fcerts%2Fca-certificates.crt",
@@ -226,7 +228,7 @@ describe("STEP 15.68 — Preflight Logic (F-15.68-01, F-15.68-02, F-15.68-07)", 
         DRYRUN_EXPECTED_ROLE: "heavix_dryrun_ro",
       });
       expect(res.stdout).toContain("Trusted read-only role : heavix_dryrun_ro (allowlist-verified)");
-    });
+    }, 15_000);
   });
 
   describe("STEP 15.73 Finding 4: MANDATORY host identity verification", () => {

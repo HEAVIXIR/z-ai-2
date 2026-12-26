@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { placeBid, AuctionServiceError } from "@/lib/auction-service";
 import { checkCsrf } from "@/lib/csrf";
+import { readBoundedJson } from "@/lib/read-bounded-json";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,16 +47,33 @@ export async function POST(req: Request, { params }: Args) {
     }
 
     const { id } = await params;
-    const body = await req.json().catch(() => ({}));
+    const parsed = await readBoundedJson<Record<string, unknown>>(req, 2 * 1024);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+    }
+    const body = parsed.value;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "invalid JSON body" }, { status: 400 });
+    }
     const amount = body.amount;
+    if (typeof amount !== "string" && typeof amount !== "number") {
+      return NextResponse.json({ error: "مبلغ پیشنهاد نامعتبر است" }, { status: 400 });
+    }
 
     const bid = await placeBid(id, user.id, amount);
+    const bidPayload = {
+      id: bid.id,
+      amount: bid.amount,
+      createdAt: bid.createdAt,
+      isWinning: bid.isWinning,
+    };
 
     return NextResponse.json({
       ok: true,
-      bid,
-      currentBid: bid.amount,
-      minimumNextBid: bid.minimumNextBid,
+      bid: bidPayload,
+      ...(typeof bid.minimumNextBid === "string"
+        ? { currentBid: bid.amount, minimumNextBid: bid.minimumNextBid }
+        : {}),
     });
   } catch (err: any) {
     return toErrorResponse(err);

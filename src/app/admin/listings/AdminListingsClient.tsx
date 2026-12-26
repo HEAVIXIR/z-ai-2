@@ -1,7 +1,7 @@
 // @ts-nocheck — HEAVIX Legacy: Owner=Migration, Scope=OldAdmin, Ticket=STEP-14.6-LEGACY
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   Plus,
@@ -33,6 +33,7 @@ import {
   ListFilter,
   BadgeCheck,
   XCircle,
+  Sparkles,
 } from "lucide-react";
 
 /* ============================================================
@@ -49,7 +50,7 @@ import {
 
 type Image = { id: string; url: string; isPrimary: boolean; sortOrder: number };
 
-type Listing = {
+export type Listing = {
   id: string;
   slug: string;
   title: string;
@@ -74,6 +75,9 @@ type Listing = {
   sourceUrl: string | null;
   sourceSite: string | null;
   adminNotes: string | null;
+  sellIn7DaysOptIn: boolean;
+  termsAcceptedAt: string | null;
+  termsVersion: string | null;
   publishedAt: string | null;
   expiresAt: string | null;
   soldAt: string | null;
@@ -81,12 +85,14 @@ type Listing = {
   brand: { id: string; name: string } | null;
   category: { id: string; name: string; icon: string | null } | null;
   images: Image[];
+  imageCount: number;
 };
 
-type Stats = {
+export type Stats = {
   total: number;
   published: number;
   draft: number;
+  pending: number;
   sold: number;
   paused: number;
   featured: number;
@@ -99,6 +105,7 @@ type Brand = { id: string; name: string };
 type Category = { id: string; name: string; parentId: string | null };
 
 const STATUS_CONFIG: Record<string, { label: string; cls: string; dot: string }> = {
+  PENDING: { label: "در انتظار بررسی", cls: "bg-amber-100 text-amber-800", dot: "bg-amber-500" },
   PUBLISHED: { label: "منتشرشده", cls: "bg-emerald-100 text-emerald-700", dot: "bg-emerald-500" },
   DRAFT: { label: "پیش‌نویس", cls: "bg-zinc-100 text-zinc-500", dot: "bg-zinc-400" },
   SOLD: { label: "فروخته‌شده", cls: "bg-blue-100 text-blue-700", dot: "bg-blue-500" },
@@ -113,11 +120,31 @@ const CONDITIONS: Record<string, string> = {
   NEW: "نو", USED: "کارکرده", REFURBISHED: "بازسازی‌شده", FOR_PARTS: "قطعات",
 };
 
-export default function AdminListingsClient() {
-  const [listings, setListings] = useState<Listing[]>([]);
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [loading, setLoading] = useState(true);
+const PAGE_SIZE = 25;
+
+export type AdminListingsInitialData = {
+  listings: Listing[];
+  total: number;
+  stats: Stats | null;
+};
+
+export default function AdminListingsClient({
+  initialData,
+  initialError = null,
+}: {
+  initialData?: AdminListingsInitialData;
+  initialError?: string | null;
+}) {
+  const [listings, setListings] = useState<Listing[]>(initialData?.listings ?? []);
+  const [stats, setStats] = useState<Stats | null>(initialData?.stats ?? null);
+  const [loading, setLoading] = useState(!initialData && !initialError);
+  const [loadError, setLoadError] = useState<string | null>(initialError);
+  const loadRequestRef = useRef(0);
+  const skipInitialLoadRef = useRef(Boolean(initialData));
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [totalFiltered, setTotalFiltered] = useState(initialData?.total ?? 0);
   const [statusFilter, setStatusFilter] = useState("");
   const [sort, setSort] = useState("createdAt");
   const [editing, setEditing] = useState<Listing | null>(null);
@@ -129,45 +156,101 @@ export default function AdminListingsClient() {
   const [bulkWorking, setBulkWorking] = useState(false);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [filterOptionsLoading, setFilterOptionsLoading] = useState(false);
+  const [filterOptionsLoaded, setFilterOptionsLoaded] = useState(false);
+  const filterOptionsPromiseRef = useRef<Promise<void> | null>(null);
   const [brandFilter, setBrandFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [verifiedFilter, setVerifiedFilter] = useState("");
 
-  // Load brands + categories for filters + edit modal
+  // Load the large filter catalog only when a filter is opened or an edit modal needs it.
+  const loadFilterOptions = useCallback(async () => {
+    if (filterOptionsLoaded) return;
+    if (filterOptionsPromiseRef.current) {
+      try { await filterOptionsPromiseRef.current; } catch { /* allow the next focus to retry */ }
+      return;
+    }
+    setFilterOptionsLoading(true);
+    const task = (async () => {
+      const [brandResponse, categoryResponse] = await Promise.all([
+        fetch("/api/taxonomy/brands?pageSize=300", { cache: "no-store" }),
+        fetch("/api/taxonomy/categories?compact=1", { cache: "no-store" }),
+      ]);
+      const [brandData, categoryData] = await Promise.all([
+        brandResponse.json().catch(() => ({})),
+        categoryResponse.json().catch(() => ({})),
+      ]);
+      if (brandResponse.ok && Array.isArray(brandData.data)) {
+        setBrands(brandData.data.map((b: any) => ({ id: b.id, name: b.name })));
+      }
+      if (categoryResponse.ok) setCategories(categoryData.flat ?? categoryData.categories ?? []);
+      if (!brandResponse.ok || !categoryResponse.ok) throw new Error("Filter options unavailable");
+    })();
+    filterOptionsPromiseRef.current = task;
+    try {
+      await task;
+      setFilterOptionsLoaded(true);
+    } catch {
+      setFilterOptionsLoaded(false);
+    } finally {
+      filterOptionsPromiseRef.current = null;
+      setFilterOptionsLoading(false);
+    }
+  }, [filterOptionsLoaded]);
+
   useEffect(() => {
-    fetch("/api/taxonomy/brands?pageSize=300").then((r) => r.json()).then((d) => {
-      if (d.data) setBrands(d.data.map((b: any) => ({ id: b.id, name: b.name })));
-    }).catch(() => {});
-    fetch("/api/taxonomy/categories").then((r) => r.json()).then((d) => {
-      if (d.data) setCategories(d.data);
-    }).catch(() => {});
-  }, []);
+    const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => { setSelected(new Set()); }, [page]);
 
   const load = useCallback(async () => {
+    const requestId = ++loadRequestRef.current;
     setLoading(true);
+    setLoadError(null);
     try {
       const params = new URLSearchParams();
-      if (search) params.set("q", search);
+      params.set("limit", String(PAGE_SIZE));
+      params.set("offset", String((page - 1) * PAGE_SIZE));
+      if (debouncedSearch) params.set("q", debouncedSearch);
       if (statusFilter) params.set("status", statusFilter);
       if (brandFilter) params.set("brandId", brandFilter);
       if (categoryFilter) params.set("categoryId", categoryFilter);
       if (sort) params.set("sort", sort);
       if (verifiedFilter === "yes") params.set("verified", "true");
       if (verifiedFilter === "hidden") params.set("showInLatest", "false");
-      const res = await fetch(`/api/admin/listings?${params}`);
-      const json = await res.json();
-      // API returns { listings: [...], total, stats } (NOT { success, data }).
-      // Be defensive: accept either shape in case the response evolves.
-      const rows = Array.isArray(json.listings) ? json.listings : (Array.isArray(json.data) ? json.data : []);
+      const res = await fetch(`/api/admin/listings?${params}`, { cache: "no-store" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(typeof json.error === "string" ? json.error : `HTTP ${res.status}`);
+      }
+      const rows = Array.isArray(json.listings)
+        ? json.listings
+        : Array.isArray(json.data)
+          ? json.data
+          : null;
+      if (!rows) throw new Error("پاسخ سرور برای فهرست آگهی‌ها معتبر نیست.");
+      if (requestId !== loadRequestRef.current) return;
       setListings(rows);
+      setTotalFiltered(Number(json.total ?? rows.length));
       setStats(json.stats ?? null);
-    } catch {
-      setListings([]);
+    } catch (error) {
+      if (requestId === loadRequestRef.current) {
+        setLoadError(error instanceof Error ? error.message : "بارگذاری آگهی‌ها ناموفق بود.");
+      }
+    } finally {
+      if (requestId === loadRequestRef.current) setLoading(false);
     }
-    setLoading(false);
-  }, [search, statusFilter, brandFilter, categoryFilter, sort, verifiedFilter]);
+  }, [debouncedSearch, statusFilter, brandFilter, categoryFilter, sort, verifiedFilter, page]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (skipInitialLoadRef.current) {
+      skipInitialLoadRef.current = false;
+      return;
+    }
+    void load();
+  }, [load]);
 
   const action = async (id: string, act: string, extra?: any) => {
     try {
@@ -188,6 +271,7 @@ export default function AdminListingsClient() {
   };
 
   const openEdit = async (l: Listing) => {
+    await loadFilterOptions();
     // Fetch full detail to ensure all fields/images.
     // Single GET returns { listing: {...} } (NOT { success, data }).
     try {
@@ -263,8 +347,9 @@ export default function AdminListingsClient() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-zinc-900">آگهی‌ها</h1>
-          <p className="mt-1 text-sm text-zinc-500">{stats?.total ?? 0} آگهی کل · {listings.length} نمایش داده شده</p>
+          <p className="mt-1 text-sm text-zinc-500">{stats?.total ?? totalFiltered} آگهی کل · {listings.length} نمایش داده شده</p>
         </div>
+        <Link href="/admin/ai-scraper" className="inline-flex items-center gap-2 rounded-xl border border-[#F58220]/40 bg-white px-4 py-2.5 text-sm font-bold text-[#C65E0A] transition hover:bg-[#FFF7ED]"><Sparkles className="h-4 w-4" /> استخراج هوشمند از وب</Link>
         <Link href="/listings/new" className="inline-flex items-center gap-2 rounded-xl bg-[#F58220] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#ff8c38]">
           <Plus className="h-4 w-4" /> آگهی جدید
         </Link>
@@ -272,10 +357,11 @@ export default function AdminListingsClient() {
 
       {/* Stats bar */}
       {stats && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-9">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-10">
           <StatCard label="کل" value={stats.total} icon={<Settings2 className="h-4 w-4" />} color="text-zinc-700 bg-zinc-100" />
           <StatCard label="منتشرشده" value={stats.published} icon={<CheckCircle2 className="h-4 w-4" />} color="text-emerald-700 bg-emerald-100" />
-          <StatCard label="پیش‌نویس" value={stats.draft ?? stats.pending} icon={<Pencil className="h-4 w-4" />} color="text-zinc-600 bg-zinc-100" />
+          <StatCard label="پیش‌نویس" value={stats.draft} icon={<Pencil className="h-4 w-4" />} color="text-zinc-600 bg-zinc-100" />
+          <StatCard label="در انتظار بررسی" value={stats.pending} icon={<Clock className="h-4 w-4" />} color="text-amber-700 bg-amber-100" />
           <StatCard label="متوقف" value={stats.paused} icon={<EyeOff className="h-4 w-4" />} color="text-amber-700 bg-amber-100" />
           <StatCard label="فروخته‌شده" value={stats.sold} icon={<DollarSign className="h-4 w-4" />} color="text-blue-700 bg-blue-100" />
           <StatCard label="ویژه" value={stats.featured} icon={<Star className="h-4 w-4" />} color="text-amber-600 bg-amber-50" />
@@ -292,30 +378,32 @@ export default function AdminListingsClient() {
             <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
             <input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               placeholder="جستجوی عنوان..."
               className="h-9 w-full rounded-xl border border-zinc-200 bg-zinc-50 pr-9 pl-3 text-sm text-zinc-800 outline-none focus:border-[#F58220] focus:bg-white"
             />
           </div>
           <select
             value={brandFilter}
-            onChange={(e) => setBrandFilter(e.target.value)}
+            onFocus={loadFilterOptions}
+            onChange={(e) => { setBrandFilter(e.target.value); setPage(1); }}
             className="h-9 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-sm text-zinc-800 outline-none focus:border-[#F58220] focus:bg-white"
           >
-            <option value="">همه برندها</option>
+            <option value="">{filterOptionsLoading ? "در حال بارگذاری…" : "همه برندها"}</option>
             {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
           <select
             value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
+            onFocus={loadFilterOptions}
+            onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }}
             className="h-9 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-sm text-zinc-800 outline-none focus:border-[#F58220] focus:bg-white"
           >
-            <option value="">همه دسته‌ها</option>
+            <option value="">{filterOptionsLoading ? "در حال بارگذاری…" : "همه دسته‌ها"}</option>
             {categories.filter((c) => !c.parentId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
           <select
             value={sort}
-            onChange={(e) => setSort(e.target.value)}
+            onChange={(e) => { setSort(e.target.value); setPage(1); }}
             className="h-9 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-sm text-zinc-800 outline-none focus:border-[#F58220] focus:bg-white"
           >
             <option value="createdAt">جدیدترین</option>
@@ -328,10 +416,10 @@ export default function AdminListingsClient() {
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex gap-1 rounded-xl bg-zinc-100 p-1">
-            {["", "PUBLISHED", "DRAFT", "PAUSED", "SOLD"].map((s) => (
+            {["", "PENDING", "PUBLISHED", "DRAFT", "PAUSED", "SOLD"].map((s) => (
               <button
                 key={s}
-                onClick={() => setStatusFilter(s)}
+                onClick={() => { setStatusFilter(s); setPage(1); }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                   statusFilter === s ? "bg-white text-[#F58220] shadow-sm" : "text-zinc-500 hover:text-zinc-700"
                 }`}
@@ -348,7 +436,7 @@ export default function AdminListingsClient() {
             ].map((f) => (
               <button
                 key={f.v}
-                onClick={() => setVerifiedFilter(f.v)}
+                onClick={() => { setVerifiedFilter(f.v); setPage(1); }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                   verifiedFilter === f.v ? "bg-white text-[#F58220] shadow-sm" : "text-zinc-500 hover:text-zinc-700"
                 }`}
@@ -405,6 +493,15 @@ export default function AdminListingsClient() {
         )}
       </div>
 
+      {loadError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <span>{loadError}</span>
+          <button type="button" onClick={() => void load()} className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-bold hover:bg-rose-100">
+            تلاش مجدد
+          </button>
+        </div>
+      )}
+
       {/* Table */}
       {loading ? (
         <div className="flex justify-center py-20">
@@ -451,9 +548,9 @@ export default function AdminListingsClient() {
                             ) : (
                               <span className="text-lg">{l.category?.icon ?? "🚜"}</span>
                             )}
-                            {l.images.length > 1 && (
+                            {l.imageCount > 1 && (
                               <span className="absolute bottom-0.5 left-0.5 rounded bg-black/70 px-1 text-[9px] font-bold text-white">
-                                {l.images.length}
+                                {l.imageCount}
                               </span>
                             )}
                           </span>
@@ -461,6 +558,9 @@ export default function AdminListingsClient() {
                             <p className="flex items-center gap-1 truncate font-bold text-zinc-800">
                               {l.featured && <Star className="h-3 w-3 fill-amber-500 text-amber-500" />}
                               {l.title}
+                              {l.sellIn7DaysOptIn && (
+                                <span className="shrink-0 rounded-full bg-orange-100 px-2 py-0.5 text-[9px] font-bold text-orange-800">درخواست کمپین ۷ روز</span>
+                              )}
                             </p>
                             <p className="truncate text-[11px] text-zinc-400">
                               {l.brand?.name ?? "—"} · {l.category?.name ?? "—"} · {l.city ?? "—"} · {l.year ?? "—"}
@@ -566,7 +666,14 @@ export default function AdminListingsClient() {
                         <div className="flex items-center justify-center gap-1">
                           {/* Publish/pause */}
                           <button
-                            onClick={() => action(l.id, "", { status: l.status === "PUBLISHED" ? "PAUSED" : "PUBLISHED" })}
+                            onClick={() => {
+                              const nextStatus = l.status === "PUBLISHED" ? "PAUSED" : "PUBLISHED";
+                              if (
+                                nextStatus === "PUBLISHED" &&
+                                !confirm("با انتشار این آگهی، برای کاربران قابل مشاهده می‌شود. ادامه می‌دهید؟")
+                              ) return;
+                              action(l.id, "", { status: nextStatus });
+                            }}
                             className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${l.status === "PUBLISHED" ? "text-emerald-500" : "text-zinc-300 hover:text-emerald-500"}`}
                             title={l.status === "PUBLISHED" ? "توقف انتشار" : "انتشار"}
                           >
@@ -636,7 +743,7 @@ export default function AdminListingsClient() {
                     </tr>
                   );
                 })}
-                {listings.length === 0 && (
+                {listings.length === 0 && !loadError && (
                   <tr>
                     <td colSpan={9} className="px-4 py-16 text-center text-zinc-400">
                       <AlertCircle className="mx-auto mb-3 h-10 w-10 text-zinc-300" />
@@ -646,6 +753,32 @@ export default function AdminListingsClient() {
                 )}
               </tbody>
             </table>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 px-4 py-3">
+            <span className="text-xs text-zinc-500">
+              نمایش {totalFiltered === 0 ? 0 : (page - 1) * PAGE_SIZE + 1} تا {Math.min(page * PAGE_SIZE, totalFiltered)} از {totalFiltered.toLocaleString("fa-IR")} آگهی
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                disabled={page <= 1 || loading}
+                className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-bold text-zinc-600 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                قبلی
+              </button>
+              <span className="min-w-[90px] text-center text-xs text-zinc-500">
+                صفحه {page.toLocaleString("fa-IR")} از {Math.max(1, Math.ceil(totalFiltered / PAGE_SIZE)).toLocaleString("fa-IR")}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage((current) => current + 1)}
+                disabled={page >= Math.max(1, Math.ceil(totalFiltered / PAGE_SIZE)) || loading}
+                className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-bold text-zinc-600 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                بعدی
+              </button>
+            </div>
           </div>
         </div>
       )}

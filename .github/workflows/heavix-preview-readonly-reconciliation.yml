@@ -1,0 +1,236 @@
+name: HEAVIX Preview Read-only Reconciliation
+
+on:
+  push:
+    branches:
+      - integration/preview-readiness-workerd-2026-11-15
+    paths:
+      - ".github/scripts/preview-schema-reconciliation.sql"
+      - ".github/workflows/heavix-preview-readonly-reconciliation.yml"
+      - "prisma/migrations/**"
+      - "prisma/schema.prisma"
+      - "prisma/store/migrations/**"
+      - "prisma/store/schema.prisma"
+      - "tests/contract/preview-deploy-migration-gate.test.ts"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heavix-preview-readonly-reconciliation
+  cancel-in-progress: false
+
+jobs:
+  reconcile-preview:
+    name: Read-only App + Store Preview reconciliation
+    runs-on: ubuntu-24.04
+    environment: heavix-preview-deploy
+    timeout-minutes: 20
+    services:
+      shadow-postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: shadow
+          POSTGRES_DB: heavix_shadow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d heavix_shadow"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      SHADOW_DATABASE_URL: postgresql://postgres:shadow@127.0.0.1:5432/heavix_shadow?sslmode=disable
+      DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
+      STORE_DATABASE_URL: ${{ secrets.STORE_PREVIEW_DATABASE_URL }}
+      APP_PREVIEW_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
+      STORE_PREVIEW_OID: ${{ secrets.HEAVIX_STORE_PREVIEW_DATABASE_OID }}
+      EXPECTED_APP_SYSTEM_IDENTIFIER: "7701427422680793119"
+      EXPECTED_STORE_SYSTEM_IDENTIFIER: "7701425043360235551"
+    steps:
+      - name: Checkout exact Integration commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Verify exact Preview identities and enforce read-only sessions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$DATABASE_URL" || { echo "::error::MAIN_PREVIEW_DATABASE_URL missing."; exit 1; }
+          test -n "$STORE_DATABASE_URL" || { echo "::error::STORE_PREVIEW_DATABASE_URL missing."; exit 1; }
+          test "$DATABASE_URL" != "$STORE_DATABASE_URL" || { echo "::error::App and Store URLs must be distinct."; exit 1; }
+          [[ "$APP_PREVIEW_OID" =~ ^[1-9][0-9]{0,9}$ ]] && (( APP_PREVIEW_OID <= 4294967295 )) || { echo "::error::App Preview OID invalid."; exit 1; }
+          [[ "$STORE_PREVIEW_OID" =~ ^[1-9][0-9]{0,9}$ ]] && (( STORE_PREVIEW_OID <= 4294967295 )) || { echo "::error::Store Preview OID invalid."; exit 1; }
+          readonly_psql_url() {
+            SOURCE_URL="$1" node -e '
+              const url = new URL(process.env.SOURCE_URL);
+              url.searchParams.set("sslmode", "verify-full");
+              url.searchParams.set("sslrootcert", "/etc/ssl/certs/ca-certificates.crt");
+              process.stdout.write(url.toString());
+            '
+          }
+          test -s /etc/ssl/certs/ca-certificates.crt || { echo "::error::System CA bundle is unavailable."; exit 1; }
+          export PGSSLMODE=verify-full
+          export PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt
+          export PGOPTIONS="-c default_transaction_read_only=on"
+          APP_READONLY_URL="$(readonly_psql_url "$DATABASE_URL")"
+          STORE_READONLY_URL="$(readonly_psql_url "$STORE_DATABASE_URL")"
+          verify_identity() {
+            local label="$1" url="$2" oid="$3" system="$4" observed
+            observed="$(psql "$url" -XAtq -v ON_ERROR_STOP=1 -c "SELECT current_database() || '|' || (SELECT oid::text FROM pg_database WHERE datname=current_database()) || '|' || (SELECT system_identifier::text FROM pg_control_system())")"
+            [[ "$observed" == "postgres|$oid|$system" ]] || { echo "::error::$label Preview identity mismatch; observed identity withheld."; return 1; }
+            echo "PASS: $label exact Preview database identity and TLS."
+          }
+          verify_identity App "$APP_READONLY_URL" "$APP_PREVIEW_OID" "$EXPECTED_APP_SYSTEM_IDENTIFIER"
+          verify_identity Store "$STORE_READONLY_URL" "$STORE_PREVIEW_OID" "$EXPECTED_STORE_SYSTEM_IDENTIFIER"
+
+      - name: Inspect migration ledgers and physical App schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          readonly_psql_url() {
+            SOURCE_URL="$1" node -e '
+              const url = new URL(process.env.SOURCE_URL);
+              url.searchParams.set("sslmode", "verify-full");
+              url.searchParams.set("sslrootcert", "/etc/ssl/certs/ca-certificates.crt");
+              process.stdout.write(url.toString());
+            '
+          }
+          test -s /etc/ssl/certs/ca-certificates.crt || { echo "::error::System CA bundle is unavailable."; exit 1; }
+          export PGSSLMODE=verify-full
+          export PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt
+          export PGOPTIONS="-c default_transaction_read_only=on"
+          APP_READONLY_URL="$(readonly_psql_url "$DATABASE_URL")"
+          STORE_READONLY_URL="$(readonly_psql_url "$STORE_DATABASE_URL")"
+          for entry in "App|$APP_READONLY_URL|prisma/migrations" "Store|$STORE_READONLY_URL|prisma/store/migrations"; do
+            IFS='|' read -r label url dir <<< "$entry"
+            echo "### $label migration history"
+            psql "$url" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT migration_name, started_at, finished_at, rolled_back_at, CASE WHEN finished_at IS NOT NULL AND rolled_back_at IS NULL THEN 'successful' WHEN rolled_back_at IS NOT NULL THEN 'rolled_back' ELSE 'unfinished' END AS state FROM public._prisma_migrations ORDER BY started_at, migration_name"
+            echo "### $label repository migration ledger comparison"
+            db_names="$(psql "$url" -XAtq -v ON_ERROR_STOP=1 -c "SELECT migration_name FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name")"
+            while IFS= read -r migration; do
+              [[ -n "$migration" ]] || continue
+              if ! grep -Fxq "$migration" <<< "$db_names"; then echo "NOT RECORDED AS APPLIED: $label $migration"; fi
+            done < <(find "$dir" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
+          done
+          echo "### App Preview physical schema + data evidence"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -f .github/scripts/preview-schema-reconciliation.sql
+
+      - name: Compare Preview schemas with their exact successful migration ledgers
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          readonly_psql_url() {
+            SOURCE_URL="$1" node -e '
+              const url = new URL(process.env.SOURCE_URL);
+              url.searchParams.set("sslmode", "verify-full");
+              url.searchParams.set("sslrootcert", "/etc/ssl/certs/ca-certificates.crt");
+              process.stdout.write(url.toString());
+            '
+          }
+
+          readonly_prisma_url() {
+            SOURCE_URL="$1" node -e '
+              const url = new URL(process.env.SOURCE_URL);
+              url.searchParams.set("sslmode", "require");
+              url.searchParams.set("sslaccept", "strict");
+              url.searchParams.set("sslcert", "/etc/ssl/certs/ca-certificates.crt");
+              url.searchParams.set("options", "-c default_transaction_read_only=on");
+              const query = url.searchParams.toString().replace(/(^|&)options=-c\+default_transaction_read_only%3Don(&|$)/, "$1options=-c%20default_transaction_read_only%3Don$2");
+              url.search = query;
+              process.stdout.write(url.toString());
+            '
+          }
+
+          test -s /etc/ssl/certs/ca-certificates.crt || { echo "::error::System CA bundle is unavailable."; exit 1; }
+
+          compare_applied_history() {
+            local label="$1"
+            local source_url="$2"
+            local migration_root="$3"
+            local readonly_psql_url_value
+            local readonly_prisma_url_value
+            readonly_psql_url_value="$(readonly_psql_url "$source_url")"
+            readonly_prisma_url_value="$(readonly_prisma_url "$source_url")"
+
+            local temp_root
+            temp_root="$(mktemp -d "$RUNNER_TEMP/heavix-applied-migrations.XXXXXX")"
+            mkdir -p "$temp_root/migrations"
+            cp "$migration_root/migration_lock.toml" "$temp_root/migrations/migration_lock.toml"
+
+            local applied_names
+            applied_names="$(PGSSLMODE=verify-full PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt PGOPTIONS="-c default_transaction_read_only=on" psql "$readonly_psql_url_value" -XAtq -v ON_ERROR_STOP=1 -c "
+              SELECT migration_name
+              FROM public._prisma_migrations
+              WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
+              ORDER BY migration_name
+            ")"
+            test -n "$applied_names" || { echo "::error::$label successful migration ledger is empty."; return 1; }
+
+            local count=0
+            while IFS= read -r migration; do
+              if [[ "$label" == "App" ]]; then
+                [[ "$migration" =~ ^[0-9]{14}_[a-z0-9_]+$ ]] || { echo "::error::App ledger contains an invalid migration name."; return 1; }
+              elif [[ "$label" == "Store" ]]; then
+                [[ "$migration" =~ ^[0-9]{4}_[a-z0-9_]+$ ]] || { echo "::error::Store ledger contains an invalid migration name."; return 1; }
+              else
+                echo "::error::Unknown migration domain."
+                return 1
+              fi
+              [[ -d "$migration_root/$migration" ]] || { echo "::error::$label applied migration is missing from Integration source: $migration"; return 1; }
+              cp -a "$migration_root/$migration" "$temp_root/migrations/"
+              count=$((count + 1))
+            done <<< "$applied_names"
+
+            echo "### $label schema vs $count successful ledger migrations (read-only target)"
+            local diff_status=0
+            if env -u PGOPTIONS -u PGSSLMODE bunx prisma migrate diff \
+              --from-migrations "$temp_root/migrations" \
+              --to-url "$readonly_prisma_url_value" \
+              --shadow-database-url "$SHADOW_DATABASE_URL" \
+              --exit-code; then
+              diff_status=0
+            else
+              diff_status=$?
+            fi
+
+            rm -rf "$temp_root"
+            if [[ "$diff_status" -eq 0 ]]; then
+              echo "PASS: $label physical schema matches exactly its successful migration ledger ($count migrations)."
+            elif [[ "$diff_status" -eq 2 ]]; then
+              echo "::error::$label physical schema differs from its successful migration ledger ($count migrations)."
+            else
+              echo "::error::$label Prisma migration diff failed unexpectedly with exit code $diff_status."
+            fi
+            printf -v "${label^^}_DIFF_STATUS" '%s' "$diff_status"
+          }
+
+          compare_applied_history App "$DATABASE_URL" prisma/migrations
+          app_diff_status="$APP_DIFF_STATUS"
+
+          compare_applied_history Store "$STORE_DATABASE_URL" prisma/store/migrations
+          store_diff_status="$STORE_DIFF_STATUS"
+
+          echo "### Paired Preview reconciliation summary"
+          echo "App schema diff exit code: $app_diff_status (0=match, 2=difference, other=tool failure)"
+          echo "Store schema diff exit code: $store_diff_status (0=match, 2=difference, other=tool failure)"
+
+          if [[ "$app_diff_status" -ne 0 || "$store_diff_status" -ne 0 ]]; then
+            echo "::error::Paired Preview reconciliation did not pass; review both domain results above."
+            exit 1
+          fi
+
+          echo "PASS: both App and Store physical schemas match their exact successful migration ledgers."

@@ -10,10 +10,40 @@ HEAVIX maintains two PostgreSQL schemas and two separately configured databases:
 - Main application: `prisma/schema.prisma`, connection via `DATABASE_URL`.
 - Store/Outbox: `prisma/store/schema.prisma`, connection via `STORE_DATABASE_URL`.
 
-The active main migration history currently includes:
+The canonical Integration source currently contains **22 append-only PostgreSQL App migrations**: two baseline migrations already present in the Main ancestry, plus twenty follow-on migrations. The list below is the complete source inventory at the 2026-12-22 checkpoint; it is not a statement that every target database has applied every migration.
 
 - `20261025081255_init_postgresql_baseline/migration.sql`
 - `20261025193000_add_auditlog_idempotency_key/migration.sql`
+- `20261112160000_add_selectable_hero_templates/migration.sql`
+- `20261114150000_product_model_attributes/migration.sql`
+- `20261116120000_industrial_marketplace_identity_core/migration.sql`
+- `20261116130000_company_invitations/migration.sql`
+- `20261118152000_link_listing_service_rfq/migration.sql`
+- `20261119160000_wanted_structural_storage/migration.sql`
+- `20261119190000_first_party_geospatial_foundation/migration.sql`
+- `20261120113000_location_source_codes/migration.sql`
+- `20261120130000_category_attribute_active_policy/migration.sql`
+- `20261120150000_buy_request_images/migration.sql`
+- `20261122203000_listing_model_name/migration.sql`
+- `20261123120000_buy_request_model_name/migration.sql`
+- `20261207130000_sell7_dynamic_attributes_listing_link/migration.sql`
+- `20261208190000_monthly_listing_quotas_and_featured_expiry/migration.sql`
+- `20261210120000_add_listing_quota_runtime_schema/migration.sql`
+- `20261210193000_sell7_b2_upload_grants/migration.sql`
+- `20261212120000_add_homepage_layout_settings/migration.sql`
+- `20261212130000_add_private_auction_invitations/migration.sql`
+- `20261215120000_marketplace_manual_and_configurable_zarinpal/migration.sql`
+- `20261215150000_listing_campaign_and_terms_consent/migration.sql`
+
+At the 2026-12-22 read-only checkpoint recorded in `HEAVIX-OPS-001 §16.59`, App Preview had 16 successful migration records and six source migrations absent from its successful ledger. Three of those six had relevant structures/data postconditions already present without ledger evidence; three were genuinely pending. Do not run, resolve, or infer migration state from this README. Use the exact target ledger and the OPS-001 per-object reconciliation before any separately authorized operation.
+
+The active Store/Outbox migration history currently includes three append-only PostgreSQL migrations:
+
+- `prisma/store/migrations/0001_init_store_baseline/migration.sql`
+- `prisma/store/migrations/0002_add_audit_outbox/migration.sql`
+- `prisma/store/migrations/0003_purchase_order_submitter/migration.sql`
+
+The current Preview inventory may intentionally lag the repository. Compare the exact successful migration-name sets for each database before applying anything; never infer a target's state from the number of files in the repository.
 
 Before changing migrations, inspect both schema files and the existing migration history. Do not recreate, rewrite, reorder, or squash migrations that have already been shared or applied.
 

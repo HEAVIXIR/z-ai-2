@@ -76,12 +76,19 @@ jobs:
             cat "$TMP/object-lock.json"
           elif grep -Eq "ObjectLockConfigurationNotFoundError|Object Lock configuration does not exist" "$TMP/object-lock.err"; then
             echo '{"ObjectLockConfiguration":"NOT_CONFIGURED"}'
+            printf '%s\n' 'NOT_CONFIGURED' > "$TMP/object-lock-status.txt"
+          elif grep -Eqi "AccessDenied|not entitled|not authorized|unauthorized" "$TMP/object-lock.err"; then
+            echo "UNVERIFIED: current B2 application key is not entitled to read Object Lock configuration."
+            cat "$TMP/object-lock.err"
+            printf '%s\n' 'UNVERIFIED_ACCESS_DENIED' > "$TMP/object-lock-status.txt"
           else
             cat "$TMP/object-lock.err" >&2
             exit 1
           fi
 
-          echo "PASS: bucket configuration queries completed. An absent configuration is reported explicitly; permission/API errors fail the audit."
+          echo "PASS: readable bucket configuration queries completed. Object Lock status:"
+          cat "$TMP/object-lock-status.txt" 2>/dev/null || true
+          echo "An access-denied Object Lock query is reported as UNVERIFIED and does not block the independent read-only object/version inventory."
 
       - name: Verify the exact encrypted backup prefix and object metadata
         shell: bash

@@ -1,0 +1,192 @@
+name: HEAVIX Listing Step 2 Native Fallback Acceptance
+
+on:
+  workflow_dispatch:
+    inputs:
+      preview_url:
+        description: "Optional exact HEAVIX Preview Worker URL"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  issues: read
+
+concurrency:
+  group: heavix-listing-step2-native-fallback-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  no-hydration-browser-acceptance:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve exact deployed Preview URL from Cloudflare PR status
+        id: resolve_preview
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PREVIEW_URL_INPUT: ${{ inputs.preview_url }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "3fe0437a0aab4bafb2e728e458f67ea0"
+          CLOUDFLARE_SCRIPT_TAG: "40270a318ea94b0a9102bc3c4b34f0cf"
+          CLOUDFLARE_PREVIEW_NAME: "integration/preview-readiness-workerd-2026-11-15"
+        run: |
+          set -euo pipefail
+          if [ -n "$PREVIEW_URL_INPUT" ]; then
+            echo "HEAVIX_PREVIEW_URL=$PREVIEW_URL_INPUT" >> "$GITHUB_ENV"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$PR_NUMBER" ] && [ -n "$HEAD_SHA" ]; then
+            node --input-type=module <<'NODE'
+            const repo = process.env.GITHUB_REPOSITORY;
+            const headSha = process.env.HEAD_SHA;
+            const branchName = process.env.GITHUB_HEAD_REF || "";
+            const githubToken = process.env.GITHUB_TOKEN;
+            const apiToken = process.env.CLOUDFLARE_API_TOKEN;
+            const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+            const scriptTag = process.env.CLOUDFLARE_SCRIPT_TAG;
+            if (!apiToken || !accountId || !scriptTag) {
+              throw new Error("Cloudflare API token, account ID, and Worker script tag are required.");
+            }
+            const githubHeaders = {
+              accept: "application/vnd.github+json",
+              authorization: `Bearer ${githubToken}`,
+              "X-GitHub-Api-Version": "2022-11-28",
+            };
+            const cloudflareApi = async (path) => {
+              const response = await fetch(`https://api.cloudflare.com/client/v4${path}`, {
+                headers: { authorization: `Bearer ${apiToken}`, accept: "application/json" },
+              });
+              const payload = await response.json().catch(() => ({}));
+              if (!response.ok || payload.success === false) {
+                const message = payload.errors?.map((item) => item.message).join("; ") || `HTTP ${response.status}`;
+                throw new Error(`Cloudflare API lookup failed: ${message}`);
+              }
+              return payload.result;
+            };
+            const isBuildRelevant = (filename) =>
+              filename.startsWith("src/") ||
+              filename.startsWith("prisma/") ||
+              filename.startsWith("public/") ||
+              filename.startsWith("scripts/") ||
+              ["package.json", "bun.lock", "next.config.ts", "open-next.config.ts", "wrangler.jsonc",
+                "components.json", "postcss.config.mjs", "tailwind.config.ts", "tsconfig.json",
+                "tsconfig.worker.json"].includes(filename);
+            let expectedSha = headSha;
+            let cursor = headSha;
+            const acceptableShas = [];
+            for (let depth = 0; depth < 20 && cursor; depth += 1) {
+              const response = await fetch(
+                `https://api.github.com/repos/${repo}/commits/${cursor}`,
+                { headers: githubHeaders },
+              );
+              if (!response.ok) throw new Error(`GitHub commit lookup failed: HTTP ${response.status}`);
+              const commit = await response.json();
+              if ((commit.files || []).some((file) => isBuildRelevant(file.filename))) {
+                expectedSha = commit.sha;
+                acceptableShas.push(commit.sha);
+                break;
+              }
+              acceptableShas.push(commit.sha);
+              cursor = commit.parents?.[0]?.sha;
+            }
+            console.log(`Expected runtime build commit: ${expectedSha}`);
+            let resolved = null;
+            // A PR preview is not guaranteed to exist until its deploy workflow
+            // has completed. Bound discovery so this acceptance job never sits
+            // in a long poll or gets cancelled by its job timeout.
+            for (let attempt = 0; attempt < 3 && !resolved; attempt += 1) {
+              const builds = await cloudflareApi(
+                `/accounts/${accountId}/builds/workers/${scriptTag}/builds?page=1&per_page=100`,
+              );
+              const matchingBuilds = builds
+                .filter((item) => acceptableShas.includes(item.build_trigger_metadata?.commit_hash))
+                .sort((a, b) => Date.parse(b.created_on) - Date.parse(a.created_on));
+              for (const build of matchingBuilds) {
+                if (build.status === "stopped" && build.build_outcome === "fail") {
+                  throw new Error(`Cloudflare Preview build ${build.build_uuid} failed for ${expectedSha.slice(0, 7)}.`);
+                }
+              }
+              const previews = await cloudflareApi(
+                `/accounts/${accountId}/workers/workers/heavix-preview/previews?page=1&per_page=100`,
+              );
+              const candidateNames = new Set(
+                [branchName, process.env.CLOUDFLARE_PREVIEW_NAME].filter(Boolean),
+              );
+              const candidates = previews.filter((item) =>
+                candidateNames.has(item.name) || candidateNames.has(item.slug)
+              );
+              for (const preview of candidates) {
+                const deployments = await cloudflareApi(
+                  `/accounts/${accountId}/workers/workers/heavix-preview/previews/${preview.id}/deployments?page=1&per_page=20`,
+                );
+                for (const deployment of deployments.slice(0, 10)) {
+                  const detail = await cloudflareApi(
+                    `/accounts/${accountId}/workers/workers/heavix-preview/previews/${preview.id}/deployments/${deployment.id}`,
+                  );
+                  const tag = detail.annotations?.["workers/tag"] ?? "";
+                  const previewUrl = detail.urls?.find((value) => {
+                    try {
+                      const url = new URL(value);
+                      return url.protocol === "https:"
+                        && (url.hostname === "heavix-preview.heavixir.workers.dev"
+                          || url.hostname.endsWith("-heavix-preview.heavixir.workers.dev"));
+                    } catch { return false; }
+                  });
+                  const tagMatchesRuntime = typeof tag === "string" && tag.length >= 7
+                    && acceptableShas.some((sha) => sha.startsWith(tag) || tag.startsWith(sha.slice(0, 7)));
+                  if (tagMatchesRuntime && previewUrl) {
+                    resolved = { url: previewUrl, commit: expectedSha };
+                    break;
+                  }
+                }
+                if (resolved) break;
+              }
+              if (!resolved) await new Promise((resolve) => setTimeout(resolve, 10_000));
+            }
+            if (!resolved) {
+              console.log(`::notice::No exact Cloudflare Preview exists yet for ${expectedSha.slice(0, 7)}. Browser acceptance is deferred until the matching Preview deployment is available; stale Preview will not be used.`);
+              await import("node:fs").then(({ default: fs }) => {
+                fs.appendFileSync(process.env.GITHUB_OUTPUT, "available=false" + String.fromCharCode(10));
+              });
+              process.exit(0);
+            }
+            await import("node:fs").then(({ default: fs }) => {
+              fs.appendFileSync(process.env.GITHUB_ENV, `HEAVIX_PREVIEW_URL=${resolved.url}` + String.fromCharCode(10));
+              fs.appendFileSync(process.env.GITHUB_ENV, `HEAVIX_PREVIEW_COMMIT=${resolved.commit}` + String.fromCharCode(10));
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "available=true" + String.fromCharCode(10));
+            });
+            console.log(`Using exact runtime Preview ${resolved.url} for commit ${resolved.commit}`);
+          NODE
+          else
+            echo "HEAVIX_PREVIEW_URL=https://heavix-preview.heavixir.workers.dev" >> "$GITHUB_ENV"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install pinned Playwright outside the repository
+        if: steps.resolve_preview.outputs.available == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/heavix-playwright"
+          npm install --prefix "$RUNNER_TEMP/heavix-playwright" --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/heavix-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify native category selection without JavaScript
+        if: steps.resolve_preview.outputs.available == 'true'
+        env:
+          PLAYWRIGHT_INSTALL_DIR: ${{ runner.temp }}/heavix-playwright/node_modules
+        run: node .github/scripts/listing-wizard-native-fallback.mjs
+      - name: Upload native fallback report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: heavix-listing-step-2-native-fallback
+          path: artifacts/listing-wizard-native-fallback/
+          if-no-files-found: warn
+          retention-days: 7

@@ -4,7 +4,9 @@ import { revalidateTag } from 'next/cache';
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { checkCsrf } from "@/lib/csrf";
 import { logAudit } from "@/lib/audit";
+import { deleteListingMediaAssets } from "@/lib/media-service";
 import { hasPermission } from "@/lib/rbac";
 import { isAdmin } from "@/lib/authorization";
 import { parseBig, parseBool, parseNumber } from "@/lib/api-helpers";
@@ -23,9 +25,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function serialize(l: any) {
+  const { _count, ...listing } = l;
   return {
-    ...l,
-    price: l.price ? l.price.toString() : null,
+    ...listing,
+    price: l.price != null ? l.price.toString() : null,
+    imageCount: Number(_count?.images ?? l.images?.length ?? 0),
     images: (l.images ?? []).map((i: any) => ({ ...i })),
   };
 }
@@ -59,8 +63,10 @@ export async function GET(req: Request) {
     const verified = url.searchParams.get("verified");
     const showInLatest = url.searchParams.get("showInLatest");
     const sort = url.searchParams.get("sort") || "newest";
-    const limit = parseNumber(url.searchParams.get("limit")) ?? 100;
-    const offset = parseNumber(url.searchParams.get("offset")) ?? 0;
+    const requestedLimit = parseNumber(url.searchParams.get("limit")) ?? 25;
+    const limit = Math.min(Math.max(Math.floor(requestedLimit), 1), 50);
+    const requestedOffset = parseNumber(url.searchParams.get("offset")) ?? 0;
+    const offset = Math.max(Math.floor(requestedOffset), 0);
 
     const where: any = {};
     if (q) {
@@ -84,51 +90,120 @@ export async function GET(req: Request) {
     if (sort === "oldest") orderBy = { createdAt: "asc" };
     else if (sort === "price_desc") orderBy = { price: "desc" };
     else if (sort === "price_asc") orderBy = { price: "asc" };
-    else if (sort === "views") orderBy = { viewCount: "desc" };
+    else if (sort === "views" || sort === "viewCount") orderBy = { viewCount: "desc" };
     else if (sort === "title") orderBy = { title: "asc" };
 
-    const [listings, total] = await Promise.all([
-      db.listing.findMany({
-        where,
-        include: {
-          brand: { select: { id: true, name: true, nameEn: true } },
-          category: { select: { id: true, name: true, nameEn: true } },
-          images: { orderBy: { sortOrder: "asc" } },
+    // Explicit projection avoids selecting newly-added columns that may not
+    // exist in a not-yet-migrated Preview database, and keeps list payloads small.
+    const listings = await db.listing.findMany({
+      where,
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        shortDesc: true,
+        price: true,
+        priceType: true,
+        listingType: true,
+        status: true,
+        featured: true,
+        verified: true,
+        showInLatest: true,
+        condition: true,
+        province: true,
+        city: true,
+        year: true,
+        workingHours: true,
+        viewCount: true,
+        favoriteCount: true,
+        sellerPhone: true,
+        sellerName: true,
+        sourceUrl: true,
+        sourceSite: true,
+        adminNotes: true,
+        sellIn7DaysOptIn: true,
+        termsAcceptedAt: true,
+        termsVersion: true,
+        publishedAt: true,
+        expiresAt: true,
+        soldAt: true,
+        createdAt: true,
+        brand: { select: { id: true, name: true } },
+        category: { select: { id: true, name: true, icon: true } },
+        _count: { select: { images: true } },
+        images: {
+          orderBy: { sortOrder: "asc" },
+          take: 1,
+          select: { id: true, url: true, isPrimary: true, sortOrder: true },
         },
-        orderBy,
-        take: limit,
-        skip: offset,
-      }),
-      db.listing.count({ where }),
-    ]);
+      },
+      orderBy,
+      take: limit,
+      skip: offset,
+    });
 
-    // Stats
-    const [totalListings, featuredCount, verifiedCount, publishedCount, soldCount, pendingCount] =
-      await Promise.all([
-        db.listing.count(),
-        db.listing.count({ where: { featured: true } }),
-        db.listing.count({ where: { verified: true } }),
-        db.listing.count({ where: { status: "PUBLISHED" } }),
-        db.listing.count({ where: { status: "SOLD" } }),
-        db.listing.count({ where: { status: "PENDING" } }),
-      ]);
+    // Counts and global stats are supplementary. A failure in either must not
+    // turn a successfully fetched listing page into an HTTP 500/empty screen.
+    const [totalResult, statsResult] = await Promise.allSettled([
+      db.listing.count({ where }),
+      db.$queryRaw<Array<{
+        total: number;
+        featured: number;
+        verified: number;
+        published: number;
+        sold: number;
+        pending: number;
+        draft: number;
+        paused: number;
+        hiddenFromLatest: number;
+        totalViews: bigint;
+      }>>`
+        SELECT
+          COUNT(*)::int AS total,
+          COUNT(*) FILTER (WHERE "featured" = true)::int AS featured,
+          COUNT(*) FILTER (WHERE "verified" = true)::int AS verified,
+          COUNT(*) FILTER (WHERE "status" = 'PUBLISHED')::int AS published,
+          COUNT(*) FILTER (WHERE "status" = 'SOLD')::int AS sold,
+          COUNT(*) FILTER (WHERE "status" = 'PENDING')::int AS pending,
+          COUNT(*) FILTER (WHERE "status" = 'DRAFT')::int AS draft,
+          COUNT(*) FILTER (WHERE "status" = 'PAUSED')::int AS paused,
+          COUNT(*) FILTER (WHERE "showInLatest" = false)::int AS "hiddenFromLatest",
+          COALESCE(SUM("viewCount"), 0)::bigint AS "totalViews"
+        FROM "Listing"
+      `,
+    ]);
+    const total = totalResult.status === "fulfilled" ? totalResult.value : listings.length;
+    const aggregate = statsResult.status === "fulfilled" ? statsResult.value[0] : null;
+    if (totalResult.status === "rejected" || statsResult.status === "rejected") {
+      console.warn("[admin/listings] optional count/stat query failed", {
+        countFailed: totalResult.status === "rejected",
+        statsFailed: statsResult.status === "rejected",
+      });
+    }
+    const stats = aggregate ? {
+      total: aggregate.total,
+      featured: aggregate.featured,
+      verified: aggregate.verified,
+      published: aggregate.published,
+      sold: aggregate.sold,
+      pending: aggregate.pending,
+      draft: aggregate.draft,
+      paused: aggregate.paused,
+      hiddenFromLatest: aggregate.hiddenFromLatest,
+      totalViews: Number(aggregate.totalViews ?? 0),
+    } : null;
 
     return NextResponse.json({
       listings: listings.map(serialize),
       total,
-      stats: {
-        total: totalListings,
-        featured: featuredCount,
-        verified: verifiedCount,
-        published: publishedCount,
-        sold: soldCount,
-        pending: pendingCount,
-      },
-    });
+      stats,
+      partial: totalResult.status !== "fulfilled" || statsResult.status !== "fulfilled",
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (err: any) {
+    console.error("[admin/listings] GET failed", err);
     return NextResponse.json(
-      { error: err?.message ?? "Server error" },
-      { status: 500 },
+      { error: "بارگذاری آگهی‌های مدیریت ناموفق بود." },
+      { status: 500, headers: { "Cache-Control": "private, no-store" } },
     );
   }
 }
@@ -151,6 +226,10 @@ export async function POST(req: Request) {
       { error: "Forbidden: missing permission 'listing.publish'" },
       { status: 403 },
     );
+  }
+
+  if (!checkCsrf(req)) {
+    return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
   }
   try {
     const body = await req.json().catch(() => ({}));
@@ -177,12 +256,45 @@ export async function POST(req: Request) {
       case "pause": data = { status: "PAUSED" }; break;
       case "extend": data = { expiresAt: extendedAt }; break;
       case "markSold": data = { status: "SOLD", soldAt: now }; break;
-      case "delete":
-        await db.listing.deleteMany({ where: { id: { in: ids } } });
+      case "delete": {
+        const uniqueIds = [...new Set(ids.map(String))];
+        if (uniqueIds.length !== ids.length || uniqueIds.length > 100) {
+          return NextResponse.json({ error: "برای حذف گروهی حداکثر ۱۰۰ آگهی یکتا ارسال کنید." }, { status: 400 });
+        }
+        const listingsToDelete = await db.listing.findMany({
+          where: { id: { in: uniqueIds } },
+          select: { id: true, images: { select: { url: true } } },
+        });
+        if (listingsToDelete.length !== uniqueIds.length) {
+          return NextResponse.json({ error: "یک یا چند آگهی یافت نشد." }, { status: 404 });
+        }
+        for (const listing of listingsToDelete) {
+          const mediaCleanup = await deleteListingMediaAssets({
+            urls: listing.images.map((image) => image.url),
+            listingId: listing.id,
+            actorId: sessionUser.id,
+            actorType: "ADMIN",
+          });
+          if (!mediaCleanup.ok) {
+            return NextResponse.json(
+              { error: "پاک‌سازی رسانهٔ یکی از آگهی‌ها کامل نشد؛ حذف گروهی متوقف شد.", listingId: listing.id, mediaCleanup },
+              { status: 503 },
+            );
+          }
+        }
+        await db.listing.deleteMany({ where: { id: { in: uniqueIds } } });
+        await logAudit({
+          actorId: sessionUser.id,
+          actorType: "ADMIN",
+          action: "marketplace.listing.bulk_deleteMany",
+          entityType: "Listing",
+          after: { bulk: true, count: uniqueIds.length },
+        });
         // STEP 15-B.5.4-C.2-P3: Invalidate Homepage cache
         try { revalidateTag(HOMEPAGE_CACHE_TAGS.listings, 'default'); } catch (e) { console.error('[admin/listings] revalidateTag failed:', e); }
 
-        return NextResponse.json({ ok: true, action, count: ids.length });
+        return NextResponse.json({ ok: true, action, count: uniqueIds.length });
+      }
       default:
         return NextResponse.json({ error: "Unknown action" }, { status: 400 });
     }

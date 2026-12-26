@@ -3,8 +3,12 @@ import { toFa } from "@/lib/format";
 import { METRIC_OPTIONS, type StatMetric } from "@/lib/site-stats-metrics";
 import {
   getCachedSiteStats,
-  getCachedCategoryCount,
   getCachedProvinceCount,
+  getCachedModelsCount,
+  getCachedCompaniesCount,
+  getCachedUsersCount,
+  getCachedActiveAuctionsCount,
+  getCachedOpenRfqCount,
 } from "@/lib/homepage-cached-queries";
 
 // Re-export for server-side convenience (API route imports from here).
@@ -58,33 +62,32 @@ export async function computeMetricCount(
     if (metric === "brands") {
       if (precomputed.brands !== undefined) return precomputed.brands;
     }
-    // NOTE: "categories" is NOT deduplicated here because the homepage
-    // Phase 4 query (Q10) has a DIFFERENT predicate (`layer='CATALOG'`)
-    // than this function's query (no `layer` filter). Q10 returns 23,
-    // this returns 30. They are NOT interchangeable.
+    if (metric === "categories") {
+      if (precomputed.categories !== undefined) return precomputed.categories;
+    }
   }
 
   switch (metric) {
     case "categories":
-      return getCachedCategoryCount();
+      return db.category.count({ where: { active: true } });
     case "brands":
-      return db.brand.count({ where: { active: true } });
+      return db.brand.count({ where: { active: true, status: "ACTIVE" } });
     case "listings":
     case "listings_published":
       return db.listing.count({ where: { status: "PUBLISHED" } });
     case "provinces":
       return getCachedProvinceCount();
     case "models":
-      return db.productModel.count();
+      return getCachedModelsCount();
     case "companies":
-      return db.company.count();
+      return getCachedCompaniesCount();
     case "users":
-      return db.user.count();
+      return getCachedUsersCount();
     case "auctions_active":
       // Auction.status: SCHEDULED | LIVE | ENDED | CANCELLED → "active" = LIVE
-      return db.auction.count({ where: { status: "LIVE" } });
+      return getCachedActiveAuctionsCount();
     case "rfq_open":
-      return db.rFQ.count({ where: { status: "OPEN" } });
+      return getCachedOpenRfqCount();
     case "custom_value":
     default:
       return null;

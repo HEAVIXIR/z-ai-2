@@ -8,6 +8,7 @@
  */
 
 import { db } from '@/lib/db';
+import { deriveAdminAccess } from '@/lib/admin-access';
 
 export class ForbiddenError extends Error {
   readonly statusCode = 403;
@@ -20,10 +21,13 @@ export class ForbiddenError extends Error {
 export async function getUserPermissions(userId: string): Promise<string[]> {
   try {
     const userRoles = await db.userRole.findMany({
-      where: { userId },
+      // RBAC grants are effective only for active accounts. Pending and blocked users
+      // may still authenticate for limited flows, but cannot exercise permissions.
+      where: { userId, user: { status: 'ACTIVE' } },
       select: {
         role: {
           select: {
+            key: true,
             permissions: {
               select: { permission: { select: { key: true } } },
             },
@@ -32,13 +36,7 @@ export async function getUserPermissions(userId: string): Promise<string[]> {
       },
     });
 
-    const set = new Set<string>();
-    for (const ur of userRoles) {
-      for (const rp of ur.role.permissions) {
-        set.add(rp.permission.key);
-      }
-    }
-    return Array.from(set);
+    return deriveAdminAccess(userRoles).permissions;
   } catch (err) {
     console.error('[rbac] getUserPermissions failed:', err);
     return [];

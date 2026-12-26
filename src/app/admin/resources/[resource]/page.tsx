@@ -11,6 +11,11 @@ type Params = { params: Promise<{ resource: string }> };
 export default async function ResourceListPage({ params }: Params) {
   const { resource: resourceKey } = await params;
   const config = registry.get(resourceKey);
+
+  // BuyRequest uses dedicated transactional APIs for moderation and edits.
+  // Route the resource shortcut to that canonical admin UI instead of the
+  // generic Universal endpoints that intentionally return 409 for mutations.
+  if (resourceKey === "buy-requests") redirect("/admin/requests");
   
   if (!config) {
     redirect('/admin/dashboard');
@@ -21,7 +26,6 @@ export default async function ResourceListPage({ params }: Params) {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-lg font-bold">{config.titleFa}</h1>
-          <p className="text-xs text-muted-foreground">{config.titleEn}</p>
         </div>
         <Link
           href={`/admin/resources/${resourceKey}/new`}

@@ -1,0 +1,7 @@
+services:
+  caddy:
+    image: mirror.gcr.io/library/caddy:2-alpine
+  db:
+    image: mirror.gcr.io/library/postgres:16-alpine
+  store-db:
+    image: mirror.gcr.io/library/postgres:16-alpine

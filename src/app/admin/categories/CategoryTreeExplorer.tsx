@@ -264,7 +264,7 @@ function TreeNode({
         {/* Right: counts + edit button */}
         <div className="flex items-center gap-2">
           <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-bold text-zinc-600">
-            {toFa(node.listingCount)} آگهی
+            {toFa(node.listingCount)} کل آگهی‌ها
           </span>
           <button
             onClick={() => setEditing((e) => !e)}

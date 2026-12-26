@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { checkCsrf } from "@/lib/csrf";
 import { parseBig } from "@/lib/api-helpers";
-import { logAudit } from "@/lib/audit";
+import { logAuditStrict } from "@/lib/audit";
 import { hasPermission } from "@/lib/rbac";
+import { endAuction } from "@/lib/auction-service";
+import { readBoundedJson } from "@/lib/read-bounded-json";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -78,6 +81,9 @@ export async function GET(_req: Request, { params }: Params) {
       },
     });
   } catch (err: any) {
+    if (err?.message === "AUCTION_NOT_CANCELLABLE") {
+      return NextResponse.json({ success: false, error: "فقط مزایده زمان‌بندی‌شده یا در حال برگزاری قابل لغو است." }, { status: 409 });
+    }
     return NextResponse.json(
       { success: false, error: err?.message ?? "Server error" },
       { status: 500 },
@@ -102,9 +108,20 @@ export async function PATCH(req: Request, { params }: Params) {
       { status: 403 },
     );
   }
+
+  if (!checkCsrf(req)) {
+    return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
+  }
   try {
     const { id } = await params;
-    const body = await req.json().catch(() => ({}));
+    const parsed = await readBoundedJson<Record<string, unknown>>(req, 16 * 1024);
+    if (!parsed.ok) {
+      return NextResponse.json({ success: false, error: parsed.error }, { status: parsed.status });
+    }
+    const body = parsed.value;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ success: false, error: "invalid JSON body" }, { status: 400 });
+    }
 
     const existing = await db.auction.findUnique({ where: { id } });
     if (!existing) {
@@ -141,21 +158,54 @@ export async function PATCH(req: Request, { params }: Params) {
       data.minIncrement = v;
     }
     if (body.startDate !== undefined) {
-      const d = body.startDate === null ? null : new Date(body.startDate);
-      if (d && isNaN(d.getTime())) {
+      if (typeof body.startDate !== "string") {
+        return NextResponse.json({ success: false, error: "invalid startDate" }, { status: 400 });
+      }
+      const d = new Date(body.startDate);
+      if (isNaN(d.getTime())) {
         return NextResponse.json({ success: false, error: "invalid startDate" }, { status: 400 });
       }
       data.startDate = d;
     }
     if (body.endDate !== undefined) {
-      const d = body.endDate === null ? null : new Date(body.endDate);
-      if (d && isNaN(d.getTime())) {
+      if (typeof body.endDate !== "string") {
+        return NextResponse.json({ success: false, error: "invalid endDate" }, { status: 400 });
+      }
+      const d = new Date(body.endDate);
+      if (isNaN(d.getTime())) {
         return NextResponse.json({ success: false, error: "invalid endDate" }, { status: 400 });
       }
       data.endDate = d;
     }
     if (body.adminNotes !== undefined) {
       data.adminNotes = body.adminNotes === null || body.adminNotes === "" ? null : String(body.adminNotes);
+    }
+    if (body.visibility !== undefined) {
+      if (body.visibility !== "PUBLIC" && body.visibility !== "INVITE_ONLY") {
+        return NextResponse.json({ success: false, error: "invalid visibility" }, { status: 400 });
+      }
+      data.visibility = body.visibility;
+      if (body.sealedBids === undefined) data.sealedBids = body.visibility === "INVITE_ONLY";
+    }
+    if (body.sealedBids !== undefined) {
+      if (typeof body.sealedBids !== "boolean") {
+        return NextResponse.json({ success: false, error: "sealedBids must be boolean" }, { status: 400 });
+      }
+      data.sealedBids = body.sealedBids;
+    }
+    const finalVisibility = data.visibility ?? existing.visibility;
+    const finalSealedBids = data.sealedBids ?? existing.sealedBids;
+    if (finalVisibility === "INVITE_ONLY" && !finalSealedBids) {
+      return NextResponse.json({ success: false, error: "private auctions must use sealed bids" }, { status: 400 });
+    }
+    if (finalVisibility === "PUBLIC" && finalSealedBids) {
+      return NextResponse.json({ success: false, error: "public auctions cannot use sealed bids" }, { status: 400 });
+    }
+    if (finalVisibility === "INVITE_ONLY") {
+      const listing = await db.listing.findUnique({ where: { id: existing.listingId }, select: { status: true } });
+      if (!listing || listing.status !== "PUBLISHED") {
+        return NextResponse.json({ success: false, error: "مزایده خصوصی فقط برای آگهی تأییدشده و منتشرشده مجاز است." }, { status: 409 });
+      }
     }
     if (body.status !== undefined) {
       const status = String(body.status).trim().toUpperCase();
@@ -165,31 +215,11 @@ export async function PATCH(req: Request, { params }: Params) {
           { status: 400 },
         );
       }
-      data.status = status;
-      // Admin force-end: set winner from current top bid if available
-      if (status === "ENDED" && !existing.winnerId) {
-        try {
-          const top = await db.auctionBid.findFirst({
-            where: { auctionId: id },
-            orderBy: { amount: "desc" },
-          });
-          if (top) {
-            data.winnerId = top.bidderId ?? null;
-            data.winnerName = top.bidderName;
-            data.winningBid = top.amount;
-            try {
-              await db.auctionBid.update({
-                where: { id: top.id },
-                data: { isWinning: true },
-              });
-            } catch {
-              /* non-fatal */
-            }
-          }
-        } catch {
-          /* non-fatal */
-        }
+      if (status === "ENDED") {
+        const ended = await endAuction(id, sessionUser.id);
+        return NextResponse.json({ success: true, data: serialize(ended) });
       }
+      data.status = status;
     }
 
     // Date sanity check
@@ -202,28 +232,27 @@ export async function PATCH(req: Request, { params }: Params) {
       );
     }
 
-    const updated = await db.auction.update({
-      where: { id },
-      data,
-      include: {
-        listing: { select: { id: true, title: true, slug: true, price: true } },
-        _count: { select: { bids: true } },
-      },
-    });
-
-    try {
-      await logAudit({
+    const updated = await db.$transaction(async (tx) => {
+      const row = await tx.auction.update({
+        where: { id },
+        data,
+        include: {
+          listing: { select: { id: true, title: true, slug: true, price: true } },
+          _count: { select: { bids: true } },
+        },
+      });
+      await logAuditStrict({
+        actorId: sessionUser.id,
         actorType: "ADMIN",
         action: "auction.update",
         entityType: "Auction",
         entityId: id,
         before: serialize(existing),
-        after: serialize(updated),
+        after: serialize(row),
         reason: `ویرایش مزایده${data.status ? ` / تغییر وضعیت به ${data.status}` : ""}`,
-      });
-    } catch {
-      /* non-fatal */
-    }
+      }, tx);
+      return row;
+    });
 
     return NextResponse.json({
       success: true,
@@ -246,7 +275,7 @@ export async function PATCH(req: Request, { params }: Params) {
 /* DELETE /api/admin/auctions/[id]
    Note: AuctionBid has onDelete: Cascade, so bids will be removed automatically.
 */
-export async function DELETE(_req: Request, { params }: Params) {
+export async function DELETE(req: Request, { params }: Params) {
   const sessionUser = await getCurrentUser();
   if (!sessionUser) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -257,34 +286,54 @@ export async function DELETE(_req: Request, { params }: Params) {
       { status: 403 },
     );
   }
+
+  if (!checkCsrf(req)) {
+    return NextResponse.json({ error: "CSRF check failed" }, { status: 403 });
+  }
   try {
     const { id } = await params;
     const existing = await db.auction.findUnique({
       where: { id },
-      include: { _count: { select: { bids: true } } },
+      include: { _count: { select: { bids: true, invites: true } } },
     });
     if (!existing) {
       return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
     }
-    await db.auction.delete({ where: { id } });
-
-    try {
-      await logAudit({
+    await db.$transaction(async (tx) => {
+      const result = await tx.auction.updateMany({
+        where: { id, status: { in: ["SCHEDULED", "LIVE"] } },
+        data: { status: "CANCELLED" },
+      });
+      if (result.count !== 1) throw new Error("AUCTION_NOT_CANCELLABLE");
+      await tx.auctionInvite.updateMany({
+        where: { auctionId: id, status: "INVITED" },
+        data: { status: "REVOKED" },
+      });
+      const row = await tx.auction.findUnique({ where: { id } });
+      if (!row) throw new Error("AUCTION_NOT_CANCELLABLE");
+      await logAuditStrict({
+        actorId: sessionUser.id,
         actorType: "ADMIN",
-        action: "auction.delete",
+        action: "auction.cancel",
         entityType: "Auction",
         entityId: id,
-        before: serialize({ ...existing, _count: undefined }),
-        reason: `حذف مزایده و ${existing._count.bids} پیشنهاد مرتبط`,
-      });
-    } catch {
-      /* non-fatal */
-    }
+        before: { status: existing.status, inviteCount: existing._count.invites },
+        after: { status: "CANCELLED" },
+        reason: "مزایده لغو شد؛ پیشنهادها و سوابق حفظ شدند.",
+      }, tx);
+      return row;
+    });
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, status: "CANCELLED" });
   } catch (err: any) {
+    if (err?.message === "AUCTION_NOT_CANCELLABLE") {
+      return NextResponse.json(
+        { success: false, error: "فقط مزایده زمان‌بندی‌شده یا در حال برگزاری قابل لغو است." },
+        { status: 409 },
+      );
+    }
     return NextResponse.json(
-      { success: false, error: err?.message ?? "Server error" },
+      { success: false, error: "Unable to cancel auction" },
       { status: 500 },
     );
   }

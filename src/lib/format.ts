@@ -69,6 +69,23 @@ export const PRICE_TYPE_LABELS: Record<string, string> = {
   AUCTION: "مزایده",
 };
 
+/**
+ * Format a listing's public price using its declared price type.
+ * A sentinel amount of 1 Toman is treated as an unset price, not a real quote.
+ */
+export function formatListingPrice(
+  price: number | bigint | null | undefined,
+  priceType: string,
+): string {
+  if (priceType !== "FIXED") {
+    return PRICE_TYPE_LABELS[priceType] ?? "تماس بگیرید";
+  }
+  if (price === null || price === undefined) return "تماس بگیرید";
+  const amount = typeof price === "bigint" ? Number(price) : price;
+  if (!Number.isFinite(amount) || amount <= 1) return "تماس بگیرید";
+  return formatCompactPrice(price);
+}
+
 export const CONDITION_LABELS: Record<string, string> = {
   NEW: "نو",
   USED: "کارکرده",

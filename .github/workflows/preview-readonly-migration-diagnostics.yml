@@ -151,5 +151,222 @@ jobs:
           echo "### App Preview location source-code coverage (read-only)"
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT (SELECT count(*) FROM public.\"Country\") AS countries, (SELECT count(*) FROM public.\"Country\" WHERE code='IR') AS iran_countries, (SELECT count(*) FROM public.\"Province\") AS provinces, (SELECT count(*) FROM public.\"Province\" WHERE \"sourceCode\" IS NOT NULL) AS provinces_with_source_code, (SELECT count(*) FROM public.\"City\") AS cities, (SELECT count(*) FROM public.\"City\" WHERE \"sourceCode\" IS NOT NULL) AS cities_with_source_code"
           
+          echo "### App Preview pending six-migration schema and data preflight (read-only)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off <<'SQL'
+          SELECT marker, present
+          FROM (VALUES
+            ('SellIn7DaysApplication.attributeValues', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SellIn7DaysApplication' AND column_name='attributeValues' AND data_type='jsonb' AND is_nullable='YES')),
+            ('SellIn7DaysApplication.listingId', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SellIn7DaysApplication' AND column_name='listingId' AND data_type='text' AND is_nullable='YES')),
+            ('SellIn7DaysApplication.mediaAssetIds', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SellIn7DaysApplication' AND column_name='mediaAssetIds' AND data_type='jsonb' AND is_nullable='YES')),
+            ('SellIn7DaysUploadGrant table', to_regclass('public."SellIn7DaysUploadGrant"') IS NOT NULL),
+            ('SubscriptionPlan.monthlyOrdinaryListings', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SubscriptionPlan' AND column_name='monthlyOrdinaryListings')),
+            ('SubscriptionPlan.featuredCredits', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='SubscriptionPlan' AND column_name='featuredCredits')),
+            ('Listing.featuredUntil', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Listing' AND column_name='featuredUntil')),
+            ('ListingQuotaUsage table', to_regclass('public."ListingQuotaUsage"') IS NOT NULL),
+            ('HomepageLayoutSettings table', to_regclass('public."HomepageLayoutSettings"') IS NOT NULL),
+            ('Auction.visibility', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Auction' AND column_name='visibility')),
+            ('Auction.sealedBids', EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='Auction' AND column_name='sealedBids')),
+            ('AuctionInvite table', to_regclass('public."AuctionInvite"') IS NOT NULL)
+          ) AS markers(marker,present)
+          ORDER BY marker;
+          SQL
+          echo "### App Preview subscription plan definitions (read-only; preserve every approved value)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off <<'SQL'
+          SELECT column_name, data_type, is_nullable, column_default
+          FROM information_schema.columns
+          WHERE table_schema='public' AND table_name='SubscriptionPlan'
+          ORDER BY ordinal_position;
+          SELECT to_jsonb(sp) AS complete_subscription_plan_record
+          FROM public."SubscriptionPlan" sp
+          ORDER BY sp."code";
+          SQL
+          echo "### App Preview current-month listing inventory (read-only)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off <<'SQL'
+          SELECT
+            count(*) FILTER (WHERE "featured" = true) AS featured_listings,
+            count(*) FILTER (
+              WHERE "featured" = false
+                AND "sellerId" IS NOT NULL
+                AND "createdAt" >= date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+            ) AS current_month_ordinary_listings
+          FROM public."Listing";
+          SQL
+          echo "### App Preview Auction dependency tables (read-only)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off -c "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('Auction','User','Company') ORDER BY table_name"
+          echo "### App Preview exact DDL drift reconciliation for pending migrations (read-only)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off <<'SQL'
+          SELECT migration_name,
+                 EXISTS (
+                   SELECT 1 FROM public."_prisma_migrations" m
+                   WHERE m.migration_name = expected.migration_name
+                     AND m.finished_at IS NOT NULL AND m.rolled_back_at IS NULL
+                 ) AS recorded_successfully
+          FROM (VALUES
+            ('20261207130000_sell7_dynamic_attributes_listing_link'),
+            ('20261208190000_monthly_listing_quotas_and_featured_expiry'),
+            ('20261210120000_add_listing_quota_runtime_schema'),
+            ('20261210193000_sell7_b2_upload_grants'),
+            ('20261212120000_add_homepage_layout_settings'),
+            ('20261212130000_add_private_auction_invitations')
+          ) AS expected(migration_name)
+          ORDER BY migration_name;
+
+          SELECT table_name, column_name, data_type, is_nullable, column_default
+          FROM information_schema.columns
+          WHERE table_schema='public'
+            AND (
+              (table_name='SellIn7DaysApplication' AND column_name IN ('attributeValues','listingId','mediaAssetIds'))
+              OR (table_name='SubscriptionPlan' AND column_name='monthlyOrdinaryListings')
+              OR (table_name='Listing' AND column_name IN ('featuredUntil','featuredSource'))
+              OR (table_name='Auction' AND column_name IN ('visibility','sealedBids','sellerDecision','sellerDecisionAt','sellerDecisionById'))
+            )
+          ORDER BY table_name, ordinal_position;
+
+          SELECT object_name, present
+          FROM (VALUES
+            ('ListingQuotaUsage table', to_regclass('public."ListingQuotaUsage"') IS NOT NULL),
+            ('SellIn7DaysUploadGrant table', to_regclass('public."SellIn7DaysUploadGrant"') IS NOT NULL),
+            ('HomepageLayoutSettings table', to_regclass('public."HomepageLayoutSettings"') IS NOT NULL),
+            ('AuctionInvite table', to_regclass('public."AuctionInvite"') IS NOT NULL),
+            ('SellIn7DaysApplication_listingId_idx', to_regclass('public."SellIn7DaysApplication_listingId_idx"') IS NOT NULL),
+            ('SellIn7DaysApplication_listingId_fkey', EXISTS (SELECT 1 FROM pg_constraint WHERE conname='SellIn7DaysApplication_listingId_fkey')),
+            ('ListingQuotaUsage_sellerId_periodStart_quotaType_idx', to_regclass('public."ListingQuotaUsage_sellerId_periodStart_quotaType_idx"') IS NOT NULL),
+            ('ListingQuotaUsage_listingId_idx', to_regclass('public."ListingQuotaUsage_listingId_idx"') IS NOT NULL),
+            ('SellIn7DaysUploadGrant_tokenHash_key', to_regclass('public."SellIn7DaysUploadGrant_tokenHash_key"') IS NOT NULL),
+            ('SellIn7DaysUploadGrant_applicationId_key', to_regclass('public."SellIn7DaysUploadGrant_applicationId_key"') IS NOT NULL),
+            ('SellIn7DaysUploadGrant_expiresAt_consumedAt_idx', to_regclass('public."SellIn7DaysUploadGrant_expiresAt_consumedAt_idx"') IS NOT NULL),
+            ('SellIn7DaysUploadGrant_applicationId_fkey', EXISTS (SELECT 1 FROM pg_constraint WHERE conname='SellIn7DaysUploadGrant_applicationId_fkey')),
+            ('HomepageLayoutSettings_singleton_id_check', EXISTS (SELECT 1 FROM pg_constraint WHERE conname='HomepageLayoutSettings_singleton_id_check')),
+            ('Auction_visibility_status_endDate_idx', to_regclass('public."Auction_visibility_status_endDate_idx"') IS NOT NULL),
+            ('AuctionInvite_auctionId_userId_key', to_regclass('public."AuctionInvite_auctionId_userId_key"') IS NOT NULL),
+            ('AuctionInvite_userId_status_expiresAt_idx', to_regclass('public."AuctionInvite_userId_status_expiresAt_idx"') IS NOT NULL),
+            ('AuctionInvite_auctionId_status_idx', to_regclass('public."AuctionInvite_auctionId_status_idx"') IS NOT NULL),
+            ('AuctionInvite_auctionId_fkey', EXISTS (SELECT 1 FROM pg_constraint WHERE conname='AuctionInvite_auctionId_fkey')),
+            ('AuctionInvite_userId_fkey', EXISTS (SELECT 1 FROM pg_constraint WHERE conname='AuctionInvite_userId_fkey')),
+            ('AuctionInvite_companyId_fkey', EXISTS (SELECT 1 FROM pg_constraint WHERE conname='AuctionInvite_companyId_fkey'))
+          ) AS objects(object_name,present)
+          ORDER BY object_name;
+
+          SELECT
+            CASE WHEN to_regclass('public."ListingQuotaUsage"') IS NOT NULL
+              THEN (SELECT count(*)::text FROM public."ListingQuotaUsage")
+              ELSE 'TABLE_ABSENT'
+            END AS listing_quota_usage_rows;
+          SQL
+          echo "### M3 featured-source backfill verification (read-only)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off <<'SQL'
+          SELECT "featured", "featuredSource",
+                 count(*) AS listings,
+                 count(*) FILTER (WHERE "featuredUntil" IS NOT NULL) AS with_featured_until
+          FROM public."Listing"
+          GROUP BY "featured", "featuredSource"
+          ORDER BY "featured", "featuredSource";
+
+          SELECT
+            count(*) FILTER (WHERE "featured" = true) AS featured_total,
+            count(*) FILTER (WHERE "featured" = true AND "featuredSource" = 'ADMIN') AS featured_admin,
+            count(*) FILTER (WHERE "featured" = true AND "featuredSource" = 'NONE') AS featured_none,
+            count(*) FILTER (WHERE "featured" = true AND "featuredSource" IS DISTINCT FROM 'ADMIN') AS featured_not_admin
+          FROM public."Listing";
+          SQL
+
+          echo "### M3 current-month ordinary quota backfill verification (read-only)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off <<'SQL'
+          SELECT "quotaType"::text AS quota_type,
+                 "periodStart",
+                 count(*) AS rows,
+                 count(*) FILTER (WHERE "listingId" IS NULL) AS null_listing
+          FROM public."ListingQuotaUsage"
+          GROUP BY "quotaType", "periodStart"
+          ORDER BY "quotaType"::text, "periodStart";
+
+          WITH month_bounds AS (
+            SELECT date_trunc('month', NOW() AT TIME ZONE 'UTC') AS month_start
+          )
+          SELECT l.id,
+                 l."createdAt",
+                 EXISTS (
+                   SELECT 1
+                   FROM public."ListingQuotaUsage" u
+                   CROSS JOIN month_bounds b
+                   WHERE u."listingId" = l.id
+                     AND u."quotaType"::text = 'ORDINARY'
+                     AND u."periodStart"::date = b.month_start::date
+                 ) AS has_current_month_ordinary_quota_row
+          FROM public."Listing" l
+          CROSS JOIN month_bounds b
+          WHERE l."sellerId" IS NOT NULL
+            AND l."featured" = false
+            AND l."createdAt" >= (b.month_start AT TIME ZONE 'UTC')
+            AND l."createdAt" < ((b.month_start + INTERVAL '1 month') AT TIME ZONE 'UTC')
+          ORDER BY l."createdAt", l.id;
+
+          WITH month_bounds AS (
+            SELECT date_trunc('month', NOW() AT TIME ZONE 'UTC') AS month_start
+          ),
+          current_ordinary AS (
+            SELECT l.id
+            FROM public."Listing" l
+            CROSS JOIN month_bounds b
+            WHERE l."sellerId" IS NOT NULL
+              AND l."featured" = false
+              AND l."createdAt" >= (b.month_start AT TIME ZONE 'UTC')
+              AND l."createdAt" < ((b.month_start + INTERVAL '1 month') AT TIME ZONE 'UTC')
+          )
+          SELECT count(*) AS current_month_ordinary_listings,
+                 count(*) FILTER (
+                   WHERE EXISTS (
+                     SELECT 1 FROM public."ListingQuotaUsage" u
+                     CROSS JOIN month_bounds b
+                     WHERE u."listingId" = current_ordinary.id
+                       AND u."quotaType"::text = 'ORDINARY'
+                       AND u."periodStart"::date = b.month_start::date
+                   )
+                 ) AS with_matching_ordinary_quota,
+                 count(*) FILTER (
+                   WHERE NOT EXISTS (
+                     SELECT 1 FROM public."ListingQuotaUsage" u
+                     CROSS JOIN month_bounds b
+                     WHERE u."listingId" = current_ordinary.id
+                       AND u."quotaType"::text = 'ORDINARY'
+                       AND u."periodStart"::date = b.month_start::date
+                   )
+                 ) AS missing_matching_ordinary_quota
+          FROM current_ordinary;
+          SQL
+
+          echo "### Exact live M1/M2/M3 index definitions (read-only)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off <<'SQL'
+          SELECT tablename, indexname, indexdef
+          FROM pg_indexes
+          WHERE schemaname = 'public'
+            AND tablename IN ('SellIn7DaysApplication', 'ListingQuotaUsage')
+          ORDER BY tablename, indexname;
+          SQL
+
+          echo "### Exact live M1/M2/M3 constraint definitions (read-only)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off <<'SQL'
+          SELECT rel.relname AS table_name,
+                 con.conname,
+                 con.contype,
+                 pg_get_constraintdef(con.oid) AS definition
+          FROM pg_constraint con
+          JOIN pg_class rel ON rel.oid = con.conrelid
+          JOIN pg_namespace ns ON ns.oid = rel.relnamespace
+          WHERE ns.nspname = 'public'
+            AND rel.relname IN ('SellIn7DaysApplication', 'ListingQuotaUsage')
+          ORDER BY rel.relname, con.conname;
+          SQL
+
+          echo "### Exact live ListingQuotaUsage column definitions (read-only)"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -P pager=off <<'SQL'
+          SELECT column_name, data_type, is_nullable, column_default,
+                 ordinal_position
+          FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND table_name = 'ListingQuotaUsage'
+          ORDER BY ordinal_position;
+          SQL
+
           echo "### Repository-independent diagnostic complete"
           echo "PASS: read-only diagnostics completed. No DDL, DML, Prisma migration, deployment, or Production connection was invoked."

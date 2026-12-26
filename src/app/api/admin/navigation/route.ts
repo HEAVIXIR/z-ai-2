@@ -2,108 +2,294 @@
  * HEAVIX Phase 12 — Admin Navigation API
  * GET /api/admin/navigation
  *
- * Returns the DB-driven admin navigation tree (groups + items),
- * filtered by the current user's permissions.
- *
- * Legacy admin-cookie path shows ALL items (backward compat).
- * RBAC path shows only items where permissionKey is null OR
- * the user has that permission.
- *
- * TODO: add navigation-permission contract tests (Track C future)
+ * Returns the DB-driven admin navigation tree filtered by the
+ * authenticated user's canonical RBAC permissions. No legacy
+ * cookie or unrestricted navigation fallback is permitted.
  */
 
 import { NextResponse } from 'next/server';
+import { unstable_cache } from 'next/cache';
 import { db } from '@/lib/db';
-import { getCurrentUser } from '@/lib/auth';
-import { requirePermission } from '@/lib/authorization';
-import { getUserPermissions } from '@/lib/rbac';
+import { getCurrentUserWithAdminAccess } from '@/lib/auth';
+import { ADMIN_NAVIGATION_GROUPS, ADMIN_NAVIGATION_STANDALONES } from '@/lib/admin/navigation-defaults';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
-  // Legacy admin cookie → show everything
-  const user = await getCurrentUser();
-  const adminAuthed = !!user;
-  if (adminAuthed) {
-    try { await requirePermission(user.id, "admin.navigation.read"); } catch { /* permission denied — fall through to user check */ }
-  }
-  let userPermissions: Set<string> | null = null;
+// Old scattered destinations remain valid as direct URLs from the hub, but are
+// no longer emitted as independent sidebar items. This is read-only and does
+// not delete or rewrite persisted navigation rows.
+const LEGACY_BRAND_NAV_HREFS = new Set([
+  '/admin/taxonomy/brands',
+  '/admin/brand-families',
+  '/admin/home/trusted-brands',
+]);
 
-  if (!adminAuthed) {
-    // RBAC path — check user session
-    const user = await getCurrentUser();
-    if (!user) {
-      return NextResponse.json({ ok: false, error: 'Not authenticated' }, { status: 401 });
-    }
-    const perms = await getUserPermissions(user.id);
-    userPermissions = new Set(perms);
-    // If user has no permissions at all, deny
-    if (userPermissions.size === 0) {
-      return NextResponse.json({ ok: false, error: 'No permissions' }, { status: 403 });
-    }
-  }
-
-  // Fetch all active groups + items, ordered
-  const groups = await db.adminNavigationGroup.findMany({
-    where: { active: true },
-    orderBy: { sortOrder: 'asc' },
-    include: {
-      items: {
-        where: { active: true },
-        orderBy: { sortOrder: 'asc' },
+const getCachedAdminNavigationRows = unstable_cache(
+  async () => Promise.all([
+    db.adminNavigationGroup.findMany({
+      orderBy: { sortOrder: "asc" },
+      select: {
+        key: true,
+        titleFa: true,
+        icon: true,
+        sortOrder: true,
+        active: true,
+        items: {
+          orderBy: { sortOrder: "asc" },
+          select: {
+            key: true,
+            titleFa: true,
+            href: true,
+            icon: true,
+            permissionKey: true,
+            active: true,
+            sortOrder: true,
+          },
+        },
       },
-    },
-  });
+    }),
+    db.adminNavigationItem.findMany({
+      where: { groupId: null },
+      orderBy: { sortOrder: "asc" },
+      select: {
+        key: true,
+        titleFa: true,
+        href: true,
+        icon: true,
+        permissionKey: true,
+        active: true,
+        sortOrder: true,
+      },
+    }),
+  ]),
+  ["admin-navigation-source-v1"],
+  { revalidate: 60, tags: ["admin:navigation"] },
+);
 
-  // Also fetch standalone items (no group)
-  const standalone = await db.adminNavigationItem.findMany({
-    where: { active: true, groupId: null },
-    orderBy: { sortOrder: 'asc' },
-  });
+async function withNavigationReadTimeout<T>(
+  task: Promise<T>,
+  timeoutMs: number,
+): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      task,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
-  // Filter items by permission (only in RBAC mode)
-  const filterItems = (items: typeof groups[0]['items']) => {
-    if (userPermissions === null) return items; // legacy mode — show all
-    return items.filter((item) => {
-      if (!item.permissionKey) return true; // no permission required
-      return userPermissions!.has(item.permissionKey);
+export async function GET(req?: Request) {
+  const requestId = req?.headers.get("cf-ray") || crypto.randomUUID();
+  const requestStartedAt = Date.now();
+  const timings: Record<string, number> = {};
+  const accessStartedAt = Date.now();
+  const access = await getCurrentUserWithAdminAccess();
+  timings.authAndPermissionsMs = Date.now() - accessStartedAt;
+  if (!access) {
+    return NextResponse.json(
+      { ok: false, error: "Not authenticated" },
+      { status: 401 },
+    );
+  }
+
+  const userPermissions = new Set(access.permissions);
+  if (!userPermissions.has("admin.navigation.read")) {
+    return NextResponse.json(
+      { ok: false, error: "Forbidden" },
+      { status: 403 },
+    );
+  }
+
+  // Read active AND inactive rows. An inactive stored row is an intentional
+  // administrator decision; a missing row is a seed gap and may use canonical
+  // defaults. This repairs partial seeds without resurrecting disabled items.
+  const navigationQueryStartedAt = Date.now();
+  let storedRows: Awaited<ReturnType<typeof getCachedAdminNavigationRows>> | null = null;
+  let navigationFallbackReason: "timeout" | "query-error" | null = null;
+  try {
+    storedRows = await withNavigationReadTimeout(getCachedAdminNavigationRows(), 1_200);
+    if (!storedRows) navigationFallbackReason = "timeout";
+  } catch (error) {
+    navigationFallbackReason = "query-error";
+    console.error("[HEAVIX_ADMIN_NAV_READ_FAILED]", {
+      requestId,
+      errorName: error instanceof Error ? error.name : "UnknownError",
     });
+  }
+  const storedGroups = storedRows?.[0] ?? [];
+  const storedStandalone = storedRows?.[1] ?? [];
+  timings.navigationQueryMs = Date.now() - navigationQueryStartedAt;
+
+  type NavigationItem = {
+    key: string;
+    titleFa: string;
+    href: string;
+    icon?: string | null;
+    permissionKey?: string | null;
+  };
+  type NavigationGroup = {
+    key: string;
+    titleFa: string;
+    icon?: string | null;
+    sortOrder: number;
+    items: NavigationItem[];
   };
 
-  // Build the response tree
-  const resultGroups = groups
-    .map((g) => ({
-      key: g.key,
-      titleFa: g.titleFa,
-      titleEn: g.titleEn,
-      icon: g.icon,
-      sortOrder: g.sortOrder,
-      items: filterItems(g.items).map((i) => ({
-        key: i.key,
-        titleFa: i.titleFa,
-        titleEn: i.titleEn,
-        href: i.href,
-        icon: i.icon,
-        permissionKey: i.permissionKey,
+  const storedGroupByKey = new Map(storedGroups.map((group) => [group.key, group]));
+  const canonicalGroupKeys = new Set(ADMIN_NAVIGATION_GROUPS.map((group) => group.key));
+  const sourceGroups: NavigationGroup[] = [
+    ...ADMIN_NAVIGATION_GROUPS.flatMap((canonical) => {
+      const stored = storedGroupByKey.get(canonical.key);
+      if (stored && !stored.active) return [];
+
+      const storedItems = new Map((stored?.items ?? []).map((item) => [item.key, item]));
+      const canonicalItemKeys = new Set(
+        canonical.items.map((item) => `${canonical.key}_${item.href.replace(/[^a-z0-9]/gi, "_")}`),
+      );
+      const mergedItems: NavigationItem[] = canonical.items.flatMap((item) => {
+        const key = `${canonical.key}_${item.href.replace(/[^a-z0-9]/gi, "_")}`;
+        const saved = storedItems.get(key);
+        if (saved && !saved.active) return [];
+        return [{
+          key,
+          titleFa: saved?.titleFa ?? item.titleFa,
+          href: saved?.href ?? item.href,
+          icon: saved?.icon ?? item.icon ?? null,
+          permissionKey: saved?.permissionKey ?? item.permissionKey ?? null,
+        }];
+      });
+      const customItems: NavigationItem[] = (stored?.items ?? [])
+        .filter((item) => item.active && !canonicalItemKeys.has(item.key) && !LEGACY_BRAND_NAV_HREFS.has(item.href))
+        .map((item) => ({
+          key: item.key,
+          titleFa: item.titleFa,
+          href: item.href,
+          icon: item.icon,
+          permissionKey: item.permissionKey,
+        }));
+
+      return [{
+        key: canonical.key,
+        titleFa: stored?.titleFa ?? canonical.titleFa,
+        icon: stored?.icon ?? canonical.icon,
+        sortOrder: stored?.sortOrder ?? canonical.sortOrder,
+        items: [...mergedItems, ...customItems],
+      }];
+    }),
+    ...storedGroups
+      .filter((group) => group.active && !canonicalGroupKeys.has(group.key))
+      .map((group) => ({
+        key: group.key,
+        titleFa: group.titleFa,
+        icon: group.icon,
+        sortOrder: group.sortOrder,
+        items: group.items.filter((item) => item.active).map((item) => ({
+          key: item.key,
+          titleFa: item.titleFa,
+          href: item.href,
+          icon: item.icon,
+          permissionKey: item.permissionKey,
+        })),
+      })),
+  ].filter((group) => group.items.length > 0)
+   .sort((a, b) => a.sortOrder - b.sortOrder);
+
+  const canonicalStandaloneKeys = new Set(ADMIN_NAVIGATION_STANDALONES.map((item) => item.key));
+  const storedStandaloneByKey = new Map(storedStandalone.map((item) => [item.key, item]));
+  const sourceStandalone: NavigationItem[] = [
+    ...ADMIN_NAVIGATION_STANDALONES.flatMap((canonical) => {
+      const saved = storedStandaloneByKey.get(canonical.key);
+      if (saved && !saved.active) return [];
+      return [{
+        key: canonical.key,
+        titleFa: saved?.titleFa ?? canonical.titleFa,
+        href: saved?.href ?? canonical.href,
+        icon: saved?.icon ?? canonical.icon,
+        permissionKey: saved?.permissionKey ?? canonical.permissionKey ?? null,
+      }];
+    }),
+    ...storedStandalone
+      .filter((item) => item.active && !canonicalStandaloneKeys.has(item.key) && !LEGACY_BRAND_NAV_HREFS.has(item.href))
+      .map((item) => ({
+        key: item.key,
+        titleFa: item.titleFa,
+        href: item.href,
+        icon: item.icon,
+        permissionKey: item.permissionKey,
+      })),
+  ];
+
+  const hasStoredNavigation = storedGroups.length > 0 || storedStandalone.length > 0;
+
+  const filterItems = (items: NavigationItem[]) =>
+    items.filter((item) => {
+      if (!item.permissionKey) return true;
+      return userPermissions.has(item.permissionKey);
+    });
+
+  const resultGroups = sourceGroups
+    .map((group) => ({
+      key: group.key,
+      titleFa: group.titleFa,
+      icon: group.icon,
+      sortOrder: group.sortOrder,
+      items: filterItems(group.items).map((item) => ({
+        key: item.key,
+        titleFa: item.titleFa,
+        href: item.href,
+        icon: item.icon,
+        permissionKey: item.permissionKey,
       })),
     }))
-    .filter((g) => g.items.length > 0 || userPermissions === null);
+    .filter((group) => group.items.length > 0);
 
-  const resultStandalone = filterItems(standalone).map((i) => ({
-    key: i.key,
-    titleFa: i.titleFa,
-    titleEn: i.titleEn,
-    href: i.href,
-    icon: i.icon,
-    permissionKey: i.permissionKey,
+  const resultStandalone = filterItems(sourceStandalone).map((item) => ({
+    key: item.key,
+    titleFa: item.titleFa,
+    href: item.href,
+    icon: item.icon,
+    permissionKey: item.permissionKey,
   }));
 
-  return NextResponse.json({
-    ok: true,
-    data: {
-      groups: resultGroups,
-      standalone: resultStandalone,
-      mode: adminAuthed ? 'legacy' : 'rbac',
+  const totalMs = Date.now() - requestStartedAt;
+  if (totalMs >= 1000) {
+    console.warn(
+      "[HEAVIX_ADMIN_NAV_SLOW]",
+      JSON.stringify({
+        requestId,
+        totalMs,
+        authAndPermissionsMs: timings.authAndPermissionsMs,
+        navigationQueryMs: timings.navigationQueryMs,
+        groupCount: resultGroups.length,
+        itemCount: resultGroups.reduce((count, group) => count + group.items.length, 0) + resultStandalone.length,
+      }),
+    );
+  }
+
+  return NextResponse.json(
+    {
+      ok: true,
+      data: {
+        groups: resultGroups,
+        standalone: resultStandalone,
+        mode: "rbac",
+        source: navigationFallbackReason
+          ? `canonical-defaults-${navigationFallbackReason}`
+          : hasStoredNavigation
+            ? "merged-database-canonical"
+            : "canonical-defaults",
+      },
     },
-  });
+    {
+      headers: {
+        "Cache-Control": "private, no-store",
+        "X-Request-ID": requestId,
+      },
+    },
+  );
 }

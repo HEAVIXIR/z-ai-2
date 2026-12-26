@@ -21,6 +21,16 @@ on:
         required: true
         default: false
         type: boolean
+      seed_machine_taxonomy:
+        description: "Apply the canonical 16-group machine taxonomy (road and mining remain separate)"
+        required: true
+        default: false
+        type: boolean
+      dry_run_machine_catalogs:
+        description: "Run machine taxonomy and technical forms read-only first; disable only after reviewing dry-run output"
+        required: true
+        default: true
+        type: boolean
       seed_iran_locations:
         description: "Seed the owner-approved Iran country/province/city dataset into isolated Preview"
         required: true
@@ -51,6 +61,7 @@ jobs:
       HEAVIX_EXPECTED_PREVIEW_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
       HEAVIX_PREVIEW_TRANSACTION_TYPE_SEED_APPROVED: ${{ inputs.seed_transaction_types && 'YES' || 'NO' }}
       HEAVIX_PREVIEW_TECHNICAL_FORMS_SEED_APPROVED: ${{ inputs.seed_technical_forms && 'YES' || 'NO' }}
+      HEAVIX_PREVIEW_MACHINE_TAXONOMY_SEED_APPROVED: ${{ inputs.seed_machine_taxonomy && 'YES' || 'NO' }}
       HEAVIX_ALLOW_PREVIEW_LOCATION_SEED: ${{ inputs.seed_iran_locations && '1' || '0' }}
       HEAVIX_PREVIEW_LOCATION_SEED_APPROVED: ${{ inputs.seed_iran_locations && 'YES' || 'NO' }}
       BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
@@ -62,6 +73,8 @@ jobs:
           CONFIRM_PREVIEW_ONLY: ${{ inputs.confirm_preview_only }}
           SEED_TRANSACTION_TYPES: ${{ inputs.seed_transaction_types }}
           SEED_TECHNICAL_FORMS: ${{ inputs.seed_technical_forms }}
+          SEED_MACHINE_TAXONOMY: ${{ inputs.seed_machine_taxonomy }}
+          DRY_RUN_MACHINE_CATALOGS: ${{ inputs.dry_run_machine_catalogs }}
           SEED_IRAN_LOCATIONS: ${{ inputs.seed_iran_locations }}
         run: |
           set -euo pipefail
@@ -70,7 +83,7 @@ jobs:
           test -n "$DATABASE_URL"
           test -n "$HEAVIX_APP_PREVIEW_DATABASE_OID"
           [[ "$BACKUP_RUN_ID" =~ ^[1-9][0-9]*$ ]]
-          if [[ "$SEED_TRANSACTION_TYPES" != "true" && "$SEED_TECHNICAL_FORMS" != "true" && "$SEED_IRAN_LOCATIONS" != "true" ]]; then
+          if [[ "$SEED_TRANSACTION_TYPES" != "true" && "$SEED_TECHNICAL_FORMS" != "true" && "$SEED_MACHINE_TAXONOMY" != "true" && "$SEED_IRAN_LOCATIONS" != "true" ]]; then
             echo "Select at least one isolated seed operation."
             exit 1
           fi
@@ -145,7 +158,7 @@ jobs:
           grep -Eq '^backup_prefix=preview/paired/' "$EVIDENCE"
           echo "PASS: paired B2 backup, read-back checksums and disposable restore were completed in a backup-only run."
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: integration/preview-readiness-workerd-2026-11-15
 
@@ -162,8 +175,20 @@ jobs:
         if: inputs.seed_transaction_types == true
         run: bunx tsx prisma/seed-transaction-types.ts --apply
 
-      - name: Seed category-specific technical forms
-        if: inputs.seed_technical_forms == true
+      - name: Dry-run canonical machine taxonomy (read-only)
+        if: inputs.seed_machine_taxonomy == true && inputs.dry_run_machine_catalogs == true
+        run: bunx tsx prisma/seed-machine-taxonomy.ts
+
+      - name: Apply canonical machine taxonomy (road and mining are independent)
+        if: inputs.seed_machine_taxonomy == true && inputs.dry_run_machine_catalogs != true
+        run: bunx tsx prisma/seed-machine-taxonomy.ts --apply
+
+      - name: Dry-run category-specific technical forms (read-only)
+        if: inputs.seed_technical_forms == true && inputs.dry_run_machine_catalogs == true
+        run: bunx tsx prisma/seed-category-specific-attributes.ts
+
+      - name: Apply category-specific technical forms
+        if: inputs.seed_technical_forms == true && inputs.dry_run_machine_catalogs != true
         run: bunx tsx prisma/seed-category-specific-attributes.ts --apply
 
       - name: Seed Iran country, provinces and cities (rights-approved only)
@@ -175,6 +200,7 @@ jobs:
         env:
           SEED_TRANSACTION_TYPES: ${{ inputs.seed_transaction_types }}
           SEED_TECHNICAL_FORMS: ${{ inputs.seed_technical_forms }}
+          SEED_MACHINE_TAXONOMY: ${{ inputs.seed_machine_taxonomy }}
           SEED_IRAN_LOCATIONS: ${{ inputs.seed_iran_locations }}
           VERIFIED_BACKUP_SHA: ${{ steps.verify-backup.outputs.backup_sha }}
         run: |
@@ -185,6 +211,8 @@ jobs:
             echo "- Backup source SHA: $VERIFIED_BACKUP_SHA"
             echo "- TransactionType seed: $SEED_TRANSACTION_TYPES"
             echo "- Category technical forms seed: $SEED_TECHNICAL_FORMS"
+            echo "- Canonical machine taxonomy selected: $SEED_MACHINE_TAXONOMY"
+            echo "- Machine catalog mode: $([[ "$DRY_RUN_MACHINE_CATALOGS" == "true" ]] && echo DRY_RUN || echo APPLY)"
             echo "- Iran location seed: $SEED_IRAN_LOCATIONS"
             echo "- Production and Store DB: untouched"
             echo "- Iran location dataset: owner-authorized for HEAVIX use; upstream GPL-3.0 source metadata is preserved."
