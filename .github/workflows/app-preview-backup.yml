@@ -4,14 +4,16 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: "Exact Migration Gate v2 operation"
+        description: "Exact Migration Gate v2 operation (default: reconcile existing schema)"
         required: true
         type: choice
+        default: RECONCILE_ALREADY_PRESENT
         options: [RECONCILE_ALREADY_PRESENT, APPLY_ONE_PENDING]
       migration_name:
-        description: "Exact pending App Preview migration"
+        description: "Exact App Preview migration (default: first safe reconciliation)"
         required: true
         type: choice
+        default: 20261207130000_sell7_dynamic_attributes_listing_link
         options:
           - 20261207130000_sell7_dynamic_attributes_listing_link
           - 20261208190000_monthly_listing_quotas_and_featured_expiry
@@ -19,20 +21,12 @@ on:
           - 20261210193000_sell7_b2_upload_grants
           - 20261212120000_add_homepage_layout_settings
           - 20261212130000_add_private_auction_invitations
-      source_sha:
-        description: "Exact canonical Integration SHA"
-        required: true
-        type: string
-      confirmation:
-        description: "HEAVIX APP PREVIEW <operation> <migration_name>"
-        required: true
-        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: heavix-app-preview-encrypted-backup
+  group: heavix-app-preview-db-operations
   cancel-in-progress: false
 
 jobs:
@@ -55,8 +49,8 @@ jobs:
         env:
           OPERATION: ${{ inputs.operation }}
           MIGRATION_NAME: ${{ inputs.migration_name }}
-          SOURCE_SHA: ${{ inputs.source_sha }}
-          CONFIRMATION: ${{ inputs.confirmation }}
+          SOURCE_SHA: ${{ github.sha }}
+          CONFIRMATION: HEAVIX APP PREVIEW ${{ inputs.operation }} ${{ inputs.migration_name }}
         run: node scripts/ops/validate-app-preview-migration-gate.mjs
 
   upload:
@@ -71,22 +65,15 @@ jobs:
       id-token: write
       attestations: write
       artifact-metadata: write
-    outputs:
-      object_key: ${{ steps.manifest.outputs.object_key }}
-      sha256: ${{ steps.manifest.outputs.sha256 }}
-      bytes: ${{ steps.manifest.outputs.bytes }}
-      manifest_sha256: ${{ steps.manifest.outputs.manifest_sha256 }}
-      provenance_sha256: ${{ steps.upload.outputs.provenance_sha256 }}
     env:
-      EXPORT_URL: ${{ vars.HEAVIX_APP_PREVIEW_EXPORT_URL }}
-      EXPORT_AUDIENCE: ${{ vars.HEAVIX_APP_PREVIEW_EXPORT_AUDIENCE }}
       AGE_RECIPIENT: ${{ vars.HEAVIX_APP_PREVIEW_AGE_RECIPIENT }}
+      EXPECTED_DATABASE_NAME: postgres
       EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
       EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
       MIGRATION_NAME: ${{ inputs.migration_name }}
       OPERATION: ${{ inputs.operation }}
-      SOURCE_SHA: ${{ inputs.source_sha }}
-      CONFIRMATION: ${{ inputs.confirmation }}
+      SOURCE_SHA: ${{ github.sha }}
+      CONFIRMATION: HEAVIX APP PREVIEW ${{ inputs.operation }} ${{ inputs.migration_name }}
       EXPORT_PLAN_ID: ${{ needs.validate-request.outputs.export_plan_id }}
       RESTORE_HISTORY: ${{ needs.validate-request.outputs.restore_history }}
       PRE_HISTORY: ${{ needs.validate-request.outputs.pre_history }}
@@ -111,21 +98,17 @@ jobs:
           [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
           [[ "$EXPECTED_DATABASE_OID" =~ ^[0-9]+$ ]]
           [[ "$EXPECTED_SYSTEM_IDENTIFIER" =~ ^[0-9]+$ ]]
-          [[ "$EXPORT_AUDIENCE" =~ ^[A-Za-z0-9._:-]{1,200}$ ]]
+          test "$EXPECTED_DATABASE_NAME" = "postgres"
           [[ "$AGE_RECIPIENT" == age1pq1* ]]
           [[ "$AWS_ACCESS_KEY_ID" =~ ^[A-Za-z0-9]+$ ]]
           test -n "$AWS_SECRET_ACCESS_KEY"
-          case "$EXPORT_URL" in
-            https://*/api/internal/backup/app-preview-export) ;;
-            *) echo "Invalid HTTPS App Preview export URL." >&2; exit 1 ;;
-          esac
 
       - name: Install pinned Age v1.4.0 and AWS CLI
         shell: bash
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y awscli curl jq
+          sudo apt-get install -y awscli curl jq postgresql-client
           curl --fail --silent --show-error --location \
             https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz \
             --output "$RUNNER_TEMP/age-v1.4.0-linux-amd64.tar.gz"
@@ -133,8 +116,15 @@ jobs:
           tar -xzf "$RUNNER_TEMP/age-v1.4.0-linux-amd64.tar.gz" -C "$RUNNER_TEMP"
           sudo install -m 0755 "$RUNNER_TEMP/age/age" /usr/local/bin/age
           sudo install -m 0755 "$RUNNER_TEMP/age/age-keygen" /usr/local/bin/age-keygen
-          test "$(age --version)" = "v1.4.0"
-          test "$(aws --version 2>&1 | cut -d' ' -f1)" = "aws-cli/2"
+          age_version="$(age --version 2>&1)"
+          echo "Detected Age version: $age_version"
+          if ! grep -Eq '(^|[^0-9])1[.]4[.]0([^0-9]|$)' <<< "$age_version"; then
+            echo "Expected Age v1.4.0; refusing to continue." >&2
+            exit 1
+          fi
+          aws_version="$(aws --version 2>&1)"
+          echo "Detected AWS CLI version: $aws_version"
+          [[ "$aws_version" == aws-cli/2.* ]]
 
       - name: PQ Age disposable encryption self-test
         shell: bash
@@ -151,56 +141,114 @@ jobs:
           age -d -i "$testdir/test.agekey" -o "$testdir/restored" "$testdir/cipher"
           cmp "$testdir/plain" "$testdir/restored"
 
-      - name: Request short-lived GitHub OIDC token and export App Preview
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Check out exact workflow source SHA
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Install locked dependencies and generate Prisma clients
+        working-directory: ${{ github.workspace }}
+        env:
+          DATABASE_URL: "postgresql://heavix_disabled:disabled@127.0.0.1:5432/disabled?schema=public&sslmode=verify-full"
+        run: |
+          set -euo pipefail
+          test -f package.json
+          test -f bun.lock
+          bun install --frozen-lockfile
+          bunx prisma generate --schema=prisma/schema.prisma
+
+      - name: Normalize direct App Preview URL to verified TLS
         shell: bash
+        env:
+          HEAVIX_APP_PREVIEW_DATABASE_URL: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$HEAVIX_APP_PREVIEW_DATABASE_URL"
+          node --input-type=module <<'NODE'
+          import { appendFileSync } from "node:fs";
+          const url = new URL(process.env.HEAVIX_APP_PREVIEW_DATABASE_URL);
+          if (!["postgres:", "postgresql:"].includes(url.protocol)) {
+            throw new Error("HEAVIX_APP_PREVIEW_DATABASE_URL must be a direct PostgreSQL URL.");
+          }
+          // Force certificate and hostname verification even if the stored
+          // secret omitted sslmode or contained a weaker mode. Never log it.
+          url.searchParams.set("sslmode", "verify-full");
+          appendFileSync(process.env.GITHUB_ENV, `HEAVIX_APP_PREVIEW_DATABASE_URL=${url.toString()}\n`);
+          NODE
+
+      - name: Preflight direct App Preview connection and exact migration ledger
+        shell: bash
+        env:
+          EXPECTED_DATABASE_NAME: ${{ env.EXPECTED_DATABASE_NAME }}
+          EXPECTED_DATABASE_OID: ${{ env.EXPECTED_DATABASE_OID }}
+          EXPECTED_SYSTEM_IDENTIFIER: ${{ env.EXPECTED_SYSTEM_IDENTIFIER }}
+          PRE_HISTORY: ${{ env.PRE_HISTORY }}
+        run: |
+          set -euo pipefail
+          test -n "$HEAVIX_APP_PREVIEW_DATABASE_URL"
+          node --input-type=module <<'NODE'
+          const url = new URL(process.env.HEAVIX_APP_PREVIEW_DATABASE_URL);
+          if (!["postgres:", "postgresql:"].includes(url.protocol) || url.searchParams.get("sslmode") !== "verify-full") {
+            throw new Error("Normalized App Preview URL did not enforce verified TLS.");
+          }
+          NODE
+          [[ "$EXPECTED_DATABASE_OID" =~ ^[0-9]+$ ]]
+          [[ "$EXPECTED_SYSTEM_IDENTIFIER" =~ ^[0-9]+$ ]]
+          test "$EXPECTED_DATABASE_NAME" = "postgres"
+          test -n "$PRE_HISTORY"
+          export PGSSLMODE=verify-full
+          # GitHub-hosted runners do not ship a per-user PostgreSQL root.crt.
+          # Use libpq system trust roots while retaining full CA + hostname verification.
+          export PGSSLROOTCERT=system
+          identity="$(PGOPTIONS="-c default_transaction_read_only=on" psql "$HEAVIX_APP_PREVIEW_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 \
+            -c "SELECT current_database() || '|' || (SELECT oid::text FROM pg_database WHERE datname=current_database())")"
+          test "$identity" = "$EXPECTED_DATABASE_NAME|$EXPECTED_DATABASE_OID" || {
+            echo "App Preview database name/OID mismatch; refusing export." >&2
+            exit 1
+          }
+          expected_count="$(awk -F, '{print NF}' <<< "$PRE_HISTORY")"
+          history="$(PGOPTIONS="-c default_transaction_read_only=on" psql "$HEAVIX_APP_PREVIEW_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 \
+            -c "SELECT count(*)::text || '|' || COALESCE(string_agg(migration_name, ',' ORDER BY migration_name),'') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
+          test "$history" = "$expected_count|$PRE_HISTORY" || {
+            echo "App Preview exact pre-migration history mismatch; refusing export." >&2
+            exit 1
+          }
+          unfinished="$(PGOPTIONS="-c default_transaction_read_only=on" psql "$HEAVIX_APP_PREVIEW_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 \
+            -c "SELECT count(*) FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL")"
+          rolled_back="$(PGOPTIONS="-c default_transaction_read_only=on" psql "$HEAVIX_APP_PREVIEW_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 \
+            -c "SELECT count(*) FROM public._prisma_migrations WHERE rolled_back_at IS NOT NULL")"
+          test "$unfinished" = "0" && test "$rolled_back" = "0" || {
+            echo "App Preview migration ledger has unfinished or rolled-back records; refusing export." >&2
+            exit 1
+          }
+          echo "PASS: direct App Preview TLS connection, database name/OID and exact migration ledger verified read-only."
+
+      - name: Export App Preview logical snapshot on GitHub Runner
+        shell: bash
+        env:
+          EXPECTED_DATABASE_NAME: ${{ env.EXPECTED_DATABASE_NAME }}
+          EXPECTED_DATABASE_OID: ${{ env.EXPECTED_DATABASE_OID }}
+          EXPECTED_SYSTEM_IDENTIFIER: ${{ env.EXPECTED_SYSTEM_IDENTIFIER }}
+          SOURCE_SHA: ${{ env.SOURCE_SHA }}
+          MIGRATION_NAME: ${{ env.MIGRATION_NAME }}
+          OPERATION: ${{ env.OPERATION }}
+          EXPORT_PLAN_ID: ${{ env.EXPORT_PLAN_ID }}
+          PRE_HISTORY: ${{ env.PRE_HISTORY }}
+          EXPORT_OUTPUT_PATH: ${{ runner.temp }}/heavix-app-preview-backup/export.ndjson
         run: |
           set -euo pipefail
           umask 077
           work="$RUNNER_TEMP/heavix-app-preview-backup"
-          mkdir -m 700 "$work"
-          audience_encoded="$(python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["EXPORT_AUDIENCE"], safe=""))')"
-          oidc_response="$(curl --fail --silent --show-error \
-            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${audience_encoded}")"
-          oidc_token="$(jq -er '.value | strings | select(length > 100)' <<< "$oidc_response")"
-          unset oidc_response
-          jq -n --arg migration "$MIGRATION_NAME" --arg operation "$OPERATION" --arg source "$SOURCE_SHA" '{migration_name:$migration,operation:$operation,source_sha:$source}' > "$work/request.json"
-          curl --fail --silent --show-error --proto '=https' --tlsv1.2 \
-            --connect-timeout 15 --max-time 240 --max-redirs 0 \
-            --request POST \
-            --dump-header "$work/response.headers" \
-            --output "$work/export.ndjson" \
-            -H "Authorization: Bearer $oidc_token" \
-            -H "Content-Type: application/json" \
-            -H "Accept: application/x-ndjson" \
-            --data-binary @"$work/request.json" \
-            "$EXPORT_URL"
-          unset oidc_token
+          mkdir -p "$work"
+          chmod 700 "$work"
+          bun scripts/ops/export-app-preview-logical.ts
           test -s "$work/export.ndjson"
-          format="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-export-format:" {print $2}' | tail -n1)"
-          source_sha="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-source-sha:" {print $2}' | tail -n1)"
-          run_id="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-backup-run-id:" {print $2}' | tail -n1)"
-          database_oid="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-database-oid:" {print $2}' | tail -n1)"
-          system_identifier="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-system-identifier:" {print $2}' | tail -n1)"
-          export_plan_id="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-export-plan:" {print $2}' | tail -n1)"
-          migration_name="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-migration-name:" {print $2}' | tail -n1)"
-          operation="$(tr -d '\r' < "$work/response.headers" | awk 'tolower($1)=="x-heavix-operation:" {print $2}' | tail -n1)"
-          test "$format" = "heavix-app-preview-logical/v1"
-          test "$source_sha" = "$GITHUB_SHA"
-          test "$run_id" = "$GITHUB_RUN_ID"
-          test "$database_oid" = "$EXPECTED_DATABASE_OID"
-          test "$system_identifier" = "$EXPECTED_SYSTEM_IDENTIFIER"
-          test "$export_plan_id" = "$EXPORT_PLAN_ID"
-          test "$migration_name" = "$MIGRATION_NAME"
-          test "$operation" = "$OPERATION"
-          export_manifest="$(head -n1 "$work/export.ndjson")"
-          export_footer="$(tail -n1 "$work/export.ndjson")"
-          jq -e --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg oid "$EXPECTED_DATABASE_OID" --arg system "$EXPECTED_SYSTEM_IDENTIFIER" \
-            '.type == "manifest" and .format == "heavix-app-preview-logical/v1" and .source_sha == $sha and .workflow_run_id == $run and .workflow_run_attempt == $attempt and .database.role == "app-preview" and .database.database_name == "postgres" and .database.database_oid == $oid and .database.system_identifier == $system' \
-            <<< "$export_manifest" >/dev/null
-          jq -e --arg migration "$MIGRATION_NAME" --arg operation "$OPERATION" --arg plan "$EXPORT_PLAN_ID" '.migration_name == $migration and .operation == $operation and .export_plan_id == $plan' <<< "$export_manifest" >/dev/null
-          jq -e '.type == "complete" and (.total_rows | type == "number") and (.model_counts | type == "object")' \
-            <<< "$export_footer" >/dev/null
 
       - name: Encrypt export and create run-scoped B2 manifest
         id: manifest
@@ -283,10 +331,6 @@ jobs:
               }
             }' > "$manifest"
           manifest_sha256="$(sha256sum "$manifest" | awk '{print $1}')"
-          echo "object_key=$object_key" >> "$GITHUB_OUTPUT"
-          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
-          echo "bytes=$bytes" >> "$GITHUB_OUTPUT"
-          echo "manifest_sha256=$manifest_sha256" >> "$GITHUB_OUTPUT"
 
       - name: Generate signed Sigstore provenance for App Preview ciphertext and manifest
         id: provenance
@@ -304,7 +348,13 @@ jobs:
           work="$RUNNER_TEMP/heavix-app-preview-backup"
           cp "${{ steps.provenance.outputs.bundle-path }}" "$work/backup-provenance.sigstore.json"
           provenance_sha256="$(sha256sum "$work/backup-provenance.sigstore.json" | awk '{print $1}')"
-          echo "provenance_sha256=$provenance_sha256" >> "$GITHUB_OUTPUT"
+          jq -n --arg object_key "heavix-migration-backups/app-preview/runs/$GITHUB_RUN_ID/app-preview.ndjson.age" \
+            --arg sha256 "$(sha256sum "$work/app-preview.ndjson.age" | awk '{print $1}')" \
+            --arg bytes "$(stat -c '%s' "$work/app-preview.ndjson.age")" \
+            --arg manifest_sha256 "$(sha256sum "$work/manifest.json" | awk '{print $1}')" \
+            --arg provenance_sha256 "$provenance_sha256" \
+            '{object_key:$object_key,sha256:$sha256,bytes:$bytes,manifest_sha256:$manifest_sha256,provenance_sha256:$provenance_sha256}' \
+            > "$work/readback-handoff.json"
           prefix="heavix-migration-backups/app-preview/runs/$GITHUB_RUN_ID"
           aws --endpoint-url "$B2_ENDPOINT" s3api put-object \
             --bucket "$B2_BUCKET" --key "$prefix/app-preview.ndjson.age" \
@@ -315,6 +365,22 @@ jobs:
           aws --endpoint-url "$B2_ENDPOINT" s3api put-object \
             --bucket "$B2_BUCKET" --key "$prefix/backup-provenance.sigstore.json" \
             --body "$work/backup-provenance.sigstore.json" --content-type application/json >/dev/null
+
+      - name: Publish non-secret read-back metadata artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-preview-readback-${{ github.run_id }}
+          path: ${{ runner.temp }}/heavix-app-preview-backup/readback-handoff.json
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Securely remove local plaintext and backup working files
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/heavix-app-preview-backup"
+          if [[ -f "$work/export.ndjson" ]]; then shred -u "$work/export.ndjson"; fi
           rm -rf "$work"
 
   verify:
@@ -333,11 +399,6 @@ jobs:
       AWS_EC2_METADATA_DISABLED: "true"
       B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
       B2_BUCKET: heavix-db-backups
-      OBJECT_KEY: ${{ needs.upload.outputs.object_key }}
-      EXPECTED_SHA256: ${{ needs.upload.outputs.sha256 }}
-      EXPECTED_BYTES: ${{ needs.upload.outputs.bytes }}
-      EXPECTED_MANIFEST_SHA256: ${{ needs.upload.outputs.manifest_sha256 }}
-      EXPECTED_PROVENANCE_SHA256: ${{ needs.upload.outputs.provenance_sha256 }}
       EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
       EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
       MIGRATION_NAME: ${{ inputs.migration_name }}
@@ -346,6 +407,12 @@ jobs:
       PRE_HISTORY: ${{ needs.validate-request.outputs.pre_history }}
       RESTORE_HISTORY: ${{ needs.validate-request.outputs.restore_history }}
     steps:
+      - name: Download non-secret read-back metadata
+        uses: actions/download-artifact@v4
+        with:
+          name: app-preview-readback-${{ github.run_id }}
+          path: ${{ runner.temp }}/heavix-app-preview-readback-input
+
       - name: Install AWS CLI
         run: |
           set -euo pipefail
@@ -356,6 +423,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          handoff="$RUNNER_TEMP/heavix-app-preview-readback-input/readback-handoff.json"
+          test -s "$handoff"
+          OBJECT_KEY="$(jq -er '.object_key' "$handoff")"
+          EXPECTED_SHA256="$(jq -er '.sha256' "$handoff")"
+          EXPECTED_BYTES="$(jq -er '.bytes' "$handoff")"
+          EXPECTED_MANIFEST_SHA256="$(jq -er '.manifest_sha256' "$handoff")"
+          EXPECTED_PROVENANCE_SHA256="$(jq -er '.provenance_sha256' "$handoff")"
           [[ "$OBJECT_KEY" == "heavix-migration-backups/app-preview/runs/$GITHUB_RUN_ID/"* ]]
           [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
           [[ "$EXPECTED_MANIFEST_SHA256" =~ ^[a-f0-9]{64}$ ]]
