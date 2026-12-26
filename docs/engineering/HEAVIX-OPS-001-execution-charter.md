@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.72
+- نسخه: 3.73
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-26)
-- آخرین بازنگری اجرایی: 2026-12-26 (ثبت CI و Review مستقل exact-head برای PR #340، تعیین تکلیف PRهای #763 و #768، و تفکیک وضعیت Restore تکمیل‌شده از پیش‌نیاز migration روی SHA جدید در بخش 16.85)
+- آخرین بازنگری اجرایی: 2026-12-26 (پیش‌فرض‌گذاری ورودی dispatch برای PR #340 در Workflow رسمی Canonical Preview و ثبت محدودیت ابزار dispatch در بخش 16.86)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4769,3 +4769,17 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - هیچ Production deploy، migration/seed زنده، تغییر Secret، تغییر Cloudflare Workers Builds settings یا resource mutation در این checkpoint انجام نشده است.
 
 **مرز عملیات بخش 16.85:** PRهای #763 و #768 با دلیل و کامنت رسمی بسته شدند؛ PR #340، Reviewها، CI، workflowها و compare به‌صورت read-only بررسی شدند؛ سند Canonical به نسخهٔ 3.72 ارتقا یافت. هیچ Preview deploy/dispatch، Environment approval، DB write، Migration، Seed، Secret change، Main ref change یا Production operation انجام نشد.
+
+
+### 16.86 — پیش‌فرض ورودی PR #340 برای Canonical Preview Dispatch — 2026-12-26 (version 3.73)
+
+- درخواست مالک این بود که ورودی اجباری `pr_number` در فرم اجرای دستی Workflow از قبل پر شده باشد؛ مقدار صحیح برای مسیر انتشار جاری **340** است.
+- در فایل `.github/workflows/heavix-canonical-preview-deploy.yml` فقط ورودی dispatch تغییر کرد: `default: 340` به بخش `on.workflow_dispatch.inputs.pr_number` اضافه شد. نوع ورودی همچنان `number` و `required: true` باقی ماند؛ توضیح ورودی نیز حفظ شد.
+- Commit این تغییر روی شاخهٔ canonical Integration: `1dd100577ac59862944fe84f03c62d78ec0da13e`. Blob جدید Workflow: `32456fc604346956497904bc1912f6703b25bc09`.
+- این تغییر فرم GitHub Actions را با PR شمارهٔ 340 از پیش پر می‌کند؛ کاربر هنگام بازکردن فرم اجرای دستی دیگر نیاز به تایپ PR number ندارد. شاخهٔ اجرا همچنان باید canonical Integration انتخاب شود.
+- این تغییر به‌تنهایی Workflow را dispatch نمی‌کند و هیچ Deploy یا Environment approval را انجام نمی‌دهد. در ابزارهای GitHub متصل در این نشست، عملیات write برای `workflow_dispatch` موجود نیست؛ ابزار جایگزین مرورگر metered است و با سیاست صفرهزینهٔ پروژه استفاده نشد. بنابراین Run ID برای این تغییر وجود ندارد و Preview روی SHA جدید هنوز مستقر/تأیید نشده است.
+- Workflow در زمان dispatch، PR باز شمارهٔ 340، base برابر Main، head برابر canonical Integration، SHA دقیق شاخه و ancestry را مجدداً بررسی می‌کند. پس از dispatch موفق، Environment محافظت‌شدهٔ `heavix-preview-deploy` همچنان نیازمند تأیید Reviewer مجاز است؛ diagnostics read-only باید PASS شود و سپس Deploy و browser acceptance انجام می‌شود.
+- SHA جدید Integration پس از این commit باید از GitHub دوباره خوانده شود؛ CI و Reviewهای قبلی روی SHA قبلی به‌جای شواهد exact-head استفاده نشوند. هر تغییری که بعد از این سند commit شود نیز CI تازه ایجاد می‌کند.
+- هیچ Secret، DB، Migration، Seed، Main ref یا Production resource در این اقدام تغییر نکرد.
+
+**مرز عملیات بخش 16.86:** فقط ورودی Workflow با مقدار پیش‌فرض PR #340 به‌روزرسانی شد و این اقدام در سند Canonical ثبت گردید؛ dispatch و Preview deploy اجرا نشده‌اند.
