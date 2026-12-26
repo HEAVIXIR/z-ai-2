@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.68
+- نسخه: 3.71
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-26)
-- آخرین بازنگری اجرایی: 2026-12-26 (ثبت پایان CI و تأیید مستقل PR #775 و الزام تجدید شواهد پس از mirror نسخهٔ 3.68 در بخش 16.81)
+- آخرین بازنگری اجرایی: 2026-12-26 (ثبت نتیجهٔ نهایی CI/OpenNext/آرشیو میراثی روی Integration SHA نهایی، وضعیت گیت‌های عملیاتی و HOLD باقی‌ماندهٔ PR #340 در بخش 16.84)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4708,3 +4708,20 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - بنابراین ancestry اتصال‌یافته است اما Integration به Main ادغام نشد. PR #340 همچنان HOLD می‌ماند تا CI و OpenNext روی exact merge SHA، Preview acceptance، paired backup/readback/restore، migration disposition، independent review و سایر گیت‌های §6 همگی اثبات شوند. این بخش مجوز Production deploy، Worker deployment، migration/seed زنده، secret change یا resource mutation صادر نمی‌کند.
 
 **مرز عملیات بخش 16.83:** PR #776 در Canonical Integration ادغام شد و Main به‌عنوان والد دوم در یک merge commit با tree کاملاً یکسان با Integration ثبت شد. Main branch تغییر نکرد؛ هیچ Preview/Production deployment، DB write، migration، seed، backup عملیاتی یا secret change انجام نشد.
+
+
+### 16.84 — پایان کنترل Workflowها روی Integration نهایی و تعیین مانع‌های باقی‌ماندهٔ پذیرش — 2026-12-26 (version 3.71)
+
+- بازبینی از روی Canonical Integration Head دقیق `df833b247c7b925d6bdc6a0e1c4a4f53c13aa51e` انجام شد. CI مربوط به PR #340 با Run ID `51928274017` برابر COMPLETED/SUCCESS است: هفت Job اجرایی `docker-build-proof`، `tls-proof`، `verify`، `audit-transaction`، `Cloudflare compatibility (report-only)`، `phase-tests` و `Workerd runtime smoke (no database)` همگی SUCCESS شدند. دو Job `Preview read-only paired migration diagnostics` و `Legacy archive inventory (read-only)` در همین CI به‌صورت SKIPPED ثبت شدند؛ این دو skip را PASS تلقی نمی‌کنیم.
+- OpenNext real-route smoke روی همین Integration SHA با Run ID `51928273978` برابر COMPLETED/SUCCESS است؛ Build Worker، اجرای مسیر واقعی App Router، بارگذاری adapter در Workerd بدون DB credential و audit باندل انجام شد. این اثبات صریحاً بدون DB credential است و جایگزین Preview deployment یا browser acceptance زنده نیست.
+- Legacy archive provenance inventory با Run ID `51928273991` برابر COMPLETED/SUCCESS است؛ checkout مخزن هدف و منبع میراثی انجام شد و inventory مسیر/hash تولید و artifact شد، بدون extraction یا اجرای محتوای آرشیو.
+- Workflow `Backblaze B2 Archive` با Run ID `51928274012` در بخش static موفق بود: YAML/Bash، رمزنگاری/رمزگشایی Age، tamper rejection و checksum/read-back synthetic test موفق شدند. دو Job عملیاتی `Require Preview identity, archive readiness, and encryption implementation` و `Verify and archive databases and Git history` SKIPPED ماندند. در workflow، متغیر `PRISMA_READ_ONLY_CREDENTIALS_IMPLEMENTATION=false` صریحاً gate را fail-closed می‌کند؛ بنابراین هیچ paired DB/Git archive عملیاتی، read-back واقعی یا restore از این Run اثبات نشده و این گیت نباید با تغییر متغیر یا دورزدن guard سبز اعلام شود.
+- Compare زندهٔ Main → Integration اکنون `ahead_by=2587` و `behind_by=0` است؛ merge-base دقیقاً Main HEAD برابر `8b98d5c014288304134fb600ff2e43383dfeca16` است. اتصال ancestry کامل است و Main هیچ commit عقب‌افتاده‌ای نسبت به Integration ندارد. این وضعیت فقط graph را اثبات می‌کند، نه پذیرش محصول یا مجوز merge.
+- PR #340 هنوز OPEN، DRAFT و ادغام‌نشده است؛ GitHub مقدار `mergeable=true` را گزارش می‌کند، اما این فقط mergeability فنی است. PR در snapshot جاری 1,259 فایل تغییرکرده دارد. دو review thread قدیمی هر دو RESOLVED و OUTDATED هستند؛ اما review مستقل تازه و APPROVED برای Head فعلی ثبت نشده و reviewهای قبلیِ دیده‌شده شامل CHANGES_REQUESTED/COMMENTED/DISMISSED بوده‌اند. Reviewer مستقل `dellk00k` همچنان درخواست شده است.
+- گیت Preview هنوز BLOCKED/NOT RUN روی exact SHA است: هیچ Run موفق از `heavix-integration-preview.yml` یا `heavix-canonical-preview-deploy.yml` روی `df833b247c7b925d6bdc6a0e1c4a4f53c13aa51e` در فهرست workflowهای این commit وجود ندارد. OpenNext و Workerd بدون DB، جایگزین deploy به Worker `heavix-preview` و سناریوهای حیاتی مرورگر نیستند. در پیکربندی PR نیز Workers Builds/Previews غیرفعال گزارش شده‌اند و تغییر اتصال یا فعال‌سازی خودکار آن‌ها بدون تأیید مجزای مالک مجاز نیست.
+- گیت migration همچنان BLOCKED: آخرین ثبت معتبر سند از اختلاف App Preview schema/ledger و شش مورد discrepancy (سه مورد نیازمند disposition/reconciliation و سه migration واقعاً pending) خبر می‌دهد. CI جاری، diagnostics خواندنی جفت App/Store Preview را اجرا نکرده است. هیچ migration یا seed روی Preview/Production اجرا نشده و از این ثبت نیز مجوزی برای آن صادر نمی‌شود.
+- Backup اختصاصی App Preview روی exact SHA جاری نیز هنوز اثبات نشده است. Run تاریخی `51778221055` و Restore آفلاین آن متعلق به Source SHA قدیمی `91d83e7dce0f67c1b753c2165cd7e39e27286ff1` است و نمی‌تواند به‌جای backup/restore تازهٔ متصل به SHA جاری استفاده شود. Workflow `app-preview-backup.yml` یک مسیر مستقل و protected دارد؛ workflow_dispatch آن در این نوبت اجرا نشده است.
+- تصمیم: **PR #340 = HOLD / NOT READY FOR MAIN**. گیت‌های باقیمانده: (1) diagnostics read-only exact-SHA برای App/Store و disposition هر شش discrepancy، (2) Preview deploy exact-SHA و پذیرش مرورگر مسیرهای حیاتی، (3) backup واقعی App Preview با B2 ciphertext read-back و offline restore attestation متصل به همان SHA، (4) بستن معماری دسترسی کم‌اختیار برای B2 archive یا disposition رسمی و امن آن، و (5) review مستقل تازه روی Head نهایی. پس از هر تغییر Head، CI و این شواهد باید دوباره روی همان SHA معتبر شوند.
+- مرز عملیات این بخش: فقط GitHub workflowها، Jobها، PR، Reviewها، threadها، compare و سند Canonical خوانده شدند/ثبت شدند. هیچ Preview یا Production deployment، DB connection/write، migration، seed، B2 upload عملیاتی، تغییر Secret، Cloudflare setting، Main ref یا resource mutation انجام نشد.
+
+**مرز عملیات بخش 16.84:** CI/OpenNext/Legacy inventory به‌صورت موفق و exact-commit ثبت شدند؛ static B2 checks موفق ولی دو Job عملیاتی SKIPPED باقی ماندند. Main ancestor Integration است، اما گیت‌های Preview، migration، backup/restore و independent review هنوز بازند؛ PR #340 ادغام نشد.
