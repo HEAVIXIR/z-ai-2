@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.73
+- نسخه: 3.74
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-26)
-- آخرین بازنگری اجرایی: 2026-12-26 (پیش‌فرض‌گذاری ورودی dispatch برای PR #340 در Workflow رسمی Canonical Preview و ثبت محدودیت ابزار dispatch در بخش 16.86)
+- آخرین بازنگری اجرایی: 2026-12-26 (همسان‌سازی Integration با Main پس از ادغام PR #340 و ممیزی Runtime Preview پس از اصلاح کلید B2 در بخش 16.87)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4783,3 +4783,57 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - هیچ Secret، DB، Migration، Seed، Main ref یا Production resource در این اقدام تغییر نکرد.
 
 **مرز عملیات بخش 16.86:** فقط ورودی Workflow با مقدار پیش‌فرض PR #340 به‌روزرسانی شد و این اقدام در سند Canonical ثبت گردید؛ dispatch و Preview deploy اجرا نشده‌اند.
+
+
+### 16.87 — وضعیت پس از ادغام PR #340 و ممیزی Runtime مربوط به Preview — 2026-12-26 (version 3.74)
+
+#### 16.87.1 — وضعیت شاخه‌های Canonical پس از Merge
+
+- وضعیت زندهٔ GitHub تأیید کرد PR #340 با وضعیت CLOSED / MERGED در تاریخ `2026-12-26T12:43:21Z` ادغام شده است. Merge commit و Main HEAD برابر `ea0839e5148cb4e7e43a75b3c996197b90612546` است.
+- پیش از همسازی، Integration روی `3c85a1aa90d4a3a721c39135ecab5ad559d4bcb7` قرار داشت و Compare زنده `ahead_by=0` و `behind_by=1` را نشان می‌داد. Integration با fast-forward غیر اجباری و expected SHA دقیق به Main منتقل شد؛ force-push انجام نشد.
+- پس از fast-forward، Main و Integration هر دو روی `ea0839e5148cb4e7e43a75b3c996197b90612546` قرار گرفتند. این ثبت، وضعیت تاریخی «PR #340 هنوز OPEN/DRAFT است» در §§16.85–16.86 را برای وضعیت جاری supersede می‌کند؛ متن آن بخش‌ها به‌عنوان snapshot تاریخی حفظ می‌شود.
+- CI روی Main merge commit با Run ID `51949478211` برابر COMPLETED / SUCCESS است. Jobهای اصلی موفق شدند، اما `Preview read-only paired migration diagnostics` و `Legacy archive inventory (read-only)` در همین Run برابر SKIPPED هستند و PASS محسوب نمی‌شوند. Run مستقل Legacy inventory با ID `51949478103` موفق است؛ این موضوع جایگزین diagnostics دیتابیس Preview نیست.
+- هیچ Production deploy، migration، seed یا تغییر Production resource در همسازی شاخه‌ها انجام نشد.
+
+#### 16.87.2 — وضعیت Worker مستقل `heavix-main-preview` و B2
+
+- Worker مستقل `heavix-main-preview` در Account پروژه روی Version `0a3014db-57fe-4490-92a1-06c238969bf7` فعال است؛ Deployment ID برابر `a0641a49-ff87-4d48-b3c9-97de9d0e7b26`، سهم ترافیک Version برابر 100% و زمان Deployment برابر `2026-12-26T18:06:20.614Z` است.
+- Annotation انتشار: `Deploy Preview with corrected B2 media Application Key`. کاربر Secretهای `B2_APPLICATION_KEY` و `B2_KEY_ID` را در Cloudflare ذخیره کرده است. مقدار Secretها encrypted است؛ در این بررسی خوانده، چاپ یا در سند ثبت نشده‌اند.
+- workers.dev subdomain برای همین Worker فعال است؛ Preview subdomain نیز enabled است. Observability و invocation logs با persist=true و sampling rate برابر 1 فعال‌اند؛ Traces غیرفعال است.
+- پس از Deployment، `GET /api/health` با HTTP 200 ثبت شد و درخواست‌های `GET /` نیز HTTP 200 داشتند.
+- دو درخواست به رسانهٔ شناخته‌شده `/api/media/e10dda26814df2e1782c2459` پس از Deployment با HTTP 302 ثبت شدند. کد `src/app/api/media/[id]/route.ts` نشان می‌دهد 302 پاسخ مورد انتظار این endpoint برای Redirect به URL امضاشدهٔ B2 است؛ بنابراین این وضعیت دیگر 503 داخلی قبلی نیست. بااین‌حال، telemetry Worker پاسخ نهایی GET روی URL امضاشدهٔ B2 را نشان نمی‌دهد؛ پس دریافت نهایی فایل با HTTP 200 هنوز مستقل تأیید نشده است. هیچ Upload/POST رسانه‌ای در این بررسی اجرا نشده است.
+- خطاهای قبلی `B2_HTTP_403_AccessDenied` قبل از Deployment نسخهٔ جدید دیده شده بودند؛ پس از Deployment در رویدادهای Worker، `[media-read-failed]` یا همان classification ثبت نشد. این مشاهده نشانهٔ بهبود مسیر صدور Redirect است، نه اثبات نهایی دریافت بایت‌های فایل از B2.
+- خطاهای stack مربوط به `D1NextModeTagCache` در بازهٔ قبل از Deployment دیده شدند و در رویدادهای بعد از Deployment مشاهده نشدند. جدول `revalidations` در D1 database با نام `heavix-main-preview-next-tags` و شناسهٔ `15158668-5859-4d11-915f-9c64ac8ed7c7` به‌صورت read-only بررسی شد؛ جدول و ستون‌های مورد انتظار موجودند. تعداد ردیف‌ها صفر است و هیچ DDL جدیدی در این checkpoint اجرا نشد. DDL قبلی نباید بی‌دلیل تکرار شود.
+- این Worker مستقل، جایگزین رسمی Worker مقصد `heavix-preview` در Workflow canonical نیست و نباید این دو محیط با یکدیگر اشتباه شوند.
+
+#### 16.87.3 — ممیزی لاگ‌های ده دقیقه‌ای و رفتار پنل
+
+- در بازهٔ دقیق `2026-12-26T18:16:48.686Z` تا `2026-12-26T18:26:48.686Z`، Query رویدادهای `cloudflare-workers` برای `heavix-main-preview` تعداد صفر Event برگرداند. بنابراین خطای لینک گزارش‌شده در این بازه در telemetry خود Worker ثبت نشده است؛ از این داده به‌تنهایی نمی‌توان DNS، شبکهٔ مرورگر یا علت سمت کلاینت را قطعی تشخیص داد.
+- در بازهٔ پس از Deployment تا `2026-12-26T18:27:43Z`، تعداد 118 Event ثبت شد. در این نمونه 77 درخواست `HEAD /`، تعداد 59 هشدار `[homepage-db-query-slow]`، چهار خطای `[homepage-db-query-failed]` برای چیدمان صفحه و دو خطای صریح `Worker exceeded CPU time limit` روی `HEAD /` وجود داشت.
+- کد فعلی `src/middleware.ts` در matcher مسیر ریشه `/` را شامل نمی‌کند؛ در نتیجه درخواست‌های `HEAD /` به مسیر رندر صفحهٔ اصلی می‌رسند و Queryهای سنگین Homepage را اجرا می‌کنند. این ارتباط با مشاهدهٔ 77 درخواست HEAD و Queryهای کند هم‌زمان، یک علت مستقیم و با اولویت بالا برای بار اضافی Preview است.
+- Queryهای کند مشاهده‌شده شامل `brand.trusted`، `brand.trusted-by-ids`، `listing.latest`، `listing.featured`، `listing.verified-section`، `category.catalog` و `request.active` با زمان‌های حدود 1.8 تا 5.8 ثانیه هستند. رندر صفحهٔ اصلی با وجود این کندی‌ها در نمونه‌های GET پاسخ 200 داده است.
+- `GET /admin` پس از Deployment دو بار HTTP 307 برگرداند و `GET /login` با HTTP 200 ثبت شد. این Redirect با نبود نشست معتبر روی همان Preview host سازگار است و به‌تنهایی خرابی پنل را ثابت نمی‌کند. پس از آن هیچ درخواست احرازشدهٔ قابل اتکایی به `/admin/dashboard` در رویدادهای پس از Deployment ثبت نشده است.
+- در بازهٔ 60 دقیقه‌ای مورد بررسی، 29 Invocation با outcome برابر `exceededCpu` در مسیرهای مختلف ثبت شد؛ از جمله `/admin/dashboard`، `/admin/matching`، `/admin/resources/disputes`، `/admin/sellers`، `/admin/users`، `/admin/listings`، `/api/admin/navigation`، صفحهٔ اصلی و مسیرهای رسانه/احراز هویت. دو مورد از این خطاها پس از Deployment روی `HEAD /` رخ دادند. بنابراین مشکل CPU محدود به پنل نیست؛ اما صفحات Admin نیز در نمونه‌های پیش از Deployment با 503 مواجه بوده‌اند.
+- هیچ آزمون ورود با حساب واقعی، هیچ درخواست احرازشدهٔ Admin و هیچ browser acceptance در این ممیزی اجرا نشد. برای پذیرش پنل باید ورود روی همان Preview host انجام شود و سپس `/admin/dashboard` و مسیرهای اصلی Admin با نشست معتبر تست شوند.
+
+#### 16.87.4 — اختلاف Schema و محدودیت تغییر دیتابیس
+
+- Query `homepage.layout-settings` همچنان با SQLSTATE `42P01` و classification برابر `schema-object-missing / TableDoesNotExist` شکست می‌خورد و fallback صفحهٔ اصلی فعال می‌شود. زمان ثبت‌شده برای این Query حدود 1.2 تا 2.3 ثانیه است.
+- مدل `HomepageLayoutSettings` در Prisma schema موجود است، اما جدول متناظر در App Preview در زمان این ممیزی وجود ندارد. Migration مرتبط `20261212120000_add_homepage_layout_settings` در مجموعهٔ شش migration discrepancy ثبت‌شده قرار دارد.
+- این خطا را نباید با جدول D1 به نام `revalidations` اشتباه گرفت؛ اولی اختلاف Schema دیتابیس App Preview است و دومی جدول tag-cache در D1 است.
+- هیچ Migration، `migrate resolve`، Seed، DDL یا DML روی App Preview، Store Preview یا Production اجرا نشد. شش discrepancy همچنان نیازمند diagnostics جفت App/Store و disposition مستند هستند؛ تا زمان Gate و مجوز جداگانه، اجرای migration ممنوع است.
+
+#### 16.87.5 — ترتیب اقدامات باقی‌مانده با اولویت Preview
+
+1. **P0 — کاهش بار HEAD صفحهٔ اصلی:** یک fast-path مخصوص Preview برای `HEAD /` در Middleware اضافه شود و matcher ریشه را پوشش دهد؛ پاسخ HEAD باید سبک و بدون اجرای رندر Homepage باشد. رفتار GET و Production باید بدون تغییر بماند. تست قراردادی برای اثبات این دو شرط لازم است.
+2. **P0 — کاهش کندی Homepage:** مسیرهای cache و fan-out Queryهای برند، آگهی، دسته‌بندی و درخواست‌ها با شواهد همین telemetry بررسی شوند. PRهای بهینه‌سازی تاریخی که قبلاً در Main هستند نباید کورکورانه دوباره اعمال شوند.
+3. **P0 — پذیرش Admin با نشست Preview:** ورود فقط روی همان host مربوط به `heavix-main-preview` انجام و سپس Dashboard و API ناوبری تست شوند. اگر 503/CPU پس از ورود تکرار شد، shared admin auth/layout و مسیرهای پرهزینه باید با تست و CI اصلاح شوند.
+4. **P1 — تأیید نهایی B2 read:** Redirect امضاشده باید تا پاسخ نهایی فایل از B2 با HTTP 200 دنبال شود. 302 به‌تنهایی PASS نهایی media read نیست؛ مسیر Upload نیز جداگانه و با مجوز مستقل تست شود.
+5. **P1 — Preview canonical:** Workflow رسمی `.github/workflows/heavix-canonical-preview-deploy.yml` همچنان به `workflow_dispatch` با `pr_number=340` و تأیید Environment محافظت‌شدهٔ `heavix-preview-deploy` نیاز دارد. ابزار GitHub متصل در این نشست عملیات dispatch ندارد و مرورگر metered با سیاست صفرهزینه استفاده نشد؛ بنابراین این Gate هنوز PASS اعلام نمی‌شود. Worker مستقل `heavix-main-preview` جایگزین این Gate نیست.
+6. **P1 — Schema diagnostics:** اجرای diagnostics خواندنی جفت App/Store روی SHA دقیق و تعیین تکلیف هر شش discrepancy باید از مسیر محافظت‌شده انجام شود. هیچ migration یا seed بدون مجوز جداگانه اجرا نشود.
+7. **پس از پذیرش Preview:** سند ۲۰۳ و مراحل بعدی آن بررسی شوند؛ تا قبل از تثبیت Preview، اولویت اجرایی با سند ۲۰۳ نیست.
+
+- Backup/B2 ciphertext read-back و Offline Restore تاریخی در §§16.74 و 16.85 COMPLETE ثبت شده‌اند؛ تکرار Backup/Restore به‌عنوان کار عمومی باقی‌مانده ممنوع است. شرط Backup تازه فقط در صورت اجرای Migration Gate روی SHA جدید اعمال می‌شود.
+- در این checkpoint هیچ Production deploy، DB migration/seed، تغییر Production Secret، B2 write، ایجاد Branch جدید یا bypass حفاظت شاخه انجام نشد. تغییرات GitHub این checkpoint فقط fast-forward شاخهٔ موجود Integration و ثبت همین سند مرجع است.
+
+**مرز عملیات بخش 16.87:** Integration با fast-forward غیر اجباری به Main merge commit `ea0839e5148cb4e7e43a75b3c996197b90612546` همسان شد؛ Worker `heavix-main-preview`، telemetry، وضعیت B2 redirect، D1 tag table، health و رفتار مسیرهای Homepage/Admin به‌صورت read-only بررسی شدند. هیچ کد برنامه، دیتابیس عملیاتی، Secret، B2 object یا Production resource در این بخش تغییر نکرد.
