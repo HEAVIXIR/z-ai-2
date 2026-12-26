@@ -8,6 +8,7 @@ on:
       pr_number:
         description: "Open PR number targeting canonical Integration (draft status does not block protected Preview validation)"
         required: true
+        default: 340
         type: number
 
 permissions:
