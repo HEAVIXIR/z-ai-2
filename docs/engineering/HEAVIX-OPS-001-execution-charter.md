@@ -4883,3 +4883,30 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 6. P1: برای سه migration دارای ساختار اما فاقد ledger، تصمیم مستقل دربارهٔ ثبت تاریخی/resolve فقط پس از Backup Gate تازه، بررسی SQL/پس‌شرط و مجوز جداگانه؛ برای سه migration واقعاً Pending، فقط پس از diagnostics و مجوز Migration Gate.
 
 **مرز عملیات بخش 16.88:** سند OPS-001 کامل خوانده شد؛ GitHub CI/Artifact/Workflow، Cloudflare Worker configuration/deployment، Prisma project/branch/database inventory، schema introspection، Query Insights و SELECTهای App/Store Preview فقط‌خواندنی بررسی شدند. هیچ کد برنامه، Worker version/deployment، Secret، دیتابیس، B2 object، Production resource یا branch ref تغییر نکرد.
+
+### 16.89 — اصلاح گیت Canonical Preview پس از PR #340 و telemetry تازهٔ HEAD — 2026-12-26 (version 3.76)
+
+#### 16.89.1 — وضعیت PR و مسیر اجرای Workflow
+- برای بازگرداندن release vehicle محافظت‌شده پس از ادغام PR #340، بدون ساخت شاخهٔ جدید و بدون تغییر Main، PR #777 از همان شاخهٔ canonical Integration به main باز شد.
+- PR #777: https://github.com/HEAVIXIR/z-ai-2/pull/777؛ وضعیت OPEN / UNMERGED، base SHA برابر ea0839e5148cb4e7e43a75b3c996197b90612546 و head SHA هنگام ایجاد برابر 5748179f4f07e76bae276106f2b200bb1dfb5254 بود. PR فقط برای Preview acceptance است و هیچ مجوز Merge به Main ایجاد نمی‌کند.
+- Workflow رسمی هنوز ورودی pr_number دارد؛ مقدار پیش‌فرض قدیمی 340 است، اما در dispatch جدید باید صریحاً pr_number=777 انتخاب شود. کد Workflow PR را از نظر open بودن، base=main، head=Integration، head SHA برابر GITHUB_SHA و ahead/behind دقیق بررسی می‌کند؛ سپس Environment محافظت‌شدهٔ heavix-preview-deploy، CI دقیق PR، identity/TLS جفت دیتابیس، diagnostics فقط‌خواندنی، build و deploy فقط Worker canonical Preview را اجرا می‌کند.
+- CI PR دقیق Run 51995240949 روی SHA 5748179f4f07e76bae276106f2b200bb1dfb5254 در زمان ثبت این checkpoint IN_PROGRESS است؛ دو Job diagnostics جفت دیتابیس و Legacy inventory در این CI معمولی SKIPPED هستند و باید در Workflow محافظت‌شدهٔ Canonical Preview جداگانه اجرا شوند.
+- Runهای push برای همان SHA: CI Run 51995077602 و OpenNext Run 51995077603 در زمان ثبت هنوز IN_PROGRESS بودند؛ نتیجهٔ نهایی آن‌ها باید از GitHub دوباره خوانده شود.
+- ابزار GitHub متصل همچنان workflow_dispatch ندارد؛ بنابراین PR و مسیر dispatch آماده‌اند اما خود dispatch، تأیید reviewer و Canonical Preview deployment هنوز انجام نشده‌اند. برای اجرا، branch ورودی Workflow باید Integration و pr_number باید 777 باشد؛ هیچ bypass یا مسیر metered استفاده نشود.
+
+#### 16.89.2 — telemetry تازهٔ Worker فعال پیش از اصلاح
+- از Observability API، telemetry فقط‌خواندنی Worker heavix-main-preview در بازهٔ 2026-12-26 18:40:00Z تا 19:15:00Z (22:10 تا 22:45 به وقت تهران) خوانده شد. Worker هنوز Version 0a3014db-57fe-4490-92a1-06c238969bf7 را با 100% ترافیک اجرا می‌کرد؛ بنابراین این داده‌ها baseline پیش از deploy اصلاح HEAD هستند.
+- در این بازه 394 رخداد cf-worker-event و 198 رخداد cf-worker در دو dataset ثبت شده است. برای GET /، 22 پاسخ HTTP 200 با میانگین CPU حدود 207ms، p99 CPU حدود 669ms، میانگین wall حدود 2,932ms و p99 wall حدود 6,589ms مشاهده شد.
+- برای HEAD /، 17 پاسخ HTTP 200 با میانگین CPU حدود 623ms، p99 CPU حدود 1,378ms، میانگین wall حدود 3,985ms و p99 wall حدود 6,315ms مشاهده شد. این شاهد route-specific مستقیم تأیید می‌کند که HEAD / در نسخهٔ فعلی هنوز Homepage سنگین را اجرا می‌کند؛ اصلاح کد در Integration هنوز روی Worker فعال نیست.
+- چهار رخداد با outcome برابر exceededCpu در این بازه دیده شد: یک HEAD / با CPU حدود 1,090ms و wall حدود 4,488ms، و سه درخواست دیگر روی /login (دو مورد) و /api/listings که HTTP 503 برگرداندند. این نمونه، ادامهٔ مشکل CPU را روی Worker فعلی تأیید می‌کند.
+- این ارقام صرفاً baseline همین پنجره و همین Version هستند؛ تا زمان deploy نسخهٔ اصلاح‌شده، نتیجهٔ بهبود یا رفع کندی قابل ادعا نیست. پس از Canonical Preview deploy، همین Query با پنجرهٔ هم‌طول و مسیرهای GET/HEAD جداگانه تکرار شود.
+
+#### 16.89.3 — ترتیب اجرایی به‌روزشده
+1. P0: CI دقیق PR #777 و OpenNext روی SHA نهایی باید SUCCESS شوند؛ SKIPPEDهای diagnostics در CI معمولی PASS محسوب نمی‌شوند.
+2. P0: Workflow رسمی Canonical Preview را روی branch Integration با pr_number=777 به‌صورت دستی dispatch کن؛ reviewer باید از طریق Environment محافظت‌شده تأیید کند. هیچ مسیر جایگزین یا bypass مجاز نیست.
+3. P0: فقط پس از تکمیل Workflow و ثبت deployment دقیق SHA، baseline بالا را با همان پنجرهٔ زمانی و همان route breakdown مقایسه کن؛ هدف فوری کاهش HEAD / CPU و wall بدون تغییر GET / و Production است.
+4. P0: پس از Preview deploy، ورود احرازشده و /admin/dashboard و API navigation را با E2E نشست معتبر بررسی کن؛ در صورت 503/CPU، shared auth/layout با trace route-correlated اصلاح شود.
+5. P1: دریافت Redirect امضاشدهٔ B2 را تا HTTP 200 نهایی و خواندن بایت‌ها دنبال کن؛ Upload جداگانه و فقط با مجوز مستقل.
+6. P1: paired read-only diagnostics رسمی روی App و Store را با identity OID/system_identifier و TLS verify-full اجرا کن؛ شش discrepancy را بدون DDL/DML گزارش کن و تا مجوز جداگانه Migration اجرا نشود.
+
+**مرز عملیات بخش 16.89:** PR #777 فقط روی همان شاخهٔ موجود Integration ایجاد شد؛ هیچ Branch جدید، Merge، Main ref، Production، Worker deployment، Secret یا دیتابیس تغییر نکرد. Cloudflare Observability صرفاً خوانده شد؛ هیچ query statistics reset یا تنظیم observability تغییر نکرد.
