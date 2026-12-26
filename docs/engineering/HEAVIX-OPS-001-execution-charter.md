@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.46
-- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-22)
-- آخرین بازنگری اجرایی: 2026-12-22 (ثبت آزمون Responsive، اصلاح گیت Migration/Backup و شواهد رسانه در بخش 16.60)
+- نسخه: 3.65
+- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-26)
+- آخرین بازنگری اجرایی: 2026-12-26 (ممیزی همسازی Integration با Main و وضعیت PRهای #340 و #763 در بخش 16.78)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4262,3 +4262,383 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 6. پس از پذیرش رفتاری کامل Preview، بسته‌شدن اختلاف‌های Migration/Backup و Review exact-head، Acceptance Checkpoint نهایی تهیه و برای مجوز صریح همسان‌سازی Main ارسال شود.
 
 **مرز عملیات این checkpoint:** تمام Queryهای Prisma روی Preview فقط SELECT/metadata read-only بودند. تست‌های Backup/Restore در CI فقط روی PostgreSQL 17 موقت اجرا شدند. تنها Deploy این checkpoint، Cloudflare Workers Builds Preview روی مسیر `wrangler preview` بود؛ Main، Production، دیتابیس‌های واقعی، Migration Ledger واقعی، Seed، Secretها و B2 بدون تغییر باقی ماندند.
+
+
+### 16.61 — Backup تازهٔ App Preview و تأیید کامل B2 Read-back — 2026-12-25 (version 3.47)
+
+#### 16.61.1 — شناسنامهٔ اجرای قطعی
+- Workflow Run: [51677036223](https://github.com/HEAVIXIR/z-ai-2/actions/runs/51677036223)
+- شاخه: `integration/preview-readiness-workerd-2026-11-15`
+- Source SHA: `e86ba7b766294fd21a2e087d10eaa0103961f68c`؛ اجرای Workflow دقیقاً همین SHA را checkout کرده است.
+- Operation: `RECONCILE_ALREADY_PRESENT`
+- Migration binding: `20261207130000_sell7_dynamic_attributes_listing_link`
+- Export plan: `pre-sell7-b2-grants-v1`
+- Artifact handoff: `app-preview-readback-51677036223`، Artifact ID `17805800269`، اندازه 409 bytes، digest ثبت‌شده: `sha256:c268f168abf1e17e6368beaabf2e8bfee2fdc03deecac14e1201188bf23fdc9f`. Artifact کوتاه‌عمر است و در 2026-12-25T22:20:01Z منقضی می‌شود؛ metadata آن در این سند ثبت شد.
+- اجرای Run در تاریخ 2026-12-24 بین 22:18Z تا 22:20Z ثبت شده است؛ تاریخ اجرای واقعی از timestamp لاگ‌ها اخذ شده، نه زمان ثبت این بازنگری.
+
+#### 16.61.2 — نتایج Jobها و کنترل‌های فنی
+- Job `159743020830` — Validate exact migration-bound backup request: SUCCESS. کنترل exact source SHA، عملیات، Migration pairing، inventory بیست‌ودو پوشه و SQL checksum موفق.
+- Job `159743214695` — Export and upload encrypted App Preview backup: SUCCESS. کنترل پیکربندی محافظت‌شده و هویت Run، نصب Age v1.4.0، PQ encryption self-test، preflight مسیر Export، GitHub OIDC، Export، رمزنگاری، ساخت manifest، تولید Sigstore provenance و Upload هر سه شیء موفق.
+- Job `159743819053` — Verify B2 ciphertext read-back: SUCCESS. Artifact handoff دریافت شد؛ Manifest و Provenance از B2 دریافت شدند؛ ciphertext با HEAD و GET خوانده شد؛ اندازه و SHA-256 ciphertext، manifest و provenance با مقادیر handoff تطبیق یافتند. Bindingهای Run، source SHA، Migration/operation، Export plan، database identity pins و مشخصات Age/PQ نیز با Manifest تطبیق داده شدند.
+- نتیجهٔ Run: هر سه Job SUCCESS؛ این یک Backup عملیاتی تازه با read-back واقعی B2 است، نه صرفاً موفقیت Upload.
+- هیچ credential، مقدار Secret، کلید Age یا کلید خصوصی minisign در این سند ثبت نمی‌شود.
+
+#### 16.61.3 — مرز آنچه اثبات شده و آنچه هنوز باز است
+- اثبات‌شده: Export از App Preview، رمزنگاری Age v1.4.0 با PQ self-test، provenance امضاشدهٔ Sigstore، Upload run-scoped به B2 و دریافت مجدد/تطبیق checksum برای ciphertext، manifest و provenance.
+- اثبات‌نشده: رمزگشایی ciphertext با کلید خصوصی Age مالک، Restore واقعی روی دیتابیس disposable PostgreSQL 17، تطبیق کامل داده و schema پس از Restore، و صدور Restore Attestation امضاشده با minisign.
+- بنابراین این Run به‌تنهایی مجوز اجرای Migration یا نوشتن در Prisma migration ledger نیست. وضعیت گیت Restore همچنان BLOCKED/PENDING تا ارائهٔ Restore واقعی و Attestation معتبر است.
+- عملیات این Run فقط Backup/Export و B2 read-back بود؛ هیچ Migration، `migrate resolve`، Seed، DDL/DML یا تغییر Production/Store انجام نشد.
+
+#### 16.61.4 — مسیر اجرایی بعدی
+1. Artifact metadata و run-scoped object references را تا پیش از انقضای artifact handoff در محیط امن حفظ کن؛ از چاپ یا انتقال Secretها خودداری شود.
+2. از محیط آفلاین مالک، ciphertext و manifest/provenance همین Run دریافت شوند؛ manifest، provenance و source/run binding پیش از رمزگشایی مجدداً اعتبارسنجی شوند.
+3. کلید خصوصی Age فقط در اختیار مالک و در محیط آفلاین استفاده شود؛ plaintext در GitHub Actions، مخزن، چت یا B2 بارگذاری نشود.
+4. Restore فقط روی دیتابیس disposable PostgreSQL 17 مستقل انجام شود؛ پیش و پس از Restore، database OID/system identifier، نسخهٔ PostgreSQL، schema، migration history و شمارش/تطبیق داده‌ها ثبت و بررسی شوند.
+5. Restore Attestation شامل run ID، source SHA، object identity، manifest/ciphertext digests، مقصد disposable identity، نسخهٔ ابزار، نتایج validation و timestamp تهیه شود؛ امضای minisign فقط با کلید خصوصی آفلاین مالک انجام شود.
+6. پس از تأیید مستقل امضای Attestation و عبور از Migration Gate v2، برای هر Migration درخواست/مجوز جداگانه بررسی شود. تا آن زمان هیچ ledger reconciliation یا Migration اجرا نشود.
+7. دو Flag مربوط به Backup/Export فقط در صورت نیاز عملیاتی و با ثبت تغییر، برای پنجرهٔ محدود Preview مدیریت شوند؛ وضعیت پس از عملیات بررسی و به حالت غیرفعال بازگردد. هیچ Flag یا Secret در Production تغییر نکند.
+
+**مرز عملیات بخش 16.61:** GitHub Actions فقط Backup رمز‌شدهٔ App Preview و B2 read-back را اجرا کرد. دیتابیس‌ها، Migration Ledger، Production، Store و کلیدهای خصوصی بدون تغییر/دسترسی باقی ماندند.
+
+
+#### 16.61.5 — Exact-SHA و تازگی Backup برای اجرای Gate
+- نکتهٔ کنترلی پس از ثبت این بخش: Commit مستنداتی OPS-001 برابر `3b2e4afc4672ee1abef445cb3f0e65aa0f364542` است و HEAD شاخهٔ Integration را از SHA بکاپ `e86ba7b766294fd21a2e087d10eaa0103961f68c` جلو برده است.
+- Migration Gate v2 عمداً الزام می‌کند `backup_run.head_sha == SOURCE_SHA == GITHUB_SHA`؛ بنابراین Run `51677036223` با وجود موفقیت کامل Backup/Read-back، پس از این commit مستنداتی دیگر برای عبور Gate روی HEAD جدید exact-SHA محسوب نمی‌شود. این Run همچنان مدرک معتبر تاریخی Backup/Read-back است.
+- Gate همچنین تازگی Manifest را حداکثر شش ساعت کنترل می‌کند. برای Gate نهایی باید پس از تثبیت سند، یک Backup تازه روی HEAD نهایی اجرا و Restore آفلاین دقیقاً از همان Run انجام شود؛ هیچ commit دیگری نباید بین Backup و Gate ایجاد شود.
+- اجرای Gate v2 خود Job `migrate-one` را در صورت عبور از گیت‌ها اجرا می‌کند. از آن برای صرفاً «آزمون» استفاده نشود؛ اجرای آن فقط پس از Restore Attestation معتبر و مجوز صریح همان عملیات مجاز است.
+- محدودیت اجرایی فعلی: اتصال GitHub در این نشست امکان `workflow_dispatch` ندارد. Run جدید باید از رابط Actions توسط مالک آغاز شود؛ پس از آن بررسی Jobها و ادامهٔ شواهد از طریق اتصال قابل انجام است. هیچ API یا مسیر جایگزین غیرمجاز برای دورزدن این کنترل استفاده نشود.
+
+
+### 16.62 — Backup تازهٔ App Preview و B2 Read-back؛ تعیین گام Restore — 2026-12-25 (version 3.48)
+
+#### 16.62.1 — اجرای قطعی جدید
+- Workflow Run: [51778221055](https://github.com/HEAVIXIR/z-ai-2/actions/runs/51778221055)
+- شاخه: `integration/preview-readiness-workerd-2026-11-15`
+- Source SHA: `91d83e7dce0f67c1b753c2165cd7e39e27286ff1`
+- Operation: `RECONCILE_ALREADY_PRESENT`
+- Migration binding: `20261207130000_sell7_dynamic_attributes_listing_link`
+- Export plan: `pre-sell7-b2-grants-v1`
+- B2 run-scoped prefix: `heavix-migration-backups/app-preview/runs/51778221055/`
+
+#### 16.62.2 — Jobها و شواهد
+- Job `160071298373` — Validate exact migration-bound backup request: SUCCESS؛ exact source SHA، عملیات/Migration pairing، inventory بیست‌ودو پوشه و SQL checksum تأیید شد.
+- Job `160071378500` — Export and upload encrypted App Preview backup: SUCCESS؛ preflight هویت App Preview و system-identifier pin موفق؛ Export شامل 11,002 ردیف از 121 مدل؛ Age v1.4.0 و post-quantum self-test؛ manifest و Sigstore provenance تولید و سه شیء مربوطه در B2 بارگذاری شدند.
+- Job `160074596473` — Verify B2 ciphertext read-back: SUCCESS؛ ciphertext، manifest و provenance از B2 دریافت شدند و اندازه/هش‌های SHA-256 با مقادیر مورد انتظار تطبیق یافتند؛ bindingهای Run، source SHA، Migration/operation، Export plan و database identity نیز تأیید شدند.
+- لاگ provenance تأیید می‌کند امضای Sigstore در Rekor ثبت و attestation به Repository بارگذاری شده است.
+- نتیجه: هر سه Job موفق؛ این Run یک Backup رمز‌شدهٔ تازه با B2 read-back واقعی و صحت‌سنجی تمامیت فایل‌هاست.
+
+#### 16.62.3 — مرز اثبات
+- اثبات‌شده: Export از App Preview، تطبیق هویت دیتابیس، رمزنگاری Age، provenance امضاشده، Upload به B2 و دریافت مجدد/تطبیق SHA-256 ciphertext، manifest و provenance.
+- هنوز اثبات‌نشده: رمزگشایی با Age private identity مالک، Restore روی PostgreSQL 17 disposable، اعتبارسنجی کامل schema/data/constraints/indexes/sequences/migration ledger پس از Restore و امضای Restore Attestation با minisign.
+- این Run مجوز اجرای Migration یا نوشتن در `_prisma_migrations` نیست. هیچ Migration، `migrate resolve`، Seed، DDL/DML، Store یا Production در این Run انجام نشد.
+
+#### 16.62.4 — گام اجرایی بعدی و مالکیت
+1. از همین Run و فقط همین Run، ciphertext، manifest و Sigstore provenance را با B2 read-only credential دریافت کن؛ پیش از رمزگشایی، SHA-256 و GitHub provenance را در محیط مورد اعتماد اعتبارسنجی کن.
+2. Age private identity و minisign private signing key فقط نزد مالک و روی محیط آفلاین باقی می‌مانند؛ این کلیدها نباید در ChatGPT، GitHub Actions، Repository، Artifact یا B2 قرار گیرند.
+3. Restore را فقط روی PostgreSQL 17 تازه و disposable با میزبان loopback و نام دیتابیس با پیشوند `heavix_restore_` انجام بده؛ هرگز از App Preview، Store یا Production به‌عنوان مقصد Restore استفاده نکن.
+4. اسکریپت Restore و migration inventory/checksum باید از checkout دقیق Source SHA همین Run استفاده کنند. پس از Import، شمارش و digest مدل‌ها، self-referenceها، `@updatedAt`، sequenceها، primary/unique constraints، foreign keys، indexes و migration history بررسی شوند.
+5. Restore Attestation باید دقیقاً به Run ID، Source SHA، manifest/ciphertext digest، B2 object key، App Preview identity، مقصد disposable و نتیجهٔ PASS متصل شود؛ سپس فقط روی دستگاه آفلاین با minisign private key مالک امضا شود.
+6. فایل‌های `restore-attestation.json` و `restore-attestation.json.minisig` با B2 write-only credential محدود به همان run prefix بارگذاری شوند. سپس Gate v2 صرفاً برای بررسی read-only امضا/مدرک اجرا و نتیجه ثبت شود؛ Job `migrate-one` به‌هیچ‌وجه برای آزمون Restore اجرا نشود.
+7. پس از تأیید مستقل Attestation و exact-SHA/freshness Gate، برای هر عملیات Migration همچنان مجوز جداگانه لازم است.
+
+**محدودیت اجرایی ثبت‌شده:** Restore و امضای آفلاین به Age private identity و minisign private key تحت کنترل مالک نیاز دارد؛ این نشست به آن‌ها دسترسی ندارد و نباید داشته باشد. بنابراین بخش آفلاین را نمی‌توان به‌جای مالک انجام داد. تا ارائهٔ Attestation معتبر، وضعیت Restore برابر BLOCKED/PENDING و Migration Gate بسته باقی می‌ماند.
+
+**مرز عملیات بخش 16.62:** فقط GitHub Actions Backup/Export و B2 read-back؛ هیچ Restore، Migration، Ledger write، تغییر Secret/Flag، Store یا Production انجام نشده است.
+
+
+### 16.63 — دریافت محلی Backup، بررسی Bundle و مانع اعتبارسنجی Sigstore TUF — 2026-12-25 (version 3.50)
+
+#### 16.63.1 — دریافت و تطبیق Artifact
+- Backup source همچنان Run [51778221055](https://github.com/HEAVIXIR/z-ai-2/actions/runs/51778221055) با Source SHA `91d83e7dce0f67c1b753c2165cd7e39e27286ff1` است.
+- Workflow دانلود read-only: [51816335976](https://github.com/HEAVIXIR/z-ai-2/actions/runs/51816335976)، Job `160192805958`، وضعیت SUCCESS؛ ورودی Run ID دقیقاً `51778221055` بود.
+- Artifact: `heavix-app-preview-backup-51778221055`، Artifact ID `17860252613`، حجم 3,597,982 bytes؛ انقضای اعلام‌شده 2027-01-01T16:43:38Z.
+- ZIP در محیط Windows مالک در مسیر `C:\Users\ahmadzia\heavix-backup\heavix-app-preview-backup-51778221055.zip` دریافت و با موفقیت استخراج شد. سه فایل مورد انتظار حاضرند: `app-preview.ndjson.age` (3,586,830 bytes)، `manifest.json` (8,880 bytes)، `backup-provenance.sigstore.json` (12,073 bytes).
+- SHA-256 محلی ciphertext برابر `25ba7a75ea751b4d2ad8341442312949c4f43048f39d6ad01c52d25843af7c37` و اندازه 3,586,830 bytes است؛ هر دو دقیقاً با Manifest تطبیق دارند. این نتیجه با B2 read-back ثبت‌شده در بخش 16.62 سازگار است.
+- Workflow دانلود تأیید کرد ciphertext/Manifest مطابق‌اند و provenance bundle دریافت شده است؛ خود لاگ تصریح می‌کند اعتبارسنجی رمزنگاری‌شدهٔ provenance مرحله‌ای جداگانه است.
+
+#### 16.63.2 — بررسی ساختاری و هویتی Sigstore Bundle
+- Bundle media type برابر `application/vnd.dev.sigstore.bundle.v0.3+json` است.
+- `verificationMaterial` شامل گواهی X.509، یک Rekor tlog entry با inclusion proof/checkpoint و timestamp verification data خالی است.
+- گواهی از `sigstore-intermediate` صادر شده است. Subject Alternative Name دقیقاً Workflow `.github/workflows/app-preview-backup.yml` در شاخهٔ `integration/preview-readiness-workerd-2026-11-15` را نشان می‌دهد.
+- Extensionهای GitHub OIDC/Actions در گواهی، از جمله issuer برابر `https://token.actions.githubusercontent.com`، رویداد `workflow_dispatch`، repository `HEAVIXIR/z-ai-2`، Source SHA `91d83e7dce0f67c1b753c2165cd7e39e27286ff1`، Run ID `51778221055`، attempt `1` و workflow identity را نمایش می‌دهند. مقادیر عمومی هویت با Manifest و Run ثبت‌شده سازگارند.
+- Authority Key Identifier گواهی: `dfd3e9cf56241196f9a8d8e92855a2c62e18643f`. زمان اعتبار گواهی کوتاه‌مدت و در محدودهٔ اجرای Backup است.
+- این موارد **بررسی ساختاری/هویتی** هستند؛ به‌تنهایی امضای گواهی، Rekor inclusion proof، checkpoint یا زنجیرهٔ اعتماد TUF را رمزنگاری‌شده اعتبارسنجی نمی‌کنند.
+- Bundle حاوی `tlogEntries[0].logIndex` و `inclusionProof.logIndex` با مقادیر متفاوت است. تا بررسی با نسخه/قواعد دقیق Bundle و Rekor، هیچ‌یک به‌عنوان جعل یا خطا طبقه‌بندی نمی‌شود؛ ابزار رسمی باید معنای این دو فیلد را بررسی کند.
+
+#### 16.63.3 — مانع Trusted Root و نتیجهٔ شبکه
+- `gh attestation trusted-root` در Windows PowerShell 5.1 نتوانست metadata مخزن تولیدی `https://tuf-repo-cdn.sigstore.dev/` را دریافت کند؛ درخواست Root شماره 11 با HTTP 403 و پاسخ Google/CDN مبنی بر نداشتن مجوز برای مسیر `/11.root.json` رد شد.
+- آزمون مستقل `curl -4` نیز HTTP 403 با اندازه پاسخ 307 bytes داد؛ `curl -6` با خطای DNS/resolve و HTTP 000 مواجه شد. آزمایش از شبکهٔ hotspot نیز مشکل 403 را برطرف نکرد.
+- دریافت Root شماره 16 از `https://sigstore.github.io/root-signing/` دسترسی به انتشار رسمی preproduction پروژهٔ اصلی `sigstore/root-signing` را اثبات می‌کند. README و سند زیرساخت رسمی می‌گویند این یک TUF repository کامل برای آزمون کلاینت‌هاست و پس از موفقیت آزمون‌ها، همان انتشار به CDN تولیدی منتقل می‌شود. این URL، endpoint نهایی Production نیست؛ اما می‌تواند برای آزمون رمزنگاری‌شدهٔ TUF با bootstrap معتبر به‌عنوان mirror پیش‌تولید استفاده شود. نتیجهٔ موفق آن به‌تنهایی اثبات نمی‌کند محتوای CDN تولیدی در همان لحظه byte-for-byte یکسان است.
+- Root تاریخی شماره 10 نیز صرفاً bootstrap/historical metadata است و تا تکمیل زنجیرهٔ TUF از آن به‌عنوان Root نهایی یا Trusted Root مستقل استفاده نمی‌شود.
+- GitHub raw mirror قبلی به دلیل مسیر اشتباه metadata (درخواست `timestamp.json` از ریشه به‌جای مسیر صحیح مخزن) 404 داده است؛ این رخداد، شکست رمزنگاری TUF را اثبات نمی‌کند.
+- نتیجه: Sigstore provenance هنوز از نظر رمزنگاری‌شده **UNVERIFIED / BLOCKED** است. هیچ Trusted Root آزمایشی، منقضی، ناقص یا تأییدنشده جایگزین نشده است.
+
+#### 16.63.4 — گام‌های اجرایی با اولویت
+1. از metadata و مستندات رسمی Sigstore، layout دقیق TUF production و روش bootstrap/rotation را مشخص کن؛ Root bootstrap را فقط از مسیر رسمی و با زنجیرهٔ امضای قابل‌اعتبارسنجی به‌کار ببر.
+2. علت HTTP 403 را بدون خاموش‌کردن TLS، bypass امضا یا استفاده از testing repository بررسی کن. اگر CDN از شبکهٔ مالک قابل دسترسی نیست، فقط یک مسیر رسمی و مستقل برای دریافت metadata پیدا شود و همان metadata با TUF client معتبر و زنجیرهٔ کامل امضا/نسخه/انقضا بررسی شود.
+3. از GitHub CLI یا ابزار رسمی Sigstore نسخهٔ سازگار با Bundle v0.3 برای اعتبارسنجی گواهی، workflow identity، DSSE signature، Rekor SET/inclusion proof و checkpoint استفاده کن؛ صرفاً decode کردن certificate کافی نیست.
+4. پس از تأیید provenance، اسکریپت آفلاین Restore از checkout دقیق Source SHA همین Run اجرا شود. مقصد فقط PostgreSQL 17 disposable روی loopback و دیتابیس با پیشوند `heavix_restore_` باشد.
+5. Age private identity و minisign private signing key فقط نزد مالک و روی دستگاه او باقی بمانند؛ هیچ‌کدام در چت/Repository/CI/B2 قرار نگیرند. رمزگشایی plaintext فقط روی همان مقصد disposable انجام شود.
+6. در صورت PASS کامل Restore، Attestation با minisign محلی امضا شود؛ سپس Gate صرفاً read-only برای بررسی مدرک اجرا شود. Migration gate v2 به‌دلیل داشتن Job `migrate-one` ابزار آزمون Restore نیست و تا مجوز جداگانهٔ عملیات Migration نباید dispatch شود.
+7. پس از ثبت شواهد Restore، برای هر عملیات Migration همچنان تأیید مستقل مالک لازم است.
+
+**مرز عملیات بخش 16.63:** فقط دانلود Artifact، استخراج، تطبیق محلی SHA/اندازه، و خواندن ساختار عمومی Bundle/گواهی انجام شده است. هیچ رمزگشایی Age، Restore، اتصال به دیتابیس مقصد، DDL/DML، migration، B2 write، تغییر Secret/Flag، Store یا Production انجام نشده است.
+
+
+### 16.64 — تأیید رمزنگاری‌شدهٔ Sigstore Provenance برای Backup Run 51778221055 — 2026-12-25 (version 3.51)
+
+#### 16.64.1 — اجرای رسمی اعتبارسنجی محلی
+- فایل Trusted Root مورد استفاده: `trusted_root-preprod.jsonl`، تولیدشده از TUF repository رسمی پیش‌تولید پروژهٔ اصلی `sigstore/root-signing` با bootstrap Root 10 و فرمان `gh attestation trusted-root --tuf-url https://sigstore.github.io/root-signing --tuf-root 10.root.json`. فایل در مسیر محلی مالک قرار دارد؛ SHA-256 ثبت‌شده: `3C2CC7F357DC064EC527FDCD78DA6E9245C21A381E1ABAA0F2B62B186BCAC1A1`.
+- نسخهٔ GitHub CLI حاضر، `gh attestation verify` را با گزینه‌های `--bundle` و `--custom-trusted-root` پشتیبانی می‌کند.
+- Bundle: `backup-provenance.sigstore.json`، media type برابر `application/vnd.dev.sigstore.bundle.v0.3+json` و predicate برابر `https://slsa.dev/provenance/v1`.
+- Bundle دارای یک DSSE signature و دو Subject است:
+  - `app-preview.ndjson.age`: SHA-256 برابر `25ba7a75ea751b4d2ad8341442312949c4f43048f39d6ad01c52d25843af7c37`.
+  - `manifest.json`: SHA-256 برابر `4a690cc15dd1c650220bfb8a91079943d576dfa9844b7f9fca07d999d9d09ec7`.
+- هش محلی ciphertext با Subject امضاشده برابر است. اندازهٔ محلی 3,586,830 bytes و SHA-256 برابر `25ba7a75ea751b4d2ad8341442312949c4f43048f39d6ad01c52d25843af7c37` است.
+- هویت SAN گواهی دقیقاً `https://github.com/HEAVIXIR/z-ai-2/.github/workflows/app-preview-backup.yml@refs/heads/integration/preview-readiness-workerd-2026-11-15` است.
+
+#### 16.64.2 — نتایج تأیید CLI
+- اجرای `gh attestation verify` روی فایل `app-preview.ndjson.age` با `--repo HEAVIXIR/z-ai-2`، Bundle محلی، Trusted Root پیش‌تولید، SAN دقیق Workflow، Predicate SLSA v1 و Source Ref دقیق Integration با پیام `Verification succeeded!` و `GH_EXIT_CODE=0` پایان یافت.
+- اجرای مستقل همان سیاست روی `manifest.json` نیز `Verification succeeded!` و `GH_EXIT_CODE=0` برگرداند.
+- سیاست اعمال‌شده در هر دو اجرا شامل تطبیق Predicate، Source Repository Owner، Source Repository، Source Ref، SAN و OIDC Issuer برابر `https://token.actions.githubusercontent.com` بود.
+- نتیجه: امضای DSSE/Attestation، زنجیرهٔ اعتماد مبتنی بر Trusted Root انتخاب‌شده و هویت Workflow برای هر دو Subject توسط GitHub CLI پذیرفته شد؛ Subject digest فایل‌های محلی نیز در جریان verify بارگذاری و بررسی شد.
+
+#### 16.64.3 — محدودیت اعتماد و مرز اثبات
+- این تأیید رمزنگاری‌شده با Trusted Root استخراج‌شده از TUF mirror رسمی **پیش‌تولید** انجام شد؛ CDN تولیدی `https://tuf-repo-cdn.sigstore.dev/` در شبکه‌های آزموده‌شده همچنان HTTP 403 می‌دهد.
+- بنابراین نتیجه، اثبات موفق تحت Trusted Root پیش‌تولیدِ تأییدشده با TUF است؛ **به‌معنای اثبات byte-for-byte یکسان‌بودن Trusted Root پیش‌تولید و CDN تولیدی نیست** و نباید با عبارت «تأیید با Production Trusted Root» گزارش شود.
+- هر دو Subject در Bundle تحت سیاست یکسان تأیید شده‌اند؛ این نتیجه جایگزین Restore نیست.
+- هنوز اثبات‌نشده: رمزگشایی Age با private identity مالک، Restore روی PostgreSQL 17 disposable، اعتبارسنجی کامل داده/قیود/ایندکس‌ها/sequenceها/migration ledger پس از Restore و امضای Restore Attestation با minisign.
+- هیچ‌یک از کلیدهای خصوصی Age یا Minisign به ChatGPT، GitHub، Repository، CI یا B2 منتقل نشده‌اند.
+
+#### 16.64.4 — گام بعدی و مرز عملیات
+1. پیش از Restore، فایل‌ها و ابزارها از checkout دقیق Source SHA `91d83e7dce0f67c1b753c2165cd7e39e27286ff1` استفاده کنند؛ نه HEAD متغیر شاخه.
+2. مقصد فقط PostgreSQL 17 تازه و disposable روی loopback و دیتابیس با نام مجاز `heavix_restore_*` باشد. اتصال به App Preview، Store یا Production برای Restore ممنوع است.
+3. پیش از هر رمزگشایی، مقصد، PostgreSQL major version، خالی‌بودن جداول، migration ledger و متغیرهای محافظ Restore فقط‌خواندنی بررسی شوند.
+4. Age private identity و minisign private signing key فقط نزد مالک و روی دستگاه آفلاین باقی بمانند؛ محتویات کلیدها هرگز در چت یا لاگ چاپ نشوند.
+5. پس از Restore، فقط در صورت PASS تمام کنترل‌های row count/hash، FK، index، sequence و migration history، Restore Attestation محلی تولید و با Minisign مالک امضا شود.
+6. Gate v2 که دارای Job اجرایی `migrate-one` است، برای آزمایش Restore dispatch نشود. هر Migration به مجوز مستقل و صریح نیاز دارد.
+
+**مرز عملیات بخش 16.64:** فقط اعتبارسنجی رمزنگاری‌شدهٔ آفلاین دو Subject با GitHub CLI و Trusted Root پیش‌تولید انجام شد. هیچ Age decryption، PostgreSQL connection/write، Restore، Migration، B2 write، تغییر Secret/Flag، Store یا Production انجام نشده است.
+
+
+### 16.65 — آماده‌سازی محلی Restore و وضعیت ابزارها — 2026-12-25 (version 3.52)
+
+#### 16.65.1 — وضعیت Checkout و وابستگی‌های پروژه
+- مسیر Checkout مالک: `C:\\Users\\ahmadzia\\z-ai-2`.
+- HEAD محلی detached و دقیقاً برابر Source SHA پشتیبان است: `91d83e7dce0f67c1b753c2165cd7e39e27286ff1`. وضعیت `git status --short --branch` فقط `## HEAD (no branch)` را نشان داد؛ working tree پاک است.
+- Bun نسخهٔ `1.4.4` و نصب وابستگی‌ها با `--frozen-lockfile --ignore-scripts` موفق شد؛ 540 package نصب شدند. اسکریپت‌های Prisma به‌صورت انتخابی و پس از بررسی اجرا شدند؛ اسکریپت‌های غیرضروری esbuild و workerd همچنان مسدود ماندند.
+- Prisma و `@prisma/client` نسخهٔ `6.19.3` هستند. Prisma Client با اجرای `prisma generate --schema prisma/schema.prisma` با موفقیت تولید شد؛ خروجی‌ها در `node_modules\\@prisma\\client` و `src\\lib\\generated\\worker-client` قرار گرفتند.
+- `tsx` نسخهٔ `4.23.15` اجرا شد و Runtime آن Node.js `v26.13.1` گزارش شد. فایل `package.json` مقدار `engines` تعریف‌شده‌ای برای Node گزارش نکرد؛ در این مرحله ناسازگاری اثبات‌شده‌ای مشاهده نشد.
+- اجرای trust برای اسکریپت‌های Prisma به‌صورت موقت انجام و تغییرات احتمالی `package.json` و `bun.lock` با Git restore به HEAD برگردانده شد. در پایان، working tree پاک و HEAD روی SHA دقیق باقی ماند.
+- هیچ‌گونه اتصال دیتابیس، migration، seed، DDL یا DML در این مرحله انجام نشده است.
+
+#### 16.65.2 — ابزارهای Windows و Git Bash
+- در PowerShell، مسیرهای اجرایی `age.exe`، `minisign.exe`، `jq.exe` و `gh.exe` پیدا شدند.
+- `python3` در PowerShell به WindowsApps alias اشاره می‌کند؛ Python نصب‌شدهٔ واقعی قبلاً در `C:\\Python314\\python.exe` با نسخهٔ 3.14.6 شناسایی شده است. در اجرای Restore باید PATH به Python واقعی هدایت شود یا مسیر معتبر آن صریحاً استفاده شود؛ WindowsApps alias نباید مبنای اجرا باشد.
+- `psql` در PowerShell و Git Bash از PATH فعلی پیدا نشد؛ با این حال PostgreSQL 17.10 و فایل اجرایی آن قبلاً در `C:\\Program Files\\PostgreSQL\\17\\bin\\psql.exe` تأیید شده‌اند. مسیر bin باید فقط برای همان نشست Git Bash به PATH افزوده شود.
+- Git Bash ابزارهای `realpath`، `stat`، `sha256sum`، `awk` و `grep` را دارد؛ همچنین `age`، `minisign`، `jq` و `gh` از PATH قابل resolve هستند.
+- بنابراین نبودن `psql` در PATH یک مانع تنظیم محیط است، نه نبود PostgreSQL. پیش از Restore باید با اجرای نسخهٔ دقیق `psql.exe`، اتصال صرفاً به دیتابیس disposable loopback و نسخهٔ server 17 تأیید شود.
+
+#### 16.65.3 — کنترل‌های اسکریپت و موانع باز
+- اسکریپت مرجع `scripts/backup/restore-app-preview-offline.sh` از checkout دقیق Source SHA استفاده می‌کند و پیش از رمزگشایی، مقصد loopback، نام دیتابیس با الگوی `heavix_restore_*`، PostgreSQL 17، نسخهٔ Age برابر `v1.4.0`، وجود کلیدها، Trusted Root و ابزارهای لازم را کنترل می‌کند.
+- اسکریپت برای هر دو فایل Manifest و ciphertext فرمان `gh attestation verify` را با Bundle محلی، Trusted Root سفارشی، signer workflow، Source Ref و Source SHA اجرا می‌کند و شناسهٔ عددی Repository را نیز در نتیجه کنترل می‌کند. اجرای موفق قبلی GitHub CLI روی هر دو Subject با Trusted Root پیش‌تولید ثبت شده است؛ اما هنوز اجرای دقیق همین فرمان‌ها و policy داخل اسکریپت به‌عنوان یک مرحلهٔ یکپارچه ثبت نشده است.
+- اسکریپت از `stat -c` و `sha256sum` استفاده می‌کند؛ هر دو در Git Bash موجودند. خروجی موقت plaintext در پوشهٔ کاری موقت با مجوز محدود ایجاد و در پایان پاک‌سازی می‌شود؛ در صورت وجود `shred` تلاش برای حذف امن انجام می‌شود.
+- کلید Age private identity و Minisign secret key هنوز در این نشست از نظر مسیر فایل تأیید نشده‌اند. فقط وجود فایل‌ها و مجوز خواندن آن‌ها باید بررسی شود؛ محتوای کلیدها نباید چاپ، کپی یا در چت ارسال شود.
+- دیتابیس disposable با نام مجاز هنوز ایجاد و آماده نشده است. پیش از Restore باید یک دیتابیس کاملاً تازه با نام `heavix_restore_*` روی PostgreSQL 17 محلی ایجاد شود و migration history مورد انتظار اسکریپت طبق migration inventory دقیق Source SHA آماده باشد؛ هیچ دیتابیس موجود یا Preview/Store/Production نباید مقصد باشد.
+- متغیرهای محافظ Restore باید فقط در همان نشست محلی تنظیم شوند: `HEAVIX_RESTORE_TARGET=disposable-postgresql-17`، `HEAVIX_ALLOW_DISPOSABLE_RESTORE=1`، `DATABASE_URL` محلی، `MIGRATION_NAME=20261207130000_sell7_dynamic_attributes_listing_link` و `OPERATION=RECONCILE_ALREADY_PRESENT`. `HEAVIX_UPLOAD_RESTORE_ATTESTATION` باید unset یا `0` باقی بماند؛ هیچ B2 upload در این مرحله مجاز یا لازم نیست.
+- اجرای Restore تا تکمیل پیش‌نیازهای بالا آغاز نشده است. هیچ Age decryption، اتصال به دیتابیس مقصد، Restore، Migration، B2 write، تغییر Secret/Flag، Store یا Production انجام نشده است.
+
+#### 16.65.4 — اقدام بعدی بدون تکرار ممیزی
+1. در یک نشست Git Bash، فقط PATH را برای PostgreSQL 17 و Python واقعی تنظیم و نسخهٔ `psql`، `python3`، `age`، `minisign`، `jq` و `gh` را یک‌بار کنترل کن.
+2. مسیر فایل‌های Age identity و Minisign secret key را بدون خواندن یا چاپ محتوا، فقط از نظر وجود و اندازهٔ غیرصفر بررسی کن.
+3. یک PostgreSQL 17 database کاملاً تازه با نام `heavix_restore_51778221055` روی loopback بساز؛ قبل از هر Restore، migration history و خالی‌بودن مقصد را مطابق کد دقیق Source SHA کنترل کن.
+4. فرمان‌های provenance دقیق داخل اسکریپت را روی Manifest و ciphertext در حالت verify-only/بدون رمزگشایی اجرا و نتیجه ثبت کن؛ در صورت هر اختلاف policy یا Trusted Root، Restore متوقف بماند.
+5. فقط پس از PASS همهٔ preflightها، اسکریپت آفلاین Restore روی همین دیتابیس disposable اجرا شود. پس از PASS کامل، Restore Attestation محلی با Minisign امضا شود؛ بارگذاری B2 و اجرای Migration Gate همچنان خارج از این مرحله و نیازمند مجوز جداگانه است.
+
+**مرز عملیات بخش 16.65:** فقط نصب وابستگی‌های محلی، تولید Prisma Client، بررسی نسخه‌ها و PATH، خواندن اسکریپت و تأیید وضعیت Git انجام شده است. هیچ دیتابیس یا داده‌ای تغییر نکرده و Restore هنوز اجرا نشده است.
+
+
+### 16.66 — پیش‌نیاز کلیدهای خصوصی و توقف ایمن Restore — 2026-12-25 (version 3.53)
+
+- مالک آخرین بررسی محلی را روی Windows PowerShell اجرا کرد. PostgreSQL client نسخهٔ 17.10 و سرویس `postgresql-x64-17` در وضعیت Running/Automatic هستند. Python واقعی نسخهٔ 3.14.6 در `C:\\Python314\\python.exe` موجود است.
+- Bundle محلی `C:\\Users\\ahmadzia\\heavix-backup\\restore-51778221055` شامل سه فایل مورد انتظار است: ciphertext با اندازهٔ 3,586,830 بایت، provenance bundle با اندازهٔ 12,073 بایت و manifest با اندازهٔ 8,880 بایت.
+- جست‌وجوی محدود به فایل‌های داخل `C:\\Users\\ahmadzia\\heavix-backup` هیچ فایل نام‌گذاری‌شده‌ای مطابق الگوهای Age identity/private key یا Minisign secret key پیدا نکرد. این نتیجه فقط نبود فایل با آن الگوها در همین پوشه را ثابت می‌کند؛ محل دیگری در دستگاه بررسی نشده و وجود کلیدها در کل سیستم رد نشده است.
+- **Restore متوقف و ایمن باقی می‌ماند.** اسکریپت پیش از decrypt به Age private identity با فرمت PQ و Minisign secret signing key نیاز دارد. بدون این دو فایل، اجرای Restore ممکن نیست و نباید با کلید جایگزین، حذف بررسی امضا یا تغییر اسکریپت دور زده شود.
+- هیچ کلید یا محتوای محرمانه‌ای چاپ یا ارسال نشده است. از مالک نباید خواسته شود private key، recovery phrase یا secret key content را در چت وارد کند. فقط مسیر فایل و نتیجهٔ وجود/اندازهٔ غیرصفر کافی است.
+- هیچ دیتابیس disposable ساخته نشده، هیچ اتصال psql به دیتابیس برقرار نشده، هیچ Age decryption، import، migration، B2 write یا عملیات Production انجام نشده است.
+- وضعیت سایر پیش‌نیازها: PostgreSQL 17 service آماده است؛ ابزارهای age/minisign/jq/gh و Git Bash utilities قبلاً در PATH قابل resolve بودند؛ `psql` نیازمند افزودن مسیر `C:\\Program Files\\PostgreSQL\\17\\bin` به PATH همان نشست Git Bash است. Trusted Root preprod موجود است و تأیید GH CLI روی ciphertext و manifest قبلاً موفق بوده است، با محدودیت trust root پیش‌تولید ثبت‌شده در بخش 16.64.
+- **تنها اقدام لازم برای ادامه:** مالک باید مسیر فایل Age PQ identity و مسیر فایل Minisign secret key موجود و متعلق به همین backup/restore process را روی دستگاه خود مشخص کند. سپس فقط تست `Test-Path` و اندازهٔ فایل انجام شود؛ محتوا هرگز نمایش داده نشود. پس از تأیید فایل‌ها، اجرای دقیق preflight اسکریپت ادامه می‌یابد.
+- هدف عملیاتی همچنان Restore محلی و ایزولهٔ backup run `51778221055` در دیتابیس `heavix_restore_51778221055`، تولید attestation امضاشدهٔ محلی و ثبت نتیجه است. بارگذاری B2 و هرگونه اجرای Migration Gate خارج از دامنه و نیازمند مجوز جداگانه است.
+
+**مرز عملیات بخش 16.66:** فقط بررسی وضعیت سرویس PostgreSQL، نسخهٔ Python و وجود فایل‌های bundle و جست‌وجوی نام فایل کلید در پوشهٔ backup انجام شد. به دلیل پیدا نشدن کلیدها در آن پوشه، Restore اجرا نشد و هیچ داده یا دیتابیسی تغییر نکرد.
+
+
+### 16.67 — شناسایی قالب کلیدهای آفلاین — 2026-12-25 (version 3.54)
+
+- مسیر پوشهٔ کلیدهای آفلاین که مالک ارائه کرد: `C:\\Users\\ahmadzia\\heavix-offline-keys`.
+- دو فایل `app-preview-backup.agekey` و `app-preview-backup-v2.agekey` هر دو در بررسی محلی وجود داشتند و هر دو دارای نشانگر قالب `AGE-SECRET-KEY-PQ-1` هستند. این بررسی صرفاً وجود نشانگر قالب را ثابت می‌کند؛ اعتبار رمزنگاری، تطبیق recipient با ciphertext یا انتخاب نسخهٔ صحیح هنوز اثبات نشده است.
+- فایل‌های `heavix-backup.key` و `heavix-backup.pub` هر دو دارای قالب متنی Minisign با پیشوند `untrusted comment:` هستند. این بررسی صرفاً قالب ظاهری را ثابت می‌کند؛ صحت جفت کلید، تطبیق امضای محلی یا مناسب بودن کلید برای attestation این Restore هنوز اثبات نشده است.
+- فایل `PRIVET-KEY.txt` و سایر فایل‌های کلید موجود در پوشه به‌عنوان منبع کلید Restore انتخاب نشده‌اند؛ هیچ محتوای محرمانه‌ای چاپ یا ارسال نشده است.
+- **انتخاب Age identity هنوز باز است:** نباید بین دو فایل Age حدس زد. باید recipientهای ciphertext با ابزار Age و بدون نمایش identity خصوصی بررسی و با recipientهای هر دو فایل تطبیق داده شوند؛ فقط identity متناظر مجاز به استفاده است.
+- **انتخاب Minisign key هنوز مشروط است:** باید public key متناظر با secret key به‌صورت محلی و بدون چاپ secret تأیید شود و سپس سیاست/قصد امضای restore-attestation از روی اسکریپت و مستندات پروژه بررسی شود. صرف داشتن قالب Minisign به معنی تأیید آن برای این عملیات نیست.
+- هیچ رمزگشایی، ساخت دیتابیس، اتصال یا تغییر دیتابیس، import، migration، امضای attestation، B2 write یا عملیات Production انجام نشده است.
+- اقدام بعدی: بررسی امن recipientهای ciphertext و تطبیق با هر دو Age identity، سپس بررسی رابطهٔ Minisign key pair؛ تمام خروجی‌ها باید فقط وضعیت PASS/FAIL یا fingerprint/public identifier غیرمحرمانه باشند و هرگز secret key content چاپ نشود.
+
+**مرز عملیات بخش 16.67:** فقط قالب متنی فایل‌های کلید در دستگاه مالک بررسی شد. هیچ‌یک از کلیدها هنوز برای Restore انتخاب یا استفاده نشده‌اند.
+
+
+
+### 16.68 — تطبیق قطعی Age identity با ciphertext — 2026-12-25 (version 3.55)
+
+- مالک فرمان رمزگشایی آزمایشی را جداگانه با هر Age identity روی ciphertext دقیق backup run `51778221055` اجرا کرد؛ خروجی plaintext به `NUL` هدایت شد و هیچ محتوای export چاپ یا ذخیرهٔ اضافی نشد.
+- فایل `app-preview-backup.agekey` با `age --decrypt --identity ... --output NUL` موفق شد و `EXIT_CODE=0` داد. این آزمون، تطبیق عملی identity با recipientهای ciphertext و صحت رمزگشایی authenticated payload را اثبات می‌کند.
+- فایل `app-preview-backup-v2.agekey` با خطای `no identity matched any of the recipients` و `EXIT_CODE=1` رد شد؛ این identity برای ciphertext این backup مناسب نیست.
+- **Age identity منتخب برای ادامهٔ Restore فقط** `C:\\Users\\ahmadzia\\heavix-offline-keys\\app-preview-backup.agekey` است. این فایل private identity محرمانه است و باید خارج از Repository بماند؛ محتوای آن نباید چاپ، ارسال یا در اسناد ثبت شود. فایل v2 نباید برای این Restore استفاده شود.
+- این آزمون فقط قابلیت decrypt را ثابت می‌کند؛ هنوز Restore کامل، validation داده‌ها، ایجاد/تغییر دیتابیس یا امضای Minisign انجام نشده است.
+- بازبینی کد اسکریپت آفلاین نشان می‌دهد پس از provenance verification و Age decrypt، اسکریپت `validate-app-preview-migration-gate.mjs` را با `OPERATION` و migration مشخص‌شده اجرا می‌کند، سپس فقط migrationهای فهرست‌شده در `RESTORE_HISTORY` را در دایرکتوری موقت آماده کرده و `prisma migrate deploy` را روی `DATABASE_URL` مقصد اجرا می‌کند. این migration deploy فقط باید روی دیتابیس disposable محلی PostgreSQL 17 انجام شود؛ اسکریپت نباید با URL هیچ محیط اشتراکی/Preview/Production اجرا شود.
+- هنوز لازم است جفت Minisign با امضای یک پیام آزمایشی موقت و verify با public key متناظر، بدون نمایش secret، بررسی شود. سپس مقصد disposable تازه و فقط loopback آماده و تمام preflightهای اسکریپت اجرا شوند.
+- هیچ اتصال دیتابیس، Restore/import، migration، امضای attestation، B2 write یا عملیات Store/Production در این مرحله انجام نشده است.
+
+**مرز عملیات بخش 16.68:** تنها Age identity منتخب با رمزگشایی آزمایشی به مقصد NUL تأیید شد. هیچ plaintext قابل‌استفاده‌ای نگهداری نشد و هیچ دیتابیس یا محیط اشتراکی تغییر نکرد.
+
+
+
+### 16.69 — تأیید رمزنگاری‌شدهٔ جفت کلید Minisign — 2026-12-25 (version 3.56)
+
+- مالک با Minisign محلی یک پیام آزمایشی تصادفی و موقت ایجاد کرد و آن را با secret key فایل `heavix-backup.key` امضا کرد؛ فرمان با `SIGN_EXIT_CODE=0` پایان یافت.
+- همان امضا با public key فایل `heavix-backup.pub` بررسی شد و خروجی `Signature and comment signature verified` و `VERIFY_EXIT_CODE=0` دریافت شد.
+- نتیجه: فایل‌های `heavix-backup.key` و `heavix-backup.pub` از نظر عملیاتی یک جفت Minisign متناظر هستند و برای امضای محلی restore-attestation قابل استفاده‌اند، مشروط به اینکه مالک همین کلید را برای این منظور انتخاب کرده باشد.
+- پیام آزمایشی و فایل امضای موقت در بلوک `finally` حذف شدند. هیچ secret key content، رمز عبور یا کلید محرمانه‌ای در خروجی ثبت نشده است.
+- پس از اجرای موفق، یک رشتهٔ اضافی در PowerShell به‌عنوان فرمان تفسیر شد و خطای `CommandNotFoundException` داد. این خطا بعد از پایان موفق SIGN و VERIFY رخ داده و نتیجهٔ آزمون کلید را تغییر نمی‌دهد. اگر رشتهٔ اضافی حاوی اطلاعات محرمانه بوده، نباید مجدداً در چت یا لاگ ارسال شود.
+- Age identity منتخب برای backup run `51778221055` در بخش 16.68 تأیید شده است. در این مرحله هر دو پیش‌نیاز کلیدی برای مسیر Restore محلی از نظر عملکردی آزموده شده‌اند.
+- هنوز دیتابیس disposable ساخته نشده و اجرای Restore آغاز نشده است. پیش از اجرا باید مقصد تازهٔ PostgreSQL 17 فقط روی loopback ایجاد شود، migration history مورد انتظار با validator دقیق Source SHA بررسی شود، و تمام provenance/preflightهای اسکریپت PASS شوند. Restore script شامل `prisma migrate deploy` روی همان مقصد است؛ بنابراین استفاده از هر DATABASE_URL غیرمحلی/اشتراکی ممنوع است.
+- هیچ اتصال دیتابیس، Restore/import، migration، B2 write یا عملیات Store/Production در این مرحله انجام نشده است.
+
+**مرز عملیات بخش 16.69:** فقط امضای پیام آزمایشی موقت با Minisign و تأیید آن با public key متناظر انجام شد. فایل‌های موقت پاک شدند و هیچ دیتابیس یا دادهٔ پروژه تغییر نکرد.
+
+
+
+### 16.70 — وضعیت هر دو جفت کلید و منطق migration restore — 2026-12-25 (version 3.57)
+
+- آزمون Age در بخش 16.68 identity صحیح را با decrypt واقعی ciphertext تعیین کرد: `app-preview-backup.agekey` موفق و فایل v2 نامنطبق است.
+- آزمون Minisign در بخش 16.69 با secret key امضای آزمایشی و با public key متناظر verify موفق انجام داد؛ هر دو exit code برابر صفر بود. در نتیجه هر دو جفت کلید لازم برای مسیر Restore محلی از نظر عملکردی آزموده شده‌اند.
+- کد دقیق `validate-app-preview-migration-gate.mjs` از Source SHA ثابت بررسی شد. برای `20261207130000_sell7_dynamic_attributes_listing_link` همراه با `RECONCILE_ALREADY_PRESENT`، validator فقط 22 migration directory دقیق و checksumهای pin‌شده را می‌پذیرد؛ `restoreHistory` برابر APP_BASE_HISTORY به‌علاوهٔ سه migration نخست PENDING است (19 migration در مجموع) و export plan باید `pre-sell7-b2-grants-v1` باشد.
+- کد دقیق `restore-app-preview-offline.sh` نیز بررسی شد: پس از provenance verification و decrypt، validator فوق اجرا می‌شود؛ سپس فقط migrationهای `restoreHistory` به پوشهٔ موقت کپی و `prisma migrate deploy` روی DATABASE_URL مقصد اجرا می‌شود؛ سپس import و راستی‌آزمایی row counts/content hashes/FK/indexes/sequences/migration ledger انجام می‌شود و در پایان فایل attestation محلی با Minisign امضا می‌شود.
+- بنابراین Restore یک import صرف روی schema از پیش‌موجود نیست: اسکریپت ابتدا schema مقصد disposable را از migration history pin‌شده می‌سازد. این عملیات فقط روی دیتابیس تازهٔ `heavix_restore_*` در PostgreSQL 17 loopback مجاز است. هرگونه DATABASE_URL به Preview، Store، Production یا میزبان غیرloopback باید fail-closed شود.
+- گام بعدی پیش از ساخت دیتابیس: فقط اتصال read-only به instance محلی PostgreSQL 17 و شناسایی role مجاز برای ایجاد یک دیتابیس تازه انجام شود. سپس دیتابیس disposable با مالکیت مناسب ساخته و Restore preflight اجرا شود.
+- هیچ اتصال دیتابیس، ایجاد DB، Restore/import، migration، B2 write یا عملیات Store/Production در این مرحله انجام نشده است.
+
+**مرز عملیات بخش 16.70:** بررسی کد validator و Restore script در Source SHA دقیق و ثبت منطق migrationهای مقصد انجام شد. هیچ فرمان SQL یا عملیات دیتابیسی اجرا نشده است.
+
+
+
+### 16.71 — دسترسی مدیریتی به PostgreSQL 17 محلی — 2026-12-25 (version 3.58)
+
+- اتصال TCP به `127.0.0.1:5432` با کاربر `postgres` و دیتابیس نگهداری `postgres` موفق شد.
+- سرور گزارش کرد: PostgreSQL `17.10`، پلتفرم `x86_64-windows`، کامپایل MSVC 19.44؛ مقدار `current_user=postgres` و `current_database=postgres` بود.
+- تلاش قبلی بدون تعیین `-U` به علت نبود role همنام کاربر ویندوز (`ahmadzia`) رد شد؛ این رفتار با موفقیت اتصال صریح `-U postgres` حل شد.
+- در این مرحله فقط SELECT اطلاعات اتصال/نسخه اجرا شد. هیچ دیتابیس، role، schema، table یا داده‌ای ساخته/تغییر/حذف نشد.
+- مقصد Restore هنوز ایجاد نشده است. گام بعدی فقط بررسی read-only نام دیتابیس هدف `heavix_restore_51778221055`، وجود آن، و ویژگی‌های role `postgres` (به‌ویژه CREATEDB) است. فقط اگر نام هدف از قبل وجود نداشته باشد و role مجوز لازم را داشته باشد، می‌توان در گام مجزای بعد آن را ساخت.
+- تمام عملیات بعدی باید با `-h 127.0.0.1 -p 5432 -U postgres` و مقصد صریح loopback انجام شوند؛ هیچ اتصال به Preview/Store/Production مجاز نیست.
+
+**مرز عملیات بخش 16.71:** فقط SELECT روی سرور PostgreSQL 17.10 محلی انجام شد؛ هنوز هیچ دیتابیس disposable ساخته نشده و Restore آغاز نشده است.
+
+
+
+### 16.72 — بررسی مجوز و نام دیتابیس مقصد Restore — 2026-12-25 (version 3.59)
+
+- اتصال read-only با `postgres` به سرور محلی PostgreSQL 17.10 انجام شد.
+- نتیجه `pg_roles`: کاربر جاری `postgres` دارای `rolcreatedb=true` و `rolsuper=true` است.
+- نتیجه `pg_database`: نام مقصد `heavix_restore_51778221055` در حال حاضر وجود ندارد.
+- این بررسی فقط SELECT بود؛ هنوز دیتابیس ساخته نشده و هیچ schema/migration/import اجرا نشده است.
+- بر اساس مجوز موجود و آزاد بودن نام، گام بعدی ساخت همین دیتابیس disposable محلی با مالک `postgres` و UTF-8 است. این دیتابیس صرفاً مقصد Restore آفلاین است و هیچ ارتباطی با Preview/Production/Store ندارد.
+
+**مرز عملیات بخش 16.72:** فقط مجوز و عدم وجود نام دیتابیس بررسی شد؛ تغییری روی PostgreSQL اعمال نشد.
+
+
+
+### 16.73 — تأیید دیتابیس خالی مقصد Restore — 2026-12-25 (version 3.60)
+
+- اتصال به `127.0.0.1:5432` و دیتابیس `heavix_restore_51778221055` موفق بود.
+- نسخهٔ سرور: PostgreSQL 17.10 روی Windows x86_64.
+- شمار جدول‌های schema عمومی پیش از Restore: صفر.
+- جدول `_prisma_migrations` پیش از Restore وجود ندارد.
+- بنابراین مقصد یک دیتابیس تازه و خالی است؛ اسکریپت آفلاین Restore باید migration history و schema مورد انتظار را خودش روی همین مقصد disposable ایجاد کند.
+- هیچ migration یا داده‌ای هنوز اعمال/وارد نشده است.
+
+**مرز عملیات بخش 16.73:** فقط SELECT روی دیتابیس محلی تازه‌ساخته‌شده؛ Preview، Production و Store دست‌نخورده‌اند.
+
+
+
+### 16.74 — تکمیل Restore آفلاین App Preview و Attestation امضاشده — 2026-12-26 (version 3.61)
+
+- Backup مورد استفاده همان run دقیق `51778221055` است؛ Source SHA برابر `91d83e7dce0f67c1b753c2165cd7e39e27286ff1` و artifact محلی از قبل با manifest و provenance همان run تطبیق داده شده بود. عملیات Restore در checkout دقیق همین Source SHA و به‌صورت detached HEAD انجام شد؛ شاخهٔ Integration یا Main برای اجرای Restore جابه‌جا نشد.
+- مقصد فقط دیتابیس disposable محلی `heavix_restore_51778221055` روی `127.0.0.1:5432` بود. سرور PostgreSQL نسخهٔ `17.10` و `server_version_num=170010` گزارش کرد. هیچ اتصال یا تغییری روی Preview، Production یا Store انجام نشد.
+- اجرای اولیه پس از اعمال 19 migration متوقف شد، زیرا کد Restore نام ستون خروجی `SHOW server_version` را اشتباه `version` فرض کرده بود. Prisma مقدار واقعی را به‌صورت `{"server_version":"17.10"}` برمی‌گرداند. اصلاح محلی در `scripts/backup/restore-app-preview-offline.ts` نوع خروجی و هر دو ارجاع را به `server_version` تغییر داد. این patch فقط برای اجرای محلی Restore اعمال شد؛ در این مرحله commit، push یا deploy نشده است.
+- پیش از ادامه، بررسی read-only وضعیت مقصد نشان داد 130 جدول عمومی وجود دارد، 19 migration موفق ثبت شده‌اند و تمام جدول‌های داده‌ای (به‌جز ledger مهاجرت) خالی‌اند. بنابراین اجرای مجدد اسکریپت از مرحلهٔ migration deploy عبور کرد و Prisma اعلام کرد هیچ migration معوقی وجود ندارد.
+- اجرای نهایی `run-restore.sh` با `RESTORE_EXIT=0` پایان یافت. لاگ صریحاً اعلام کرد: `PASS: independent offline restore verified; signed attestation written locally.` و سپس `PASS: offline restore and signed attestation complete.`
+- مطابق manifest بکاپ، export شامل 121 مدل و 11,002 ردیف بود. اسکریپت مسیر validation مستقل را با موفقیت به پایان رساند؛ این مسیر شامل بررسی محتوا/هش مدل‌ها، روابط خارجی، وضعیت indexها، sequenceها و migration ledger است. Attestation محلی ایجاد و با Minisign امضا شد. هیچ secret، private key یا رمز عبوری در این سند ثبت نمی‌شود.
+- provenance بکاپ و ciphertext قبلاً با GitHub CLI و trusted root رسمی Sigstore preproduction mirror تأیید شده بودند. این موفقیت، اعتبار زنجیرهٔ preproduction را برای این بررسی نشان می‌دهد و به‌هیچ‌وجه ادعای یکسان‌بودن آن با production TUF CDN نیست.
+- هیچ restore-attestation به B2 بارگذاری نشد؛ `HEAVIX_UPLOAD_RESTORE_ATTESTATION=0` باقی ماند. هیچ Migration Gate، migration روی دیتابیس اشتراکی، Worker deploy، Production deploy یا تغییر در Main اجرا نشد.
+- وضعیت هدف Restore آفلاین: **PASS / COMPLETE**. وضعیت انتشار patch تشخیص نسخه به شاخهٔ canonical: **NOT YET PORTED**؛ patch محلی باید در یک تغییر مستقل و تست‌شده به شاخهٔ Integration منتقل شود، بدون انتقال تغییرات ناخواستهٔ checkout محلی. هرگونه Migration Gate یا تغییر محیط اشتراکی همچنان نیازمند بررسی و مجوز جداگانه است.
+
+**مرز عملیات بخش 16.74:** Restore رمزگشایی‌شده و import داده‌ها فقط روی PostgreSQL 17.10 محلی disposable انجام شد؛ 19 migration مورد انتظار از قبل روی همان مقصد اعمال شده بودند؛ validation مستقل PASS شد و Attestation محلی Minisign امضا شد. Preview، Production، Store، B2 و Main تغییر نکردند.
+
+
+### 16.75 — انتقال اصلاح Prisma server_version به Integration از مسیر PR — 2026-12-26 (version 3.62)
+
+- پس از Restore موفق بخش 16.74، کد شاخهٔ Canonical Integration مستقیماً بررسی شد. فایل `scripts/backup/restore-app-preview-offline.ts` هنوز سه ارجاع ناسازگار داشت: نوع خروجی `SHOW server_version` به شکل `{ version: string }` تعریف شده بود، کنترل نسخه `version[0]?.version` را می‌خواند و Attestation نیز `version[0].version` را ثبت می‌کرد؛ درحالی‌که Prisma 6.19.3 خروجی واقعی را با کلید `server_version` می‌دهد.
+- اصلاح دقیق و محدود به همان سه ارجاع در شاخهٔ کاری مستقل `fix/restore-prisma-server-version-column` انجام شد. هیچ فایل دیگری، schema، migration، dependency، secret یا تنظیم محیطی تغییر نکرد.
+- Commit اصلاح: `5f1c3b8efaf8ecfd2095a3eff759c5742aabd60e`; تغییر فایل فقط 3 خط افزوده و 3 خط حذف دارد.
+- PR شمارهٔ 774 به مقصد `integration/preview-readiness-workerd-2026-11-15` ایجاد شد: https://github.com/HEAVIXIR/z-ai-2/pull/774 . وضعیت هنگام ثبت این بخش: OPEN، NOT MERGED؛ mergeability هنوز قطعی نیست و CI روی exact head هنوز از GitHub Actions گزارش نشده است. بنابراین این تغییر **در انتظار CI و review** است و نباید Complete/Merged اعلام شود.
+- شواهد محلی برای اصلاح: Prisma query روی PostgreSQL 17.10 مقدار `[{"server_version":"17.10"}]` برگرداند؛ پس از patch محلی، Restore کامل backup run `51778221055` روی دیتابیس disposable با `RESTORE_EXIT=0` پایان یافت و Attestation محلی Minisign امضا شد (بخش 16.74). این شواهد، آزمون end-to-end محلی را ثابت می‌کند؛ جایگزین CI روی PR head نیست.
+- گام بعدی: دریافت workflow runs مربوط به exact head `5f1c3b8efaf8ecfd2095a3eff759c5742aabd60e`، بررسی همهٔ required checks و reviewها، رفع هر شکست فقط در همین PR و سپس merge فقط پس از PASS کامل. پس از merge، ثبت SHA و CI دقیق Integration؛ هیچ cherry-pick مستقیم به Main و هیچ deploy انجام نشود.
+- مرز عملیات: فقط یک feature branch، یک فایل و یک PR ایجاد/تغییر داده شد. هیچ migration، DB، Preview، Store، Production، B2، Main یا Worker deploy تغییر نکرد.
+
+
+### 16.76 — شروع ممیزی انتقال Provider عملیاتی ZAI به Workers AI — 2026-12-26 (version 3.63)
+
+- پس از ثبت PR #774، اولویت بعدی طبق §7 و §16.6 و Issue #757 بررسی شد؛ این مرحله فقط inventory خواندنی است و هنوز هیچ Provider، Secret، binding یا تنظیم Worker تغییر نکرده است.
+- فایل canonical wrangler.jsonc روی Integration در هر دو vars و previews.vars مقدار AI_PROVIDER: "zai" و ZAI_MODEL: "glm-4.6-flash" دارد. این تعارض با معماری مصوب Workers AI را تأیید می‌کند.
+- package.json هنوز وابستگی z-ai-web-dev-sdk را دارد.
+- src/lib/ai-provider-router.ts در حال حاضر SDK را import می‌کند، default provider را zai می‌گذارد، ZAI_API_KEY/ZAI_BASE_URL/ZAI_MODEL را می‌خواند و تابع getZAISDK() را برای عملیات غیرچتی ارائه می‌دهد. بنابراین حذف package یا env قبل از انتقال کامل مصرف‌کننده‌ها باعث regression می‌شود و ممنوع است.
+- سرویس‌های src/lib/ai-search.ts، src/lib/ai-listing-builder.ts، src/lib/moderation.ts و src/lib/ai-operational.ts در نسخهٔ فعلی Integration از getAIProvider() در router مرکزی استفاده می‌کنند؛ توضیحات بعضی headerها هنوز نام SDK قدیمی را ذکر می‌کنند و باید بعداً همراه قراردادها اصلاح شوند.
+- src/lib/ai-agents/index.ts برای عملیات image search و image generation از getZAISDK() استفاده می‌کند (از جمله جست‌وجوی لوگو و تولید تصویر دسته‌بندی). این مسیرها با Workers AI text adapter یکسان نیستند و باید جداگانه به retrieval/image-generation adapter مناسب منتقل یا تا تعیین Provider مجاز disable شوند؛ Llama و Moondream نباید به‌عنوان موتور image generation یا web search معرفی شوند.
+- scripts/audit-ai-gateway.mjs وجود دارد و الگوی import مستقیم SDK را بررسی می‌کند؛ پیش از حذف SDK باید coverage این audit و testهای router/consumers با inventory کامل تطبیق داده شود.
+- تصمیم اجرایی بعدی: اول قرارداد provider router و تمام call-siteها/قابلیت‌های غیرچتی inventory شوند؛ سپس یک Workers AI binding adapter مرکزی با timeout، cancellation، bounded retry، error mapping، budget/quota guard، RBAC/audit و حفظ draft پیاده‌سازی شود. بعد تست‌های فارسی listing/search/moderation و رفتار failure اجرا شوند. مسیر image understanding با Moondream و retrieval/image generation مستقل بماند. فقط پس از اثبات نبود consumer، ZAI SDK و vars حذف شوند.
+- هیچ ZAI credential خوانده/چاپ/حذف نشده، هیچ secret rotation یا تغییر Cloudflare انجام نشده و هیچ هزینه یا deploy ایجاد نشده است. Issue اجرایی مرجع: https://github.com/HEAVIXIR/z-ai-2/issues/757 .
+- هم‌زمان PR #774 برای اصلاح Prisma server_version باز است؛ CI run 51848994506 روی exact head 5f1c3b8efaf8ecfd2095a3eff759c5742aabd60e در آخرین بررسی هنوز در حال اجرا بود. دو job گزارش موفق داشتند، پنج job اصلی دیگر هنوز در حال اجرا و دو gate دستی SKIPPED بودند. بنابراین PR هنوز آمادهٔ merge اعلام نمی‌شود.
+
+**مرز عملیات بخش 16.76:** فقط فایل‌ها و تنظیمات Integration خوانده شدند و وضعیت CI PR #774 بررسی شد. هیچ AI runtime config، dependency، secret، Cloudflare resource، دیتابیس، Preview، Production، Main یا Worker deployment تغییر نکرد.
+
+
+### 16.77 — تکمیل CI و Merge اصلاح Restore به Integration — 2026-12-26 (version 3.64)
+
+- پس از پایان Workflow run شمارهٔ 51848994506 روی exact PR head برابر 5f1c3b8efaf8ecfd2095a3eff759c5742aabd60e، وضعیت نهایی jobها مستقلاً از GitHub خوانده شد: tls-proof، Workerd runtime smoke، docker-build-proof، verify، audit-transaction، phase-tests و Cloudflare compatibility همگی COMPLETED/SUCCESS شدند. دو job مربوط به Preview read-only paired migration diagnostics و Legacy archive inventory به‌صورت SKIPPED باقی ماندند؛ این دو gate را PASS تلقی نمی‌کنیم و اجرای آن‌ها در این PR برای تغییر تک‌فایلی Restore ضروری نبود.
+- وضعیت PR #774 قبل از merge: OPEN، APPROVED، mergeable=true، یک فایل، 3 additions و 3 deletions. Review ثبت‌شده APPROVED بود.
+- با CI موفق و approval موجود، PR #774 با روش squash و expected head SHA ثابت 5f1c3b8efaf8ecfd2095a3eff759c5742aabd60e ادغام شد. GitHub پاسخ merged=true داد؛ merge commit برابر 21cecbfa0efd668eef8fc60e36be5844b689cfdc است. وضعیت PR پس از بررسی مستقل: CLOSED و MERGED.
+- دامنهٔ تغییر ادغام‌شده فقط scripts/backup/restore-app-preview-offline.ts است: نوع خروجی SHOW server_version و خواندن guard و attestation اکنون از کلید server_version استفاده می‌کنند. هیچ schema، migration، dependency، secret یا تنظیم Worker تغییر نکرد.
+- این merge فقط به شاخهٔ integration/preview-readiness-workerd-2026-11-15 انجام شد. هیچ merge یا cherry-pick به main، هیچ Preview/Production/Store deployment و هیچ DB operation انجام نشد.
+- توجه: دو job دستی SKIPPED در run یادشده همچنان به‌عنوان gateهای انجام‌نشده ثبت می‌شوند؛ این PR صرفاً با required checks موفق و review approval ادغام شد. اجرای post-merge workflow روی merge commit در زمان ثبت این بخش هنوز در فهرست workflow runs ظاهر نشده بود و باید در ادامه بررسی شود.
+- گام بعدی طبق §16.76 و Issue #757: ادامهٔ مهاجرت AI Provider از ZAI به Workers AI با adapter مرکزی، تست تمام consumerها و نگه‌داشتن مسیر image/retrieval به‌صورت مجزا. هیچ حذف SDK یا تغییر secret/config تا زمان اثبات جایگزینی تمام consumerها مجاز نیست.
+
+
+### 16.78 — ممیزی و همسازی Integration با Main؛ بررسی PRهای #340 و #763 — 2026-12-26 (version 3.65)
+
+- نقطهٔ شروع ممیزی زنده: شاخهٔ Main روی `f5cf6ecb70913f3216429a6801179e72d7e43314` و شاخهٔ Canonical Integration پیش از ثبت این بخش روی `cacf5b2361369333ebeb5e34eb2d000ac946cb5c` قرار داشت. Compare API وضعیت `diverged`، تعداد `ahead_by=2579` و `behind_by=5` و Merge Base برابر `6defbf3beaadce2fce89148a3c97b31dbe554c0a` را گزارش کرد.
+- پنج commit موجود در Main و بعد از Merge Base استخراج شدند:
+  1. `374d96982a60ba11c2a234c9adf9170c3df44de5` — ثبت workflowهای App Preview backup و Migration Gate v2 (PR #769).
+  2. `0f45c4bbb2e3e051179beca35b2a7edb459ad45a` — ثبت guarded Integration Preview workflow روی default branch.
+  3. `7ef9cb4c5ec8e11a0a2a266c85c1da425aa78608` — merge PR #771 برای Integration Preview dispatch.
+  4. `e6b4cdc1e9db67e9cf8c75b2b8a854acd0e2cae4` — افزودن read-only App Preview backup download workflow.
+  5. `f5cf6ecb70913f3216429a6801179e72d7e43314` — merge PR #772 برای همان backup download workflow.
+- Compare دقیق Merge Base تا Main فقط چهار فایل workflow را نشان داد؛ هر چهار فایل از قبل در Integration وجود دارند. مقایسهٔ محتوایی نشان داد نسخه‌های Integration با نسخه‌های Main یکسان نیستند و شامل اصلاحات/گسترش‌های مستقل‌اند: `.github/workflows/app-preview-backup-download.yml` در Integration یک خط اضافه برای محیط read-back محافظت‌شده دارد؛ `app-preview-backup.yml` در Integration 462 خط در برابر 388 خط Main دارد و ورودی/کنترل‌های محافظتی آن متفاوت است؛ `app-preview-migration-gate-v2.yml` هر دو 229 خط‌اند و تفاوت concurrency group دارند؛ `heavix-integration-preview.yml` در Integration 538 خط در برابر 535 خط Main دارد و pathهای اضافی برای Wrangler و backup code را پوشش می‌دهد.
+- نتیجهٔ مرحلهٔ 1 و 3: هیچ فایل یا قابلیت مفقودی از این پنج commit در Integration شناسایی نشد؛ نسخه‌های Integration به‌عنوان نسخه‌های مستقل و پیشرفته‌تر موجودند. بنابراین cherry-pick یا overwrite از Main انجام نشد. همسازی محتوایی این پنج commit **تأیید شد**، اما همسازی ancestry هنوز انجام نشده و Compare همچنان `behind_by=5` را نشان می‌دهد. ادغام گرافی Main به Integration بدون حل آگاهانهٔ add/add و اختلاف نسخه‌های چهار workflow مجاز نیست.
+- PR #340 همچنان OPEN و DRAFT، `mergeable=false` است؛ 1,263 فایل و +167,472/-16,982 خط گزارش شده‌اند. تاریخچهٔ Review شامل یک `CHANGES_REQUESTED` مورخ 2026-12-19 و چند Review از نوع COMMENTED/DISMISSED است؛ هیچ APPROVED معتبر و مستقل برای Head جاری در شواهد بررسی‌شده وجود ندارد. Reviewهای تاریخی علاوه بر وسعت غیرعادی PR، Preview acceptance هم‌شاخه/هم‌SHA، گیت‌های archive/backup/restore و ریسک تغییرات payment/Store/auth/database را از موانع ادغام دانسته‌اند. PR #340 برای Merge به Main **HOLD** باقی می‌ماند.
+- PR #763 همچنان OPEN، مقصد Main، و `mergeable=true` است؛ Head branch برابر `ops/expose-app-preview-migration-gate-v2-2026-12-22` و Head SHA برابر `368399720eeed67a5a2112afd63cd750e7b0af3c` است. CI run شمارهٔ `51275158740` روی همین SHA با نتیجهٔ SUCCESS ثبت شده و آخرین Review ثبت‌شده APPROVED در 2026-12-25 است؛ با این حال binding دقیق Review به Head جاری در این بررسی مستقلاً اثبات نشد. PR شامل شش فایل و +5,272/-20 خط است.
+- مانع محتوایی PR #763: فایل OPS-001 داخل PR هنوز نسخهٔ 3.46 و 4,264 خط است، درحالی‌که Canonical Integration پیش از این ثبت 3.64 و 4,624 خط داشت. سه workflow موجود در PR نیز نسخه‌های قدیمی‌تر از Integration هستند: App Preview backup (387 خط در PR در برابر 462 خط Integration)، Migration Gate v2 (228 در برابر 229)، و canonical preview deploy (نسخهٔ PR هنوز باید با Integration تطبیق داده شود). بنابراین PR #763 با وجود CI موفق و آخرین Review APPROVED، هنوز از نظر محتوا برای ادغام به Main آماده نیست و باید با نسخه‌های canonical هم‌تراز و سپس CI و Review جدید اخذ شود.
+- روی Head جاری Integration پیش از این ثبت، CI run `51850155473` و OpenNext runtime proof `51850155409` هر دو COMPLETED/SUCCESS بودند. CI شامل هفت job اصلی SUCCESS بود؛ دو job دستی `Preview read-only paired migration diagnostics` و `Legacy archive inventory (read-only)` همچنان SKIPPED هستند و PASS محسوب نمی‌شوند. دو run قدیمی‌تر پس از merge PR #774 با شناسه‌های `51850130181` و `51850130150` لغو شده بودند؛ runهای جدیدتر موفق روی Head جاری جایگزین شواهد آن‌ها هستند.
+- هیچ تغییری روی Main، Production، Preview، Cloudflare Worker، دیتابیس، migration، seed، secret یا deployment انجام نشد. هیچ PR ادغام یا force-push نشد. تنها اقدام نوشتنی این بخش، به‌روزرسانی همین سند Canonical روی Integration است.
+- گام بعدی: PR #763 باید در شاخهٔ خودش با نسخهٔ فعلی canonical workflows و OPS-001 هم‌تراز شود؛ سپس CI و Review تازه لازم است. PR #340 تا زمان ارائهٔ Preview acceptance دقیق روی SHA جاری، تکمیل archive/restore gates و review مستقل جامع همچنان Draft/HOLD می‌ماند. همسازی ancestry Main/Integration باید در یک PR مستقل و پس از حل تعارض‌های چهار workflow انجام شود؛ Main و Production دست‌نخورده باقی می‌مانند.
+
+**مرز عملیات بخش 16.78:** پنج commit عقب‌ماندهٔ Main و چهار فایل متناظر آن با Integration مقایسه شدند؛ نسخه‌های Integration موجود و متفاوت/گسترش‌یافته‌اند، بنابراین هیچ cherry-pick یا overwrite انجام نشد. PR #340 و #763، Reviewها و workflow runs بررسی شدند. فقط سند OPS-001 در شاخهٔ Integration به‌روزرسانی شد؛ هیچ تغییر محیطی یا انتشار انجام نشد.
