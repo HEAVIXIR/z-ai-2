@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.65
+- نسخه: 3.66
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-26)
-- آخرین بازنگری اجرایی: 2026-12-26 (ممیزی همسازی Integration با Main و وضعیت PRهای #340 و #763 در بخش 16.78)
+- آخرین بازنگری اجرایی: 2026-12-26 (هم‌ترازی محتوایی PR #763 با Integration و ثبت وضعیت CI آن در بخش 16.79)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4642,3 +4642,16 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - گام بعدی: PR #763 باید در شاخهٔ خودش با نسخهٔ فعلی canonical workflows و OPS-001 هم‌تراز شود؛ سپس CI و Review تازه لازم است. PR #340 تا زمان ارائهٔ Preview acceptance دقیق روی SHA جاری، تکمیل archive/restore gates و review مستقل جامع همچنان Draft/HOLD می‌ماند. همسازی ancestry Main/Integration باید در یک PR مستقل و پس از حل تعارض‌های چهار workflow انجام شود؛ Main و Production دست‌نخورده باقی می‌مانند.
 
 **مرز عملیات بخش 16.78:** پنج commit عقب‌ماندهٔ Main و چهار فایل متناظر آن با Integration مقایسه شدند؛ نسخه‌های Integration موجود و متفاوت/گسترش‌یافته‌اند، بنابراین هیچ cherry-pick یا overwrite انجام نشد. PR #340 و #763، Reviewها و workflow runs بررسی شدند. فقط سند OPS-001 در شاخهٔ Integration به‌روزرسانی شد؛ هیچ تغییر محیطی یا انتشار انجام نشد.
+
+
+### 16.79 — هم‌ترازی PR #763 با Canonical Integration و وضعیت CI — 2026-12-26 (version 3.66)
+
+- پس از ممیزی §16.78، شاخهٔ PR #763 با شاخهٔ Canonical Integration فایل‌به‌فایل مقایسه شد. دو فایل `.github/workflows/app-preview-backup.yml` و `.github/workflows/app-preview-migration-gate-v2.yml` قدیمی بودند؛ هر دو با نسخهٔ دقیق Integration جایگزین شدند. فایل OPS-001 نیز از نسخهٔ 3.46 به نسخهٔ canonical منتقل شد.
+- سه فایل دیگر از قبل byte-identical بودند و بدون بازنویسی باقی ماندند: `.github/workflows/heavix-canonical-preview-deploy.yml`، `scripts/ops/run-app-preview-migration-gate.sh` و `tests/contract/app-preview-migration-gate-v2-workflow.test.ts`.
+- سپس شش فایل PR #763 مجدداً از هر دو شاخه fetch و byte-for-byte مقایسه شدند؛ هر شش مورد یکسان‌اند. Blobهای نهایی مشترک شامل backup workflow `1a97b282206cafdddd8ae475441312bb1b95282f`، migration gate `23eca01d1bcacb6993304bb7d7b6d5c29e643241`، deploy workflow `aad98895a7b9f3ad6038486080bab62dc7fe480d`، runner `841dc046724908766a1de51b36c9973bce5bc26b`، contract test `7c5e6a6783985e87480179716c539f3ac3f51577` و OPS-001 `075d6bb2257edda52407137ae628257853e5a4ed` است.
+- سه commit هم‌ترازی روی branch PR #763 ایجاد شد؛ آخرین Head SHA برابر `26fd2a042860d5978a3120639c31b6ee0b8feade` است. متن PR نیز با توضیح نسخهٔ 3.65 و الزام Review/CI تازه به‌روزرسانی شد. PR همچنان OPEN و NOT MERGED است.
+- بلافاصله پس از هم‌ترازی، GitHub برای همین Head هیچ workflow run، check-run یا status ثبت نکرد: commit status برابر PENDING با `total_count=0` و check-runs برابر صفر است. PR در بررسی مجدد هنوز `mergeable=false` گزارش شد. بنابراین CI موفق قبلی `51275158740` روی Head قدیمی `368399720eeed67a5a2112afd63cd750e7b0af3c` به Head جدید قابل تعمیم نیست؛ approval قبلی نیز پس از تغییر Head stale تلقی می‌شود. هیچ merge انجام نشود تا CI و Review جدید روی Head نهایی ثبت شوند.
+- آخرین CI روی Integration پیش از commit مستندسازی §16.78، روی Head `cacf5b2361369333ebeb5e34eb2d000ac946cb5c` اجرا شده بود: run `51850155473` با هفت job اصلی SUCCESS و دو job دستی SKIPPED؛ OpenNext run `51850155409` نیز SUCCESS. commit مستندسازی پس از آن باید به‌عنوان تغییر docs-only جداگانه شناخته شود؛ CI موفق والد، check موفق روی commit جدید را ثابت نمی‌کند.
+- هیچ تغییری روی Main، Production، Preview، Worker، دیتابیس، migration، seed، secret یا deployment انجام نشد. PR #763 صرفاً از نظر محتوا با Integration هم‌تراز شد و برای CI/Review تازه باز ماند.
+
+**مرز عملیات بخش 16.79:** فقط دو workflow و سند OPS-001 روی branch PR #763 به‌روزرسانی شدند؛ سه فایل دیگر از قبل برابر بودند. شش فایل در پایان byte-identical تأیید شدند. هیچ PR ادغام نشد و هیچ محیط یا دیتابیسی تغییر نکرد.
