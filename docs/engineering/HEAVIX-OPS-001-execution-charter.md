@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.61
+- نسخه: 3.65
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-26)
-- آخرین بازنگری اجرایی: 2026-12-26 (تکمیل Restore آفلاین App Preview و ثبت Attestation امضاشده در بخش 16.74)
+- آخرین بازنگری اجرایی: 2026-12-26 (ممیزی همسازی Integration با Main و وضعیت PRهای #340 و #763 در بخش 16.78)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4621,3 +4621,24 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - این merge فقط به شاخهٔ integration/preview-readiness-workerd-2026-11-15 انجام شد. هیچ merge یا cherry-pick به main، هیچ Preview/Production/Store deployment و هیچ DB operation انجام نشد.
 - توجه: دو job دستی SKIPPED در run یادشده همچنان به‌عنوان gateهای انجام‌نشده ثبت می‌شوند؛ این PR صرفاً با required checks موفق و review approval ادغام شد. اجرای post-merge workflow روی merge commit در زمان ثبت این بخش هنوز در فهرست workflow runs ظاهر نشده بود و باید در ادامه بررسی شود.
 - گام بعدی طبق §16.76 و Issue #757: ادامهٔ مهاجرت AI Provider از ZAI به Workers AI با adapter مرکزی، تست تمام consumerها و نگه‌داشتن مسیر image/retrieval به‌صورت مجزا. هیچ حذف SDK یا تغییر secret/config تا زمان اثبات جایگزینی تمام consumerها مجاز نیست.
+
+
+### 16.78 — ممیزی و همسازی Integration با Main؛ بررسی PRهای #340 و #763 — 2026-12-26 (version 3.65)
+
+- نقطهٔ شروع ممیزی زنده: شاخهٔ Main روی `f5cf6ecb70913f3216429a6801179e72d7e43314` و شاخهٔ Canonical Integration پیش از ثبت این بخش روی `cacf5b2361369333ebeb5e34eb2d000ac946cb5c` قرار داشت. Compare API وضعیت `diverged`، تعداد `ahead_by=2579` و `behind_by=5` و Merge Base برابر `6defbf3beaadce2fce89148a3c97b31dbe554c0a` را گزارش کرد.
+- پنج commit موجود در Main و بعد از Merge Base استخراج شدند:
+  1. `374d96982a60ba11c2a234c9adf9170c3df44de5` — ثبت workflowهای App Preview backup و Migration Gate v2 (PR #769).
+  2. `0f45c4bbb2e3e051179beca35b2a7edb459ad45a` — ثبت guarded Integration Preview workflow روی default branch.
+  3. `7ef9cb4c5ec8e11a0a2a266c85c1da425aa78608` — merge PR #771 برای Integration Preview dispatch.
+  4. `e6b4cdc1e9db67e9cf8c75b2b8a854acd0e2cae4` — افزودن read-only App Preview backup download workflow.
+  5. `f5cf6ecb70913f3216429a6801179e72d7e43314` — merge PR #772 برای همان backup download workflow.
+- Compare دقیق Merge Base تا Main فقط چهار فایل workflow را نشان داد؛ هر چهار فایل از قبل در Integration وجود دارند. مقایسهٔ محتوایی نشان داد نسخه‌های Integration با نسخه‌های Main یکسان نیستند و شامل اصلاحات/گسترش‌های مستقل‌اند: `.github/workflows/app-preview-backup-download.yml` در Integration یک خط اضافه برای محیط read-back محافظت‌شده دارد؛ `app-preview-backup.yml` در Integration 462 خط در برابر 388 خط Main دارد و ورودی/کنترل‌های محافظتی آن متفاوت است؛ `app-preview-migration-gate-v2.yml` هر دو 229 خط‌اند و تفاوت concurrency group دارند؛ `heavix-integration-preview.yml` در Integration 538 خط در برابر 535 خط Main دارد و pathهای اضافی برای Wrangler و backup code را پوشش می‌دهد.
+- نتیجهٔ مرحلهٔ 1 و 3: هیچ فایل یا قابلیت مفقودی از این پنج commit در Integration شناسایی نشد؛ نسخه‌های Integration به‌عنوان نسخه‌های مستقل و پیشرفته‌تر موجودند. بنابراین cherry-pick یا overwrite از Main انجام نشد. همسازی محتوایی این پنج commit **تأیید شد**، اما همسازی ancestry هنوز انجام نشده و Compare همچنان `behind_by=5` را نشان می‌دهد. ادغام گرافی Main به Integration بدون حل آگاهانهٔ add/add و اختلاف نسخه‌های چهار workflow مجاز نیست.
+- PR #340 همچنان OPEN و DRAFT، `mergeable=false` است؛ 1,263 فایل و +167,472/-16,982 خط گزارش شده‌اند. تاریخچهٔ Review شامل یک `CHANGES_REQUESTED` مورخ 2026-12-19 و چند Review از نوع COMMENTED/DISMISSED است؛ هیچ APPROVED معتبر و مستقل برای Head جاری در شواهد بررسی‌شده وجود ندارد. Reviewهای تاریخی علاوه بر وسعت غیرعادی PR، Preview acceptance هم‌شاخه/هم‌SHA، گیت‌های archive/backup/restore و ریسک تغییرات payment/Store/auth/database را از موانع ادغام دانسته‌اند. PR #340 برای Merge به Main **HOLD** باقی می‌ماند.
+- PR #763 همچنان OPEN، مقصد Main، و `mergeable=true` است؛ Head branch برابر `ops/expose-app-preview-migration-gate-v2-2026-12-22` و Head SHA برابر `368399720eeed67a5a2112afd63cd750e7b0af3c` است. CI run شمارهٔ `51275158740` روی همین SHA با نتیجهٔ SUCCESS ثبت شده و آخرین Review ثبت‌شده APPROVED در 2026-12-25 است؛ با این حال binding دقیق Review به Head جاری در این بررسی مستقلاً اثبات نشد. PR شامل شش فایل و +5,272/-20 خط است.
+- مانع محتوایی PR #763: فایل OPS-001 داخل PR هنوز نسخهٔ 3.46 و 4,264 خط است، درحالی‌که Canonical Integration پیش از این ثبت 3.64 و 4,624 خط داشت. سه workflow موجود در PR نیز نسخه‌های قدیمی‌تر از Integration هستند: App Preview backup (387 خط در PR در برابر 462 خط Integration)، Migration Gate v2 (228 در برابر 229)، و canonical preview deploy (نسخهٔ PR هنوز باید با Integration تطبیق داده شود). بنابراین PR #763 با وجود CI موفق و آخرین Review APPROVED، هنوز از نظر محتوا برای ادغام به Main آماده نیست و باید با نسخه‌های canonical هم‌تراز و سپس CI و Review جدید اخذ شود.
+- روی Head جاری Integration پیش از این ثبت، CI run `51850155473` و OpenNext runtime proof `51850155409` هر دو COMPLETED/SUCCESS بودند. CI شامل هفت job اصلی SUCCESS بود؛ دو job دستی `Preview read-only paired migration diagnostics` و `Legacy archive inventory (read-only)` همچنان SKIPPED هستند و PASS محسوب نمی‌شوند. دو run قدیمی‌تر پس از merge PR #774 با شناسه‌های `51850130181` و `51850130150` لغو شده بودند؛ runهای جدیدتر موفق روی Head جاری جایگزین شواهد آن‌ها هستند.
+- هیچ تغییری روی Main، Production، Preview، Cloudflare Worker، دیتابیس، migration، seed، secret یا deployment انجام نشد. هیچ PR ادغام یا force-push نشد. تنها اقدام نوشتنی این بخش، به‌روزرسانی همین سند Canonical روی Integration است.
+- گام بعدی: PR #763 باید در شاخهٔ خودش با نسخهٔ فعلی canonical workflows و OPS-001 هم‌تراز شود؛ سپس CI و Review تازه لازم است. PR #340 تا زمان ارائهٔ Preview acceptance دقیق روی SHA جاری، تکمیل archive/restore gates و review مستقل جامع همچنان Draft/HOLD می‌ماند. همسازی ancestry Main/Integration باید در یک PR مستقل و پس از حل تعارض‌های چهار workflow انجام شود؛ Main و Production دست‌نخورده باقی می‌مانند.
+
+**مرز عملیات بخش 16.78:** پنج commit عقب‌ماندهٔ Main و چهار فایل متناظر آن با Integration مقایسه شدند؛ نسخه‌های Integration موجود و متفاوت/گسترش‌یافته‌اند، بنابراین هیچ cherry-pick یا overwrite انجام نشد. PR #340 و #763، Reviewها و workflow runs بررسی شدند. فقط سند OPS-001 در شاخهٔ Integration به‌روزرسانی شد؛ هیچ تغییر محیطی یا انتشار انجام نشد.
