@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.71
+- نسخه: 3.72
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-26)
-- آخرین بازنگری اجرایی: 2026-12-26 (ثبت نتیجهٔ نهایی CI/OpenNext/آرشیو میراثی روی Integration SHA نهایی، وضعیت گیت‌های عملیاتی و HOLD باقی‌ماندهٔ PR #340 در بخش 16.84)
+- آخرین بازنگری اجرایی: 2026-12-26 (ثبت CI و Review مستقل exact-head برای PR #340، تعیین تکلیف PRهای #763 و #768، و تفکیک وضعیت Restore تکمیل‌شده از پیش‌نیاز migration روی SHA جدید در بخش 16.85)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4725,3 +4725,47 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - مرز عملیات این بخش: فقط GitHub workflowها، Jobها، PR، Reviewها، threadها، compare و سند Canonical خوانده شدند/ثبت شدند. هیچ Preview یا Production deployment، DB connection/write، migration، seed، B2 upload عملیاتی، تغییر Secret، Cloudflare setting، Main ref یا resource mutation انجام نشد.
 
 **مرز عملیات بخش 16.84:** CI/OpenNext/Legacy inventory به‌صورت موفق و exact-commit ثبت شدند؛ static B2 checks موفق ولی دو Job عملیاتی SKIPPED باقی ماندند. Main ancestor Integration است، اما گیت‌های Preview، migration، backup/restore و independent review هنوز بازند؛ PR #340 ادغام نشد.
+
+### 16.85 — تأیید exact-head PR #340، بستن PRهای جانبی و اصلاح مرز Backup/Restore — 2026-12-26 (version 3.72)
+
+#### 16.85.1 — وضعیت قطعی شاخه‌ها و PR #340
+- PR #340 همچنان مسیر واحد Integration → Main است: OPEN / DRAFT / NOT MERGED؛ Base=main با SHA `8b98d5c014288304134fb600ff2e43383dfeca16` و Head=`integration/preview-readiness-workerd-2026-11-15` با SHA دقیق `dfd6be70fd616b1fa1cb144283149359cd667ba6`.
+- GitHub PR metadata مقدار `mergeable=true` را گزارش می‌کند؛ این فقط قابلیت فنی merge است. PR دارای 1,259 فایل تغییرکرده (+161,167 / -16,966) است و به‌دلیل دامنهٔ وسیع، پذیرش Preview و release gateها همچنان الزامی‌اند.
+- Compare زندهٔ Main → Integration: `ahead_by=2588`، `behind_by=0`، `status=ahead` و merge-base دقیقاً Main HEAD=`8b98d5c014288304134fb600ff2e43383dfeca16`. اتصال ancestry برقرار است؛ هیچ commit عقب‌افتادهٔ Main وجود ندارد.
+- Review مستقل PR #340 اکنون روی همین Head دقیق ثبت شده است: **APPROVED** توسط `dellk00k` در `2026-12-26T11:52:13Z`. این Review به SHA فوق متصل است؛ هر تغییر بعدی Head نیازمند بازاعتبارسنجی CI و Review است.
+- دو inline review thread قدیمی در `.github/workflows/app-preview-product-model-attributes-migration.yml` هر دو `RESOLVED` و `OUTDATED` هستند. بنابراین وضعیت قبلی «دو thread باز» دیگر معتبر نیست و نباید تکرار شود.
+- CI دقیق PR Head با Run `51942067706` برابر COMPLETED / SUCCESS است: هفت Job اجرایی `verify`، `phase-tests`، `audit-transaction`، `docker-build-proof`، `Cloudflare compatibility (report-only)`، `tls-proof` و `Workerd runtime smoke (no database)` موفق شدند. دو Job `Preview read-only paired migration diagnostics` و `Legacy archive inventory (read-only)` در همین Run SKIPPED هستند و PASS محسوب نمی‌شوند.
+- OpenNext real-route smoke روی همان PR Head با Run `51942068059` برابر COMPLETED / SUCCESS است؛ این اثبات Runtime بدون DB credentials است و جایگزین Preview deployment و browser acceptance نیست.
+- Legacy archive provenance inventory با Run `51942068060` برابر COMPLETED / SUCCESS است؛ inventory مسیر/hash روی آرشیو انجام شد، بدون اجرای محتوای آرشیو.
+- B2 Archive workflow با Run `51942067702`: Job بررسی YAML/Bash و تست‌های ایستای رمزنگاری/تمامیت موفق؛ دو Job عملیاتی `Require Preview identity, archive readiness, and encryption implementation` و `Verify and archive databases and Git history` به‌علت guard محافظ fail-closed برابر SKIPPED هستند. این workflow مستقل از Backup اختصاصی App Preview در Run `51778221055` است و نباید این دو را با هم اشتباه گرفت.
+- نتیجهٔ CI/Review روی exact Head: **PASS برای CI اصلی و Review مستقل**؛ Preview acceptance، diagnostics زندهٔ App/Store، و release gateهای عملیاتی هنوز جداگانه بازند.
+
+#### 16.85.2 — تعیین تکلیف قطعی PRهای جانبی
+- PR #775 با Merge Commit=`8b98d5c014288304134fb600ff2e43383dfeca16` در Main ادغام شده است. این PR جانشین تمیز و مستقیم PR #763 بود و فایل‌های protected App Preview backup / migration gate را به Main منتقل کرده است.
+- PR #763 پس از ثبت کامنت توضیحی در GitHub، در `2026-12-26T11:56:28Z` با وضعیت **CLOSED / NOT MERGED / SUPERSEDED BY #775** بسته شد. هیچ commit آن جداگانه ادغام نمی‌شود.
+- محتوای مستنداتی PR #768 شامل checkpointهای 16.62 و 16.63 (نسخهٔ 3.52) از قبل در سند Canonical Integration موجود است؛ این محتوا در نسخهٔ جاری 3.71 و بخش‌های بعدی تا 16.84 حفظ و به‌روزرسانی شده بود. PR #768 با کامنت توضیحی در `2026-12-26T11:56:31Z` با وضعیت **CLOSED / NOT MERGED / SUPERSEDED BY CANONICAL OPS-001 v3.71+** بسته شد. هیچ محتوای یکتای تأییدنشده از شاخهٔ قدیمی روی Canonical overwrite نشد.
+- پس از این دو اقدام، تنها PR بازِ موردنظر برای همسان‌سازی Main، PR #340 است؛ PR #763 و #768 نباید بازگشایی یا ادغام شوند مگر با تصمیم معماری/مستندسازی تازه و دلیل مشخص.
+
+#### 16.85.3 — اصلاح صریح وضعیت Backup و Restore
+- Backup رمز‌شدهٔ App Preview، B2 ciphertext read-back و صحت‌سنجی Manifest/Provenance در Run `51778221055` روی Source SHA=`91d83e7dce0f67c1b753c2165cd7e39e27286ff1` انجام شده است؛ Restore آفلاین روی PostgreSQL `17.10` disposable با نام `heavix_restore_51778221055`، اعتبارسنجی داده/روابط/شاخص‌ها/sequenceها/ledger و امضای محلی Minisign در §16.74 با `RESTORE_EXIT=0` تکمیل شده است.
+- بنابراین **Backup/B2 read-back و Offline Restore تاریخی COMPLETE هستند**؛ تکرار آن‌ها به‌عنوان کار عمومی باقی‌مانده ممنوع است. این نتیجه نباید در گزارش‌های بعدی به‌صورت «Restore هنوز انجام نشده» یا «Backup قبلی بی‌اعتبار است» بازگو شود.
+- یک شرط محدود و مستقل باقی می‌ماند: اگر بعداً قرار باشد Migration Gate روی Source SHA جدید اجرا شود، Workflow تک‌Migration v2 به‌طور مشخص Backup تازهٔ متصل به همان SHA (حداکثر 6 ساعت)، B2 read-back و Restore Attestation امضاشده/قابل‌دریافت از B2 را به‌عنوان precondition همان عملیات Migration مطالبه می‌کند. این شرط فقط برای اجرای Migration Gate روی SHA جدید است؛ **پیش‌نیاز عمومی Preview deploy یا browser test نیست**.
+- Attestation Restore تاریخی به‌صورت محلی امضا شده و در §16.74 ثبت شده؛ همان بخش می‌گوید فایل Attestation در B2 بارگذاری نشده است. بنابراین برای اجرای Migration Gate جدید، وجود attestation در B2 باید جداگانه احراز شود؛ اما این موضوع دلیل تکرار Restore آفلاین قبلی نیست.
+- هیچ Migration، `migrate resolve`، Seed، DDL/DML یا عملیات Store/Production در این checkpoint اجرا نشده و از آن مجوزی صادر نمی‌شود.
+
+#### 16.85.4 — Preview دقیق PR #340 و مرز اقدام بعدی
+- Workflow مرجع استقرار Preview، `.github/workflows/heavix-canonical-preview-deploy.yml` است و فقط با `workflow_dispatch` اجرا می‌شود. ورودی آن `pr_number=340` است؛ Workflow شاخهٔ canonical Integration، PR باز با base=main، Head دقیق PR/Integration، base SHA برابر Main و ancestry بدون commit عقب‌افتاده را دوباره بررسی می‌کند.
+- این Workflow به Environment محافظت‌شدهٔ `heavix-preview-deploy` نیاز دارد و وجود حداقل یک required reviewer را کنترل می‌کند. پس از تأیید Environment، ابتدا diagnostics جفت App/Store را با TLS و `default_transaction_read_only=on` اجرا می‌کند؛ سپس Worker Preview با نام `heavix-preview` را Build/Deploy می‌کند، Health هر دو DB را می‌سنجد و browser acceptance احرازشدهٔ Listing Wizard را اجرا می‌کند. هیچ Migration یا Seed در این Workflow تعریف نشده است.
+- تا لحظهٔ ثبت این بخش، Run موفقی از این Workflow روی SHA=`dfd6be70fd616b1fa1cb144283149359cd667ba6` وجود ندارد؛ بنابراین URL هدف `https://heavix-preview.heavixir.workers.dev` را نباید به‌عنوان Preview مستقرشده روی Head جاری معرفی کرد.
+- Workflow `heavix-integration-preview.yml` مسیر جایگزین مناسبی برای این درخواست نیست: علاوه بر Deploy، توکن تشخیصی موقت را به‌صورت Worker Secret تنظیم و سپس حذف می‌کند. این مسیر برای این checkpoint dispatch نشد و هیچ Secret تغییر نکرد.
+- Diagnostics read-only در CI اصلی PR #340 به‌صورت SKIPPED ثبت شده است. اختلاف شناخته‌شدهٔ App Preview schema/ledger و شش migration discrepancy همچنان باید در Run محافظت‌شدهٔ read-only به‌روز و روی مقصد دقیق بررسی شود؛ هیچ Ledger write یا migration برای عبور از آن مجاز نیست.
+- اقدام عملیاتی بعدی فقط این است: Workflow دستی `HEAVIX Canonical Preview Worker Deploy` با `pr_number=340` روی شاخهٔ canonical Integration dispatch شود؛ Reviewer مجاز، درخواست Environment `heavix-preview-deploy` را بررسی و در صورت تأیید approve کند. اگر diagnostics drift را گزارش کند، Workflow باید fail-closed متوقف شود و نتیجه به‌عنوان BLOCKED ثبت گردد؛ هیچ guard، Secret، Migration یا Seed برای سبزکردن ظاهری دور زده نشود.
+- لینک مستقیم Workflow برای اجرای دستی: https://github.com/HEAVIXIR/z-ai-2/actions/workflows/heavix-canonical-preview-deploy.yml
+
+#### 16.85.5 — تصمیم انتشار
+- PR #340 از نظر CI اصلی و Review مستقل exact-head آماده است، اما **هنوز برای Main merge-ready نیست**؛ چون Preview deploy و browser acceptance روی همان SHA اجرا نشده، paired Preview diagnostics تازه هنوز PASS نشده و اختلاف‌های App migration نیازمند disposition مستند هستند.
+- پس از پذیرش Preview و تکمیل disposition مهاجرت‌ها بدون عملیات نوشتنیِ بدون مجوز، Acceptance Checkpoint نهایی تهیه می‌شود؛ سپس PR #340 به‌عنوان تنها مسیر Integration → Main برای merge بررسی می‌شود.
+- پس از انتقال کد به Main، Preview مربوط به Main باید روی SHA نهایی Main جداگانه Build/Deploy و تست شود. این مرحله از Production deploy متمایز است.
+- هیچ Production deploy، migration/seed زنده، تغییر Secret، تغییر Cloudflare Workers Builds settings یا resource mutation در این checkpoint انجام نشده است.
+
+**مرز عملیات بخش 16.85:** PRهای #763 و #768 با دلیل و کامنت رسمی بسته شدند؛ PR #340، Reviewها، CI، workflowها و compare به‌صورت read-only بررسی شدند؛ سند Canonical به نسخهٔ 3.72 ارتقا یافت. هیچ Preview deploy/dispatch، Environment approval، DB write، Migration، Seed، Secret change، Main ref change یا Production operation انجام نشد.
