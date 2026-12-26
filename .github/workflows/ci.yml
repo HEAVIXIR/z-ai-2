@@ -735,13 +735,13 @@ jobs:
             mv Caddyfile.prod Caddyfile 2>/dev/null || true
           }
           trap cleanup EXIT
-          printf '%s\\n' 'DB_PASSWORD=test-password-not-real' 'HEAVIX_DOMAIN=test.heavix.example.com' > .env.production
+          printf '%s\n' 'DB_PASSWORD=test-password-not-real' 'HEAVIX_DOMAIN=test.heavix.example.com' > .env.production
           # Use test Caddyfile (no real TLS) for connectivity test.
           cp Caddyfile Caddyfile.prod
           cp Caddyfile.test Caddyfile
           # Override only Caddy's host HTTP port with a Docker-assigned loopback port.
           # This prevents collisions with ports already occupied by GitHub-hosted runners.
-          printf '%s\\n' 'services:' '  caddy:' '    ports: !override' '      - "127.0.0.1::80"' > .docker-compose.ci-ports.yml
+          printf '%s\n' 'services:' '  caddy:' '    ports: !override' '      - "127.0.0.1::80"' > .docker-compose.ci-ports.yml
           COMPOSE_FILES+=(-f .docker-compose.ci-ports.yml)
           docker compose version
           # Pull the disposable PostgreSQL services with bounded retry.
