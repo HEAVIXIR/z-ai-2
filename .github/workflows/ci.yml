@@ -571,11 +571,7 @@ jobs:
           cp Caddyfile.test Caddyfile
           # Publish only Caddy HTTP on a Docker-assigned loopback port. This avoids
           # collisions with runner services already bound to the standard 80/443 ports.
-          printf '%s\\n' \\
-            'services:' \\
-            '  caddy:' \\
-            '    ports: !override' \\
-            '      - "127.0.0.1::80"' > .docker-compose.ci-ports.yml
+          printf '%s\n' 'services:' '  caddy:' '    ports: !override' '      - "127.0.0.1::80"' > .docker-compose.ci-ports.yml
           COMPOSE_FILES+=(-f .docker-compose.ci-ports.yml)
           docker compose version
           docker compose --env-file .env.production "${COMPOSE_FILES[@]}" up -d
