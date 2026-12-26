@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.66
+- نسخه: 3.67
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-26)
-- آخرین بازنگری اجرایی: 2026-12-26 (هم‌ترازی محتوایی PR #763 با Integration و ثبت وضعیت CI آن در بخش 16.79)
+- آخرین بازنگری اجرایی: 2026-12-26 (ثبت اجرای CI روی Head جدید Integration و تثبیت وضعیت هم‌ترازی PR #763 در بخش 16.80)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4655,3 +4655,16 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - هیچ تغییری روی Main، Production، Preview، Worker، دیتابیس، migration، seed، secret یا deployment انجام نشد. PR #763 صرفاً از نظر محتوا با Integration هم‌تراز شد و برای CI/Review تازه باز ماند.
 
 **مرز عملیات بخش 16.79:** فقط دو workflow و سند OPS-001 روی branch PR #763 به‌روزرسانی شدند؛ سه فایل دیگر از قبل برابر بودند. شش فایل در پایان byte-identical تأیید شدند. هیچ PR ادغام نشد و هیچ محیط یا دیتابیسی تغییر نکرد.
+
+
+### 16.80 — وضعیت اجرایی پس از هم‌ترازی PR #763 و CI جاری — 2026-12-26 (version 3.67)
+
+- آخرین Canonical Integration Head پیش از این ثبت `1540a74e2927330fe17e9211909eab8d3be0f1ee` بود. پس از ثبت §16.78/§16.79، GitHub دو Workflow جدید را روی همین Head آغاز کرد: CI run `51920793978` و OpenNext runtime proof run `51920793976`.
+- در آخرین خواندن jobها، CI هنوز در حال اجرا بود: `tls-proof`، `Workerd runtime smoke (no database)`، `verify`، `phase-tests` و `Cloudflare compatibility (report-only)` در حال اجرا؛ `docker-build-proof` و `audit-transaction` در صف بودند. دو gate دستی Preview read-only paired diagnostics و Legacy archive inventory همچنان SKIPPED بودند. OpenNext real-route smoke نیز IN_PROGRESS بود. بنابراین هیچ‌یک از این دو run هنوز PASS نهایی تلقی نمی‌شوند.
+- در PR #763، پس از sync سه فایل و توضیحات PR، سند OPS-001 از نسخهٔ 3.65 به 3.66 همگام شد. Head مشاهده‌شده در آن لحظه `8c2ad6b3c702d7a8697c285cc733b91dbde606f1` بود؛ برای همین Head هیچ run/check/status وجود نداشت. PR همچنان OPEN، NOT MERGED و `mergeable=false` بود. با همگام‌سازی همین سند به نسخهٔ 3.67، Head PR دوباره تغییر می‌کند و لازم است SHA نهایی و CI آن مجدداً بررسی شود؛ هیچ Review قبلی پس از این تغییرات معتبر فرض نمی‌شود.
+- وضعیت محتوایی شش فایل PR #763 در پایان بررسی قبلی byte-identical با Integration نسخهٔ 3.65/3.66 تأیید شده بود؛ دو workflow و سند OPS-001 به‌روزرسانی شدند و سه فایل دیگر از قبل برابر بودند. نسخهٔ نهایی OPS-001 باید پس از این ثبت نیز در PR mirror شود تا سند دو شاخه دوباره برابر بماند.
+- PR #340 همچنان OPEN/DRAFT و غیرقابل‌ادغام است؛ 1,263 فایل و +167,472/-16,982 خط. پنج commit Main از نظر محتوای چهار workflow در Integration حاضرند، اما ancestry هنوز diverged و پنج commit عقب است. هیچ Merge، cherry-pick، rebase، force-push یا تغییر Main انجام نشده است.
+- اقدام بعدی صرفاً مشاهدهٔ پایان دو run جاری Integration و ثبت نتیجهٔ exact-head است؛ سپس اجرای/دریافت CI و Review جدید برای PR #763. PR #340 تا زمان تکمیل Preview acceptance و gateهای archive/restore و Review مستقل در HOLD باقی می‌ماند.
+- هیچ Main، Production، Preview، Worker، دیتابیس، migration، seed، secret یا deployment تغییر نکرد.
+
+**مرز عملیات بخش 16.80:** فقط وضعیت workflowها و PRها read-only بررسی شد و این ثبت سندی روی Integration انجام شد؛ هیچ تغییر محیطی یا انتشار صورت نگرفت.
