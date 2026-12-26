@@ -4957,3 +4957,58 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - پس از تثبیت disposition، فقط با workflow محافظت‌شده و read-only diagnostics روی exact SHA می‌توان gate را دوباره اجرا کرد؛ تا PASS شدن App و Store parity هیچ build/deploy canonical انجام نشود.
 
 **مرز عملیات بخش 16.92:** فقط وضعیت کار بعدی و کنترل‌های ایمنی در OPS-001 ثبت شد؛ هیچ Migration، دیتابیس، Worker، Secret، B2، Main یا Production تغییر نکرد.
+
+### 16.93 — ممیزی SQL شش Migration و Disposition Manifest اولیه — 2026-12-26 (version 3.80)
+
+#### 16.93.1 — مبنای ممیزی و Exact SHA
+- OPS-001 پیش از این عملیات به‌طور کامل از ابتدا تا انتها خوانده شد: 4960 خط، blob SHA برابر `8ddd057fdc8110e59236344d54c78642d0a437cb`.
+- PR #777 همچنان OPEN / UNMERGED است و head دقیق Integration هنگام ممیزی برابر `0e5cecda1bbb570a3d63a5178dcfba55d2f32d1d` بود. این SHA پس از Run تشخیصی #51996098656 قرار دارد؛ بنابراین نتیجهٔ Schema diagnostics آن Run فقط به‌عنوان شاهد ثبت‌شده برای همان snapshot تاریخی استفاده می‌شود، نه ادعای اجرای diagnostics روی SHA جدید.
+- هر شش فایل Migration و `prisma/schema.prisma` روی همین SHA خوانده شدند. Blobهای Migration به‌ترتیب: `2ddfe95e3d67a488e1ae827250ec02e814b97f33`، `4446c060e69a868b27e421217397eda8fe883f8b`، `14134d1aaca9446b676b1016e56caf592123700d`، `c5f1202c15f14be90bad0b5b2308797dc847c125`، `5a86f3cc45faf5b6a5906e1e93fd48a405cfaed9` و `46af319e52ff89bcda9b13cd1922adff9e02a0e2`. Blob مربوط به schema برابر `6208b1f08c2e985ff3df81f9b99a8b46aab6a9f3` است.
+- لاگ کامل Job مربوط به Run #51996098656 مجدداً بررسی شد. تمام شواهد دیتابیس در آن Run فقط‌خواندنی بودند؛ paired identity/TLS تأیید شده بود؛ Store parity برابر `No difference detected` بود و App parity به‌علت سه Migration آخر fail-closed متوقف شد.
+
+#### 16.93.2 — Disposition اولیهٔ Migrationهای 1 تا 3
+این سه مورد در App Preview فاقد ledger entry هستند، اما تمام postconditionهای ساختاری گزارش‌شده برای آن‌ها در snapshot تشخیصی حاضر بوده و Prisma diff نیز هیچ اختلافی برای این سه حوزه گزارش نکرده است. این وضعیت فقط «ساختار/دادهٔ مورد انتظار موجود، provenance اجرای تاریخی نامعلوم» را ثابت می‌کند؛ به‌تنهایی اثبات نمی‌کند که دقیقاً فایل Migration از مسیر رسمی اجرا شده است.
+
+1. `20261207130000_sell7_dynamic_attributes_listing_link` — **PHYSICAL_POSTCONDITIONS_MATCH / LEDGER_MISSING**:
+   - SQL دو ستون nullable شامل `SellIn7DaysApplication.attributeValues JSONB` و `listingId TEXT`، ایندکس `SellIn7DaysApplication_listingId_idx` و FK با رفتار `ON DELETE SET NULL ON UPDATE CASCADE` را اضافه می‌کند؛ هیچ DML یا backfill ندارد.
+   - Diagnostics وجود و نوع هر دو ستون، ایندکس و FK را تأیید کرد؛ Prisma schema نیز همین Json?/String? و relation/index را تعریف می‌کند و diff موردی برای این Migration گزارش نشد.
+   - Disposition: کاندیدای «ساختار کامل و فاقد اثر داده‌ای باقی‌مانده»؛ پیش از هر `migrate resolve --applied`، تعریف دقیق FK/index از catalog و checksum/provenance اجرایی موجود باید بررسی و Backup Gate تازه و مجوز جداگانه اخذ شود.
+
+2. `20261208190000_monthly_listing_quotas_and_featured_expiry` — **PHYSICAL_AND_DATA_POSTCONDITIONS_MATCH / LEDGER_MISSING**:
+   - SQL ستون `SubscriptionPlan.monthlyOrdinaryListings`، ستون‌های `Listing.featuredUntil` و `featuredSource`، جدول `ListingQuotaUsage` و دو index آن را ایجاد می‌کند؛ سپس مقادیر quota و featured credits پلن‌های BASIC/PRO/PREMIUM را به‌روزرسانی می‌کند.
+   - Diagnostics وجود ستون‌ها با نوع/nullability/default مورد انتظار، جدول و هر دو index را تأیید کرد. دادهٔ پلن‌ها دقیقاً BASIC=(2,0)، PRO=(2,4)، PREMIUM=(4,8) برای (monthlyOrdinaryListings, featuredCredits) بود.
+   - SQL این Migration به‌تنهایی FK برای `ListingQuotaUsage.listingId` ایجاد نمی‌کند و schema نیز عمداً نبود FK آبشاری را مستند می‌کند؛ بنابراین نبود چنین FK در این جدول اختلاف تلقی نمی‌شود.
+   - Disposition: postconditionهای ساختاری و مقادیر plan در snapshot موجودند؛ ledger مفقود است و provenance نامعلوم. قبل از resolve باید تعریف catalog جدول/indexها و مقادیر تمام planهای مشمول/خارج از دامنه با دقت بررسی شوند؛ اجرای دوبارهٔ SQL خام به‌دلیل CREATE/ALTER غیر-idempotent ممنوع است.
+
+3. `20261210120000_add_listing_quota_runtime_schema` — **PHYSICAL_AND_BACKFILL_POSTCONDITIONS_MATCH / LEDGER_MISSING**:
+   - SQL از `IF NOT EXISTS` برای ستون‌ها، جدول و indexها استفاده می‌کند؛ سپس featuredهای قدیمی را از `NONE` به `ADMIN` تبدیل و برای آگهی‌های عادی ماه جاری، usage row فاقد قبلی را درج می‌کند.
+   - Diagnostics وجود تمام objectهای مشترک با Migration قبلی را تأیید کرد؛ 9 ردیف در `ListingQuotaUsage`، چهار ردیف با quotaType برابر FEATURED، صفر ردیف بدون listing link، صفر آگهی عادی ماه جاریِ فاقد usage، صفر listingId تکراری در usage و 8 ردیف featured با source=ADMIN و صفر featured با source=NONE گزارش شد.
+   - Disposition: شواهد پس‌شرط backfill با نتیجهٔ مورد انتظار سازگار است و DML ظاهراً به postcondition نهایی رسیده؛ اما ledger و provenance اجرای تاریخی همچنان نامعلوم است. پیش از resolve باید دامنهٔ زمانی UTC، فهرست دقیق رکوردهای affected و semantics جلوگیری از duplicate در شرایط concurrency بازبینی شود. اجرای مجدد صرفاً به‌دلیل وجود `IF NOT EXISTS` بی‌خطر فرض نشود؛ بخش DML باید جداگانه ارزیابی شود.
+
+#### 16.93.3 — Disposition اولیهٔ Migrationهای 4 تا 6
+این سه مورد در Run #51996098656 واقعاً Pending بودند و objectهای اصلی‌شان غایب بود؛ هیچ شاهدی برای `migrate resolve` یا اجرای قبلی آن‌ها وجود ندارد.
+
+4. `20261210193000_sell7_b2_upload_grants` — **REAL_PENDING_SCHEMA_DRIFT**:
+   - `SellIn7DaysApplication.mediaAssetIds` غایب است؛ جدول `SellIn7DaysUploadGrant`، سه index (دو unique روی tokenHash/applicationId و یک index روی expiresAt/consumedAt) و FK به SellIn7DaysApplication نیز غایب‌اند.
+   - Migration ستون nullable JSONB و جدول grant با PK، defaultهای maxUploads/uploadCount/createdAt، unique tokenHash، unique nullable applicationId و FK با SetNull/Cascade می‌سازد؛ backfill صریحی ندارد.
+   - پیش‌شرط‌ها: تأیید PK/نوع شناسهٔ SellIn7DaysApplication، catalog کامل objectهای هم‌نام، و بررسی مسیرهای تولید/مصرف grant و محدودیت‌های token/application. تا مجوز مستقل، اجرا نشود.
+
+5. `20261212120000_add_homepage_layout_settings` — **REAL_PENDING_SCHEMA_DRIFT**:
+   - جدول `HomepageLayoutSettings` وجود ندارد؛ Prisma مدل، شش مقدار nullable برای padding و singleton id پیش‌فرض `main` را تعریف می‌کند.
+   - SQL جدول را با PK و CHECK برابر `id='main'` می‌سازد و یک ردیف اولیهٔ `main` با paddingهای صفر درج می‌کند؛ INSERT یک data write واقعی است، هرچند `ON CONFLICT DO NOTHING` دارد.
+   - پیش‌شرط‌ها: بررسی تمام مصرف‌کنندگان runtime و fallback، تأیید اینکه صفرها مقدار مطلوب آغازین‌اند، و تأیید عدم وجود object هم‌نام/ناسازگار. تا مجوز مستقل، اجرا نشود.
+
+6. `20261212130000_add_private_auction_invitations` — **REAL_PENDING_SCHEMA_DRIFT**:
+   - پنج ستون Auction شامل visibility، sealedBids، sellerDecision، sellerDecisionAt و sellerDecisionById، ایندکس Auction_visibility_status_endDate_idx، جدول AuctionInvite، سه index آن و سه FK مربوط به Auction/User/Company همگی در diagnostics غایب‌اند.
+   - SQL ستون‌های non-null را با defaultهای PUBLIC، false و PENDING اضافه می‌کند؛ جدول دعوت با PK، unique(auctionId,userId)، دو index و FKهای CASCADE/SET NULL ایجاد می‌شود. هیچ INSERT backfill صریحی ندارد؛ defaultهای ستون‌ها روی ردیف‌های Auction موجود اعمال می‌شوند.
+   - پیش‌شرط‌ها: شمارش و ارزیابی Auctionهای موجود، تأیید معنای defaultهای visibility/sealedBids/sellerDecision، تأیید PKهای مقصد User/Company/Auction و بررسی اثر index/lock روی جدول موجود. تا مجوز مستقل، اجرا نشود.
+
+#### 16.93.4 — تصمیم اجرایی و Gate بعدی
+- هیچ‌یک از شش Migration اجرا یا resolve نشدند. برچسب‌های سه مورد اول صرفاً «postcondition match / ledger missing / provenance unknown» هستند؛ هنوز مجوز یا دستور اجرای `migrate resolve` نیستند.
+- سه Migration آخر به‌عنوان schema drift واقعی باقی می‌مانند. ترتیب پیشنهادی بررسی بعدی: تکمیل catalog-level parity و provenance برای Migrationهای 1 تا 3؛ سپس آماده‌سازی Backup Gate تازه و اخذ مجوز جداگانه برای تصمیم ledger؛ برای Migrationهای 4 تا 6، بررسی اثرات/پیش‌شرط‌ها و سپس Migration Gate مستقل.
+- پیش از هر اقدام دیتابیسی، diagnostics رسمی read-only باید روی exact SHA همان اقدام دوباره اجرا شود؛ نتیجهٔ Run #51996098656 به SHA بعدی قابل تعمیم خودکار نیست.
+- پس از هر تصمیم ledger یا Migration که جداگانه مجاز و انجام شد، paired App/Store schema parity باید PASS شود. تا آن زمان Workflow fail-closed باقی می‌ماند و Build/Deploy canonical، Preview acceptance و ادعای رفع کندی runtime مجاز نیست.
+- هیچ‌یک از این موارد مجوز Backup تکراری عمومی، تغییر Secret، B2 write، Production، Main، merge PR #777 یا ایجاد Branch جدید نیست.
+
+**مرز عملیات بخش 16.93:** OPS-001 و هفت فایل SQL/schema روی exact head خوانده شدند؛ لاگ‌های Run #51996098656 فقط‌خواندنی بازبینی شدند و Disposition Manifest اولیه در همین سند ثبت شد. فقط فایل OPS-001 در شاخهٔ موجود Integration به‌روزرسانی شد؛ هیچ Migration، `migrate resolve`، DB DDL/DML، Seed، Backup/Restore، Worker deployment، Secret، B2 object، Main ref، Production resource، PR merge یا Branch creation انجام نشد.
+
