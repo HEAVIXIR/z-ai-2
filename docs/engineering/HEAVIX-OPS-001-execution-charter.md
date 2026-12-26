@@ -4837,3 +4837,49 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - در این checkpoint هیچ Production deploy، DB migration/seed، تغییر Production Secret، B2 write، ایجاد Branch جدید یا bypass حفاظت شاخه انجام نشد. تغییرات GitHub این checkpoint فقط fast-forward شاخهٔ موجود Integration و ثبت همین سند مرجع است.
 
 **مرز عملیات بخش 16.87:** Integration با fast-forward غیر اجباری به Main merge commit `ea0839e5148cb4e7e43a75b3c996197b90612546` همسان شد؛ Worker `heavix-main-preview`، telemetry، وضعیت B2 redirect، D1 tag table، health و رفتار مسیرهای Homepage/Admin به‌صورت read-only بررسی شدند. هیچ کد برنامه، دیتابیس عملیاتی، Secret، B2 object یا Production resource در این بخش تغییر نکرد.
+
+### 16.88 — اجرای اقدامات باقی‌مانده پس از اصلاح HEAD و بازاعتبارسنجی App/Store Preview — 2026-12-26 (version 3.75)
+
+#### 16.88.1 — اصلاح گزارش اختلال شبکهٔ کاربر
+- مالک تصریح کرد که در رخداد ERR_QUIC_PROTOCOL_ERROR / ERR_CONNECTION_RESET هیچ Hotspot یا شبکهٔ جایگزینی استفاده نشده است؛ رایانه و موبایل به همان مودم و همان اینترنت قبلی متصل بودند. ورود به فاصلهٔ چند دقیقه، بدون تغییر شبکه، دوباره ممکن شد.
+- بنابراین فرضیهٔ قبلیِ جابه‌جایی به Hotspot یا تغییر مسیر اینترنت رد می‌شود. لاگ‌های موفق بعدی فقط بازیابی اتصال را اثبات می‌کنند؛ علت دقیق اختلال متناوب DNS/QUIC/TLS/مسیر ISP از شواهد موجود قطعی نیست و نباید حدس زده شود.
+
+#### 16.88.2 — وضعیت اصلاح HEAD روی Integration و CI دقیق
+- HEAD شاخهٔ canonical Integration در بازخوانی زندهٔ GitHub برابر 5a5970da10cf722528a9c7e07ce72c62df3a4543 است.
+- اصلاح Middleware در src/middleware.ts شامل fast-path فقط Preview برای HEAD /، افزودن / به matcher، و عبور عادی Preview GET و تمام Production traffic از مسیر Next است. تست قراردادی چهار حالت matcher، Preview HEAD، Preview GET و Production HEAD را پوشش می‌دهد.
+- CI push Run 51990343432 روی همین SHA با نتیجه COMPLETED / SUCCESS است؛ Jobهای verify، phase-tests، audit-transaction، TLS، Docker build proof، Cloudflare compatibility و Workerd runtime smoke موفق شدند. دو Job paired Preview migration diagnostics و legacy archive inventory در این Run SKIPPED هستند و PASS نیستند.
+- OpenNext real-route smoke Run 51990343502 روی همین SHA با نتیجه SUCCESS است؛ Artifact با نام heavix-opennext-worker-bundle-audit موجود است.
+
+#### 16.88.3 — مانع استقرار Preview و وضعیت فعلی Worker
+- Workflow رسمی .github/workflows/heavix-canonical-preview-deploy.yml به dispatch دستی با PR باز #340، base=main، head=Integration و Integration strictly ahead of Main نیاز دارد. PR #340 ادغام شده و Main و Integration هم‌ترازند؛ بنابراین این workflow در وضعیت جاری به‌طور معتبر قابل dispatch نیست و gate آن PASS نشده است.
+- ابزار GitHub متصل در این checkpoint عملیات workflow_dispatch ندارد. هیچ مسیر جایگزین metered یا bypass Environment محافظت‌شده استفاده نشد.
+- وضعیت زنده Cloudflare نشان می‌دهد Worker مستقل heavix-main-preview هنوز روی Version 0a3014db-57fe-4490-92a1-06c238969bf7 با 100% ترافیک است؛ این Version پیش از commit اصلاح HEAD ساخته شده است. در نتیجه اصلاح HEAD هنوز deploy نشده و کاهش بار HEAD / و بهبود latency پس از اصلاح هنوز اندازه‌گیری نشده است.
+- هیچ source bundle دقیق OpenNext از Artifact به دست نیامد که بتوان بدون workflow رسمی و بدون ساخت مجدد، نسخهٔ exact-SHA را با اطمینان deploy کرد. Upload دستی source یا Worker ناقص ممنوع باقی می‌ماند.
+
+#### 16.88.4 — تشخیص فقط‌خواندنی App/Store Preview و شش Migration
+- Prisma workspace فقط‌خواندنی فهرست شد. App Preview شناسه db_ew8d6duermpt125paxaqorr9 در پروژه proj_ixevv7dtzykr8qbj3xdxpcbq و Store Preview شناسه db_cmtgxfrfwxw5mi77020tcnc3 در پروژه proj_ai0qym0x93siv4oeo11bkmuy، هر دو READY و در Frankfurt هستند.
+- Ledger App Preview دقیقاً 16 migration موفق دارد و هیچ‌یک از شش migration زیر در Ledger ثبت نشده است؛ صفر unfinished و صفر rolled-back در snapshot قبلی ثبت شده بود. Ledger Store Preview شامل سه migration موفق 0001_init_store_baseline، 0002_add_audit_outbox و 0003_purchase_order_submitter است.
+- تطبیق فیزیکی تازهٔ App Preview نشان داد Migrationهای 1 تا 3 از شش مورد، فاقد ledger entry هستند اما پس‌شرط ساختاری اصلی آن‌ها موجود است: SellIn7DaysApplication.attributeValues، SellIn7DaysApplication.listingId، Listing.featuredUntil، Listing.featuredSource، SubscriptionPlan.monthlyOrdinaryListings و جدول ListingQuotaUsage.
+- سه Migration واقعاً Pending هستند و ساختار مورد انتظار آن‌ها در App Preview وجود ندارد: (4) 20261210193000_sell7_b2_upload_grants — ستون SellIn7DaysApplication.mediaAssetIds و جدول SellIn7DaysUploadGrant؛ (5) 20261212120000_add_homepage_layout_settings — جدول HomepageLayoutSettings؛ (6) 20261212130000_add_private_auction_invitations — ستون‌های Auction.visibility، sealedBids، sellerDecision، sellerDecisionAt، sellerDecisionById و جدول AuctionInvite.
+- نام و ترتیب شش migration: 20261207130000_sell7_dynamic_attributes_listing_link، 20261208190000_monthly_listing_quotas_and_featured_expiry، 20261210120000_add_listing_quota_runtime_schema، 20261210193000_sell7_b2_upload_grants، 20261212120000_add_homepage_layout_settings، 20261212130000_add_private_auction_invitations.
+- این تفاوت میان «ساختار موجود بدون سابقهٔ migration» و «ساختار واقعاً غایب» باید حفظ شود. هیچ migrate resolve، Migration، DDL، DML، Seed یا Backup تازه اجرا نشد. سه مورد اول نیز بدون backup تازهٔ مشروط به Gate، بازبینی مستقل و مجوز جداگانه نباید در Ledger ثبت شوند.
+
+#### 16.88.5 — شواهد Performance موجود و محدودیت آن
+- Query Insights موجود App Preview فعال است؛ آمار تجمعی آن شامل 44 فراخوانی ppg.verify() با مجموع حدود 18,297 ثانیه و میانگین حدود 416 ثانیه، و چند الگوی lookup تکراری روی AttributeDefinition و CategoryAttribute با 5,485 فراخوانی و میانگین حدود 145ms است. همچنین Queryهای introspection روی information_schema با بیش از 8,500 فراخوانی دیده می‌شوند.
+- این آمار تجمعی تا زمان‌های متفاوت (برخی تا 2026-12-15 و بعضی تا 2026-12-26) است و به‌تنهایی به Homepage یا Admin route خاص نسبت داده نمی‌شود. آمار reset یا دوباره فعال نشد.
+- هیچ Query Insights تازه و route-correlated برای اثبات کاهش latency پس از اصلاح HEAD وجود ندارد؛ زیرا اصلاح هنوز deploy نشده است. بهینه‌سازی queryهای Homepage بدون trace/telemetry تازه و file-level code review انجام نشود.
+
+#### 16.88.6 — Admin و B2: وضعیت آزمون‌ها
+- ورود احرازشده و Dashboard ادمین روی Preview در این checkpoint اجرا نشد؛ credential احرازشدهٔ E2E یا browser session معتبر در اختیار ابزارهای رایگان متصل نبود. HTTP 200 صفحات عمومی و 302 unauthenticated admin، جایگزین پذیرش احرازشده نیست.
+- مسیر رسانهٔ شناخته‌شده قبلاً از Worker پاسخ 302 به URL امضاشده داده است، اما دریافت نهایی فایل از B2 با HTTP 200 و خواندن بایت‌ها هنوز تأیید مستقل نشده است. محیط اجرای ابزار شبکهٔ مستقیم به دامنهٔ Worker دسترسی DNS نداشت؛ بنابراین هیچ ادعای GET نهایی موفق ثبت نمی‌شود. هیچ Upload/POST و هیچ B2 write اجرا نشد.
+- کلیدهای B2 و تنظیمات Worker فقط از نظر وجود binding بررسی شدند؛ مقادیر Secret خوانده یا چاپ نشدند. Bucket برنامه همچنان heavix-dev-assets و prefix برابر heavix-media/ است.
+
+#### 16.88.7 — اقدام‌های بعدی دقیق و موانع
+1. P0: اصلاح workflow canonical release vehicle پس از ادغام #340 به‌نحوی که به PR بسته‌شده و شرط ahead بودن متکی نباشد؛ تغییر باید در Integration، با تست workflow و exact-SHA CI انجام شود. تا آن زمان deploy اصلاح HEAD در heavix-main-preview متوقف است.
+2. P0: پس از ایجاد مسیر مجاز exact-SHA Preview deploy، HEAD / و GET / را جداگانه اندازه‌گیری و CPU/latency/DB query fan-out را با telemetry قبل و بعد مقایسه کن.
+3. P0: پس از آماده‌شدن نشست E2E مجاز، ورود احرازشده و /admin/dashboard و API navigation را تست کن؛ اگر 503/CPU تکرار شد، shared admin auth/layout را با شواهد route-correlated اصلاح کن.
+4. P1: دریافت Redirect امضاشدهٔ B2 را تا HTTP 200 نهایی و خواندن بایت‌ها دنبال کن؛ Upload جداگانه و فقط با مجوز مستقل.
+5. P1: اختلاف شش migration را در مسیر protected read-only diagnostics رسمی با identity verification و TLS دوباره ثبت کن؛ نتیجهٔ فعلی Prisma introspection و SELECTها فقط شاهد تشخیصی است و جایگزین آن gate رسمی نیست.
+6. P1: برای سه migration دارای ساختار اما فاقد ledger، تصمیم مستقل دربارهٔ ثبت تاریخی/resolve فقط پس از Backup Gate تازه، بررسی SQL/پس‌شرط و مجوز جداگانه؛ برای سه migration واقعاً Pending، فقط پس از diagnostics و مجوز Migration Gate.
+
+**مرز عملیات بخش 16.88:** سند OPS-001 کامل خوانده شد؛ GitHub CI/Artifact/Workflow، Cloudflare Worker configuration/deployment، Prisma project/branch/database inventory، schema introspection، Query Insights و SELECTهای App/Store Preview فقط‌خواندنی بررسی شدند. هیچ کد برنامه، Worker version/deployment، Secret، دیتابیس، B2 object، Production resource یا branch ref تغییر نکرد.
