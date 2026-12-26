@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.81
+- نسخه: 3.82
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-26)
-- آخرین بازنگری اجرایی: 2026-12-26 (ثبت CI/OpenNext exact-head و ممیزی read-only زندهٔ App Preview در بخش 16.94)
+- آخرین بازنگری اجرایی: 2026-12-26 (ثبت تکمیل CI/OpenNext روی commit مستندسازی و تعیین Gate بعدی دیتابیس در بخش 16.95)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -5055,3 +5055,26 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 6. هیچ Production deployment، Main change، PR merge، Secret/B2 write، Backup/Restore تکراری یا Branch جدید در این checkpoint مجاز یا انجام نشده است.
 
 **مرز عملیات بخش 16.94:** OPS-001 و Migration SQLهای شش‌گانه و reconciliation SQL روی exact Integration head خوانده شدند؛ GitHub Workflowها و PR/refs فقط‌خواندنی بررسی شدند؛ App و Store migration ledger و catalog/data postconditionهای App فقط با SELECT خوانده شدند. هیچ DDL، DML، `migrate resolve`، Migration، Seed، Backup/Restore، Worker deployment، Secret change، B2 write، Production operation، Main ref change، PR merge یا Branch creation انجام نشد.
+
+
+### 16.95 — تأیید پایان Workflowهای پس از ثبت بخش 16.94 و Gate اجرایی بعدی — 2026-12-26 (version 3.82)
+
+#### 16.95.1 — Workflowهای commit مستندسازی
+- commit هدف: `4b77b089daf041a15ea43f997ede36f1681936b0` روی شاخهٔ canonical Integration.
+- CI مربوط به push، Run #51999874843، با conclusion=SUCCESS پایان یافت.
+- CI مربوط به pull_request، Run #51999881127، با conclusion=SUCCESS پایان یافت.
+- OpenNext runtime integration proof مربوط به push، Run #51999874997، با conclusion=SUCCESS پایان یافت.
+- در هر دو CI، Jobهای `verify`، `phase-tests`، `audit-transaction`، `tls-proof`، `docker-build-proof` و `Workerd runtime smoke (no database)` موفق شدند؛ Cloudflare compatibility گزارش report-only موفق داشت.
+- Jobهای `Preview read-only paired migration diagnostics` و `Legacy archive inventory (read-only)` در هر دو CI با وضعیت SKIPPED خاتمه یافتند؛ این وضعیت را نباید PASS یا اجرای diagnostics تلقی کرد.
+- در OpenNext proof، Job `OpenNext real-route smoke (no DB credentials)` موفق شد.
+- برای commit فوق هیچ Run از نوع `workflow_dispatch` یافت نشد؛ بنابراین Canonical Preview deploy، paired live Preview diagnostics، Worker deploy، health checks و authenticated listing-wizard acceptance روی این commit اجرا نشده‌اند.
+
+#### 16.95.2 — وضعیت و مرز اقدام
+- این نتایج تأیید می‌کنند CI و OpenNext روی commit مستندسازی موفق‌اند؛ اما هیچ تغییری در نتیجهٔ Schema drift ثبت‌شده در §16.94 ایجاد نمی‌کنند.
+- وضعیت App Preview همچنان شامل postconditionهای موجود ولی ledger نامعلوم برای Migrationهای 1 تا 3 و Schema drift واقعی برای Migrationهای 4 تا 6 است؛ Store parity در Runهای اخیر دوباره اجرا نشده، چون Jobهای paired diagnostics SKIPPED بوده‌اند.
+- بنابراین گام بعدی فنی، اجرای Migration یا dispatch کورکورانهٔ Canonical Preview نیست؛ بلکه تکمیل پروندهٔ اجرایی هر Migration، آماده‌سازی Backup Gate مختص تغییر دیتابیس و اخذ مجوز مستقل برای هر write است.
+- برای Migrationهای 1 تا 3، پیش از هر `migrate resolve --applied` باید provenance و تمام postconditionهای SQL به‌صورت مستقل و بدون ابهام تأیید شوند. برای Migrationهای 4 تا 6 باید مصرف‌کنندگان runtime، defaults، constraints، FK targets و lock/impact بررسی شوند.
+- پس از مجوز و اجرای مجاز هر مرحله، paired App/Store diagnostics باید روی exact SHA همان مرحله PASS شود؛ تنها بعد از آن Canonical Preview deploy و آزمون‌های end-to-end و latency قابل انجام‌اند.
+- هیچ Migration، `migrate resolve`، DDL/DML، Seed، Backup/Restore، Worker deployment، Secret/B2 write، Production operation، Main change، PR merge یا Branch creation در این checkpoint انجام نشد.
+
+**مرز عملیات بخش 16.95:** OPS-001 کامل خوانده شد؛ سه Workflow Run و Jobهایشان فقط‌خواندنی بررسی شدند؛ فقط همین سند روی Integration به‌روزرسانی شد. هیچ دیتابیس یا محیط اجرایی تغییر نکرد.
