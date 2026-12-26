@@ -4910,3 +4910,13 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 6. P1: paired read-only diagnostics رسمی روی App و Store را با identity OID/system_identifier و TLS verify-full اجرا کن؛ شش discrepancy را بدون DDL/DML گزارش کن و تا مجوز جداگانه Migration اجرا نشود.
 
 **مرز عملیات بخش 16.89:** PR #777 فقط روی همان شاخهٔ موجود Integration ایجاد شد؛ هیچ Branch جدید، Merge، Main ref، Production، Worker deployment، Secret یا دیتابیس تغییر نکرد. Cloudflare Observability صرفاً خوانده شد؛ هیچ query statistics reset یا تنظیم observability تغییر نکرد.
+
+### 16.90 — هم‌راستاسازی ورودی dispatch با PR محافظت‌شدهٔ جاری — 2026-12-26 (version 3.77)
+
+- پس از ایجاد PR #777، ورودی workflow رسمی .github/workflows/heavix-canonical-preview-deploy.yml از مقدار پیش‌فرض قدیمی 340 به 777 تغییر کرد؛ ورودی همچنان required است و کاربر/اپراتور باید در صورت تغییر release vehicle مقدار PR متناظر را انتخاب کند.
+- این تغییر فقط در شاخهٔ canonical Integration انجام شد؛ هیچ PR merge، Main ref، Production Worker، Secret، دیتابیس، Migration یا B2 object تغییر نکرد.
+- PR #777 همچنان OPEN / UNMERGED و تنها release vehicle فعلی برای اجرای Preview است. Dispatch باید روی branch Integration و با pr_number=777 انجام شود؛ required reviewer در Environment محافظت‌شدهٔ heavix-preview-deploy همچنان اجباری است.
+- تغییر default به‌تنهایی Workflow را اجرا نمی‌کند. ابزار متصل GitHub در این نشست workflow_dispatch ندارد؛ بنابراین استقرار Canonical Preview، paired diagnostics رسمی و authenticated E2E تا اجرای dispatch و تأیید Environment هنوز NOT RUN هستند.
+- CI دقیق push و pull_request باید روی head نهایی پس از این تغییر و ثبت این checkpoint دوباره تأیید شود. Runهای مربوط به headهای قبلی که به‌دلیل superseding commit لغو شده‌اند، PASS محسوب نمی‌شوند.
+
+**مرز عملیات بخش 16.90:** فقط default ورودی dispatch در Workflow موجود Integration از 340 به 777 تغییر کرد و همین تصمیم در OPS-001 ثبت شد؛ هیچ Workflow dispatch، deployment، merge یا تغییر داده‌ای انجام نشد.
