@@ -4920,3 +4920,29 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - CI دقیق push و pull_request باید روی head نهایی پس از این تغییر و ثبت این checkpoint دوباره تأیید شود. Runهای مربوط به headهای قبلی که به‌دلیل superseding commit لغو شده‌اند، PASS محسوب نمی‌شوند.
 
 **مرز عملیات بخش 16.90:** فقط default ورودی dispatch در Workflow موجود Integration از 340 به 777 تغییر کرد و همین تصمیم در OPS-001 ثبت شد؛ هیچ Workflow dispatch، deployment، merge یا تغییر داده‌ای انجام نشد.
+
+### 16.91 — نتیجهٔ اجرای Canonical Preview Workflow و تثبیت اختلاف App Schema — 2026-12-26 (version 3.78)
+
+#### 16.91.1 — خلاصهٔ Workflow Run
+- Run 51996098656 در تاریخ 2026-12-26T19:19:47Z با event=workflow_dispatch روی branch canonical Integration و commit دقیق 0d976f7a9dcf01917e476be2ee283848208a7c12 برای PR #777 اجرا شد و در 2026-12-26T19:24:17Z با conclusion=failure پایان یافت.
+- Job deploy-preview-only شکست خورد؛ اما مراحل Resolve/validate target PR head، Checkout exact commit، required protected Environment، Preview-only guard، انتظار برای exact-PR-head CI، Bun setup، cache، locked dependency install و Generate هر دو Prisma client همگی SUCCESS شدند.
+- در مرحلهٔ Read-only paired Preview migration diagnostics، TLS با PGSSLMODE=verify-full و هویت هر دو دیتابیس App و Store بر اساس database OID و system_identifier مورد انتظار تأیید شد. Ledger App برابر 16 migration successful، صفر unfinished و صفر rolled-back است؛ Store برابر 3 successful، صفر unfinished و صفر rolled-back است.
+- Script .github/scripts/preview-schema-reconciliation.sql فقط خوانده شد و این شواهد را ثبت کرد: چهار جدول inventory شامل AuctionInvite=f، HomepageLayoutSettings=f، ListingQuotaUsage=t، SellIn7DaysUploadGrant=f؛ ستون‌های Auction.visibility، sealedBids، sellerDecision، sellerDecisionAt و sellerDecisionById غایب؛ SellIn7DaysApplication.mediaAssetIds غایب؛ ستون‌های سه migration نخست شامل attributeValues، listingId، featuredUntil، featuredSource و monthlyOrdinaryListings حاضر؛ quota table و indexهای مرتبط موجود؛ quota evidence دارای 9 row و zero current-month ordinary listings missing usage؛ legacy featured rows=8 و featured rows still marked NONE=0.
+- Migration-ledger-vs-repository شش Migration را برای App به‌صورت PENDING IN DATABASE فهرست کرد؛ این عبارت به معنی «هنوز در دیتابیس اجرا/ثبت نشده» است و هیچ‌یک به‌صورت خودکار اجرا یا resolve نشدند.
+- App schema parity با prisma migrate diff --from-url ... --to-schema-datamodel prisma/schema.prisma --exit-code اختلاف ساختاری مورد انتظار را گزارش کرد و با exit 2 متوقف شد: جدول‌های AuctionInvite، HomepageLayoutSettings و SellIn7DaysUploadGrant؛ ستون‌های Auction؛ ستون SellIn7DaysApplication.mediaAssetIds؛ indexها و foreign-keyهای مربوط. Store schema parity موفق بود: No difference detected.
+- به علت fail شدن paired diagnostics، مراحل Build OpenNext، dry-run deploy، deploy Worker canonical، health verification و authenticated listing-wizard Playwright acceptance همگی SKIPPED شدند. هیچ Preview Workerی در این Run deploy نشد؛ هیچ DB migration، DDL، DML، Seed، Production deploy یا Secret change انجام نشد. نبود artifact گزارش Playwright نتیجهٔ همین skip است.
+- این Run failure یک Gate تشخیصی واقعی و موفق از نظر کشف drift است، اما PASS deployment نیست. باید به‌عنوان BLOCKED_SCHEMA_DRIFT طبقه‌بندی شود، نه مشکل TLS، هویت دیتابیس، Secret، Workflow access یا Worker build.
+
+#### 16.91.2 — طبقه‌بندی و ترتیب اصلاح
+1. P0: سه Migration اول (20261207130000_sell7_dynamic_attributes_listing_link، 20261208190000_monthly_listing_quotas_and_featured_expiry، 20261210120000_add_listing_quota_runtime_schema) دارای ساختار فیزیکی عمده و evidence داده هستند اما ledger فاقد رکورد موفق است. پیش از هر migrate resolve باید SQL کامل، migration postconditions، تمام objectها/index/FK، اثرات/backfill و سابقهٔ واقعی اجرا با identity تأییدشده بررسی شوند. Backup Gate تازه و مجوز جداگانه لازم است؛ هیچ resolve در این checkpoint انجام نشد.
+2. P0: سه Migration آخر (20261210193000_sell7_b2_upload_grants، 20261212120000_add_homepage_layout_settings، 20261212130000_add_private_auction_invitations) ساختارهای اصلی خود را ندارند. این‌ها Migration واقعی Pending هستند؛ قبل از اجرای هرکدام باید SQL و پیش‌شرط‌ها، داده‌های فعلی، foreign keyها، uniqueness و ریسک تداخل بررسی شود. اجرای آن‌ها نیازمند Backup Gate، Migration Gate و مجوز صریح جداگانه است.
+3. P0: Workflow فعلی diagnostics را به‌عنوان gate سخت‌گیرانه اجرا می‌کند و deploy را پس از هرگونه App schema parity drift متوقف می‌کند. این رفتار فعلاً درست و fail-closed است؛ gate را bypass نکنید و diagnostics را report-only نکنید.
+4. P0: اصلاح HEAD / تا زمان حل و پذیرش رسمی Schema و اجرای مجدد Canonical Preview Workflow deploy نشده است؛ baseline قبل از deploy همچنان معتبر است. بعد از Gate موفق، HEAD/GET performance و authenticated Admin acceptance لازم است.
+5. P1: دریافت نهایی فایل B2 از redirect امضاشده تا HTTP 200 و خواندن بایت‌ها هنوز تأیید نشده است؛ Upload جداگانه و با مجوز مستقل.
+
+#### 16.91.3 — مرز ایمنی
+- Run 51996098656 با هویت و TLS معتبر به هر دو Preview DB متصل شد؛ تمام عملیات SQL فقط SELECT/read-only و Prisma migrate diff بود.
+- هیچ migration یا migrate resolve، DDL/DML، seed، data rewrite، B2 write، Worker deployment، Production deploy، Production secret change، branch creation یا bypass branch/environment protection انجام نشد.
+- هیچ ادعای success برای Preview deploy، Homepage fast-path در runtime، authenticated Admin، Listing wizard E2E یا B2 final GET ثبت نشود.
+
+**مرز عملیات بخش 16.91:** فقط GitHub Run و Job steps/logs خوانده شدند و شواهد App/Store Preview از protected workflow رسمی بررسی شد؛ این بخش هیچ منبع اجرایی را تغییر نداد.
