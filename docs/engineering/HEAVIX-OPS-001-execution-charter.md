@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.73
+- نسخه: 3.74
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-26)
-- آخرین بازنگری اجرایی: 2026-12-26 (پیش‌فرض‌گذاری ورودی dispatch برای PR #340 در Workflow رسمی Canonical Preview و ثبت محدودیت ابزار dispatch در بخش 16.86)
+- آخرین بازنگری اجرایی: 2026-12-26 (ثبت انتقال Integration به Main و آغاز مسیر Preview مستقل از Main در بخش 16.87)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4783,3 +4783,49 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - هیچ Secret، DB، Migration، Seed، Main ref یا Production resource در این اقدام تغییر نکرد.
 
 **مرز عملیات بخش 16.86:** فقط ورودی Workflow با مقدار پیش‌فرض PR #340 به‌روزرسانی شد و این اقدام در سند Canonical ثبت گردید؛ dispatch و Preview deploy اجرا نشده‌اند.
+
+
+### 16.87 — انتقال نهایی Integration به Main و آغاز Preview مستقل از Main — 2026-12-26 (version 3.74)
+
+#### 16.87.1 — انتقال کد به Main
+- PR #340 با عنوان «Transfer approved HEAVIX capabilities and migration infrastructure to main» در 2026-12-26 ادغام شد.
+- Merge commit: `ea0839e5148cb4e7e43a75b3c996197b90612546`.
+- Head ادغام‌شدهٔ Integration: `3c85a1aa90d4a3a721c39135ecab5ad559d4bcb7`.
+- شش migration زیر و Prisma schema روی Main خوانده و وجودشان تأیید شد:
+  1. `20261207130000_sell7_dynamic_attributes_listing_link`
+  2. `20261208190000_monthly_listing_quotas_and_featured_expiry`
+  3. `20261210120000_add_listing_quota_runtime_schema`
+  4. `20261210193000_sell7_b2_upload_grants`
+  5. `20261212120000_add_homepage_layout_settings`
+  6. `20261212130000_add_private_auction_invitations`
+- این انتقال فقط Git/code/schema/migration definitions بود؛ هیچ migration، migrate resolve، seed، DDL/DML، Production deploy یا تغییر Secret انجام نشد.
+
+#### 16.87.2 — CI پس از Merge
+- Push CI روی merge commit با Run ID `51949478211` آغاز شد.
+- در snapshot مورخ 2026-12-26، Jobهای `tls-proof`، `Workerd runtime smoke (no database)`، `audit-transaction`، `phase-tests` و `Cloudflare compatibility (report-only)` موفق بودند.
+- Jobهای `verify` و `docker-build-proof` هنوز در حال اجرا بودند؛ نتیجهٔ نهایی CI در این checkpoint ادعا نمی‌شود.
+- دو Job با نام‌های `Preview read-only paired migration diagnostics` و `Legacy archive inventory (read-only)` در این Run برابر SKIPPED بودند و PASS محسوب نمی‌شوند.
+
+#### 16.87.3 — Workflow قدیمی Preview برای Main نامعتبر است
+- فایل `.github/workflows/heavix-canonical-preview-deploy.yml` فقط شاخهٔ `integration/preview-readiness-workerd-2026-11-15` و PR باز شمارهٔ 340 را می‌پذیرد؛ پس از Merge، این Workflow برای استقرار commit روی Main قابل استفاده نیست.
+- اجرای آن با تغییر مصنوعی ref یا بازگشایی PR ممنوع است.
+- URL قدیمی `https://heavix-preview.heavixir.workers.dev` به‌عنوان Preview مربوط به Main معرفی نمی‌شود؛ تا زمانی که SHA مستقرشده و پاسخ زندهٔ Worker اثبات نشده، این URL صرفاً مقصد تاریخی/پیکربندی قبلی است.
+- App Preview قدیمی که مالک پیش‌تر از محدوده خارج کرده بود، نباید به‌عنوان وابستگی یا gate برای انتقال Main دوباره احیا شود.
+
+#### 16.87.4 — شاخهٔ مستقل Preview مبتنی بر Main
+- بنا به درخواست صریح مالک در 2026-12-26، شاخهٔ مستقل `preview/main-2026-12-26` از شاخهٔ `main` ایجاد شد تا مبنای آماده‌سازی Preview و بازبینی اصلاحات باشد.
+- این شاخه از Main منشعب شده است؛ نه از Integration. هدف آن بررسی exact Main merge commit و تغییرات بعدی Preview-only است و نباید به‌عنوان شاخهٔ توسعهٔ روزمره یا مقصد Production استفاده شود.
+- ایجاد شاخه به‌تنهایی به معنی استقرار Worker یا ایجاد URL زنده نیست.
+- کانفیگ فعلی `wrangler.jsonc` هنوز Worker با نام `heavix-preview`، service binding به همان Worker و bindingهای KV/D1 Preview موجود را تعریف می‌کند. استفادهٔ مستقیم از آن برای Preview مستقل Main بدون بازبینی جداسازی Worker/service/bindings می‌تواند Preview جدید را به منابع/سرویس قدیمی متصل کند؛ بنابراین پیش از Deploy باید نام Worker و self-reference و منابع وابسته تعیین تکلیف شوند.
+- مسیر اجرایی لازم: (الف) CI روی SHA دقیق Main/شاخهٔ Preview کامل و سبز شود؛ (ب) Workflow مستقل Main Preview با exact-SHA guard و GitHub Environment محافظت‌شده ساخته شود؛ (ج) Worker Preview مجزا و منابع مجاز آن به‌صورت صریح تعیین شوند؛ (د) Build و dry-run؛ (هـ) approval محیط؛ (و) Deploy صرفاً به Worker Preview؛ (ز) smoke/health و ثبت SHA و URL واقعی.
+- اگر GitHub Environment نیازمند reviewer باشد، اجرا تا تأیید reviewer متوقف می‌ماند؛ guardهای حفاظت شاخه/محیط دور زده نمی‌شوند.
+- ابزار GitHub متصل در این نشست عملیات `workflow_dispatch` ارائه نمی‌کند؛ بنابراین ایجاد Run دستی از این مسیر در این checkpoint ممکن نیست. ابزار Cloudflare متصل نیز در این نشست مسیر build و upload artifact کد Worker از مخزن GitHub را به‌عنوان Deploy آماده در اختیار نمی‌گذارد. هیچ URL احتمالی یا حدسی نباید به‌عنوان آدرس زنده تحویل شود.
+- تا ثبت این checkpoint، شاخه ایجاد شده اما Workflow مستقل، Deploy و browser acceptance هنوز انجام نشده‌اند؛ بنابراین Preview URL زنده هنوز صادر نشده است.
+
+#### 16.87.5 — مرزهای عملیاتی و مجوز
+- مجوز فعلی شامل ایجاد شاخهٔ Preview مبتنی بر Main و ثبت مستندات/آماده‌سازی مسیر Preview است.
+- این مجوز به‌معنی اجازهٔ Production deploy، اتصال به Production DB، migration/seed/DDL/DML، تغییر Secret، تغییر DNS یا تغییر resourceهای محافظت‌شده نیست.
+- برای Preview جدید باید فقط منابع غیر Production و مستقل استفاده شوند؛ هیچ credential یا binding دیتابیس Production به آن داده نشود.
+- Backup/restore قبلی که در §16.74 و §16.85.3 ثبت شده، تکمیل‌شده است و در این مرحله تکرار نمی‌شود.
+
+**مرز عملیات بخش 16.87:** سند Canonical روی شاخهٔ مستقل مبتنی بر Main به نسخهٔ 3.74 ارتقا یافت و شاخهٔ `preview/main-2026-12-26` از Main ایجاد شد. هیچ Worker deploy، Environment approval، DB operation، migration، seed، Secret/DNS mutation یا Production operation انجام نشد. Preview URL هنوز ایجاد/تأیید نشده است.
