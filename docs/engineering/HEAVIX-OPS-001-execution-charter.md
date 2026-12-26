@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.82
+- نسخه: 3.83
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-26)
-- آخرین بازنگری اجرایی: 2026-12-26 (ثبت تکمیل CI/OpenNext روی commit مستندسازی و تعیین Gate بعدی دیتابیس در بخش 16.95)
+- آخرین بازنگری اجرایی: 2026-12-26 (تکمیل بررسی forensic شش Migration در App Preview و آماده‌سازی Backup Gate اختصاصی در بخش 16.96)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -5078,3 +5078,86 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - هیچ Migration، `migrate resolve`، DDL/DML، Seed، Backup/Restore، Worker deployment، Secret/B2 write، Production operation، Main change، PR merge یا Branch creation در این checkpoint انجام نشد.
 
 **مرز عملیات بخش 16.95:** OPS-001 کامل خوانده شد؛ سه Workflow Run و Jobهایشان فقط‌خواندنی بررسی شدند؛ فقط همین سند روی Integration به‌روزرسانی شد. هیچ دیتابیس یا محیط اجرایی تغییر نکرد.
+
+
+### 16.96 — تکمیل بررسی forensic شش Migration در App Preview و آماده‌سازی Backup Gate — 2026-12-26 (version 3.83)
+
+#### 16.96.1 — مرجع کد و صحت فایل‌های Migration
+- شاخهٔ canonical Integration در شروع این checkpoint روی SHA 3e1ad246542529f05de8795383b81c8362b7cb26 بود.
+- هر شش فایل migration.sql و .github/scripts/preview-schema-reconciliation.sql از همین ref خوانده شدند؛ فایل‌ها در این بررسی تغییر نکردند.
+- Blob SHA فایل‌های Migration به‌ترتیب:
+  1. 20261207130000_sell7_dynamic_attributes_listing_link: 2ddfe95e3d67a488e1ae827250ec02e814b97f33
+  2. 20261208190000_monthly_listing_quotas_and_featured_expiry: 4446c060e69a868b27e421217397eda8fe883f8b
+  3. 20261210120000_add_listing_quota_runtime_schema: 14134d1aaca9446b676b1016e56caf592123700d
+  4. 20261210193000_sell7_b2_upload_grants: c5f1202c15f14be90bad0b5b2308797dc847c125
+  5. 20261212120000_add_homepage_layout_settings: 5a86f3cc45faf5b6a5906e1e93fd48a405cfaed9
+  6. 20261212130000_add_private_auction_invitations: 46af319e52ff89bcda9b13cd1922adff9e02a0e2
+- Blob SHA اسکریپت diagnostics: 3bca73f87dbdfd93d376f834fa001ad609b3ad5b. Blob SHA prisma/schema.prisma: 6208b1f08c2e985ff3df81f9b99a8b46aab6a9f3.
+
+#### 16.96.2 — Ledger و منشأ تاریخی Migrationهای 1 تا 3
+- App Preview ledger دوباره مستقیماً با SELECT خوانده شد: 16 Migration موفق، صفر unfinished و صفر rolled-back. هر شش Migration موضوع این reconciliation در Ledger فاقد entry هستند.
+- Store Preview ledger: سه Migration موفق، صفر unfinished و صفر rolled-back.
+- Git history زمان ورود فایل‌های 1 تا 3 را نشان می‌دهد: Migration 1 در commit bdfce52f711b07d29997ba37d4b55469c024f901، Migration 2 در 96e43a524fb0147de578fc4118d8444792f93871 و Migration 3 در 3a71e952ccf4e52bbd7c1083b7a9f886b540f888.
+- Migrationهای 4 و 6 در commit 5c9610b46a6cd6983682d1e6ad5d6d6d9dd22062 و Migration 5 در e8667094ba92b57750bdb681a19cf7e787c49948 ثبت شده‌اند.
+- دو Migration جدیدتر 15 دسامبر در App ledger با موفقیت ثبت شده‌اند: 20261215120000_marketplace_manual_and_configurable_zarinpal و 20261215150000_listing_campaign_and_terms_consent. در Git tree commitهای افزودن این دو فایل جدیدتر، مسیرهای هر شش Migration قدیمی نیز موجود بوده‌اند.
+- این توالی Git/ledger منشأ اجرای واقعی شش Migration قدیمی روی همین App Preview DB را اثبات نمی‌کند؛ اجرای یکپارچهٔ migrate deploy روی tree حاوی همهٔ این فایل‌ها نیز با وضعیت فعلی Ledger قابل استنتاج نیست. علت دقیق اختلاف—اجرای SQL از مسیر دیگر، اجرای روی tree/هدف متفاوت یا تغییر تاریخی Ledger—از شواهد موجود قابل تعیین نیست.
+- Disposition: provenance هر سه Migration اول همچنان UNKNOWN است. وجود postcondition فیزیکی به‌تنهایی مجوز migrate resolve --applied نیست. تا ارائهٔ شاهد مستقل provenance و تأیید کامل postconditionها، هیچ Ledger write انجام نشود.
+
+#### 16.96.3 — تطبیق دقیق postconditionهای Migrationهای 1 تا 3
+1. Migration 1 — ساختار حاضر / Ledger مفقود / provenance نامعلوم
+   - SellIn7DaysApplication.attributeValues JSONB NULL و listingId TEXT NULL حاضرند؛ index با تعریف مورد انتظار موجود است.
+   - FK دقیق موجود: ON UPDATE CASCADE ON DELETE SET NULL.
+   - یک SellIn7DaysApplication در DB وجود دارد؛ در snapshot فعلی هیچ‌یک از دو فیلد مقدار غیر NULL ندارد و orphan listing link مشاهده نشد.
+   - این شواهد physical parity را تأیید می‌کنند، نه اینکه همین Migration از مسیر رسمی اجرا شده باشد.
+
+2. Migration 2 — ساختار و مقادیر پلن حاضر / Ledger مفقود / provenance نامعلوم
+   - ستون SubscriptionPlan.monthlyOrdinaryListings INTEGER NOT NULL DEFAULT 0، ستون‌های Listing.featuredUntil TIMESTAMP(3) NULL و featuredSource TEXT NOT NULL DEFAULT 'NONE'، جدول ListingQuotaUsage، PK و هر دو index حاضرند.
+   - نبود FK از ListingQuotaUsage.listingId عمدی و مطابق Prisma schema است؛ حذف آگهی نباید سهمیه را refund کند.
+   - مقادیر پلن‌ها دقیقاً BASIC=(2 ordinary,0 featured)، PRO=(2,4)، PREMIUM=(4,8) هستند.
+   - SQL این Migration دو UPDATE داده‌ای روی SubscriptionPlan دارد؛ مقادیر فعلی مطابق postcondition هستند، ولی منشأ تاریخی UPDATEها از وضعیت فعلی قابل اثبات نیست.
+
+3. Migration 3 — postconditionهای ساختار/backfill عمدتاً سازگار / Ledger مفقود / provenance نامعلوم
+   - ListingQuotaUsage دارای 9 ردیف (5 ORDINARY و 4 FEATURED)، صفر listingId تهی و صفر listingId تکراری است.
+   - هر 5 ردیف ORDINARY دارای sellerId و periodStart سازگار با seller و ماه UTC تاریخ ایجاد Listing متناظر هستند. یک ردیف به Listingای متصل است که اکنون featured=true و featuredSource=ADMIN دارد؛ زمان ثبت usage حدود 25ms پس از ایجاد Listing است. این وضعیت می‌تواند ناشی از تغییر وضعیت بعد از ایجاد آگهی باشد و به‌تنهایی خطای backfill را اثبات نمی‌کند.
+   - شمارش سادهٔ فعلی 4 آگهی عادی ماه جاری در برابر 5 ردیف ORDINARY می‌دهد؛ اختلاف یک‌ردیفی به همان Listing فعلیِ featured متصل است. این اختلاف باید در تحلیل رفتار quota و lifecycle حفظ شود و نباید به‌عنوان رکورد اضافی حذف شود.
+   - 8 Listing ویژه با source=ADMIN و صفر Listing ویژه با source=NONE مشاهده شد. 4 ردیف FEATURED نیز به Listingهای فعلی featured متصل‌اند.
+   - شواهد با وضعیت داده سازگارند، اما اجرای تاریخی دقیق DML این Migration و provenance آن را ثابت نمی‌کنند.
+
+#### 16.96.4 — Migrationهای 4 تا 6: اثر، مصرف‌کنندگان و پیش‌شرط‌ها
+4. Migration 4 — sell7_b2_upload_grants / REAL_PENDING_SCHEMA_DRIFT
+   - ستون SellIn7DaysApplication.mediaAssetIds و جدول SellIn7DaysUploadGrant همراه سه index و FK آن غایب‌اند.
+   - مصرف‌کنندگان مستقیم بررسی شدند: upload-intent رکورد grant ایجاد می‌کند؛ uploads با tokenHash جست‌وجو و uploadCount را به‌صورت شرطی افزایش/کاهش می‌دهد؛ مسیر admin media، mediaAssetIds و رابطهٔ uploadGrant را می‌خواند.
+   - یک application موجود است؛ Migration ستون nullable اضافه می‌کند و backfill ندارد، پس رکورد موجود بدون mediaAssetIds باقی می‌ماند.
+   - جدول جدید خالی ایجاد خواهد شد؛ tokenHash unique، applicationId nullable و unique، index روی (expiresAt, consumedAt) و FK با ON DELETE SET NULL ON UPDATE CASCADE لازم‌اند. updatedAt در SQL default ندارد و Prisma هنگام ایجاد grant مقدار آن را مدیریت می‌کند.
+   - اجرای این Migration برای فعال‌شدن مسیر grant/upload لازم است؛ بدون آن مسیرهای مذکور می‌توانند با 503 مواجه شوند.
+
+5. Migration 5 — add_homepage_layout_settings / REAL_PENDING_SCHEMA_DRIFT
+   - جدول HomepageLayoutSettings وجود ندارد.
+   - API مدیریت spacing در GET نبود رکورد را با شش مقدار NULL بازمی‌گرداند؛ PUT از upsert روی id=main استفاده می‌کند.
+   - SQL جدول singleton با CHECK برابر id=main می‌سازد و یک INSERT اولیه با شش padding برابر صفر انجام می‌دهد؛ ON CONFLICT DO NOTHING فقط تکرار همان singleton را بی‌اثر می‌کند.
+   - این Migration یک data write مشخص دارد. پیش از اجرا، مقدار اولیهٔ صفر باید در پذیرش بصری Preview کنترل شود؛ هیچ رکورد تنظیمات قبلی برای حفظ/انتقال در DB فعلی وجود ندارد.
+
+6. Migration 6 — add_private_auction_invitations / REAL_PENDING_SCHEMA_DRIFT
+   - پنج ستون Auction (visibility, sealedBids, sellerDecision, sellerDecisionAt, sellerDecisionById)، index مربوط و جدول AuctionInvite با سه index و سه FK غایب‌اند.
+   - مصرف‌کنندگان runtime بررسی شدند: ایجاد/ویرایش Auction، کنترل bid خصوصی/sealed، انتخاب و ارسال invitation، و تصمیم نهایی فروشنده از این ستون‌ها/جدول استفاده می‌کنند.
+   - Auction فعلی صفر ردیف دارد؛ User چهار و Company صفر ردیف دارند. PK هر سه جدول Auction/User/Company از نوع TEXT و دارای PK است؛ SellIn7DaysApplication نیز TEXT PK دارد.
+   - defaultهای ستون‌های non-null به‌ترتیب PUBLIC، false و PENDING هستند؛ چون Auction فعلی خالی است، backfill ردیف موجود در snapshot فعلی نداریم.
+   - FKهای AuctionInvite به Auction و User با CASCADE و به Company با SET NULL تعریف شده‌اند. invitedById و sellerDecisionById در Prisma schema relation/FK ندارند و Migration نیز برایشان FK نمی‌سازد.
+   - پیش از اجرا، catalog target keys و قفل‌های فعال دوباره بررسی شوند؛ CREATE INDEX و ALTER TABLE نیازمند lock هستند، هرچند اندازهٔ فعلی Auction حدود 24KB است.
+
+#### 16.96.5 — Backup Gate اختصاصی این Migration batch
+- فهرست automated backupهای Prisma برای App Preview در زمان بررسی خالی بود.
+- PITR برای App Preview در دسترس بود: windowHours=12، retentionDays=0، بازهٔ گزارش‌شده 2026-12-26T08:09:53.249Z تا 2026-12-26T19:59:53.249Z.
+- Backup/Restore عمومی قبلی تکرار نشد. هیچ backup، restore یا recovery database جدیدی در این checkpoint ساخته نشد.
+- Gate لازم پیش از نخستین write دیتابیس: زمان newest PITR و قابلیت restore دقیقاً قبل از عملیات دوباره خوانده شود؛ سپس یا recovery copy اختصاصی از همان App Preview DB در مقصد ایزوله ساخته و قابل‌خواندن بودن آن تأیید شود، یا backup قبلی فقط در صورتی پذیرفته شود که تعلق آن به همین DB و تازگی آن نسبت به دادهٔ فعلی اثبات شده باشد. این recovery copy یک عملیات مستقل و نیازمند مجوز صریح است.
+- پیش از DDL، snapshot خواندنی از Ledger، ستون‌ها، indexها، constraintها، row countها و داده‌های حساس به backfill ثبت شود. پس از هر Migration، diagnostics و row-count/postcondition مقایسه شوند.
+- به‌دلیل نبود automated backup در فهرست فعلی، صرفاً به PITR window یا backup آفلاین قدیمی بدون تطبیق timestamp/DB identity تکیه نشود.
+
+#### 16.96.6 — ترتیب اجرایی و توقف ایمن
+1. Migrationهای 1 تا 3: هیچ migrate resolve انجام نشود تا provenance و postconditionهای دقیق با شاهد مستقل حل شوند؛ SQL خام آن‌ها نیز دوباره اجرا نشود.
+2. Migrationهای 4 تا 6: پس از Backup Gate و مجوز مستقل، به‌ترتیب timestamp و با کنترل locks/constraints اجرا شوند.
+3. پس از هر write، paired App/Store schema diagnostics روی exact SHA همان مرحله اجرا شود؛ SKIPPED معادل PASS نیست.
+4. فقط پس از PASS شدن paired diagnostics، Canonical Preview workflow و deploy محافظت‌شده مجاز است؛ سپس health/E2E پنل، upload و Sell7، homepage spacing، auction invitation و listing wizard و در پایان latency مقایسه‌ای اجرا شوند.
+5. PR #777 همچنان protected acceptance vehicle است و بدون مجوز جداگانه merge نمی‌شود. Main، Production، secrets و B2 در دامنهٔ این کار نیستند.
+
+مرز عملیات بخش 16.96: OPS-001، شش فایل Migration، reconciliation SQL، Prisma schema و مصرف‌کنندگان runtime روی Integration فقط‌خواندنی بررسی شدند؛ App و Store ledger، catalog، constraints، row counts و postconditionها فقط با SELECT خوانده شدند؛ وضعیت PITR و automated backups فقط خوانده شد. فقط OPS-001 در شاخهٔ موجود Integration به‌روزرسانی شد. هیچ migrate resolve، DDL/DML، Migration، Seed، Backup/Restore، recovery database، Worker deployment، Secret/B2 write، Production operation، Main change، PR merge یا Branch creation انجام نشد.
