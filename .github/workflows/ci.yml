@@ -515,7 +515,7 @@ jobs:
           DB_PASSWORD: test-password-not-real
           HEAVIX_DOMAIN: test.heavix.example.com
         run: |
-          printf 'DB_PASSWORD=test-password-not-real\nHEAVIX_DOMAIN=test.heavix.example.com\n' > .env.production
+          printf '%s\n' 'DB_PASSWORD=test-password-not-real' 'HEAVIX_DOMAIN=test.heavix.example.com' > .env.production
           RENDERED=$(docker compose --env-file .env.production -f docker-compose.prod.yml config)
           rm -f .env.production
           # 1. Assert caddy service has HEAVIX_DOMAIN = test.heavix.example.com
@@ -558,38 +558,43 @@ jobs:
           HEAVIX_DOMAIN: test.heavix.example.com
         run: |
           set -euo pipefail
+          COMPOSE_FILES=(-f docker-compose.prod.yml)
           cleanup() {
-            docker compose -f docker-compose.prod.yml down || true
-            rm -f .env.production
+            docker compose --env-file .env.production "${COMPOSE_FILES[@]}" down || true
+            rm -f .env.production .docker-compose.ci-ports.yml
             mv Caddyfile.prod Caddyfile 2>/dev/null || true
           }
           trap cleanup EXIT
-          printf 'DB_PASSWORD=test-password-not-real\nHEAVIX_DOMAIN=test.heavix.example.com\n' > .env.production
-          # Use test Caddyfile (no real TLS) for connectivity test
+          printf 'DB_PASSWORD=test-password-not-real\\nHEAVIX_DOMAIN=test.heavix.example.com\\n' > .env.production
+          # Use test Caddyfile (no real TLS) for connectivity test.
           cp Caddyfile Caddyfile.prod
           cp Caddyfile.test Caddyfile
-          docker compose --env-file .env.production -f docker-compose.prod.yml up -d
+          # Publish only Caddy HTTP on a Docker-assigned loopback port. This avoids
+          # collisions with runner services already bound to the standard 80/443 ports.
+          printf '%s\n' 'services:' '  caddy:' '    ports: !override' '      - "127.0.0.1::80"' > .docker-compose.ci-ports.yml
+          COMPOSE_FILES+=(-f .docker-compose.ci-ports.yml)
+          docker compose version
+          docker compose --env-file .env.production "${COMPOSE_FILES[@]}" up -d
           sleep 20
 
           # Verify the runtime image can perform a paired PostgreSQL backup.
           # These databases are disposable CI containers; no valuable data is used.
-          docker compose exec -T app sh -ec 'command -v bash; command -v pg_dump; test -x /app/scripts/backup.sh; test -w /app/backups'
-          docker compose exec -T \
-            -e DB_HOST=db -e DB_PORT=5432 -e DB_USER=heavix -e DB_NAME=heavix -e DB_PASSWORD=test-password-not-real \
-            -e STORE_DB_HOST=store-db -e STORE_DB_PORT=5432 -e STORE_DB_USER=heavix -e STORE_DB_NAME=heavix_store -e STORE_DB_PASSWORD=test-password-not-real \
-            app bash /app/scripts/backup.sh
-          docker compose exec -T app sh -ec 'latest=$(find /app/backups -mindepth 1 -maxdepth 1 -type d ! -name ".*" | sort | tail -n 1); test -n "$latest"; test -s "$latest/main.sql"; test -s "$latest/store.sql"; (cd "$latest" && sha256sum -c checksums.txt)'
+          docker compose --env-file .env.production "${COMPOSE_FILES[@]}" exec -T app sh -ec 'command -v bash; command -v pg_dump; test -x /app/scripts/backup.sh; test -w /app/backups'
+          docker compose --env-file .env.production "${COMPOSE_FILES[@]}" exec -T -e DB_HOST=db -e DB_PORT=5432 -e DB_USER=heavix -e DB_NAME=heavix -e DB_PASSWORD=test-password-not-real -e STORE_DB_HOST=store-db -e STORE_DB_PORT=5432 -e STORE_DB_USER=heavix -e STORE_DB_NAME=heavix_store -e STORE_DB_PASSWORD=test-password-not-real app bash /app/scripts/backup.sh
+          docker compose --env-file .env.production "${COMPOSE_FILES[@]}" exec -T app sh -ec 'latest=$(find /app/backups -mindepth 1 -maxdepth 1 -type d ! -name ".*" | sort | tail -n 1); test -n "$latest"; test -s "$latest/main.sql"; test -s "$latest/store.sql"; (cd "$latest" && sha256sum -c checksums.txt)'
 
-          # Test THROUGH Caddy → app:3000 → /api/health
-          # Must get HTTP 200 — NOT 308 (redirect only), NOT 502/503 (upstream down)
-          HTTP_CODE=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:80/api/health || true)
+          # Test THROUGH Caddy → app:3000 → /api/health using the assigned host port.
+          # Must get HTTP 200 — NOT 308 (redirect only), NOT 502/503 (upstream down).
+          CADDY_ENDPOINT=$(docker compose --env-file .env.production "${COMPOSE_FILES[@]}" port caddy 80)
+          CADDY_PORT="${CADDY_ENDPOINT##*:}"
+          HTTP_CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${CADDY_PORT}/api/health" || true)
           if [ "$HTTP_CODE" != "200" ]; then
-            echo "FAIL: Expected HTTP 200 from Caddy→app /api/health, got $HTTP_CODE"
-            docker compose -f docker-compose.prod.yml logs caddy
-            docker compose -f docker-compose.prod.yml logs app
+            echo "FAIL: Expected HTTP 200 from Caddy→app /api/health, got $HTTP_CODE (endpoint: $CADDY_ENDPOINT)"
+            docker compose --env-file .env.production "${COMPOSE_FILES[@]}" logs caddy
+            docker compose --env-file .env.production "${COMPOSE_FILES[@]}" logs app
             exit 1
           fi
-          echo "SUCCESS: Caddy→app connectivity proven (HTTP 200 from /api/health)"
+          echo "SUCCESS: Caddy→app connectivity proven (HTTP 200 from /api/health via $CADDY_ENDPOINT)"
 
   # Report-only compatibility probe: does not deploy or touch production resources.
   # Intentionally non-blocking while we learn whether vinext supports this app.
