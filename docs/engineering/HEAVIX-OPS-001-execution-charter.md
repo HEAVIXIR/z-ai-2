@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.83
-- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-26)
-- آخرین بازنگری اجرایی: 2026-12-26 (تکمیل بررسی forensic شش Migration در App Preview و آماده‌سازی Backup Gate اختصاصی در بخش 16.96)
+- نسخه: 3.84
+- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-27)
+- آخرین بازنگری اجرایی: 2026-12-27 (ساخت و اعتبارسنجی مستقل PITR Recovery Copy برای App Preview در بخش 16.97)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -5161,3 +5161,43 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 5. PR #777 همچنان protected acceptance vehicle است و بدون مجوز جداگانه merge نمی‌شود. Main، Production، secrets و B2 در دامنهٔ این کار نیستند.
 
 مرز عملیات بخش 16.96: OPS-001، شش فایل Migration، reconciliation SQL، Prisma schema و مصرف‌کنندگان runtime روی Integration فقط‌خواندنی بررسی شدند؛ App و Store ledger، catalog، constraints، row counts و postconditionها فقط با SELECT خوانده شدند؛ وضعیت PITR و automated backups فقط خوانده شد. فقط OPS-001 در شاخهٔ موجود Integration به‌روزرسانی شد. هیچ migrate resolve، DDL/DML، Migration، Seed، Backup/Restore، recovery database، Worker deployment، Secret/B2 write، Production operation، Main change، PR merge یا Branch creation انجام نشد.
+
+
+## 16.97 — تکمیل Recovery Copy مستقل و اعتبارسنجی paired App Preview — 2026-12-27
+
+### 16.97.1 — مشخصات Recovery Copy و PITR
+
+- منبع: App Preview، database ID `db_ew8d6duermpt125paxaqorr9` در پروژهٔ `heavix-app-preview` (`proj_ixevv7dtzykr8qbj3xdxpcbq`).
+- نقطهٔ بازیابی انتخاب‌شده از PITR: `2026-12-26T20:10:49.896Z`.
+- Recovery Copy مستقل: `heavix-app-preview-recovery-20261226-2010z`، database ID `db_su9s4t203ehxbfexq1ykurnh`، همان پروژه و منطقهٔ Europe (Frankfurt / eu-central-1).
+- زمان ایجاد گزارش‌شده: `2026-12-26T20:20:30.690Z`.
+- وضعیت ابتدا در حال بازیابی بود و در بررسی بعدی به `ready` رسید. فقط پس از مشاهدهٔ READY، اتصال و بررسی SQL فقط‌خواندنی انجام شد.
+- این Recovery Copy از PITR ساخته شده و backup عمومی یا automated backup جدیدی نیست؛ وضعیت خالی فهرست automated backupها و `retentionDays=0` که در بخش 16.96 ثبت شده بود، به‌عنوان واقعیت تاریخی حفظ می‌شود.
+
+### 16.97.2 — نتیجهٔ مقایسهٔ فقط‌خواندنی منبع و Recovery Copy
+
+در هر دو دیتابیس، در queryهای مقایسه‌ای یکسان و فقط‌خواندنی، موارد زیر یکسان به‌دست آمد:
+
+- `_prisma_migrations`: تعداد 16 ردیف؛ هر 16 دارای `finished_at`، بدون rollback و بدون migration نیمه‌تمام.
+- شش Migration مورد بررسی بخش 16.96 همچنان در Ledger غایب‌اند.
+- `ListingQuotaUsage`: تعداد 9 ردیف؛ 5 مورد `ORDINARY` و 4 مورد `FEATURED`.
+- `SellIn7DaysApplication`: یک ردیف؛ `Auction`: صفر؛ `User`: چهار؛ `Company`: صفر؛ `Listing`: هجده.
+- مقادیر `monthlyOrdinaryListings`: BASIC=2، PRO=2 و PREMIUM=4.
+- فهرست indexهای موجود و ساختار فیزیکی مورد بررسی نیز در دو طرف همسان بود.
+
+### 16.97.3 — تأیید postconditionهای موجود و مرز Migrationهای 4 تا 6
+
+- آثار فیزیکی Migrationهای 1 تا 3 در Recovery Copy حاضرند: ستون‌های `attributeValues` و `listingId`، ایندکس و FK مربوط با `ON UPDATE CASCADE ON DELETE SET NULL)؛ ستون `monthlyOrdinaryListings`، `featuredUntil` و `featuredSource`؛ جدول و ایندکس‌های `ListingQuotaUsage` و مقادیر فعلی طرح‌های اشتراک.
+- این تطبیق فقط وجود postconditionهای فعلی را ثابت می‌کند؛ provenance تاریخی اجرای Migrationهای 1 تا 3، اجرای UPDATEهای تاریخی یا زمان ایجاد داده‌ها را ثابت نمی‌کند. بنابراین ابهام provenance باز است و هیچ `migrate resolve --applied` یا اجرای مجدد SQL برای Migrationهای 1 تا 3 مجاز/انجام‌شده تلقی نمی‌شود.
+- Migration 4 هنوز اجرا نشده است: `mediaAssetIds` و جدول `SellIn7DaysUploadGrant` در هر دو طرف غایب‌اند.
+- Migration 5 هنوز اجرا نشده است: جدول `HomepageLayoutSettings` در هر دو طرف غایب است.
+- Migration 6 هنوز اجرا نشده است: پنج ستون جدید Auction و جدول `AuctionInvite` در هر دو طرف غایب‌اند.
+
+### 16.97.4 — تصمیم Gate و اقدامات بعدی
+
+- **Recovery Copy sub-gate: PASS**؛ Recovery Copy مستقل به READY رسید و queryهای ساختار، Ledger، شمارش‌ها و داده‌های حساس به reconciliation با App Preview منبع همسان بودند.
+- **Migration write gate: NOT GRANTED**؛ این PASS مجوز اجرای Migration، تغییر Ledger، DDL/DML، Seed یا deploy نیست. پیش از هر write واقعی باید PITR point و قابلیت بازیابی در همان زمان دوباره بررسی، lock/constraintها کنترل و snapshot نهایی همان لحظه ثبت شود.
+- گام بعدی فقط ادامهٔ بررسی forensic منشأ Migrationهای 1 تا 3 و آماده‌سازی اجرای کنترل‌شدهٔ Migrationهای 4 تا 6 است؛ اجرای Migrationهای 4 تا 6 نیازمند مجوز صریح جداگانه است.
+- Recovery Copy و منبع با SELECT بررسی شدند؛ هیچ داده‌ای در هیچ‌یک تغییر نکرد. هیچ Migration، `migrate resolve`، DDL، DML، Seed، Worker deploy، Secret/B2 write، Production operation، Main change، PR merge یا Branch creation انجام نشد.
+
+مرز ثبت بخش 16.97: یک Recovery Copy مستقل از PITR ساخته شد؛ وضعیت آن تا READY پیگیری شد؛ فقط SELECT روی Recovery Copy و App Preview منبع اجرا شد؛ فقط OPS-001 در شاخهٔ canonical Integration به‌روزرسانی می‌شود. هیچ تغییر دیتابیس یا انتشار برنامه انجام نشد.
