@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.86
+- نسخه: 3.87
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-27)
-- آخرین بازنگری اجرایی: 2026-12-27 (بازسازی محتمل مسیر db:push:preview و شواهد seed سهمیه از PostgreSQL query statistics در بخش 16.99)
+- آخرین بازنگری اجرایی: 2026-12-27 (اصلاح forensic دربارهٔ SQLite-only بودن db:push:preview و بررسی مسیر احتمالی db:push اصلی در بخش 16.100)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -5281,9 +5281,45 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 
 ### 16.99.5 — تصمیم اجرایی
 
-- توضیح اصلی Ledger gap اکنون به‌صورت **احتمال قوی: db:push:preview out-of-band در بازهٔ 7 تا 10 دسامبر** ثبت می‌شود؛ Seed مستقل plan در 10 دسامبر نیز با query statistics پشتیبانی می‌شود.
+- فرضیهٔ `db:push:preview` در بخش 16.100 رد شده است؛ مسیر دقیق ایجاد ساختارهای فیزیکی بدون Ledger هنوز اثبات نشده است. شواهد اجرای Seed مستقل plan در 10 دسامبر همچنان معتبر و جدا از schema provenance است.
 - این نتیجه مجوز اجرای `db:push:preview`، `migrate resolve)، Migration، DDL/DML یا Seed جدید نیست.
 - Migration 3 به‌علت ابهام در provenance backfill همچنان نیازمند بررسی جداگانه است. Migrationهای 4 تا 6 نیز همچنان pending هستند و اجرای آن‌ها فقط از مسیر Gate v2، پس از backup B2 تازه و attestation بازیابی روی exact SHA نهایی و مجوز صریح جداگانه مجاز خواهد بود.
 - در این بررسی هیچ تغییری در دیتابیس، Ledger، B2، Worker، Secret، Main یا PR ایجاد نشد.
 
 مرز ثبت بخش 16.99: فقط source history، commit diffs، package scripts، Preview schema snapshots، Actions logs و pg_stat_statements به‌صورت read-only بررسی شدند. هیچ دستور db push یا Migration/Seed اجرا نشد.
+
+
+## 16.100 — اصلاح فرضیهٔ schema push و تعیین مرز مسیر PostgreSQL — 2026-12-27
+
+### 16.100.1 — رد فرضیهٔ db:push:preview
+
+- بررسی دقیق datasource فایل `prisma/preview-schema.prisma` نشان داد provider آن `sqlite` است، نه PostgreSQL؛ این فایل از `PREVIEW_DATABASE_URL` استفاده می‌کند.
+- `db:push:preview` در `package.json` برابر `prisma db push --skip-generate --schema=prisma/preview-schema.prisma` است.
+- `.zscripts/database-runtime-build.sh` این فرمان را با `PREVIEW_DATABASE_URL=file:$TARGET_DB_PATH` اجرا می‌کند تا فقط فایل SQLite داخل build artifact را مقداردهی کند. تست `tests/database-runtime-build.sh` نیز تصریح می‌کند که فقط build artifact تغییر کند و source project دست‌نخورده بماند.
+- GitHub CI در مرحلهٔ «Validate and exercise the Preview SQLite schema» مقدار `PREVIEW_DATABASE_URL=file:/tmp/heavix-preview-schema-validation.db` می‌دهد و همان مسیر SQLite را اجرا می‌کند.
+- بنابراین همسانی بخشی از مدل‌های `preview-schema.prisma` در commit 2026-12-10 با وضعیت PostgreSQL App Preview صرفاً تطبیق محتوای مدل‌هاست؛ این تطبیق **هیچ شاهدی** برای اجرای `db:push:preview` روی App Preview PostgreSQL نیست.
+- فرضیهٔ بخش 16.99.2 مبنی بر اینکه `db:push:preview` علت Ledger gap بوده، صریحاً **WITHDRAWN / ردشده** است.
+
+### 16.100.2 — مسیر PostgreSQL محتمل، اما اثبات‌نشده
+
+- `prisma/schema.prisma` در commit 2026-12-10 از provider برابر `postgresql` و `DATABASE_URL` استفاده می‌کرد.
+- script اصلی `db:push` در `package.json` برابر `prisma db push --schema=prisma/schema.prisma` است. این مسیر برخلاف `db:push:preview` از نظر فنی می‌تواند روی PostgreSQL اجرا شود و ساختار فیزیکی بسازد، بدون آنکه رکورد موفق در `_prisma_migrations` درج کند.
+- فایل `.zscripts/dev.sh` در startup محلی، `bun run db:push` را اجرا می‌کند و پیش از آن target identity guard اختصاصی App Preview ندارد. اگر محیط اجرای آن به‌اشتباه یا عمداً `DATABASE_URL` را به App Preview متصل کرده باشد، این مسیر می‌توانسته schema را بدون Ledger همگام کند.
+- با این حال، هیچ log یا command transcript از اجرای `db:push` اصلی روی App Preview پیدا نشد. GitHub CI فرمان‌های db push را با URLهای localhost/دیتابیس‌های موقت اجرا می‌کند؛ Preview deployment workflow نیز Migration/Seed را اجرا نکرده است. پس اجرای `db:push` اصلی روی App Preview فقط یک مسیر فنی ممکن است، نه واقعیت اثبات‌شده.
+- توضیح‌های باقی‌مانده شامل اجرای out-of-band `db:push` اصلی با `DATABASE_URL` متصل به App Preview یا اجرای مستقیم DDL/SQL هستند. شواهد موجود بین این گزینه‌ها تمایز قطعی ایجاد نمی‌کند.
+
+### 16.100.3 — جمع‌بندی اصلاح‌شدهٔ provenance
+
+- Migration 1: postconditionهای فیزیکی در App Preview وجود دارند و در query-history از 2026-12-07 به بعد بررسی شده‌اند؛ ابزار/فرمان ایجاد آن‌ها مشخص نیست.
+- Migration 2: ساختار فیزیکی شامل ستون‌ها و جدول سهمیه وجود دارد؛ query-history اجرای Seed مستقل طرح‌ها را پشتیبانی می‌کند، اما منشأ DDL Migration 2 را ثابت نمی‌کند.
+- Migration 3: عملیات داده‌ای backfill همچنان UNKNOWN است؛ 9 ردیف quota و مقادیر `featuredSource` با postcondition سازگارند ولی منشأ آن‌ها ثابت نشده است.
+- Migrationهای 4 تا 6: ساختارهای هدف همچنان در دیتابیس غایب‌اند و در Ledger نیز ثبت نشده‌اند.
+- بنابراین عبارت دقیق وضعیت این است: **physical schema present without migration ledger; exact DDL provenance unknown**. نه `db:push:preview` و نه `db:push` اصلی به‌عنوان فرمان اجراشده ثبت نمی‌شوند.
+
+### 16.100.4 — تصمیم ایمن
+
+- هیچ `db:push:preview`، `db:push`، SQL مستقیم، Migration، `migrate resolve`، Seed، DDL یا DML در این بررسی اجرا نشد.
+- هیچ‌یک از سه Migration اول تا زمان ارائهٔ شاهد provenance یا تصمیم صریح دربارهٔ پذیرش reconciliation با provenance نامعلوم، به Ledger افزوده نمی‌شود.
+- مسیر عملیاتی فعلی برای Migrationهای 4 تا 6 همچنان Gate v2، backup رمزگذاری‌شدهٔ B2 تازه و مقید به exact SHA، attestation بازیابی آفلاین و مجوز صریح جداگانه است.
+
+مرز ثبت بخش 16.100: بررسی datasource و package scripts، local dev shell، CI configuration و test harness فقط‌خواندنی بود؛ هیچ دستور schema push یا تغییر دیتابیس اجرا نشد.
