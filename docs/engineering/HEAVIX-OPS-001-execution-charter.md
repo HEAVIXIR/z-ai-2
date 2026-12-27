@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.85
+- نسخه: 3.86
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-27)
-- آخرین بازنگری اجرایی: 2026-12-27 (تکمیل forensic تاریخچهٔ Preview، تشخیص اختلاف schema تاریخی و ممیزی Migration Gate v2 در بخش 16.98)
+- آخرین بازنگری اجرایی: 2026-12-27 (بازسازی محتمل مسیر db:push:preview و شواهد seed سهمیه از PostgreSQL query statistics در بخش 16.99)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -5244,3 +5244,46 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - گام بعدی مجاز بدون تغییر دیتابیس: تکمیل تطبیق exact-SHA و آماده‌سازی مدرک backup موردنیاز Gate. ایجاد backup B2 و اجرای هر عملیات Migration، مجوزهای جداگانه می‌خواهند.
 
 مرز ثبت بخش 16.98: GitHub Actions logs و commit history فقط‌خواندنی بررسی شدند؛ App Preview و Recovery Copy فقط با SELECT بررسی شدند؛ کد Gate v2 فقط خوانده شد؛ هیچ دیتابیس یا منبع ذخیره‌سازی تغییر نکرد.
+
+
+## 16.99 — بازسازی مسیر محتمل schema push و Seed سهمیه در App Preview — 2026-12-27
+
+### 16.99.1 — تطبیق دقیق Preview schema با وضعیت فیزیکی دیتابیس
+
+- در commit `17c51b3a8c415c0767b58921b95ee49ebed4281b` (2026-12-10 09:44:34Z)، فایل `prisma/preview-schema.prisma` شامل این ساختارها بود: `SellIn7DaysApplication.attributeValues`، `listingId)، `SubscriptionPlan.monthlyOrdinaryListings`، `Listing.featuredUntil)، `featuredSource` و جدول `ListingQuotaUsage`.
+- همان فایل در آن commit هنوز `mediaAssetIds)، `SellIn7DaysUploadGrant)، `HomepageLayoutSettings)، `AuctionInvite) یا ستون‌های Auction مربوط به Migration 6 را نداشت.
+- وضعیت فیزیکی App Preview در بررسی 2026-12-27 دقیقاً همین مرز را نشان می‌دهد: ساختارهای Migrationهای 1 و 2 موجود و ساختارهای Migrationهای 4 تا 6 غایب‌اند. Migration 3 در این بازه ساختار جدیدی فراتر از ساختار Migration 2 اضافه نمی‌کند؛ SQL آن عمدتاً idempotent است و علاوه بر کنترل/تکمیل ستون‌ها و جدول، عملیات داده‌ای backfill دارد.
+- تاریخچهٔ تغییرات `preview-schema.prisma` این تطبیق را تقویت می‌کند: Migration 1 در commit `bdfce52f711b07d29997ba37d4b55469c024f901` (2026-12-07) به Preview schema اضافه شد؛ Migration 2 در `96e43a524fb0147de578fc4118d8444792f93871` (2026-12-08) اضافه شد؛ اشیای Migration 4 و 6 در `5c9610b46a6cd6983682d1e6ad5d6d6d9dd22062` (2026-12-12) و جدول Migration 5 در `e8667094ba92b57750bdb681a19cf7e787c49948` (2026-12-12) به Preview schema افزوده شدند. دیتابیس فعلی اشیای افزوده‌شده در 12 دسامبر را ندارد.
+
+### 16.99.2 — مسیر db:push:preview به‌عنوان توضیح اصلی Ledger gap
+
+- `package.json` در commit `17c51b3...` دارای script زیر بود: `db:push:preview = prisma db push --skip-generate --schema=prisma/preview-schema.prisma`. این script از حداقل commit `1286eb6c1bd954a27b3c1f0847a4fec8cefad692` در 2026-11-15 وجود داشته و در آن commit گزینهٔ `--accept-data-loss` از آن حذف شده بود.
+- `prisma db push` ساختار فیزیکی را با Prisma schema همگام می‌کند، اما رکوردهای اجرای Migration در `_prisma_migrations` ایجاد نمی‌کند. بنابراین این مسیر می‌تواند به‌تنهایی وضعیت «ساختار موجود، Ledger فاقد Migration» را ایجاد کند.
+- تطبیق فعلی دیتابیس با نسخهٔ Preview schema در 2026-12-10، همراه با غیبت اشیای افزوده‌شده در 2026-12-12، با این سناریو سازگار است که `db:push:preview` در بازهٔ 7 تا 10 دسامبر اجرا شده باشد و پس از افزوده‌شدن Migrationهای 4 تا 6 دوباره اجرا نشده باشد.
+- هیچ لاگ مستقیم از اجرای `db:push:preview` در Actions یا خروجی shell در دست نیست. اجرای موفق Preview در 7 دسامبر و اجرای موفق Preview در 10 دسامبر هر دو صریحاً اعلام کرده‌اند Migration/Seed را اجرا نکرده‌اند. بنابراین منشأ out-of-band محتمل است، اما فرمان دقیق، زمان دقیق و اجراکننده **اثبات نشده‌اند**.
+- **نتیجهٔ forensic:** `db:push:preview` محتمل‌ترین توضیح برای ساختارهای فیزیکی Migrationهای 1 و 2 بدون Ledger است؛ این نتیجه فرضیهٔ قوی است، نه سند اجرای قطعی. این script نباید اکنون روی App Preview اجرا شود؛ مسیر مجاز فعلی همان Migration Gate v2 و backup/restore محافظت‌شدهٔ بخش 16.98 است.
+
+### 16.99.3 — شواهد اجرای Seed مستقل SubscriptionPlan
+
+- فایل `prisma/seed-listing-quota-plans.ts` در commit `e3fcd7e5ed6aa5bae9a9dcd37c66071bee40cbf4` (09:42:20Z) اضافه و در `17c51b3a8c415c0767b58921b95ee49ebed4281b` (09:44:34Z) اصلاح شد.
+- این Seed قبل از نوشتن، App Preview را با database OID و system identifier کنترل می‌کند و صریحاً وجود `ListingQuotaUsage` و ستون `SubscriptionPlan.monthlyOrdinaryListings` را شرط می‌گذارد. سپس سه طرح BASIC/PRO/PREMIUM را upsert می‌کند.
+- در `pg_stat_statements` منبع App Preview، آمار reset از `2026-11-06T07:49:47.830Z` بود و `track=top` و `track_utility=on` گزارش شد. یک statement با امضای SQL متناظر با upsert سه‌ردیفی `SubscriptionPlan` ثبت شده است: `calls=1)، `rows=3)، `stats_since=2026-12-10T09:44:45.756Z`. این signature و زمان ثبت آماری با فایل Seed و commit آن تطابق قوی دارد؛ `stats_since` زمان آغاز ثبت آمار آن statement است و نباید بدون لاگ مستقل به‌عنوان timestamp قطعی اجرای فرمان تفسیر شود.
+- در query آماری جداگانه در 2026-12-09، خواندن `SubscriptionPlan` صفر ردیف برگردانده بود؛ پس از statement سه‌ردیفی 2026-12-10، query خواندن planها سه ردیف برگرداند. این شواهد نشان می‌دهد سه طرح در این بازه با یک عملیات Seed/upsert ایجاد یا به‌روزرسانی شده‌اند.
+- GitHub Actions Run `48517695717` روی همان commit در 09:44:37Z آغاز شد و موفق بود؛ summary آن صریحاً می‌گوید `Database migrations/seeds: not invoked`. پس این Seed از آن workflow اجرا نشده است. منبع اجرای دقیق/اجراکننده مشخص نیست و به‌احتمال زیاد یک اجرای out-of-band بوده است.
+- این Seed فقط طرح‌های اشتراک را upsert می‌کند؛ schema نمی‌سازد و اجرای Migration 2 یا DMLهای Migration 3 را ثابت نمی‌کند. در نتیجه مقادیر فعلی BASIC/PRO/PREMIUM دیگر شاهدی برای اجرای UPDATEهای Migration 2 محسوب نمی‌شوند؛ plan rowها در query قبلی خالی بوده و سپس Seed آن‌ها را ساخته/به‌روزرسانی کرده است.
+
+### 16.99.4 — مرز دانسته‌ها دربارهٔ Migration 3
+
+- Migration 3 از نظر ساختار با Migration 2 هم‌پوشانی دارد و به‌صورت `IF NOT EXISTS` نوشته شده است. بخش داده‌ای آن شامل تبدیل Featuredهای legacy به `featuredSource='ADMIN'` و backfill ردیف‌های `ORDINARY` در `ListingQuotaUsage` است.
+- 9 ردیف فعلی `ListingQuotaUsage` و مقادیر فعلی `featuredSource` با postconditionهای مورد انتظار سازگارند؛ اما هیچ شاهد مستقیم و مستقل پیدا نشد که این ردیف‌ها و updateها را به اجرای Migration 3 متصل کند. آن‌ها ممکن است از backfill، runtime یا مسیر داده‌ای دیگری آمده باشند.
+- query-history موجود برای اثبات قطعی اجرای SQL Migration 3 کافی نیست. بنابراین provenance داده‌ای Migration 3 همچنان **UNKNOWN** می‌ماند؛ نه اجرای آن تأیید می‌شود و نه عدم اجرای آن.
+- برای Migrationهای 1 و 2 نیز تطبیق schema و مسیر محتمل db push، منشأ قطعی ایجاد DDL را مشخص نمی‌کند. هیچ `migrate resolve --applied` مجاز یا انجام‌شده نیست.
+
+### 16.99.5 — تصمیم اجرایی
+
+- توضیح اصلی Ledger gap اکنون به‌صورت **احتمال قوی: db:push:preview out-of-band در بازهٔ 7 تا 10 دسامبر** ثبت می‌شود؛ Seed مستقل plan در 10 دسامبر نیز با query statistics پشتیبانی می‌شود.
+- این نتیجه مجوز اجرای `db:push:preview`، `migrate resolve)، Migration، DDL/DML یا Seed جدید نیست.
+- Migration 3 به‌علت ابهام در provenance backfill همچنان نیازمند بررسی جداگانه است. Migrationهای 4 تا 6 نیز همچنان pending هستند و اجرای آن‌ها فقط از مسیر Gate v2، پس از backup B2 تازه و attestation بازیابی روی exact SHA نهایی و مجوز صریح جداگانه مجاز خواهد بود.
+- در این بررسی هیچ تغییری در دیتابیس، Ledger، B2، Worker، Secret، Main یا PR ایجاد نشد.
+
+مرز ثبت بخش 16.99: فقط source history، commit diffs، package scripts، Preview schema snapshots، Actions logs و pg_stat_statements به‌صورت read-only بررسی شدند. هیچ دستور db push یا Migration/Seed اجرا نشد.
