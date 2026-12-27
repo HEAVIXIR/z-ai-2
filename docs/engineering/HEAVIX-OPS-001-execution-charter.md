@@ -5187,7 +5187,7 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 
 ### 16.97.3 — تأیید postconditionهای موجود و مرز Migrationهای 4 تا 6
 
-- آثار فیزیکی Migrationهای 1 تا 3 در Recovery Copy حاضرند: ستون‌های `attributeValues` و `listingId`، ایندکس و FK مربوط با `ON UPDATE CASCADE ON DELETE SET NULL)؛ ستون `monthlyOrdinaryListings`، `featuredUntil` و `featuredSource`؛ جدول و ایندکس‌های `ListingQuotaUsage` و مقادیر فعلی طرح‌های اشتراک.
+- آثار فیزیکی Migrationهای 1 تا 3 در Recovery Copy حاضرند: ستون‌های `attributeValues` و `listingId`، ایندکس و FK مربوط با `ON UPDATE CASCADE ON DELETE SET NULL`؛ ستون `monthlyOrdinaryListings`، `featuredUntil` و `featuredSource`؛ جدول و ایندکس‌های `ListingQuotaUsage` و مقادیر فعلی طرح‌های اشتراک.
 - این تطبیق فقط وجود postconditionهای فعلی را ثابت می‌کند؛ provenance تاریخی اجرای Migrationهای 1 تا 3، اجرای UPDATEهای تاریخی یا زمان ایجاد داده‌ها را ثابت نمی‌کند. بنابراین ابهام provenance باز است و هیچ `migrate resolve --applied` یا اجرای مجدد SQL برای Migrationهای 1 تا 3 مجاز/انجام‌شده تلقی نمی‌شود.
 - Migration 4 هنوز اجرا نشده است: `mediaAssetIds` و جدول `SellIn7DaysUploadGrant` در هر دو طرف غایب‌اند.
 - Migration 5 هنوز اجرا نشده است: جدول `HomepageLayoutSettings` در هر دو طرف غایب است.
