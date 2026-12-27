@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.84
+- نسخه: 3.85
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-27)
-- آخرین بازنگری اجرایی: 2026-12-27 (ساخت و اعتبارسنجی مستقل PITR Recovery Copy برای App Preview در بخش 16.97)
+- آخرین بازنگری اجرایی: 2026-12-27 (تکمیل forensic تاریخچهٔ Preview، تشخیص اختلاف schema تاریخی و ممیزی Migration Gate v2 در بخش 16.98)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -5201,3 +5201,46 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - Recovery Copy و منبع با SELECT بررسی شدند؛ هیچ داده‌ای در هیچ‌یک تغییر نکرد. هیچ Migration، `migrate resolve`، DDL، DML، Seed، Worker deploy، Secret/B2 write، Production operation، Main change، PR merge یا Branch creation انجام نشد.
 
 مرز ثبت بخش 16.97: یک Recovery Copy مستقل از PITR ساخته شد؛ وضعیت آن تا READY پیگیری شد؛ فقط SELECT روی Recovery Copy و App Preview منبع اجرا شد؛ فقط OPS-001 در شاخهٔ canonical Integration به‌روزرسانی می‌شود. هیچ تغییر دیتابیس یا انتشار برنامه انجام نشد.
+
+
+## 16.98 — تکمیل forensic تاریخچهٔ Migrationها و ممیزی Migration Gate v2 — 2026-12-27
+
+### 16.98.1 — بررسی اجرای Preview در زمان معرفی شش Migration
+
+- GitHub Actions Run `47830020355` در 2026-12-07 روی commit `bdfce52f711b07d29997ba37d4b55469c024f901`، یعنی commit معرفی Migration اول، با موفقیت Worker Preview را build/deploy کرد. جمع‌بندی همان اجرا صریحاً ثبت کرده است: `Database migrations/seeds: not invoked`. این اجرا شاهد اجرای Migration اول روی دیتابیس نیست.
+- GitHub Actions Run `48156534991` در 2026-12-08 روی commit `96e43a524fb0147de578fc4118d8444792f93871` در بررسی مسیر جزئیات آگهی شکست خورد. فهرست مراحل آن شامل اجرای Migration نیست و مرحلهٔ B2 diagnostic نیز skipped شد؛ بنابراین شاهد اجرای Migration دوم نیست.
+- برای بازهٔ 2026-12-07 تا 2026-12-12، پرس‌وجوی GitHub Actions هیچ run با event برابر `workflow_dispatch` برنگرداند. این فقط وضعیت تاریخچهٔ Actions را توصیف می‌کند و اجرای دستی خارج از GitHub Actions یا SQL مستقیم را رد نمی‌کند.
+- نتیجهٔ محدود و معتبر: دو اجرای Preview بررسی‌شده، علت وجود postconditionهای Migrationهای 1 تا 3 را توضیح نمی‌دهند. منشأ واقعی ایجاد این ساختارها همچنان نامعلوم است؛ هیچ فرضی دربارهٔ اجرای دستی، `db push` یا SQL مستقیم به‌عنوان واقعیت ثبت نمی‌شود.
+
+### 16.98.2 — Run #5 تشخیصی 2026-12-19 و علت شکست آن
+
+- GitHub Actions Run `50532981777` روی commit `8ca3f207f4635b3ca78ded9b1c2cb89080c36d3d`، workflow برابر `.github/workflows/heavix-preview-readonly-reconciliation.yml`، در مرحلهٔ «Compare both Preview schemas with Prisma models» شکست خورد.
+- کنترل هویت دقیق App و Store Preview و TLS موفق بود؛ بررسی Ledger فقط‌خواندنی 16 Migration موفق در App و 3 Migration موفق در Store را نشان داد. هر شش Migration مورد بررسی در Ledger ثبت نشده بودند.
+- خروجی schema reconciliation نشان داد postconditionهای فیزیکی Migrationهای 1 تا 3 موجودند و اشیای Migrationهای 4 تا 6 غایب‌اند. خروجی Prisma diff در App سه جدول `AuctionInvite`، `HomepageLayoutSettings` و `SellIn7DaysUploadGrant)، پنج ستون جدید Auction، ستون `mediaAssetIds)، indexها و FKهای مربوط را به‌عنوان تفاوت نشان داد. Store diff برابر «No difference detected» بود.
+- همان diff یک اختلاف مستقل دیگر نیز نشان داد: default دیتابیس برای `BuyRequestAttributeValue.updatedAt` برابر `CURRENT_TIMESTAMP` بود، در حالی که Prisma schema آن زمان default نداشت.
+- این workflow فقط‌خواندنی بود و در لاگ صریحاً اعلام کرد: `Read-only Preview reconciliation found drift. No database changes were made.` بنابراین Run #5 هیچ Migration یا اصلاح دیتابیسی انجام نداده است.
+
+### 16.98.3 — رفع اختلاف تاریخی BuyRequestAttributeValue.updatedAt
+
+- Commit `3703d9aabdf6c6623a84b5fe166f1cb17221e4f8` در 2026-12-22، مدل `BuyRequestAttributeValue.updatedAt` را از `DateTime @updatedAt` به `DateTime @default(now()) @updatedAt` تغییر داد تا با Migration موجود همسو شود.
+- در بررسی فقط‌خواندنی 2026-12-27، هم App Preview منبع و هم Recovery Copy مقدار دیتابیسی `CURRENT_TIMESTAMP` را برای همین ستون گزارش کردند؛ بنابراین آن اختلاف تاریخیِ مشخص در کد فعلی اصلاح شده است.
+- هنوز `prisma migrate diff` کامل روی exact SHA فعلی اجرا نشده است؛ پس این اصلاح را نباید معادل PASS کامل Schema parity دانست. تفاوت‌های مربوط به Migrationهای 4 تا 6 همچنان عمداً باقی‌اند.
+
+### 16.98.4 — ممیزی کد Migration Gate v2
+
+- Workflow موجود: `.github/workflows/app-preview-migration-gate-v2.yml`؛ validator: `scripts/ops/validate-app-preview-migration-gate.mjs`؛ runner: `scripts/ops/run-app-preview-migration-gate.sh`.
+- Validator، شاخهٔ canonical Integration، برابری source SHA با GitHub SHA، فهرست دقیق 22 پوشهٔ Migration و SHA-256 دقیق SQL انتخاب‌شده را کنترل می‌کند.
+- Migrationهای 1 تا 3 فقط با عملیات `RECONCILE_ALREADY_PRESENT` پذیرفته می‌شوند و runner پیش از عملیات، postcondition فیزیکی اختصاصی را بررسی می‌کند؛ سپس عملیات آن‌ها `prisma migrate resolve --applied` است، نه اجرای SQL تاریخی.
+- Migrationهای 4 تا 6 فقط با عملیات `APPLY_ONE_PENDING` پذیرفته می‌شوند؛ runner ابتدا نبودن اشیای هدف را کنترل می‌کند و سپس فقط همان Migration انتخاب‌شده را از طریق `prisma migrate deploy` اجرا می‌کند. پوشه‌های پنج Migration دیگر برای محدود کردن discovery موقتاً quarantine می‌شوند.
+- پیش از مرحلهٔ اجرا، workflow v2 یک backup رمزگذاری‌شدهٔ App Preview از همان exact SHA می‌خواهد: run موفق و مشخص، read-back شیء B2 و checksum، provenance امضاشده، manifest مقید به database identity و migration operation، و attestation بازیابی آفلاین روی PostgreSQL موقت. backup باید حداکثر شش ساعت عمر داشته باشد. اجرای عملیات در Environment محافظت‌شدهٔ `heavix-preview-deploy` قرار دارد.
+- PITR Recovery Copy ثبت‌شده در بخش 16.97 به‌تنهایی جایگزین این مدرک B2 و attestation مورد انتظار workflow v2 نیست. backupهای موفق قدیمی نیز به‌دلیل عدم تطبیق exact SHA و/یا عمر بیش از شش ساعت قابل استفاده برای این Gate نیستند.
+- در فهرست 818 اجرای GitHub Actions از 2026-12-21 تا 2026-12-27، هیچ اجرای workflow با نام Migration Gate v2 پیدا نشد. بنابراین این Gate هنوز در Actions اجرا و اثبات نشده است.
+
+### 16.98.5 — تصمیم اجرایی و توقف ایمن
+
+- منشأ تاریخی Migrationهای 1 تا 3 همچنان **UNKNOWN** است. postconditionهای موجود برای تصمیم فنی مهم‌اند، اما به‌تنهایی ثابت نمی‌کنند SQL همان Migrationها چه زمانی یا با چه ابزار/فرآیندی اجرا شده است. `migrate resolve --applied` همچنان نیازمند تصمیم و مجوز صریح جداگانه است.
+- برای Migrationهای 4 تا 6، Gate v2 از نظر کد مسیر اجرای تک‌Migration با precondition/backup/restore evidence را تعریف کرده است؛ اما نه backup B2 تازه و مقید به exact SHA نهایی این سند ایجاد شده و نه خود Gate v2 اجرا شده است.
+- این به‌روزرسانی فقط forensic تاریخچه، workflowها، commitها و لاگ‌ها را ثبت می‌کند. هیچ backup یا B2 write، Migration، `migrate resolve`، DDL/DML، Seed، Worker deploy، Secret change، Production operation، Main change، PR merge یا Branch creation انجام نشده است.
+- گام بعدی مجاز بدون تغییر دیتابیس: تکمیل تطبیق exact-SHA و آماده‌سازی مدرک backup موردنیاز Gate. ایجاد backup B2 و اجرای هر عملیات Migration، مجوزهای جداگانه می‌خواهند.
+
+مرز ثبت بخش 16.98: GitHub Actions logs و commit history فقط‌خواندنی بررسی شدند؛ App Preview و Recovery Copy فقط با SELECT بررسی شدند؛ کد Gate v2 فقط خوانده شد؛ هیچ دیتابیس یا منبع ذخیره‌سازی تغییر نکرد.
