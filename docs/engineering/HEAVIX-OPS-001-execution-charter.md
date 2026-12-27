@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.87
+- نسخه: 3.88
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-27)
-- آخرین بازنگری اجرایی: 2026-12-27 (اصلاح forensic دربارهٔ SQLite-only بودن db:push:preview و بررسی مسیر احتمالی db:push اصلی در بخش 16.100)
+- آخرین بازنگری اجرایی: 2026-12-27 (ارزیابی readiness اجرای Backup B2 و ثبت توقف fail-closed در بخش 16.101)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -5323,3 +5323,32 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - مسیر عملیاتی فعلی برای Migrationهای 4 تا 6 همچنان Gate v2، backup رمزگذاری‌شدهٔ B2 تازه و مقید به exact SHA، attestation بازیابی آفلاین و مجوز صریح جداگانه است.
 
 مرز ثبت بخش 16.100: بررسی datasource و package scripts، local dev shell، CI configuration و test harness فقط‌خواندنی بود؛ هیچ دستور schema push یا تغییر دیتابیس اجرا نشد.
+
+
+## 16.101 — ارزیابی readiness و توقف ایمن Backup B2 پس از تأیید مالک — 2026-12-27
+
+### 16.101.1 — دامنهٔ مجوز و مرز عملیات
+
+- مالک برای «Backup جدید B2 و Restore Attestation» تأیید داد. این مجوز فقط به آماده‌سازی/اجرای backup و read-back و مسیر Restore آفلاین مربوط است؛ شامل Migration، `migrate resolve)، DDL/DML، Seed، اجرای Migration Gate v2، تغییر Worker flags/secrets یا Production نیست.
+- پیش از هر تغییر سند، کل OPS-001 از ابتدا تا انتها خوانده شد: نسخهٔ 3.87، blob SHA `43ce6046b4502b91824d5166f672f95915cc0957`، 5,326 خط. HEAD شاخهٔ canonical Integration در زمان بررسی `5adc41a20054e333ab0b43c5e41a0d4f00d1d294` بود.
+- Recovery Copy مستقل بخش 16.97 همچنان READY و sub-gate آن PASS است؛ این Recovery Copy PITR به‌تنهایی backup B2 تازه و مقید به exact SHA یا Restore Attestation مورد انتظار Gate v2 محسوب نمی‌شود.
+
+### 16.101.2 — بررسی Workflow و وضعیت عملیاتی
+
+- Workflow تولید backup: `.github/workflows/app-preview-backup.yml`، blob `1a97b282206cafdddd8ae475441312bb1b95282f`، فقط `workflow_dispatch` روی canonical Integration و ورودی‌های operation/migration مشخص.
+- Workflow شامل Export رمزگذاری‌شده با Age v1.4.0، B2 upload در bucket اختصاصی `heavix-db-backups`، manifest و Sigstore provenance و Job مستقل B2 read-back/checksum است. این بررسی فقط کد Workflow را خواند؛ هیچ Jobی اجرا نشد.
+- تنظیمات زندهٔ Worker `heavix-preview` فقط از نظر binding names و دو flag عمومی بررسی شد. هر دو `HEAVIX_BACKUP_EXECUTION_ENABLED` و `HEAVIX_APP_PREVIEW_EXPORT_ENABLED` موجود و مقدارشان `false` بود. این مقادیر عمداً fail-closed هستند.
+- نام bindingهای identity/audience نیز موجود بود؛ مقدار Secret مربوط به database OID خوانده نشد. مقدار عمومی audience و وجود system-identifier pin بررسی شد؛ هیچ مقدار محرمانه یا شناسهٔ حساس در این سند ثبت نمی‌شود.
+- Workflow علاوه بر flagهای Worker به GitHub Environmentهای محافظت‌شدهٔ `app-preview-backup` و `app-preview-backup-readback` و secret/variableهای مشخص نیاز دارد. وجود و صحت تمام protected environment values از ابزار متصل قابل اثبات نبود؛ هیچ Secret value خوانده یا تغییر داده نشد.
+- GitHub Actions ابزار خواندن Workflow/Run/Logs را در اتصال حاضر دارد، اما عملیات `workflow_dispatch` در ابزارهای نوشتن موجود نیست. هیچ API یا ابزار جایگزین غیرمجاز استفاده نشد و هیچ workflow اجرا نشد.
+
+### 16.101.3 — نتیجه و گام بعدی
+
+- **Backup B2 dispatch: BLOCKED / NOT RUN.** دو flag ضروری Worker خاموش‌اند و dispatch مستقیم GitHub Actions نیز از اتصال حاضر پشتیبانی نمی‌شود. اجرای backup با این وضعیت به شکست preflight یا دورزدن guardها منتهی می‌شد؛ بنابراین هیچ تلاش اجرایی انجام نشد.
+- **B2 upload/read-back: NOT RUN.** هیچ شیء جدیدی در B2 نوشته یا خوانده نشد.
+- **Offline decrypt/Restore/Minisign attestation: NOT RUN.** کلید خصوصی Age و کلید خصوصی Minisign باید فقط نزد مالک و در محیط آفلاین باقی بمانند؛ این محیط و کلیدها در اختیار ابزارهای این نشست نیستند. هیچ درخواست کلید یا افشای credential انجام نشد.
+- **Migration Gate v2: NOT RUN.** هیچ migration، resolve، DB write، Worker flag/secret change، Production operation، Main change یا PR merge انجام نشد.
+- گام اجرایی بعدی: مالک باید در محیط امن خودش، پس از بازبینی مستقل و مجوز جداگانه برای فعال‌سازی موقت flagهای لازم، اجرای backup workflow را از رابط GitHub Actions روی همین exact SHA آغاز کند؛ سپس ciphertext/manifest/provenance را read-back کند و فایل‌های موردنیاز Restore را به‌صورت امن در محیط آفلاین خودش تحویل بگیرد. پس از Restore موفق PostgreSQL 17 و امضای attestation محلی، فقط read-back مدرک در B2 و بررسی read-only Gate v2 انجام می‌شود. هیچ‌یک از این مراحل مجوز اجرای Job `migrate-one` را ایجاد نمی‌کند.
+- برای جلوگیری از اشتباه عملیاتی، flagها در این checkpoint خاموش باقی ماندند؛ روشن‌کردن آن‌ها خود یک تغییر امنیتی مستقل است و در مجوز فعلی منظور نشده بود.
+
+مرز ثبت بخش 16.101: OPS-001 کامل خوانده شد؛ وضعیت دیتابیس‌ها و bucket inventory فقط‌خواندنی بررسی شد؛ فایل‌های Backup و Migration Gate v2 فقط خوانده شدند؛ تنظیمات Worker فقط GET شدند و فقط نام bindingها و دو flag عمومی گزارش شدند. فقط همین سند در شاخهٔ موجود Integration به‌روزرسانی شد. هیچ Backup، B2 transfer، Restore، attestation، Worker flag/secret change، Migration، DB write، Main change، PR merge یا Branch creation انجام نشد.
