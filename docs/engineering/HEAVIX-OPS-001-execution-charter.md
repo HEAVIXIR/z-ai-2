@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.88
-- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-27)
-- آخرین بازنگری اجرایی: 2026-12-27 (ارزیابی readiness اجرای Backup B2 و ثبت توقف fail-closed در بخش 16.101)
+- نسخه: 3.89
+- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-30)
+- آخرین بازنگری اجرایی: 2026-12-30 (ثبت شواهد Backup Run #52716559746 و Ledger preflight failure در Run #52718894485؛ بخش 16.103)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -5414,3 +5414,60 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 این قاعده در پی درخواست صریح مالک در تاریخ 2026-12-30 افزوده شد. از این پس کیفیت راهنمایی Dispatch بخشی از Definition of Done عملیات است: **لینک مستقیم + Branch دقیق + تمام Inputs + Environment/Approval + پیش‌نیازها + انتظار پس از اجرا** باید پیش از واگذاری اقدام به مالک ارائه شود.
 
 مرز ثبت بخش 16.102: فقط پروتکل مستندسازی و راهنمایی عملیات Dispatch به OPS-001 افزوده می‌شود؛ این بخش هیچ Workflow را اجرا نمی‌کند و هیچ Database، Secret، Worker، Backup، Migration، Seed، Deployment یا Production resource را تغییر نمی‌دهد.
+
+
+## 16.103 — شواهد Backup واقعی و تشخیص دقیق Ledger Gate — 2026-12-30 (version 3.89)
+
+### 16.103.1 — Backup موفق Run #52716559746
+
+- Workflow: `.github/workflows/app-preview-backup.yml`؛ Run: [52716559746](https://github.com/HEAVIXIR/z-ai-2/actions/runs/52716559746).
+- Branch: `integration/preview-readiness-workerd-2026-11-15`.
+- Source SHA: `31e7e7936cf610d4f756c51fada9c3001f697d19`.
+- Inputs تأییدشده در Job logs:
+  - `operation=RECONCILE_ALREADY_PRESENT`
+  - `migration_name=20261207130000_sell7_dynamic_attributes_listing_link`
+  - `export_plan_id=pre-sell7-b2-grants-v1`
+- هر سه Job اصلی موفق شدند: request validation، export/encrypt/Sigstore/B2 upload، و B2 ciphertext read-back.
+- Preflight مستقیم PostgreSQL با TLS verify-full، database name/OID و تاریخچهٔ مورد انتظار همان عملیات read-only موفق بود.
+- Export گزارش کرد: 11,007 ردیف و 121 مدل. این آمار صرفاً metadata خروجی است و به‌تنهایی Restore یا Migration را اثبات نمی‌کند.
+- کلید B2:
+  `heavix-migration-backups/app-preview/runs/52716559746/app-preview.ndjson.age`
+  به‌همراه `manifest.json` و `backup-provenance.sigstore.json`.
+- Artifact غیرمحرمانهٔ read-back با نام `app-preview-readback-52716559746` ثبت شد.
+- این Backup به‌طور دقیق برای مرحلهٔ نخست `RECONCILE_ALREADY_PRESENT` و Migration اول مقید است؛ **برای `APPLY_ONE_PENDING` مربوط به Migration چهارم قابل جایگزینی نیست**.
+- Restore آفلاین PostgreSQL 17، امضای Minisign و read-back مدرک Restore هنوز انجام نشده‌اند؛ موفقیت Backup Run به‌معنی PASS شدن Restore نیست.
+
+### 16.103.2 — تلاش صحیح ولی متوقف‌شده Run #52718894485
+
+- Workflow: همان `.github/workflows/app-preview-backup.yml`; Run: [52718894485](https://github.com/HEAVIXIR/z-ai-2/actions/runs/52718894485).
+- Branch و Source SHA همان canonical Integration و `31e7e7936cf610d4f756c51fada9c3001f697d19` بودند.
+- Inputs انتخاب‌شده برای مرحلهٔ چهارم صحیح بودند:
+  - `operation=APPLY_ONE_PENDING`
+  - `migration_name=20261210193000_sell7_b2_upload_grants`
+  - `export_plan_id=pre-sell7-b2-grants-v1`
+- Job اعتبارسنجی درخواست موفق شد. Job دوم در مرحلهٔ `Preflight direct App Preview connection and exact migration ledger` متوقف شد:
+  `App Preview exact pre-migration history mismatch; refusing export.`
+- اتصال مستقیم و کنترل هویت دیتابیس تا بررسی Ledger پیش رفتند؛ به‌علت عدم تطابق تاریخچه، Export، encryption، Sigstore، B2 upload و B2 read-back همگی skipped شدند.
+- هیچ Migration، `migrate resolve`، DDL/DML، Seed یا DB write اجرا نشد.
+- لاگ فعلی فقط پیام mismatch را چاپ می‌کند و فهرست actual migration names را منتشر نمی‌کند؛ بنابراین نام دقیق رکوردهای missing/unexpected هنوز از این Run معلوم نیست. نتیجهٔ Run #52716559746 نشان می‌دهد Backup قبلی با pre-history پایهٔ 16 Migration موفق بوده، درحالی‌که درخواست APPLY چهارم به pre-history شامل سه Migration reconciliation-only نیاز دارد. این شواهد با ثبت‌نشدن Migrationهای 1 تا 3 در Ledger سازگار است، اما برای اعلام قطعی فهرست واقعی باید یک query فقط‌خواندنیِ دقیق روی `_prisma_migrations` انجام شود.
+- تکرار همین APPLY backup با همان ورودی‌ها بدون تغییر Ledger یا تشخیص read-only، راه‌حل نیست.
+
+### 16.103.3 — اصلاح تفسیر Worker flags در بخش 16.101
+
+- Workflow واقعی Backup در نسخهٔ جاری، مقدار `HEAVIX_APP_PREVIEW_DATABASE_URL` را به‌صورت مستقیم و با `sslmode=verify-full` به PostgreSQL وصل می‌کند و اسکریپت `scripts/ops/export-app-preview-logical.ts` نیز همین اتصال مستقیم را مصرف می‌کند.
+- در کد Workflow و exporter بررسی‌شده، فراخوانی Worker route مربوط به Preview Export وجود ندارد؛ در نتیجه دو flag مربوط به route در Worker، پیش‌شرط اجرای همین GitHub Actions Backup Workflow نیستند.
+- بنابراین ادعای بخش 16.101 مبنی بر اینکه خاموش‌بودن `HEAVIX_BACKUP_EXECUTION_ENABLED` و `HEAVIX_APP_PREVIEW_EXPORT_ENABLED` مانع این Workflow است، برای مسیر اجرایی فعلی **superseded / اصلاح‌شده** محسوب می‌شود. این دو flag بدون نیاز مستقل نباید صرفاً برای اجرای این Backup روشن شوند.
+- این اصلاح به معنی حذف یا بی‌اثر بودن guardهای Worker در مسیرهای HTTP خود Worker نیست؛ فقط وابستگی Backup Workflow مستقیم به آن دو flag را رد می‌کند.
+- Secrets/Variables واقعی موردنیاز Workflow همچنان در GitHub Environment محافظت‌شدهٔ `app-preview-backup` قرار دارند؛ مقادیر آن‌ها خوانده یا افشا نشده‌اند.
+
+### 16.103.4 — ترتیب اجرایی بعدی و مرز مجوز
+
+1. Backup Run #52716559746 را برای Migration اول نگه دارید؛ Backup جدید دیگری برای همان مرحله لازم نیست، مشروط بر اینکه در زمان اجرای Gate شرط تازگی شش‌ساعته هنوز برقرار باشد.
+2. مالک باید ciphertext، manifest و Sigstore provenance همان Run را در محیط محلی امن دریافت کند و با `scripts/backup/restore-app-preview-offline.sh` فقط روی یک دیتابیس disposable و loopback از PostgreSQL 17 Restore کند.
+3. فایل‌های خصوصی Age و Minisign فقط روی سیستم مالک باقی می‌مانند. `HEAVIX_UPLOAD_RESTORE_ATTESTATION=1` نباید فعال شود؛ بارگذاری attestation باید طبق مسیر جداگانهٔ امن و سپس read-back مستقل انجام شود.
+4. پس از تأیید Restore و ثبت attestation در B2، ابتدا یک query فقط‌خواندنی از Ledger واقعی اجرا/ثبت شود تا نام Migrationهای موجود، missing و unexpected روشن شود.
+5. طبق بخش 16.100.4، Migrationهای 1 تا 3 دارای DDL provenance تاریخی نامعلوم‌اند. تا زمانی که مالک صریحاً پذیرش این provenance نامعلوم و مجوز جداگانهٔ `RECONCILE_ALREADY_PRESENT` برای Migration اول را اعلام نکند، هیچ `migrate resolve` اجرا نشود.
+6. پس از تکمیل مرحلهٔ اول، برای Migrationهای 2 و 3 هر بار Backup تازه، Restore/attestation و مجوز مستقل همان عملیات لازم است. پس از ثبت هر سه مورد و PASS شدن Ledger، Backup تازهٔ `APPLY_ONE_PENDING` برای Migration چهارم تولید و سپس فقط با مجوز مستقل اجرا می‌شود.
+7. Migrationهای پنجم و ششم نیز هرکدام Backup/Restore/attestation و مجوز مستقل می‌خواهند. پس از هر مرحله، paired App/Store diagnostics روی exact SHA، سپس Canonical Preview deploy، health/E2E و latency acceptance اجرا می‌شوند.
+
+مرز ثبت بخش 16.103: فقط Run #52716559746، Run #52718894485، Job steps/logs، artifact metadata، Workflow YAML، validator، migration runner و exporter در GitHub به‌صورت read-only بررسی شدند. این بخش هیچ DB query جدید، DB write، Migration، B2 upload، Restore، Worker flag change، Secret change، deployment، Main change یا PR merge انجام نمی‌دهد.
