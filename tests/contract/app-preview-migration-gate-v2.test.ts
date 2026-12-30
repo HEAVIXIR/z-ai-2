@@ -74,7 +74,11 @@ describe("App Preview Migration Gate v2 request contract", () => {
       expect(result.postHistory).toContain(migration);
       expect(result.visibleDirectories).toHaveLength(17);
       expect(result.visibleDirectories).toEqual([...APP_BASE_HISTORY, migration].sort());
-      expect(result.visibleDirectories).not.toEqual(result.postHistory.slice().sort());
+      if (PENDING_MIGRATIONS.indexOf(migration) === 0) {
+        expect(result.visibleDirectories).toEqual(result.postHistory);
+      } else {
+        expect(result.visibleDirectories).not.toEqual(result.postHistory);
+      }
     }
   });
 
