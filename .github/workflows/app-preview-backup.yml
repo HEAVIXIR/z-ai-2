@@ -215,10 +215,22 @@ jobs:
           expected_count="$(awk -F, '{print NF}' <<< "$PRE_HISTORY")"
           history="$(PGOPTIONS="-c default_transaction_read_only=on" psql "$HEAVIX_APP_PREVIEW_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 \
             -c "SELECT count(*)::text || '|' || COALESCE(string_agg(migration_name, ',' ORDER BY migration_name),'') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
-          test "$history" = "$expected_count|$PRE_HISTORY" || {
+          if [[ "$history" != "$expected_count|$PRE_HISTORY" ]]; then
+            actual_count="${history%%|*}"
+            actual_names="${history#*|}"
+            expected_sorted="$(printf '%s\\n' "$PRE_HISTORY" | tr ',' '\\n' | sort -u)"
+            actual_sorted="$(printf '%s\\n' "$actual_names" | tr ',' '\\n' | sed '/^$/d' | sort -u)"
+            missing_names="$(comm -23 <(printf '%s\\n' "$expected_sorted") <(printf '%s\\n' "$actual_sorted"))"
+            unexpected_names="$(comm -13 <(printf '%s\\n' "$expected_sorted") <(printf '%s\\n' "$actual_sorted"))"
             echo "App Preview exact pre-migration history mismatch; refusing export." >&2
+            echo "Expected migration count: $expected_count" >&2
+            echo "Observed migration count: $actual_count" >&2
+            echo "Expected migration names: $PRE_HISTORY" >&2
+            echo "Observed migration names: ${actual_names:-<none>}" >&2
+            echo "Missing expected migration names: ${missing_names:-<none>}" >&2
+            echo "Unexpected migration names: ${unexpected_names:-<none>}" >&2
             exit 1
-          }
+          fi
           unfinished="$(PGOPTIONS="-c default_transaction_read_only=on" psql "$HEAVIX_APP_PREVIEW_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 \
             -c "SELECT count(*) FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL")"
           rolled_back="$(PGOPTIONS="-c default_transaction_read_only=on" psql "$HEAVIX_APP_PREVIEW_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 \
