@@ -218,10 +218,10 @@ jobs:
           if [[ "$history" != "$expected_count|$PRE_HISTORY" ]]; then
             actual_count="${history%%|*}"
             actual_names="${history#*|}"
-            expected_sorted="$(printf '%s\\n' "$PRE_HISTORY" | tr ',' '\\n' | sort -u)"
-            actual_sorted="$(printf '%s\\n' "$actual_names" | tr ',' '\\n' | sed '/^$/d' | sort -u)"
-            missing_names="$(comm -23 <(printf '%s\\n' "$expected_sorted") <(printf '%s\\n' "$actual_sorted"))"
-            unexpected_names="$(comm -13 <(printf '%s\\n' "$expected_sorted") <(printf '%s\\n' "$actual_sorted"))"
+            expected_sorted="$(printf '%s\n' "$PRE_HISTORY" | tr ',' '\n' | sort -u)"
+            actual_sorted="$(printf '%s\n' "$actual_names" | tr ',' '\n' | sed '/^$/d' | sort -u)"
+            missing_names="$(comm -23 <(printf '%s\n' "$expected_sorted") <(printf '%s\n' "$actual_sorted"))"
+            unexpected_names="$(comm -13 <(printf '%s\n' "$expected_sorted") <(printf '%s\n' "$actual_sorted"))"
             echo "App Preview exact pre-migration history mismatch; refusing export." >&2
             echo "Expected migration count: $expected_count" >&2
             echo "Observed migration count: $actual_count" >&2
