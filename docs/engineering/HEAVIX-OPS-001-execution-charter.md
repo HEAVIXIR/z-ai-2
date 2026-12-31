@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.89
-- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-31)
-- آخرین بازنگری اجرایی: 2026-12-31 (ثبت Restore آفلاین محلی روی اجرای مستقل 52716559746 و تأیید امضای Minisign در بخش 16.103)
+- نسخه: 3.90
+- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2027-01-01)
+- آخرین بازنگری اجرایی: 2027-01-01 (تأیید Sigstore provenance برای Manifest و ciphertext و ثبت موافقت با B2 read-back فقط‌خواندنی در بخش 16.104)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -5466,3 +5466,50 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - پس از تکمیل کنترل‌های محلی، گیت‌های باز §16.101 و Migration Gate v2 فقط طبق preconditionهای همان بخش و با مجوز مستقل دنبال شوند. این checkpoint هیچ guard، flag، Secret، Environment approval یا مجوز Migration را تغییر نمی‌دهد.
 
 **مرز عملیات بخش 16.103:** فقط migration SQL محلی از commit مرجع بازیابی شد؛ اسکریپت رسمی Restore روی دیتابیس disposable اجرا شد؛ queryهای read-only پس از Restore و اعتبارسنجی JSON/امضای محلی انجام شدند؛ این سند روی شاخهٔ canonical Integration به‌روزرسانی می‌شود. هیچ B2 transfer، Preview/Production DB write، migration زنده، seed، Worker/Cloudflare setting، Secret، Main ref، PR merge یا Production operation انجام نشد.
+
+## 16.104 — تأیید Sigstore provenance برای App Preview Backup و مجوز read-back فقط‌خواندنی B2 — 2027-01-01
+
+### 16.104.1 — دامنه و Artifactهای محلی
+- اجرای مورد بررسی: GitHub Actions run ID برابر `52716559746`، attempt برابر `1`.
+- مخزن: `HEAVIXIR/z-ai-2`، repository ID برابر `1384356443`.
+- Workflow امضاکننده: `.github/workflows/app-preview-backup.yml`.
+- شاخهٔ مبدأ: `refs/heads/integration/preview-readiness-workerd-2026-11-15`.
+- commit مبدأ ثبت‌شده در provenance: `31e7e7936cf610d4f756c51fada9c3001f697d19`.
+- پوشهٔ محلی Artifactها: `C:\Users\ahmadzia\heavix-backup\app-preview-run-52716559746`.
+- Bundle: `backup-provenance.sigstore.json`؛ SHA-256 برابر `a44a55706ff32f440f3592de43818e06d564d6480a61bdf0031deb70e591cbf1`.
+- Manifest: `manifest.json`؛ SHA-256 برابر `7167b6dff4bfac757c0dbdf99c3f185492612a81b4c698575d730c757fe054f3`.
+- Ciphertext: `app-preview.ndjson.age`؛ SHA-256 برابر `1aa8993c9342530e02666d0ad58ce7ab9d0bf283934965f5bb85d4fbc74ed2e3`؛ اندازهٔ ثبت‌شده `3,589,449` بایت.
+- Subjectهای DSSE provenance دقیقاً هر دو نام و digest بالا را ثبت کرده‌اند؛ predicate برابر `https://slsa.dev/provenance/v1` است.
+
+### 16.104.2 — بازیابی و اعتبارسنجی Sigstore trust root
+- bootstrap root رسمی `10.root.json` از مخزن رسمی Sigstore root-signing دریافت و با نسخهٔ mirror بررسی شد؛ SHA-256 هر دو نسخه برابر `836BFF947925EDFC23EB9CE17AF66FB1E43BB5E2BDD240520985AE52B585EAE9` بود.
+- فایل bootstrap در مسیر محلی `heavix-backup\sigstore-trust\official-10.root.json` استفاده شد.
+- فرمان `gh attestation trusted-root --tuf-url https://sigstore.github.io/root-signing --tuf-root <official-10.root.json> --verify-only` با پیام `Local TUF repository ... updated and verified` و Exit Code برابر `0` پایان یافت.
+- سپس `trusted_root.jsonl` از همان TUF repository تولید شد؛ فایل غیرخالی با اندازهٔ `5,748` بایت و media type مربوط به Sigstore Trusted Root v0.1 تأیید شد.
+- فایل JSON bootstrap به‌عنوان trusted-root ورودی verifier استفاده نشد؛ verifier از قالب صحیح JSONL استفاده کرد.
+
+### 16.104.3 — نتیجهٔ تأیید Manifest
+- فرمان `gh attestation verify manifest.json` با همان Bundle و `trusted_root.jsonl` و policyهای صریح repo، signer workflow، source ref و source digest اجرا شد.
+- تمام معیارهای policy موفق بودند: SLSA provenance v1، مالک `https://github.com/HEAVIXIR`، مخزن `https://github.com/HEAVIXIR/z-ai-2`، commit دقیق `31e7e7936cf610d4f756c51fada9c3001f697d19`، شاخهٔ دقیق Integration، SAN مربوط به Workflow مورد انتظار و OIDC issuer برابر `https://token.actions.githubusercontent.com`.
+- خروجی: `Verification succeeded!` و `MANIFEST_ATTESTATION_EXIT=0`.
+- Verified identity خروجی، Workflow، repository ID، ref، digest و invocation URI اجرای `52716559746/attempts/1` را نشان داد.
+
+### 16.104.4 — نتیجهٔ تأیید ciphertext
+- فرمان مستقل `gh attestation verify app-preview.ndjson.age` با همان Bundle، trusted root و policyهای بالا اجرا شد.
+- digest بارگذاری‌شده توسط verifier با SHA-256 ثبت‌شده در manifest و DSSE subject برابر بود: `1aa8993c9342530e02666d0ad58ce7ab9d0bf283934965f5bb85d4fbc74ed2e3`.
+- خروجی: `Verification succeeded!`؛ یک attestation با policy criteria منطبق شد؛ signer repo و Workflow همان `HEAVIXIR/z-ai-2/.github/workflows/app-preview-backup.yml` روی شاخهٔ دقیق Integration بود؛ `ENCRYPTED_BACKUP_ATTESTATION_EXIT=0`.
+- در نتیجه، امضای provenance و هویت سازنده برای هر دو Artifact محلی تأیید شد. این نتیجه با A2 local hash/size cross-check و checkpoint آفلاین Restore §16.103 سازگار است.
+
+### 16.104.5 — وضعیت اثبات و مرز ادعا
+- **PASS:** TUF trust-root verification؛ تولید trusted_root.jsonl؛ Sigstore verification برای Manifest؛ Sigstore verification برای ciphertext؛ تطبیق signer/workflow/repository/ref/commit؛ تطبیق digestهای Subject با فایل‌های محلی.
+- **NOT PROVEN:** خواندن مجدد object از Backblaze B2 در این checkpoint انجام نشد؛ بنابراین تطبیق byte-for-byte نسخهٔ Remote با نسخهٔ محلی هنوز اثبات نشده است.
+- این بررسی هیچ B2 upload، overwrite، delete، secret read/change، Worker setting، database write، migration، seed، Preview/Production deploy، Main ref update یا PR merge انجام نداد.
+
+### 16.104.6 — مجوز گام بعدی و ترتیب اجرا
+- مالک در تاریخ 2027-01-01 صریحاً با ادامهٔ **B2 read-back فقط‌خواندنی** موافقت کرد.
+- دامنهٔ مجاز: شناسایی object دقیق از روی manifest و metadata موجود، دریافت همان object از B2 در مسیر موقت محلی، سپس محاسبهٔ SHA-256 و اندازه و مقایسه با manifest و Artifact محلی.
+- این موافقت صرفاً مجوز read-only برای object موجود است؛ مجوز upload، overwrite، delete، تغییر bucket/key/secret، تغییر Worker، migration، seed، Preview/Production database write یا Production action نیست.
+- اگر دسترسی read-only موجود نباشد یا object identity با manifest دقیقاً منطبق نباشد، عملیات باید متوقف و BLOCKED گزارش شود؛ هیچ credential جدید یا دسترسی read-write ساخته نشود.
+- معیار PASS: object key مطابق manifest، read-back موفق، SHA-256 برابر `1aa8993c9342530e02666d0ad58ce7ab9d0bf283934965f5bb85d4fbc74ed2e3` و byte length برابر `3,589,449`. هر اختلاف، FAIL/BLOCKED است و مجوز اصلاح یا overwrite ایجاد نمی‌کند.
+
+**مرز عملیات بخش 16.104:** فقط TUF trust-root verification و دو فرمان Sigstore verify روی فایل‌های محلی انجام شد؛ این بخش نتیجهٔ آن‌ها و موافقت مالک با read-back فقط‌خواندنی B2 را ثبت می‌کند. هیچ object در B2 تغییر نکرد و هنوز read-back تازه‌ای در این checkpoint انجام نشده است.
