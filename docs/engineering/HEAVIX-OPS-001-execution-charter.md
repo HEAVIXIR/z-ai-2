@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.88
-- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-27)
-- آخرین بازنگری اجرایی: 2026-12-27 (ارزیابی readiness اجرای Backup B2 و ثبت توقف fail-closed در بخش 16.101)
+- نسخه: 3.89
+- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-31)
+- آخرین بازنگری اجرایی: 2026-12-31 (ثبت Restore آفلاین محلی روی اجرای مستقل 52716559746 و تأیید امضای Minisign در بخش 16.103)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -5414,3 +5414,55 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 این قاعده در پی درخواست صریح مالک در تاریخ 2026-12-30 افزوده شد. از این پس کیفیت راهنمایی Dispatch بخشی از Definition of Done عملیات است: **لینک مستقیم + Branch دقیق + تمام Inputs + Environment/Approval + پیش‌نیازها + انتظار پس از اجرا** باید پیش از واگذاری اقدام به مالک ارائه شود.
 
 مرز ثبت بخش 16.102: فقط پروتکل مستندسازی و راهنمایی عملیات Dispatch به OPS-001 افزوده می‌شود؛ این بخش هیچ Workflow را اجرا نمی‌کند و هیچ Database، Secret، Worker، Backup، Migration، Seed، Deployment یا Production resource را تغییر نمی‌دهد.
+
+
+## 16.103 — ثبت Restore آفلاین محلی و تأیید مستقل Attestation — 2026-12-31
+
+### 16.103.1 — دامنه و تفکیک از Backup Gateهای قبلی
+- این checkpoint نتیجهٔ یک اجرای مستقل و محلی Restore با شناسهٔ `52716559746` را ثبت می‌کند؛ این اجرا روی دیتابیس disposable ویندوزی انجام شده است.
+- این ثبت، وضعیت fail-closed و عدم اجرای Backup B2/Workflow در §16.101 را بازنویسی نمی‌کند. در این checkpoint هیچ B2 upload/read-back تازه‌ای انجام نشد و ادعایی دربارهٔ B2 ciphertext read-back یا Backup متصل به exact SHA جاری مطرح نیست.
+- همچنین این Restore محلی به‌تنهایی شرط اختصاصی Migration Gate v2 برای Backup تازه، B2 read-back و attestation قابل‌دریافت از B2 را برآورده نمی‌کند.
+- هدف این عملیات صرفاً اثبات امکان Restore آفلاین از artefactهای محلی در محیط disposable و اعتبارسنجی امضای محلی بود؛ هیچ مقصد Production یا Preview زنده تغییر نکرد.
+
+### 16.103.2 — منشأ، محیط و رفع مانع checksum
+- Worktree اجرا: `C:\Users\ahmadzia\heavix-restore-worktree-52064191868`
+- HEAD ثبت‌شدهٔ Worktree: `31e7e7936cf610d4f756c51fada9c3001f697d19`
+- شناسهٔ اجرای Restore: `52716559746`
+- مسیر artefactهای محلی Backup: `C:\Users\ahmadzia\heavix-backup\app-preview-run-52716559746`
+- دیتابیس مقصد disposable: `heavix_restore_52716559746` روی PostgreSQL `17.10` در `127.0.0.1:5432`.
+- اسکریپت رسمی اجراشده: `scripts/backup/restore-app-preview-offline.sh`.
+- مانع checksum اولیه ناشی از تفاوت line ending بود: نسخهٔ محلی CRLF و نسخهٔ مرجع LF. محتوای migration از commit مرجع `bdfce52f711b07d29997ba37d4b55469c024f901` بازیابی شد.
+- SHA-256 فایل migration پس از بازیابی دقیق بایت‌ها: `10f9ff52adf3c65093c4eb3a76a9e0fe7c87fc240a0512e5ac461ca1328ed82b`؛ با هش مورد انتظار تطبیق داشت و `git diff` در برابر فایل همان commit اختلاف محتوایی نشان نداد.
+- نسخهٔ پیش از اصلاح در مسیر موقت `C:\Users\ahmadzia\AppData\Local\Temp\heavix-migration-before-lf.sql` نگهداری شد. هشدار Git دربارهٔ تبدیل احتمالی LF/CRLF در لمس بعدی باقی است؛ از دست‌کاری مجدد فایل تا تعیین سیاست line-ending خودداری شود.
+
+### 16.103.3 — نتیجهٔ اجرای رسمی Restore
+- Wrapper رسمی با `RESTORE_EXIT_CODE=0` پایان یافت.
+- هر ۱۹ migration با موفقیت اعمال شدند؛ پیام Prisma: `All migrations have been successfully applied.`
+- Wrapper پیام‌های موفقیت مستقل offline restore و تولید attestation محلی را گزارش کرد.
+- نسخهٔ Python در اجرای موفق: `3.14.6`.
+- دیتابیس مقصد فقط همان دیتابیس disposable محلی بود؛ هیچ Production/Preview database هدف قرار نگرفت.
+
+### 16.103.4 — ممیزی read-only پس از Restore
+- هویت دیتابیس با query مستقیم تأیید شد: `heavix_restore_52716559746`، کاربر `postgres`، PostgreSQL `17.10`.
+- شمار migrationهای ثبت‌شده: `19`.
+- شمار migrationهای موفق و نهایی: `19`.
+- شمار جدول‌های پایه در schema عمومی: `130`.
+- این شمارش‌ها ساختار و ledger migration را تأیید می‌کنند؛ به‌تنهایی صحت تمام داده‌های کسب‌وکار، media، روابط دامنه‌ای یا رفتار Runtime را اثبات نمی‌کنند. چنین ادعایی فقط پس از اجرای کنترل‌های داده و smoke tests مستقل مجاز است.
+
+### 16.103.5 — Attestation و تأیید امضای Minisign
+- فایل گواهی محلی: `C:\Users\ahmadzia\AppData\Local\Temp\heavix-restore-output-52716559746\restore-attestation.json`.
+- فایل امضای detached: `restore-attestation.json.minisig` در همان پوشه.
+- اندازه‌های ثبت‌شده: JSON برابر 17,111 bytes و signature برابر 10,693 bytes.
+- JSON با `jq` به‌عنوان object معتبر parse شد.
+- امضا با کلید عمومی `C:\Users\ahmadzia\heavix-offline-keys\heavix-backup.pub` و دستور Minisign با مسیر امضای صریح بررسی شد.
+- خروجی نهایی: `Signature and comment signature verified`.
+- کلید خصوصی و passphrase در سند ثبت نشده‌اند و نباید در چت، مخزن یا گزارش‌ها افشا شوند.
+- این امضا اعتبار فایل attestation محلی را نسبت به کلید عمومی بررسی‌شده تأیید می‌کند؛ به‌تنهایی اثبات‌کنندهٔ provenance بیرونی تازه یا B2 read-back نیست.
+
+### 16.103.6 — وضعیت و کارهای بعدی
+- **محلی:** Offline Restore روی دیتابیس disposable COMPLETE؛ 19/19 migration موفق؛ 130 جدول مشاهده‌شده؛ JSON معتبر؛ امضای Minisign معتبر.
+- **خارج از دامنه/اثبات‌نشده در این اجرا:** B2 upload/read-back، Backup تازهٔ متصل به exact SHA جاری Integration، B2-hosted attestation، paired App/Store Preview diagnostics، Preview deployment، browser acceptance، migration اجرای زنده، Production deploy و Main synchronization.
+- کار بعدی برای بستن پروندهٔ محلی: تحلیل claimها و digestهای attestation و تطبیق آن‌ها با manifest/artefactهای محلی Backup؛ سپس کنترل‌های read-only یکپارچگی داده، foreign-key/orphan checks، شمارش رکوردهای دامنه‌ای در برابر manifest (اگر manifest مرجع دارد)، و smoke test اپلیکیشن روی همین دیتابیس disposable.
+- پس از تکمیل کنترل‌های محلی، گیت‌های باز §16.101 و Migration Gate v2 فقط طبق preconditionهای همان بخش و با مجوز مستقل دنبال شوند. این checkpoint هیچ guard، flag، Secret، Environment approval یا مجوز Migration را تغییر نمی‌دهد.
+
+**مرز عملیات بخش 16.103:** فقط migration SQL محلی از commit مرجع بازیابی شد؛ اسکریپت رسمی Restore روی دیتابیس disposable اجرا شد؛ queryهای read-only پس از Restore و اعتبارسنجی JSON/امضای محلی انجام شدند؛ این سند روی شاخهٔ canonical Integration به‌روزرسانی می‌شود. هیچ B2 transfer، Preview/Production DB write، migration زنده، seed، Worker/Cloudflare setting، Secret، Main ref، PR merge یا Production operation انجام نشد.
