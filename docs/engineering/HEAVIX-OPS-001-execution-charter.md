@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.90
+- نسخه: 3.91
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2027-01-01)
-- آخرین بازنگری اجرایی: 2027-01-01 (تأیید Sigstore provenance برای Manifest و ciphertext و ثبت موافقت با B2 read-back فقط‌خواندنی در بخش 16.104)
+- آخرین بازنگری اجرایی: 2027-01-01 (تأیید Sigstore provenance و موفقیت B2 ciphertext read-back در Run 52716559746؛ ثبت اصلاحیه در بخش 16.105)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -5513,3 +5513,41 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - معیار PASS: object key مطابق manifest، read-back موفق، SHA-256 برابر `1aa8993c9342530e02666d0ad58ce7ab9d0bf283934965f5bb85d4fbc74ed2e3` و byte length برابر `3,589,449`. هر اختلاف، FAIL/BLOCKED است و مجوز اصلاح یا overwrite ایجاد نمی‌کند.
 
 **مرز عملیات بخش 16.104:** فقط TUF trust-root verification و دو فرمان Sigstore verify روی فایل‌های محلی انجام شد؛ این بخش نتیجهٔ آن‌ها و موافقت مالک با read-back فقط‌خواندنی B2 را ثبت می‌کند. هیچ object در B2 تغییر نکرد و هنوز read-back تازه‌ای در این checkpoint انجام نشده است.
+
+## 16.105 — اصلاحیه: B2 read-back در همان Backup Run با موفقیت انجام شده است — 2027-01-01
+
+### 16.105.1 — منشأ شواهد و وضعیت واقعی Workflow
+- این بخش، عبارت `NOT PROVEN` در §16.104.5 و عبارت «هنوز read-back تازه‌ای انجام نشده» در §16.104.6 را فقط از حیث B2 read-back تصحیح می‌کند؛ بقیهٔ نتایج Sigstore در §16.104 بدون تغییر معتبر می‌مانند.
+- Workflow: `HEAVIX App Preview encrypted backup`، فایل `.github/workflows/app-preview-backup.yml`.
+- Run: [#52716559746](https://github.com/HEAVIXIR/z-ai-2/actions/runs/52716559746)، run number `29`، attempt `1`، event برابر `workflow_dispatch`.
+- زمان اجرا: `2026-12-30T08:58:45Z` تا `2026-12-30T09:02:03Z`.
+- نتیجهٔ کلی Run: `completed / success`.
+- source branch: `integration/preview-readiness-workerd-2026-11-15`.
+- exact source SHA: `31e7e7936cf610d4f756c51fada9c3001f697d19`.
+
+### 16.105.2 — Job تأیید مستقل B2 read-back
+- Job دقیق: `Verify B2 ciphertext read-back`؛ Job ID برابر `163153012175`؛ نتیجهٔ `completed / success`.
+- هر پنج Step موفق شدند: Set up job؛ Download non-secret read-back metadata؛ Install AWS CLI؛ Verify exact B2 manifest and ciphertext read-back؛ Complete job.
+- Step عملیاتی `Verify exact B2 manifest and ciphertext read-back` نیز موفق شد.
+- Job در GitHub Environment محافظت‌شدهٔ `app-preview-backup-readback` و با credentialهای اختصاصی read-only اجرا شد؛ این credentialها در log یا سند افشا نشده‌اند.
+- Log نهایی Job صریحاً اعلام می‌کند: `PASS: exact App Preview ciphertext, manifest and Sigstore provenance bundle were read back from B2 and SHA-256 verified.`
+
+### 16.105.3 — کنترل‌های اجراشده و نتیجه
+- Metadata غیرمحرمانهٔ read-back از Artifact همان Run دریافت شد.
+- object key باید زیر prefix دقیق `heavix-migration-backups/app-preview/runs/52716559746/` قرار می‌گرفت؛ کنترل prefix در script وجود داشت و Job موفق شد.
+- فایل‌های `manifest.json` و `backup-provenance.sigstore.json` از B2 با `get-object` دریافت شدند.
+- manifest از نظر migration، operation، export plan و migration historyهای ثبت‌شده بررسی شد.
+- برای ciphertext، `head-object` اجرا و `ContentLength` با اندازهٔ مورد انتظار مقایسه شد؛ سپس خود ciphertext با `get-object` از B2 دریافت شد.
+- SHA-256 ciphertext، manifest و provenance bundle دریافت‌شده از B2 با digestهای handoff metadata مقایسه شدند؛ تمام assertionها در Job موفق شدند.
+- کنترل‌های manifest همچنین source SHA، backup/workflow run ID و attempt، export format، مدل/ردیف‌های export، App Preview database identity شامل database OID و system identifier، object key، ciphertext SHA/bytes، encrypted بودن، Age `v1.4.0` و `post_quantum=true` را بررسی کردند.
+- Bucket و endpoint طبق Workflow: `heavix-db-backups` و `https://s3.us-east-005.backblazeb2.com`.
+- Ciphertext مورد انتظار همان SHA-256 ثبت‌شده در §16.104 است: `1aa8993c9342530e02666d0ad58ce7ab9d0bf283934965f5bb85d4fbc74ed2e3` و اندازهٔ محلی `3,589,449` بایت. Manifest SHA-256 برابر `7167b6dff4bfac757c0dbdf99c3f185492612a81b4c698575d730c757fe054f3` است.
+- نتیجه: **B2 ciphertext + manifest + Sigstore provenance read-back = PASS** برای همان Run و همان exact source SHA.
+
+### 16.105.4 — تصمیم و مرز مجوز
+- درخواست مالک برای read-back فقط‌خواندنی ثبت شده بود؛ بررسی شواهد GitHub نشان داد این عملیات از قبل در همان Backup Run و با Job محافظت‌شدهٔ read-only کامل شده است. بنابراین برای همین Run نیازی به read-back محلی تکراری نیست.
+- موافقت مالک با read-only read-back به‌عنوان مجوز محدود ثبت می‌شود؛ این موافقت و نتیجهٔ موفق Job هیچ مجوزی برای upload، overwrite، delete، ایجاد/تغییر key یا secret، Worker change، database write، migration، seed، Preview/Production deployment، Main ref update یا PR merge ایجاد نمی‌کند.
+- این نتیجه فقط Backup artifactهای همین Run، exact SHA و App Preview identity ثبت‌شده را پوشش می‌دهد؛ برای Backup دیگری یا SHA دیگر باید evidence مستقل همان Run بررسی شود.
+- این B2 read-back به‌همراه Sigstore verification هر دو Subject در §16.104 و Restore آفلاین محلی/Minisign در §16.103 ثبت می‌شود؛ بااین‌حال صحت تمام داده‌های دامنه‌ای یا Runtime acceptance محصول را به‌تنهایی اثبات نمی‌کند.
+
+**مرز عملیات بخش 16.105:** فقط GitHub Actions Run metadata، Job list و log مربوط به Job read-back به‌صورت read-only بررسی شد؛ هیچ درخواست جدیدی به B2 برای upload/download صادر نشد و هیچ object، credential، database، Worker، branch Main یا Production resource تغییر نکرد.
