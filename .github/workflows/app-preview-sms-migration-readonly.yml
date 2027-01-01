@@ -45,6 +45,19 @@ jobs:
           export DATABASE_URL
           echo "PASS: App Preview-only request and protected identity pins are present; URL withheld."
 
+      - name: Check out exact Integration source and verify SMS SQL checksum
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Verify checked-in migration SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(sha256sum prisma/migrations/20270101190000_sms_abuse_controls/migration.sql | awk '{print $1}')"
+          test "$actual" = "$TARGET_SHA256"
+
       - name: Install PostgreSQL client
         run: |
           set -euo pipefail
@@ -69,7 +82,7 @@ jobs:
           history="$(scalar "SELECT COALESCE(string_agg(migration_name, ',' ORDER BY migration_name),'') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
           unfinished="$(scalar "SELECT count(*) FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL")"
           rolled_back="$(scalar "SELECT count(*) FROM public._prisma_migrations WHERE rolled_back_at IS NOT NULL")"
-          table_present="$(scalar "SELECT to_regclass('public.\\"SmsAbuseCounter\\"') IS NOT NULL")"
+          table_present="$(scalar "SELECT to_regclass('public.\"SmsAbuseCounter\"') IS NOT NULL")"
           index_present="$(scalar "SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='SmsAbuseCounter_resetAt_idx')")"
           ledger_target="$(scalar "SELECT count(*) FROM public._prisma_migrations WHERE migration_name='$TARGET_MIGRATION' AND finished_at IS NOT NULL AND rolled_back_at IS NULL")"
 
