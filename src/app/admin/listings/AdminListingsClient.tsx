@@ -715,10 +715,11 @@ export default function AdminListingsClient({
                           </button>
                           {/* View on site */}
                           <Link
-                            href={`/listings/${l.slug}`}
+                            href={l.status === "PUBLISHED" ? `/listings/${l.slug}` : `/admin/listings/${l.id}/preview`}
                             target="_blank"
                             className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:text-blue-500"
-                            title="مشاهده در سایت"
+                            title={l.status === "PUBLISHED" ? "مشاهده در سایت" : "پیش‌نمایش خصوصی آگهی (مدیر)"}
+                            aria-label={l.status === "PUBLISHED" ? "مشاهده آگهی منتشرشده در سایت" : "پیش‌نمایش خصوصی آگهی تأییدنشده"}
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                           </Link>
