@@ -1,0 +1,95 @@
+name: HEAVIX App Preview SMS migration read-only preflight
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - integration/preview-readiness-workerd-2026-11-15
+    paths:
+      - ".github/workflows/app-preview-sms-migration-readonly.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heavix-app-preview-db-operations
+  cancel-in-progress: false
+
+jobs:
+  inspect-app-preview:
+    name: Inspect App Preview identity, ledger and SMS schema (read-only)
+    if: github.ref == 'refs/heads/integration/preview-readiness-workerd-2026-11-15'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: preview-backup
+    env:
+      DATABASE_URL: ${{ secrets.MAIN_PREVIEW_DATABASE_URL }}
+      EXPECTED_DATABASE_OID: ${{ secrets.HEAVIX_APP_PREVIEW_DATABASE_OID }}
+      EXPECTED_SYSTEM_IDENTIFIER: ${{ vars.HEAVIX_APP_PREVIEW_DATABASE_SYSTEM_IDENTIFIER }}
+      EXPECTED_DATABASE_NAME: postgres
+      TARGET_MIGRATION: 20270101190000_sms_abuse_controls
+      TARGET_SHA256: abe33c9e1921cb7ebbddec2c3dabd4264e94af1bc29c7c7f7f0c7db7954edfbe
+    steps:
+      - name: Enforce App Preview-only identity pins and read-only session
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/integration/preview-readiness-workerd-2026-11-15"
+          test -n "$DATABASE_URL"
+          [[ "$EXPECTED_DATABASE_OID" =~ ^[1-9][0-9]{0,9}$ ]]
+          [[ "$EXPECTED_SYSTEM_IDENTIFIER" =~ ^[1-9][0-9]{0,19}$ ]]
+          test "$EXPECTED_DATABASE_NAME" = "postgres"
+          [[ "$TARGET_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          node -e 'const u=new URL(process.env.DATABASE_URL); if(!["postgres:","postgresql:"].includes(u.protocol)) process.exit(1); u.searchParams.set("sslmode","verify-full"); process.stdout.write(u.toString())' >/dev/null
+          echo "PASS: App Preview-only request and protected identity pins are present; URL withheld."
+
+      - name: Install PostgreSQL client
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client
+
+      - name: Read App Preview identity, exact migration history and SMS schema state
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PGSSLMODE=verify-full
+          export PGOPTIONS="-c default_transaction_read_only=on"
+          scalar() { psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "$1" | tr -d '\r'; }
+
+          identity="$(scalar "SELECT current_database() || '|' || (SELECT oid::text FROM pg_database WHERE datname=current_database())")"
+          if [[ "$identity" != "$EXPECTED_DATABASE_NAME|$EXPECTED_DATABASE_OID" ]]; then
+            echo "::error::App Preview name/OID mismatch; observed identity withheld."
+            exit 1
+          fi
+
+          expected_history="20261025081255_init_postgresql_baseline,20261025193000_add_auditlog_idempotency_key,20261112160000_add_selectable_hero_templates,20261114150000_product_model_attributes,20261116120000_industrial_marketplace_identity_core,20261116130000_company_invitations,20261118152000_link_listing_service_rfq,20261119160000_wanted_structural_storage,20261119190000_first_party_geospatial_foundation,20261120113000_location_source_codes,20261120130000_category_attribute_active_policy,20261120150000_buy_request_images,20261122203000_listing_model_name,20261123120000_buy_request_model_name,20261215120000_marketplace_manual_and_configurable_zarinpal,20261215150000_listing_campaign_and_terms_consent,20261207130000_sell7_dynamic_attributes_listing_link,20261208190000_monthly_listing_quotas_and_featured_expiry,20261210120000_add_listing_quota_runtime_schema,20261210193000_sell7_b2_upload_grants,20261212120000_add_homepage_layout_settings,20261212130000_add_private_auction_invitations"
+          history="$(scalar "SELECT COALESCE(string_agg(migration_name, ',' ORDER BY migration_name),'') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
+          unfinished="$(scalar "SELECT count(*) FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL")"
+          rolled_back="$(scalar "SELECT count(*) FROM public._prisma_migrations WHERE rolled_back_at IS NOT NULL")"
+          table_present="$(scalar "SELECT to_regclass('public.\\"SmsAbuseCounter\\"') IS NOT NULL")"
+          index_present="$(scalar "SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='SmsAbuseCounter_resetAt_idx')")"
+          ledger_target="$(scalar "SELECT count(*) FROM public._prisma_migrations WHERE migration_name='$TARGET_MIGRATION' AND finished_at IS NOT NULL AND rolled_back_at IS NULL")"
+
+          {
+            echo "## SMS Migration read-only preflight"
+            echo "- Source SHA: $GITHUB_SHA"
+            echo "- App Preview database name/OID: PASS (values withheld)"
+            echo "- System identifier: protected out-of-band pin present (not queried with SQL)"
+            echo "- Successful ledger entries: $(awk -F, '{print NF}' <<< "$history")"
+            echo "- Unfinished ledger entries: $unfinished"
+            echo "- Rolled-back ledger entries: $rolled_back"
+            echo "- Target ledger row successful: $ledger_target"
+            echo "- SmsAbuseCounter table present: $table_present"
+            echo "- SmsAbuseCounter_resetAt_idx present: $index_present"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "$history" != "$expected_history" || "$unfinished" != "0" || "$rolled_back" != "0" ]]; then
+            echo "::error::App Preview migration ledger does not match the exact 22-entry SMS precondition."
+            exit 1
+          fi
+          if [[ "$table_present" != "f" || "$index_present" != "f" || "$ledger_target" != "0" ]]; then
+            echo "::error::SMS target objects or ledger row already exist; apply-only precondition is not satisfied."
+            exit 1
+          fi
+          echo "PASS: exact 22-entry ledger and SMS object absence verified using a read-only App Preview session."
