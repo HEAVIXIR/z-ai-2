@@ -11767,10 +11767,11 @@ export function getAppPreviewExportPlan(
         ? 1
         : 2;
   const excludedModels = new Set<string>();
-  if (stage < 2) {
-    excludedModels.add("AuctionInvite");
-    excludedModels.add("HomepageLayoutSettings");
-  }
+  // Auction invitations are introduced by migration 6; exclude them from
+  // the pre-migration backup for that migration, but include them for SMS.
+  if (migrationIndex < 6) excludedModels.add("AuctionInvite");
+  // Homepage layout settings are introduced by migration 5.
+  if (stage < 2) excludedModels.add("HomepageLayoutSettings");
   const excludedFields: Record<string, Set<string>> = {};
   if (migrationIndex < 6) excludedFields.Auction = new Set(PRE_AUCTION_MIGRATION_FIELDS);
   if (stage === 0) {
