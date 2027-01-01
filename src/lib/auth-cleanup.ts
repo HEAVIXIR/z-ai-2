@@ -119,7 +119,7 @@ export async function listUnverifiedCandidates(): Promise<{
   try {
     const now = new Date();
     const rows = await db.user.findMany({
-      where: { verificationDeadline: { lt: now }, emailVerified: false },
+      where: { verificationDeadline: { lt: now }, emailVerified: false, mobileVerified: false },
       select: {
         id: true,
         email: true,

@@ -117,7 +117,7 @@ export async function GET() {
 
     const now = new Date();
     const candidates = await db.user.findMany({
-      where: { verificationDeadline: { lt: now }, emailVerified: false },
+      where: { verificationDeadline: { lt: now }, emailVerified: false, mobileVerified: false },
       select: {
         id: true,
         firstName: true,

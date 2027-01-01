@@ -196,7 +196,7 @@ export async function POST(req: Request) {
         { status: 401 },
       );
     }
-    // Wanted requests are listings too: no guest or unverified-contact, or
+    // Wanted requests are listings too: no guest, unverified contact, or
     // mobile-less account may create one. ADMIN quota exemption is unrelated.
     const actor = await db.user.findUnique({
       where: { id: userId },
