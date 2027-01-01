@@ -65,7 +65,7 @@ export const RESEND: RateLimitPreset = {
 
 /** SMS.ir fallback sends: cap paid-message requests by IP and account. */
 export const SMS_SEND_IP: RateLimitPreset = {
-  limit: 3,
+  limit: 10,
   windowMs: HOUR,
   scope: "ip",
   label: "sms-verification-send-ip",
