@@ -10,7 +10,7 @@ HEAVIX maintains two PostgreSQL schemas and two separately configured databases:
 - Main application: `prisma/schema.prisma`, connection via `DATABASE_URL`.
 - Store/Outbox: `prisma/store/schema.prisma`, connection via `STORE_DATABASE_URL`.
 
-The canonical Integration source currently contains **23 append-only PostgreSQL App migrations**: two baseline migrations already present in the Main ancestry, plus twenty follow-on migrations. The list below is the complete source inventory at the 2027-01-01 checkpoint; it is not a statement that every target database has applied every migration.
+The canonical Integration source currently contains **23 append-only PostgreSQL App migrations**: two baseline migrations already present in the Main ancestry, plus twenty-one follow-on migrations. The list below is the complete source inventory at the 2027-01-01 checkpoint; it is not a statement that every target database has applied every migration.
 
 - `20261025081255_init_postgresql_baseline/migration.sql`
 - `20261025193000_add_auditlog_idempotency_key/migration.sql`
