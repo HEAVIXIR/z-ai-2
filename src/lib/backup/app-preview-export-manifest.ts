@@ -11742,7 +11742,7 @@ const PRE_AUCTION_MIGRATION_FIELDS = [
 /**
  * Build the export allowlist for the exact App Preview schema state immediately
  * before the selected Migration Gate v2 operation. The first three migrations
- * are reconciliation-only and already exist structurally. The final three are
+ * are reconciliation-only and already exist structurally. The final four are
  * applied one at a time; later tables/columns must not be queried prematurely.
  */
 export function getAppPreviewExportPlan(
