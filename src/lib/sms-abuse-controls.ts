@@ -97,9 +97,9 @@ export async function checkSmsSendAbuse(input: {
   await db.$transaction(async (tx) => {
     for (const bucket of buckets) {
       const resetAt = "resetAt" in bucket ? bucket.resetAt : new Date(now + bucket.windowMs);
-      const rows = await tx.$queryRaw<CounterRow[]>\`
+      const rows = await tx.$queryRaw<CounterRow[]>`
         INSERT INTO "SmsAbuseCounter" ("key", "count", "resetAt", "createdAt", "updatedAt")
-        VALUES (\${bucket.key}, 1, \${resetAt}, NOW(), NOW())
+        VALUES (${bucket.key}, 1, ${resetAt}, NOW(), NOW())
         ON CONFLICT ("key") DO UPDATE SET
           "count" = CASE WHEN "SmsAbuseCounter"."resetAt" <= NOW()
             THEN 1 ELSE "SmsAbuseCounter"."count" + 1 END,
@@ -107,19 +107,19 @@ export async function checkSmsSendAbuse(input: {
             THEN EXCLUDED."resetAt" ELSE "SmsAbuseCounter"."resetAt" END,
           "updatedAt" = NOW()
         RETURNING "count", "resetAt"
-      \`;
+      `;
       if (rows[0] && rows[0].count > bucket.limit) {
         deniedUntil = Math.max(deniedUntil, rows[0].resetAt.getTime());
       }
     }
-    await tx.$executeRaw\`
+    await tx.$executeRaw`
       DELETE FROM "SmsAbuseCounter"
       WHERE "key" IN (
         SELECT "key" FROM "SmsAbuseCounter"
         WHERE "resetAt" < NOW() - INTERVAL '2 days'
         ORDER BY "resetAt" LIMIT 50
       )
-    \`;
+    `;
   });
 
   if (deniedUntil > now) {
