@@ -90,7 +90,6 @@ export async function checkSmsSendAbuse(input: {
     { key: "sms:v1:ip:1h:" + tags.ip, limit: 10, windowMs: 60 * 60_000 },
     { key: "sms:v1:ip:1d:" + tags.ip, limit: 30, windowMs: 24 * 60 * 60_000 },
     { key: "sms:v1:account:1h:" + tags.account, limit: 3, windowMs: 60 * 60_000 },
-    { key: "sms:v1:preview:global:1d", limit: 20, resetAt: nextUtcMidnight },
   ];
 
   let deniedUntil = 0;
@@ -110,6 +109,23 @@ export async function checkSmsSendAbuse(input: {
       `;
       if (rows[0] && rows[0].count > bucket.limit) {
         deniedUntil = Math.max(deniedUntil, rows[0].resetAt.getTime());
+      }
+    }
+    // Count against the Preview-wide daily ceiling only when all identity buckets passed.
+    if (deniedUntil === 0) {
+      const globalRows = await tx.$queryRaw<CounterRow[]>`
+        INSERT INTO "SmsAbuseCounter" ("key", "count", "resetAt", "createdAt", "updatedAt")
+        VALUES ("sms:v1:preview:global:1d", 1, ${nextUtcMidnight}, NOW(), NOW())
+        ON CONFLICT ("key") DO UPDATE SET
+          "count" = CASE WHEN "SmsAbuseCounter"."resetAt" <= NOW()
+            THEN 1 ELSE "SmsAbuseCounter"."count" + 1 END,
+          "resetAt" = CASE WHEN "SmsAbuseCounter"."resetAt" <= NOW()
+            THEN EXCLUDED."resetAt" ELSE "SmsAbuseCounter"."resetAt" END,
+          "updatedAt" = NOW()
+        RETURNING "count", "resetAt"
+      `;
+      if (globalRows[0] && globalRows[0].count > 20) {
+        deniedUntil = Math.max(deniedUntil, globalRows[0].resetAt.getTime());
       }
     }
     await tx.$executeRaw`
