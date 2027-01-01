@@ -18,7 +18,8 @@ export const APP_PREVIEW_EXPORT_EXCLUDED_MODELS = {
   "SellIn7DaysUploadGrant": "Temporary bearer upload grants; regenerate after restore.",
   "ComparisonSession": "Temporary shared-comparison sessions may contain bearer share tokens.",
   "ComparisonItem": "Rows depend on temporary ComparisonSession state and are excluded with it.",
-  "CompanyInvitation": "Pending invitation/token state is ephemeral; invitations can be reissued after restore."
+  "CompanyInvitation": "Pending invitation/token state is ephemeral; invitations can be reissued after restore.",
+  "SmsAbuseCounter": "Short-lived abuse-control counters and HMAC pseudonyms are operational security state; expire naturally and must not be restored from an application backup."
 } as const;
 
 export const APP_PREVIEW_EXPORT_EXCLUDED_FIELDS = {
