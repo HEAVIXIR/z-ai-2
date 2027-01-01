@@ -11719,7 +11719,7 @@ export const APP_PREVIEW_BACKUP_MIGRATION_ORDER = [
 
 export type AppPreviewBackupOperation = "RECONCILE_ALREADY_PRESENT" | "APPLY_ONE_PENDING";
 export interface AppPreviewExportPlan {
-  planId: "pre-sell7-b2-grants-v1" | "post-sell7-b2-grants-v1" | "post-homepage-layout-v1" | "post-sms-abuse-controls-v1";
+  planId: "pre-sell7-b2-grants-v1" | "post-sell7-b2-grants-v1" | "post-homepage-layout-v1" | "pre-sms-abuse-controls-v1";
   stage: 0 | 1 | 2;
   manifest: Record<string, {
     delegate: string;
@@ -11766,11 +11766,13 @@ export function getAppPreviewExportPlan(
       : migrationIndex === 4
         ? 1
         : 2;
-  const excludedModels = new Set<string>(["AuctionInvite"]);
-  if (stage < 2) excludedModels.add("HomepageLayoutSettings");
-  const excludedFields: Record<string, Set<string>> = {
-    Auction: new Set(PRE_AUCTION_MIGRATION_FIELDS),
-  };
+  const excludedModels = new Set<string>();
+  if (stage < 2) {
+    excludedModels.add("AuctionInvite");
+    excludedModels.add("HomepageLayoutSettings");
+  }
+  const excludedFields: Record<string, Set<string>> = {};
+  if (migrationIndex < 6) excludedFields.Auction = new Set(PRE_AUCTION_MIGRATION_FIELDS);
   if (stage === 0) {
     excludedFields.SellIn7DaysApplication = new Set(["mediaAssetIds"]);
   }
