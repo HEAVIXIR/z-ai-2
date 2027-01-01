@@ -40,7 +40,8 @@ jobs:
           [[ "$EXPECTED_SYSTEM_IDENTIFIER" =~ ^[1-9][0-9]{0,19}$ ]]
           test "$EXPECTED_DATABASE_NAME" = "postgres"
           [[ "$TARGET_SHA256" =~ ^[a-f0-9]{64}$ ]]
-          node -e 'const u=new URL(process.env.DATABASE_URL); if(!["postgres:","postgresql:"].includes(u.protocol)) process.exit(1); u.searchParams.set("sslmode","verify-full"); process.stdout.write(u.toString())' >/dev/null
+          DATABASE_URL="$(node -e 'const u=new URL(process.env.DATABASE_URL); if(!["postgres:","postgresql:"].includes(u.protocol)) process.exit(1); u.searchParams.set("sslmode","verify-full"); process.stdout.write(u.toString())')"
+          export DATABASE_URL
           echo "PASS: App Preview-only request and protected identity pins are present; URL withheld."
 
       - name: Install PostgreSQL client
@@ -63,7 +64,7 @@ jobs:
             exit 1
           fi
 
-          expected_history="20261025081255_init_postgresql_baseline,20261025193000_add_auditlog_idempotency_key,20261112160000_add_selectable_hero_templates,20261114150000_product_model_attributes,20261116120000_industrial_marketplace_identity_core,20261116130000_company_invitations,20261118152000_link_listing_service_rfq,20261119160000_wanted_structural_storage,20261119190000_first_party_geospatial_foundation,20261120113000_location_source_codes,20261120130000_category_attribute_active_policy,20261120150000_buy_request_images,20261122203000_listing_model_name,20261123120000_buy_request_model_name,20261215120000_marketplace_manual_and_configurable_zarinpal,20261215150000_listing_campaign_and_terms_consent,20261207130000_sell7_dynamic_attributes_listing_link,20261208190000_monthly_listing_quotas_and_featured_expiry,20261210120000_add_listing_quota_runtime_schema,20261210193000_sell7_b2_upload_grants,20261212120000_add_homepage_layout_settings,20261212130000_add_private_auction_invitations"
+          expected_history="20261025081255_init_postgresql_baseline,20261025193000_add_auditlog_idempotency_key,20261112160000_add_selectable_hero_templates,20261114150000_product_model_attributes,20261116120000_industrial_marketplace_identity_core,20261116130000_company_invitations,20261118152000_link_listing_service_rfq,20261119160000_wanted_structural_storage,20261119190000_first_party_geospatial_foundation,20261120113000_location_source_codes,20261120130000_category_attribute_active_policy,20261120150000_buy_request_images,20261122203000_listing_model_name,20261123120000_buy_request_model_name,20261207130000_sell7_dynamic_attributes_listing_link,20261208190000_monthly_listing_quotas_and_featured_expiry,20261210120000_add_listing_quota_runtime_schema,20261210193000_sell7_b2_upload_grants,20261212120000_add_homepage_layout_settings,20261212130000_add_private_auction_invitations,20261215120000_marketplace_manual_and_configurable_zarinpal,20261215150000_listing_campaign_and_terms_consent"
           history="$(scalar "SELECT COALESCE(string_agg(migration_name, ',' ORDER BY migration_name),'') FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL")"
           unfinished="$(scalar "SELECT count(*) FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL")"
           rolled_back="$(scalar "SELECT count(*) FROM public._prisma_migrations WHERE rolled_back_at IS NOT NULL")"
