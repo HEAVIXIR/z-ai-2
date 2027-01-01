@@ -115,7 +115,7 @@ export async function checkSmsSendAbuse(input: {
     if (deniedUntil === 0) {
       const globalRows = await tx.$queryRaw<CounterRow[]>`
         INSERT INTO "SmsAbuseCounter" ("key", "count", "resetAt", "createdAt", "updatedAt")
-        VALUES ("sms:v1:preview:global:1d", 1, ${nextUtcMidnight}, NOW(), NOW())
+        VALUES (${"sms:v1:preview:global:1d"}, 1, ${nextUtcMidnight}, NOW(), NOW())
         ON CONFLICT ("key") DO UPDATE SET
           "count" = CASE WHEN "SmsAbuseCounter"."resetAt" <= NOW()
             THEN 1 ELSE "SmsAbuseCounter"."count" + 1 END,
