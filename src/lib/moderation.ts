@@ -17,19 +17,9 @@ import { getAIProvider } from "@/lib/ai-provider-router";
        result to an admin.
 
      • runModerationBatch(limit?) — find PUBLISHED listings that
-       have not been scanned in the last 7 days, run
-       `moderateListing` on each, persist a ModerationLog row
-       (action=AI_SCAN), and apply the risk policy:
-         - riskScore > 0.7  → listing.status = "PENDING" (flag
-                              for human review).
-         - riskScore < 0.3  → ModerationLog action=APPROVE
-                              (auto-clear — does NOT change
-                              listing.status; just records a
-                              clean scan).
-         - in between        → ModerationLog action=AI_SCAN
-                              (no status change; the listing
-                              remains visible but the scan is
-                              on the record for future audits).
+       have not been scanned in the last 7 days, run moderateListing,
+       and persist one AI_SCAN advisory record per listing. AI never
+       changes listing status or writes human decision actions.
 
    z-ai-web-dev-sdk is server-only. This module is server-only.
    ============================================================ */
@@ -43,8 +33,7 @@ export interface ModerationResult {
 
 export interface ModerationBatchResult {
   scanned: number;
-  flagged: number;
-  approved: number;
+  reviewSuggested: number;
   errors: number;
 }
 
@@ -83,8 +72,6 @@ export async function moderateListing(
         province: true,
         year: true,
         workingHours: true,
-        sellerName: true,
-        sellerPhone: true,
         createdAt: true,
         brand: { select: { name: true, nameEn: true, slug: true } },
         category: { select: { name: true, slug: true } },
@@ -153,7 +140,6 @@ Working hours: ${listing.workingHours ?? "?"}
 Brand: ${listing.brand?.name ?? "?"} (${listing.brand?.nameEn ?? "?"})
 Category: ${listing.category?.name ?? "?"}
 Images: ${listing.images.length} image(s) — first URL: ${listing.images[0]?.url ?? "(none)"}
-Seller: ${listing.sellerName ?? "?"} / ${listing.sellerPhone ?? "?"}
 Created at: ${listing.createdAt.toISOString()}
 """`;
 
@@ -234,8 +220,9 @@ Created at: ${listing.createdAt.toISOString()}
 /**
  * Find PUBLISHED listings without a recent (last 7 days)
  * ModerationLog entry, run `moderateListing` on each, and persist
- * the result. Applies the risk policy described in the file
- * header. Returns aggregate counts for the admin UI / audit log.
+ * the result as an advisory-only AI_SCAN record. AI never changes
+ * listing status and never records APPROVE / REJECT / FLAG actions.
+ * Returns aggregate counts for the admin UI / audit log.
  *
  * Never throws — every per-listing error is captured into the
  * `errors` count.
@@ -267,8 +254,7 @@ export async function runModerationBatch(
   });
 
   let scanned = 0;
-  let flagged = 0;
-  let approved = 0;
+  let reviewSuggested = 0;
   let errors = 0;
 
   for (const l of listingsToScan) {
@@ -293,40 +279,10 @@ export async function runModerationBatch(
 
       scanned++;
 
-      if (verdict.riskScore > 0.7) {
-        // Flag for human review — set listing status to PENDING so
-        // it disappears from the public feed until an admin looks.
-        await db.listing.update({
-          where: { id: l.id },
-          data: { status: "PENDING" },
-        });
-        // Also write a FLAG entry so the moderation queue surfaces it.
-        await db.moderationLog.create({
-          data: {
-            listingId: l.id,
-            action: "FLAG",
-            reason: `Auto-flagged by AI scan — risk ${verdict.riskScore.toFixed(2)}`,
-            riskScore: verdict.riskScore,
-            flaggedIssues: JSON.stringify(verdict.flaggedIssues),
-          },
-        });
-        flagged++;
-      } else if (verdict.riskScore < 0.3) {
-        // Clean scan — record an APPROVE log so the moderation
-        // queue knows this listing was scanned and cleared.
-        await db.moderationLog.create({
-          data: {
-            listingId: l.id,
-            action: "APPROVE",
-            reason: "Auto-approved by AI scan — risk below threshold.",
-            riskScore: verdict.riskScore,
-            flaggedIssues: null,
-          },
-        });
-        approved++;
-      }
-      // REVIEW band (0.3–0.7) — the AI_SCAN log is enough; the
-      // listing stays PUBLISHED but the scan is on the record.
+      // Risk scores above the review threshold are suggestions only.
+      // Human moderators retain exclusive control over listing status
+      // and APPROVE / REJECT decisions.
+      if (verdict.riskScore > 0.5) reviewSuggested++;
     } catch (err: unknown) {
       errors++;
       console.warn(
@@ -342,9 +298,9 @@ export async function runModerationBatch(
     action: "moderation.batch",
     entityType: "ModerationLog",
     entityId: null,
-    after: { scanned, flagged, approved, errors, limit: max },
-    reason: `اسکن دسته‌ای محتوا — ${scanned} آگهی اسکن شد (${flagged} پرچم، ${approved} تأیید، ${errors} خطا).`,
+    after: { scanned, reviewSuggested, errors, limit: max },
+    reason: `اسکن مشورتی محتوا — ${scanned} آگهی اسکن شد، ${reviewSuggested} پیشنهاد بررسی انسانی، ${errors} خطا.`,
   });
 
-  return { scanned, flagged, approved, errors };
+  return { scanned, reviewSuggested, errors };
 }
