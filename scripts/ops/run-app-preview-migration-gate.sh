@@ -18,7 +18,7 @@ case "$MIGRATION_NAME" in
   20261207130000_sell7_dynamic_attributes_listing_link|20261208190000_monthly_listing_quotas_and_featured_expiry|20261210120000_add_listing_quota_runtime_schema)
     [[ "$OPERATION" == "RECONCILE_ALREADY_PRESENT" ]] || fail "This migration is reconciliation-only."
     ;;
-  20261210193000_sell7_b2_upload_grants|20261212120000_add_homepage_layout_settings|20261212130000_add_private_auction_invitations)
+  20261210193000_sell7_b2_upload_grants|20261212120000_add_homepage_layout_settings|20261212130000_add_private_auction_invitations|20270101190000_sms_abuse_controls)
     [[ "$OPERATION" == "APPLY_ONE_PENDING" ]] || fail "This migration is apply-only."
     ;;
   *) fail "Migration name is not in the exact reviewed allowlist." ;;
@@ -100,6 +100,23 @@ postcondition_query() {
         AND (SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND tablename='AuctionInvite')=4
         AND (SELECT count(*) FROM pg_constraint WHERE conrelid='public.\"AuctionInvite\"'::regclass AND contype='f')=3"
       ;;
+    20270101190000_sms_abuse_controls)
+      printf '%s' "SELECT
+        to_regclass('public.\"SmsAbuseCounter\"') IS NOT NULL
+        AND (SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='SmsAbuseCounter')=5
+        AND (SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='SmsAbuseCounter' AND (
+          (column_name='key' AND data_type='text' AND is_nullable='NO')
+          OR (column_name='count' AND data_type='integer' AND is_nullable='NO' AND column_default='0')
+          OR (column_name='resetAt' AND data_type='timestamp without time zone' AND datetime_precision=3 AND is_nullable='NO')
+          OR (column_name='createdAt' AND data_type='timestamp without time zone' AND datetime_precision=3 AND is_nullable='NO' AND column_default LIKE 'CURRENT_TIMESTAMP%')
+          OR (column_name='updatedAt' AND data_type='timestamp without time zone' AND datetime_precision=3 AND is_nullable='NO' AND column_default IS NULL)
+        ))=5
+        AND EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.\"SmsAbuseCounter\"'::regclass AND conname='SmsAbuseCounter_pkey' AND contype='p' AND pg_get_constraintdef(oid)='PRIMARY KEY (key)')
+        AND (SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND tablename='SmsAbuseCounter')=2
+        AND EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND tablename='SmsAbuseCounter' AND indexname='SmsAbuseCounter_resetAt_idx' AND indexdef LIKE '%(\"resetAt\")')
+        AND EXISTS (SELECT 1 FROM pg_index i JOIN pg_class t ON t.oid=i.indrelid JOIN pg_class x ON x.oid=i.indexrelid JOIN pg_namespace n ON n.oid=t.relnamespace WHERE n.nspname='public' AND t.relname='SmsAbuseCounter' AND x.relname='SmsAbuseCounter_resetAt_idx' AND i.indisvalid AND i.indisready AND NOT i.indisunique)
+        AND (SELECT count(*) FROM pg_constraint WHERE conrelid='public.\"SmsAbuseCounter\"'::regclass)=1"
+      ;;
     *) fail "No postcondition contract exists for the selected migration." ;;
   esac
 }
@@ -121,6 +138,12 @@ absence_query() {
         (SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='Auction' AND column_name IN ('visibility','sealedBids','sellerDecision','sellerDecisionAt','sellerDecisionById'))=0
         AND to_regclass('public.\"AuctionInvite\"') IS NULL
         AND NOT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='Auction_visibility_status_endDate_idx')"
+      ;;
+    20270101190000_sms_abuse_controls)
+      printf '%s' "SELECT
+        to_regclass('public.\"SmsAbuseCounter\"') IS NULL
+        AND NOT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='SmsAbuseCounter_resetAt_idx')
+        AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='SmsAbuseCounter_pkey')"
       ;;
     *) fail "No absent-state contract exists for the selected migration." ;;
   esac
@@ -154,6 +177,7 @@ PENDING=(
   20261210193000_sell7_b2_upload_grants
   20261212120000_add_homepage_layout_settings
   20261212130000_add_private_auction_invitations
+  20270101190000_sms_abuse_controls
 )
 for directory in "${PENDING[@]}"; do
   if [[ "$directory" != "$MIGRATION_NAME" ]]; then

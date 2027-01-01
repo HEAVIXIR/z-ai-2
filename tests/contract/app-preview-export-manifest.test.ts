@@ -8,6 +8,7 @@ import {
   APP_PREVIEW_EXPORT_IMPORT_ORDER,
   APP_PREVIEW_EXPORT_MANIFEST,
   APP_PREVIEW_EXPORT_SELF_REFERENCES,
+  getAppPreviewExportPlan,
 } from "@/lib/backup/app-preview-export-manifest";
 
 type FieldMetadata = { type: string; isList: boolean; isRequired: boolean; isUpdatedAt: boolean };
@@ -179,8 +180,19 @@ describe("App Preview logical-export manifest", () => {
     }
   });
 
+  it("exports the exact pre-SMS schema stage without restoring ephemeral abuse counters", () => {
+    const plan = getAppPreviewExportPlan("20270101190000_sms_abuse_controls", "APPLY_ONE_PENDING");
+    expect(plan.planId).toBe("pre-sms-abuse-controls-v1");
+    expect(plan.manifest.AuctionInvite).toBeDefined();
+    expect(plan.manifest.Auction.fields).toContain("visibility");
+    expect(plan.manifest.Auction.fields).toContain("sellerDecisionAt");
+    expect(plan.stage).toBe(2);
+    expect(plan.manifest.SmsAbuseCounter).toBeUndefined();
+    expect(plan.importOrder).not.toContain("SmsAbuseCounter");
+  });
+
   it("keeps ephemeral auth state and payment credentials out while preserving password hashes as restricted data", () => {
-    for (const modelName of ["Session", "AdminSession", "VerificationCode", "Setting"]) {
+    for (const modelName of ["Session", "AdminSession", "VerificationCode", "Setting", "SmsAbuseCounter"]) {
       expect(excludedModels[modelName]).toBeDefined();
     }
 

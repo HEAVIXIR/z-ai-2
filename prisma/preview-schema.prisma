@@ -1985,6 +1985,17 @@ model Setting {
 // SOCIAL MEDIA REELS — AI-generated short videos for listings
 // ════════════════════════════════════════════════════════════
 
+// Shared, atomic abuse counters for explicit SMS verification sends.
+model SmsAbuseCounter {
+  key       String   @id
+  count     Int      @default(0)
+  resetAt   DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([resetAt])
+}
+
 model SocialReel {
   id            String   @id @default(cuid())
   listingId     String

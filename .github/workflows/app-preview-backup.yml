@@ -21,6 +21,7 @@ on:
           - 20261210193000_sell7_b2_upload_grants
           - 20261212120000_add_homepage_layout_settings
           - 20261212130000_add_private_auction_invitations
+          - 20270101190000_sms_abuse_controls
 
 permissions:
   contents: read
@@ -93,7 +94,7 @@ jobs:
           test "$GITHUB_RUN_ATTEMPT" = "1"
           test "$SOURCE_SHA" = "$GITHUB_SHA"
           test "$CONFIRMATION" = "HEAVIX APP PREVIEW $OPERATION $MIGRATION_NAME"
-          [[ "$EXPORT_PLAN_ID" =~ ^(pre-sell7-b2-grants-v1|post-sell7-b2-grants-v1|post-homepage-layout-v1)$ ]]
+          [[ "$EXPORT_PLAN_ID" =~ ^(pre-sell7-b2-grants-v1|post-sell7-b2-grants-v1|post-homepage-layout-v1|pre-sms-abuse-controls-v1)$ ]]
           test -n "$RESTORE_HISTORY" && test -n "$PRE_HISTORY"
           [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
           [[ "$EXPECTED_DATABASE_OID" =~ ^[0-9]+$ ]]

@@ -18,7 +18,8 @@ export const APP_PREVIEW_EXPORT_EXCLUDED_MODELS = {
   "SellIn7DaysUploadGrant": "Temporary bearer upload grants; regenerate after restore.",
   "ComparisonSession": "Temporary shared-comparison sessions may contain bearer share tokens.",
   "ComparisonItem": "Rows depend on temporary ComparisonSession state and are excluded with it.",
-  "CompanyInvitation": "Pending invitation/token state is ephemeral; invitations can be reissued after restore."
+  "CompanyInvitation": "Pending invitation/token state is ephemeral; invitations can be reissued after restore.",
+  "SmsAbuseCounter": "Short-lived abuse-control counters and HMAC pseudonyms are operational security state; expire naturally and must not be restored from an application backup."
 } as const;
 
 export const APP_PREVIEW_EXPORT_EXCLUDED_FIELDS = {
@@ -11713,11 +11714,12 @@ export const APP_PREVIEW_BACKUP_MIGRATION_ORDER = [
   "20261210193000_sell7_b2_upload_grants",
   "20261212120000_add_homepage_layout_settings",
   "20261212130000_add_private_auction_invitations",
+  "20270101190000_sms_abuse_controls",
 ] as const;
 
 export type AppPreviewBackupOperation = "RECONCILE_ALREADY_PRESENT" | "APPLY_ONE_PENDING";
 export interface AppPreviewExportPlan {
-  planId: "pre-sell7-b2-grants-v1" | "post-sell7-b2-grants-v1" | "post-homepage-layout-v1";
+  planId: "pre-sell7-b2-grants-v1" | "post-sell7-b2-grants-v1" | "post-homepage-layout-v1" | "pre-sms-abuse-controls-v1";
   stage: 0 | 1 | 2;
   manifest: Record<string, {
     delegate: string;
@@ -11740,7 +11742,7 @@ const PRE_AUCTION_MIGRATION_FIELDS = [
 /**
  * Build the export allowlist for the exact App Preview schema state immediately
  * before the selected Migration Gate v2 operation. The first three migrations
- * are reconciliation-only and already exist structurally. The final three are
+ * are reconciliation-only and already exist structurally. The final four are
  * applied one at a time; later tables/columns must not be queried prematurely.
  */
 export function getAppPreviewExportPlan(
@@ -11764,11 +11766,14 @@ export function getAppPreviewExportPlan(
       : migrationIndex === 4
         ? 1
         : 2;
-  const excludedModels = new Set<string>(["AuctionInvite"]);
+  const excludedModels = new Set<string>();
+  // Auction invitations are introduced by migration 6; exclude them from
+  // the pre-migration backup for that migration, but include them for SMS.
+  if (migrationIndex < 6) excludedModels.add("AuctionInvite");
+  // Homepage layout settings are introduced by migration 5.
   if (stage < 2) excludedModels.add("HomepageLayoutSettings");
-  const excludedFields: Record<string, Set<string>> = {
-    Auction: new Set(PRE_AUCTION_MIGRATION_FIELDS),
-  };
+  const excludedFields: Record<string, Set<string>> = {};
+  if (migrationIndex < 6) excludedFields.Auction = new Set(PRE_AUCTION_MIGRATION_FIELDS);
   if (stage === 0) {
     excludedFields.SellIn7DaysApplication = new Set(["mediaAssetIds"]);
   }
@@ -11806,6 +11811,8 @@ export function getAppPreviewExportPlan(
     ? "pre-sell7-b2-grants-v1"
     : stage === 1
       ? "post-sell7-b2-grants-v1"
-      : "post-homepage-layout-v1";
+      : migrationIndex === 6
+        ? "pre-sms-abuse-controls-v1"
+        : "post-homepage-layout-v1";
   return { planId, stage, manifest, importOrder, selfReferences };
 }

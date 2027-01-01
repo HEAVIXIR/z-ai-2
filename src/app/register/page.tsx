@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { UserPlus, Mail, Smartphone, ShieldCheck, ArrowLeft } from "lucide-react";
 import { safeInternalRedirect } from "@/lib/auth-redirect";
+import { TurnstileChallenge } from "@/components/auth/TurnstileChallenge";
 
 /* ============================================================
    /register — email-first registration with explicit SMS fallback.
@@ -35,6 +36,8 @@ function RegisterContent() {
   const [emailDeliveryFailed, setEmailDeliveryFailed] = useState(false);
   const [verificationMethod, setVerificationMethod] = useState<"email" | "mobile">("email");
   const [notice, setNotice] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   const submitForm = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,6 +95,10 @@ function RegisterContent() {
   };
 
   const sendMobileCode = async () => {
+    if (!turnstileToken) {
+      setError("ابتدا تأیید امنیتی را تکمیل کنید.");
+      return;
+    }
     setError(null);
     setNotice(null);
     setLoading(true);
@@ -99,7 +106,7 @@ function RegisterContent() {
       const res = await fetch("/api/auth/send-mobile-verification", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
+        body: JSON.stringify({ userId, turnstileToken }),
       });
       const data = await res.json();
       if (res.ok && data.ok) {
@@ -117,6 +124,8 @@ function RegisterContent() {
     } catch {
       setError("خطای شبکه هنگام ارسال پیامک.");
     } finally {
+      setTurnstileToken(null);
+      setTurnstileResetKey((value) => value + 1);
       setLoading(false);
     }
   };
@@ -313,6 +322,8 @@ function RegisterContent() {
               />
             </div>
 
+            <TurnstileChallenge onToken={setTurnstileToken} resetKey={turnstileResetKey} />
+
             <button
               type="submit"
               disabled={loading || code.length !== 6}
@@ -330,7 +341,7 @@ function RegisterContent() {
               <button
                 type="button"
                 onClick={sendMobileCode}
-                disabled={loading}
+                disabled={loading || !turnstileToken}
                 className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#F58220]/40 bg-[#F58220]/10 text-xs font-bold text-[#F58220] transition hover:bg-[#F58220]/20 disabled:opacity-50"
               >
                 <Smartphone className="h-4 w-4" />
@@ -342,7 +353,7 @@ function RegisterContent() {
               <button
                 type="button"
                 onClick={sendMobileCode}
-                disabled={loading}
+                disabled={loading || !turnstileToken}
                 className="mt-3 flex w-full items-center justify-center gap-2 text-xs font-bold text-[#F58220] transition hover:text-white disabled:opacity-50"
               >
                 <Smartphone className="h-3.5 w-3.5" />

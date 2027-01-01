@@ -10,7 +10,7 @@ HEAVIX maintains two PostgreSQL schemas and two separately configured databases:
 - Main application: `prisma/schema.prisma`, connection via `DATABASE_URL`.
 - Store/Outbox: `prisma/store/schema.prisma`, connection via `STORE_DATABASE_URL`.
 
-The canonical Integration source currently contains **22 append-only PostgreSQL App migrations**: two baseline migrations already present in the Main ancestry, plus twenty follow-on migrations. The list below is the complete source inventory at the 2026-12-22 checkpoint; it is not a statement that every target database has applied every migration.
+The canonical Integration source currently contains **23 append-only PostgreSQL App migrations**: two baseline migrations already present in the Main ancestry, plus twenty-one follow-on migrations. The list below is the complete source inventory at the 2027-01-01 checkpoint; it is not a statement that every target database has applied every migration.
 
 - `20261025081255_init_postgresql_baseline/migration.sql`
 - `20261025193000_add_auditlog_idempotency_key/migration.sql`
@@ -34,8 +34,11 @@ The canonical Integration source currently contains **22 append-only PostgreSQL 
 - `20261212130000_add_private_auction_invitations/migration.sql`
 - `20261215120000_marketplace_manual_and_configurable_zarinpal/migration.sql`
 - `20261215150000_listing_campaign_and_terms_consent/migration.sql`
+- `20270101190000_sms_abuse_controls/migration.sql`
 
 At the 2026-12-22 read-only checkpoint recorded in `HEAVIX-OPS-001 §16.59`, App Preview had 16 successful migration records and six source migrations absent from its successful ledger. Three of those six had relevant structures/data postconditions already present without ledger evidence; three were genuinely pending. Do not run, resolve, or infer migration state from this README. Use the exact target ledger and the OPS-001 per-object reconciliation before any separately authorized operation.
+
+**New feature migration boundary (2027-01-01):** `20270101190000_sms_abuse_controls` is the seventh individually scoped App Preview pending migration after the six earlier reconciliation/apply targets. PR #786's feature branch now adds its exact SHA-256, apply-only operation pairing, schema absence/presence contracts, 23-directory inventory, and a pre-SMS logical-export/restore plan. The backup plan deliberately excludes `SmsAbuseCounter` because it is ephemeral HMAC-derived abuse-control state; it includes the already-applied Auction/AuctionInvite schema stage. These changes remain on the unmerged feature branch and have not been exercised against live App Preview. No Preview or Production database was changed. Do not infer that this source-level allowlist authorizes execution: explicit owner authorization and successful exact-SHA backup/read-back/offline-restore evidence are still mandatory.
 
 The active Store/Outbox migration history currently includes three append-only PostgreSQL migrations:
 

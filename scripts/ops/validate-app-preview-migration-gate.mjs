@@ -31,6 +31,7 @@ export const PENDING_MIGRATIONS = Object.freeze([
   "20261210193000_sell7_b2_upload_grants",
   "20261212120000_add_homepage_layout_settings",
   "20261212130000_add_private_auction_invitations",
+  "20270101190000_sms_abuse_controls",
 ]);
 
 export const EXPECTED_MIGRATION_DIRECTORIES = Object.freeze(
@@ -44,6 +45,7 @@ export const MIGRATION_SHA256 = Object.freeze({
   "20261210193000_sell7_b2_upload_grants": "17e187c43fa66c7179709293df34eec8f0b57393cf2d7ab1043fdb69cd858b41",
   "20261212120000_add_homepage_layout_settings": "13723816cf8821a533019e92ff3ce952525cfbfbde137f901b4b73583f63e042",
   "20261212130000_add_private_auction_invitations": "d864aa902f232a8950973aaf393f8725142f8878fe9052caad80d9b6da6afae4",
+  "20270101190000_sms_abuse_controls": "abe33c9e1921cb7ebbddec2c3dabd4264e94af1bc29c7c7f7f0c7db7954edfbe",
 });
 
 const RECONCILE_ONLY = new Set(PENDING_MIGRATIONS.slice(0, 3));
@@ -61,7 +63,7 @@ export function validateMigrationInventory(migrationRoot) {
   const expected = [...EXPECTED_MIGRATION_DIRECTORIES];
   if (actual.length !== expected.length || actual.some((name, index) => name !== expected[index])) {
     reject(
-      "App migration inventory drift: expected the exact 22-directory Run #5 inventory; refusing dispatch.",
+      "App migration inventory drift: expected the exact 23-directory reviewed inventory; refusing dispatch.",
     );
   }
   return actual;
@@ -79,7 +81,7 @@ export function validateRequest(input) {
   if (!/^[a-f0-9]{40}$/i.test(sourceSha) || sourceSha !== headSha) {
     reject("The supplied source SHA must exactly equal the checked-out Integration SHA.");
   }
-  if (!PENDING_MIGRATIONS.includes(migrationName)) reject("Unknown migration; only the six Run #5 pending migrations are in scope.");
+  if (!PENDING_MIGRATIONS.includes(migrationName)) reject("Unknown migration; only the seven individually reviewed App Preview pending migrations are in scope.");
   if (!["RECONCILE_ALREADY_PRESENT", "APPLY_ONE_PENDING"].includes(operation)) {
     reject("Unknown operation; exactly one supported operation is required.");
   }
@@ -116,7 +118,9 @@ export function validateRequest(input) {
     ? "pre-sell7-b2-grants-v1"
     : index === 4
       ? "post-sell7-b2-grants-v1"
-      : "post-homepage-layout-v1";
+      : index === 5
+        ? "post-homepage-layout-v1"
+        : "pre-sms-abuse-controls-v1";
   return {
     operation,
     migrationName,
@@ -124,7 +128,7 @@ export function validateRequest(input) {
     migrationSha256: actualSha256,
     preHistory,
     postHistory,
-    // The shell runner quarantines all five non-target pending directories before Prisma discovery.
+    // The shell runner quarantines all six non-target pending directories before Prisma discovery.
     // Therefore Prisma must see the 16 base migrations plus exactly the selected target,
     // while the ledger post-history remains the full set of reconciled/applied migrations.
     visibleDirectories: [...APP_BASE_HISTORY, migrationName].sort(),
@@ -156,7 +160,7 @@ function main() {
   if (process.argv.includes("--json")) {
     process.stdout.write(JSON.stringify(result) + "\n");
   } else {
-    process.stdout.write("PASS: exact source SHA, one migration, operation pairing, 22-folder inventory and SQL checksum verified.\n");
+    process.stdout.write("PASS: exact source SHA, one migration, operation pairing, 23-folder inventory and SQL checksum verified.\n");
   }
 }
 

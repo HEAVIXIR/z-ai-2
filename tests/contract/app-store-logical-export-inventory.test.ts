@@ -115,7 +115,7 @@ describe("App + Store logical-export schema inventory", () => {
       "prisma/schema.prisma",
       "## App model and field inventory",
       "## Store model and field inventory",
-      132,
+      133,
     );
   });
 

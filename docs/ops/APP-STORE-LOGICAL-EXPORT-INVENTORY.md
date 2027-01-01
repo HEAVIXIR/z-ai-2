@@ -1,7 +1,7 @@
 # HEAVIX App + Store logical-export schema inventory
 
 **Status:** Inventory for architecture review only — not an approved export manifest.  
-**Date:** 2026-12-20  
+**Date:** 2027-01-01  
 **Canonical source branch:** `integration/preview-readiness-workerd-2026-11-15`  
 **Prisma toolchain:** `prisma` and `@prisma/client` = `6.19.3`  
 **Scope:** schema metadata only; no Preview/Production connection and no row data read.
@@ -10,15 +10,15 @@
 
 | Source | Blob SHA |
 |---|---|
-| `prisma/schema.prisma` (App) | `1564691312dd034aeb1da4372a9489cfd6115f9f` |
+| `prisma/schema.prisma` (App) | `1fe1f0a62e96bc63964384f7dbdacf14f307ebee` |
 | `prisma/store/schema.prisma` (Store) | `b5ca8e80c6a3bc25fae33d984d15274025e7948b` |
 | `package.json` | `c0c64616d985323a742ddd7cb7241404e56b5d6e` |
 
 ## Inventory summary
 
-- App schema: **132 models**, 1547 scalar/enum fields and 312 relation fields.
+- App schema: **133 models**, 1552 scalar/enum fields and 312 relation fields.
 - Store schema: **34 models**, 341 scalar/enum fields and 70 relation fields.
-- Combined inventory: **166 models**. The existing CI proof covers only App `Brand` and Store `CarModel`; it is not full-schema coverage.
+- Combined inventory: **167 models**. The existing CI proof covers only App `Brand` and Store `CarModel`; it is not full-schema coverage.
 - This document enumerates schema fields, not live rows, database objects outside Prisma models, or media binaries.
 
 ## Classification policy for review
@@ -48,7 +48,7 @@ This pass applies **explicit field-name lists**, not substring matching. It is s
 
 ## App model and field inventory
 
-## App (132 models)
+## App (133 models)
 
 ### Brand
 - Scalar fields (21): id:String, name:String, nameEn:String?, shortName:String?, slug:String, logoUrl:String?, website:String?, country:String?, description:String?, featured:Boolean, active:Boolean, status:String, type:String?, verification:String, parentBrandId:String?, brandFamilyId:String?, manufacturer:String?, foundedYear:Int?, sortOrder:Int, createdAt:DateTime, updatedAt:DateTime
@@ -709,6 +709,12 @@ This pass applies **explicit field-name lists**, not substring matching. It is s
 - Scalar fields (14): id:String, companyId:String, emailNormalized:String, roleKey:String, tokenHash:String, activeKey:String?, status:String, expiresAt:DateTime, acceptedAt:DateTime?, revokedAt:DateTime?, invitedById:String?, acceptedById:String?, createdAt:DateTime, updatedAt:DateTime
 - Relation fields (3): company:Company, invitedBy:User?, acceptedBy:User?
 - Review flags: emailNormalized [direct identifier]; tokenHash [credential/auth]
+
+
+### SmsAbuseCounter
+- Scalar fields (5): key:String, count:Int, resetAt:DateTime, createdAt:DateTime, updatedAt:DateTime
+- Relation fields (0): —
+- Review flags: key [restricted security pseudonym; HMAC-derived, not a raw phone/IP/account identifier]. Operational counter state is excluded from logical recovery exports.
 
 
 ## Store model and field inventory
