@@ -112,7 +112,7 @@ describe("SMS.ir registration fallback routes", () => {
     expect(payload.activated).toBe(true);
     expect(mocks.userUpdateMany).toHaveBeenCalledWith({
       where: { id: "pending-user", status: "PENDING", mobileVerified: false },
-      data: { mobileVerified: true, status: "ACTIVE" },
+      data: { mobileVerified: true, status: "ACTIVE", verificationDeadline: null },
     });
     expect(JSON.stringify(mocks.userUpdateMany.mock.calls)).not.toContain("emailVerified");
   });

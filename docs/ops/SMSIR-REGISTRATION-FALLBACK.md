@@ -6,8 +6,8 @@
 - SMS.ir is a user-triggered fallback shown only when email delivery fails, both immediately after registration and from the existing-account verification recovery page (`/verify-email`).
 - Registration never sends an SMS automatically. The user must press «ارسال کد تأیید به موبایل»; SMS.ir Verify messages may incur provider charges.
 - SMS verification sets `User.mobileVerified=true` and activates only a `PENDING` account. It does not set `emailVerified=true`.
-- Login accepts an account only when its status is `ACTIVE` and either email or mobile is verified.
-- The existing `VerificationCode` model is reused with `type="SMS"`; no Prisma schema migration is required.
+- Login accepts an account only when its status is `ACTIVE` and either email or mobile is verified. Listing, Wanted, company creation, and company invitation workflows accept either verified contact, while still requiring a registered mobile number where applicable.
+- The existing `VerificationCode` model is reused with `type="SMS"`; no Prisma schema migration is required. Mobile verification clears `verificationDeadline`, and cleanup jobs exclude mobile-verified users.
 
 ## SMS.ir panel setup
 
@@ -35,6 +35,11 @@ Only Iranian mobile numbers are accepted by this fallback. National `09xxxxxxxxx
 - Failed delivery invalidates the just-created challenge. OTPs, API keys, full mobile numbers, and provider response bodies are never logged or returned.
 - Rate-limit counters use HEAVIX's existing per-runtime limiter; they are best-effort per Worker isolate, not a globally shared quota.
 - Tests mock the provider and never send real SMS.
+
+## Deliberately unchanged
+
+- Password reset remains email-verified and email-delivered. SMS password reset is a separate future feature; users who registered via mobile should keep access to their email or complete email verification before relying on email-based password recovery.
+- Owner/admin bootstrap continues to require verified email; mobile-only registration cannot bootstrap an administrator.
 
 ## Operational boundary
 

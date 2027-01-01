@@ -99,7 +99,7 @@ export async function POST(req: Request) {
 
         const updated = await tx.user.updateMany({
           where: { id: user.id, status: "PENDING", mobileVerified: false },
-          data: { mobileVerified: true, status: "ACTIVE" },
+          data: { mobileVerified: true, status: "ACTIVE", verificationDeadline: null },
         });
         if (updated.count !== 1) throw new Error("SMS_MOBILE_ACTIVATION_GUARD");
         return true;
