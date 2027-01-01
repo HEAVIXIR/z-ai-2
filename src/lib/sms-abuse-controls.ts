@@ -95,7 +95,7 @@ export async function checkSmsSendAbuse(input: {
   let deniedUntil = 0;
   await db.$transaction(async (tx) => {
     for (const bucket of buckets) {
-      const resetAt = "resetAt" in bucket ? bucket.resetAt : new Date(now + bucket.windowMs);
+      const resetAt = new Date(now + bucket.windowMs);
       const rows = await tx.$queryRaw<CounterRow[]>`
         INSERT INTO "SmsAbuseCounter" ("key", "count", "resetAt", "createdAt", "updatedAt")
         VALUES (${bucket.key}, 1, ${resetAt}, NOW(), NOW())
