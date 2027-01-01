@@ -831,11 +831,12 @@ export default function ListingEditForm({
         </div>
         <div className="flex items-center gap-2">
           <Link
-            href={`/listings/${initial.slug}`}
+            href={status === "PUBLISHED" ? `/listings/${initial.slug}` : isAdmin ? `/admin/listings/${initial.id}/preview` : `/dashboard/listings/${initial.id}/preview`}
             target="_blank"
             className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs font-bold text-zinc-600 transition hover:border-[#F58220] hover:text-[#F58220]"
+            title={status === "PUBLISHED" ? "مشاهده آگهی منتشرشده" : "پیش‌نمایش خصوصی آگهی"}
           >
-            <ExternalLink className="h-3.5 w-3.5" /> مشاهده در سایت
+            <ExternalLink className="h-3.5 w-3.5" /> {status === "PUBLISHED" ? "مشاهده در سایت" : "پیش‌نمایش آگهی"}
           </Link>
           <button
             type="button"
