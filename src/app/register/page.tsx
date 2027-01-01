@@ -281,7 +281,7 @@ function RegisterContent() {
                 : "کد ۶ رقمی به ایمیل شما ارسال شد. در صورت عدم دریافت، پوشه هرزنامه را بررسی کنید."}
             </p>
 
-            {verificationMethod === "email" && (
+            {emailDeliveryFailed && verificationMethod === "email" && (
               <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-center text-xs font-bold text-amber-300">
                 ارسال ایمیل برقرار نیست. تنظیمات سرویس ایمیل باید تکمیل شود؛ سپس کد را دوباره درخواست کنید.
               </div>
@@ -326,7 +326,7 @@ function RegisterContent() {
               {loading ? "در حال تأیید..." : "تأیید و فعال‌سازی"}
             </button>
 
-            {emailDeliveryFailed && verificationMethod === "email" && (
+            {verificationMethod === "email" && (
               <button
                 type="button"
                 onClick={sendMobileCode}
@@ -350,11 +350,9 @@ function RegisterContent() {
               </button>
             )}
 
-            {verificationMethod === "email" && (
-              <p className="mt-2 text-center text-[10px] text-white/40">
-                ارسال پیامک ممکن است طبق تعرفهٔ SMS.ir هزینه داشته باشد.
-              </p>
-            )}
+            <p className="mt-2 text-center text-[10px] text-white/40">
+              ارسال پیامک ممکن است طبق تعرفهٔ SMS.ir هزینه داشته باشد.
+            </p>
             <button
               type="button"
               onClick={resendCode}
