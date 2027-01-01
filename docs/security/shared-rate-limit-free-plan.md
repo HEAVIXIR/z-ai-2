@@ -41,3 +41,17 @@ Potential future use is limited to a separate, coarse edge-abuse layer with expl
 ## Safety boundary
 
 This review makes no Worker configuration change, binding creation, deploy, billing change, database write, migration, seed, account/session mutation, or production change. Any future implementation must remain a separate Draft PR, preserve the current security contract unless explicitly reviewed, and pass exact-head CI before any separately authorized Preview action.
+
+
+## SMS-specific shared quota implementation (2027-01-01 feature branch)
+
+The general-purpose `rateLimit()` implementation remains in-process and retains the caveats above. A separate SMS-only implementation is now proposed in `src/lib/sms-abuse-controls.ts`:
+
+- It uses the existing PostgreSQL App database with a dedicated `SmsAbuseCounter` table and a single transaction containing atomic `INSERT ... ON CONFLICT DO UPDATE` statements.
+- HMAC-SHA-256 pseudonyms are used for phone, IP and account keys; the HMAC secret is server-only and must be at least 32 characters.
+- It does not use Durable Objects, Cloudflare Rate Limiting bindings, Redis, or any newly purchased service.
+- This is a feature-branch change only. The migration has not been applied to Preview or Production.
+- The SMS route also keeps the existing per-isolate rate limiter as a secondary defense. PostgreSQL counters are the cross-instance enforcement layer for SMS sends only; this does not claim that all HEAVIX rate limits are now distributed.
+- Turnstile is mandatory and fail-closed. SMS sending also requires the Preview-only kill switch; Production is hard-blocked by the current code.
+
+This addendum supersedes the earlier "keep the existing in-process limiter ... for now" decision only for SMS sending, once the feature branch passes its exact-head CI and the separately governed Preview migration gate. It does not authorize deployment, migration application, Worker configuration changes, paid services, or Production SMS.
