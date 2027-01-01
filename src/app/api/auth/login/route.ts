@@ -8,6 +8,7 @@ import { LOGIN } from "@/lib/rate-limit-presets";
 import { getClientIp, rateLimitKey } from "@/lib/request-context";
 import { trackError } from "@/lib/error-tracking";
 import { checkCsrf } from "@/lib/csrf";
+import { toEnDigits } from "@/lib/format";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -59,12 +60,12 @@ export async function POST(req: Request) {
       if (identifier.includes("@")) {
         email = identifier.toLowerCase();
       } else {
-        mobile = identifier;
+        mobile = toEnDigits(identifier);
       }
     } else {
       const body = await req.json().catch(() => ({}));
       password = String(body?.password ?? "");
-      mobile = body?.mobile ? String(body.mobile) : undefined;
+      mobile = body?.mobile ? toEnDigits(String(body.mobile)) : undefined;
       email = body?.email ? String(body.email).toLowerCase() : undefined;
     }
 
