@@ -11714,11 +11714,12 @@ export const APP_PREVIEW_BACKUP_MIGRATION_ORDER = [
   "20261210193000_sell7_b2_upload_grants",
   "20261212120000_add_homepage_layout_settings",
   "20261212130000_add_private_auction_invitations",
+  "20270101190000_sms_abuse_controls",
 ] as const;
 
 export type AppPreviewBackupOperation = "RECONCILE_ALREADY_PRESENT" | "APPLY_ONE_PENDING";
 export interface AppPreviewExportPlan {
-  planId: "pre-sell7-b2-grants-v1" | "post-sell7-b2-grants-v1" | "post-homepage-layout-v1";
+  planId: "pre-sell7-b2-grants-v1" | "post-sell7-b2-grants-v1" | "post-homepage-layout-v1" | "post-sms-abuse-controls-v1";
   stage: 0 | 1 | 2;
   manifest: Record<string, {
     delegate: string;
@@ -11807,6 +11808,8 @@ export function getAppPreviewExportPlan(
     ? "pre-sell7-b2-grants-v1"
     : stage === 1
       ? "post-sell7-b2-grants-v1"
-      : "post-homepage-layout-v1";
+      : migrationIndex === 6
+        ? "post-sms-abuse-controls-v1"
+        : "post-homepage-layout-v1";
   return { planId, stage, manifest, importOrder, selfReferences };
 }
