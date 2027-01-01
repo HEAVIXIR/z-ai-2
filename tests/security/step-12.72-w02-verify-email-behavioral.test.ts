@@ -186,6 +186,15 @@ describe("W-02: POST /api/auth/verify-email — behavioral route test", () => {
     expect(body.alreadyVerified).toBe(true);
   });
 
+  it("NEGATIVE: email verification cannot reactivate a BLOCKED account", async () => {
+    mockUserRecord = { ...mockUser, emailVerified: false, status: "BLOCKED" };
+    const res = await verifyRoute.POST(makeReq({ userId: "user-1", code: "123456" }));
+    expect(res.status).toBe(403);
+    expect(mockCodeRecord.used).toBe(false);
+    expect(mockUserRecord.status).toBe("BLOCKED");
+    expect(mockUserRecord.emailVerified).toBe(false);
+  });
+
   it("POSITIVE: email verification activates the account while mobile remains unverified", async () => {
     mockUserRecord = { ...mockUser, emailVerified: false, mobileVerified: false };
     const res = await verifyRoute.POST(makeReq({ userId: "user-1", code: "123456" }));
