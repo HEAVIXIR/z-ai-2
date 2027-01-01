@@ -56,6 +56,7 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(workflow).toContain('.database.provider_name == "heavix-app-preview"');
     expect(workflow).toContain(".restore.target_is_disposable == true");
     expect(workflow).toContain("EXPECTED_EXPORT_PLAN_ID");
+    expect(workflow).toContain("post-sms-abuse-controls-v1");
     expect(workflow).toContain(".export.plan_id == $plan");
     expect(workflow).toContain(".restore.schema_migration_history");
     expect(workflow).toContain(".restore.applied_migration_names");
@@ -75,6 +76,9 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(runner).toContain("Migration name is not in the exact reviewed allowlist.");
     expect(runner).toContain("This migration is reconciliation-only.");
     expect(runner).toContain("This migration is apply-only.");
+    expect(runner).toContain("20270101190000_sms_abuse_controls");
+    expect(runner).toContain("SmsAbuseCounter_resetAt_idx");
+    expect(runner).toContain("SmsAbuseCounter_pkey");
     expect(runner).toContain("current_database()");
     expect(runner).toContain('sslmode") !== "verify-full"');
     expect(migrationJob).not.toContain("HEAVIX_STORE_PREVIEW_DATABASE_URL");
