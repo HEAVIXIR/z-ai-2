@@ -57,10 +57,10 @@ export default async function ModerationAdminPage() {
       where: { action: "AI_SCAN", riskScore: { gt: 0.5 } },
     }),
     db.moderationLog.count({
-      where: { action: "APPROVE", moderatorId: { not: null } },
+      where: { action: "APPROVE", riskScore: null },
     }),
     db.moderationLog.count({
-      where: { action: "REJECT", moderatorId: { not: null } },
+      where: { action: "REJECT", riskScore: null },
     }),
     db.listing.findMany({
       where: { status: "PENDING", sourceUrl: { not: null } },
