@@ -38,7 +38,12 @@ function request(migrationName, operation, overrides = {}) {
     headSha: sha,
     ref: CANONICAL_REF,
     confirmation: "HEAVIX APP PREVIEW " + operation + " " + migrationName,
-    migrationRoot: path.join(sourceRoot),
+    // Exercise the reviewed 22-folder migration-gate inventory in isolation.
+    // New feature migrations remain fail-closed until separately reviewed and added
+    // to the canonical migration-gate allowlist.
+    migrationRoot: PENDING_MIGRATIONS.includes(migrationName)
+      ? fixtureRoot(migrationName)
+      : path.join(sourceRoot),
     ...overrides,
   };
 }
@@ -105,6 +110,12 @@ describe("App Preview Migration Gate v2 request contract", () => {
   });
 
   it("rejects missing or extra migration folders instead of widening Prisma discovery", () => {
+    // The SMS abuse-controls migration is intentionally not part of this six-item
+    // operational allowlist; the live repository inventory must therefore fail closed.
+    expect(() => validateRequest(request(PENDING_MIGRATIONS[3], "APPLY_ONE_PENDING", {
+      migrationRoot: sourceRoot,
+    }))).toThrow(/exact 22-directory/);
+
     const migration = PENDING_MIGRATIONS[3];
     const extra = fixtureRoot(migration, false, true);
     expect(() => validateRequest(request(migration, "APPLY_ONE_PENDING", { migrationRoot: extra }))).toThrow(/exact 22-directory/);
