@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Mail, Smartphone, ShieldCheck, Loader2, ArrowLeft } from "lucide-react";
+import { TurnstileChallenge } from "@/components/auth/TurnstileChallenge";
 
 export default function VerifyEmailRecoveryPage() {
   const [email, setEmail] = useState("");
@@ -14,6 +15,8 @@ export default function VerifyEmailRecoveryPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [verified, setVerified] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   const inputClass =
     "h-12 w-full rounded-xl border border-white/10 bg-black/50 px-4 text-sm text-white outline-none focus:border-[#F58220] placeholder:text-white/30";
@@ -51,6 +54,10 @@ export default function VerifyEmailRecoveryPage() {
   }
 
   async function requestSmsCode() {
+    if (!turnstileToken) {
+      setError("ابتدا تأیید امنیتی را تکمیل کنید.");
+      return;
+    }
     setBusy(true);
     setError(null);
     setMessage(null);
@@ -58,7 +65,7 @@ export default function VerifyEmailRecoveryPage() {
       const res = await fetch("/api/auth/send-mobile-verification", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+        body: JSON.stringify({ email: email.trim().toLowerCase(), turnstileToken }),
       });
       const data = await res.json();
       if (res.ok && data.ok) {
@@ -77,6 +84,8 @@ export default function VerifyEmailRecoveryPage() {
     } catch {
       setError("ارتباط با سرور برقرار نشد. دوباره تلاش کنید.");
     } finally {
+      setTurnstileToken(null);
+      setTurnstileResetKey((value) => value + 1);
       setBusy(false);
     }
   }
@@ -131,8 +140,11 @@ export default function VerifyEmailRecoveryPage() {
               {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Mail className="h-4 w-4" />}
               {busy ? "در حال ارسال..." : sent && verificationMethod === "email" ? "ارسال دوباره کد ایمیل" : "ارسال کد تأیید ایمیل"}
             </button>
+            {(emailDeliveryFailed || sent) && (
+              <TurnstileChallenge onToken={setTurnstileToken} resetKey={turnstileResetKey} />
+            )}
             {(emailDeliveryFailed || sent) && verificationMethod === "email" && (
-              <button type="button" onClick={requestSmsCode} disabled={busy} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#F58220]/40 bg-[#F58220]/10 text-xs font-bold text-[#F58220] disabled:opacity-50">
+              <button type="button" onClick={requestSmsCode} disabled={busy || !turnstileToken} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#F58220]/40 bg-[#F58220]/10 text-xs font-bold text-[#F58220] disabled:opacity-50">
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Smartphone className="h-4 w-4" />}
                 اگر کد ایمیل را دریافت نکردید، به موبایل ارسال کنید
               </button>
@@ -143,7 +155,7 @@ export default function VerifyEmailRecoveryPage() {
               </p>
             )}
             {verificationMethod === "mobile" && (
-              <button type="button" onClick={requestSmsCode} disabled={busy} className="flex h-10 w-full items-center justify-center gap-2 text-xs font-bold text-[#F58220] disabled:opacity-50">
+              <button type="button" onClick={requestSmsCode} disabled={busy || !turnstileToken} className="flex h-10 w-full items-center justify-center gap-2 text-xs font-bold text-[#F58220] disabled:opacity-50">
                 <Smartphone className="h-4 w-4" />
                 ارسال مجدد کد پیامک
               </button>
