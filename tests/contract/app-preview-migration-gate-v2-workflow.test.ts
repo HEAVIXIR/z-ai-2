@@ -55,8 +55,9 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(workflow).toContain('EXPECTED_DATABASE_NAME: postgres');
     expect(workflow).toContain('.database.provider_name == "heavix-app-preview"');
     expect(workflow).toContain(".restore.target_is_disposable == true");
-    expect(workflow).toContain("EXPECTED_EXPORT_PLAN_ID");
-    expect(workflow).toContain("pre-sms-abuse-controls-v1");
+    // The export plan is derived from the selected migration by the validator;
+    // the workflow must pass that exact output through to backup verification.
+    expect(workflow).toContain("EXPECTED_EXPORT_PLAN_ID: ${{ needs.validate-request.outputs.export_plan_id }}");
     expect(workflow).toContain(".export.plan_id == $plan");
     expect(workflow).toContain(".restore.schema_migration_history");
     expect(workflow).toContain(".restore.applied_migration_names");
