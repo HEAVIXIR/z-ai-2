@@ -65,7 +65,7 @@ export async function checkSmsSendAbuse(input: {
   }
 
   const hmacSecret = process.env.SMS_ABUSE_HMAC_SECRET?.trim() ?? "";
-  if (!hmacSecret || !process.env.TURNSTILE_SECRET_KEY?.trim() ||
+  if (hmacSecret.length < 32 || !process.env.TURNSTILE_SECRET_KEY?.trim() ||
       !(process.env.TURNSTILE_EXPECTED_HOSTNAMES ?? "").trim()) {
     return { ok: false, status: 503, reason: "configuration" };
   }
