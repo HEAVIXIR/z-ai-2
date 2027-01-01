@@ -180,7 +180,7 @@ describe("App Preview logical-export manifest", () => {
   });
 
   it("keeps ephemeral auth state and payment credentials out while preserving password hashes as restricted data", () => {
-    for (const modelName of ["Session", "AdminSession", "VerificationCode", "Setting"]) {
+    for (const modelName of ["Session", "AdminSession", "VerificationCode", "Setting", "SmsAbuseCounter"]) {
       expect(excludedModels[modelName]).toBeDefined();
     }
 
