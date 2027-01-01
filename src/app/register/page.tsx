@@ -32,7 +32,9 @@ function RegisterContent() {
   // Verification
   const [userId, setUserId] = useState("");
   const [code, setCode] = useState("");
-  const [emailDeliveryFailed, setEmailDeliveryFailed] = useState(false);\n  const [verificationMethod, setVerificationMethod] = useState<"email" | "mobile">("email");\n  const [notice, setNotice] = useState<string | null>(null);
+  const [emailDeliveryFailed, setEmailDeliveryFailed] = useState(false);
+  const [verificationMethod, setVerificationMethod] = useState<"email" | "mobile">("email");
+  const [notice, setNotice] = useState<string | null>(null);
 
   const submitForm = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -177,6 +179,12 @@ function RegisterContent() {
               </div>
             )}
 
+            {notice && (
+              <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-center text-xs font-bold text-emerald-300">
+                {notice}
+              </div>
+            )}
+
             {error && (
               <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm font-bold text-red-400">
                 ⚠ {error}
@@ -275,7 +283,7 @@ function RegisterContent() {
           >
             <div className="mb-4 flex justify-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F58220]/15">
-                <Mail className="h-7 w-7 text-[#F58220]" />
+                {verificationMethod === "mobile" ? <Smartphone className="h-7 w-7 text-[#F58220]" /> : <Mail className="h-7 w-7 text-[#F58220]" />}
               </div>
             </div>
             <h1 className="text-center text-xl font-black text-white">{verificationMethod === "mobile" ? "تأیید شماره موبایل" : "تأیید ایمیل"}</h1>
@@ -300,11 +308,10 @@ function RegisterContent() {
             <div className="mt-5">
               <input
                 value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\\D/g, "").slice(0, 6))}
+                onChange={(e) => setCode(e.target.value.replace(/[^0-9۰-۹٠-٩]/g, "").slice(0, 6))}
                 required
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                pattern="[0-9]{6}"
                 dir="ltr"
                 maxLength={6}
                 className={inputCls + " text-center text-2xl tracking-[0.5em] font-black"}
@@ -363,7 +370,9 @@ function RegisterContent() {
             </div>
             <h1 className="text-xl font-black text-white">حساب شما فعال شد!</h1>
             <p className="mt-2 text-sm text-white/55">
-              {verificationMethod === "mobile"\n                ? "شماره موبایل شما تأیید شد. ایمیل شما همچنان تأییدنشده باقی می‌ماند؛ اکنون می‌توانید با شماره موبایل و رمز عبور وارد شوید."\n                : "ایمیل شما تأیید شد. اکنون می‌توانید با ایمیل یا شماره موبایل ثبت‌شده و رمز عبور وارد شوید."}
+              {verificationMethod === "mobile"
+                ? "شماره موبایل شما تأیید شد. ایمیل شما همچنان تأییدنشده باقی می‌ماند؛ اکنون می‌توانید با شماره موبایل و رمز عبور وارد شوید."
+                : "ایمیل شما تأیید شد. اکنون می‌توانید با ایمیل یا شماره موبایل ثبت‌شده و رمز عبور وارد شوید."}
             </p>
             <Link
               href={loginHref}
