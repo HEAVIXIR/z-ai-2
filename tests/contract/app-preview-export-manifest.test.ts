@@ -180,7 +180,7 @@ describe("App Preview logical-export manifest", () => {
     }
   });
 
-  it("exports the exact post-SMS schema stage without restoring ephemeral abuse counters", () => {
+  it("exports the exact pre-SMS schema stage without restoring ephemeral abuse counters", () => {
     const plan = getAppPreviewExportPlan("20270101190000_sms_abuse_controls", "APPLY_ONE_PENDING");
     expect(plan.planId).toBe("pre-sms-abuse-controls-v1");
     expect(plan.manifest.AuctionInvite).toBeDefined();
