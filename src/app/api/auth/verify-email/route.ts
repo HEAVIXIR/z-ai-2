@@ -59,6 +59,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, alreadyVerified: true, message: "ایمیل قبلاً تأیید شده است" });
     }
 
+    // Email verification may activate only a newly registered PENDING account.
+    // In particular, never let an old OTP reactivate a BLOCKED account that
+    // was suspended or deactivated by an administrator/cleanup process.
+    if (user.status !== "PENDING") {
+      return NextResponse.json(
+        { error: "این حساب امکان فعال‌سازی از طریق کد ایمیل را ندارد." },
+        { status: 403 },
+      );
+    }
+
     const rec = await db.verificationCode.findFirst({
       where: {
         userId: user.id,
