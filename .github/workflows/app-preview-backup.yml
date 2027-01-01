@@ -94,7 +94,7 @@ jobs:
           test "$GITHUB_RUN_ATTEMPT" = "1"
           test "$SOURCE_SHA" = "$GITHUB_SHA"
           test "$CONFIRMATION" = "HEAVIX APP PREVIEW $OPERATION $MIGRATION_NAME"
-          [[ "$EXPORT_PLAN_ID" =~ ^(pre-sell7-b2-grants-v1|post-sell7-b2-grants-v1|post-homepage-layout-v1|post-sms-abuse-controls-v1)$ ]]
+          [[ "$EXPORT_PLAN_ID" =~ ^(pre-sell7-b2-grants-v1|post-sell7-b2-grants-v1|post-homepage-layout-v1|pre-sms-abuse-controls-v1)$ ]]
           test -n "$RESTORE_HISTORY" && test -n "$PRE_HISTORY"
           [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
           [[ "$EXPECTED_DATABASE_OID" =~ ^[0-9]+$ ]]
