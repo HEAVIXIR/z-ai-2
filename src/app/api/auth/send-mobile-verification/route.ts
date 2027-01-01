@@ -6,6 +6,7 @@ import { rateLimit, retryAfterSeconds } from "@/lib/rate-limit";
 import { SMS_SEND_IP, SMS_SEND_USER } from "@/lib/rate-limit-presets";
 import { getClientIp, rateLimitKey } from "@/lib/request-context";
 import { checkCsrf } from "@/lib/csrf";
+import { checkSmsSendAbuse } from "@/lib/sms-abuse-controls";
 import { isSmsIrConfigured, normalizeSmsIrMobile, sendSmsIrVerification } from "@/lib/smsir";
 
 export const runtime = "nodejs";
@@ -35,6 +36,7 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => ({}));
     const userId = String(body.userId ?? "").trim();
     const email = String(body.email ?? "").trim().toLowerCase();
+    const turnstileToken = String(body.turnstileToken ?? "").trim();
     if ((!userId && !email) || (userId && email) || userId.length > 128 || email.length > 254 || (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))) {
       return NextResponse.json({ error: "درخواست تأیید معتبر نیست." }, { status: 400 });
     }
@@ -88,6 +90,29 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { error: "شماره ثبت‌شده برای ارسال پیامک معتبر نیست. شماره موبایل ایران باید با 09 شروع شود." },
         { status: 400 },
+      );
+    }
+
+    const abuseDecision = await checkSmsSendAbuse({
+      mobile: normalizedMobile,
+      ip,
+      userId: user.id,
+      turnstileToken,
+    });
+    if (!abuseDecision.ok) {
+      if (abuseDecision.status === 429) {
+        const retryAfter = abuseDecision.retryAfter ?? 120;
+        return NextResponse.json(
+          { error: "محدودیت امنیتی ارسال پیامک فعال شده است. بعداً تلاش کنید.", retryAfter },
+          { status: 429, headers: { "Retry-After": String(retryAfter) } },
+        );
+      }
+      if (abuseDecision.status === 403) {
+        return NextResponse.json({ error: "تأیید امنیتی ناموفق بود. دوباره تلاش کنید." }, { status: 403 });
+      }
+      return NextResponse.json(
+        { error: "ارسال پیامک در این محیط غیرفعال است یا تنظیمات امنیتی آن کامل نیست." },
+        { status: 503 },
       );
     }
 
