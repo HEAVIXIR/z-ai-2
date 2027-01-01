@@ -145,7 +145,7 @@ export default async function AdminUserDetailPage({ params }: Args) {
   if (!user) notFound();
 
   const deadline = verificationDeadline(user.createdAt);
-  const isDeadlineExpired = !user.emailVerified && deadline.getTime() < Date.now();
+  const isDeadlineExpired = !user.emailVerified && !user.mobileVerified && deadline.getTime() < Date.now();
   const daysLeft = Math.ceil(
     (deadline.getTime() - Date.now()) / (1000 * 60 * 60 * 24),
   );
@@ -254,6 +254,8 @@ export default async function AdminUserDetailPage({ params }: Args) {
                 </div>
                 {user.emailVerified ? (
                   <p className="font-bold text-emerald-700">تأییدشده — مهلت رعایت شد</p>
+                ) : user.mobileVerified ? (
+                  <p className="font-bold text-emerald-700">موبایل تأیید شده است؛ حساب مشمول حذف کاربران تأییدنشده نیست.</p>
                 ) : isDeadlineExpired ? (
                   <p className="font-bold text-red-700">منقضی ({faDate(deadline)})</p>
                 ) : (
