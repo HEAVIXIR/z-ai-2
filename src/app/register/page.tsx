@@ -281,7 +281,7 @@ function RegisterContent() {
                 : "کد ۶ رقمی به ایمیل شما ارسال شد. در صورت عدم دریافت، پوشه هرزنامه را بررسی کنید."}
             </p>
 
-            {emailDeliveryFailed && verificationMethod === "email" && (
+            {verificationMethod === "email" && (
               <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-center text-xs font-bold text-amber-300">
                 ارسال ایمیل برقرار نیست. تنظیمات سرویس ایمیل باید تکمیل شود؛ سپس کد را دوباره درخواست کنید.
               </div>
@@ -334,7 +334,7 @@ function RegisterContent() {
                 className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#F58220]/40 bg-[#F58220]/10 text-xs font-bold text-[#F58220] transition hover:bg-[#F58220]/20 disabled:opacity-50"
               >
                 <Smartphone className="h-4 w-4" />
-                ارسال کد تأیید به موبایل
+                اگر کد ایمیل را دریافت نکردید، به موبایل ارسال کنید
               </button>
             )}
 
@@ -350,7 +350,7 @@ function RegisterContent() {
               </button>
             )}
 
-            {emailDeliveryFailed && (
+            {verificationMethod === "email" && (
               <p className="mt-2 text-center text-[10px] text-white/40">
                 ارسال پیامک ممکن است طبق تعرفهٔ SMS.ir هزینه داشته باشد.
               </p>

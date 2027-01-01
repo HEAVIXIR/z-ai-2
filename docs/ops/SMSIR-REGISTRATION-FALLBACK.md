@@ -3,8 +3,8 @@
 ## Product behavior
 
 - Google/Gmail remains the primary registration verification channel.
-- SMS.ir is a user-triggered fallback shown only when email delivery fails, both immediately after registration and from the existing-account verification recovery page (`/verify-email`).
-- Registration never sends an SMS automatically. The user must press «ارسال کد تأیید به موبایل»; SMS.ir Verify messages may incur provider charges.
+- SMS.ir is a user-triggered alternative when the email code is not received, both immediately after registration and from the existing-account verification recovery page (`/verify-email`).
+- Registration never sends an SMS automatically. The user must explicitly choose the mobile option; SMS.ir Verify messages may incur provider charges. Choosing SMS invalidates any active email OTP so only the newest channel remains usable.
 - SMS verification sets `User.mobileVerified=true` and activates only a `PENDING` account. It does not set `emailVerified=true`.
 - Login accepts an account only when its status is `ACTIVE` and either email or mobile is verified. Listing, Wanted, company creation, and company invitation workflows accept either verified contact, while still requiring a registered mobile number where applicable.
 - The existing `VerificationCode` model is reused with `type="SMS"`; no Prisma schema migration is required. Mobile verification clears `verificationDeadline`, and cleanup jobs exclude mobile-verified users.

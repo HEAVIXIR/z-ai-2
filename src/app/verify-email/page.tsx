@@ -131,13 +131,13 @@ export default function VerifyEmailRecoveryPage() {
               {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Mail className="h-4 w-4" />}
               {busy ? "در حال ارسال..." : sent && verificationMethod === "email" ? "ارسال دوباره کد ایمیل" : "ارسال کد تأیید ایمیل"}
             </button>
-            {emailDeliveryFailed && verificationMethod === "email" && (
+            {(emailDeliveryFailed || sent) && verificationMethod === "email" && (
               <button type="button" onClick={requestSmsCode} disabled={busy} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#F58220]/40 bg-[#F58220]/10 text-xs font-bold text-[#F58220] disabled:opacity-50">
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Smartphone className="h-4 w-4" />}
-                ارسال کد تأیید به موبایل
+                اگر کد ایمیل را دریافت نکردید، به موبایل ارسال کنید
               </button>
             )}
-            {emailDeliveryFailed && (
+            {(emailDeliveryFailed || sent) && (
               <p className="mt-2 text-center text-[10px] text-white/40">
                 ارسال پیامک ممکن است طبق تعرفهٔ SMS.ir هزینه داشته باشد.
               </p>
