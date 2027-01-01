@@ -98,6 +98,22 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(runner).not.toMatch(/prisma\s+db\s+push|migrate\s+reset|prisma\s+db\s+seed|wrangler\s+deploy/i);
   });
 
+  it("provides a narrowly scoped App Preview-only SMS read-only preflight", () => {
+    const preflightPath = path.join(process.cwd(), ".github/workflows/app-preview-sms-migration-readonly.yml");
+    const preflight = readFileSync(preflightPath, "utf8");
+    const result = spawnSync("ruby", ["-e", "require 'yaml'; YAML.load_file(ARGV.fetch(0)); puts 'ok'", preflightPath], { encoding: "utf8" });
+    expect(result.status, result.stderr).toBe(0);
+    expect(preflight).toContain("environment: preview-backup");
+    expect(preflight).toContain("default_transaction_read_only=on");
+    expect(preflight).toContain("sslmode");
+    expect(preflight).toContain("SmsAbuseCounter");
+    expect(preflight).toContain("exact 22-entry SMS precondition");
+    expect(preflight).not.toContain("STORE_DATABASE_URL");
+    expect(preflight).not.toContain("PRODUCTION_DATABASE_URL");
+    expect(preflight).not.toContain("pg_control_system");
+    expect(preflight).not.toMatch(/migrate\\s+(deploy|resolve)|CREATE TABLE|DROP TABLE|wrangler\\s+deploy/i);
+  });
+
   it("has valid Bash syntax and does not contain Store or Production database credentials", () => {
     const result = spawnSync("bash", ["-n", runnerPath], { encoding: "utf8" });
     expect(result.status, result.stderr).toBe(0);
