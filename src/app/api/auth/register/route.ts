@@ -24,8 +24,9 @@ export const dynamic = "force-dynamic";
      admin users API.
    - Creates user with status PENDING and a 7-day `verificationDeadline`
    - Mobile is mandatory profile data but is NOT verified during signup.
-   - Creates one EMAIL verification code (6 digits, 10-minute expiry).
-   - Never creates/sends a mobile verification code or returns an OTP.
+   - Creates one primary EMAIL verification code (6 digits, 10-minute expiry).
+   - This route never sends SMS automatically; a separate explicit SMS.ir fallback is available if email delivery fails.
+   - Never returns an OTP.
 
    Rate-limited: REGISTER preset (5 / hour / IP) per HEAVIX-SECURITY-BASELINE-V1 §6.
 */
@@ -170,7 +171,7 @@ export async function POST(req: Request) {
       return u;
     });
 
-    // Email is the sole activation factor; mobile remains mandatory profile data.
+    // Email is the primary activation factor; SMS fallback is user-triggered only when email delivery is unavailable.
 
     // Never claim delivery when SMTP is unavailable; never expose OTPs in API responses.
     let emailDelivery = true;
