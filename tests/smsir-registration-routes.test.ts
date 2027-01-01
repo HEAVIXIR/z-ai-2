@@ -31,7 +31,10 @@ vi.mock("@/lib/smsir", () => ({
 vi.mock("@/lib/db", () => ({
   db: {
     user: { findUnique: mocks.userFindUnique },
-    verificationCode: { findFirst: mocks.verificationFindFirst },
+    verificationCode: {
+      findFirst: mocks.verificationFindFirst,
+      updateMany: mocks.verificationUpdateMany,
+    },
     $transaction: mocks.transaction,
   },
 }));

@@ -52,6 +52,18 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "این حساب واجد شرایط تأیید موبایل نیست." }, { status: 409 });
     }
 
+    // SMS is a fallback only: do not send while a valid primary email challenge exists.
+    const activeEmailChallenge = await db.verificationCode.findFirst({
+      where: { userId: user.id, type: "EMAIL", used: false, expiresAt: { gt: new Date() } },
+      select: { id: true },
+    });
+    if (activeEmailChallenge) {
+      return NextResponse.json(
+        { error: "کد ایمیل هنوز معتبر است؛ ابتدا از مسیر ایمیل استفاده کنید." },
+        { status: 409 },
+      );
+    }
+
     const userLimit = rateLimit({
       key: rateLimitKey(user.id, SMS_SEND_USER.label),
       limit: SMS_SEND_USER.limit,

@@ -185,6 +185,12 @@ function RegisterContent() {
               </div>
             )}
 
+            {notice && (
+              <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-center text-xs font-bold text-emerald-300">
+                {notice}
+              </div>
+            )}
+
             {error && (
               <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm font-bold text-red-400">
                 ⚠ {error}
