@@ -65,6 +65,11 @@ export async function POST(req: Request) {
     if (user.emailVerified) {
       return NextResponse.json({ ok: true, alreadyVerified: true, message: "ایمیل شما قبلاً تأیید شده است." });
     }
+    // Do not issue new activation challenges for blocked/deactivated accounts.
+    // Keep the response generic to avoid disclosing account state.
+    if (user.status !== "PENDING") {
+      return NextResponse.json({ ok: true, message: "اگر حساب واجد شرایط باشد، کد ارسال می‌شود." });
+    }
 
     // Throttle: most recent EMAIL code must be at least 60s old.
     const latest = await db.verificationCode.findFirst({
