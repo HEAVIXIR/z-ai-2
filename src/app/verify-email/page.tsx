@@ -137,6 +137,11 @@ export default function VerifyEmailRecoveryPage() {
                 ارسال کد تأیید به موبایل
               </button>
             )}
+            {emailDeliveryFailed && (
+              <p className="mt-2 text-center text-[10px] text-white/40">
+                ارسال پیامک ممکن است طبق تعرفهٔ SMS.ir هزینه داشته باشد.
+              </p>
+            )}
             {verificationMethod === "mobile" && (
               <button type="button" onClick={requestSmsCode} disabled={busy} className="flex h-10 w-full items-center justify-center gap-2 text-xs font-bold text-[#F58220] disabled:opacity-50">
                 <Smartphone className="h-4 w-4" />

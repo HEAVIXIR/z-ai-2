@@ -350,6 +350,11 @@ function RegisterContent() {
               </button>
             )}
 
+            {emailDeliveryFailed && (
+              <p className="mt-2 text-center text-[10px] text-white/40">
+                ارسال پیامک ممکن است طبق تعرفهٔ SMS.ir هزینه داشته باشد.
+              </p>
+            )}
             <button
               type="button"
               onClick={resendCode}

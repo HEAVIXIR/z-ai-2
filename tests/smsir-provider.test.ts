@@ -40,6 +40,7 @@ describe("SMS.ir provider adapter", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://api.sms.ir/v1/send/verify");
     expect(new Headers(init.headers).get("x-api-key")).toBe("test-api-key");
+    expect(init.redirect).toBe("error");
     expect(JSON.parse(String(init.body))).toEqual({
       mobile: "09123456789",
       templateId: 123456,

@@ -47,6 +47,7 @@ export async function sendSmsIrVerification(mobile: string, code: string): Promi
         parameters: [{ name: parameterName, value: code }],
       }),
       cache: "no-store",
+      redirect: "error",
       signal: AbortSignal.timeout(10_000),
     });
   } catch {
