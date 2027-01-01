@@ -56,7 +56,7 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(workflow).toContain('.database.provider_name == "heavix-app-preview"');
     expect(workflow).toContain(".restore.target_is_disposable == true");
     expect(workflow).toContain("EXPECTED_EXPORT_PLAN_ID");
-    expect(workflow).toContain("post-sms-abuse-controls-v1");
+    expect(workflow).toContain("pre-sms-abuse-controls-v1");
     expect(workflow).toContain(".export.plan_id == $plan");
     expect(workflow).toContain(".restore.schema_migration_history");
     expect(workflow).toContain(".restore.applied_migration_names");
