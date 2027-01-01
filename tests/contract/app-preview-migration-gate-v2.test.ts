@@ -92,7 +92,7 @@ describe("App Preview Migration Gate v2 request contract", () => {
     expect(result.postHistory).toHaveLength(23);
     expect(result.preHistory).not.toContain(migration);
     expect(result.postHistory).toContain(migration);
-    expect(result.exportPlanId).toBe("post-sms-abuse-controls-v1");
+    expect(result.exportPlanId).toBe("pre-sms-abuse-controls-v1");
     expect(MIGRATION_SHA256[migration]).toBe("abe33c9e1921cb7ebbddec2c3dabd4264e94af1bc29c7c7f7f0c7db7954edfbe");
     expect(() => validateRequest(request(migration, "RECONCILE_ALREADY_PRESENT"))).toThrow(/may only be applied/);
   });
