@@ -196,22 +196,23 @@ export async function POST(req: Request) {
         { status: 401 },
       );
     }
-    // Wanted requests are listings too: no guest, unverified-email, or
+    // Wanted requests are listings too: no guest or unverified-contact, or
     // mobile-less account may create one. ADMIN quota exemption is unrelated.
     const actor = await db.user.findUnique({
       where: { id: userId },
-      select: { emailVerified: true, mobile: true, status: true },
+      select: { emailVerified: true, mobileVerified: true, mobile: true, status: true },
     });
     if (!actor) {
       return NextResponse.json({ error: "حساب کاربری معتبر نیست.", code: "ACCOUNT_NOT_FOUND" }, { status: 401 });
     }
-    if (!actor.emailVerified || !actor.mobile?.trim()) {
+    if ((!actor.emailVerified && !actor.mobileVerified) || !actor.mobile?.trim()) {
       return NextResponse.json(
         {
-          error: "برای ثبت درخواست، ابتدا ایمیل خود را تأیید و شماره موبایل را در حساب ثبت کنید.",
+          error: "برای ثبت درخواست، ابتدا ایمیل یا شماره موبایل خود را تأیید و شماره موبایل را در حساب ثبت کنید.",
           code: "ACCOUNT_VERIFICATION_REQUIRED",
-          requirements: { emailVerified: true, mobileRegistered: true },
+          requirements: { verifiedContact: true, mobileRegistered: true },
           emailVerified: Boolean(actor.emailVerified),
+          mobileVerified: Boolean(actor.mobileVerified),
           mobileRegistered: Boolean(actor.mobile?.trim()),
         },
         { status: 403 },

@@ -351,15 +351,16 @@ export async function POST(req: Request) {
     }
     listingCreateActorId = user.id;
     // Every listing creator, including a free-plan user or ADMIN, must have
-    // a verified email and a registered mobile number. ADMIN bypasses only
-    // commercial quotas; it never bypasses identity requirements.
-    if (!user.emailVerified || !user.mobile?.trim()) {
+    // either a verified email or verified mobile, plus a registered mobile.
+    // ADMIN bypasses only commercial quotas; it never bypasses identity requirements.
+    if ((!user.emailVerified && !user.mobileVerified) || !user.mobile?.trim()) {
       return NextResponse.json(
         {
-          error: "برای ثبت آگهی، ابتدا ایمیل خود را تأیید و شماره موبایل را در حساب ثبت کنید.",
+          error: "برای ثبت آگهی، ابتدا ایمیل یا شماره موبایل خود را تأیید و شماره موبایل را در حساب ثبت کنید.",
           code: "ACCOUNT_VERIFICATION_REQUIRED",
-          requirements: { emailVerified: true, mobileRegistered: true },
+          requirements: { verifiedContact: true, mobileRegistered: true },
           emailVerified: Boolean(user.emailVerified),
+          mobileVerified: Boolean(user.mobileVerified),
           mobileRegistered: Boolean(user.mobile?.trim()),
         },
         { status: 403 },
