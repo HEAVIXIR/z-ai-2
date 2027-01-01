@@ -122,7 +122,7 @@ describe("STEP 15.68 — Preflight Logic (F-15.68-01, F-15.68-02, F-15.68-07)", 
       expect(res.stdout).toContain("Target confirmation     : PASS");
       // After target passes, role check attempts DB query → connection fails → preflight FAIL
       expect(combined).toContain("PREFLIGHT FAIL");
-    });
+    }, 15_000);
   });
 
   describe("F-15.68-07: Sanitize connection string (no password leak)", () => {
