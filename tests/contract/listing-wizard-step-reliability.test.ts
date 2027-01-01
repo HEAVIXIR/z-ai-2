@@ -138,6 +138,13 @@ describe("Listing wizard eight-step source contract", () => {
     expect(wizard).toContain("ctrl.signal.aborted");
   });
 
+  it("prevents leaving the media step while staged image uploads are in flight", () => {
+    expect(wizard).toContain("if (step === 6 && imagesUploading) return;");
+    expect(wizard).toContain("disabled={step === 1 || (step === 6 && imagesUploading)}");
+    expect(wizard).toContain("setImagesUploading(false)");
+    expect(wizard).toContain("setStagedMediaAssets([])");
+  });
+
   it("uses canonical location APIs and authenticated staged media upload", () => {
     expect(location).toContain('fetch("/api/locations?includeDefaultProvinces=1"');
     expect(location).toContain("تلاش مجدد");
