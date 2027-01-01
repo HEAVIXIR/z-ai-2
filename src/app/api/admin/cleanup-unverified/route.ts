@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 /* POST /api/admin/cleanup-unverified  (FIX 7)
    Admin-only endpoint. Deletes (or, if `deactivate=true` query
    param is passed, deactivates) users where:
-       verificationDeadline < now  AND  emailVerified = false
+       verificationDeadline < now  AND  emailVerified = false AND mobileVerified = false
 
    Admin access requires the `security.manage` permission,
    enforced via `requirePermission(user.id, "security.manage")`.
@@ -34,6 +34,7 @@ export async function POST(req: Request) {
     const where = {
       verificationDeadline: { lt: now },
       emailVerified: false,
+      mobileVerified: false,
     };
 
     // Fetch candidates first (so we can report counts + IDs)

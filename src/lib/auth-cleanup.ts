@@ -29,8 +29,8 @@ export interface CleanupResult {
 }
 
 /**
- * Find users whose verification deadline has passed AND email is
- * still unverified, then either DELETE them or mark them BLOCKED.
+ * Find users whose verification deadline has passed AND neither email nor
+ * mobile is verified, then either DELETE them or mark them BLOCKED.
  *
  * Default mode = "delete" (matches the existing admin endpoint).
  *
@@ -46,6 +46,7 @@ export async function cleanupUnverifiedUsers(
     const where = {
       verificationDeadline: { lt: now },
       emailVerified: false,
+      mobileVerified: false,
     };
 
     const candidates = await db.user.findMany({
