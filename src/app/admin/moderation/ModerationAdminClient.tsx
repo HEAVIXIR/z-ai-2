@@ -261,10 +261,10 @@ export default function ModerationAdminClient({
           cls="border-zinc-200 bg-white text-zinc-700"
         />
         <StatCard
-          label="پرچم‌شده"
+          label="پیشنهاد بررسی AI"
           value={faNumber(stats.flagged)}
           icon={ShieldAlert}
-          cls="border-red-200 bg-red-50 text-red-700"
+          cls="border-amber-200 bg-amber-50 text-amber-800"
         />
         <StatCard
           label="تأییدشده"

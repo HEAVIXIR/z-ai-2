@@ -50,22 +50,26 @@ export async function GET(req: Request) {
       Math.max(1, Number(url.searchParams.get("limit")) || 50),
     );
 
-    // Stats: total scans, flagged, approved, rejected across all time.
+    // AI suggestions are counted separately from human decisions.
     const [scanCount, flagCount, approveCount, rejectCount] = await Promise.all([
       db.moderationLog.count({ where: { action: "AI_SCAN" } }),
-      db.moderationLog.count({ where: { action: "FLAG" } }),
-      db.moderationLog.count({ where: { action: "APPROVE" } }),
-      db.moderationLog.count({ where: { action: "REJECT" } }),
+      db.moderationLog.count({
+        where: { action: "AI_SCAN", riskScore: { gt: 0.5 } },
+      }),
+      db.moderationLog.count({
+        where: { action: "APPROVE", riskScore: null },
+      }),
+      db.moderationLog.count({
+        where: { action: "REJECT", riskScore: null },
+      }),
     ]);
 
-    // Flagged listings — surface the most-recent FLAG entry per listing
-    // plus the listing itself (title, status, brand, category, riskScore).
-    // We treat "flagged" as: has ANY ModerationLog with riskScore > 0.5
-    // (FLAG or AI_SCAN band) that hasn't been subsequently APPROVE/REJECT'd.
-    const flaggedLogs = await db.moderationLog.findMany({
-      where: { riskScore: { gt: 0.5 } },
+    // Resolve the newest record per published listing before applying the
+    // risk filter, so newer human decisions suppress older AI suggestions.
+    const latestLogs = await db.moderationLog.findMany({
+      where: { listing: { status: "PUBLISHED" } },
       orderBy: { createdAt: "desc" },
-      take: limit,
+      distinct: ["listingId"],
       include: {
         listing: {
           select: {
@@ -81,15 +85,13 @@ export async function GET(req: Request) {
         },
       },
     });
-
-    // De-duplicate by listingId — keep only the latest log per listing.
-    const seenListingIds = new Set<string>();
-    const flagged = flaggedLogs.filter((row) => {
-      const lid = row.listing?.id ?? row.listingId;
-      if (seenListingIds.has(lid)) return false;
-      seenListingIds.add(lid);
-      return true;
-    });
+    const flagged = latestLogs
+      .filter(
+        (row) =>
+          (row.action === "AI_SCAN" || row.action === "FLAG") &&
+          (row.riskScore ?? 0) > 0.5,
+      )
+      .slice(0, limit);
 
     // AI-imported drafts need a dedicated human-review lane even when the
     // automated risk scanner has not flagged them. Never auto-publish these rows.
@@ -245,29 +247,30 @@ export async function POST(req: Request) {
         );
       }
 
-      // Persist the human-review ModerationLog row.
-      const log = await db.moderationLog.create({
-        data: {
-          listingId,
-          action: action.toUpperCase(), // APPROVE | REJECT
-          reason: reason ?? (action === "approve"
-            ? "تأیید توسط ادمین"
-            : "رد توسط ادمین"),
-          riskScore: null, // human review — no AI score
-          flaggedIssues: null,
-        },
-      });
-
-      // Apply the status transition. Set publishedAt on the first transition
-      // to PUBLISHED; preserve the original publication timestamp on re-approval.
+      // Persist the human decision and listing transition atomically.
       const newStatus = action === "approve" ? "PUBLISHED" : "REJECTED";
       const publicationFields =
         action === "approve" && listing.status !== "PUBLISHED"
           ? { publishedAt: new Date() }
           : {};
-      await db.listing.update({
-        where: { id: listingId },
-        data: { status: newStatus, ...publicationFields },
+      const log = await db.$transaction(async (tx) => {
+        const decision = await tx.moderationLog.create({
+          data: {
+            listingId,
+            action: action.toUpperCase(), // APPROVE | REJECT
+            reason: reason ?? (action === "approve"
+              ? "تأیید توسط ادمین"
+              : "رد توسط ادمین"),
+            riskScore: null,
+            flaggedIssues: null,
+            moderatorId: user.id,
+          },
+        });
+        await tx.listing.update({
+          where: { id: listingId },
+          data: { status: newStatus, ...publicationFields },
+        });
+        return decision;
       });
 
       await logAudit({

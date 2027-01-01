@@ -47,6 +47,53 @@ export interface AppPreviewExportRun {
   exportPlanId: string;
 }
 
+export interface AppPreviewExportErrorDetails {
+  code: string;
+  failedModel: string | null;
+  totalRows: number;
+  totalBytes: number;
+  completedModels: number;
+}
+
+/**
+ * Validate the deliberately bounded terminal error record emitted by the
+ * export stream. Only approved model identifiers and numeric counters escape.
+ */
+export function parseAppPreviewExportErrorRecord(
+  record: unknown,
+  approvedModels: readonly string[],
+): AppPreviewExportErrorDetails {
+  if (typeof record !== "object" || record === null) {
+    throw new Error("Invalid App Preview export error record.");
+  }
+  const value = record as Record<string, unknown>;
+  if (
+    value.type !== "error" ||
+    typeof value.code !== "string" ||
+    !/^[a-z0-9-]{1,64}$/.test(value.code) ||
+    !Number.isSafeInteger(value.total_rows) ||
+    (value.total_rows as number) < 0 ||
+    !Number.isSafeInteger(value.total_bytes) ||
+    (value.total_bytes as number) < 0 ||
+    !Number.isSafeInteger(value.completed_models) ||
+    (value.completed_models as number) < 0 ||
+    (value.completed_models as number) > approvedModels.length ||
+    !(
+      value.failed_model === null ||
+      (typeof value.failed_model === "string" && approvedModels.includes(value.failed_model))
+    )
+  ) {
+    throw new Error("Invalid App Preview export error record.");
+  }
+  return {
+    code: value.code,
+    failedModel: value.failed_model as string | null,
+    totalRows: value.total_rows as number,
+    totalBytes: value.total_bytes as number,
+    completedModels: value.completed_models as number,
+  };
+}
+
 function canonicalize(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonicalize);
   if (value !== null && typeof value === "object" && !(value instanceof Date) && !(value instanceof Uint8Array)) {

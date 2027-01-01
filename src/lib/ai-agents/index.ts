@@ -837,8 +837,8 @@ async function staleListingDetectorRunner(
 /* ── 5. moderation-agent ──────────────────────────────────── */
 /* P1-3 — runs the moderation batch (LLM-based content scan) on
    PUBLISHED listings that haven't been scanned in the last 7 days.
-   AI SUGGESTS — high-risk listings are flagged for human review;
-   the final APPROVE / REJECT decision is always the admin's
+   AI provides risk-score suggestions for human review only;
+   AI never changes listing status or records approval/rejection.
    (HBR-1.0 law 8 / AI Untrusted). */
 async function moderationAgentRunner(agent: AIAgent): Promise<AgentRunResult> {
   const cfg = parseAgentConfig(agent);
@@ -852,12 +852,10 @@ async function moderationAgentRunner(agent: AIAgent): Promise<AgentRunResult> {
     return {
       ok: true,
       summary: `اسکن محتوا انجام شد — ${result.scanned} آگهی اسکن شد${
-        result.flagged > 0
-          ? `، ${result.flagged} آگهی پرچم شد (نیازمند بازبینی ادمین)`
+        result.reviewSuggested > 0
+          ? `، ${result.reviewSuggested} پیشنهاد بررسی انسانی`
           : ""
-      }${result.approved > 0 ? `، ${result.approved} آگهی پاک تأیید شد` : ""}${
-        result.errors > 0 ? ` (${result.errors} مورد با خطا)` : ""
-      }.`,
+      }${result.errors > 0 ? ` (${result.errors} مورد با خطا)` : ""}.`,
       details: result,
     };
   } catch (err: unknown) {

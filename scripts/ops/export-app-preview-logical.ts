@@ -3,6 +3,8 @@ import path from "node:path";
 import { PrismaClient } from "@prisma/client";
 import {
   createAppPreviewExportStream,
+  parseAppPreviewExportErrorRecord,
+  type AppPreviewExportErrorDetails,
   type AppPreviewExportRun,
 } from "../../src/lib/backup/app-preview-export-stream";
 import {
@@ -39,7 +41,22 @@ type ExportRecord = ManifestRecord | CompleteRecord | {
   type: "row";
   model: string;
   data: Record<string, unknown>;
+} | {
+  type: "error";
+  code: string;
+  trace_id: string | null;
+  failed_model: string | null;
+  total_rows: number;
+  total_bytes: number;
+  completed_models: number;
 };
+
+class AppPreviewExportTerminalError extends Error {
+  constructor(readonly details: AppPreviewExportErrorDetails) {
+    super("App Preview export stream reported a sanitized terminal failure.");
+    this.name = "AppPreviewExportTerminalError";
+  }
+}
 
 function required(name: string): string {
   const value = process.env[name];
@@ -204,7 +221,12 @@ async function main(): Promise<void> {
         return;
       }
 
-      if (record.type !== "complete") throw new Error("Export stream returned a terminal error record.");
+      if (record.type === "error") {
+        throw new AppPreviewExportTerminalError(
+          parseAppPreviewExportErrorRecord(record, plan.importOrder),
+        );
+      }
+      if (record.type !== "complete") throw new Error("Export stream returned an unknown terminal record.");
       footer = record;
       if (
         !Number.isSafeInteger(footer.total_rows) ||
@@ -264,6 +286,11 @@ async function main(): Promise<void> {
       output = undefined;
     }
     try { await rm(outputPath, { force: true }); } catch { /* runner temp is removed by the job cleanup step */ }
+    if (error instanceof AppPreviewExportTerminalError) {
+      // The parser whitelists bounded codes, approved model names and counters.
+      // Never print the raw stream record, exception text, SQL, URLs or row data.
+      console.error("App Preview logical export terminal failure: " + JSON.stringify(error.details));
+    }
     const category = error instanceof Error ? error.name : "UnknownError";
     console.error("FAIL CLOSED: App Preview logical export failed (" + category + "); sensitive diagnostics withheld.");
     throw new Error("App Preview logical export failed; sensitive database diagnostics were withheld.");

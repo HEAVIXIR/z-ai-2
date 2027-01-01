@@ -55,7 +55,9 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(workflow).toContain('EXPECTED_DATABASE_NAME: postgres');
     expect(workflow).toContain('.database.provider_name == "heavix-app-preview"');
     expect(workflow).toContain(".restore.target_is_disposable == true");
-    expect(workflow).toContain("EXPECTED_EXPORT_PLAN_ID");
+    // The export plan is derived from the selected migration by the validator;
+    // the workflow must pass that exact output through to backup verification.
+    expect(workflow).toContain("EXPECTED_EXPORT_PLAN_ID: ${{ needs.validate-request.outputs.export_plan_id }}");
     expect(workflow).toContain(".export.plan_id == $plan");
     expect(workflow).toContain(".restore.schema_migration_history");
     expect(workflow).toContain(".restore.applied_migration_names");
@@ -75,6 +77,9 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(runner).toContain("Migration name is not in the exact reviewed allowlist.");
     expect(runner).toContain("This migration is reconciliation-only.");
     expect(runner).toContain("This migration is apply-only.");
+    expect(runner).toContain("20270101190000_sms_abuse_controls");
+    expect(runner).toContain("SmsAbuseCounter_resetAt_idx");
+    expect(runner).toContain("SmsAbuseCounter_pkey");
     expect(runner).toContain("current_database()");
     expect(runner).toContain('sslmode") !== "verify-full"');
     expect(migrationJob).not.toContain("HEAVIX_STORE_PREVIEW_DATABASE_URL");
@@ -92,6 +97,22 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(runner).toContain("EXPECTED_VISIBLE_DIRECTORIES");
     expect(runner).toContain("Recorded Prisma migration checksum does not match the reviewed SQL checksum.");
     expect(runner).not.toMatch(/prisma\s+db\s+push|migrate\s+reset|prisma\s+db\s+seed|wrangler\s+deploy/i);
+  });
+
+  it("provides a narrowly scoped App Preview-only SMS read-only preflight", () => {
+    const preflightPath = path.join(process.cwd(), ".github/workflows/app-preview-sms-migration-readonly.yml");
+    const preflight = readFileSync(preflightPath, "utf8");
+    const result = spawnSync("ruby", ["-e", "require 'yaml'; YAML.load_file(ARGV.fetch(0)); puts 'ok'", preflightPath], { encoding: "utf8" });
+    expect(result.status, result.stderr).toBe(0);
+    expect(preflight).toContain("environment: preview-backup");
+    expect(preflight).toContain("default_transaction_read_only=on");
+    expect(preflight).toContain("sslmode");
+    expect(preflight).toContain("SmsAbuseCounter");
+    expect(preflight).toContain("exact 22-entry SMS precondition");
+    expect(preflight).not.toContain("STORE_DATABASE_URL");
+    expect(preflight).not.toContain("PRODUCTION_DATABASE_URL");
+    expect(preflight).not.toContain("pg_control_system");
+    expect(preflight).not.toMatch(/migrate\s+(deploy|resolve)|CREATE TABLE|DROP TABLE|wrangler\s+deploy/i);
   });
 
   it("has valid Bash syntax and does not contain Store or Production database credentials", () => {

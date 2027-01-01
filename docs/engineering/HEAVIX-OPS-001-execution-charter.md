@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.73
-- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2026-12-26)
-- آخرین بازنگری اجرایی: 2026-12-26 (پیش‌فرض‌گذاری ورودی dispatch برای PR #340 در Workflow رسمی Canonical Preview و ثبت محدودیت ابزار dispatch در بخش 16.86)
+- نسخه: 3.91
+- تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2027-01-01)
+- آخرین بازنگری اجرایی: 2027-01-01 (تأیید Sigstore provenance و موفقیت B2 ciphertext read-back در Run 52716559746؛ ثبت اصلاحیه در بخش 16.105)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -4783,3 +4783,797 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - هیچ Secret، DB، Migration، Seed، Main ref یا Production resource در این اقدام تغییر نکرد.
 
 **مرز عملیات بخش 16.86:** فقط ورودی Workflow با مقدار پیش‌فرض PR #340 به‌روزرسانی شد و این اقدام در سند Canonical ثبت گردید؛ dispatch و Preview deploy اجرا نشده‌اند.
+
+
+### 16.87 — وضعیت پس از ادغام PR #340 و ممیزی Runtime مربوط به Preview — 2026-12-26 (version 3.74)
+
+#### 16.87.1 — وضعیت شاخه‌های Canonical پس از Merge
+
+- وضعیت زندهٔ GitHub تأیید کرد PR #340 با وضعیت CLOSED / MERGED در تاریخ `2026-12-26T12:43:21Z` ادغام شده است. Merge commit و Main HEAD برابر `ea0839e5148cb4e7e43a75b3c996197b90612546` است.
+- پیش از همسازی، Integration روی `3c85a1aa90d4a3a721c39135ecab5ad559d4bcb7` قرار داشت و Compare زنده `ahead_by=0` و `behind_by=1` را نشان می‌داد. Integration با fast-forward غیر اجباری و expected SHA دقیق به Main منتقل شد؛ force-push انجام نشد.
+- پس از fast-forward، Main و Integration هر دو روی `ea0839e5148cb4e7e43a75b3c996197b90612546` قرار گرفتند. این ثبت، وضعیت تاریخی «PR #340 هنوز OPEN/DRAFT است» در §§16.85–16.86 را برای وضعیت جاری supersede می‌کند؛ متن آن بخش‌ها به‌عنوان snapshot تاریخی حفظ می‌شود.
+- CI روی Main merge commit با Run ID `51949478211` برابر COMPLETED / SUCCESS است. Jobهای اصلی موفق شدند، اما `Preview read-only paired migration diagnostics` و `Legacy archive inventory (read-only)` در همین Run برابر SKIPPED هستند و PASS محسوب نمی‌شوند. Run مستقل Legacy inventory با ID `51949478103` موفق است؛ این موضوع جایگزین diagnostics دیتابیس Preview نیست.
+- هیچ Production deploy، migration، seed یا تغییر Production resource در همسازی شاخه‌ها انجام نشد.
+
+#### 16.87.2 — وضعیت Worker مستقل `heavix-main-preview` و B2
+
+- Worker مستقل `heavix-main-preview` در Account پروژه روی Version `0a3014db-57fe-4490-92a1-06c238969bf7` فعال است؛ Deployment ID برابر `a0641a49-ff87-4d48-b3c9-97de9d0e7b26`، سهم ترافیک Version برابر 100% و زمان Deployment برابر `2026-12-26T18:06:20.614Z` است.
+- Annotation انتشار: `Deploy Preview with corrected B2 media Application Key`. کاربر Secretهای `B2_APPLICATION_KEY` و `B2_KEY_ID` را در Cloudflare ذخیره کرده است. مقدار Secretها encrypted است؛ در این بررسی خوانده، چاپ یا در سند ثبت نشده‌اند.
+- workers.dev subdomain برای همین Worker فعال است؛ Preview subdomain نیز enabled است. Observability و invocation logs با persist=true و sampling rate برابر 1 فعال‌اند؛ Traces غیرفعال است.
+- پس از Deployment، `GET /api/health` با HTTP 200 ثبت شد و درخواست‌های `GET /` نیز HTTP 200 داشتند.
+- دو درخواست به رسانهٔ شناخته‌شده `/api/media/e10dda26814df2e1782c2459` پس از Deployment با HTTP 302 ثبت شدند. کد `src/app/api/media/[id]/route.ts` نشان می‌دهد 302 پاسخ مورد انتظار این endpoint برای Redirect به URL امضاشدهٔ B2 است؛ بنابراین این وضعیت دیگر 503 داخلی قبلی نیست. بااین‌حال، telemetry Worker پاسخ نهایی GET روی URL امضاشدهٔ B2 را نشان نمی‌دهد؛ پس دریافت نهایی فایل با HTTP 200 هنوز مستقل تأیید نشده است. هیچ Upload/POST رسانه‌ای در این بررسی اجرا نشده است.
+- خطاهای قبلی `B2_HTTP_403_AccessDenied` قبل از Deployment نسخهٔ جدید دیده شده بودند؛ پس از Deployment در رویدادهای Worker، `[media-read-failed]` یا همان classification ثبت نشد. این مشاهده نشانهٔ بهبود مسیر صدور Redirect است، نه اثبات نهایی دریافت بایت‌های فایل از B2.
+- خطاهای stack مربوط به `D1NextModeTagCache` در بازهٔ قبل از Deployment دیده شدند و در رویدادهای بعد از Deployment مشاهده نشدند. جدول `revalidations` در D1 database با نام `heavix-main-preview-next-tags` و شناسهٔ `15158668-5859-4d11-915f-9c64ac8ed7c7` به‌صورت read-only بررسی شد؛ جدول و ستون‌های مورد انتظار موجودند. تعداد ردیف‌ها صفر است و هیچ DDL جدیدی در این checkpoint اجرا نشد. DDL قبلی نباید بی‌دلیل تکرار شود.
+- این Worker مستقل، جایگزین رسمی Worker مقصد `heavix-preview` در Workflow canonical نیست و نباید این دو محیط با یکدیگر اشتباه شوند.
+
+#### 16.87.3 — ممیزی لاگ‌های ده دقیقه‌ای و رفتار پنل
+
+- در بازهٔ دقیق `2026-12-26T18:16:48.686Z` تا `2026-12-26T18:26:48.686Z`، Query رویدادهای `cloudflare-workers` برای `heavix-main-preview` تعداد صفر Event برگرداند. بنابراین خطای لینک گزارش‌شده در این بازه در telemetry خود Worker ثبت نشده است؛ از این داده به‌تنهایی نمی‌توان DNS، شبکهٔ مرورگر یا علت سمت کلاینت را قطعی تشخیص داد.
+- در بازهٔ پس از Deployment تا `2026-12-26T18:27:43Z`، تعداد 118 Event ثبت شد. در این نمونه 77 درخواست `HEAD /`، تعداد 59 هشدار `[homepage-db-query-slow]`، چهار خطای `[homepage-db-query-failed]` برای چیدمان صفحه و دو خطای صریح `Worker exceeded CPU time limit` روی `HEAD /` وجود داشت.
+- کد فعلی `src/middleware.ts` در matcher مسیر ریشه `/` را شامل نمی‌کند؛ در نتیجه درخواست‌های `HEAD /` به مسیر رندر صفحهٔ اصلی می‌رسند و Queryهای سنگین Homepage را اجرا می‌کنند. این ارتباط با مشاهدهٔ 77 درخواست HEAD و Queryهای کند هم‌زمان، یک علت مستقیم و با اولویت بالا برای بار اضافی Preview است.
+- Queryهای کند مشاهده‌شده شامل `brand.trusted`، `brand.trusted-by-ids`، `listing.latest`، `listing.featured`، `listing.verified-section`، `category.catalog` و `request.active` با زمان‌های حدود 1.8 تا 5.8 ثانیه هستند. رندر صفحهٔ اصلی با وجود این کندی‌ها در نمونه‌های GET پاسخ 200 داده است.
+- `GET /admin` پس از Deployment دو بار HTTP 307 برگرداند و `GET /login` با HTTP 200 ثبت شد. این Redirect با نبود نشست معتبر روی همان Preview host سازگار است و به‌تنهایی خرابی پنل را ثابت نمی‌کند. پس از آن هیچ درخواست احرازشدهٔ قابل اتکایی به `/admin/dashboard` در رویدادهای پس از Deployment ثبت نشده است.
+- در بازهٔ 60 دقیقه‌ای مورد بررسی، 29 Invocation با outcome برابر `exceededCpu` در مسیرهای مختلف ثبت شد؛ از جمله `/admin/dashboard`، `/admin/matching`، `/admin/resources/disputes`، `/admin/sellers`، `/admin/users`، `/admin/listings`، `/api/admin/navigation`، صفحهٔ اصلی و مسیرهای رسانه/احراز هویت. دو مورد از این خطاها پس از Deployment روی `HEAD /` رخ دادند. بنابراین مشکل CPU محدود به پنل نیست؛ اما صفحات Admin نیز در نمونه‌های پیش از Deployment با 503 مواجه بوده‌اند.
+- هیچ آزمون ورود با حساب واقعی، هیچ درخواست احرازشدهٔ Admin و هیچ browser acceptance در این ممیزی اجرا نشد. برای پذیرش پنل باید ورود روی همان Preview host انجام شود و سپس `/admin/dashboard` و مسیرهای اصلی Admin با نشست معتبر تست شوند.
+
+#### 16.87.4 — اختلاف Schema و محدودیت تغییر دیتابیس
+
+- Query `homepage.layout-settings` همچنان با SQLSTATE `42P01` و classification برابر `schema-object-missing / TableDoesNotExist` شکست می‌خورد و fallback صفحهٔ اصلی فعال می‌شود. زمان ثبت‌شده برای این Query حدود 1.2 تا 2.3 ثانیه است.
+- مدل `HomepageLayoutSettings` در Prisma schema موجود است، اما جدول متناظر در App Preview در زمان این ممیزی وجود ندارد. Migration مرتبط `20261212120000_add_homepage_layout_settings` در مجموعهٔ شش migration discrepancy ثبت‌شده قرار دارد.
+- این خطا را نباید با جدول D1 به نام `revalidations` اشتباه گرفت؛ اولی اختلاف Schema دیتابیس App Preview است و دومی جدول tag-cache در D1 است.
+- هیچ Migration، `migrate resolve`، Seed، DDL یا DML روی App Preview، Store Preview یا Production اجرا نشد. شش discrepancy همچنان نیازمند diagnostics جفت App/Store و disposition مستند هستند؛ تا زمان Gate و مجوز جداگانه، اجرای migration ممنوع است.
+
+#### 16.87.5 — ترتیب اقدامات باقی‌مانده با اولویت Preview
+
+1. **P0 — کاهش بار HEAD صفحهٔ اصلی:** یک fast-path مخصوص Preview برای `HEAD /` در Middleware اضافه شود و matcher ریشه را پوشش دهد؛ پاسخ HEAD باید سبک و بدون اجرای رندر Homepage باشد. رفتار GET و Production باید بدون تغییر بماند. تست قراردادی برای اثبات این دو شرط لازم است.
+2. **P0 — کاهش کندی Homepage:** مسیرهای cache و fan-out Queryهای برند، آگهی، دسته‌بندی و درخواست‌ها با شواهد همین telemetry بررسی شوند. PRهای بهینه‌سازی تاریخی که قبلاً در Main هستند نباید کورکورانه دوباره اعمال شوند.
+3. **P0 — پذیرش Admin با نشست Preview:** ورود فقط روی همان host مربوط به `heavix-main-preview` انجام و سپس Dashboard و API ناوبری تست شوند. اگر 503/CPU پس از ورود تکرار شد، shared admin auth/layout و مسیرهای پرهزینه باید با تست و CI اصلاح شوند.
+4. **P1 — تأیید نهایی B2 read:** Redirect امضاشده باید تا پاسخ نهایی فایل از B2 با HTTP 200 دنبال شود. 302 به‌تنهایی PASS نهایی media read نیست؛ مسیر Upload نیز جداگانه و با مجوز مستقل تست شود.
+5. **P1 — Preview canonical:** Workflow رسمی `.github/workflows/heavix-canonical-preview-deploy.yml` همچنان به `workflow_dispatch` با `pr_number=340` و تأیید Environment محافظت‌شدهٔ `heavix-preview-deploy` نیاز دارد. ابزار GitHub متصل در این نشست عملیات dispatch ندارد و مرورگر metered با سیاست صفرهزینه استفاده نشد؛ بنابراین این Gate هنوز PASS اعلام نمی‌شود. Worker مستقل `heavix-main-preview` جایگزین این Gate نیست.
+6. **P1 — Schema diagnostics:** اجرای diagnostics خواندنی جفت App/Store روی SHA دقیق و تعیین تکلیف هر شش discrepancy باید از مسیر محافظت‌شده انجام شود. هیچ migration یا seed بدون مجوز جداگانه اجرا نشود.
+7. **پس از پذیرش Preview:** سند ۲۰۳ و مراحل بعدی آن بررسی شوند؛ تا قبل از تثبیت Preview، اولویت اجرایی با سند ۲۰۳ نیست.
+
+- Backup/B2 ciphertext read-back و Offline Restore تاریخی در §§16.74 و 16.85 COMPLETE ثبت شده‌اند؛ تکرار Backup/Restore به‌عنوان کار عمومی باقی‌مانده ممنوع است. شرط Backup تازه فقط در صورت اجرای Migration Gate روی SHA جدید اعمال می‌شود.
+- در این checkpoint هیچ Production deploy، DB migration/seed، تغییر Production Secret، B2 write، ایجاد Branch جدید یا bypass حفاظت شاخه انجام نشد. تغییرات GitHub این checkpoint فقط fast-forward شاخهٔ موجود Integration و ثبت همین سند مرجع است.
+
+**مرز عملیات بخش 16.87:** Integration با fast-forward غیر اجباری به Main merge commit `ea0839e5148cb4e7e43a75b3c996197b90612546` همسان شد؛ Worker `heavix-main-preview`، telemetry، وضعیت B2 redirect، D1 tag table، health و رفتار مسیرهای Homepage/Admin به‌صورت read-only بررسی شدند. هیچ کد برنامه، دیتابیس عملیاتی، Secret، B2 object یا Production resource در این بخش تغییر نکرد.
+
+### 16.88 — اجرای اقدامات باقی‌مانده پس از اصلاح HEAD و بازاعتبارسنجی App/Store Preview — 2026-12-26 (version 3.75)
+
+#### 16.88.1 — اصلاح گزارش اختلال شبکهٔ کاربر
+- مالک تصریح کرد که در رخداد ERR_QUIC_PROTOCOL_ERROR / ERR_CONNECTION_RESET هیچ Hotspot یا شبکهٔ جایگزینی استفاده نشده است؛ رایانه و موبایل به همان مودم و همان اینترنت قبلی متصل بودند. ورود به فاصلهٔ چند دقیقه، بدون تغییر شبکه، دوباره ممکن شد.
+- بنابراین فرضیهٔ قبلیِ جابه‌جایی به Hotspot یا تغییر مسیر اینترنت رد می‌شود. لاگ‌های موفق بعدی فقط بازیابی اتصال را اثبات می‌کنند؛ علت دقیق اختلال متناوب DNS/QUIC/TLS/مسیر ISP از شواهد موجود قطعی نیست و نباید حدس زده شود.
+
+#### 16.88.2 — وضعیت اصلاح HEAD روی Integration و CI دقیق
+- HEAD شاخهٔ canonical Integration در بازخوانی زندهٔ GitHub برابر 5a5970da10cf722528a9c7e07ce72c62df3a4543 است.
+- اصلاح Middleware در src/middleware.ts شامل fast-path فقط Preview برای HEAD /، افزودن / به matcher، و عبور عادی Preview GET و تمام Production traffic از مسیر Next است. تست قراردادی چهار حالت matcher، Preview HEAD، Preview GET و Production HEAD را پوشش می‌دهد.
+- CI push Run 51990343432 روی همین SHA با نتیجه COMPLETED / SUCCESS است؛ Jobهای verify، phase-tests، audit-transaction، TLS، Docker build proof، Cloudflare compatibility و Workerd runtime smoke موفق شدند. دو Job paired Preview migration diagnostics و legacy archive inventory در این Run SKIPPED هستند و PASS نیستند.
+- OpenNext real-route smoke Run 51990343502 روی همین SHA با نتیجه SUCCESS است؛ Artifact با نام heavix-opennext-worker-bundle-audit موجود است.
+
+#### 16.88.3 — مانع استقرار Preview و وضعیت فعلی Worker
+- Workflow رسمی .github/workflows/heavix-canonical-preview-deploy.yml به dispatch دستی با PR باز #340، base=main، head=Integration و Integration strictly ahead of Main نیاز دارد. PR #340 ادغام شده و Main و Integration هم‌ترازند؛ بنابراین این workflow در وضعیت جاری به‌طور معتبر قابل dispatch نیست و gate آن PASS نشده است.
+- ابزار GitHub متصل در این checkpoint عملیات workflow_dispatch ندارد. هیچ مسیر جایگزین metered یا bypass Environment محافظت‌شده استفاده نشد.
+- وضعیت زنده Cloudflare نشان می‌دهد Worker مستقل heavix-main-preview هنوز روی Version 0a3014db-57fe-4490-92a1-06c238969bf7 با 100% ترافیک است؛ این Version پیش از commit اصلاح HEAD ساخته شده است. در نتیجه اصلاح HEAD هنوز deploy نشده و کاهش بار HEAD / و بهبود latency پس از اصلاح هنوز اندازه‌گیری نشده است.
+- هیچ source bundle دقیق OpenNext از Artifact به دست نیامد که بتوان بدون workflow رسمی و بدون ساخت مجدد، نسخهٔ exact-SHA را با اطمینان deploy کرد. Upload دستی source یا Worker ناقص ممنوع باقی می‌ماند.
+
+#### 16.88.4 — تشخیص فقط‌خواندنی App/Store Preview و شش Migration
+- Prisma workspace فقط‌خواندنی فهرست شد. App Preview شناسه db_ew8d6duermpt125paxaqorr9 در پروژه proj_ixevv7dtzykr8qbj3xdxpcbq و Store Preview شناسه db_cmtgxfrfwxw5mi77020tcnc3 در پروژه proj_ai0qym0x93siv4oeo11bkmuy، هر دو READY و در Frankfurt هستند.
+- Ledger App Preview دقیقاً 16 migration موفق دارد و هیچ‌یک از شش migration زیر در Ledger ثبت نشده است؛ صفر unfinished و صفر rolled-back در snapshot قبلی ثبت شده بود. Ledger Store Preview شامل سه migration موفق 0001_init_store_baseline، 0002_add_audit_outbox و 0003_purchase_order_submitter است.
+- تطبیق فیزیکی تازهٔ App Preview نشان داد Migrationهای 1 تا 3 از شش مورد، فاقد ledger entry هستند اما پس‌شرط ساختاری اصلی آن‌ها موجود است: SellIn7DaysApplication.attributeValues، SellIn7DaysApplication.listingId، Listing.featuredUntil، Listing.featuredSource، SubscriptionPlan.monthlyOrdinaryListings و جدول ListingQuotaUsage.
+- سه Migration واقعاً Pending هستند و ساختار مورد انتظار آن‌ها در App Preview وجود ندارد: (4) 20261210193000_sell7_b2_upload_grants — ستون SellIn7DaysApplication.mediaAssetIds و جدول SellIn7DaysUploadGrant؛ (5) 20261212120000_add_homepage_layout_settings — جدول HomepageLayoutSettings؛ (6) 20261212130000_add_private_auction_invitations — ستون‌های Auction.visibility، sealedBids، sellerDecision، sellerDecisionAt، sellerDecisionById و جدول AuctionInvite.
+- نام و ترتیب شش migration: 20261207130000_sell7_dynamic_attributes_listing_link، 20261208190000_monthly_listing_quotas_and_featured_expiry، 20261210120000_add_listing_quota_runtime_schema، 20261210193000_sell7_b2_upload_grants، 20261212120000_add_homepage_layout_settings، 20261212130000_add_private_auction_invitations.
+- این تفاوت میان «ساختار موجود بدون سابقهٔ migration» و «ساختار واقعاً غایب» باید حفظ شود. هیچ migrate resolve، Migration، DDL، DML، Seed یا Backup تازه اجرا نشد. سه مورد اول نیز بدون backup تازهٔ مشروط به Gate، بازبینی مستقل و مجوز جداگانه نباید در Ledger ثبت شوند.
+
+#### 16.88.5 — شواهد Performance موجود و محدودیت آن
+- Query Insights موجود App Preview فعال است؛ آمار تجمعی آن شامل 44 فراخوانی ppg.verify() با مجموع حدود 18,297 ثانیه و میانگین حدود 416 ثانیه، و چند الگوی lookup تکراری روی AttributeDefinition و CategoryAttribute با 5,485 فراخوانی و میانگین حدود 145ms است. همچنین Queryهای introspection روی information_schema با بیش از 8,500 فراخوانی دیده می‌شوند.
+- این آمار تجمعی تا زمان‌های متفاوت (برخی تا 2026-12-15 و بعضی تا 2026-12-26) است و به‌تنهایی به Homepage یا Admin route خاص نسبت داده نمی‌شود. آمار reset یا دوباره فعال نشد.
+- هیچ Query Insights تازه و route-correlated برای اثبات کاهش latency پس از اصلاح HEAD وجود ندارد؛ زیرا اصلاح هنوز deploy نشده است. بهینه‌سازی queryهای Homepage بدون trace/telemetry تازه و file-level code review انجام نشود.
+
+#### 16.88.6 — Admin و B2: وضعیت آزمون‌ها
+- ورود احرازشده و Dashboard ادمین روی Preview در این checkpoint اجرا نشد؛ credential احرازشدهٔ E2E یا browser session معتبر در اختیار ابزارهای رایگان متصل نبود. HTTP 200 صفحات عمومی و 302 unauthenticated admin، جایگزین پذیرش احرازشده نیست.
+- مسیر رسانهٔ شناخته‌شده قبلاً از Worker پاسخ 302 به URL امضاشده داده است، اما دریافت نهایی فایل از B2 با HTTP 200 و خواندن بایت‌ها هنوز تأیید مستقل نشده است. محیط اجرای ابزار شبکهٔ مستقیم به دامنهٔ Worker دسترسی DNS نداشت؛ بنابراین هیچ ادعای GET نهایی موفق ثبت نمی‌شود. هیچ Upload/POST و هیچ B2 write اجرا نشد.
+- کلیدهای B2 و تنظیمات Worker فقط از نظر وجود binding بررسی شدند؛ مقادیر Secret خوانده یا چاپ نشدند. Bucket برنامه همچنان heavix-dev-assets و prefix برابر heavix-media/ است.
+
+#### 16.88.7 — اقدام‌های بعدی دقیق و موانع
+1. P0: اصلاح workflow canonical release vehicle پس از ادغام #340 به‌نحوی که به PR بسته‌شده و شرط ahead بودن متکی نباشد؛ تغییر باید در Integration، با تست workflow و exact-SHA CI انجام شود. تا آن زمان deploy اصلاح HEAD در heavix-main-preview متوقف است.
+2. P0: پس از ایجاد مسیر مجاز exact-SHA Preview deploy، HEAD / و GET / را جداگانه اندازه‌گیری و CPU/latency/DB query fan-out را با telemetry قبل و بعد مقایسه کن.
+3. P0: پس از آماده‌شدن نشست E2E مجاز، ورود احرازشده و /admin/dashboard و API navigation را تست کن؛ اگر 503/CPU تکرار شد، shared admin auth/layout را با شواهد route-correlated اصلاح کن.
+4. P1: دریافت Redirect امضاشدهٔ B2 را تا HTTP 200 نهایی و خواندن بایت‌ها دنبال کن؛ Upload جداگانه و فقط با مجوز مستقل.
+5. P1: اختلاف شش migration را در مسیر protected read-only diagnostics رسمی با identity verification و TLS دوباره ثبت کن؛ نتیجهٔ فعلی Prisma introspection و SELECTها فقط شاهد تشخیصی است و جایگزین آن gate رسمی نیست.
+6. P1: برای سه migration دارای ساختار اما فاقد ledger، تصمیم مستقل دربارهٔ ثبت تاریخی/resolve فقط پس از Backup Gate تازه، بررسی SQL/پس‌شرط و مجوز جداگانه؛ برای سه migration واقعاً Pending، فقط پس از diagnostics و مجوز Migration Gate.
+
+**مرز عملیات بخش 16.88:** سند OPS-001 کامل خوانده شد؛ GitHub CI/Artifact/Workflow، Cloudflare Worker configuration/deployment، Prisma project/branch/database inventory، schema introspection، Query Insights و SELECTهای App/Store Preview فقط‌خواندنی بررسی شدند. هیچ کد برنامه، Worker version/deployment، Secret، دیتابیس، B2 object، Production resource یا branch ref تغییر نکرد.
+
+### 16.89 — اصلاح گیت Canonical Preview پس از PR #340 و telemetry تازهٔ HEAD — 2026-12-26 (version 3.76)
+
+#### 16.89.1 — وضعیت PR و مسیر اجرای Workflow
+- برای بازگرداندن release vehicle محافظت‌شده پس از ادغام PR #340، بدون ساخت شاخهٔ جدید و بدون تغییر Main، PR #777 از همان شاخهٔ canonical Integration به main باز شد.
+- PR #777: https://github.com/HEAVIXIR/z-ai-2/pull/777؛ وضعیت OPEN / UNMERGED، base SHA برابر ea0839e5148cb4e7e43a75b3c996197b90612546 و head SHA هنگام ایجاد برابر 5748179f4f07e76bae276106f2b200bb1dfb5254 بود. PR فقط برای Preview acceptance است و هیچ مجوز Merge به Main ایجاد نمی‌کند.
+- Workflow رسمی هنوز ورودی pr_number دارد؛ مقدار پیش‌فرض قدیمی 340 است، اما در dispatch جدید باید صریحاً pr_number=777 انتخاب شود. کد Workflow PR را از نظر open بودن، base=main، head=Integration، head SHA برابر GITHUB_SHA و ahead/behind دقیق بررسی می‌کند؛ سپس Environment محافظت‌شدهٔ heavix-preview-deploy، CI دقیق PR، identity/TLS جفت دیتابیس، diagnostics فقط‌خواندنی، build و deploy فقط Worker canonical Preview را اجرا می‌کند.
+- CI PR دقیق Run 51995240949 روی SHA 5748179f4f07e76bae276106f2b200bb1dfb5254 در زمان ثبت این checkpoint IN_PROGRESS است؛ دو Job diagnostics جفت دیتابیس و Legacy inventory در این CI معمولی SKIPPED هستند و باید در Workflow محافظت‌شدهٔ Canonical Preview جداگانه اجرا شوند.
+- Runهای push برای همان SHA: CI Run 51995077602 و OpenNext Run 51995077603 در زمان ثبت هنوز IN_PROGRESS بودند؛ نتیجهٔ نهایی آن‌ها باید از GitHub دوباره خوانده شود.
+- ابزار GitHub متصل همچنان workflow_dispatch ندارد؛ بنابراین PR و مسیر dispatch آماده‌اند اما خود dispatch، تأیید reviewer و Canonical Preview deployment هنوز انجام نشده‌اند. برای اجرا، branch ورودی Workflow باید Integration و pr_number باید 777 باشد؛ هیچ bypass یا مسیر metered استفاده نشود.
+
+#### 16.89.2 — telemetry تازهٔ Worker فعال پیش از اصلاح
+- از Observability API، telemetry فقط‌خواندنی Worker heavix-main-preview در بازهٔ 2026-12-26 18:40:00Z تا 19:15:00Z (22:10 تا 22:45 به وقت تهران) خوانده شد. Worker هنوز Version 0a3014db-57fe-4490-92a1-06c238969bf7 را با 100% ترافیک اجرا می‌کرد؛ بنابراین این داده‌ها baseline پیش از deploy اصلاح HEAD هستند.
+- در این بازه 394 رخداد cf-worker-event و 198 رخداد cf-worker در دو dataset ثبت شده است. برای GET /، 22 پاسخ HTTP 200 با میانگین CPU حدود 207ms، p99 CPU حدود 669ms، میانگین wall حدود 2,932ms و p99 wall حدود 6,589ms مشاهده شد.
+- برای HEAD /، 17 پاسخ HTTP 200 با میانگین CPU حدود 623ms، p99 CPU حدود 1,378ms، میانگین wall حدود 3,985ms و p99 wall حدود 6,315ms مشاهده شد. این شاهد route-specific مستقیم تأیید می‌کند که HEAD / در نسخهٔ فعلی هنوز Homepage سنگین را اجرا می‌کند؛ اصلاح کد در Integration هنوز روی Worker فعال نیست.
+- چهار رخداد با outcome برابر exceededCpu در این بازه دیده شد: یک HEAD / با CPU حدود 1,090ms و wall حدود 4,488ms، و سه درخواست دیگر روی /login (دو مورد) و /api/listings که HTTP 503 برگرداندند. این نمونه، ادامهٔ مشکل CPU را روی Worker فعلی تأیید می‌کند.
+- این ارقام صرفاً baseline همین پنجره و همین Version هستند؛ تا زمان deploy نسخهٔ اصلاح‌شده، نتیجهٔ بهبود یا رفع کندی قابل ادعا نیست. پس از Canonical Preview deploy، همین Query با پنجرهٔ هم‌طول و مسیرهای GET/HEAD جداگانه تکرار شود.
+
+#### 16.89.3 — ترتیب اجرایی به‌روزشده
+1. P0: CI دقیق PR #777 و OpenNext روی SHA نهایی باید SUCCESS شوند؛ SKIPPEDهای diagnostics در CI معمولی PASS محسوب نمی‌شوند.
+2. P0: Workflow رسمی Canonical Preview را روی branch Integration با pr_number=777 به‌صورت دستی dispatch کن؛ reviewer باید از طریق Environment محافظت‌شده تأیید کند. هیچ مسیر جایگزین یا bypass مجاز نیست.
+3. P0: فقط پس از تکمیل Workflow و ثبت deployment دقیق SHA، baseline بالا را با همان پنجرهٔ زمانی و همان route breakdown مقایسه کن؛ هدف فوری کاهش HEAD / CPU و wall بدون تغییر GET / و Production است.
+4. P0: پس از Preview deploy، ورود احرازشده و /admin/dashboard و API navigation را با E2E نشست معتبر بررسی کن؛ در صورت 503/CPU، shared auth/layout با trace route-correlated اصلاح شود.
+5. P1: دریافت Redirect امضاشدهٔ B2 را تا HTTP 200 نهایی و خواندن بایت‌ها دنبال کن؛ Upload جداگانه و فقط با مجوز مستقل.
+6. P1: paired read-only diagnostics رسمی روی App و Store را با identity OID/system_identifier و TLS verify-full اجرا کن؛ شش discrepancy را بدون DDL/DML گزارش کن و تا مجوز جداگانه Migration اجرا نشود.
+
+**مرز عملیات بخش 16.89:** PR #777 فقط روی همان شاخهٔ موجود Integration ایجاد شد؛ هیچ Branch جدید، Merge، Main ref، Production، Worker deployment، Secret یا دیتابیس تغییر نکرد. Cloudflare Observability صرفاً خوانده شد؛ هیچ query statistics reset یا تنظیم observability تغییر نکرد.
+
+### 16.90 — هم‌راستاسازی ورودی dispatch با PR محافظت‌شدهٔ جاری — 2026-12-26 (version 3.77)
+
+- پس از ایجاد PR #777، ورودی workflow رسمی .github/workflows/heavix-canonical-preview-deploy.yml از مقدار پیش‌فرض قدیمی 340 به 777 تغییر کرد؛ ورودی همچنان required است و کاربر/اپراتور باید در صورت تغییر release vehicle مقدار PR متناظر را انتخاب کند.
+- این تغییر فقط در شاخهٔ canonical Integration انجام شد؛ هیچ PR merge، Main ref، Production Worker، Secret، دیتابیس، Migration یا B2 object تغییر نکرد.
+- PR #777 همچنان OPEN / UNMERGED و تنها release vehicle فعلی برای اجرای Preview است. Dispatch باید روی branch Integration و با pr_number=777 انجام شود؛ required reviewer در Environment محافظت‌شدهٔ heavix-preview-deploy همچنان اجباری است.
+- تغییر default به‌تنهایی Workflow را اجرا نمی‌کند. ابزار متصل GitHub در این نشست workflow_dispatch ندارد؛ بنابراین استقرار Canonical Preview، paired diagnostics رسمی و authenticated E2E تا اجرای dispatch و تأیید Environment هنوز NOT RUN هستند.
+- CI دقیق push و pull_request باید روی head نهایی پس از این تغییر و ثبت این checkpoint دوباره تأیید شود. Runهای مربوط به headهای قبلی که به‌دلیل superseding commit لغو شده‌اند، PASS محسوب نمی‌شوند.
+
+**مرز عملیات بخش 16.90:** فقط default ورودی dispatch در Workflow موجود Integration از 340 به 777 تغییر کرد و همین تصمیم در OPS-001 ثبت شد؛ هیچ Workflow dispatch، deployment، merge یا تغییر داده‌ای انجام نشد.
+
+### 16.91 — نتیجهٔ اجرای Canonical Preview Workflow و تثبیت اختلاف App Schema — 2026-12-26 (version 3.78)
+
+#### 16.91.1 — خلاصهٔ Workflow Run
+- Run 51996098656 در تاریخ 2026-12-26T19:19:47Z با event=workflow_dispatch روی branch canonical Integration و commit دقیق 0d976f7a9dcf01917e476be2ee283848208a7c12 برای PR #777 اجرا شد و در 2026-12-26T19:24:17Z با conclusion=failure پایان یافت.
+- Job deploy-preview-only شکست خورد؛ اما مراحل Resolve/validate target PR head، Checkout exact commit، required protected Environment، Preview-only guard، انتظار برای exact-PR-head CI، Bun setup، cache، locked dependency install و Generate هر دو Prisma client همگی SUCCESS شدند.
+- در مرحلهٔ Read-only paired Preview migration diagnostics، TLS با PGSSLMODE=verify-full و هویت هر دو دیتابیس App و Store بر اساس database OID و system_identifier مورد انتظار تأیید شد. Ledger App برابر 16 migration successful، صفر unfinished و صفر rolled-back است؛ Store برابر 3 successful، صفر unfinished و صفر rolled-back است.
+- Script .github/scripts/preview-schema-reconciliation.sql فقط خوانده شد و این شواهد را ثبت کرد: چهار جدول inventory شامل AuctionInvite=f، HomepageLayoutSettings=f، ListingQuotaUsage=t، SellIn7DaysUploadGrant=f؛ ستون‌های Auction.visibility، sealedBids، sellerDecision، sellerDecisionAt و sellerDecisionById غایب؛ SellIn7DaysApplication.mediaAssetIds غایب؛ ستون‌های سه migration نخست شامل attributeValues، listingId، featuredUntil، featuredSource و monthlyOrdinaryListings حاضر؛ quota table و indexهای مرتبط موجود؛ quota evidence دارای 9 row و zero current-month ordinary listings missing usage؛ legacy featured rows=8 و featured rows still marked NONE=0.
+- Migration-ledger-vs-repository شش Migration را برای App به‌صورت PENDING IN DATABASE فهرست کرد؛ این عبارت به معنی «هنوز در دیتابیس اجرا/ثبت نشده» است و هیچ‌یک به‌صورت خودکار اجرا یا resolve نشدند.
+- App schema parity با prisma migrate diff --from-url ... --to-schema-datamodel prisma/schema.prisma --exit-code اختلاف ساختاری مورد انتظار را گزارش کرد و با exit 2 متوقف شد: جدول‌های AuctionInvite، HomepageLayoutSettings و SellIn7DaysUploadGrant؛ ستون‌های Auction؛ ستون SellIn7DaysApplication.mediaAssetIds؛ indexها و foreign-keyهای مربوط. Store schema parity موفق بود: No difference detected.
+- به علت fail شدن paired diagnostics، مراحل Build OpenNext، dry-run deploy، deploy Worker canonical، health verification و authenticated listing-wizard Playwright acceptance همگی SKIPPED شدند. هیچ Preview Workerی در این Run deploy نشد؛ هیچ DB migration، DDL، DML، Seed، Production deploy یا Secret change انجام نشد. نبود artifact گزارش Playwright نتیجهٔ همین skip است.
+- این Run failure یک Gate تشخیصی واقعی و موفق از نظر کشف drift است، اما PASS deployment نیست. باید به‌عنوان BLOCKED_SCHEMA_DRIFT طبقه‌بندی شود، نه مشکل TLS، هویت دیتابیس، Secret، Workflow access یا Worker build.
+
+#### 16.91.2 — طبقه‌بندی و ترتیب اصلاح
+1. P0: سه Migration اول (20261207130000_sell7_dynamic_attributes_listing_link، 20261208190000_monthly_listing_quotas_and_featured_expiry، 20261210120000_add_listing_quota_runtime_schema) دارای ساختار فیزیکی عمده و evidence داده هستند اما ledger فاقد رکورد موفق است. پیش از هر migrate resolve باید SQL کامل، migration postconditions، تمام objectها/index/FK، اثرات/backfill و سابقهٔ واقعی اجرا با identity تأییدشده بررسی شوند. Backup Gate تازه و مجوز جداگانه لازم است؛ هیچ resolve در این checkpoint انجام نشد.
+2. P0: سه Migration آخر (20261210193000_sell7_b2_upload_grants، 20261212120000_add_homepage_layout_settings، 20261212130000_add_private_auction_invitations) ساختارهای اصلی خود را ندارند. این‌ها Migration واقعی Pending هستند؛ قبل از اجرای هرکدام باید SQL و پیش‌شرط‌ها، داده‌های فعلی، foreign keyها، uniqueness و ریسک تداخل بررسی شود. اجرای آن‌ها نیازمند Backup Gate، Migration Gate و مجوز صریح جداگانه است.
+3. P0: Workflow فعلی diagnostics را به‌عنوان gate سخت‌گیرانه اجرا می‌کند و deploy را پس از هرگونه App schema parity drift متوقف می‌کند. این رفتار فعلاً درست و fail-closed است؛ gate را bypass نکنید و diagnostics را report-only نکنید.
+4. P0: اصلاح HEAD / تا زمان حل و پذیرش رسمی Schema و اجرای مجدد Canonical Preview Workflow deploy نشده است؛ baseline قبل از deploy همچنان معتبر است. بعد از Gate موفق، HEAD/GET performance و authenticated Admin acceptance لازم است.
+5. P1: دریافت نهایی فایل B2 از redirect امضاشده تا HTTP 200 و خواندن بایت‌ها هنوز تأیید نشده است؛ Upload جداگانه و با مجوز مستقل.
+
+#### 16.91.3 — مرز ایمنی
+- Run 51996098656 با هویت و TLS معتبر به هر دو Preview DB متصل شد؛ تمام عملیات SQL فقط SELECT/read-only و Prisma migrate diff بود.
+- هیچ migration یا migrate resolve، DDL/DML، seed، data rewrite، B2 write، Worker deployment، Production deploy، Production secret change، branch creation یا bypass branch/environment protection انجام نشد.
+- هیچ ادعای success برای Preview deploy، Homepage fast-path در runtime، authenticated Admin، Listing wizard E2E یا B2 final GET ثبت نشود.
+
+**مرز عملیات بخش 16.91:** فقط GitHub Run و Job steps/logs خوانده شدند و شواهد App/Store Preview از protected workflow رسمی بررسی شد؛ این بخش هیچ منبع اجرایی را تغییر نداد.
+
+### 16.92 — اقدام بعدی برای رفع Schema Drift بدون تغییر دیتابیس — 2026-12-26 (version 3.79)
+
+- پیش از هر عملیات repository در این checkpoint، OPS-001 از ابتدا تا انتهای snapshot زنده خوانده شد؛ 4949 خط، blob=a16e13b7e84364801f855d5686778ee2f4c58cbc.
+- شش فایل Migration و schema.prisma باید در برابر diagnostics واقعی Run 51996098656 بررسی شوند. سه Migration نخست را صرفاً به‌خاطر وجود ستون/جدول‌های اصلی «حل‌شده» تلقی نکنید؛ migration diff کامل، constraints، indexes و اثر داده/backfill تعیین‌کننده‌اند. سه Migration بعدی ساختارهای اصلی غایب دارند.
+- اقدام repository مجاز بعدی، تهیهٔ یک disposition manifest فقط در OPS-001 برای هر Migration است: preconditions، objectهای قبل/بعد، data mutation/backfill، reversibility، verification SELECTها، و تصمیم Pending-vs-Already-Applied. هیچ SQL migration یا دستور resolve در این مرحله اجرا نشود.
+- برای شروع این بررسی، SQL شش Migration و مدل‌های مرتبط از repository باید روی SHA فعلی با OPS-001 دوباره تطبیق داده شوند؛ چون پس از Run #51996098656، head Integration جلو رفته است، تشخیص و gate قدیمی فقط تاریخی است و برای deploy جدید باید در exact SHA جدید تکرار شود.
+- اجرای migrate resolve برای سه مورد اول یا اجرای واقعی سه مورد آخر مستلزم Backup Gate تازه و مجوز صریح جداگانه است؛ درخواست «بررسی و اقدام» به‌تنهایی مجوز نوشتن روی دیتابیس نیست.
+- پس از تثبیت disposition، فقط با workflow محافظت‌شده و read-only diagnostics روی exact SHA می‌توان gate را دوباره اجرا کرد؛ تا PASS شدن App و Store parity هیچ build/deploy canonical انجام نشود.
+
+**مرز عملیات بخش 16.92:** فقط وضعیت کار بعدی و کنترل‌های ایمنی در OPS-001 ثبت شد؛ هیچ Migration، دیتابیس، Worker، Secret، B2، Main یا Production تغییر نکرد.
+
+### 16.93 — ممیزی SQL شش Migration و Disposition Manifest اولیه — 2026-12-26 (version 3.80)
+
+#### 16.93.1 — مبنای ممیزی و Exact SHA
+- OPS-001 پیش از این عملیات به‌طور کامل از ابتدا تا انتها خوانده شد: 4960 خط، blob SHA برابر `8ddd057fdc8110e59236344d54c78642d0a437cb`.
+- PR #777 همچنان OPEN / UNMERGED است و head دقیق Integration هنگام ممیزی برابر `0e5cecda1bbb570a3d63a5178dcfba55d2f32d1d` بود. این SHA پس از Run تشخیصی #51996098656 قرار دارد؛ بنابراین نتیجهٔ Schema diagnostics آن Run فقط به‌عنوان شاهد ثبت‌شده برای همان snapshot تاریخی استفاده می‌شود، نه ادعای اجرای diagnostics روی SHA جدید.
+- هر شش فایل Migration و `prisma/schema.prisma` روی همین SHA خوانده شدند. Blobهای Migration به‌ترتیب: `2ddfe95e3d67a488e1ae827250ec02e814b97f33`، `4446c060e69a868b27e421217397eda8fe883f8b`، `14134d1aaca9446b676b1016e56caf592123700d`، `c5f1202c15f14be90bad0b5b2308797dc847c125`، `5a86f3cc45faf5b6a5906e1e93fd48a405cfaed9` و `46af319e52ff89bcda9b13cd1922adff9e02a0e2`. Blob مربوط به schema برابر `6208b1f08c2e985ff3df81f9b99a8b46aab6a9f3` است.
+- لاگ کامل Job مربوط به Run #51996098656 مجدداً بررسی شد. تمام شواهد دیتابیس در آن Run فقط‌خواندنی بودند؛ paired identity/TLS تأیید شده بود؛ Store parity برابر `No difference detected` بود و App parity به‌علت سه Migration آخر fail-closed متوقف شد.
+
+#### 16.93.2 — Disposition اولیهٔ Migrationهای 1 تا 3
+این سه مورد در App Preview فاقد ledger entry هستند، اما تمام postconditionهای ساختاری گزارش‌شده برای آن‌ها در snapshot تشخیصی حاضر بوده و Prisma diff نیز هیچ اختلافی برای این سه حوزه گزارش نکرده است. این وضعیت فقط «ساختار/دادهٔ مورد انتظار موجود، provenance اجرای تاریخی نامعلوم» را ثابت می‌کند؛ به‌تنهایی اثبات نمی‌کند که دقیقاً فایل Migration از مسیر رسمی اجرا شده است.
+
+1. `20261207130000_sell7_dynamic_attributes_listing_link` — **PHYSICAL_POSTCONDITIONS_MATCH / LEDGER_MISSING**:
+   - SQL دو ستون nullable شامل `SellIn7DaysApplication.attributeValues JSONB` و `listingId TEXT`، ایندکس `SellIn7DaysApplication_listingId_idx` و FK با رفتار `ON DELETE SET NULL ON UPDATE CASCADE` را اضافه می‌کند؛ هیچ DML یا backfill ندارد.
+   - Diagnostics وجود و نوع هر دو ستون، ایندکس و FK را تأیید کرد؛ Prisma schema نیز همین Json?/String? و relation/index را تعریف می‌کند و diff موردی برای این Migration گزارش نشد.
+   - Disposition: کاندیدای «ساختار کامل و فاقد اثر داده‌ای باقی‌مانده»؛ پیش از هر `migrate resolve --applied`، تعریف دقیق FK/index از catalog و checksum/provenance اجرایی موجود باید بررسی و Backup Gate تازه و مجوز جداگانه اخذ شود.
+
+2. `20261208190000_monthly_listing_quotas_and_featured_expiry` — **PHYSICAL_AND_DATA_POSTCONDITIONS_MATCH / LEDGER_MISSING**:
+   - SQL ستون `SubscriptionPlan.monthlyOrdinaryListings`، ستون‌های `Listing.featuredUntil` و `featuredSource`، جدول `ListingQuotaUsage` و دو index آن را ایجاد می‌کند؛ سپس مقادیر quota و featured credits پلن‌های BASIC/PRO/PREMIUM را به‌روزرسانی می‌کند.
+   - Diagnostics وجود ستون‌ها با نوع/nullability/default مورد انتظار، جدول و هر دو index را تأیید کرد. دادهٔ پلن‌ها دقیقاً BASIC=(2,0)، PRO=(2,4)، PREMIUM=(4,8) برای (monthlyOrdinaryListings, featuredCredits) بود.
+   - SQL این Migration به‌تنهایی FK برای `ListingQuotaUsage.listingId` ایجاد نمی‌کند و schema نیز عمداً نبود FK آبشاری را مستند می‌کند؛ بنابراین نبود چنین FK در این جدول اختلاف تلقی نمی‌شود.
+   - Disposition: postconditionهای ساختاری و مقادیر plan در snapshot موجودند؛ ledger مفقود است و provenance نامعلوم. قبل از resolve باید تعریف catalog جدول/indexها و مقادیر تمام planهای مشمول/خارج از دامنه با دقت بررسی شوند؛ اجرای دوبارهٔ SQL خام به‌دلیل CREATE/ALTER غیر-idempotent ممنوع است.
+
+3. `20261210120000_add_listing_quota_runtime_schema` — **PHYSICAL_AND_BACKFILL_POSTCONDITIONS_MATCH / LEDGER_MISSING**:
+   - SQL از `IF NOT EXISTS` برای ستون‌ها، جدول و indexها استفاده می‌کند؛ سپس featuredهای قدیمی را از `NONE` به `ADMIN` تبدیل و برای آگهی‌های عادی ماه جاری، usage row فاقد قبلی را درج می‌کند.
+   - Diagnostics وجود تمام objectهای مشترک با Migration قبلی را تأیید کرد؛ 9 ردیف در `ListingQuotaUsage`، چهار ردیف با quotaType برابر FEATURED، صفر ردیف بدون listing link، صفر آگهی عادی ماه جاریِ فاقد usage، صفر listingId تکراری در usage و 8 ردیف featured با source=ADMIN و صفر featured با source=NONE گزارش شد.
+   - Disposition: شواهد پس‌شرط backfill با نتیجهٔ مورد انتظار سازگار است و DML ظاهراً به postcondition نهایی رسیده؛ اما ledger و provenance اجرای تاریخی همچنان نامعلوم است. پیش از resolve باید دامنهٔ زمانی UTC، فهرست دقیق رکوردهای affected و semantics جلوگیری از duplicate در شرایط concurrency بازبینی شود. اجرای مجدد صرفاً به‌دلیل وجود `IF NOT EXISTS` بی‌خطر فرض نشود؛ بخش DML باید جداگانه ارزیابی شود.
+
+#### 16.93.3 — Disposition اولیهٔ Migrationهای 4 تا 6
+این سه مورد در Run #51996098656 واقعاً Pending بودند و objectهای اصلی‌شان غایب بود؛ هیچ شاهدی برای `migrate resolve` یا اجرای قبلی آن‌ها وجود ندارد.
+
+4. `20261210193000_sell7_b2_upload_grants` — **REAL_PENDING_SCHEMA_DRIFT**:
+   - `SellIn7DaysApplication.mediaAssetIds` غایب است؛ جدول `SellIn7DaysUploadGrant`، سه index (دو unique روی tokenHash/applicationId و یک index روی expiresAt/consumedAt) و FK به SellIn7DaysApplication نیز غایب‌اند.
+   - Migration ستون nullable JSONB و جدول grant با PK، defaultهای maxUploads/uploadCount/createdAt، unique tokenHash، unique nullable applicationId و FK با SetNull/Cascade می‌سازد؛ backfill صریحی ندارد.
+   - پیش‌شرط‌ها: تأیید PK/نوع شناسهٔ SellIn7DaysApplication، catalog کامل objectهای هم‌نام، و بررسی مسیرهای تولید/مصرف grant و محدودیت‌های token/application. تا مجوز مستقل، اجرا نشود.
+
+5. `20261212120000_add_homepage_layout_settings` — **REAL_PENDING_SCHEMA_DRIFT**:
+   - جدول `HomepageLayoutSettings` وجود ندارد؛ Prisma مدل، شش مقدار nullable برای padding و singleton id پیش‌فرض `main` را تعریف می‌کند.
+   - SQL جدول را با PK و CHECK برابر `id='main'` می‌سازد و یک ردیف اولیهٔ `main` با paddingهای صفر درج می‌کند؛ INSERT یک data write واقعی است، هرچند `ON CONFLICT DO NOTHING` دارد.
+   - پیش‌شرط‌ها: بررسی تمام مصرف‌کنندگان runtime و fallback، تأیید اینکه صفرها مقدار مطلوب آغازین‌اند، و تأیید عدم وجود object هم‌نام/ناسازگار. تا مجوز مستقل، اجرا نشود.
+
+6. `20261212130000_add_private_auction_invitations` — **REAL_PENDING_SCHEMA_DRIFT**:
+   - پنج ستون Auction شامل visibility، sealedBids، sellerDecision، sellerDecisionAt و sellerDecisionById، ایندکس Auction_visibility_status_endDate_idx، جدول AuctionInvite، سه index آن و سه FK مربوط به Auction/User/Company همگی در diagnostics غایب‌اند.
+   - SQL ستون‌های non-null را با defaultهای PUBLIC، false و PENDING اضافه می‌کند؛ جدول دعوت با PK، unique(auctionId,userId)، دو index و FKهای CASCADE/SET NULL ایجاد می‌شود. هیچ INSERT backfill صریحی ندارد؛ defaultهای ستون‌ها روی ردیف‌های Auction موجود اعمال می‌شوند.
+   - پیش‌شرط‌ها: شمارش و ارزیابی Auctionهای موجود، تأیید معنای defaultهای visibility/sealedBids/sellerDecision، تأیید PKهای مقصد User/Company/Auction و بررسی اثر index/lock روی جدول موجود. تا مجوز مستقل، اجرا نشود.
+
+#### 16.93.4 — تصمیم اجرایی و Gate بعدی
+- هیچ‌یک از شش Migration اجرا یا resolve نشدند. برچسب‌های سه مورد اول صرفاً «postcondition match / ledger missing / provenance unknown» هستند؛ هنوز مجوز یا دستور اجرای `migrate resolve` نیستند.
+- سه Migration آخر به‌عنوان schema drift واقعی باقی می‌مانند. ترتیب پیشنهادی بررسی بعدی: تکمیل catalog-level parity و provenance برای Migrationهای 1 تا 3؛ سپس آماده‌سازی Backup Gate تازه و اخذ مجوز جداگانه برای تصمیم ledger؛ برای Migrationهای 4 تا 6، بررسی اثرات/پیش‌شرط‌ها و سپس Migration Gate مستقل.
+- پیش از هر اقدام دیتابیسی، diagnostics رسمی read-only باید روی exact SHA همان اقدام دوباره اجرا شود؛ نتیجهٔ Run #51996098656 به SHA بعدی قابل تعمیم خودکار نیست.
+- پس از هر تصمیم ledger یا Migration که جداگانه مجاز و انجام شد، paired App/Store schema parity باید PASS شود. تا آن زمان Workflow fail-closed باقی می‌ماند و Build/Deploy canonical، Preview acceptance و ادعای رفع کندی runtime مجاز نیست.
+- هیچ‌یک از این موارد مجوز Backup تکراری عمومی، تغییر Secret، B2 write، Production، Main، merge PR #777 یا ایجاد Branch جدید نیست.
+
+**مرز عملیات بخش 16.93:** OPS-001 و هفت فایل SQL/schema روی exact head خوانده شدند؛ لاگ‌های Run #51996098656 فقط‌خواندنی بازبینی شدند و Disposition Manifest اولیه در همین سند ثبت شد. فقط فایل OPS-001 در شاخهٔ موجود Integration به‌روزرسانی شد؛ هیچ Migration، `migrate resolve`، DB DDL/DML، Seed، Backup/Restore، Worker deployment، Secret، B2 object، Main ref، Production resource، PR merge یا Branch creation انجام نشد.
+
+
+
+### 16.94 — نتیجهٔ CI/OpenNext روی Exact Integration Head و بازبینی زندهٔ App Preview — 2026-12-26 (version 3.81)
+
+#### 16.94.1 — وضعیت Git و Workflowها
+- شاخهٔ canonical Integration در زمان این بررسی روی SHA دقیق `1066f8a0efddbfb3c1cb71030e676216b6a1cc83` بود؛ ref مربوط به Main همچنان `ea0839e5148cb4e7e43a75b3c996197b90612546` است.
+- PR #777 با base=`main` و head=`integration/preview-readiness-workerd-2026-11-15` همچنان OPEN / UNMERGED است و head SHA آن با Integration برابر است. هیچ Merge یا تغییر Main انجام نشد.
+- CI روی event=push با Run #51998313243 و روی event=pull_request با Run #51998320288 برای SHA جاری، هر دو با conclusion=SUCCESS پایان یافتند.
+- در PR CI، Jobهای `verify`، `phase-tests`، `audit-transaction`، `tls-proof`، `docker-build-proof` و `Workerd runtime smoke` همگی SUCCESS شدند. Job مربوط به Cloudflare compatibility صرفاً report-only بود و موفق شد.
+- OpenNext runtime integration proof در Run #51998313461 با conclusion=SUCCESS پایان یافت؛ Job واقعی OpenNext real-route smoke و مراحل build/route smoke همگی SUCCESS بودند.
+- دو Job مربوط به `Preview read-only paired migration diagnostics` و `Legacy archive inventory` در CI جاری SKIPPED بودند؛ SKIPPED به‌معنی PASS یا تأیید Schema نیست.
+- برای exact SHA جاری، هیچ Run از نوع `workflow_dispatch` یافت نشد. بنابراین Canonical Preview deploy، paired diagnostics محافظت‌شده، Worker health check و authenticated listing-wizard acceptance روی این SHA هنوز NOT RUN هستند.
+- Run تاریخی #51996098656 فقط روی SHA قدیمی‌تر `0d976f7a9dcf01917e476be2ee283848208a7c12` اجرا شده و App schema parity در آن FAIL شده بود؛ نتیجهٔ آن Run به‌عنوان Workflow جاری یا deploy فعلی معرفی نمی‌شود.
+
+#### 16.94.2 — بازبینی read-only زندهٔ Preview Migration Ledger
+- پس از پایان Workflowها، Ledger هر دو Preview DB با SELECT مستقیم خوانده شد؛ هیچ دستور Migration یا write اجرا نشد.
+- App Preview دارای 16 migration موفق، صفر unfinished و صفر rolled-back است. Store Preview دارای 3 migration موفق است. شش Migration مورد اختلاف App در Ledger فعلی entry ندارند.
+- این شمارش به‌تنهایی وضعیت Schema را اثبات نمی‌کند؛ به همین دلیل catalog و data postconditionهای App نیز جداگانه با SELECT بررسی شدند.
+
+#### 16.94.3 — شواهد فیزیکی App Preview روی وضعیت فعلی
+**Migrationهای 1 تا 3 — postconditionها در snapshot فعلی حاضرند، اما provenance/ledger همچنان حل‌نشده است:**
+- Migration 1: ستون‌های `SellIn7DaysApplication.attributeValues JSONB NULL` و `listingId TEXT NULL`، index مربوط و FK دقیق `ON UPDATE CASCADE ON DELETE SET NULL` موجودند.
+- Migration 2: ستون `SubscriptionPlan.monthlyOrdinaryListings INTEGER NOT NULL DEFAULT 0`، ستون‌های `Listing.featuredUntil TIMESTAMP(3) NULL` و `featuredSource TEXT NOT NULL DEFAULT 'NONE'`، جدول `ListingQuotaUsage` و هر دو index آن موجودند.
+- مقادیر فعلی پلن‌ها دقیقاً BASIC=(2 ordinary, 0 featured)، PRO=(2,4) و PREMIUM=(4,8) هستند.
+- Migration 3: شمارش `ListingQuotaUsage` برابر 9 ردیف (5 ORDINARY و 4 FEATURED) است؛ صفر ردیف بدون listingId، صفر listingId تکراری، صفر آگهی عادی ماه جاریِ فاقد usage، 8 آگهی featured با source=ADMIN و صفر featured با source=NONE مشاهده شد.
+- جدول `SellIn7DaysApplication` یک ردیف دارد؛ هیچ نتیجه‌ای دربارهٔ منشأ تاریخی DML یا اینکه دقیقاً همان migration از مسیر رسمی اجرا شده باشد، از این شواهد به‌تنهایی گرفته نمی‌شود.
+
+**Migrationهای 4 تا 6 — Schema drift واقعی همچنان حاضر است:**
+- Migration 4: ستون `SellIn7DaysApplication.mediaAssetIds`، جدول `SellIn7DaysUploadGrant`، سه index آن و FK آن وجود ندارند.
+- Migration 5: جدول `HomepageLayoutSettings` و singleton آن وجود ندارند؛ SQL این Migration یک INSERT اولیه برای `id='main'` با paddingهای صفر دارد.
+- Migration 6: پنج ستون جدید Auction، index مربوط، جدول `AuctionInvite`، سه index و سه FK آن وجود ندارند.
+- دادهٔ فعلی برای ارزیابی دامنهٔ اثر: `Auction=0`، `User=4`، `Company=0` و `SellIn7DaysApplication=1`. شناسه‌های PK در جدول‌های Auction، User، Company و SellIn7DaysApplication از نوع TEXT هستند. این اعداد فقط snapshot فعلی‌اند و جایگزین بررسی مصرف‌کنندگان، قیود و رفتار runtime نمی‌شوند.
+- نام هیچ‌یک از سه جدول هدف غایب در catalog موجود نبود؛ FK فعلی Migration 1 به‌صورت دقیق با رفتار SET NULL/CASCADE تأیید شد.
+
+#### 16.94.4 — تصمیم اجرایی بعدی
+1. CI و OpenNext روی exact head جاری PASS هستند؛ اجرای دوبارهٔ همان CI بدون تغییر کد لازم نیست.
+2. Canonical Preview workflow را هنوز dispatch نکنید: شواهد read-only جاری نشان می‌دهد App schema parity هنوز به PASS نرسیده و workflow طبق طراحی fail-closed خواهد ماند؛ dispatch مجدد بدون رفع drift فقط همان Gate را دوباره متوقف می‌کند.
+3. برای Migrationهای 1 تا 3، بررسی catalog/provenance و postconditionها تکمیل‌تر شده، اما Ledger entry مفقود است. هر تصمیم `migrate resolve --applied` یک write مستقل است و همچنان به Backup Gate تازه، بازبینی نهایی و مجوز صریح جداگانه نیاز دارد.
+4. برای Migrationهای 4 تا 6، باید طرح اجرای دقیق و ترتیب migration با بررسی مصرف‌کنندگان runtime، defaults، uniqueness، FKها و اثرات lock آماده شود؛ اجرای واقعی فقط پس از Backup Gate و مجوز صریح جداگانه مجاز است.
+5. پس از تصمیم مجاز دربارهٔ هر شش Migration، paired read-only diagnostics باید روی exact SHA همان اقدام اجرا شود؛ فقط پس از PASS شدن App و Store parity، Canonical Preview workflow، Worker deploy، health/E2E و سپس مقایسهٔ latency مجاز است.
+6. هیچ Production deployment، Main change، PR merge، Secret/B2 write، Backup/Restore تکراری یا Branch جدید در این checkpoint مجاز یا انجام نشده است.
+
+**مرز عملیات بخش 16.94:** OPS-001 و Migration SQLهای شش‌گانه و reconciliation SQL روی exact Integration head خوانده شدند؛ GitHub Workflowها و PR/refs فقط‌خواندنی بررسی شدند؛ App و Store migration ledger و catalog/data postconditionهای App فقط با SELECT خوانده شدند. هیچ DDL، DML، `migrate resolve`، Migration، Seed، Backup/Restore، Worker deployment، Secret change، B2 write، Production operation، Main ref change، PR merge یا Branch creation انجام نشد.
+
+
+### 16.95 — تأیید پایان Workflowهای پس از ثبت بخش 16.94 و Gate اجرایی بعدی — 2026-12-26 (version 3.82)
+
+#### 16.95.1 — Workflowهای commit مستندسازی
+- commit هدف: `4b77b089daf041a15ea43f997ede36f1681936b0` روی شاخهٔ canonical Integration.
+- CI مربوط به push، Run #51999874843، با conclusion=SUCCESS پایان یافت.
+- CI مربوط به pull_request، Run #51999881127، با conclusion=SUCCESS پایان یافت.
+- OpenNext runtime integration proof مربوط به push، Run #51999874997، با conclusion=SUCCESS پایان یافت.
+- در هر دو CI، Jobهای `verify`، `phase-tests`، `audit-transaction`، `tls-proof`، `docker-build-proof` و `Workerd runtime smoke (no database)` موفق شدند؛ Cloudflare compatibility گزارش report-only موفق داشت.
+- Jobهای `Preview read-only paired migration diagnostics` و `Legacy archive inventory (read-only)` در هر دو CI با وضعیت SKIPPED خاتمه یافتند؛ این وضعیت را نباید PASS یا اجرای diagnostics تلقی کرد.
+- در OpenNext proof، Job `OpenNext real-route smoke (no DB credentials)` موفق شد.
+- برای commit فوق هیچ Run از نوع `workflow_dispatch` یافت نشد؛ بنابراین Canonical Preview deploy، paired live Preview diagnostics، Worker deploy، health checks و authenticated listing-wizard acceptance روی این commit اجرا نشده‌اند.
+
+#### 16.95.2 — وضعیت و مرز اقدام
+- این نتایج تأیید می‌کنند CI و OpenNext روی commit مستندسازی موفق‌اند؛ اما هیچ تغییری در نتیجهٔ Schema drift ثبت‌شده در §16.94 ایجاد نمی‌کنند.
+- وضعیت App Preview همچنان شامل postconditionهای موجود ولی ledger نامعلوم برای Migrationهای 1 تا 3 و Schema drift واقعی برای Migrationهای 4 تا 6 است؛ Store parity در Runهای اخیر دوباره اجرا نشده، چون Jobهای paired diagnostics SKIPPED بوده‌اند.
+- بنابراین گام بعدی فنی، اجرای Migration یا dispatch کورکورانهٔ Canonical Preview نیست؛ بلکه تکمیل پروندهٔ اجرایی هر Migration، آماده‌سازی Backup Gate مختص تغییر دیتابیس و اخذ مجوز مستقل برای هر write است.
+- برای Migrationهای 1 تا 3، پیش از هر `migrate resolve --applied` باید provenance و تمام postconditionهای SQL به‌صورت مستقل و بدون ابهام تأیید شوند. برای Migrationهای 4 تا 6 باید مصرف‌کنندگان runtime، defaults، constraints، FK targets و lock/impact بررسی شوند.
+- پس از مجوز و اجرای مجاز هر مرحله، paired App/Store diagnostics باید روی exact SHA همان مرحله PASS شود؛ تنها بعد از آن Canonical Preview deploy و آزمون‌های end-to-end و latency قابل انجام‌اند.
+- هیچ Migration، `migrate resolve`، DDL/DML، Seed، Backup/Restore، Worker deployment، Secret/B2 write، Production operation، Main change، PR merge یا Branch creation در این checkpoint انجام نشد.
+
+**مرز عملیات بخش 16.95:** OPS-001 کامل خوانده شد؛ سه Workflow Run و Jobهایشان فقط‌خواندنی بررسی شدند؛ فقط همین سند روی Integration به‌روزرسانی شد. هیچ دیتابیس یا محیط اجرایی تغییر نکرد.
+
+
+### 16.96 — تکمیل بررسی forensic شش Migration در App Preview و آماده‌سازی Backup Gate — 2026-12-26 (version 3.83)
+
+#### 16.96.1 — مرجع کد و صحت فایل‌های Migration
+- شاخهٔ canonical Integration در شروع این checkpoint روی SHA 3e1ad246542529f05de8795383b81c8362b7cb26 بود.
+- هر شش فایل migration.sql و .github/scripts/preview-schema-reconciliation.sql از همین ref خوانده شدند؛ فایل‌ها در این بررسی تغییر نکردند.
+- Blob SHA فایل‌های Migration به‌ترتیب:
+  1. 20261207130000_sell7_dynamic_attributes_listing_link: 2ddfe95e3d67a488e1ae827250ec02e814b97f33
+  2. 20261208190000_monthly_listing_quotas_and_featured_expiry: 4446c060e69a868b27e421217397eda8fe883f8b
+  3. 20261210120000_add_listing_quota_runtime_schema: 14134d1aaca9446b676b1016e56caf592123700d
+  4. 20261210193000_sell7_b2_upload_grants: c5f1202c15f14be90bad0b5b2308797dc847c125
+  5. 20261212120000_add_homepage_layout_settings: 5a86f3cc45faf5b6a5906e1e93fd48a405cfaed9
+  6. 20261212130000_add_private_auction_invitations: 46af319e52ff89bcda9b13cd1922adff9e02a0e2
+- Blob SHA اسکریپت diagnostics: 3bca73f87dbdfd93d376f834fa001ad609b3ad5b. Blob SHA prisma/schema.prisma: 6208b1f08c2e985ff3df81f9b99a8b46aab6a9f3.
+
+#### 16.96.2 — Ledger و منشأ تاریخی Migrationهای 1 تا 3
+- App Preview ledger دوباره مستقیماً با SELECT خوانده شد: 16 Migration موفق، صفر unfinished و صفر rolled-back. هر شش Migration موضوع این reconciliation در Ledger فاقد entry هستند.
+- Store Preview ledger: سه Migration موفق، صفر unfinished و صفر rolled-back.
+- Git history زمان ورود فایل‌های 1 تا 3 را نشان می‌دهد: Migration 1 در commit bdfce52f711b07d29997ba37d4b55469c024f901، Migration 2 در 96e43a524fb0147de578fc4118d8444792f93871 و Migration 3 در 3a71e952ccf4e52bbd7c1083b7a9f886b540f888.
+- Migrationهای 4 و 6 در commit 5c9610b46a6cd6983682d1e6ad5d6d6d9dd22062 و Migration 5 در e8667094ba92b57750bdb681a19cf7e787c49948 ثبت شده‌اند.
+- دو Migration جدیدتر 15 دسامبر در App ledger با موفقیت ثبت شده‌اند: 20261215120000_marketplace_manual_and_configurable_zarinpal و 20261215150000_listing_campaign_and_terms_consent. در Git tree commitهای افزودن این دو فایل جدیدتر، مسیرهای هر شش Migration قدیمی نیز موجود بوده‌اند.
+- این توالی Git/ledger منشأ اجرای واقعی شش Migration قدیمی روی همین App Preview DB را اثبات نمی‌کند؛ اجرای یکپارچهٔ migrate deploy روی tree حاوی همهٔ این فایل‌ها نیز با وضعیت فعلی Ledger قابل استنتاج نیست. علت دقیق اختلاف—اجرای SQL از مسیر دیگر، اجرای روی tree/هدف متفاوت یا تغییر تاریخی Ledger—از شواهد موجود قابل تعیین نیست.
+- Disposition: provenance هر سه Migration اول همچنان UNKNOWN است. وجود postcondition فیزیکی به‌تنهایی مجوز migrate resolve --applied نیست. تا ارائهٔ شاهد مستقل provenance و تأیید کامل postconditionها، هیچ Ledger write انجام نشود.
+
+#### 16.96.3 — تطبیق دقیق postconditionهای Migrationهای 1 تا 3
+1. Migration 1 — ساختار حاضر / Ledger مفقود / provenance نامعلوم
+   - SellIn7DaysApplication.attributeValues JSONB NULL و listingId TEXT NULL حاضرند؛ index با تعریف مورد انتظار موجود است.
+   - FK دقیق موجود: ON UPDATE CASCADE ON DELETE SET NULL.
+   - یک SellIn7DaysApplication در DB وجود دارد؛ در snapshot فعلی هیچ‌یک از دو فیلد مقدار غیر NULL ندارد و orphan listing link مشاهده نشد.
+   - این شواهد physical parity را تأیید می‌کنند، نه اینکه همین Migration از مسیر رسمی اجرا شده باشد.
+
+2. Migration 2 — ساختار و مقادیر پلن حاضر / Ledger مفقود / provenance نامعلوم
+   - ستون SubscriptionPlan.monthlyOrdinaryListings INTEGER NOT NULL DEFAULT 0، ستون‌های Listing.featuredUntil TIMESTAMP(3) NULL و featuredSource TEXT NOT NULL DEFAULT 'NONE'، جدول ListingQuotaUsage، PK و هر دو index حاضرند.
+   - نبود FK از ListingQuotaUsage.listingId عمدی و مطابق Prisma schema است؛ حذف آگهی نباید سهمیه را refund کند.
+   - مقادیر پلن‌ها دقیقاً BASIC=(2 ordinary,0 featured)، PRO=(2,4)، PREMIUM=(4,8) هستند.
+   - SQL این Migration دو UPDATE داده‌ای روی SubscriptionPlan دارد؛ مقادیر فعلی مطابق postcondition هستند، ولی منشأ تاریخی UPDATEها از وضعیت فعلی قابل اثبات نیست.
+
+3. Migration 3 — postconditionهای ساختار/backfill عمدتاً سازگار / Ledger مفقود / provenance نامعلوم
+   - ListingQuotaUsage دارای 9 ردیف (5 ORDINARY و 4 FEATURED)، صفر listingId تهی و صفر listingId تکراری است.
+   - هر 5 ردیف ORDINARY دارای sellerId و periodStart سازگار با seller و ماه UTC تاریخ ایجاد Listing متناظر هستند. یک ردیف به Listingای متصل است که اکنون featured=true و featuredSource=ADMIN دارد؛ زمان ثبت usage حدود 25ms پس از ایجاد Listing است. این وضعیت می‌تواند ناشی از تغییر وضعیت بعد از ایجاد آگهی باشد و به‌تنهایی خطای backfill را اثبات نمی‌کند.
+   - شمارش سادهٔ فعلی 4 آگهی عادی ماه جاری در برابر 5 ردیف ORDINARY می‌دهد؛ اختلاف یک‌ردیفی به همان Listing فعلیِ featured متصل است. این اختلاف باید در تحلیل رفتار quota و lifecycle حفظ شود و نباید به‌عنوان رکورد اضافی حذف شود.
+   - 8 Listing ویژه با source=ADMIN و صفر Listing ویژه با source=NONE مشاهده شد. 4 ردیف FEATURED نیز به Listingهای فعلی featured متصل‌اند.
+   - شواهد با وضعیت داده سازگارند، اما اجرای تاریخی دقیق DML این Migration و provenance آن را ثابت نمی‌کنند.
+
+#### 16.96.4 — Migrationهای 4 تا 6: اثر، مصرف‌کنندگان و پیش‌شرط‌ها
+4. Migration 4 — sell7_b2_upload_grants / REAL_PENDING_SCHEMA_DRIFT
+   - ستون SellIn7DaysApplication.mediaAssetIds و جدول SellIn7DaysUploadGrant همراه سه index و FK آن غایب‌اند.
+   - مصرف‌کنندگان مستقیم بررسی شدند: upload-intent رکورد grant ایجاد می‌کند؛ uploads با tokenHash جست‌وجو و uploadCount را به‌صورت شرطی افزایش/کاهش می‌دهد؛ مسیر admin media، mediaAssetIds و رابطهٔ uploadGrant را می‌خواند.
+   - یک application موجود است؛ Migration ستون nullable اضافه می‌کند و backfill ندارد، پس رکورد موجود بدون mediaAssetIds باقی می‌ماند.
+   - جدول جدید خالی ایجاد خواهد شد؛ tokenHash unique، applicationId nullable و unique، index روی (expiresAt, consumedAt) و FK با ON DELETE SET NULL ON UPDATE CASCADE لازم‌اند. updatedAt در SQL default ندارد و Prisma هنگام ایجاد grant مقدار آن را مدیریت می‌کند.
+   - اجرای این Migration برای فعال‌شدن مسیر grant/upload لازم است؛ بدون آن مسیرهای مذکور می‌توانند با 503 مواجه شوند.
+
+5. Migration 5 — add_homepage_layout_settings / REAL_PENDING_SCHEMA_DRIFT
+   - جدول HomepageLayoutSettings وجود ندارد.
+   - API مدیریت spacing در GET نبود رکورد را با شش مقدار NULL بازمی‌گرداند؛ PUT از upsert روی id=main استفاده می‌کند.
+   - SQL جدول singleton با CHECK برابر id=main می‌سازد و یک INSERT اولیه با شش padding برابر صفر انجام می‌دهد؛ ON CONFLICT DO NOTHING فقط تکرار همان singleton را بی‌اثر می‌کند.
+   - این Migration یک data write مشخص دارد. پیش از اجرا، مقدار اولیهٔ صفر باید در پذیرش بصری Preview کنترل شود؛ هیچ رکورد تنظیمات قبلی برای حفظ/انتقال در DB فعلی وجود ندارد.
+
+6. Migration 6 — add_private_auction_invitations / REAL_PENDING_SCHEMA_DRIFT
+   - پنج ستون Auction (visibility, sealedBids, sellerDecision, sellerDecisionAt, sellerDecisionById)، index مربوط و جدول AuctionInvite با سه index و سه FK غایب‌اند.
+   - مصرف‌کنندگان runtime بررسی شدند: ایجاد/ویرایش Auction، کنترل bid خصوصی/sealed، انتخاب و ارسال invitation، و تصمیم نهایی فروشنده از این ستون‌ها/جدول استفاده می‌کنند.
+   - Auction فعلی صفر ردیف دارد؛ User چهار و Company صفر ردیف دارند. PK هر سه جدول Auction/User/Company از نوع TEXT و دارای PK است؛ SellIn7DaysApplication نیز TEXT PK دارد.
+   - defaultهای ستون‌های non-null به‌ترتیب PUBLIC، false و PENDING هستند؛ چون Auction فعلی خالی است، backfill ردیف موجود در snapshot فعلی نداریم.
+   - FKهای AuctionInvite به Auction و User با CASCADE و به Company با SET NULL تعریف شده‌اند. invitedById و sellerDecisionById در Prisma schema relation/FK ندارند و Migration نیز برایشان FK نمی‌سازد.
+   - پیش از اجرا، catalog target keys و قفل‌های فعال دوباره بررسی شوند؛ CREATE INDEX و ALTER TABLE نیازمند lock هستند، هرچند اندازهٔ فعلی Auction حدود 24KB است.
+
+#### 16.96.5 — Backup Gate اختصاصی این Migration batch
+- فهرست automated backupهای Prisma برای App Preview در زمان بررسی خالی بود.
+- PITR برای App Preview در دسترس بود: windowHours=12، retentionDays=0، بازهٔ گزارش‌شده 2026-12-26T08:09:53.249Z تا 2026-12-26T19:59:53.249Z.
+- Backup/Restore عمومی قبلی تکرار نشد. هیچ backup، restore یا recovery database جدیدی در این checkpoint ساخته نشد.
+- Gate لازم پیش از نخستین write دیتابیس: زمان newest PITR و قابلیت restore دقیقاً قبل از عملیات دوباره خوانده شود؛ سپس یا recovery copy اختصاصی از همان App Preview DB در مقصد ایزوله ساخته و قابل‌خواندن بودن آن تأیید شود، یا backup قبلی فقط در صورتی پذیرفته شود که تعلق آن به همین DB و تازگی آن نسبت به دادهٔ فعلی اثبات شده باشد. این recovery copy یک عملیات مستقل و نیازمند مجوز صریح است.
+- پیش از DDL، snapshot خواندنی از Ledger، ستون‌ها، indexها، constraintها، row countها و داده‌های حساس به backfill ثبت شود. پس از هر Migration، diagnostics و row-count/postcondition مقایسه شوند.
+- به‌دلیل نبود automated backup در فهرست فعلی، صرفاً به PITR window یا backup آفلاین قدیمی بدون تطبیق timestamp/DB identity تکیه نشود.
+
+#### 16.96.6 — ترتیب اجرایی و توقف ایمن
+1. Migrationهای 1 تا 3: هیچ migrate resolve انجام نشود تا provenance و postconditionهای دقیق با شاهد مستقل حل شوند؛ SQL خام آن‌ها نیز دوباره اجرا نشود.
+2. Migrationهای 4 تا 6: پس از Backup Gate و مجوز مستقل، به‌ترتیب timestamp و با کنترل locks/constraints اجرا شوند.
+3. پس از هر write، paired App/Store schema diagnostics روی exact SHA همان مرحله اجرا شود؛ SKIPPED معادل PASS نیست.
+4. فقط پس از PASS شدن paired diagnostics، Canonical Preview workflow و deploy محافظت‌شده مجاز است؛ سپس health/E2E پنل، upload و Sell7، homepage spacing، auction invitation و listing wizard و در پایان latency مقایسه‌ای اجرا شوند.
+5. PR #777 همچنان protected acceptance vehicle است و بدون مجوز جداگانه merge نمی‌شود. Main، Production، secrets و B2 در دامنهٔ این کار نیستند.
+
+مرز عملیات بخش 16.96: OPS-001، شش فایل Migration، reconciliation SQL، Prisma schema و مصرف‌کنندگان runtime روی Integration فقط‌خواندنی بررسی شدند؛ App و Store ledger، catalog، constraints، row counts و postconditionها فقط با SELECT خوانده شدند؛ وضعیت PITR و automated backups فقط خوانده شد. فقط OPS-001 در شاخهٔ موجود Integration به‌روزرسانی شد. هیچ migrate resolve، DDL/DML، Migration، Seed، Backup/Restore، recovery database، Worker deployment، Secret/B2 write، Production operation، Main change، PR merge یا Branch creation انجام نشد.
+
+
+## 16.97 — تکمیل Recovery Copy مستقل و اعتبارسنجی paired App Preview — 2026-12-27
+
+### 16.97.1 — مشخصات Recovery Copy و PITR
+
+- منبع: App Preview، database ID `db_ew8d6duermpt125paxaqorr9` در پروژهٔ `heavix-app-preview` (`proj_ixevv7dtzykr8qbj3xdxpcbq`).
+- نقطهٔ بازیابی انتخاب‌شده از PITR: `2026-12-26T20:10:49.896Z`.
+- Recovery Copy مستقل: `heavix-app-preview-recovery-20261226-2010z`، database ID `db_su9s4t203ehxbfexq1ykurnh`، همان پروژه و منطقهٔ Europe (Frankfurt / eu-central-1).
+- زمان ایجاد گزارش‌شده: `2026-12-26T20:20:30.690Z`.
+- وضعیت ابتدا در حال بازیابی بود و در بررسی بعدی به `ready` رسید. فقط پس از مشاهدهٔ READY، اتصال و بررسی SQL فقط‌خواندنی انجام شد.
+- این Recovery Copy از PITR ساخته شده و backup عمومی یا automated backup جدیدی نیست؛ وضعیت خالی فهرست automated backupها و `retentionDays=0` که در بخش 16.96 ثبت شده بود، به‌عنوان واقعیت تاریخی حفظ می‌شود.
+
+### 16.97.2 — نتیجهٔ مقایسهٔ فقط‌خواندنی منبع و Recovery Copy
+
+در هر دو دیتابیس، در queryهای مقایسه‌ای یکسان و فقط‌خواندنی، موارد زیر یکسان به‌دست آمد:
+
+- `_prisma_migrations`: تعداد 16 ردیف؛ هر 16 دارای `finished_at`، بدون rollback و بدون migration نیمه‌تمام.
+- شش Migration مورد بررسی بخش 16.96 همچنان در Ledger غایب‌اند.
+- `ListingQuotaUsage`: تعداد 9 ردیف؛ 5 مورد `ORDINARY` و 4 مورد `FEATURED`.
+- `SellIn7DaysApplication`: یک ردیف؛ `Auction`: صفر؛ `User`: چهار؛ `Company`: صفر؛ `Listing`: هجده.
+- مقادیر `monthlyOrdinaryListings`: BASIC=2، PRO=2 و PREMIUM=4.
+- فهرست indexهای موجود و ساختار فیزیکی مورد بررسی نیز در دو طرف همسان بود.
+
+### 16.97.3 — تأیید postconditionهای موجود و مرز Migrationهای 4 تا 6
+
+- آثار فیزیکی Migrationهای 1 تا 3 در Recovery Copy حاضرند: ستون‌های `attributeValues` و `listingId`، ایندکس و FK مربوط با `ON UPDATE CASCADE ON DELETE SET NULL`؛ ستون `monthlyOrdinaryListings`، `featuredUntil` و `featuredSource`؛ جدول و ایندکس‌های `ListingQuotaUsage` و مقادیر فعلی طرح‌های اشتراک.
+- این تطبیق فقط وجود postconditionهای فعلی را ثابت می‌کند؛ provenance تاریخی اجرای Migrationهای 1 تا 3، اجرای UPDATEهای تاریخی یا زمان ایجاد داده‌ها را ثابت نمی‌کند. بنابراین ابهام provenance باز است و هیچ `migrate resolve --applied` یا اجرای مجدد SQL برای Migrationهای 1 تا 3 مجاز/انجام‌شده تلقی نمی‌شود.
+- Migration 4 هنوز اجرا نشده است: `mediaAssetIds` و جدول `SellIn7DaysUploadGrant` در هر دو طرف غایب‌اند.
+- Migration 5 هنوز اجرا نشده است: جدول `HomepageLayoutSettings` در هر دو طرف غایب است.
+- Migration 6 هنوز اجرا نشده است: پنج ستون جدید Auction و جدول `AuctionInvite` در هر دو طرف غایب‌اند.
+
+### 16.97.4 — تصمیم Gate و اقدامات بعدی
+
+- **Recovery Copy sub-gate: PASS**؛ Recovery Copy مستقل به READY رسید و queryهای ساختار، Ledger، شمارش‌ها و داده‌های حساس به reconciliation با App Preview منبع همسان بودند.
+- **Migration write gate: NOT GRANTED**؛ این PASS مجوز اجرای Migration، تغییر Ledger، DDL/DML، Seed یا deploy نیست. پیش از هر write واقعی باید PITR point و قابلیت بازیابی در همان زمان دوباره بررسی، lock/constraintها کنترل و snapshot نهایی همان لحظه ثبت شود.
+- گام بعدی فقط ادامهٔ بررسی forensic منشأ Migrationهای 1 تا 3 و آماده‌سازی اجرای کنترل‌شدهٔ Migrationهای 4 تا 6 است؛ اجرای Migrationهای 4 تا 6 نیازمند مجوز صریح جداگانه است.
+- Recovery Copy و منبع با SELECT بررسی شدند؛ هیچ داده‌ای در هیچ‌یک تغییر نکرد. هیچ Migration، `migrate resolve`، DDL، DML، Seed، Worker deploy، Secret/B2 write، Production operation، Main change، PR merge یا Branch creation انجام نشد.
+
+مرز ثبت بخش 16.97: یک Recovery Copy مستقل از PITR ساخته شد؛ وضعیت آن تا READY پیگیری شد؛ فقط SELECT روی Recovery Copy و App Preview منبع اجرا شد؛ فقط OPS-001 در شاخهٔ canonical Integration به‌روزرسانی می‌شود. هیچ تغییر دیتابیس یا انتشار برنامه انجام نشد.
+
+
+## 16.98 — تکمیل forensic تاریخچهٔ Migrationها و ممیزی Migration Gate v2 — 2026-12-27
+
+### 16.98.1 — بررسی اجرای Preview در زمان معرفی شش Migration
+
+- GitHub Actions Run `47830020355` در 2026-12-07 روی commit `bdfce52f711b07d29997ba37d4b55469c024f901`، یعنی commit معرفی Migration اول، با موفقیت Worker Preview را build/deploy کرد. جمع‌بندی همان اجرا صریحاً ثبت کرده است: `Database migrations/seeds: not invoked`. این اجرا شاهد اجرای Migration اول روی دیتابیس نیست.
+- GitHub Actions Run `48156534991` در 2026-12-08 روی commit `96e43a524fb0147de578fc4118d8444792f93871` در بررسی مسیر جزئیات آگهی شکست خورد. فهرست مراحل آن شامل اجرای Migration نیست و مرحلهٔ B2 diagnostic نیز skipped شد؛ بنابراین شاهد اجرای Migration دوم نیست.
+- برای بازهٔ 2026-12-07 تا 2026-12-12، پرس‌وجوی GitHub Actions هیچ run با event برابر `workflow_dispatch` برنگرداند. این فقط وضعیت تاریخچهٔ Actions را توصیف می‌کند و اجرای دستی خارج از GitHub Actions یا SQL مستقیم را رد نمی‌کند.
+- نتیجهٔ محدود و معتبر: دو اجرای Preview بررسی‌شده، علت وجود postconditionهای Migrationهای 1 تا 3 را توضیح نمی‌دهند. منشأ واقعی ایجاد این ساختارها همچنان نامعلوم است؛ هیچ فرضی دربارهٔ اجرای دستی، `db push` یا SQL مستقیم به‌عنوان واقعیت ثبت نمی‌شود.
+
+### 16.98.2 — Run #5 تشخیصی 2026-12-19 و علت شکست آن
+
+- GitHub Actions Run `50532981777` روی commit `8ca3f207f4635b3ca78ded9b1c2cb89080c36d3d`، workflow برابر `.github/workflows/heavix-preview-readonly-reconciliation.yml`، در مرحلهٔ «Compare both Preview schemas with Prisma models» شکست خورد.
+- کنترل هویت دقیق App و Store Preview و TLS موفق بود؛ بررسی Ledger فقط‌خواندنی 16 Migration موفق در App و 3 Migration موفق در Store را نشان داد. هر شش Migration مورد بررسی در Ledger ثبت نشده بودند.
+- خروجی schema reconciliation نشان داد postconditionهای فیزیکی Migrationهای 1 تا 3 موجودند و اشیای Migrationهای 4 تا 6 غایب‌اند. خروجی Prisma diff در App سه جدول `AuctionInvite`، `HomepageLayoutSettings` و `SellIn7DaysUploadGrant)، پنج ستون جدید Auction، ستون `mediaAssetIds)، indexها و FKهای مربوط را به‌عنوان تفاوت نشان داد. Store diff برابر «No difference detected» بود.
+- همان diff یک اختلاف مستقل دیگر نیز نشان داد: default دیتابیس برای `BuyRequestAttributeValue.updatedAt` برابر `CURRENT_TIMESTAMP` بود، در حالی که Prisma schema آن زمان default نداشت.
+- این workflow فقط‌خواندنی بود و در لاگ صریحاً اعلام کرد: `Read-only Preview reconciliation found drift. No database changes were made.` بنابراین Run #5 هیچ Migration یا اصلاح دیتابیسی انجام نداده است.
+
+### 16.98.3 — رفع اختلاف تاریخی BuyRequestAttributeValue.updatedAt
+
+- Commit `3703d9aabdf6c6623a84b5fe166f1cb17221e4f8` در 2026-12-22، مدل `BuyRequestAttributeValue.updatedAt` را از `DateTime @updatedAt` به `DateTime @default(now()) @updatedAt` تغییر داد تا با Migration موجود همسو شود.
+- در بررسی فقط‌خواندنی 2026-12-27، هم App Preview منبع و هم Recovery Copy مقدار دیتابیسی `CURRENT_TIMESTAMP` را برای همین ستون گزارش کردند؛ بنابراین آن اختلاف تاریخیِ مشخص در کد فعلی اصلاح شده است.
+- هنوز `prisma migrate diff` کامل روی exact SHA فعلی اجرا نشده است؛ پس این اصلاح را نباید معادل PASS کامل Schema parity دانست. تفاوت‌های مربوط به Migrationهای 4 تا 6 همچنان عمداً باقی‌اند.
+
+### 16.98.4 — ممیزی کد Migration Gate v2
+
+- Workflow موجود: `.github/workflows/app-preview-migration-gate-v2.yml`؛ validator: `scripts/ops/validate-app-preview-migration-gate.mjs`؛ runner: `scripts/ops/run-app-preview-migration-gate.sh`.
+- Validator، شاخهٔ canonical Integration، برابری source SHA با GitHub SHA، فهرست دقیق 22 پوشهٔ Migration و SHA-256 دقیق SQL انتخاب‌شده را کنترل می‌کند.
+- Migrationهای 1 تا 3 فقط با عملیات `RECONCILE_ALREADY_PRESENT` پذیرفته می‌شوند و runner پیش از عملیات، postcondition فیزیکی اختصاصی را بررسی می‌کند؛ سپس عملیات آن‌ها `prisma migrate resolve --applied` است، نه اجرای SQL تاریخی.
+- Migrationهای 4 تا 6 فقط با عملیات `APPLY_ONE_PENDING` پذیرفته می‌شوند؛ runner ابتدا نبودن اشیای هدف را کنترل می‌کند و سپس فقط همان Migration انتخاب‌شده را از طریق `prisma migrate deploy` اجرا می‌کند. پوشه‌های پنج Migration دیگر برای محدود کردن discovery موقتاً quarantine می‌شوند.
+- پیش از مرحلهٔ اجرا، workflow v2 یک backup رمزگذاری‌شدهٔ App Preview از همان exact SHA می‌خواهد: run موفق و مشخص، read-back شیء B2 و checksum، provenance امضاشده، manifest مقید به database identity و migration operation، و attestation بازیابی آفلاین روی PostgreSQL موقت. backup باید حداکثر شش ساعت عمر داشته باشد. اجرای عملیات در Environment محافظت‌شدهٔ `heavix-preview-deploy` قرار دارد.
+- PITR Recovery Copy ثبت‌شده در بخش 16.97 به‌تنهایی جایگزین این مدرک B2 و attestation مورد انتظار workflow v2 نیست. backupهای موفق قدیمی نیز به‌دلیل عدم تطبیق exact SHA و/یا عمر بیش از شش ساعت قابل استفاده برای این Gate نیستند.
+- در فهرست 818 اجرای GitHub Actions از 2026-12-21 تا 2026-12-27، هیچ اجرای workflow با نام Migration Gate v2 پیدا نشد. بنابراین این Gate هنوز در Actions اجرا و اثبات نشده است.
+
+### 16.98.5 — تصمیم اجرایی و توقف ایمن
+
+- منشأ تاریخی Migrationهای 1 تا 3 همچنان **UNKNOWN** است. postconditionهای موجود برای تصمیم فنی مهم‌اند، اما به‌تنهایی ثابت نمی‌کنند SQL همان Migrationها چه زمانی یا با چه ابزار/فرآیندی اجرا شده است. `migrate resolve --applied` همچنان نیازمند تصمیم و مجوز صریح جداگانه است.
+- برای Migrationهای 4 تا 6، Gate v2 از نظر کد مسیر اجرای تک‌Migration با precondition/backup/restore evidence را تعریف کرده است؛ اما نه backup B2 تازه و مقید به exact SHA نهایی این سند ایجاد شده و نه خود Gate v2 اجرا شده است.
+- این به‌روزرسانی فقط forensic تاریخچه، workflowها، commitها و لاگ‌ها را ثبت می‌کند. هیچ backup یا B2 write، Migration، `migrate resolve`، DDL/DML، Seed، Worker deploy، Secret change، Production operation، Main change، PR merge یا Branch creation انجام نشده است.
+- گام بعدی مجاز بدون تغییر دیتابیس: تکمیل تطبیق exact-SHA و آماده‌سازی مدرک backup موردنیاز Gate. ایجاد backup B2 و اجرای هر عملیات Migration، مجوزهای جداگانه می‌خواهند.
+
+مرز ثبت بخش 16.98: GitHub Actions logs و commit history فقط‌خواندنی بررسی شدند؛ App Preview و Recovery Copy فقط با SELECT بررسی شدند؛ کد Gate v2 فقط خوانده شد؛ هیچ دیتابیس یا منبع ذخیره‌سازی تغییر نکرد.
+
+
+## 16.99 — بازسازی مسیر محتمل schema push و Seed سهمیه در App Preview — 2026-12-27
+
+### 16.99.1 — تطبیق دقیق Preview schema با وضعیت فیزیکی دیتابیس
+
+- در commit `17c51b3a8c415c0767b58921b95ee49ebed4281b` (2026-12-10 09:44:34Z)، فایل `prisma/preview-schema.prisma` شامل این ساختارها بود: `SellIn7DaysApplication.attributeValues`، `listingId)، `SubscriptionPlan.monthlyOrdinaryListings`، `Listing.featuredUntil)، `featuredSource` و جدول `ListingQuotaUsage`.
+- همان فایل در آن commit هنوز `mediaAssetIds)، `SellIn7DaysUploadGrant)، `HomepageLayoutSettings)، `AuctionInvite) یا ستون‌های Auction مربوط به Migration 6 را نداشت.
+- وضعیت فیزیکی App Preview در بررسی 2026-12-27 دقیقاً همین مرز را نشان می‌دهد: ساختارهای Migrationهای 1 و 2 موجود و ساختارهای Migrationهای 4 تا 6 غایب‌اند. Migration 3 در این بازه ساختار جدیدی فراتر از ساختار Migration 2 اضافه نمی‌کند؛ SQL آن عمدتاً idempotent است و علاوه بر کنترل/تکمیل ستون‌ها و جدول، عملیات داده‌ای backfill دارد.
+- تاریخچهٔ تغییرات `preview-schema.prisma` این تطبیق را تقویت می‌کند: Migration 1 در commit `bdfce52f711b07d29997ba37d4b55469c024f901` (2026-12-07) به Preview schema اضافه شد؛ Migration 2 در `96e43a524fb0147de578fc4118d8444792f93871` (2026-12-08) اضافه شد؛ اشیای Migration 4 و 6 در `5c9610b46a6cd6983682d1e6ad5d6d6d9dd22062` (2026-12-12) و جدول Migration 5 در `e8667094ba92b57750bdb681a19cf7e787c49948` (2026-12-12) به Preview schema افزوده شدند. دیتابیس فعلی اشیای افزوده‌شده در 12 دسامبر را ندارد.
+
+### 16.99.2 — مسیر db:push:preview به‌عنوان توضیح اصلی Ledger gap
+
+- `package.json` در commit `17c51b3...` دارای script زیر بود: `db:push:preview = prisma db push --skip-generate --schema=prisma/preview-schema.prisma`. این script از حداقل commit `1286eb6c1bd954a27b3c1f0847a4fec8cefad692` در 2026-11-15 وجود داشته و در آن commit گزینهٔ `--accept-data-loss` از آن حذف شده بود.
+- `prisma db push` ساختار فیزیکی را با Prisma schema همگام می‌کند، اما رکوردهای اجرای Migration در `_prisma_migrations` ایجاد نمی‌کند. بنابراین این مسیر می‌تواند به‌تنهایی وضعیت «ساختار موجود، Ledger فاقد Migration» را ایجاد کند.
+- تطبیق فعلی دیتابیس با نسخهٔ Preview schema در 2026-12-10، همراه با غیبت اشیای افزوده‌شده در 2026-12-12، با این سناریو سازگار است که `db:push:preview` در بازهٔ 7 تا 10 دسامبر اجرا شده باشد و پس از افزوده‌شدن Migrationهای 4 تا 6 دوباره اجرا نشده باشد.
+- هیچ لاگ مستقیم از اجرای `db:push:preview` در Actions یا خروجی shell در دست نیست. اجرای موفق Preview در 7 دسامبر و اجرای موفق Preview در 10 دسامبر هر دو صریحاً اعلام کرده‌اند Migration/Seed را اجرا نکرده‌اند. بنابراین منشأ out-of-band محتمل است، اما فرمان دقیق، زمان دقیق و اجراکننده **اثبات نشده‌اند**.
+- **نتیجهٔ forensic:** `db:push:preview` محتمل‌ترین توضیح برای ساختارهای فیزیکی Migrationهای 1 و 2 بدون Ledger است؛ این نتیجه فرضیهٔ قوی است، نه سند اجرای قطعی. این script نباید اکنون روی App Preview اجرا شود؛ مسیر مجاز فعلی همان Migration Gate v2 و backup/restore محافظت‌شدهٔ بخش 16.98 است.
+
+### 16.99.3 — شواهد اجرای Seed مستقل SubscriptionPlan
+
+- فایل `prisma/seed-listing-quota-plans.ts` در commit `e3fcd7e5ed6aa5bae9a9dcd37c66071bee40cbf4` (09:42:20Z) اضافه و در `17c51b3a8c415c0767b58921b95ee49ebed4281b` (09:44:34Z) اصلاح شد.
+- این Seed قبل از نوشتن، App Preview را با database OID و system identifier کنترل می‌کند و صریحاً وجود `ListingQuotaUsage` و ستون `SubscriptionPlan.monthlyOrdinaryListings` را شرط می‌گذارد. سپس سه طرح BASIC/PRO/PREMIUM را upsert می‌کند.
+- در `pg_stat_statements` منبع App Preview، آمار reset از `2026-11-06T07:49:47.830Z` بود و `track=top` و `track_utility=on` گزارش شد. یک statement با امضای SQL متناظر با upsert سه‌ردیفی `SubscriptionPlan` ثبت شده است: `calls=1)، `rows=3)، `stats_since=2026-12-10T09:44:45.756Z`. این signature و زمان ثبت آماری با فایل Seed و commit آن تطابق قوی دارد؛ `stats_since` زمان آغاز ثبت آمار آن statement است و نباید بدون لاگ مستقل به‌عنوان timestamp قطعی اجرای فرمان تفسیر شود.
+- در query آماری جداگانه در 2026-12-09، خواندن `SubscriptionPlan` صفر ردیف برگردانده بود؛ پس از statement سه‌ردیفی 2026-12-10، query خواندن planها سه ردیف برگرداند. این شواهد نشان می‌دهد سه طرح در این بازه با یک عملیات Seed/upsert ایجاد یا به‌روزرسانی شده‌اند.
+- GitHub Actions Run `48517695717` روی همان commit در 09:44:37Z آغاز شد و موفق بود؛ summary آن صریحاً می‌گوید `Database migrations/seeds: not invoked`. پس این Seed از آن workflow اجرا نشده است. منبع اجرای دقیق/اجراکننده مشخص نیست و به‌احتمال زیاد یک اجرای out-of-band بوده است.
+- این Seed فقط طرح‌های اشتراک را upsert می‌کند؛ schema نمی‌سازد و اجرای Migration 2 یا DMLهای Migration 3 را ثابت نمی‌کند. در نتیجه مقادیر فعلی BASIC/PRO/PREMIUM دیگر شاهدی برای اجرای UPDATEهای Migration 2 محسوب نمی‌شوند؛ plan rowها در query قبلی خالی بوده و سپس Seed آن‌ها را ساخته/به‌روزرسانی کرده است.
+
+### 16.99.4 — مرز دانسته‌ها دربارهٔ Migration 3
+
+- Migration 3 از نظر ساختار با Migration 2 هم‌پوشانی دارد و به‌صورت `IF NOT EXISTS` نوشته شده است. بخش داده‌ای آن شامل تبدیل Featuredهای legacy به `featuredSource='ADMIN'` و backfill ردیف‌های `ORDINARY` در `ListingQuotaUsage` است.
+- 9 ردیف فعلی `ListingQuotaUsage` و مقادیر فعلی `featuredSource` با postconditionهای مورد انتظار سازگارند؛ اما هیچ شاهد مستقیم و مستقل پیدا نشد که این ردیف‌ها و updateها را به اجرای Migration 3 متصل کند. آن‌ها ممکن است از backfill، runtime یا مسیر داده‌ای دیگری آمده باشند.
+- query-history موجود برای اثبات قطعی اجرای SQL Migration 3 کافی نیست. بنابراین provenance داده‌ای Migration 3 همچنان **UNKNOWN** می‌ماند؛ نه اجرای آن تأیید می‌شود و نه عدم اجرای آن.
+- برای Migrationهای 1 و 2 نیز تطبیق schema و مسیر محتمل db push، منشأ قطعی ایجاد DDL را مشخص نمی‌کند. هیچ `migrate resolve --applied` مجاز یا انجام‌شده نیست.
+
+### 16.99.5 — تصمیم اجرایی
+
+- فرضیهٔ `db:push:preview` در بخش 16.100 رد شده است؛ مسیر دقیق ایجاد ساختارهای فیزیکی بدون Ledger هنوز اثبات نشده است. شواهد اجرای Seed مستقل plan در 10 دسامبر همچنان معتبر و جدا از schema provenance است.
+- این نتیجه مجوز اجرای `db:push:preview`، `migrate resolve)، Migration، DDL/DML یا Seed جدید نیست.
+- Migration 3 به‌علت ابهام در provenance backfill همچنان نیازمند بررسی جداگانه است. Migrationهای 4 تا 6 نیز همچنان pending هستند و اجرای آن‌ها فقط از مسیر Gate v2، پس از backup B2 تازه و attestation بازیابی روی exact SHA نهایی و مجوز صریح جداگانه مجاز خواهد بود.
+- در این بررسی هیچ تغییری در دیتابیس، Ledger، B2، Worker، Secret، Main یا PR ایجاد نشد.
+
+مرز ثبت بخش 16.99: فقط source history، commit diffs، package scripts، Preview schema snapshots، Actions logs و pg_stat_statements به‌صورت read-only بررسی شدند. هیچ دستور db push یا Migration/Seed اجرا نشد.
+
+
+## 16.100 — اصلاح فرضیهٔ schema push و تعیین مرز مسیر PostgreSQL — 2026-12-27
+
+### 16.100.1 — رد فرضیهٔ db:push:preview
+
+- بررسی دقیق datasource فایل `prisma/preview-schema.prisma` نشان داد provider آن `sqlite` است، نه PostgreSQL؛ این فایل از `PREVIEW_DATABASE_URL` استفاده می‌کند.
+- `db:push:preview` در `package.json` برابر `prisma db push --skip-generate --schema=prisma/preview-schema.prisma` است.
+- `.zscripts/database-runtime-build.sh` این فرمان را با `PREVIEW_DATABASE_URL=file:$TARGET_DB_PATH` اجرا می‌کند تا فقط فایل SQLite داخل build artifact را مقداردهی کند. تست `tests/database-runtime-build.sh` نیز تصریح می‌کند که فقط build artifact تغییر کند و source project دست‌نخورده بماند.
+- GitHub CI در مرحلهٔ «Validate and exercise the Preview SQLite schema» مقدار `PREVIEW_DATABASE_URL=file:/tmp/heavix-preview-schema-validation.db` می‌دهد و همان مسیر SQLite را اجرا می‌کند.
+- بنابراین همسانی بخشی از مدل‌های `preview-schema.prisma` در commit 2026-12-10 با وضعیت PostgreSQL App Preview صرفاً تطبیق محتوای مدل‌هاست؛ این تطبیق **هیچ شاهدی** برای اجرای `db:push:preview` روی App Preview PostgreSQL نیست.
+- فرضیهٔ بخش 16.99.2 مبنی بر اینکه `db:push:preview` علت Ledger gap بوده، صریحاً **WITHDRAWN / ردشده** است.
+
+### 16.100.2 — مسیر PostgreSQL محتمل، اما اثبات‌نشده
+
+- `prisma/schema.prisma` در commit 2026-12-10 از provider برابر `postgresql` و `DATABASE_URL` استفاده می‌کرد.
+- script اصلی `db:push` در `package.json` برابر `prisma db push --schema=prisma/schema.prisma` است. این مسیر برخلاف `db:push:preview` از نظر فنی می‌تواند روی PostgreSQL اجرا شود و ساختار فیزیکی بسازد، بدون آنکه رکورد موفق در `_prisma_migrations` درج کند.
+- فایل `.zscripts/dev.sh` در startup محلی، `bun run db:push` را اجرا می‌کند و پیش از آن target identity guard اختصاصی App Preview ندارد. اگر محیط اجرای آن به‌اشتباه یا عمداً `DATABASE_URL` را به App Preview متصل کرده باشد، این مسیر می‌توانسته schema را بدون Ledger همگام کند.
+- با این حال، هیچ log یا command transcript از اجرای `db:push` اصلی روی App Preview پیدا نشد. GitHub CI فرمان‌های db push را با URLهای localhost/دیتابیس‌های موقت اجرا می‌کند؛ Preview deployment workflow نیز Migration/Seed را اجرا نکرده است. پس اجرای `db:push` اصلی روی App Preview فقط یک مسیر فنی ممکن است، نه واقعیت اثبات‌شده.
+- توضیح‌های باقی‌مانده شامل اجرای out-of-band `db:push` اصلی با `DATABASE_URL` متصل به App Preview یا اجرای مستقیم DDL/SQL هستند. شواهد موجود بین این گزینه‌ها تمایز قطعی ایجاد نمی‌کند.
+
+### 16.100.3 — جمع‌بندی اصلاح‌شدهٔ provenance
+
+- Migration 1: postconditionهای فیزیکی در App Preview وجود دارند و در query-history از 2026-12-07 به بعد بررسی شده‌اند؛ ابزار/فرمان ایجاد آن‌ها مشخص نیست.
+- Migration 2: ساختار فیزیکی شامل ستون‌ها و جدول سهمیه وجود دارد؛ query-history اجرای Seed مستقل طرح‌ها را پشتیبانی می‌کند، اما منشأ DDL Migration 2 را ثابت نمی‌کند.
+- Migration 3: عملیات داده‌ای backfill همچنان UNKNOWN است؛ 9 ردیف quota و مقادیر `featuredSource` با postcondition سازگارند ولی منشأ آن‌ها ثابت نشده است.
+- Migrationهای 4 تا 6: ساختارهای هدف همچنان در دیتابیس غایب‌اند و در Ledger نیز ثبت نشده‌اند.
+- بنابراین عبارت دقیق وضعیت این است: **physical schema present without migration ledger; exact DDL provenance unknown**. نه `db:push:preview` و نه `db:push` اصلی به‌عنوان فرمان اجراشده ثبت نمی‌شوند.
+
+### 16.100.4 — تصمیم ایمن
+
+- هیچ `db:push:preview`، `db:push`، SQL مستقیم، Migration، `migrate resolve`، Seed، DDL یا DML در این بررسی اجرا نشد.
+- هیچ‌یک از سه Migration اول تا زمان ارائهٔ شاهد provenance یا تصمیم صریح دربارهٔ پذیرش reconciliation با provenance نامعلوم، به Ledger افزوده نمی‌شود.
+- مسیر عملیاتی فعلی برای Migrationهای 4 تا 6 همچنان Gate v2، backup رمزگذاری‌شدهٔ B2 تازه و مقید به exact SHA، attestation بازیابی آفلاین و مجوز صریح جداگانه است.
+
+مرز ثبت بخش 16.100: بررسی datasource و package scripts، local dev shell، CI configuration و test harness فقط‌خواندنی بود؛ هیچ دستور schema push یا تغییر دیتابیس اجرا نشد.
+
+
+## 16.101 — ارزیابی readiness و توقف ایمن Backup B2 پس از تأیید مالک — 2026-12-27
+
+### 16.101.1 — دامنهٔ مجوز و مرز عملیات
+
+- مالک برای «Backup جدید B2 و Restore Attestation» تأیید داد. این مجوز فقط به آماده‌سازی/اجرای backup و read-back و مسیر Restore آفلاین مربوط است؛ شامل Migration، `migrate resolve)، DDL/DML، Seed، اجرای Migration Gate v2، تغییر Worker flags/secrets یا Production نیست.
+- پیش از هر تغییر سند، کل OPS-001 از ابتدا تا انتها خوانده شد: نسخهٔ 3.87، blob SHA `43ce6046b4502b91824d5166f672f95915cc0957`، 5,326 خط. HEAD شاخهٔ canonical Integration در زمان بررسی `5adc41a20054e333ab0b43c5e41a0d4f00d1d294` بود.
+- Recovery Copy مستقل بخش 16.97 همچنان READY و sub-gate آن PASS است؛ این Recovery Copy PITR به‌تنهایی backup B2 تازه و مقید به exact SHA یا Restore Attestation مورد انتظار Gate v2 محسوب نمی‌شود.
+
+### 16.101.2 — بررسی Workflow و وضعیت عملیاتی
+
+- Workflow تولید backup: `.github/workflows/app-preview-backup.yml`، blob `1a97b282206cafdddd8ae475441312bb1b95282f`، فقط `workflow_dispatch` روی canonical Integration و ورودی‌های operation/migration مشخص.
+- Workflow شامل Export رمزگذاری‌شده با Age v1.4.0، B2 upload در bucket اختصاصی `heavix-db-backups`، manifest و Sigstore provenance و Job مستقل B2 read-back/checksum است. این بررسی فقط کد Workflow را خواند؛ هیچ Jobی اجرا نشد.
+- تنظیمات زندهٔ Worker `heavix-preview` فقط از نظر binding names و دو flag عمومی بررسی شد. هر دو `HEAVIX_BACKUP_EXECUTION_ENABLED` و `HEAVIX_APP_PREVIEW_EXPORT_ENABLED` موجود و مقدارشان `false` بود. این مقادیر عمداً fail-closed هستند.
+- نام bindingهای identity/audience نیز موجود بود؛ مقدار Secret مربوط به database OID خوانده نشد. مقدار عمومی audience و وجود system-identifier pin بررسی شد؛ هیچ مقدار محرمانه یا شناسهٔ حساس در این سند ثبت نمی‌شود.
+- Workflow علاوه بر flagهای Worker به GitHub Environmentهای محافظت‌شدهٔ `app-preview-backup` و `app-preview-backup-readback` و secret/variableهای مشخص نیاز دارد. وجود و صحت تمام protected environment values از ابزار متصل قابل اثبات نبود؛ هیچ Secret value خوانده یا تغییر داده نشد.
+- GitHub Actions ابزار خواندن Workflow/Run/Logs را در اتصال حاضر دارد، اما عملیات `workflow_dispatch` در ابزارهای نوشتن موجود نیست. هیچ API یا ابزار جایگزین غیرمجاز استفاده نشد و هیچ workflow اجرا نشد.
+
+### 16.101.3 — نتیجه و گام بعدی
+
+- **Backup B2 dispatch: BLOCKED / NOT RUN.** دو flag ضروری Worker خاموش‌اند و dispatch مستقیم GitHub Actions نیز از اتصال حاضر پشتیبانی نمی‌شود. اجرای backup با این وضعیت به شکست preflight یا دورزدن guardها منتهی می‌شد؛ بنابراین هیچ تلاش اجرایی انجام نشد.
+- **B2 upload/read-back: NOT RUN.** هیچ شیء جدیدی در B2 نوشته یا خوانده نشد.
+- **Offline decrypt/Restore/Minisign attestation: NOT RUN.** کلید خصوصی Age و کلید خصوصی Minisign باید فقط نزد مالک و در محیط آفلاین باقی بمانند؛ این محیط و کلیدها در اختیار ابزارهای این نشست نیستند. هیچ درخواست کلید یا افشای credential انجام نشد.
+- **Migration Gate v2: NOT RUN.** هیچ migration، resolve، DB write، Worker flag/secret change، Production operation، Main change یا PR merge انجام نشد.
+- گام اجرایی بعدی: مالک باید در محیط امن خودش، پس از بازبینی مستقل و مجوز جداگانه برای فعال‌سازی موقت flagهای لازم، اجرای backup workflow را از رابط GitHub Actions روی همین exact SHA آغاز کند؛ سپس ciphertext/manifest/provenance را read-back کند و فایل‌های موردنیاز Restore را به‌صورت امن در محیط آفلاین خودش تحویل بگیرد. پس از Restore موفق PostgreSQL 17 و امضای attestation محلی، فقط read-back مدرک در B2 و بررسی read-only Gate v2 انجام می‌شود. هیچ‌یک از این مراحل مجوز اجرای Job `migrate-one` را ایجاد نمی‌کند.
+- برای جلوگیری از اشتباه عملیاتی، flagها در این checkpoint خاموش باقی ماندند؛ روشن‌کردن آن‌ها خود یک تغییر امنیتی مستقل است و در مجوز فعلی منظور نشده بود.
+
+مرز ثبت بخش 16.101: OPS-001 کامل خوانده شد؛ وضعیت دیتابیس‌ها و bucket inventory فقط‌خواندنی بررسی شد؛ فایل‌های Backup و Migration Gate v2 فقط خوانده شدند؛ تنظیمات Worker فقط GET شدند و فقط نام bindingها و دو flag عمومی گزارش شدند. فقط همین سند در شاخهٔ موجود Integration به‌روزرسانی شد. هیچ Backup، B2 transfer، Restore، attestation، Worker flag/secret change، Migration، DB write، Main change، PR merge یا Branch creation انجام نشد.
+
+
+## 16.102 — پروتکل اجباری راهنمایی مالک برای Workflow Dispatch — 2026-12-30
+
+### 16.102.1 — قاعدهٔ الزام‌آور
+
+از این تاریخ، هرگاه اجرای یک GitHub Actions Workflow به `workflow_dispatch` نیاز داشته باشد و دستیار نتواند Dispatch را مستقیماً از ابزار متصل انجام دهد، گفتن عبارت کلی «لطفاً Workflow را Dispatch کن» یا «به Actions برو و اجرا کن» ممنوع است. دستیار باید دستورالعمل کامل، مشخص و قابل‌اجرا را در همان پاسخ ارائه کند؛ به‌نحوی که مالک مجبور به حدس‌زدن نام Workflow، شاخه، ورودی‌ها، Environment یا تنظیمات نباشد.
+
+این الزام برای تمام Workflowهای App، Store، Preview، Backup/Restore، Migration، Diagnostics، Deployment و سایر عملیات پروژه برقرار است.
+
+### 16.102.2 — اطلاعات اجباری پیش از درخواست Dispatch
+
+دستیار باید قبل از درخواست اقدام مالک، موارد زیر را از فایل Workflow و اسناد عملیاتی همان نسخهٔ مخزن استخراج و اعلام کند:
+
+1. **نام دقیق Workflow:** عنوان نمایشی `name:` و نام دقیق فایل YAML.
+2. **لینک مستقیم اجرا:** لینک مستقیم فرم همان Workflow، با قالب:
+   `https://github.com/HEAVIXIR/z-ai-2/actions/workflows/<workflow-file-name.yml>`
+   لینک عمومی صفحهٔ Actions یا صفحهٔ فهرست Workflowها به‌تنهایی کافی نیست.
+3. **شاخهٔ دقیق اجرا:** نام کامل Branch که باید در فهرست `Use workflow from` انتخاب شود؛ انتخاب شاخه نباید به حدس مالک واگذار شود.
+4. **ورودی‌ها:** نام تک‌تک ورودی‌ها، مقدار دقیق موردنیاز، نوع/قالب، مقدار پیش‌فرض معتبر، اجباری یا اختیاری بودن و هر محدودیت مهم. اگر ورودی باید خالی بماند، صریحاً گفته شود. هیچ مقدار یا SHA نباید حدس زده شود.
+5. **تنظیمات اجرای خاص:** هر گزینهٔ لازم مانند `operation`، `migration_name`، `pr_number`، `target_sha`، `PREVIEW_ONLY` یا گزینه‌های مشابه، دقیقاً مطابق قرارداد همان Workflow.
+6. **Environment و Approval:** نام دقیق GitHub Environment محافظت‌شده، مرحله‌ای که Approval در آن ظاهر می‌شود، نقش/Reviewer مجاز در صورت مشخص بودن، و اینکه آیا تأیید Environment پس از Dispatch لازم است یا پیش از شروع Job.
+7. **پیش‌نیازها و اثر عملیات:** Secrets/Variables موردنیاز فقط با نامشان (هرگز مقدارشان)، پیش‌شرط‌های Gate، دامنهٔ اثر، محیط هدف و کارهایی که Workflow انجام می‌دهد یا انجام نمی‌دهد.
+8. **انتظار پس از اجرا:** وضعیت‌ها/Jobهای مهمی که باید بررسی شوند، نشانهٔ موفقیت و شکست، و اینکه مالک باید لینک Run یا خروجی مشخصی را برای ادامه ارائه کند.
+
+اگر هر یک از این جزئیات از Workflow یا سند معتبر قابل اثبات نیست، باید صریحاً «نامشخص/نیازمند بررسی» اعلام شود؛ تکمیل آن با حدس ممنوع است.
+
+### 16.102.3 — دستورالعملی که به مالک ارائه می‌شود
+
+راهنمای Dispatch باید به‌ترتیب زیر و با مقادیر واقعی همان عملیات نوشته شود:
+
+1. لینک مستقیم Workflow را به‌صورت قابل کلیک ارائه کن.
+2. دقیقاً بگو پس از بازشدن صفحه، کدام دکمهٔ **Run workflow** انتخاب شود.
+3. نام دقیق شاخه‌ای را که باید در `Use workflow from` انتخاب شود، اعلام کن.
+4. هر ورودی فرم را جداگانه با مقدار دقیق آن بنویس؛ ورودی‌های بدون مقدار را نیز مشخص کن.
+5. تنظیمات/گزینه‌های اضافی لازم را با مقدارشان مشخص کن.
+6. اگر اجرای Job منتظر Environment approval می‌ماند، نام Environment و اقدام دقیق Reviewer را توضیح بده.
+7. از مالک بخواه پس از Dispatch، لینک مستقیم Run را ارسال کند؛ سپس دستیار باید Run، Jobها، Stepها و Logهای لازم را بررسی کند و نتیجه را با شواهد گزارش دهد.
+
+عبارت‌هایی مانند «تنظیمات مناسب را انتخاب کن»، «مقادیر لازم را وارد کن» یا «Workflow مربوطه را اجرا کن» بدون ذکر مقادیر و تنظیمات واقعی، راهنمای قابل‌قبول محسوب نمی‌شوند.
+
+### 16.102.4 — اگر Workflow در صفحهٔ Actions دیده نشود یا Run workflow وجود نداشته باشد
+
+- ابتدا باید وجود فایل Workflow در Branch و ثبت‌شدن آن در شاخهٔ پیش‌فرض مخزن، وضعیت `on.workflow_dispatch`، فعال/غیرفعال بودن Workflow و محدودیت‌های ثبت GitHub Actions بررسی شود.
+- سپس باید دقیقاً توضیح داده شود مشکل از کدام شرط است و مالک باید به کدام لینک/شاخه برود.
+- اگر Workflow فقط در شاخه‌ای غیر از default branch وجود دارد و GitHub آن را برای Dispatch ثبت نکرده است، این محدودیت باید روشن بیان شود.
+- کپی‌کردن Workflow به `main`، تغییر default branch، تغییر Branch protection یا دورزدن Environment approval راه‌حل خودکار نیست؛ هرکدام نیازمند بررسی و مجوز مستقل است.
+- در صورت نبود مسیر مجاز Dispatch، وضعیت باید `BLOCKED` ثبت شود و مسیر رفع مانع با PR/Commit مشخص ارائه گردد؛ نباید مالک را به جست‌وجوی دستی یا آزمون شاخه‌های مختلف وادار کرد.
+
+### 16.102.5 — محدودیت امنیتی و شواهد
+
+- هیچ Secret، Token، Private Key، Passphrase یا مقدار محرمانه‌ای نباید در چت درخواست یا نمایش داده شود. فقط نام Secret/Variable و محل تنظیم آن اعلام شود.
+- Dispatch با Approval یکسان نیست؛ شروع Workflow، تأیید Environment، موفقیت Jobها و تأیید نتیجه چهار رویداد جداگانه‌اند و نباید با یکدیگر اشتباه شوند.
+- پس از دریافت لینک Run، دستیار باید نتیجهٔ واقعی را از GitHub بررسی کند. گزارش مالک دربارهٔ اتمام Workflow قابل ثبت به‌عنوان گزارش مالک است، اما جایگزین شواهد Run/Job نیست.
+- اگر دستیار Dispatch را از ابزار متصل انجام داده است، باید لینک Run و تنظیمات اعمال‌شده را گزارش کند و نباید از مالک بخواهد همان کار را دوباره انجام دهد.
+- این پروتکل به‌خودی‌خود مجوز Migration، Seed، DB write، تغییر Worker، Secret، Backup flag، Deployment یا Production operation ایجاد نمی‌کند؛ مجوزهای اختصاصی هر عملیات همچنان لازم‌اند.
+
+### 16.102.6 — ثبت این اصلاح
+
+این قاعده در پی درخواست صریح مالک در تاریخ 2026-12-30 افزوده شد. از این پس کیفیت راهنمایی Dispatch بخشی از Definition of Done عملیات است: **لینک مستقیم + Branch دقیق + تمام Inputs + Environment/Approval + پیش‌نیازها + انتظار پس از اجرا** باید پیش از واگذاری اقدام به مالک ارائه شود.
+
+مرز ثبت بخش 16.102: فقط پروتکل مستندسازی و راهنمایی عملیات Dispatch به OPS-001 افزوده می‌شود؛ این بخش هیچ Workflow را اجرا نمی‌کند و هیچ Database، Secret، Worker، Backup، Migration، Seed، Deployment یا Production resource را تغییر نمی‌دهد.
+
+
+## 16.103 — ثبت Restore آفلاین محلی و تأیید مستقل Attestation — 2026-12-31
+
+### 16.103.1 — دامنه و تفکیک از Backup Gateهای قبلی
+- این checkpoint نتیجهٔ یک اجرای مستقل و محلی Restore با شناسهٔ `52716559746` را ثبت می‌کند؛ این اجرا روی دیتابیس disposable ویندوزی انجام شده است.
+- این ثبت، وضعیت fail-closed و عدم اجرای Backup B2/Workflow در §16.101 را بازنویسی نمی‌کند. در این checkpoint هیچ B2 upload/read-back تازه‌ای انجام نشد و ادعایی دربارهٔ B2 ciphertext read-back یا Backup متصل به exact SHA جاری مطرح نیست.
+- همچنین این Restore محلی به‌تنهایی شرط اختصاصی Migration Gate v2 برای Backup تازه، B2 read-back و attestation قابل‌دریافت از B2 را برآورده نمی‌کند.
+- هدف این عملیات صرفاً اثبات امکان Restore آفلاین از artefactهای محلی در محیط disposable و اعتبارسنجی امضای محلی بود؛ هیچ مقصد Production یا Preview زنده تغییر نکرد.
+
+### 16.103.2 — منشأ، محیط و رفع مانع checksum
+- Worktree اجرا: `C:\Users\ahmadzia\heavix-restore-worktree-52064191868`
+- HEAD ثبت‌شدهٔ Worktree: `31e7e7936cf610d4f756c51fada9c3001f697d19`
+- شناسهٔ اجرای Restore: `52716559746`
+- مسیر artefactهای محلی Backup: `C:\Users\ahmadzia\heavix-backup\app-preview-run-52716559746`
+- دیتابیس مقصد disposable: `heavix_restore_52716559746` روی PostgreSQL `17.10` در `127.0.0.1:5432`.
+- اسکریپت رسمی اجراشده: `scripts/backup/restore-app-preview-offline.sh`.
+- مانع checksum اولیه ناشی از تفاوت line ending بود: نسخهٔ محلی CRLF و نسخهٔ مرجع LF. محتوای migration از commit مرجع `bdfce52f711b07d29997ba37d4b55469c024f901` بازیابی شد.
+- SHA-256 فایل migration پس از بازیابی دقیق بایت‌ها: `10f9ff52adf3c65093c4eb3a76a9e0fe7c87fc240a0512e5ac461ca1328ed82b`؛ با هش مورد انتظار تطبیق داشت و `git diff` در برابر فایل همان commit اختلاف محتوایی نشان نداد.
+- نسخهٔ پیش از اصلاح در مسیر موقت `C:\Users\ahmadzia\AppData\Local\Temp\heavix-migration-before-lf.sql` نگهداری شد. هشدار Git دربارهٔ تبدیل احتمالی LF/CRLF در لمس بعدی باقی است؛ از دست‌کاری مجدد فایل تا تعیین سیاست line-ending خودداری شود.
+
+### 16.103.3 — نتیجهٔ اجرای رسمی Restore
+- Wrapper رسمی با `RESTORE_EXIT_CODE=0` پایان یافت.
+- هر ۱۹ migration با موفقیت اعمال شدند؛ پیام Prisma: `All migrations have been successfully applied.`
+- Wrapper پیام‌های موفقیت مستقل offline restore و تولید attestation محلی را گزارش کرد.
+- نسخهٔ Python در اجرای موفق: `3.14.6`.
+- دیتابیس مقصد فقط همان دیتابیس disposable محلی بود؛ هیچ Production/Preview database هدف قرار نگرفت.
+
+### 16.103.4 — ممیزی read-only پس از Restore
+- هویت دیتابیس با query مستقیم تأیید شد: `heavix_restore_52716559746`، کاربر `postgres`، PostgreSQL `17.10`.
+- شمار migrationهای ثبت‌شده: `19`.
+- شمار migrationهای موفق و نهایی: `19`.
+- شمار جدول‌های پایه در schema عمومی: `130`.
+- این شمارش‌ها ساختار و ledger migration را تأیید می‌کنند؛ به‌تنهایی صحت تمام داده‌های کسب‌وکار، media، روابط دامنه‌ای یا رفتار Runtime را اثبات نمی‌کنند. چنین ادعایی فقط پس از اجرای کنترل‌های داده و smoke tests مستقل مجاز است.
+
+### 16.103.5 — Attestation و تأیید امضای Minisign
+- فایل گواهی محلی: `C:\Users\ahmadzia\AppData\Local\Temp\heavix-restore-output-52716559746\restore-attestation.json`.
+- فایل امضای detached: `restore-attestation.json.minisig` در همان پوشه.
+- اندازه‌های ثبت‌شده: JSON برابر 17,111 bytes و signature برابر 10,693 bytes.
+- JSON با `jq` به‌عنوان object معتبر parse شد.
+- امضا با کلید عمومی `C:\Users\ahmadzia\heavix-offline-keys\heavix-backup.pub` و دستور Minisign با مسیر امضای صریح بررسی شد.
+- خروجی نهایی: `Signature and comment signature verified`.
+- کلید خصوصی و passphrase در سند ثبت نشده‌اند و نباید در چت، مخزن یا گزارش‌ها افشا شوند.
+- این امضا اعتبار فایل attestation محلی را نسبت به کلید عمومی بررسی‌شده تأیید می‌کند؛ به‌تنهایی اثبات‌کنندهٔ provenance بیرونی تازه یا B2 read-back نیست.
+
+### 16.103.6 — وضعیت و کارهای بعدی
+- **محلی:** Offline Restore روی دیتابیس disposable COMPLETE؛ 19/19 migration موفق؛ 130 جدول مشاهده‌شده؛ JSON معتبر؛ امضای Minisign معتبر.
+- **خارج از دامنه/اثبات‌نشده در این اجرا:** B2 upload/read-back، Backup تازهٔ متصل به exact SHA جاری Integration، B2-hosted attestation، paired App/Store Preview diagnostics، Preview deployment، browser acceptance، migration اجرای زنده، Production deploy و Main synchronization.
+- کار بعدی برای بستن پروندهٔ محلی: تحلیل claimها و digestهای attestation و تطبیق آن‌ها با manifest/artefactهای محلی Backup؛ سپس کنترل‌های read-only یکپارچگی داده، foreign-key/orphan checks، شمارش رکوردهای دامنه‌ای در برابر manifest (اگر manifest مرجع دارد)، و smoke test اپلیکیشن روی همین دیتابیس disposable.
+- پس از تکمیل کنترل‌های محلی، گیت‌های باز §16.101 و Migration Gate v2 فقط طبق preconditionهای همان بخش و با مجوز مستقل دنبال شوند. این checkpoint هیچ guard، flag، Secret، Environment approval یا مجوز Migration را تغییر نمی‌دهد.
+
+**مرز عملیات بخش 16.103:** فقط migration SQL محلی از commit مرجع بازیابی شد؛ اسکریپت رسمی Restore روی دیتابیس disposable اجرا شد؛ queryهای read-only پس از Restore و اعتبارسنجی JSON/امضای محلی انجام شدند؛ این سند روی شاخهٔ canonical Integration به‌روزرسانی می‌شود. هیچ B2 transfer، Preview/Production DB write، migration زنده، seed، Worker/Cloudflare setting، Secret، Main ref، PR merge یا Production operation انجام نشد.
+
+## 16.104 — تأیید Sigstore provenance برای App Preview Backup و مجوز read-back فقط‌خواندنی B2 — 2027-01-01
+
+### 16.104.1 — دامنه و Artifactهای محلی
+- اجرای مورد بررسی: GitHub Actions run ID برابر `52716559746`، attempt برابر `1`.
+- مخزن: `HEAVIXIR/z-ai-2`، repository ID برابر `1384356443`.
+- Workflow امضاکننده: `.github/workflows/app-preview-backup.yml`.
+- شاخهٔ مبدأ: `refs/heads/integration/preview-readiness-workerd-2026-11-15`.
+- commit مبدأ ثبت‌شده در provenance: `31e7e7936cf610d4f756c51fada9c3001f697d19`.
+- پوشهٔ محلی Artifactها: `C:\Users\ahmadzia\heavix-backup\app-preview-run-52716559746`.
+- Bundle: `backup-provenance.sigstore.json`؛ SHA-256 برابر `a44a55706ff32f440f3592de43818e06d564d6480a61bdf0031deb70e591cbf1`.
+- Manifest: `manifest.json`؛ SHA-256 برابر `7167b6dff4bfac757c0dbdf99c3f185492612a81b4c698575d730c757fe054f3`.
+- Ciphertext: `app-preview.ndjson.age`؛ SHA-256 برابر `1aa8993c9342530e02666d0ad58ce7ab9d0bf283934965f5bb85d4fbc74ed2e3`؛ اندازهٔ ثبت‌شده `3,589,449` بایت.
+- Subjectهای DSSE provenance دقیقاً هر دو نام و digest بالا را ثبت کرده‌اند؛ predicate برابر `https://slsa.dev/provenance/v1` است.
+
+### 16.104.2 — بازیابی و اعتبارسنجی Sigstore trust root
+- bootstrap root رسمی `10.root.json` از مخزن رسمی Sigstore root-signing دریافت و با نسخهٔ mirror بررسی شد؛ SHA-256 هر دو نسخه برابر `836BFF947925EDFC23EB9CE17AF66FB1E43BB5E2BDD240520985AE52B585EAE9` بود.
+- فایل bootstrap در مسیر محلی `heavix-backup\sigstore-trust\official-10.root.json` استفاده شد.
+- فرمان `gh attestation trusted-root --tuf-url https://sigstore.github.io/root-signing --tuf-root <official-10.root.json> --verify-only` با پیام `Local TUF repository ... updated and verified` و Exit Code برابر `0` پایان یافت.
+- سپس `trusted_root.jsonl` از همان TUF repository تولید شد؛ فایل غیرخالی با اندازهٔ `5,748` بایت و media type مربوط به Sigstore Trusted Root v0.1 تأیید شد.
+- فایل JSON bootstrap به‌عنوان trusted-root ورودی verifier استفاده نشد؛ verifier از قالب صحیح JSONL استفاده کرد.
+
+### 16.104.3 — نتیجهٔ تأیید Manifest
+- فرمان `gh attestation verify manifest.json` با همان Bundle و `trusted_root.jsonl` و policyهای صریح repo، signer workflow، source ref و source digest اجرا شد.
+- تمام معیارهای policy موفق بودند: SLSA provenance v1، مالک `https://github.com/HEAVIXIR`، مخزن `https://github.com/HEAVIXIR/z-ai-2`، commit دقیق `31e7e7936cf610d4f756c51fada9c3001f697d19`، شاخهٔ دقیق Integration، SAN مربوط به Workflow مورد انتظار و OIDC issuer برابر `https://token.actions.githubusercontent.com`.
+- خروجی: `Verification succeeded!` و `MANIFEST_ATTESTATION_EXIT=0`.
+- Verified identity خروجی، Workflow، repository ID، ref، digest و invocation URI اجرای `52716559746/attempts/1` را نشان داد.
+
+### 16.104.4 — نتیجهٔ تأیید ciphertext
+- فرمان مستقل `gh attestation verify app-preview.ndjson.age` با همان Bundle، trusted root و policyهای بالا اجرا شد.
+- digest بارگذاری‌شده توسط verifier با SHA-256 ثبت‌شده در manifest و DSSE subject برابر بود: `1aa8993c9342530e02666d0ad58ce7ab9d0bf283934965f5bb85d4fbc74ed2e3`.
+- خروجی: `Verification succeeded!`؛ یک attestation با policy criteria منطبق شد؛ signer repo و Workflow همان `HEAVIXIR/z-ai-2/.github/workflows/app-preview-backup.yml` روی شاخهٔ دقیق Integration بود؛ `ENCRYPTED_BACKUP_ATTESTATION_EXIT=0`.
+- در نتیجه، امضای provenance و هویت سازنده برای هر دو Artifact محلی تأیید شد. این نتیجه با A2 local hash/size cross-check و checkpoint آفلاین Restore §16.103 سازگار است.
+
+### 16.104.5 — وضعیت اثبات و مرز ادعا
+- **PASS:** TUF trust-root verification؛ تولید trusted_root.jsonl؛ Sigstore verification برای Manifest؛ Sigstore verification برای ciphertext؛ تطبیق signer/workflow/repository/ref/commit؛ تطبیق digestهای Subject با فایل‌های محلی.
+- **NOT PROVEN:** خواندن مجدد object از Backblaze B2 در این checkpoint انجام نشد؛ بنابراین تطبیق byte-for-byte نسخهٔ Remote با نسخهٔ محلی هنوز اثبات نشده است.
+- این بررسی هیچ B2 upload، overwrite، delete، secret read/change، Worker setting، database write، migration، seed، Preview/Production deploy، Main ref update یا PR merge انجام نداد.
+
+### 16.104.6 — مجوز گام بعدی و ترتیب اجرا
+- مالک در تاریخ 2027-01-01 صریحاً با ادامهٔ **B2 read-back فقط‌خواندنی** موافقت کرد.
+- دامنهٔ مجاز: شناسایی object دقیق از روی manifest و metadata موجود، دریافت همان object از B2 در مسیر موقت محلی، سپس محاسبهٔ SHA-256 و اندازه و مقایسه با manifest و Artifact محلی.
+- این موافقت صرفاً مجوز read-only برای object موجود است؛ مجوز upload، overwrite، delete، تغییر bucket/key/secret، تغییر Worker، migration، seed، Preview/Production database write یا Production action نیست.
+- اگر دسترسی read-only موجود نباشد یا object identity با manifest دقیقاً منطبق نباشد، عملیات باید متوقف و BLOCKED گزارش شود؛ هیچ credential جدید یا دسترسی read-write ساخته نشود.
+- معیار PASS: object key مطابق manifest، read-back موفق، SHA-256 برابر `1aa8993c9342530e02666d0ad58ce7ab9d0bf283934965f5bb85d4fbc74ed2e3` و byte length برابر `3,589,449`. هر اختلاف، FAIL/BLOCKED است و مجوز اصلاح یا overwrite ایجاد نمی‌کند.
+
+**مرز عملیات بخش 16.104:** فقط TUF trust-root verification و دو فرمان Sigstore verify روی فایل‌های محلی انجام شد؛ این بخش نتیجهٔ آن‌ها و موافقت مالک با read-back فقط‌خواندنی B2 را ثبت می‌کند. هیچ object در B2 تغییر نکرد و هنوز read-back تازه‌ای در این checkpoint انجام نشده است.
+
+## 16.105 — اصلاحیه: B2 read-back در همان Backup Run با موفقیت انجام شده است — 2027-01-01
+
+### 16.105.1 — منشأ شواهد و وضعیت واقعی Workflow
+- این بخش، عبارت `NOT PROVEN` در §16.104.5 و عبارت «هنوز read-back تازه‌ای انجام نشده» در §16.104.6 را فقط از حیث B2 read-back تصحیح می‌کند؛ بقیهٔ نتایج Sigstore در §16.104 بدون تغییر معتبر می‌مانند.
+- Workflow: `HEAVIX App Preview encrypted backup`، فایل `.github/workflows/app-preview-backup.yml`.
+- Run: [#52716559746](https://github.com/HEAVIXIR/z-ai-2/actions/runs/52716559746)، run number `29`، attempt `1`، event برابر `workflow_dispatch`.
+- زمان اجرا: `2026-12-30T08:58:45Z` تا `2026-12-30T09:02:03Z`.
+- نتیجهٔ کلی Run: `completed / success`.
+- source branch: `integration/preview-readiness-workerd-2026-11-15`.
+- exact source SHA: `31e7e7936cf610d4f756c51fada9c3001f697d19`.
+
+### 16.105.2 — Job تأیید مستقل B2 read-back
+- Job دقیق: `Verify B2 ciphertext read-back`؛ Job ID برابر `163153012175`؛ نتیجهٔ `completed / success`.
+- هر پنج Step موفق شدند: Set up job؛ Download non-secret read-back metadata؛ Install AWS CLI؛ Verify exact B2 manifest and ciphertext read-back؛ Complete job.
+- Step عملیاتی `Verify exact B2 manifest and ciphertext read-back` نیز موفق شد.
+- Job در GitHub Environment محافظت‌شدهٔ `app-preview-backup-readback` و با credentialهای اختصاصی read-only اجرا شد؛ این credentialها در log یا سند افشا نشده‌اند.
+- Log نهایی Job صریحاً اعلام می‌کند: `PASS: exact App Preview ciphertext, manifest and Sigstore provenance bundle were read back from B2 and SHA-256 verified.`
+
+### 16.105.3 — کنترل‌های اجراشده و نتیجه
+- Metadata غیرمحرمانهٔ read-back از Artifact همان Run دریافت شد.
+- object key باید زیر prefix دقیق `heavix-migration-backups/app-preview/runs/52716559746/` قرار می‌گرفت؛ کنترل prefix در script وجود داشت و Job موفق شد.
+- فایل‌های `manifest.json` و `backup-provenance.sigstore.json` از B2 با `get-object` دریافت شدند.
+- manifest از نظر migration، operation، export plan و migration historyهای ثبت‌شده بررسی شد.
+- برای ciphertext، `head-object` اجرا و `ContentLength` با اندازهٔ مورد انتظار مقایسه شد؛ سپس خود ciphertext با `get-object` از B2 دریافت شد.
+- SHA-256 ciphertext، manifest و provenance bundle دریافت‌شده از B2 با digestهای handoff metadata مقایسه شدند؛ تمام assertionها در Job موفق شدند.
+- کنترل‌های manifest همچنین source SHA، backup/workflow run ID و attempt، export format، مدل/ردیف‌های export، App Preview database identity شامل database OID و system identifier، object key، ciphertext SHA/bytes، encrypted بودن، Age `v1.4.0` و `post_quantum=true` را بررسی کردند.
+- Bucket و endpoint طبق Workflow: `heavix-db-backups` و `https://s3.us-east-005.backblazeb2.com`.
+- Ciphertext مورد انتظار همان SHA-256 ثبت‌شده در §16.104 است: `1aa8993c9342530e02666d0ad58ce7ab9d0bf283934965f5bb85d4fbc74ed2e3` و اندازهٔ محلی `3,589,449` بایت. Manifest SHA-256 برابر `7167b6dff4bfac757c0dbdf99c3f185492612a81b4c698575d730c757fe054f3` است.
+- نتیجه: **B2 ciphertext + manifest + Sigstore provenance read-back = PASS** برای همان Run و همان exact source SHA.
+
+### 16.105.4 — تصمیم و مرز مجوز
+- درخواست مالک برای read-back فقط‌خواندنی ثبت شده بود؛ بررسی شواهد GitHub نشان داد این عملیات از قبل در همان Backup Run و با Job محافظت‌شدهٔ read-only کامل شده است. بنابراین برای همین Run نیازی به read-back محلی تکراری نیست.
+- موافقت مالک با read-only read-back به‌عنوان مجوز محدود ثبت می‌شود؛ این موافقت و نتیجهٔ موفق Job هیچ مجوزی برای upload، overwrite، delete، ایجاد/تغییر key یا secret، Worker change، database write، migration، seed، Preview/Production deployment، Main ref update یا PR merge ایجاد نمی‌کند.
+- این نتیجه فقط Backup artifactهای همین Run، exact SHA و App Preview identity ثبت‌شده را پوشش می‌دهد؛ برای Backup دیگری یا SHA دیگر باید evidence مستقل همان Run بررسی شود.
+- این B2 read-back به‌همراه Sigstore verification هر دو Subject در §16.104 و Restore آفلاین محلی/Minisign در §16.103 ثبت می‌شود؛ بااین‌حال صحت تمام داده‌های دامنه‌ای یا Runtime acceptance محصول را به‌تنهایی اثبات نمی‌کند.
+
+**مرز عملیات بخش 16.105:** فقط GitHub Actions Run metadata، Job list و log مربوط به Job read-back به‌صورت read-only بررسی شد؛ هیچ درخواست جدیدی به B2 برای upload/download صادر نشد و هیچ object، credential، database، Worker، branch Main یا Production resource تغییر نکرد.
+
+
+## 16.106 — تأیید موبایل به‌عنوان مسیر جایگزین ثبت‌نام با SMS.ir — 2027-01-01
+
+تصمیم مالک: سرویس Google/Gmail به‌عنوان کانال اصلی تأیید ثبت‌نام حفظ می‌شود و SMS.ir فقط مسیر جایگزینِ انتخاب‌شده توسط کاربر در صورت اختلال تحویل ایمیل است.
+
+- ثبت‌نام خودکار پیامک نمی‌فرستد؛ کاربر باید صریحاً ارسال کد به موبایل را انتخاب کند، حتی اگر ارسال ایمیل از نظر API موفق گزارش شده ولی کد دریافت نشده باشد. انتخاب SMS کدهای فعال EMAIL و SMS قبلی را باطل می‌کند، زیرا پیام Verify ممکن است هزینه داشته باشد.
+- از مدل فعلی `VerificationCode` با `type="SMS"` استفاده می‌شود؛ افزودن مدل یا migration جدید لازم نیست.
+- کد شش‌رقمی تصادفی، bcrypt-hash شده، ده دقیقه معتبر و یک‌بارمصرف است.
+- ارسال به `POST https://api.sms.ir/v1/send/verify` انجام می‌شود؛ API key فقط Secret سمت سرور است و Template ID و نام پارامتر باید با قالب تأییدشدهٔ پنل تطبیق داشته باشند.
+- تأیید موبایل فقط حساب `PENDING` را فعال می‌کند و فقط `mobileVerified=true` می‌نویسد؛ `emailVerified` تغییر نمی‌کند.
+- ورود به حساب فعال با یکی از دو عامل تأییدشدهٔ ایمیل یا موبایل مجاز است؛ bootstrap نقش مالک در Preview همچنان به ایمیل تأییدشده نیاز دارد.
+- ارسال پیامک به IP و حساب محدود می‌شود و cooldown پایگاه‌داده‌ای ۶۰ ثانیه دارد. تست‌ها باید provider را mock کنند و هیچ پیامک واقعی نفرستند.
+- برای حساب PENDING موجود نیز مسیر بازیابی `/verify-email` باید امکان درخواست SMS با ایمیل ثبت‌نام و تأیید همان کد را فراهم کند؛ کاربر نباید مجبور به ثبت‌نام مجدد شود.
+- این تصمیم مجوز تنظیم Secretهای Cloudflare، ساخت/تغییر قالب پنل SMS.ir، خرید اعتبار یا ارسال پیامک واقعی نیست. پیکربندی Secret در Preview و تست end-to-end پولی نیازمند اقدام/تأیید جداگانهٔ مالک است.
+
+
+## 16.107 — سازگاری دامنه‌های Marketplace با تأیید موبایل — 2027-01-01
+
+برای آنکه مسیر ثبت‌نام SMS صرفاً یک حساب ظاهری نسازد، سیاست «Verified Contact» برای عملیات اصلی Marketplace تثبیت می‌شود:
+
+- ایجاد Listing، Wanted، Company و مدیریت/پذیرش دعوت‌نامهٔ شرکت برای حساب ACTIVE با یکی از دو حالت `emailVerified=true` یا `mobileVerified=true` مجاز است؛ هرجا شماره موبایل لازم است، وجود شماره همچنان اجباری است.
+- پاک‌سازی خودکار و Admin Cleanup فقط حساب‌هایی را هدف می‌گیرند که هم ایمیل و هم موبایل تأییدنشده باشند. حساب mobile-verified نباید به دلیل ایمیل تأییدنشده حذف یا مسدود شود.
+- پس از تأیید موبایل، `verificationDeadline` پاک می‌شود. Dashboard و Admin نباید برای چنین حسابی مهلت حذف ایمیل‌محور نمایش دهند.
+- Password Reset همچنان به ایمیل تأییدشده و ارسال ایمیل متکی است؛ SMS password reset خارج از دامنه این تغییر است.
+- Bootstrap مالک/ادمین در Preview همچنان نیازمند ایمیل تأییدشده است و از مسیر mobile-only ارتقا نمی‌یابد.

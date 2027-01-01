@@ -1969,6 +1969,17 @@ model VerificationCode {
   createdAt DateTime @default(now())
 }
 
+// Shared, atomic abuse counters for explicit SMS verification sends.
+model SmsAbuseCounter {
+  key       String   @id
+  count     Int      @default(0)
+  resetAt   DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([resetAt])
+}
+
 // ════════════════════════════════════════════════════════════
 // LEGACY
 // ════════════════════════════════════════════════════════════

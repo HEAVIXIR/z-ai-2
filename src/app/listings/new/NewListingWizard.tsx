@@ -810,7 +810,13 @@ export default function NewListingWizard({
   };
 
   const next = () => canProceed() && setStep((s) => Math.min(8, s + 1));
-  const back = () => setStep((s) => Math.max(1, s - 1));
+  const back = () => {
+    // Keep the uploader mounted until every in-flight staged upload settles.
+    // Otherwise a late callback could repopulate media after the transaction
+    // type switch has cleared the previous flow's images and asset IDs.
+    if (step === 6 && imagesUploading) return;
+    setStep((s) => Math.max(1, s - 1));
+  };
 
   // Idempotency keys are declared above draft recovery and survive refresh.
 
@@ -2544,7 +2550,7 @@ export default function NewListingWizard({
                   <button
                     type="button"
                     onClick={back}
-                    disabled={step === 1}
+                    disabled={step === 1 || (step === 6 && imagesUploading)}
                     className="flex h-12 items-center justify-center gap-2 rounded-xl border border-white/15 px-6 text-sm font-bold text-white/80 transition hover:text-white disabled:opacity-40"
                   >
                     <ArrowRight className="h-4 w-4" />

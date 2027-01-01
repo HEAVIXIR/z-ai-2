@@ -53,9 +53,15 @@ export default async function ModerationAdminPage() {
   // Stats
   const [scanCount, flagCount, approveCount, rejectCount, pendingImportRows] = await Promise.all([
     db.moderationLog.count({ where: { action: "AI_SCAN" } }),
-    db.moderationLog.count({ where: { action: "FLAG" } }),
-    db.moderationLog.count({ where: { action: "APPROVE" } }),
-    db.moderationLog.count({ where: { action: "REJECT" } }),
+    db.moderationLog.count({
+      where: { action: "AI_SCAN", riskScore: { gt: 0.5 } },
+    }),
+    db.moderationLog.count({
+      where: { action: "APPROVE", riskScore: null },
+    }),
+    db.moderationLog.count({
+      where: { action: "REJECT", riskScore: null },
+    }),
     db.listing.findMany({
       where: { status: "PENDING", sourceUrl: { not: null } },
       orderBy: { createdAt: "desc" }, take: 50,
@@ -67,12 +73,12 @@ export default async function ModerationAdminPage() {
     }),
   ]);
 
-  // Flagged-list snapshot — same query as the GET endpoint so the
-  // initial SSR paint matches what the client refreshes to.
-  const flaggedLogs = await db.moderationLog.findMany({
-    where: { riskScore: { gt: 0.5 } },
+  // Resolve the newest record per published listing before filtering,
+  // matching the API so human decisions suppress older AI suggestions.
+  const latestLogs = await db.moderationLog.findMany({
+    where: { listing: { status: "PUBLISHED" } },
     orderBy: { createdAt: "desc" },
-    take: 50,
+    distinct: ["listingId"],
     include: {
       listing: {
         select: {
@@ -89,14 +95,14 @@ export default async function ModerationAdminPage() {
     },
   });
 
-  // De-duplicate by listingId — keep only the latest log per listing.
-  const seenListingIds = new Set<string>();
-  const flagged: FlaggedItem[] = [];
-  for (const row of flaggedLogs) {
-    const lid = row.listing?.id ?? row.listingId;
-    if (seenListingIds.has(lid)) continue;
-    seenListingIds.add(lid);
-    flagged.push({
+  const flagged: FlaggedItem[] = latestLogs
+    .filter(
+      (row) =>
+        (row.action === "AI_SCAN" || row.action === "FLAG") &&
+        (row.riskScore ?? 0) > 0.5,
+    )
+    .slice(0, 50)
+    .map((row) => ({
       logId: row.id,
       action: row.action,
       reason: row.reason,
@@ -117,8 +123,7 @@ export default async function ModerationAdminPage() {
             categoryName: row.listing.category?.name ?? null,
           }
         : null,
-    });
-  }
+    }));
 
   const pendingImports: PendingImportItem[] = pendingImportRows.map((listing) => ({
     id: listing.id, title: listing.title, slug: listing.slug, status: listing.status,

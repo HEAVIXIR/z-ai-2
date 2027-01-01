@@ -38,6 +38,15 @@ describe("App Preview migration-stage export plans", () => {
     expect(applySix.manifest).toHaveProperty("HomepageLayoutSettings");
     expect(applySix.manifest).not.toHaveProperty("AuctionInvite");
     expect(applySix.manifest.Auction.fields).not.toContain("visibility");
+
+    const applySms = getAppPreviewExportPlan(
+      "20270101190000_sms_abuse_controls",
+      "APPLY_ONE_PENDING",
+    );
+    expect(applySms.planId).toBe("pre-sms-abuse-controls-v1");
+    expect(applySms.manifest).toHaveProperty("AuctionInvite");
+    expect(applySms.manifest).toHaveProperty("HomepageLayoutSettings");
+    expect(applySms.manifest).not.toHaveProperty("SmsAbuseCounter");
   });
 
   it("rejects operation/migration mismatches", () => {

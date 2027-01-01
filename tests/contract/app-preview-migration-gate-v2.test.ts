@@ -38,7 +38,10 @@ function request(migrationName, operation, overrides = {}) {
     headSha: sha,
     ref: CANONICAL_REF,
     confirmation: "HEAVIX APP PREVIEW " + operation + " " + migrationName,
-    migrationRoot: path.join(sourceRoot),
+    // Exercise the reviewed 23-folder migration-gate inventory in isolation.
+    migrationRoot: PENDING_MIGRATIONS.includes(migrationName)
+      ? fixtureRoot(migrationName)
+      : path.join(sourceRoot),
     ...overrides,
   };
 }
@@ -55,15 +58,15 @@ describe("App Preview Migration Gate v2 request contract", () => {
     expect(migrationRunner).toContain("EXPECTED_DATABASE_NAME|$EXPECTED_DATABASE_OID");
   });
 
-  it("pins the six pending migrations and their reviewed SQL checksums", () => {
+  it("pins the seven pending migrations and their reviewed SQL checksums", () => {
     expect(APP_BASE_HISTORY).toHaveLength(16);
-    expect(PENDING_MIGRATIONS).toHaveLength(6);
+    expect(PENDING_MIGRATIONS).toHaveLength(7);
     for (const migration of PENDING_MIGRATIONS) {
       expect(MIGRATION_SHA256[migration]).toMatch(/^[a-f0-9]{64}$/);
     }
   });
 
-  it("accepts exactly one operation for each of the six reviewed migration targets", () => {
+  it("accepts exactly one operation for each of the seven reviewed migration targets", () => {
     for (const migration of PENDING_MIGRATIONS) {
       const operation = PENDING_MIGRATIONS.indexOf(migration) < 3
         ? "RECONCILE_ALREADY_PRESENT"
@@ -72,8 +75,26 @@ describe("App Preview Migration Gate v2 request contract", () => {
       expect(result.preHistory).toHaveLength(16 + PENDING_MIGRATIONS.indexOf(migration));
       expect(result.postHistory).toHaveLength(17 + PENDING_MIGRATIONS.indexOf(migration));
       expect(result.postHistory).toContain(migration);
-      expect(result.visibleDirectories).toEqual(result.postHistory);
+      expect(result.visibleDirectories).toHaveLength(17);
+      expect(result.visibleDirectories).toEqual([...APP_BASE_HISTORY, migration].sort());
+      if (PENDING_MIGRATIONS.indexOf(migration) === 0) {
+        expect(result.visibleDirectories).toEqual(result.postHistory);
+      } else {
+        expect(result.visibleDirectories).not.toEqual(result.postHistory);
+      }
     }
+  });
+
+  it("pins SMS as the seventh apply-only migration after all 22 prior ledger entries", () => {
+    const migration = "20270101190000_sms_abuse_controls";
+    const result = validateRequest(request(migration, "APPLY_ONE_PENDING"));
+    expect(result.preHistory).toHaveLength(22);
+    expect(result.postHistory).toHaveLength(23);
+    expect(result.preHistory).not.toContain(migration);
+    expect(result.postHistory).toContain(migration);
+    expect(result.exportPlanId).toBe("pre-sms-abuse-controls-v1");
+    expect(MIGRATION_SHA256[migration]).toBe("abe33c9e1921cb7ebbddec2c3dabd4264e94af1bc29c7c7f7f0c7db7954edfbe");
+    expect(() => validateRequest(request(migration, "RECONCILE_ALREADY_PRESENT"))).toThrow(/may only be applied/);
   });
 
   it("rejects an unknown migration and any attempt to batch multiple targets", () => {
@@ -99,9 +120,13 @@ describe("App Preview Migration Gate v2 request contract", () => {
   });
 
   it("rejects missing or extra migration folders instead of widening Prisma discovery", () => {
-    const migration = PENDING_MIGRATIONS[3];
+    expect(() => validateRequest(request(PENDING_MIGRATIONS[6], "APPLY_ONE_PENDING", {
+      migrationRoot: sourceRoot,
+    }))).not.toThrow();
+
+    const migration = PENDING_MIGRATIONS[6];
     const extra = fixtureRoot(migration, false, true);
-    expect(() => validateRequest(request(migration, "APPLY_ONE_PENDING", { migrationRoot: extra }))).toThrow(/exact 22-directory/);
+    expect(() => validateRequest(request(migration, "APPLY_ONE_PENDING", { migrationRoot: extra }))).toThrow(/exact 23-directory/);
 
     const missing = mkdtempSync(path.join(os.tmpdir(), "heavix-migration-gate-missing-"));
     tempRoots.push(missing);
@@ -110,6 +135,6 @@ describe("App Preview Migration Gate v2 request contract", () => {
       path.join(sourceRoot, migration, "migration.sql"),
       path.join(missing, migration, "migration.sql"),
     );
-    expect(() => validateRequest(request(migration, "APPLY_ONE_PENDING", { migrationRoot: missing }))).toThrow(/exact 22-directory/);
+    expect(() => validateRequest(request(migration, "APPLY_ONE_PENDING", { migrationRoot: missing }))).toThrow(/exact 23-directory/);
   });
 });

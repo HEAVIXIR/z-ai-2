@@ -63,6 +63,34 @@ export const RESEND: RateLimitPreset = {
   label: "resend-verification",
 };
 
+/** SMS.ir fallback sends: cap paid-message requests by IP and account. */
+export const SMS_SEND_IP: RateLimitPreset = {
+  limit: 10,
+  windowMs: HOUR,
+  scope: "ip",
+  label: "sms-verification-send-ip",
+};
+export const SMS_SEND_USER: RateLimitPreset = {
+  limit: 3,
+  windowMs: HOUR,
+  scope: "user",
+  label: "sms-verification-send-user",
+};
+
+/** SMS OTP verification attempts: five per hour per IP and account. */
+export const SMS_VERIFY_IP: RateLimitPreset = {
+  limit: 5,
+  windowMs: HOUR,
+  scope: "ip",
+  label: "sms-verification-check-ip",
+};
+export const SMS_VERIFY_USER: RateLimitPreset = {
+  limit: 5,
+  windowMs: HOUR,
+  scope: "user",
+  label: "sms-verification-check-user",
+};
+
 /* ── Resource-consuming endpoints ───────────────────────────── */
 
 /** POST /api/upload — 20 per hour per user (falls back to IP for anon). */
@@ -258,6 +286,10 @@ export const RATE_LIMIT_PRESETS = {
   REGISTER,
   VERIFY,
   RESEND,
+  SMS_SEND_IP,
+  SMS_SEND_USER,
+  SMS_VERIFY_IP,
+  SMS_VERIFY_USER,
   UPLOAD,
   AI,
   SELL_IN_7_DAYS_CREATE,

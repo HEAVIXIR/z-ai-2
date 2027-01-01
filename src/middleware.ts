@@ -10,9 +10,23 @@ export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const isBrandDirectory = pathname === "/brands" || pathname.startsWith("/brands/");
   const userAgent = req.headers.get("user-agent") ?? "";
+  const isPreview = process.env.HEAVIX_ENV === "preview";
   const isPreviewCrawler =
-    process.env.HEAVIX_ENV === "preview" &&
+    isPreview &&
     /bot|crawler|spider|slurp|facebookexternalhit|meta-externalagent/i.test(userAgent);
+
+  // HEAD probes must not execute the dynamic homepage and its database fan-out.
+  // Keep this fast path Preview-only; normal GET and all Production traffic pass through.
+  if (isPreview && pathname === "/" && req.method === "HEAD") {
+    return new NextResponse(null, {
+      status: 200,
+      headers: {
+        "Cache-Control": "no-store",
+        "Content-Type": "text/html; charset=utf-8",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
+  }
 
   // Preview is explicitly noindex. Some social/AI crawlers ignore robots.txt
   // and repeatedly trigger expensive dynamic brand-directory renders.
@@ -52,4 +66,4 @@ export function middleware(req: NextRequest) {
   return NextResponse.redirect(loginUrl, 307);
 }
 
-export const config = { matcher: ["/admin/:path*", "/api/admin/:path*", "/listings/new/:path*", "/brands/:path*"] };
+export const config = { matcher: ["/", "/admin/:path*", "/api/admin/:path*", "/listings/new/:path*", "/brands/:path*"] };

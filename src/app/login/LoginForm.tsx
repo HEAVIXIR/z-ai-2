@@ -87,7 +87,7 @@ export default function LoginForm() {
       <div className="mt-4 flex items-center justify-center gap-3 text-center">
         <Link href="/forgot-password" className="text-xs font-bold text-[#F58220] hover:underline">فراموشی رمز عبور</Link>
         <span className="text-white/20">|</span>
-        <Link href="/verify-email" className="text-xs font-bold text-white/55 hover:text-[#F58220]">دریافت کد تأیید ایمیل</Link>
+        <Link href="/verify-email" className="text-xs font-bold text-white/55 hover:text-[#F58220]">بازیابی تأیید حساب (ایمیل یا موبایل)</Link>
       </div>
       <div className="mt-3 text-center">
         <Link href={sp.get("redirect") ? `/register?redirect=${encodeURIComponent(safeInternalRedirect(sp.get("redirect"), ""))}` : "/register"} className="text-xs font-bold text-white/55 hover:text-[#F58220]">حساب ندارید؟ ثبت‌نام کنید</Link>

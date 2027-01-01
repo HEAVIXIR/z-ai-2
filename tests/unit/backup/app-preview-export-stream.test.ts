@@ -1,10 +1,50 @@
 import { describe, expect, it } from "vitest";
 import { getAppPreviewExportPlan } from "@/lib/backup/app-preview-export-manifest";
-import { createAppPreviewExportStream } from "@/lib/backup/app-preview-export-stream";
+import {
+  createAppPreviewExportStream,
+  parseAppPreviewExportErrorRecord,
+} from "@/lib/backup/app-preview-export-stream";
 
 const migrationName = "20261207130000_sell7_dynamic_attributes_listing_link";
 const operation = "RECONCILE_ALREADY_PRESENT" as const;
 const plan = getAppPreviewExportPlan(migrationName, operation);
+
+describe("App Preview export error record validation", () => {
+  it("returns only bounded safe diagnostics for an approved model", () => {
+    const details = parseAppPreviewExportErrorRecord({
+      type: "error",
+      code: "prisma-p2022",
+      trace_id: "trace-not-forwarded",
+      failed_model: plan.importOrder[0],
+      total_rows: 17,
+      total_bytes: 4096,
+      completed_models: 3,
+      sensitive_sql: "must never be surfaced",
+    }, plan.importOrder);
+
+    expect(details).toEqual({
+      code: "prisma-p2022",
+      failedModel: plan.importOrder[0],
+      totalRows: 17,
+      totalBytes: 4096,
+      completedModels: 3,
+    });
+    expect(JSON.stringify(details)).not.toContain("sensitive_sql");
+    expect(JSON.stringify(details)).not.toContain("trace-not-forwarded");
+  });
+
+  it("rejects unapproved model names and unbounded diagnostic values", () => {
+    expect(() => parseAppPreviewExportErrorRecord({
+      type: "error", code: "prisma-p2022", failed_model: "UnapprovedModel",
+      total_rows: 1, total_bytes: 10, completed_models: 1,
+    }, plan.importOrder)).toThrow("Invalid App Preview export error record.");
+
+    expect(() => parseAppPreviewExportErrorRecord({
+      type: "error", code: "prisma-p2022", failed_model: null,
+      total_rows: Number.MAX_SAFE_INTEGER + 1, total_bytes: 10, completed_models: 1,
+    }, plan.importOrder)).toThrow("Invalid App Preview export error record.");
+  });
+});
 
 describe("App Preview export stream", () => {
   it("uses a RepeatableRead transaction and exposes only manifest-backed findMany pages", async () => {
