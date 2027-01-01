@@ -137,6 +137,12 @@ export default function VerifyEmailRecoveryPage() {
                 ارسال کد تأیید به موبایل
               </button>
             )}
+            {verificationMethod === "mobile" && (
+              <button type="button" onClick={requestSmsCode} disabled={busy} className="flex h-10 w-full items-center justify-center gap-2 text-xs font-bold text-[#F58220] disabled:opacity-50">
+                <Smartphone className="h-4 w-4" />
+                ارسال مجدد کد پیامک
+              </button>
+            )}
           </form>
         )}
 

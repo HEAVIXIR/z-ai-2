@@ -338,6 +338,18 @@ function RegisterContent() {
               </button>
             )}
 
+            {verificationMethod === "mobile" && (
+              <button
+                type="button"
+                onClick={sendMobileCode}
+                disabled={loading}
+                className="mt-3 flex w-full items-center justify-center gap-2 text-xs font-bold text-[#F58220] transition hover:text-white disabled:opacity-50"
+              >
+                <Smartphone className="h-3.5 w-3.5" />
+                ارسال مجدد کد پیامک
+              </button>
+            )}
+
             <button
               type="button"
               onClick={resendCode}
