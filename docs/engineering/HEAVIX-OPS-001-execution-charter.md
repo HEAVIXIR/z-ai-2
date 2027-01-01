@@ -1,9 +1,9 @@
 # HEAVIX — سند جامع حاکمیت و اجرای مهندسی
 
 - کد مرجع پایدار: **HEAVIX-OPS-001**
-- نسخه: 3.91
+- نسخه: 3.92
 - تاریخ ثبت: 2026-12-16 (آخرین به‌روزرسانی اجرایی: 2027-01-01)
-- آخرین بازنگری اجرایی: 2027-01-01 (تأیید Sigstore provenance و موفقیت B2 ciphertext read-back در Run 52716559746؛ ثبت اصلاحیه در بخش 16.105)
+- آخرین بازنگری اجرایی: 2027-01-01 (ثبت وضعیت exact Integration HEAD 636b7e11، CI/OpenNext، مرز Backup/Restore و اولویت‌های تکمیل در بخش 16.106)
 - مخزن: HEAVIXIR/z-ai-2
 - شاخهٔ مرجع توسعه: integration/preview-readiness-workerd-2026-11-15
 - شاخهٔ انتشار: main
@@ -5551,3 +5551,80 @@ Commit `4db660463abed4a688b6a91b53e828e0143262ad`:
 - این B2 read-back به‌همراه Sigstore verification هر دو Subject در §16.104 و Restore آفلاین محلی/Minisign در §16.103 ثبت می‌شود؛ بااین‌حال صحت تمام داده‌های دامنه‌ای یا Runtime acceptance محصول را به‌تنهایی اثبات نمی‌کند.
 
 **مرز عملیات بخش 16.105:** فقط GitHub Actions Run metadata، Job list و log مربوط به Job read-back به‌صورت read-only بررسی شد؛ هیچ درخواست جدیدی به B2 برای upload/download صادر نشد و هیچ object، credential، database، Worker، branch Main یا Production resource تغییر نکرد.
+
+
+## 16.106 — بازخوانی کامل سند، تثبیت وضعیت exact Integration و برنامهٔ تکمیل — 2027-01-01 (version 3.92)
+
+### 16.106.1 — روش و مرجع شواهد
+- کل سند OPS-001 نسخهٔ 3.91 از ابتدا تا انتها از شاخهٔ canonical Integration خوانده شد: 5,554 خط، با آخرین بخش اجرایی 16.105. این نسخهٔ 3.92 ادامهٔ همان سند واحد است؛ سند موازی جایگزین ایجاد نمی‌شود.
+- Repository: `HEAVIXIR/z-ai-2`.
+- شاخهٔ canonical Integration: `integration/preview-readiness-workerd-2026-11-15`.
+- exact Integration HEAD در GitHub: `636b7e11836e626cdcfad46be5f4e7e04405bf3b`؛ commit message: `docs(ops): correct and record successful B2 read-back evidence`؛ تاریخ commit: 2026-12-31T20:58:03Z.
+- Main: `ea0839e5148cb4e7e43a75b3c996197b90612546` و protected=true.
+- Git compare: Integration نسبت به Main دقیقاً 25 commit جلو و صفر commit عقب است؛ merge-base برابر Main است. این فقط وضعیت ancestry است، نه مجوز ادغام.
+- مالک در PowerShell محلی تأیید کرد working tree تمیز است، شاخهٔ canonical فعال است و HEAD محلی و `origin/integration/preview-readiness-workerd-2026-11-15` هر دو برابر `636b7e11836e626cdcfad46be5f4e7e04405bf3b` هستند.
+- PR #777 تنها release/Preview acceptance vehicle جاری است: OPEN / UNMERGED، base=`main`، head=canonical Integration، head SHA=`636b7e11836e626cdcfad46be5f4e7e04405bf3b`، base SHA برابر Main فعلی. هیچ Review ثبت‌شده‌ای برای PR #777 در زمان این ممیزی دیده نشد.
+- متن PR #777 هنوز یک خط قدیمی دارد که Integration HEAD را `0d976f7a9dcf01917e476be2ee283848208a7c12` معرفی می‌کند. این عبارت برای HEAD فعلی منسوخ است و باید پیش از Dispatch اصلاح شود؛ منبع معتبر SHA، branch ref و PR head فعلی GitHub است.
+- PR #781 با head=`cda065d173daa32f4135c8098bf73e4618ef688c` و base قدیمی `31e7e7936cf610d4f756c51fada9c3001f697d19` همچنان OPEN است. Compare با Integration فعلی نشان می‌دهد دو تاریخچه divergent هستند: 3 commit جلو و 3 commit عقب، merge-base=`31e7e7936cf610d4f756c51fada9c3001f697d19`. فقط دو فایل Workflow Backup و OPS-001 را تغییر می‌دهد؛ ادغام یا cherry-pick کورکورانه ممنوع است. تغییرات آن باید با Integration فعلی تطبیق و در صورت نیاز به‌صورت patch مستقل بازبینی شوند.
+
+### 16.106.2 — CI و وضعیت Preview روی exact SHA
+- PR CI Run [53037239556](https://github.com/HEAVIXIR/z-ai-2/actions/runs/53037239556) روی exact SHA=`636b7e11836e626cdcfad46be5f4e7e04405bf3b` با conclusion=SUCCESS پایان یافت.
+- Jobهای `verify`، `phase-tests`، `audit-transaction`، `tls-proof`، `docker-build-proof`، `Workerd runtime smoke (no database)` و Cloudflare compatibility (report-only) موفق شدند.
+- `Preview read-only paired migration diagnostics` و `Legacy archive inventory (read-only)` در این CI با وضعیت SKIPPED خاتمه یافتند؛ SKIPPED به‌هیچ‌وجه PASS یا اجرای diagnostics نیست.
+- OpenNext runtime integration proof در Run [53037234235](https://github.com/HEAVIXIR/z-ai-2/actions/runs/53037234235) روی همان exact SHA موفق شد.
+- برای exact SHA فعلی، هیچ اجرای جدیدی از `heavix-canonical-preview-deploy.yml` / event=`workflow_dispatch` در شواهد این ممیزی دیده نشد. بنابراین canonical Preview deploy، paired live App/Store diagnostics، Worker health verification و authenticated Playwright listing-wizard acceptance روی SHA فعلی **NOT RUN** هستند.
+- آخرین Canonical Preview diagnostics تاریخی، Run `51996098656` روی SHA قدیمی‌تر `0d976f7a9dcf01917e476be2ee283848208a7c12` بود: TLS و هویت App/Store بر اساس OID و system identifier موفق شدند؛ Store schema parity موفق بود؛ App schema parity به‌علت drift مربوط به Migrationهای 4 تا 6 شکست خورد. مراحل Build، deploy، health و Playwright در آن Run SKIPPED شدند. این نتیجه تاریخی است و به SHA فعلی قابل تعمیم خودکار نیست.
+- فایل `.github/workflows/heavix-canonical-preview-deploy.yml` در Integration موجود است. ورودی دقیق آن `pr_number` و مقدار release vehicle فعلی `777` است؛ باید روی شاخهٔ canonical Integration Dispatch شود. Environment محافظت‌شدهٔ `heavix-preview-deploy` و Required Reviewer اجباری است.
+- **هشدار اثر عملیات:** این Workflow صرفاً diagnostics نیست. ابتدا exact PR/head، CI و paired App/Store DB identity/TLS/ledger/schema parity را بررسی می‌کند؛ اگر diagnostics PASS شود، سپس OpenNext build، dry-run و Deploy به Worker `heavix-preview`، health check و authenticated Playwright listing-wizard acceptance را اجرا می‌کند. اگر diagnostics fail شود، Workflow باید fail-closed بماند و مراحل build/deploy بعدی اجرا نشوند. این Workflow هیچ Migration یا Seed اجرا نمی‌کند و Production را هدف نمی‌گیرد.
+- با توجه به Schema drift ثبت‌شده در Run تاریخی و نبود تصمیم نهایی دربارهٔ Ledger/Migrationهای شش‌گانه، Dispatch مجدد فقط برای تکرار شکست توصیه نمی‌شود. ابتدا باید disposition شش Migration و Backup/Restore gates تکمیل شوند؛ سپس diagnostics روی exact SHA جدید اجرا شود.
+
+### 16.106.3 — Backup، Restore و Attestation: تفکیک PASS از موارد باز
+- App Preview encrypted backup Run [52716559746](https://github.com/HEAVIXIR/z-ai-2/actions/runs/52716559746)، attempt 1، source SHA=`31e7e7936cf610d4f756c51fada9c3001f697d19`، branch canonical Integration، با conclusion=SUCCESS ثبت شده است.
+- Sigstore TUF trust-root verification و Sigstore verification برای Manifest و ciphertext با policyهای repo/workflow/ref/source SHA موفق شدند؛ digestهای محلی با DSSE subjects تطبیق داده شدند.
+- Job محافظت‌شدهٔ `Verify B2 ciphertext read-back` در همان Run با conclusion=SUCCESS تمام شد. Ciphertext، Manifest و Sigstore provenance bundle از B2 read-back شدند و SHA-256/size assertions موفق بودند. Ciphertext SHA-256 برابر `1aa8993c9342530e02666d0ad58ce7ab9d0bf283934965f5bb85d4fbc74ed2e3` و size برابر `3,589,449` bytes؛ Manifest SHA-256 برابر `7167b6dff4bfac757c0dbdf99c3f185492612a81b4c698575d730c757fe054f3`.
+- Offline Restore محلی از artefactهای همان Run روی دیتابیس disposable `heavix_restore_52716559746` با PostgreSQL 17.10 و wrapper رسمی `scripts/backup/restore-app-preview-offline.sh` با exit code صفر انجام شد؛ 19/19 migration موفق، 130 جدول مشاهده‌شده، JSON attestation معتبر و امضای Minisign معتبر ثبت شده است.
+- **محدودیت حیاتی:** Backup و B2 read-back فوق به source SHA قدیمی `31e7e793...` مقید است، نه Integration HEAD فعلی `636b7e11...`. این شواهد برای همان Run معتبرند و به SHA جدید تعمیم داده نمی‌شوند.
+- **Restore attestation transport:** در §16.103 attestation و امضای Minisign محلی تأیید شدند؛ §16.105 فقط B2 read-back ciphertext، manifest و Sigstore provenance bundle را اثبات می‌کند. وجود `restore-attestation.json` و `restore-attestation.json.minisig` در prefix B2 برای Run 52716559746 هنوز در این ممیزی اثبات نشده است. بنابراین قرارداد کامل `app-preview-migration-gate-v2.yml` که این دو فایل را از B2 می‌خواند، هنوز PASS نیست.
+- Backup انجام‌شده App-only است؛ paired App + Store backup/restore evidence برای همین exact SHA فعلی اثبات نشده است.
+- در سند، §16.101 دربارهٔ عدم dispatch قدیمی Backup به‌وسیلهٔ شواهد §16.103 تا §16.105 از حیث Restore محلی، Sigstore و B2 read-back اصلاح شده است؛ اما این اصلاح، Backup exact-SHA جاری، B2-hosted restore attestation، paired App/Store restore یا مجوز Migration را ایجاد نمی‌کند.
+- Run `52718894485` برای درخواست Migration 4 در Ledger preflight متوقف شد؛ هیچ export یا DB write انجام نداد. این توقف را شکست Backup موفق Run 52716559746 تلقی نکنید و آن را مجوز Retry یا Migration ندانید.
+
+### 16.106.4 — وضعیت Migration Ledger و Schema Drift
+- آخرین بررسی forensic ثبت‌شده برای App Preview نشان می‌دهد 16 migration موفق در Ledger، صفر unfinished و صفر rolled-back؛ Store Preview سه migration موفق داشته است. این counts تاریخی‌اند و برای SHA فعلی باید در diagnostics محافظت‌شده دوباره خوانده شوند.
+- Migrationهای App شمارهٔ 1 تا 3:
+  - `20261207130000_sell7_dynamic_attributes_listing_link`
+  - `20261208190000_monthly_listing_quotas_and_featured_expiry`
+  - `20261210120000_add_listing_quota_runtime_schema`
+  postconditionهای فیزیکی اصلی و بخشی از data postconditionها با انتظار سازگارند، اما Ledger entry ندارند و provenance اجرای تاریخی DDL/DML آن‌ها **UNKNOWN** است. `migrate resolve --applied` یا اجرای دوبارهٔ SQL خام مجاز نیست.
+- Migrationهای App شمارهٔ 4 تا 6:
+  - `20261210193000_sell7_b2_upload_grants`
+  - `20261212120000_add_homepage_layout_settings`
+  - `20261212130000_add_private_auction_invitations`
+  در آخرین diagnostics تاریخی، objectهای اصلی آن‌ها غایب و به‌عنوان REAL_PENDING_SCHEMA_DRIFT طبقه‌بندی شدند.
+- Schema drift شناخته‌شده شامل SellIn7DaysUploadGrant/mediaAssetIds، HomepageLayoutSettings و AuctionInvite/ستون‌ها/index/FKهای دعوت خصوصی است. App schema parity در آخرین Run تاریخی fail-closed بود؛ Store parity در همان Run PASS بود.
+- هیچ Migration، `migrate resolve`، DDL/DML، Seed یا DB write در این checkpoint اجرا نشد. هیچ‌یک از سه Migration اول به Ledger افزوده نشدند و Migrationهای 4 تا 6 اجرا نشدند.
+- هر تصمیم برای پذیرش provenance نامعلوم Migrationهای 1 تا 3 یا اجرای هر یک از Migrationهای 4 تا 6 نیازمند بررسی کامل SQL، precondition/postcondition، data/backfill، constraints/index/FK، Backup تازه و مجوز صریح و مستقل مالک است.
+
+### 16.106.5 — ترتیب اولویت کارهای باقی‌مانده
+1. **P0 — بستن کنترل‌های محلی Restore:** روی artefactهای محلی Run 52716559746، claims/digests داخل `restore-attestation.json` را با manifest، ciphertext hash و provenance همان Run تطبیق بده؛ سپس فقط روی دیتابیس disposable، foreign-key/orphan checks، row-count reconciliation در حد دادهٔ manifest، index/constraint/sequence checks و smoke test اپلیکیشن را انجام بده. هیچ query یا script نباید به Preview/Production متصل شود.
+2. **P0 — تکمیل evidence transport و freshness:** روشن کن آیا attestation محلی به B2 منتقل شده است یا نه؛ اگر خیر، فقط طراحی/آماده‌سازی مسیر مجاز را ثبت کن. برای Migration Gate v2، backup باید exact-SHA، تازه، App Preview identity-bound و دارای B2 read-back برای ciphertext/manifest/provenance و attestation امضاشدهٔ قابل‌دریافت از B2 باشد. هیچ upload جدید بدون مجوز مستقل انجام نشود.
+3. **P0 — تکمیل disposition شش Migration:** برای Migrationهای 1 تا 3 provenance و تمام postconditionها را بررسی کن؛ برای Migrationهای 4 تا 6 اجرای یک‌به‌یک و ترتیب وابستگی را تحلیل کن. تا اخذ مجوز مستقل، هیچ `migrate resolve`، Migration، db push، SQL write یا Seed اجرا نشود.
+4. **P0 — paired App/Store readiness:** پس از تعیین تکلیف Migrationها، backup/restore و diagnostics هر دو دیتابیس Preview را روی exact SHA جاری انجام بده؛ identity/OID/system identifier، TLS، migration ledger و schema parity هر دو باید PASS شوند.
+5. **P1 — Preview acceptance:** متن PR #777 را از SHA قدیمی به exact Integration HEAD فعلی اصلاح کن؛ سپس فقط پس از رفع drift و عبور backup/restore gates، Workflow `heavix-canonical-preview-deploy.yml` را با `pr_number=777` و Environment approval اجرا کن. خروجی مورد انتظار: canonical Preview health، App/Store DB up، و authenticated listing wizard Playwright acceptance. این گام Preview-only است و پس از diagnostics موفق Worker را deploy می‌کند.
+6. **P1 — بازبینی PR #781:** سه commit divergent آن را با Integration فعلی تطبیق بده؛ فقط patchهای diagnostic-only که هنوز لازم‌اند با PR تازه و base=Integration منتقل شوند. PR #781 را مستقیم merge یا force-update نکن.
+7. **P1 — فروشنده و رسانه:** مسیر upload واقعی Seller را از UI تا API، permission، B2 object write/read/delete، attachment به Listing و cleanup ممیزی کن. وجود `src/lib/b2-media-storage.ts` یا تست unit به‌تنهایی اثبات Runtime و Seller acceptance نیست. Backblaze B2 تنها مقصد مصوب است؛ R2 خارج از معماری است.
+8. **P2 — parity محصول با Legacy و Benchmark:** ماتریس 22 حوزه و 17 بخش Homepage را بر اساس benchmark 2026-11-11 و Legacy inventory ادامه بده؛ 8 کامپوننت متفاوت را به‌صورت موردی بررسی کن. route/file parity به‌تنهایی جایگزین visual/runtime acceptance نیست.
+9. **P2 — Admin/SEO/UX/Quality:** owner login و RBAC، کنترل پنل قابل مدیریت، Search/filter/brand/model/attribute flows، SEO، موبایل، performance، accessibility و security acceptance را با شواهد end-to-end تکمیل کن.
+10. **P3 — AI و Intelligence:** فقط پس از تثبیت داده و Preview، AI Gateway و source/evidence registry را با providerهای مجاز و quota guard پیاده کن. هیچ سرویس پولی، top-up یا DeepSeek paid usage بدون مجوز جداگانه فعال نشود.
+
+### 16.106.6 — اسناد و وضعیت‌های منسوخ/تاریخی
+- `docs/operations/HEAVIX-CURRENT-STATE.json` در شاخهٔ جاری هنوز `updated_at_utc=2026-11-23` دارد؛ بنابراین از نظر تاریخ و بسیاری از فیلدهای عملیاتی stale است. تا بازنویسی کنترل‌شده، فقط سند OPS-001 نسخهٔ 3.92 و شواهد exact-SHA GitHub مرجع وضعیت جاری هستند. داده‌های JSON قدیمی نباید برای ادعای OID mismatch، Worker version، PR state یا readiness فعلی استفاده شوند.
+- اسناد benchmark و Legacy parity مورخ 2026-11-11 همچنان منابع طراحی/مقایسه‌اند؛ آن‌ها خودشان اثبات اجرای زندهٔ قابلیت‌ها نیستند.
+- گزارش‌های Phase 0–11 که در اسناد قدیمی با PASS/COMPLETE برچسب خورده‌اند، به‌عنوان وضعیت گزارش‌شدهٔ تاریخی حفظ می‌شوند؛ این checkpoint آن‌ها را دوباره تأیید مستقل نمی‌کند.
+
+### 16.106.7 — مرز ایمنی و اقدام انجام‌شده
+- این checkpoint فقط وضعیت GitHub، commit/branch/PR/CI، فایل‌های Workflow و سند OPS-001 را read-only بررسی و در همین سند واحد ثبت می‌کند.
+- هیچ Main ref، PR merge، Worker/Cloudflare setting، Secret/Environment، B2 object، database، Migration، Seed، DDL/DML، Production resource یا DNS تغییر نکرد.
+- شاخهٔ مستندات مستقل از exact Integration HEAD `636b7e11836e626cdcfad46be5f4e7e04405bf3b` ساخته می‌شود و تغییر این سند باید از مسیر PR به canonical Integration برگردد؛ Main و PR #777 به‌صورت خودکار تغییر نمی‌کنند.
+
+**نتیجهٔ بخش 16.106:** Backup run قبلی از نظر Sigstore، B2 ciphertext/manifest/provenance read-back و Restore محلی PASS است، اما به SHA قدیمی مقید است؛ migration ledger/schema reconciliation و Preview acceptance همچنان باز هستند. اولویت فوری، تکمیل read-only integrity و smoke checks روی دیتابیس disposable و سپس تعیین تکلیف دقیق شش Migration و evidence gates است؛ نه اجرای Migration یا Deploy شتاب‌زده.
