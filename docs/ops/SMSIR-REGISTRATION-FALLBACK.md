@@ -3,7 +3,7 @@
 ## Product behavior
 
 - Google/Gmail remains the primary registration verification channel.
-- SMS.ir is a user-triggered fallback shown only when email delivery fails.
+- SMS.ir is a user-triggered fallback shown only when email delivery fails, both immediately after registration and from the existing-account verification recovery page (`/verify-email`).
 - Registration never sends an SMS automatically. The user must press «ارسال کد تأیید به موبایل»; SMS.ir Verify messages may incur provider charges.
 - SMS verification sets `User.mobileVerified=true` and activates only a `PENDING` account. It does not set `emailVerified=true`.
 - Login accepts an account only when its status is `ACTIVE` and either email or mobile is verified.
@@ -38,4 +38,4 @@ Only Iranian mobile numbers are accepted by this fallback. National `09xxxxxxxxx
 
 ## Operational boundary
 
-This implementation does not set Cloudflare secrets, create an SMS.ir template, purchase credit, or send a real message. After Preview configuration, perform one explicitly approved end-to-end test because it may consume SMS credit.
+This implementation does not set Cloudflare secrets, create an SMS.ir template, purchase credit, or send a real message. The recovery page resolves an existing PENDING account by its registration email, so the user does not need to register again. After Preview configuration, perform one explicitly approved end-to-end test because it may consume SMS credit.
