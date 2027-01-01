@@ -128,7 +128,7 @@ export function validateRequest(input) {
     migrationSha256: actualSha256,
     preHistory,
     postHistory,
-    // The shell runner quarantines all five non-target pending directories before Prisma discovery.
+    // The shell runner quarantines all six non-target pending directories before Prisma discovery.
     // Therefore Prisma must see the 16 base migrations plus exactly the selected target,
     // while the ledger post-history remains the full set of reconciled/applied migrations.
     visibleDirectories: [...APP_BASE_HISTORY, migrationName].sort(),
