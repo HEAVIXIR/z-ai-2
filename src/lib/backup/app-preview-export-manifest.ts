@@ -11811,7 +11811,7 @@ export function getAppPreviewExportPlan(
     : stage === 1
       ? "post-sell7-b2-grants-v1"
       : migrationIndex === 6
-        ? "post-sms-abuse-controls-v1"
+        ? "pre-sms-abuse-controls-v1"
         : "post-homepage-layout-v1";
   return { planId, stage, manifest, importOrder, selfReferences };
 }
