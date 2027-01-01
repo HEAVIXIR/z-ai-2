@@ -112,8 +112,11 @@ export async function POST(req: Request) {
     if (user.status === "BLOCKED") {
       return fail("حساب کاربری شما مسدود شده است", 403);
     }
-    if (!user.emailVerified || user.status !== "ACTIVE") {
-      return fail("ابتدا ایمیل خود را با کد ارسال‌شده تأیید کنید.", 403);
+    if (!user.emailVerified && !user.mobileVerified) {
+      return fail("ابتدا ایمیل یا شماره موبایل خود را با کد تأیید کنید.", 403);
+    }
+    if (user.status !== "ACTIVE") {
+      return fail("حساب کاربری شما هنوز فعال نیست.", 403);
     }
 
     // Resolve canonical RBAC roles in the initial user lookup. This avoids
@@ -126,6 +129,7 @@ export async function POST(req: Request) {
     const ownerEmail = process.env.HEAVIX_OWNER_EMAIL?.trim().toLowerCase();
     if (
       isPreviewDeployment &&
+      user.emailVerified &&
       ownerEmail &&
       user.email.toLowerCase() === ownerEmail &&
       !roles.includes("ADMIN")

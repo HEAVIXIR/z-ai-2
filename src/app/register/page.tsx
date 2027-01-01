@@ -3,13 +3,13 @@
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { UserPlus, Mail, ShieldCheck, ArrowLeft } from "lucide-react";
+import { UserPlus, Mail, Smartphone, ShieldCheck, ArrowLeft } from "lucide-react";
 import { safeInternalRedirect } from "@/lib/auth-redirect";
 
 /* ============================================================
-   /register — user registration with email confirmation.
-   Step 1: fill form (firstName, lastName, mobile, email, password)
-   Step 2: enter verification code (sent to email)
+   /register — email-first registration with explicit SMS fallback.
+   Step 1: fill profile fields.
+   Step 2: verify email, or request an SMS code if email delivery fails.
    Step 3: success → redirect to login
    ============================================================ */
 
@@ -32,7 +32,7 @@ function RegisterContent() {
   // Verification
   const [userId, setUserId] = useState("");
   const [code, setCode] = useState("");
-  const [emailDeliveryFailed, setEmailDeliveryFailed] = useState(false);
+  const [emailDeliveryFailed, setEmailDeliveryFailed] = useState(false);\n  const [verificationMethod, setVerificationMethod] = useState<"email" | "mobile">("email");\n  const [notice, setNotice] = useState<string | null>(null);
 
   const submitForm = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,6 +50,8 @@ function RegisterContent() {
       if (res.ok && data.ok) {
         setUserId(data.userId);
         setEmailDeliveryFailed(data.emailDelivery === false);
+        setVerificationMethod("email");
+        setNotice(null);
         setStep("verify");
       } else {
         setError(data.error ?? "ثبت‌نام ناموفق بود.");
@@ -73,7 +75,8 @@ function RegisterContent() {
       const data = await res.json();
       if (res.ok && data.ok) {
         setEmailDeliveryFailed(false);
-        setError(data.message ?? "درخواست ارسال مجدد ثبت شد.");
+        setVerificationMethod("email");
+        setNotice(data.message ?? "کد جدید به ایمیل شما ارسال شد.");
       } else {
         setEmailDeliveryFailed(true);
         setError(data.error ?? "ارسال ایمیل انجام نشد. تنظیمات ارسال ایمیل باید تکمیل شود.");
@@ -86,13 +89,43 @@ function RegisterContent() {
     }
   };
 
+  const sendMobileCode = async () => {
+    setError(null);
+    setNotice(null);
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/send-mobile-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId }),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        if (data.alreadyVerified) {
+          setVerificationMethod("mobile");
+          setStep("success");
+          return;
+        }
+        setVerificationMethod("mobile");
+        setCode("");
+        setNotice(data.message ?? "کد تأیید به موبایل شما ارسال شد.");
+      } else {
+        setError(data.error ?? "ارسال پیامک انجام نشد.");
+      }
+    } catch {
+      setError("خطای شبکه هنگام ارسال پیامک.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const verifyCode = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
 
     try {
-      const res = await fetch("/api/auth/verify-email", {
+      const res = await fetch(verificationMethod === "mobile" ? "/api/auth/verify-mobile" : "/api/auth/verify-email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, code }),
@@ -135,8 +168,14 @@ function RegisterContent() {
           >
             <h1 className="text-center text-xl font-black text-white">ثبت‌نام در هویکس</h1>
             <p className="mt-2 text-center text-xs text-white/45">
-              حساب کاربری رایگان بسازید — پس از تأیید ایمیل فعال می‌شود
+              حساب کاربری رایگان بسازید — پس از تأیید ایمیل یا موبایل فعال می‌شود
             </p>
+
+            {notice && (
+              <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-center text-xs font-bold text-emerald-300">
+                {notice}
+              </div>
+            )}
 
             {error && (
               <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm font-bold text-red-400">
@@ -239,12 +278,14 @@ function RegisterContent() {
                 <Mail className="h-7 w-7 text-[#F58220]" />
               </div>
             </div>
-            <h1 className="text-center text-xl font-black text-white">تأیید ایمیل</h1>
+            <h1 className="text-center text-xl font-black text-white">{verificationMethod === "mobile" ? "تأیید شماره موبایل" : "تأیید ایمیل"}</h1>
             <p className="mt-2 text-center text-xs text-white/45">
-              کد ۶ رقمی به ایمیل شما ارسال شد. در صورت عدم دریافت، پوشه هرزنامه را بررسی کنید.
+              {verificationMethod === "mobile"
+                ? "کد ۶ رقمی به شماره موبایل ثبت‌شده شما ارسال شد."
+                : "کد ۶ رقمی به ایمیل شما ارسال شد. در صورت عدم دریافت، پوشه هرزنامه را بررسی کنید."}
             </p>
 
-            {emailDeliveryFailed && (
+            {emailDeliveryFailed && verificationMethod === "email" && (
               <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-center text-xs font-bold text-amber-300">
                 ارسال ایمیل برقرار نیست. تنظیمات سرویس ایمیل باید تکمیل شود؛ سپس کد را دوباره درخواست کنید.
               </div>
@@ -284,6 +325,18 @@ function RegisterContent() {
               {loading ? "در حال تأیید..." : "تأیید و فعال‌سازی"}
             </button>
 
+            {emailDeliveryFailed && verificationMethod === "email" && (
+              <button
+                type="button"
+                onClick={sendMobileCode}
+                disabled={loading}
+                className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#F58220]/40 bg-[#F58220]/10 text-xs font-bold text-[#F58220] transition hover:bg-[#F58220]/20 disabled:opacity-50"
+              >
+                <Smartphone className="h-4 w-4" />
+                ارسال کد تأیید به موبایل
+              </button>
+            )}
+
             <button
               type="button"
               onClick={resendCode}
@@ -310,7 +363,7 @@ function RegisterContent() {
             </div>
             <h1 className="text-xl font-black text-white">حساب شما فعال شد!</h1>
             <p className="mt-2 text-sm text-white/55">
-              ایمیل شما تأیید شد. اکنون می‌توانید با ایمیل یا شماره موبایل ثبت‌شده و رمز عبور وارد شوید.
+              {verificationMethod === "mobile"\n                ? "شماره موبایل شما تأیید شد. ایمیل شما همچنان تأییدنشده باقی می‌ماند؛ اکنون می‌توانید با شماره موبایل و رمز عبور وارد شوید."\n                : "ایمیل شما تأیید شد. اکنون می‌توانید با ایمیل یا شماره موبایل ثبت‌شده و رمز عبور وارد شوید."}
             </p>
             <Link
               href={loginHref}
