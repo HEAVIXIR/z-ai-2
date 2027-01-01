@@ -30,7 +30,7 @@ function validTurnstileResponse() {
 beforeEach(() => {
   vi.stubEnv("SMSIR_SEND_ENABLED", "true");
   vi.stubEnv("HEAVIX_ENV", "preview");
-  vi.stubEnv("SMS_ABUSE_HMAC_SECRET", "test-hmac-secret");
+  vi.stubEnv("SMS_ABUSE_HMAC_SECRET", "test-hmac-secret-at-least-32-characters-long");
   vi.stubEnv("TURNSTILE_SECRET_KEY", "test-turnstile-secret");
   vi.stubEnv("TURNSTILE_EXPECTED_HOSTNAMES", "heavix-preview.heavixir.workers.dev");
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(validTurnstileResponse()));
