@@ -48,7 +48,7 @@ function configuredAppUrl(): URL | null {
 export async function GET(_req: Request, context: RouteContext) {
   try {
     const user = await getCurrentUser();
-    if (!user || user.status !== "ACTIVE" || !user.emailVerified) {
+    if (!user || user.status !== "ACTIVE" || (!user.emailVerified && !user.mobileVerified)) {
       return NextResponse.json({ ok: false, error: "verified_account_required" }, { status: 403 });
     }
     const { companyId } = await context.params;
@@ -86,7 +86,7 @@ export async function POST(req: Request, context: RouteContext) {
 
   try {
     const user = await getCurrentUser();
-    if (!user || user.status !== "ACTIVE" || !user.emailVerified) {
+    if (!user || user.status !== "ACTIVE" || (!user.emailVerified && !user.mobileVerified)) {
       return NextResponse.json({ ok: false, error: "verified_account_required" }, { status: 403 });
     }
 

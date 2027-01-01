@@ -67,7 +67,7 @@ export default async function UserDashboardPage() {
   const role = await getUserRoleWithFallback(user.id, user);
   const roleLabel = ROLE_LABEL[role] ?? role;
   const statusLabel = STATUS_LABEL[user.status] ?? user.status;
-  const daysLeft = daysRemaining(user.verificationDeadline);
+  const daysLeft = user.mobileVerified ? null : daysRemaining(user.verificationDeadline);
 
   // Subscription and quota summary is derived from persisted entitlement and
   // monthly usage records. Never infer wallet funds from payment history.

@@ -86,7 +86,7 @@ export async function POST(req: Request) {
     // emailed code can activate the account.
     const newChallenge = await db.$transaction(async (tx) => {
       await tx.verificationCode.updateMany({
-        where: { userId: user.id, type: "EMAIL", used: false },
+        where: { userId: user.id, type: { in: ["EMAIL", "SMS"] }, used: false },
         data: { used: true },
       });
       return tx.verificationCode.create({

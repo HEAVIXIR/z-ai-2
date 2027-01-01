@@ -8,6 +8,7 @@ import { LOGIN } from "@/lib/rate-limit-presets";
 import { getClientIp, rateLimitKey } from "@/lib/request-context";
 import { trackError } from "@/lib/error-tracking";
 import { checkCsrf } from "@/lib/csrf";
+import { toEnDigits } from "@/lib/format";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -59,12 +60,12 @@ export async function POST(req: Request) {
       if (identifier.includes("@")) {
         email = identifier.toLowerCase();
       } else {
-        mobile = identifier;
+        mobile = toEnDigits(identifier);
       }
     } else {
       const body = await req.json().catch(() => ({}));
       password = String(body?.password ?? "");
-      mobile = body?.mobile ? String(body.mobile) : undefined;
+      mobile = body?.mobile ? toEnDigits(String(body.mobile)) : undefined;
       email = body?.email ? String(body.email).toLowerCase() : undefined;
     }
 
@@ -112,8 +113,11 @@ export async function POST(req: Request) {
     if (user.status === "BLOCKED") {
       return fail("حساب کاربری شما مسدود شده است", 403);
     }
-    if (!user.emailVerified || user.status !== "ACTIVE") {
-      return fail("ابتدا ایمیل خود را با کد ارسال‌شده تأیید کنید.", 403);
+    if (!user.emailVerified && !user.mobileVerified) {
+      return fail("ابتدا ایمیل یا شماره موبایل خود را با کد تأیید کنید.", 403);
+    }
+    if (user.status !== "ACTIVE") {
+      return fail("حساب کاربری شما هنوز فعال نیست.", 403);
     }
 
     // Resolve canonical RBAC roles in the initial user lookup. This avoids
@@ -126,6 +130,7 @@ export async function POST(req: Request) {
     const ownerEmail = process.env.HEAVIX_OWNER_EMAIL?.trim().toLowerCase();
     if (
       isPreviewDeployment &&
+      user.emailVerified &&
       ownerEmail &&
       user.email.toLowerCase() === ownerEmail &&
       !roles.includes("ADMIN")
