@@ -34,16 +34,21 @@ export async function POST(req: Request) {
 
     const body = await req.json().catch(() => ({}));
     const userId = String(body.userId ?? "").trim();
-    if (!userId || userId.length > 128) {
+    const email = String(body.email ?? "").trim().toLowerCase();
+    if ((!userId && !email) || (userId && email) || userId.length > 128 || (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))) {
       return NextResponse.json({ error: "درخواست تأیید معتبر نیست." }, { status: 400 });
     }
 
     const user = await db.user.findUnique({
-      where: { id: userId },
+      where: userId ? { id: userId } : { email },
       select: { id: true, mobile: true, status: true, mobileVerified: true, emailVerified: true },
     });
     if (!user) {
-      return NextResponse.json({ error: "حساب قابل تأیید پیدا نشد." }, { status: 404 });
+      // Email recovery must not reveal whether an account exists.
+      return NextResponse.json({
+        ok: true,
+        message: "اگر حساب واجد شرایطی با این ایمیل وجود داشته باشد، کد به موبایل ثبت‌شده ارسال می‌شود.",
+      });
     }
     if (user.mobileVerified) {
       return NextResponse.json({ ok: true, alreadyVerified: true, message: "شماره موبایل قبلاً تأیید شده است." });

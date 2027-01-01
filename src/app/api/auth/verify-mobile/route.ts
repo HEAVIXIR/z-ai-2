@@ -33,17 +33,18 @@ export async function POST(req: Request) {
 
     const body = await req.json().catch(() => ({}));
     const userId = String(body.userId ?? "").trim();
+    const email = String(body.email ?? "").trim().toLowerCase();
     const code = toEnDigits(String(body.code ?? "").trim());
-    if (!userId || userId.length > 128 || !/^\d{6}$/.test(code)) {
-      return NextResponse.json({ error: "شناسه حساب و کد شش‌رقمی الزامی است." }, { status: 400 });
+    if ((!userId && !email) || (userId && email) || userId.length > 128 || !/^\d{6}$/.test(code)) {
+      return NextResponse.json({ error: "شناسه حساب یا ایمیل و کد شش‌رقمی الزامی است." }, { status: 400 });
     }
 
     const user = await db.user.findUnique({
-      where: { id: userId },
+      where: userId ? { id: userId } : { email },
       select: { id: true, status: true, mobileVerified: true },
     });
     if (!user) {
-      return NextResponse.json({ error: "حساب قابل تأیید پیدا نشد." }, { status: 404 });
+      return NextResponse.json({ error: "کد تأیید نامعتبر یا منقضی شده است." }, { status: 400 });
     }
     if (user.mobileVerified) {
       return NextResponse.json({ ok: true, alreadyVerified: true, message: "شماره موبایل قبلاً تأیید شده است." });
