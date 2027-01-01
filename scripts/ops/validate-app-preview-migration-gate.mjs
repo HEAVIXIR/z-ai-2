@@ -120,7 +120,7 @@ export function validateRequest(input) {
       ? "post-sell7-b2-grants-v1"
       : index === 5
         ? "post-homepage-layout-v1"
-        : "post-sms-abuse-controls-v1";
+        : "pre-sms-abuse-controls-v1";
   return {
     operation,
     migrationName,
