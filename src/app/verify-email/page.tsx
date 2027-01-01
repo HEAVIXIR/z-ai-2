@@ -62,6 +62,11 @@ export default function VerifyEmailRecoveryPage() {
       });
       const data = await res.json();
       if (res.ok && data.ok) {
+        if (data.alreadyVerified) {
+          setVerified(true);
+          setMessage("شماره موبایل این حساب قبلاً تأیید شده است؛ اکنون وارد شوید.");
+          return;
+        }
         setSent(true);
         setVerificationMethod("mobile");
         setCode("");

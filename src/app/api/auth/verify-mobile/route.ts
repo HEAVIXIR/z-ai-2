@@ -35,7 +35,7 @@ export async function POST(req: Request) {
     const userId = String(body.userId ?? "").trim();
     const email = String(body.email ?? "").trim().toLowerCase();
     const code = toEnDigits(String(body.code ?? "").trim());
-    if ((!userId && !email) || (userId && email) || userId.length > 128 || !/^\d{6}$/.test(code)) {
+    if ((!userId && !email) || (userId && email) || userId.length > 128 || email.length > 254 || (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) || !/^\d{6}$/.test(code)) {
       return NextResponse.json({ error: "شناسه حساب یا ایمیل و کد شش‌رقمی الزامی است." }, { status: 400 });
     }
 
@@ -46,7 +46,10 @@ export async function POST(req: Request) {
     if (!user) {
       return NextResponse.json({ error: "کد تأیید نامعتبر یا منقضی شده است." }, { status: 400 });
     }
-    if (user.mobileVerified) {
+    if (user.status !== "PENDING" && user.status !== "ACTIVE") {
+      return NextResponse.json({ error: "این حساب در وضعیت قابل فعال‌سازی نیست." }, { status: 409 });
+    }
+    if (user.mobileVerified && user.status === "ACTIVE") {
       return NextResponse.json({ ok: true, alreadyVerified: true, message: "شماره موبایل قبلاً تأیید شده است." });
     }
     if (user.status !== "PENDING") {

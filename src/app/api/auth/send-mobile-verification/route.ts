@@ -35,7 +35,7 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => ({}));
     const userId = String(body.userId ?? "").trim();
     const email = String(body.email ?? "").trim().toLowerCase();
-    if ((!userId && !email) || (userId && email) || userId.length > 128 || (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))) {
+    if ((!userId && !email) || (userId && email) || userId.length > 128 || email.length > 254 || (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))) {
       return NextResponse.json({ error: "درخواست تأیید معتبر نیست." }, { status: 400 });
     }
 
@@ -45,12 +45,18 @@ export async function POST(req: Request) {
     });
     if (!user) {
       // Email recovery must not reveal whether an account exists.
-      return NextResponse.json({
-        ok: true,
-        message: "اگر حساب واجد شرایطی با این ایمیل وجود داشته باشد، کد به موبایل ثبت‌شده ارسال می‌شود.",
-      });
+      if (email) {
+        return NextResponse.json({
+          ok: true,
+          message: "اگر حساب واجد شرایطی با این ایمیل وجود داشته باشد، کد به موبایل ثبت‌شده ارسال می‌شود.",
+        });
+      }
+      return NextResponse.json({ error: "حساب قابل تأیید پیدا نشد." }, { status: 404 });
     }
-    if (user.mobileVerified) {
+    if (user.status !== "PENDING" && user.status !== "ACTIVE") {
+      return NextResponse.json({ error: "این حساب واجد شرایط تأیید موبایل نیست." }, { status: 409 });
+    }
+    if (user.mobileVerified && user.status === "ACTIVE") {
       return NextResponse.json({ ok: true, alreadyVerified: true, message: "شماره موبایل قبلاً تأیید شده است." });
     }
     if (user.status !== "PENDING" || user.emailVerified) {
