@@ -111,7 +111,7 @@ describe("App Preview Migration Gate v2 security contract", () => {
     expect(preflight).not.toContain("STORE_DATABASE_URL");
     expect(preflight).not.toContain("PRODUCTION_DATABASE_URL");
     expect(preflight).not.toContain("pg_control_system");
-    expect(preflight).not.toMatch(/migrate\\s+(deploy|resolve)|CREATE TABLE|DROP TABLE|wrangler\\s+deploy/i);
+    expect(preflight).not.toMatch(/migrate\s+(deploy|resolve)|CREATE TABLE|DROP TABLE|wrangler\s+deploy/i);
   });
 
   it("has valid Bash syntax and does not contain Store or Production database credentials", () => {
