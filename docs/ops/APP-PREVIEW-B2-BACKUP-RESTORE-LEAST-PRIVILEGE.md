@@ -51,7 +51,7 @@ Implement an internal-only route on the HEAVIX Preview Worker. The route must:
 - Read a consistent snapshot with repeatable-read semantics and stable primary-key pagination.
 - Enforce per-table row limits, total byte limits, request timeouts, and a maximum export duration.
 - Stream a versioned JSONL archive with exact model/field plan, model counts, schema version, snapshot timestamp, database name/OID, protected out-of-band system-identifier provenance, and SHA-256 manifest.
-- Select one of three reviewed schema-stage plans (`pre-sell7-b2-grants-v1`, `post-sell7-b2-grants-v1`, `post-homepage-layout-v1`) from the requested migration/operation. Never query a table or column introduced by a migration that has not yet been applied.
+- Select one of four reviewed schema-stage plans (`pre-sell7-b2-grants-v1`, `post-sell7-b2-grants-v1`, `post-homepage-layout-v1`, `pre-sms-abuse-controls-v1`) from the requested migration/operation. Never query a table or column introduced by a migration that has not yet been applied.
 - Audit the export operation without logging row contents, tokens, credentials, or personal data.
 - Return no database connection string or credential to the caller.
 
