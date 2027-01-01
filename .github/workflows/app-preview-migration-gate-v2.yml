@@ -16,6 +16,7 @@ on:
           - 20261210193000_sell7_b2_upload_grants
           - 20261212120000_add_homepage_layout_settings
           - 20261212130000_add_private_auction_invitations
+          - 20270101190000_sms_abuse_controls
       source_sha:
         required: true
         type: string
