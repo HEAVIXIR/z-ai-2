@@ -41,6 +41,7 @@ jobs:
           test "$EXPECTED_DATABASE_NAME" = "postgres"
           [[ "$TARGET_SHA256" =~ ^[a-f0-9]{64}$ ]]
           DATABASE_URL="$(node -e 'const u=new URL(process.env.DATABASE_URL); if(!["postgres:","postgresql:"].includes(u.protocol)) process.exit(1); u.searchParams.set("sslmode","verify-full"); process.stdout.write(u.toString())')"
+          echo "DATABASE_URL=$DATABASE_URL" >> "$GITHUB_ENV"
           export DATABASE_URL
           echo "PASS: App Preview-only request and protected identity pins are present; URL withheld."
 
